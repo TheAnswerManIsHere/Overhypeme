@@ -1,8 +1,8 @@
 /**
- * @purpose The phone Facts page's card (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md): about half the screen, the fact in the visitor's name with its rank and hashtags, its picture (the member's own Overhype, else the gag example, else a placeholder) and the usual action row full width at the foot; comments open below with the shared draft kept. A portrait or square picture runs down the right side, most of the card's height (David, 2026-12-07); a landscape one runs full width under the fact, whole, the card growing to about three fifths of the screen so the fact keeps its room (David, 2026-12-08, Q21: 1).
+ * @purpose The Facts page's card on every screen (Issue #1673; plans docs/plans/PLAN_FACTS_HERO_HARDENING.md and, for desktop and short screens, PLAN_FACTS_CARDS_EVERYWHERE.md, Issue #1738): about half the screen, the fact in the visitor's name with its rank and hashtags, its picture (the member's own Overhype, else the gag example, else a placeholder) and the usual action row full width at the foot; comments open below with the shared draft kept. A portrait or square picture runs down the right side, most of the card's height (David, 2026-12-07); a landscape one runs full width under the fact, whole, the card growing to about three fifths of the screen so the fact keeps its room (David, 2026-12-08, Q21: 1). From tablet width up it is the width of the list's centred column and shows every hashtag; on a short screen (a phone held sideways) both picture shapes sit beside the text and the collapsed card fits the room the list measures (--hero-room). Escape closes its comments, and its comment count counts a comment the moment it is posted, as the desktop card did.
  * @subsystem public-site
  */
-import { useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { AnimatePresence } from "framer-motion";
 import type { FactSummary } from "@workspace/api-client-react";
@@ -15,6 +15,12 @@ import { HighlightedFactText } from "../HighlightedFactText";
 import { FactActionCluster } from "../FactActionCluster";
 import { FactComments } from "../FactComments";
 import type { HeroPicture } from "./heroPictures";
+import { useShortScreen } from "@/hooks/use-mobile";
+
+/** The action row's padding and borders around the cluster (py-2.5, its border-t, the card's border). */
+const ACTION_ROW_CHROME_PX = 23;
+/** The least height a short screen's card body is given. */
+const SHORT_BODY_MIN_PX = 120;
 
 /** The placeholder a fact without an example shows (Q18: every fact has one by production). */
 function Placeholder() {
@@ -39,6 +45,34 @@ export function HeroFactCard({ fact, showRank, picture }: {
   const rank = showRank ? fact.rank : null;
   const src = picture?.imageUrl ?? null;
   const wide = src != null && picture?.shape === "landscape";
+  const short = useShortScreen();
+
+  // A comment counts the moment it is posted, and stops counting if it fails;
+  // once the server's count includes it, the local one is dropped.
+  const [commentDelta, setCommentDelta] = useState(0);
+  const serverCount = useRef(fact.commentCount);
+  useEffect(() => {
+    if (fact.commentCount > serverCount.current) setCommentDelta(0);
+    serverCount.current = fact.commentCount;
+  }, [fact.commentCount]);
+  const onKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === "Escape" && expanded) expansion.collapse(fact.id);
+  }, [expanded, expansion, fact.id]);
+
+  // On a short screen the collapsed card fills the room the list measured,
+  // less its action row, read from layout.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [actionsH, setActionsH] = useState(44);
+  useLayoutEffect(() => {
+    const el = actionsRef.current;
+    if (!el || !short) return;
+    const read = () => setActionsH(el.offsetHeight);
+    read();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [short]);
+  const shortBodyStyle = { height: `max(${SHORT_BODY_MIN_PX}px, calc(var(--hero-room, 100svh) - ${actionsH + ACTION_ROW_CHROME_PX}px))` };
 
   const text = (
     <>
@@ -52,8 +86,9 @@ export function HeroFactCard({ fact, showRank, picture }: {
       </Link>
       {fact.hashtags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
-          {fact.hashtags.slice(0, 3).map((tag) => (
-            <Link key={tag} href={tagHref(tag)} className="font-display uppercase text-[10px] font-semibold text-muted-foreground bg-secondary/80 px-2 py-0.5 rounded-full">#{tag}</Link>
+          {/* Three on a phone; every one from tablet width up, as the desktop card showed. */}
+          {fact.hashtags.map((tag, i) => (
+            <Link key={tag} href={tagHref(tag)} className={cn("font-display uppercase text-[10px] font-semibold text-muted-foreground bg-secondary/80 px-2 py-0.5 rounded-full", i >= 3 && "hidden md:inline")}>#{tag}</Link>
           ))}
         </div>
       )}
@@ -66,9 +101,19 @@ export function HeroFactCard({ fact, showRank, picture }: {
       data-testid="hero-fact-card"
       data-fact-id={fact.id}
       data-picture-source={picture?.source ?? "placeholder"}
-      data-picture-side={wide ? "bottom" : "right"}
+      data-picture-side={wide && !short ? "bottom" : "right"}
+      onKeyDown={onKeyDown}
     >
-      {wide ? (
+      {short ? (
+        /* A short screen: the picture beside the text whatever its shape, a
+           landscape one whole (letterboxed), so the card fits the height. */
+        <div className="flex flex-row-reverse" style={shortBodyStyle} data-testid="hero-short-body">
+          <div className={cn("flex-shrink-0 h-full bg-secondary", wide ? "w-1/2" : "w-[38%]")} data-testid="hero-picture">
+            {src ? <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} /> : <Placeholder />}
+          </div>
+          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
+        </div>
+      ) : wide ? (
         <>
           {/* The fact keeps the room a portrait card gives it (55% of the width
               by 44svh is about 24svh at full width); the picture follows whole,
@@ -95,7 +140,9 @@ export function HeroFactCard({ fact, showRank, picture }: {
         </div>
       )}
       <div className="border-t border-border/50 px-3.5 py-2.5">
-        <FactActionCluster fact={fact} onCommentClick={() => expansion.toggle(fact.id)} size="sm" showMakeMeme commentAriaExpanded={expanded} />
+        <div ref={actionsRef}>
+          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={() => expansion.toggle(fact.id)} size="sm" showMakeMeme commentAriaExpanded={expanded} />
+        </div>
         <AnimatePresence>
           {expanded && (
             <FactComments
@@ -104,6 +151,8 @@ export function HeroFactCard({ fact, showRank, picture }: {
               name={name}
               draft={expansion.getDraft(fact.id)}
               onDraftChange={(t) => expansion.setDraft(fact.id, t)}
+              onCommentSubmit={() => setCommentDelta((d) => d + 1)}
+              onCommentError={() => setCommentDelta((d) => Math.max(0, d - 1))}
             />
           )}
         </AnimatePresence>

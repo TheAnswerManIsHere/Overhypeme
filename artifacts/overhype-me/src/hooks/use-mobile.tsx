@@ -1,22 +1,38 @@
 /**
- * @purpose Whether the viewport is phone width (below Tailwind's `md`, 768px), read synchronously on the first render so a phone never paints the desktop layout first, and kept current as the window changes.
+ * @purpose Whether the viewport gets the phone layout — narrower than Tailwind's `md` (768px) or 500px tall or less, a phone held sideways included (Issue #1738; the same condition as the `sm`/`md`/`lg` variants in index.css) — read synchronously on the first render so a phone never paints the desktop layout first, and kept current as the window changes. `useShortScreen` is the short half alone.
  * @subsystem public-site
  */
-import { useSyncExternalStore } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 
 const MOBILE_BREAKPOINT = 768
-const PHONE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
+/** A screen this tall or less is a phone, whatever its width. */
+export const SHORT_SCREEN_MAX_PX = 500
+export const SHORT_QUERY = `(max-height: ${SHORT_SCREEN_MAX_PX}px)`
+export const PHONE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px), ${SHORT_QUERY}`
 
-function query(): MediaQueryList | null {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY) : null
+function query(q: string): MediaQueryList | null {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(q) : null
 }
 
-function subscribe(onChange: () => void): () => void {
-  const mql = query()
-  mql?.addEventListener("change", onChange)
-  return () => mql?.removeEventListener("change", onChange)
+function useMedia(q: string): boolean {
+  const subscribe = useCallback((onChange: () => void) => {
+    const mql = query(q)
+    mql?.addEventListener("change", onChange)
+    return () => mql?.removeEventListener("change", onChange)
+  }, [q])
+  return useSyncExternalStore(subscribe, () => query(q)?.matches ?? false, () => false)
 }
 
 export function useIsMobile(): boolean {
-  return useSyncExternalStore(subscribe, () => query()?.matches ?? false, () => false)
+  return useMedia(PHONE_QUERY)
+}
+
+/** A screen 500px tall or less: a phone held sideways. */
+export function useShortScreen(): boolean {
+  return useMedia(SHORT_QUERY)
+}
+
+/** The same, read once (for event handlers). */
+export function isShortScreen(): boolean {
+  return query(SHORT_QUERY)?.matches ?? false
 }

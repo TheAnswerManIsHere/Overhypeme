@@ -17,7 +17,15 @@
  *     places the card; a downward swipe at the first card is the browser's,
  *     and without the strip reaches the top and stays (#1730);
  *     pictures arriving late never move a swipe's landing; no build label; a
- *     card's text opens the fact page; desktop keeps its two columns;
+ *     card's text opens the fact page;
+ *   - Every screen (Issue #1738, plan PLAN_FACTS_CARDS_EVERYWHERE.md): on a
+ *     desktop one centred column of hero cards, one card per wheel notch,
+ *     trackpad burst or arrow key, the list left at its ends and while
+ *     comments or a dialog are open, Space kept by a focused button; on a
+ *     phone held sideways the slim row (Search, help, account, Report a Bug)
+ *     that hides with the tab bar while moving down, each card's actions on
+ *     screen both ways, a draft kept across a turn; every page's phone
+ *     layout on a short screen;
  *   - Name editing: signed out, the name changes from the top bar on a phone,
  *     on the Facts page and on a fact page, and the name row is gone;
  *   - Seen list: a fact shown on a fact page counts as seen in this browser;
@@ -32,6 +40,7 @@ import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helper
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
+const SIDEWAYS = { width: 844, height: 390 };
 const DAY = 86_400_000;
 
 const FACTS = Array.from({ length: 12 }, (_, i) =>
@@ -456,18 +465,6 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     });
   }
 
-  test("desktop keeps its two columns of full cards", async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    await stubPublicFacts(page, { facts: FACTS });
-    await page.goto("/goat");
-    await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
-    const cards = page.locator('[data-testid="fact-list"] .grid > *');
-    await expect(cards.first()).toBeVisible();
-    const a = (await cards.nth(0).boundingBox())!;
-    const b = (await cards.nth(1).boundingBox())!;
-    expect(Math.abs(a.y - b.y)).toBeLessThan(4);
-  });
-
   for (const path of ["/goat", "/facts/9100"]) {
     test(`signed out, the name changes from the top bar on ${path}, and the name row is gone`, async ({ page }) => {
       await stubPublicFacts(page, { facts: FACTS });
@@ -574,5 +571,229 @@ test.describe("The seen list on a member's account (Issue #1616, increment 3)", 
     expect(write.status()).toBe(200);
     expect(await write.json()).toEqual({ recorded: 0 });
     expect((JSON.parse(write.request().postData() ?? "{}") as { factIds: number[] }).factIds).toContain(9100);
+  });
+});
+
+test.describe("The Facts page on a desktop or tablet: one column of hero cards, one card per gesture (Issue #1738)", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await page.mouse.move(640, 600);
+  });
+
+  test("every fact is a hero card in one centred column, and Trending Topics is gone", async ({ page }, info) => {
+    await expect(page.getByTestId("fact-card")).toHaveCount(0);
+    const a = (await page.getByTestId("hero-fact-card").nth(0).boundingBox())!;
+    const b = (await page.getByTestId("hero-fact-card").nth(1).boundingBox())!;
+    expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+    expect(Math.abs(a.x + a.width / 2 - DESKTOP.width / 2)).toBeLessThan(4);
+    expect(a.width).toBeLessThanOrEqual(680);
+    await expect(page.getByText("Trending Topics")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("desktop-column.png") });
+  });
+
+  test("one wheel notch moves one card; the arrow keys move one card each way", async ({ page }) => {
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+  });
+
+  test("a trackpad burst with its inertia tail moves exactly one card; a separate burst moves one more", async ({ page }) => {
+    // Back to back: each wheel's own round trip spaces them (a pause added on
+    // top can open a gap past 200ms on a loaded runner, splitting the burst).
+    const burst = async () => {
+      for (let i = 0; i < 30; i++) await page.mouse.wheel(0, i < 10 ? 40 : 8);
+    };
+    await burst();
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    await page.waitForTimeout(400);
+    await burst();
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+  });
+
+  test("at the last card a burst stays; a new gesture down leaves the list for Load more and the foot", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS.slice(0, 2) });
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card")).toHaveCount(2);
+    await page.mouse.move(640, 600);
+    for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, 30); await page.waitForTimeout(16); }
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    await page.waitForTimeout(400);
+    const atLast = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBeGreaterThan(atLast + 100);
+    await page.waitForTimeout(500);
+    expect(await restingCard(page)).toBeNull(); // no snap pulls it back
+  });
+
+  test("with a fact's comments open, the wheel scrolls the page and nothing snaps", async ({ page }) => {
+    await page.getByTestId("hero-fact-card").first().getByTitle("Comments").click();
+    await page.waitForTimeout(300);
+    const y0 = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, 120);
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 2000 }).toBeGreaterThan(y0 + 60);
+    const y1 = await page.evaluate(() => scrollY);
+    await page.waitForTimeout(500);
+    expect(Math.abs((await page.evaluate(() => scrollY)) - y1)).toBeLessThan(2);
+  });
+
+  test("Space on a focused action button is the button's, never the list's", async ({ page }) => {
+    const share = page.getByTestId("hero-fact-card").first().getByTitle("Share");
+    await share.focus();
+    const y0 = await page.evaluate(() => scrollY);
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(y0);
+  });
+
+  test("a wheel inside an open Share dialog, at its scroll limit, leaves the fact behind it in place", async ({ page }) => {
+    const first = page.getByTestId("hero-fact-card").first();
+    const top0 = (await first.boundingBox())!.y;
+    await first.getByTitle("Share").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await page.waitForTimeout(400);
+    expect(Math.abs((await first.boundingBox())!.y - top0)).toBeLessThan(2);
+  });
+});
+
+test.describe("The Facts page on a short screen: a phone held sideways (Issue #1738)", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: SIDEWAYS });
+
+  test.beforeEach(async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+  });
+
+  /** The card resting just below the slim row when shown, or at the top when the row is hidden. */
+  async function restingShort(page: Page): Promise<string | null> {
+    return page.evaluate(() => {
+      const hidden = document.documentElement.dataset.chrome === "hidden";
+      const bar = document.querySelector("[data-facts-bar]") as HTMLElement;
+      const slot = hidden ? 0 : bar.offsetHeight;
+      const c = [...document.querySelectorAll('[data-testid="hero-fact-card"]')].find((e) => Math.abs(e.getBoundingClientRect().top - (slot + 12)) < 3);
+      return c?.getAttribute("data-fact-id") ?? null;
+    });
+  }
+
+  for (const shape of ["portrait", "landscape"] as const) {
+    test(`the slim row stands in for the header; swiping down the list hides it and the tab bar, up brings them back; the ${shape} card's actions are on screen both ways`, async ({ page }, info) => {
+      await stubHeroPictures(page, { shapes: { 9100: shape, 9101: shape } });
+      await page.goto("/goat");
+      await expect(page.getByTestId("facts-slim-row")).toBeVisible();
+      await expect(page.locator("[data-phone-header]")).toBeHidden();
+      await expect(page.getByTestId("member-help-control")).toBeHidden();
+      const bar = (await page.locator("[data-facts-bar]").boundingBox())!;
+      expect(bar.height).toBeLessThan(80);
+      const actionsInView = async (id: string) => {
+        const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${id}"]`);
+        const share = (await card.getByTitle("Share").boundingBox())!;
+        const nav = (await page.locator("[data-bottom-nav]").boundingBox())!;
+        const hidden = await page.evaluate(() => document.documentElement.dataset.chrome === "hidden");
+        expect(share.y).toBeGreaterThanOrEqual(0);
+        expect(share.y + share.height).toBeLessThanOrEqual(hidden ? SIDEWAYS.height : nav.y);
+      };
+      await actionsInView("9100");
+      await page.screenshot({ path: info.outputPath(`sideways-${shape}-shown.png`) });
+      await swipe(page, 300, 180);
+      await expect.poll(() => restingShort(page), { timeout: 3000 }).toBe("9101");
+      expect(await page.evaluate(() => document.documentElement.dataset.chrome)).toBe("hidden");
+      await expect.poll(async () => (await page.locator("[data-facts-bar]").boundingBox())!.y + bar.height, { timeout: 2000 }).toBeLessThanOrEqual(1);
+      await actionsInView("9101");
+      await page.screenshot({ path: info.outputPath(`sideways-${shape}-hidden.png`) });
+      await swipe(page, 150, 270);
+      await expect.poll(() => restingShort(page), { timeout: 3000 }).toBe("9100");
+      expect(await page.evaluate(() => document.documentElement.dataset.chrome ?? "")).toBe("");
+      await actionsInView("9100");
+    });
+  }
+
+  test("the slim row's Search, help and signed-out account open what the phone header's do", async ({ page }) => {
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await page.getByTestId("slim-search").click();
+    await expect(page.getByRole("combobox").or(page.getByRole("searchbox")).first()).toBeVisible();
+    await page.getByTestId("slim-account").click();
+    await expect(page.getByTestId("slim-account-menu")).toBeVisible();
+    await expect(page.getByTestId("slim-account-menu").getByRole("button", { name: /sign in/i })).toBeVisible();
+    await page.getByTestId("slim-help").click();
+    await expect(page.getByTestId("member-help-panel")).toBeVisible();
+  });
+
+  test("Report a Bug moves into the slim row on the Facts page and back to its corner elsewhere", async ({ page }) => {
+    await stubHeroPictures(page);
+    await page.goto("/pricing");
+    // CI runs without a DSN: start the app's own Sentry with its feedback
+    // integration and a placeholder DSN that never receives anything here.
+    await page.evaluate(async () => {
+      const { Sentry } = await import(/* @vite-ignore */ "/src/lib/sentry.ts");
+      Sentry.init({ dsn: "https://public@example.invalid/1", integrations: [Sentry.feedbackIntegration({ colorScheme: "system" })], sendDefaultPii: false, beforeSend: () => null });
+    });
+    await expect(page.locator("#sentry-feedback .widget__actor")).toBeVisible();
+    await page.evaluate(() => { history.pushState({}, "", "/goat"); dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(page.getByTestId("slim-report-bug")).toBeVisible();
+    await expect(page.locator("#sentry-feedback .widget__actor")).toBeHidden();
+    await page.getByTestId("slim-report-bug").click();
+    await expect(page.locator("#sentry-feedback form")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { history.pushState({}, "", "/pricing"); dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(page.locator("#sentry-feedback .widget__actor")).toBeVisible();
+  });
+
+  test("turning the phone keeps a comment draft and the fact in view", async ({ page }) => {
+    await stubHeroPictures(page);
+    await page.setViewportSize(PHONE);
+    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD); // a member, so the comment box is there
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await swipe(page, 700, 560);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    const card = page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]');
+    await card.getByTitle("Comments").click();
+    const box = card.getByRole("textbox").first();
+    await box.fill("still here after the turn");
+    await page.setViewportSize(SIDEWAYS);
+    await expect(page.getByTestId("facts-slim-row")).toBeVisible();
+    await expect(card.getByRole("textbox").first()).toHaveValue("still here after the turn");
+    await page.setViewportSize(PHONE);
+    await expect(card.getByRole("textbox").first()).toHaveValue("still here after the turn");
+  });
+});
+
+test.describe("A short screen is a phone on every page (Issue #1738)", () => {
+  for (const viewport of [SIDEWAYS, { width: 1100, height: 450 }]) {
+    for (const path of ["/library", "/profile", "/pricing"]) {
+      test(`${path} at ${viewport.width}×${viewport.height} has the phone's tab bar and none of the tablet's rows`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await seedIdentity(page, "Raena", "she/her");
+        await page.goto(path);
+        await expect(page.locator("[data-bottom-nav]")).toBeVisible();
+        await expect(page.locator("[data-phone-header]")).toBeVisible();
+      });
+    }
+  }
+
+  test("the Share dialog takes its phone placement sideways", async ({ page }) => {
+    await page.setViewportSize(SIDEWAYS);
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await page.getByTestId("hero-fact-card").first().getByTitle("Share").click();
+    const box = (await page.getByRole("dialog").boundingBox())!;
+    expect(Math.round(box.y)).toBe(16);
   });
 });

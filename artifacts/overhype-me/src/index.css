@@ -2,6 +2,22 @@
    leaves the site for a typeface (launch Phase 14, increment 2). */
 @import "tailwindcss";
 
+/* A short screen is a phone (Issue #1738; plan PLAN_FACTS_CARDS_EVERYWHERE.md).
+   A phone held sideways is 667–932px wide but under 450px tall; on width alone
+   it got the tablet shell. Every width breakpoint therefore also asks for more
+   than 500px of height, so a screen 500px tall or less sees exactly the class
+   set a portrait phone sees, never a mix. Redefining a built-in variant keeps
+   its place in the cascade (sm < md < lg < xl < 2xl). `max-sm` is the inverse
+   of `sm`. `short` is the short screen itself. The same condition, in
+   JavaScript, is hooks/use-mobile.tsx. */
+@custom-variant sm (@media (width >= 40rem) and (height > 500px));
+@custom-variant md (@media (width >= 48rem) and (height > 500px));
+@custom-variant lg (@media (width >= 64rem) and (height > 500px));
+@custom-variant xl (@media (width >= 80rem) and (height > 500px));
+@custom-variant 2xl (@media (width >= 96rem) and (height > 500px));
+@custom-variant max-sm (@media not ((width >= 40rem) and (height > 500px)));
+@custom-variant short (@media (height <= 500px));
+
 @theme inline {
   --font-sans: 'Inter', sans-serif;
   --font-display: 'Oswald', sans-serif;
@@ -148,7 +164,7 @@
   --actor-inset: auto auto calc(56px + env(safe-area-inset-bottom, 0px)) 0;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 501px) {
   #sentry-feedback {
     --actor-inset: auto auto 0 0;
   }
@@ -159,7 +175,7 @@
    would cover it (the widget draws above everything). Hide Sentry's button
    until the notice is dismissed (David's choice, #1611 Q1). From 768px up the
    notice sits at the bottom right, clear of it. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) {
   body:has([data-testid="analytics-notice"]) #sentry-feedback {
     display: none;
   }
@@ -183,5 +199,29 @@
   }
   html {
     scroll-behavior: auto !important;
+  }
+}
+
+/* The Facts page on a short screen (Issue #1738): its sticky bar is the one
+   slim row, holding what the phone header holds, so the phone header and the
+   floating help button step aside (Sentry's button is moved into the row in
+   JavaScript, FactsSlimRow.tsx). While the list moves down a card the row and
+   the bottom tab bar slide away (data-chrome="hidden" on the root, set by
+   HeroFactList); moving up brings them back. Under reduced motion they are
+   placed, not slid (the reduced-motion block below finishes transitions). */
+@media (max-height: 500px) {
+  body:has([data-facts-bar]) [data-phone-header],
+  body:has([data-facts-bar]) [data-testid="member-help-control"] {
+    display: none;
+  }
+  [data-facts-bar],
+  body:has([data-facts-bar]) [data-bottom-nav] {
+    transition: transform 180ms ease-out;
+  }
+  html[data-chrome="hidden"] [data-facts-bar] {
+    transform: translateY(-100%);
+  }
+  html[data-chrome="hidden"] body:has([data-facts-bar]) [data-bottom-nav] {
+    transform: translateY(100%);
   }
 }

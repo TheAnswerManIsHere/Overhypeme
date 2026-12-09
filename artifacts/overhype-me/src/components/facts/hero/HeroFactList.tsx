@@ -1,5 +1,5 @@
 /**
- * @purpose The phone Facts page's list (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's.
+ * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a wheel or trackpad gesture moves one card, its inertia tail swallowed, and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, type RefObject } from "react";
@@ -7,6 +7,8 @@ import type { FactSummary } from "@workspace/api-client-react";
 import { HeroFactCard } from "./HeroFactCard";
 import { useHeroPictures } from "./heroPictures";
 import { scrollBehavior } from "@/lib/motion";
+import { useFactExpansion } from "@/contexts/fact-expansion-context";
+import { isShortScreen } from "@/hooks/use-mobile";
 
 /** A swipe moves one card once the finger has travelled this far … */
 const SWIPE_MIN_PX = 40;
@@ -25,6 +27,67 @@ const AT_REST_PX = 4;
 /** The gap between cards (the list's gap-3), and how much of the next card shows below one at rest. */
 const LIST_GAP = 12;
 const PEEK_PX = 16;
+/** Wheel events closer together than this are one gesture (a trackpad's inertia tail included). */
+const WHEEL_GAP_MS = 200;
+/** A wheel gesture moves a card once it has travelled this far (px, after normalising). */
+const WHEEL_STEP_PX = 40;
+
+/** A wheel event's vertical travel in pixels, whatever unit it came in. */
+export function wheelPixels(e: { deltaY: number; deltaMode: number }, viewportH: number): number {
+  return e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * viewportH : e.deltaY;
+}
+
+/**
+ * Who a new wheel or key gesture belongs to, and where it takes the list.
+ * `dir` is +1 down the list, -1 up. The browser's ("free") when the list is
+ * released (comments open, a dialog holding the page, the gesture begun in a
+ * surface of its own), when the page sits below the last card's resting place,
+ * or when the gesture leaves the list outward
+ * from its first or last card; otherwise the index of the card it moves to.
+ * Above the first card's resting place it is the browser's too, save one case:
+ * a move down while the first card is already whole on screen (`firstWhole`;
+ * the top of a desktop page, its header showing) goes to the second card, as
+ * from the first at rest.
+ */
+export function pageTarget({ dir, idx, count, released, aboveStart, pastEnd, firstWhole = false }: {
+  dir: number; idx: number; count: number; released: boolean; aboveStart: boolean; pastEnd: boolean; firstWhole?: boolean;
+}): number | "free" {
+  if (released || pastEnd || dir === 0 || count === 0) return "free";
+  if (aboveStart) return dir > 0 && firstWhole && count > 1 ? 1 : "free";
+  const to = idx + Math.sign(dir);
+  return to < 0 || to >= count ? "free" : to;
+}
+
+/** A dialog, menu or popup that keeps its own wheel and keys. */
+const OWN_SURFACE = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]';
+/** A focused element that keeps its own keys. */
+const OWN_KEYS = 'a[href],button,input,textarea,select,summary,[contenteditable=""],[contenteditable="true"],[role="button"],[role="link"],[role="tab"],[role="textbox"],[role="combobox"],[role="slider"],[tabindex]:not([tabindex="-1"])';
+
+/** Whether something between `el` and the page can itself scroll in `dir`. */
+function scrollsItself(el: Element | null, dir: number): boolean {
+  for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight) {
+      if (dir > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) return true;
+    }
+  }
+  return false;
+}
+
+/** A modal holds the page's scroll (Radix and our dialogs lock the body). */
+function pageLocked(): boolean {
+  const b = document.body;
+  return b.hasAttribute("data-scroll-locked") || getComputedStyle(b).overflow === "hidden";
+}
+
+/** Shows or hides the short screen's bars (index.css styles data-chrome). */
+function setChromeHidden(hidden: boolean) {
+  const root = document.documentElement;
+  if (hidden) root.dataset.chrome = "hidden"; else delete root.dataset.chrome;
+}
+function chromeHidden(): boolean {
+  return document.documentElement.dataset.chrome === "hidden";
+}
 
 /**
  * Where a swipe ends: one card on (`dy` > 0, swiping up) or back, once the
@@ -61,6 +124,13 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   /** The fact at rest, or being glided to; null above the first card or before any swipe. */
   const currentId = useRef<number | null>(null);
 
+  // While any fact's comments are open the list lets wheel, keys and the idle
+  // snap alone: comments open in the page, and reading them is scrolling it.
+  const expansion = useFactExpansion();
+  const commentsOpen = facts.some((f) => expansion.isExpanded(f.id));
+  const released = useRef(commentsOpen);
+  released.current = commentsOpen;
+
   // A new list (tab or filter change) starts from its first fact.
   const firstId = facts[0]?.id;
   useEffect(() => { currentId.current = null; }, [firstId]);
@@ -76,6 +146,9 @@ export function HeroFactList({ facts, ranked, slotRef }: {
    */
   const slotBottom = useCallback(() => {
     const slot = slotRef.current;
+    // On a short screen the bar slides away while the list moves down: a card
+    // then rests at the top of the screen.
+    if (chromeHidden() && isShortScreen()) return 0;
     return slot ? (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight : 0;
   }, [slotRef]);
 
@@ -110,8 +183,11 @@ export function HeroFactList({ facts, ranked, slotRef }: {
    * at the speed it had, toward the new place — so the landing never moves.
    * Under reduced motion the card is placed at once.
    */
-  const glideTo = useCallback((factId: number, v0 = 0) => {
+  const glideTo = useCallback((factId: number, v0 = 0, dir = 0) => {
     stop();
+    // A short screen's bars go with the direction of travel, set before the
+    // resting place is read so it is read for the state they are moving to.
+    if (isShortScreen() && dir !== 0) setChromeHidden(dir > 0 && facts[0]?.id !== factId);
     let to = restOf(factId);
     if (to == null) return;
     currentId.current = factId;
@@ -130,7 +206,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       anim.current = requestAnimationFrame(step);
     };
     anim.current = requestAnimationFrame(step);
-  }, [restOf]);
+  }, [restOf, facts]);
 
   useEffect(() => {
     const firstRest = () => restOf(facts[0]?.id);
@@ -144,6 +220,13 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       const first = firstRest();
       return first != null && window.scrollY < first - AT_REST_PX;
     };
+    // The first card whole on screen, above the bottom navigation where there is one.
+    const firstWhole = () => {
+      const el = cards.current.get(facts[0]?.id ?? -1);
+      const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+      const navH = nav && getComputedStyle(nav).display !== "none" ? nav.offsetHeight : 0;
+      return !!el && el.getBoundingClientRect().bottom <= window.innerHeight - navH;
+    };
     let idle: number | undefined;
     let gesture: {
       y0: number; x0: number; scroll0: number; startIdx: number;
@@ -155,14 +238,18 @@ export function HeroFactList({ facts, ranked, slotRef }: {
 
     const onScroll = () => {
       window.clearTimeout(idle);
-      if (gesture || anim.current != null) return;
+      // Free above the first card, a short screen's bars are always shown.
+      if (chromeHidden() && isShortScreen() && (window.scrollY <= 0 || aboveStart())) setChromeHidden(false);
+      if (gesture || anim.current != null || released.current) return;
       // A wheel, a keyboard or a swipe that began off the list: snap once it stops.
       // Never off the very top of the page, however near the first card's
       // resting place is: without the strip that place is a few pixels down,
       // closer than AT_REST_PX, and the top is where a pull down lands and the
       // browser's pull-to-refresh lives (Issue #1730).
       idle = window.setTimeout(() => {
-        if (pastEnd() || aboveStart() || window.scrollY <= 0) return;
+        // A glide or drag begun since the scroll that armed this owns the list.
+        if (gesture || anim.current != null) return;
+        if (pastEnd() || aboveStart() || window.scrollY <= 0 || released.current || pageLocked()) return;
         const f = facts[nearest()];
         if (f) glideTo(f.id);
       }, SCROLL_IDLE_MS);
@@ -216,7 +303,60 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       if (pastEnd() && v >= 0) return;
       const target = swipeTarget({ dy: g.y0 - last.y, v, startIdx: g.startIdx, count: facts.length });
       const f = target == null ? undefined : facts[target];
-      if (f) glideTo(f.id, v);
+      if (f) glideTo(f.id, v, target! - g.startIdx);
+    };
+
+    /** The card the list is at now: the one at rest or being glided to, else the nearest. */
+    const currentIdx = () => {
+      const i = currentId.current == null ? -1 : facts.findIndex((f) => f.id === currentId.current);
+      return i >= 0 && (anim.current != null || Math.abs((restOf(currentId.current!) ?? -1e9) - window.scrollY) <= AT_REST_PX) ? i : nearest();
+    };
+    const targetFor = (dir: number, released: boolean) =>
+      pageTarget({ dir, idx: currentIdx(), count: facts.length, released, aboveStart: aboveStart(), pastEnd: pastEnd(), firstWhole: firstWhole() });
+
+    // A wheel or trackpad gesture: classified on its first event, then owned
+    // to its end. The list's moves one card at its first WHEEL_STEP_PX and
+    // swallows the rest, inertia included.
+    // A pause in the events ends a gesture, except while the glide it started
+    // is still running and the wheel still turns its way: a hitch in a
+    // trackpad's inertia tail on a busy page is not a second flick.
+    let wheel: { mine: boolean; acc: number; moved: boolean; last: number; dir: number } | null = null;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // pinch-zoom
+      const dy = wheelPixels(e, window.innerHeight);
+      if (wheel && e.timeStamp - wheel.last > WHEEL_GAP_MS
+        && !(wheel.moved && anim.current != null && Math.sign(dy) === wheel.dir)) wheel = null;
+      if (!wheel) {
+        if (dy === 0) return; // sideways: not ours, and not a start
+        const target = e.target instanceof Element ? e.target : null;
+        const own = e.defaultPrevented || pageLocked() || !!target?.closest(OWN_SURFACE) || scrollsItself(target, Math.sign(dy));
+        wheel = { mine: targetFor(Math.sign(dy), released.current || own) !== "free", acc: 0, moved: false, last: e.timeStamp, dir: 0 };
+      }
+      wheel.last = e.timeStamp;
+      if (!wheel.mine) return;
+      e.preventDefault();
+      if (wheel.moved) return;
+      wheel.acc += dy;
+      if (Math.abs(wheel.acc) < WHEEL_STEP_PX) return;
+      const dir = Math.sign(wheel.acc);
+      const to = targetFor(dir, false);
+      wheel.moved = true;
+      wheel.dir = dir;
+      if (to !== "free") glideTo(facts[to]!.id, 0, dir);
+    };
+
+    // The arrow, Page and space keys, when nothing focused keeps its own keys.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const dir = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey) ? 1
+        : e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey) ? -1 : 0;
+      if (!dir) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const own = pageLocked() || !!target?.closest(OWN_KEYS) || !!target?.closest(OWN_SURFACE);
+      const to = targetFor(dir, released.current || own);
+      if (to === "free") return;
+      e.preventDefault();
+      glideTo(facts[to]!.id, 0, dir);
     };
 
     // A card that changes height while the list is at rest (a late picture
@@ -231,6 +371,8 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     cards.current.forEach((el) => resized?.observe(el));
 
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKey);
     window.addEventListener("touchstart", down, { passive: true });
     window.addEventListener("touchmove", move, { passive: false });
     window.addEventListener("touchend", up, { passive: true });
@@ -238,6 +380,8 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     return () => {
       resized?.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
       window.removeEventListener("touchstart", down);
       window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", up);
@@ -268,6 +412,20 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     window.addEventListener("resize", measure);
     return () => { resized?.disconnect(); window.removeEventListener("resize", measure); };
   }, [slotRef]);
+
+  // Leaving the page (or the list) always brings a short screen's bars back.
+  useEffect(() => () => setChromeHidden(false), []);
+
+  // Closing comments with a mouse or keyboard returns the list to a card; on
+  // touch the next swipe does that, as before.
+  const wasOpen = useRef(commentsOpen);
+  useEffect(() => {
+    const closed = wasOpen.current && !commentsOpen;
+    wasOpen.current = commentsOpen;
+    if (!closed || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
+    const f = facts[nearest()];
+    if (f) glideTo(f.id);
+  }, [commentsOpen, facts, glideTo, nearest]);
 
   const pictures = useHeroPictures(facts.map((f) => f.id));
 
