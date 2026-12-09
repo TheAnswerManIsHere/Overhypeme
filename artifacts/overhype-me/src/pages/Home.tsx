@@ -5,10 +5,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
-import { FactCard } from "@/components/facts/FactCard";
 import { HeroFactList } from "@/components/facts/hero/HeroFactList";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useShortScreen } from "@/hooks/use-mobile";
+import { FactsSlimRow } from "@/components/facts/FactsSlimRow";
 import { Layout } from "@/components/layout/Layout";
 import { useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
 import { WelcomeScreen } from "@/components/welcome-prototype/WelcomeScreen";
@@ -52,9 +52,9 @@ const FIRST_SCREEN_FACTS = 6;
 
 
 // A tab link keeps the address's query, so the filter stays as the visitor moves between tabs.
-function TabRow({ active, query }: { active: FactTab | undefined; query: string }) {
+function TabRow({ active, query, compact = false }: { active: FactTab | undefined; query: string; compact?: boolean }) {
   return (
-    <nav aria-label="Fact lists" className="flex gap-1 overflow-x-auto no-scrollbar px-4 md:px-0 pt-3" data-testid="fact-tabs">
+    <nav aria-label="Fact lists" className={cn("flex gap-1 overflow-x-auto no-scrollbar", compact ? "px-0" : "px-4 md:px-0 pt-3")} data-testid="fact-tabs">
       {FACT_TABS.map((t) => {
         const on = active?.id === t.id;
         return (
@@ -63,7 +63,8 @@ function TabRow({ active, query }: { active: FactTab | undefined; query: string 
             href={`${t.path}${query}`}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "flex-shrink-0 px-3 md:px-4 py-2 font-display text-sm md:text-base uppercase tracking-wider border-b-2 transition-colors",
+              "flex-shrink-0 font-display text-sm md:text-base uppercase tracking-wider border-b-2 transition-colors",
+              compact ? "px-2 py-1.5" : "px-3 md:px-4 py-2",
               on ? "text-foreground border-primary" : "text-muted-foreground border-transparent hover:text-foreground",
             )}
           >
@@ -153,9 +154,11 @@ export default function Home() {
   const { facts, isLoading, error } = pages;
   const filtered = !!filter || selectedTags.length > 0;
 
-  // On a phone the list is hero-size cards that snap one per swipe, each
-  // resting just below the sticky bar (Issue #1673).
-  const isPhone = useIsMobile();
+  // On every screen the list is hero-size cards that move one at a time, each
+  // resting just below the sticky bar (Issue #1673; on desktop and short
+  // screens, Issue #1738). A short screen (a phone held sideways) folds the
+  // phone header and this bar into one slim row.
+  const short = useShortScreen();
   const stickyRef = useRef<HTMLDivElement>(null);
 
   // The strip waits for the open tab's first screen, which it never offers.
@@ -178,6 +181,20 @@ export default function Home() {
   // A picked tag outside the top 30 (from a link) still shows, so it can be removed.
   const railTags = [...selectedTags.filter((t) => !hashtags.some((h) => h.name === t)).map((name) => ({ name })), ...hashtags];
 
+  const tagsButton = (
+    <button
+      type="button"
+      onClick={() => setShowTagsMobile((v) => !v)}
+      aria-expanded={showTagsMobile}
+      className={cn(
+        "md:hidden flex-shrink-0 px-3 h-9 rounded-full text-xs font-bold uppercase tracking-wide transition-colors",
+        selectedTags.length ? "bg-primary text-white" : "bg-card border border-border text-muted-foreground",
+      )}
+    >
+      # Tags{selectedTags.length ? ` (${selectedTags.length})` : ""}
+    </button>
+  );
+
   const railSkeleton = (
     <div className="flex gap-2 px-4 md:px-0 py-3">
       {Array.from({ length: 6 }).map((_, i) => (
@@ -199,8 +216,25 @@ export default function Home() {
           own measured height (it grows with the name row; Navbar.tsx
           publishes it); from tablet up, the 65px top bar and the 45px
           Facts/Library/Activity row (Navbar.tsx, PrimaryNav.tsx). */}
-      <div ref={stickyRef} className="sticky top-[var(--mobile-header-h,56px)] md:top-[109px] z-30 bg-background/95 backdrop-blur border-b border-border">
+      {/* On a short screen the bar is the slim row and pins to the very top
+          (index.css hides the phone header beside it). */}
+      <div ref={stickyRef} data-facts-bar className="sticky top-[var(--mobile-header-h,56px)] short:top-0 md:top-[109px] z-30 bg-background/95 backdrop-blur border-b border-border">
         <div className="max-w-[1120px] mx-auto md:px-6">
+          {short ? (
+            <FactsSlimRow
+              tabs={<TabRow active={tab} query={query} compact />}
+              filterActive={!!filter}
+              filter={
+                <ListFilter
+                  value={view.q}
+                  onChange={(q) => setFilter({ ...view, q }, true)}
+                  listName="these facts"
+                  matches={tab && !isLoading && !error ? pages.total : null}
+                />
+              }
+              tags={tagsButton}
+            />
+          ) : (<>
           <TabRow active={tab} query={query} />
           <div className="flex items-center gap-2 px-4 md:px-0 py-2">
             <ListFilter
@@ -210,18 +244,9 @@ export default function Home() {
               matches={tab && !isLoading && !error ? pages.total : null}
               className="flex-1 min-w-0"
             />
-            <button
-              type="button"
-              onClick={() => setShowTagsMobile((v) => !v)}
-              aria-expanded={showTagsMobile}
-              className={cn(
-                "md:hidden flex-shrink-0 px-3 h-9 rounded-full text-xs font-bold uppercase tracking-wide transition-colors",
-                selectedTags.length ? "bg-primary text-white" : "bg-card border border-border text-muted-foreground",
-              )}
-            >
-              # Tags{selectedTags.length ? ` (${selectedTags.length})` : ""}
-            </button>
+            {tagsButton}
           </div>
+          </>)}
           <div className={cn(showTagsMobile ? "block" : "hidden", "md:block")}>
             {hashtagsLoading ? railSkeleton : <HashtagRail hashtags={railTags} selectedTags={selectedTags} onToggle={toggleTag} />}
           </div>
@@ -229,14 +254,15 @@ export default function Home() {
       </div>
 
       {/* ── The list ─────────────────────────────────────────── */}
-      <section className="max-w-[1120px] mx-auto px-4 md:px-6 py-4 md:py-6" data-testid="fact-list" data-tab={tab?.id ?? ""}>
+      {/* One centred column on every screen wider than a phone (Q1: 1). */}
+      <section className="max-w-[1120px] md:max-w-[680px] mx-auto px-4 md:px-6 py-4 md:py-6" data-testid="fact-list" data-tab={tab?.id ?? ""}>
         {/* Back after a week or more: one fact they have not seen, once per session (Q8: 1). Not for a visitor without a name: the teaser's place. */}
         {name && <ReturningStrip firstScreenIds={firstScreenIds} />}
 
         {(isLoading || !tab) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5 animate-pulse" aria-busy="true">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-48 md:h-64 bg-card rounded-[20px] border border-border" />
+          <div className="flex flex-col gap-3 animate-pulse" aria-busy="true">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-[44svh] min-h-[300px] short:min-h-0 bg-card rounded-[20px] border border-border" />
             ))}
           </div>
         )}
@@ -250,13 +276,7 @@ export default function Home() {
         {tab && !isLoading && !error && (
           facts.length > 0 ? (
             <>
-              {isPhone ? (
-                <HeroFactList facts={facts} ranked={tab.ranked} slotRef={stickyRef} />
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
-                  {facts.map((fact, idx) => <FactCard key={fact.id} fact={fact} index={idx} showRank={tab.ranked} />)}
-                </div>
-              )}
+              <HeroFactList facts={facts} ranked={tab.ranked} slotRef={stickyRef} />
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
             </>
           ) : (
@@ -264,29 +284,6 @@ export default function Home() {
           )
         )}
 
-        {/* Desktop: Trending Topics, which filter whichever tab is open. */}
-        {hashtags.length > 0 && (
-          <div className="hidden md:block mt-8 rounded-[20px] bg-card border border-border p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <p className="text-[11px] font-bold tracking-[0.16em] text-muted-foreground uppercase font-display mb-3">Trending Topics</p>
-            <div className="flex flex-wrap gap-2">
-              {hashtags.slice(0, 20).map((tag) => (
-                <button
-                  key={tag.name}
-                  onClick={() => toggleTag(tag.name)}
-                  aria-pressed={selectedTags.includes(tag.name)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors",
-                    selectedTags.includes(tag.name)
-                      ? "bg-primary text-white"
-                      : "bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/40",
-                  )}
-                >
-                  #{tag.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
     </Layout>
   );
