@@ -32,7 +32,8 @@ describe("migration 0199: the reaction row", () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      // The previous release's shape.
+      // The previous release's shape: the single reaction_type (0225 dropped it),
+      await client.query(`ALTER TABLE reactions ADD COLUMN reaction_type varchar(16)`);
       await client.query(`DROP INDEX IF EXISTS "UQ_reactions_user_target"`);
       await client.query(`ALTER TABLE reactions DROP CONSTRAINT IF EXISTS reactions_target_type_check`);
       await client.query(`CREATE UNIQUE INDEX "UQ_reactions_user_target_type" ON reactions (user_id, target_type, target_id, reaction_type)`);

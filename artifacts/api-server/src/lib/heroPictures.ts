@@ -8,10 +8,13 @@ import { exampleImagePath, offeredExamplePictures } from "./gags/resolver";
 import { liveContent } from "./contentVisibility";
 import { rowRestricted } from "./reports/restrictions";
 import { shapeOf, type OverhypeShape } from "./overhypes";
+import { loadFaceMasks } from "./exampleFaceMasks";
+import type { StoredExampleFaceMask } from "@workspace/db";
 
 export type HeroPicture =
-  | { factId: number; imageUrl: string; source: "own" | "example"; shape: OverhypeShape }
-  | { factId: number; imageUrl: null; source: null; shape: null };
+  | { factId: number; imageUrl: string; source: "own"; shape: OverhypeShape; faceMask: null }
+  | { factId: number; imageUrl: string; source: "example"; shape: OverhypeShape; faceMask: StoredExampleFaceMask | null }
+  | { factId: number; imageUrl: null; source: null; shape: null; faceMask: null };
 
 /** A picture's address and its shape. */
 type Picture = { imageUrl: string; shape: OverhypeShape };
@@ -46,11 +49,13 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
 export async function heroPictures(factIds: number[], userId: string | null): Promise<HeroPicture[]> {
   const own = userId ? await ownHeroPictures(userId, factIds) : new Map<number, Picture>();
   const examples = await offeredExamplePictures(factIds.filter((id) => !own.has(id)));
+  // Where a moderator placed the face cut-out on each example (prototype, Issue #1733).
+  const masks = await loadFaceMasks([...examples.values()].map((e) => e.attemptId));
   return factIds.map((factId): HeroPicture => {
     const mine = own.get(factId);
-    if (mine) return { factId, imageUrl: mine.imageUrl, source: "own", shape: mine.shape };
+    if (mine) return { factId, imageUrl: mine.imageUrl, source: "own", shape: mine.shape, faceMask: null };
     const example = examples.get(factId);
-    if (example) return { factId, imageUrl: exampleImagePath(example.attemptId), source: "example", shape: shapeOf(example.renderControls) };
-    return { factId, imageUrl: null, source: null, shape: null };
+    if (example) return { factId, imageUrl: exampleImagePath(example.attemptId), source: "example", shape: shapeOf(example.renderControls), faceMask: masks.get(example.attemptId) ?? null };
+    return { factId, imageUrl: null, source: null, shape: null, faceMask: null };
   });
 }

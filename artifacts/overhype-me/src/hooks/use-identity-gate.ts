@@ -342,3 +342,28 @@ export function useRenderIdentity(): RenderIdentity {
   const account = user as { displayName?: string | null; pronouns?: string | null } | null;
   return renderIdentityFor(isDismissed, isAuthenticated ? "signedIn" : "signedOut", account, { name, pronouns, pronounsSupplied });
 }
+
+/**
+ * The name the visitor, a link or the account supplied, or null when the page
+ * would render the fallback (prototype, Issue #1733: the face cut-out's label
+ * says "Sam's face here" only for a supplied name). Resolved as
+ * `renderIdentityFor` resolves the name half, known by where it came from.
+ */
+export function suppliedNameFor(
+  dismissedTab: boolean,
+  auth: IdentityAuthState,
+  account: { displayName?: string | null } | null,
+  browserName: string,
+): string | null {
+  const name = dismissedTab
+    ? ((auth === "signedIn" ? account?.displayName?.trim() : "") || browserName.trim())
+    : browserName.trim();
+  return name || null;
+}
+
+export function useSuppliedName(): string | null {
+  const { user, isAuthenticated } = useAuth();
+  const { name } = usePersonName();
+  const isDismissed = useIdentityDismissed();
+  return suppliedNameFor(isDismissed, isAuthenticated ? "signedIn" : "signedOut", user as { displayName?: string | null } | null, name);
+}

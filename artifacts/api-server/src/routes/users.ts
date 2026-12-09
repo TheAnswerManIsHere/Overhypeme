@@ -28,7 +28,10 @@ import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
 import crypto from "crypto";
-import { sendEmail, buildEmailChangeVerificationEmail } from "../lib/email";
+import { sendEmail, buildEmailChangeVerificationEmail, buildEmailChangeRequestedEmail } from "../lib/email";
+import bcrypt from "bcryptjs";
+import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
+import { hasConnectProof } from "../lib/signInIdentities";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { ObjectNotFoundError } from "../lib/objectStorage";
 import { isRetryableMediaError } from "../lib/mediaBackup/preserve";
@@ -49,6 +52,9 @@ import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 
 const router: IRouter = Router();
+
+/** Per account: email change requests (Issue #1717). Each sends a message to an address the requester chose. */
+const EMAIL_CHANGE_RATE = { limit: 5, windowMs: 60 * 60 * 1000 };
 
 /**
  * A profile photo's ACL change failed, so nothing was saved. A retryable media
@@ -240,12 +246,14 @@ router.patch("/users/me", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const userId = req.user.id;
 
-  const { displayName, firstName, lastName, pronouns, email, profileImageUrl } = req.body as {
+  const { displayName, firstName, lastName, pronouns, email, password, profileImageUrl } = req.body as {
     displayName?: string;
     firstName?: string;
     lastName?: string;
     pronouns?: string;
     email?: string;
+    /** Asked only with `email`, for an account that has a password (Issue #1717). */
+    password?: unknown;
     profileImageUrl?: unknown;
   };
 
@@ -299,6 +307,8 @@ router.patch("/users/me", async (req: Request, res: Response) => {
   // nsfwModeEnabled is withdrawn (launch Phase 5, S13): ignored if sent.
 
   let emailVerificationPending = false;
+  /** The address the account had when a change was requested, told about it (Issue #1717). */
+  let oldAddress: string | null = null;
 
   if (email !== undefined) {
     if (typeof email !== "string" || !email.includes("@")) {
@@ -306,6 +316,43 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       return;
     }
     const emailNormalized = email.trim().toLowerCase();
+
+    // Issue #1717: a change request is limited per account, and asks the
+    // password (or, for an account without one, a sign-in this recent), as
+    // deleting the account and connecting a sign-in method do. Without both,
+    // a member could mail any stranger without end, and whoever held a
+    // signed-in browser could move the account to their own address and reset
+    // the password from there. Counted before the password is checked, so the
+    // limit also bounds guesses made here.
+    const limit = await checkSharedRateLimit({ endpoint: "users.email-change", userId }, EMAIL_CHANGE_RATE);
+    if (!limit.allowed) {
+      res.setHeader("Retry-After", String(Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000))));
+      res.status(429).json({ error: "Too many email change requests. Please try again later." });
+      return;
+    }
+    const [account] = await db
+      .select({ email: usersTable.email, passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (!account) { res.status(401).json({ error: "Unauthorized" }); return; }
+    if (account.passwordHash) {
+      if (typeof password !== "string" || password.length === 0) {
+        res.status(401).json({ error: "Enter your password to change your email.", code: "PASSWORD_REQUIRED" });
+        return;
+      }
+      if (!(await bcrypt.compare(password, account.passwordHash))) {
+        res.status(401).json({ error: "That password is not right.", code: "REAUTH_FAILED" });
+        return;
+      }
+    } else if (!hasConnectProof(req.authSession, false)) {
+      res.status(401).json({
+        error: "Sign in again to confirm it's you, then change your email.",
+        code: "REAUTH_REQUIRED",
+        providers: [account.googleLinked ? "google" : null, account.appleLinked ? "apple" : null].filter(Boolean),
+      });
+      return;
+    }
 
     // Check uniqueness against confirmed emails (not pending)
     const [existing] = await db
@@ -317,6 +364,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       res.status(409).json({ error: "Email is already in use" });
       return;
     }
+    oldAddress = account.email && account.email !== emailNormalized ? account.email : null;
 
     // Store as pendingEmail and send verification
     updates.pendingEmail = emailNormalized;
@@ -339,6 +387,15 @@ router.patch("/users/me", async (req: Request, res: Response) => {
     });
 
     emailVerificationPending = true;
+  }
+
+  if (emailVerificationPending && oldAddress) {
+    // The address the account has now is told, so an owner whose signed-in
+    // browser someone else is using hears of it before the link is opened.
+    const notice = buildEmailChangeRequestedEmail(updates.pendingEmail as string, `${getSiteBaseUrl()}/profile`);
+    sendEmail({ to: oldAddress, kind: "email_change_requested", ...notice }).catch((err) => {
+      logger.error({ err }, "[users] Failed to send the email change notice to the current address");
+    });
   }
 
   if (Object.keys(updates).length > 0) {

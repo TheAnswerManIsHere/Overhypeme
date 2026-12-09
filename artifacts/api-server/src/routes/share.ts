@@ -14,6 +14,7 @@ import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { memeForRequest } from "../lib/memeVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
 import { recordShareOpen, withShareMarker } from "../lib/shareOpens";
+import { ipFromRequest } from "../lib/transientRenderLog";
 
 const router: IRouter = Router();
 
@@ -53,10 +54,13 @@ function trimAndLower(v: string): string {
   return v.trim().toLowerCase();
 }
 
+/**
+ * The caller's address for the open and invite limits: the one reading every
+ * per-address limit shares (Issue #1715). The left-hand `X-Forwarded-For`
+ * entry this used to read is whatever the caller sent.
+ */
 function getClientIp(req: Request): string {
-  const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string" && fwd.trim()) return fwd.split(",")[0]?.trim() ?? "unknown";
-  return req.ip || req.socket.remoteAddress || "unknown";
+  return ipFromRequest(req);
 }
 
 /** What an invite links to: a page personalised for the recipient, or a meme or an Overhype, which is the same for everyone. */

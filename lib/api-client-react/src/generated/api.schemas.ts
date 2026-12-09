@@ -229,6 +229,31 @@ export interface ExternalLink {
   createdAt: string;
 }
 
+export interface ExampleFaceMaskBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * @nullable
+ */
+export type ExampleFaceMaskBend = {
+  x: number;
+  y: number;
+} | null;
+
+/**
+ * A face cut-out placement, every value a fraction of the picture (0..1).
+ */
+export interface ExampleFaceMask {
+  oval: ExampleFaceMaskBox;
+  label: ExampleFaceMaskBox | null;
+  /** @nullable */
+  bend: ExampleFaceMaskBend;
+}
+
 export interface OverhypeExample {
   gagId: number;
   /**
@@ -238,6 +263,8 @@ export interface OverhypeExample {
   description: string | null;
   /** The public, cacheable address of the gag's approved male example. */
   imageUrl: string;
+  /** Where a moderator placed the "your face here" cut-out on this example (prototype, Issue */
+  faceMask?: ExampleFaceMask | null;
 }
 
 export type FactDetail = FactSummary & {
@@ -340,6 +367,8 @@ export interface FactHeroPicture {
   source: FactHeroPictureSource;
   /** @nullable */
   shape: FactHeroPictureShape;
+  /** For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue */
+  faceMask?: ExampleFaceMask | null;
 }
 
 export interface FactHeroPicturesResponse {
@@ -603,6 +632,8 @@ export interface UpdateProfileRequest {
    */
   pronouns?: string;
   email?: string;
+  /** The account's password, asked only with `email` and only for an account that has one (Issue */
+  password?: string;
 }
 
 export interface UpdateProfileResponse {

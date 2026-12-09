@@ -95,8 +95,11 @@ entry (David, 2026-10-21; [`decisions.md`](./decisions.md#2026-10-21--the-dev-ad
   controls the claim (`UnverifiedProviderEmailError`); a verified claim is
   `email_verified: true` (Google) or `"true"` (Apple) and nothing else.
 - **Rate limits** (C4) via the DB-backed `checkSharedRateLimit`, keyed on
-  **`ipFromRequest()`** (CF-Connecting-IP — the raw `X-Forwarded-For` is
-  spoofable, so it is NOT used): `POST /auth/local-login` is limited per IP
+  **`ipFromRequest()`** (CF-Connecting-IP, believed only when the connecting
+  peer is a Cloudflare address, else that peer; the left-hand
+  `X-Forwarded-For` entries are the caller's and never read — Issue #1715,
+  `artifacts/api-server/src/lib/clientAddress.ts`,
+  `docs/cloudflare-rate-limits.md`): `POST /auth/local-login` is limited per IP
   **and**, by a separate counter, per normalized email. The per-IP counter
   counts only **failed** sign-ins (Q5, Issue #1043): every attempt is counted
   on arrival, so concurrent guesses cannot slip past together, and a correct

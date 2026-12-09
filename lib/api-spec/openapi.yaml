@@ -648,6 +648,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many email change requests for this account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /users/me/notifications:
     patch:
@@ -1328,6 +1334,45 @@ components:
         imageUrl:
           type: string
           description: The public, cacheable address of the gag's approved male example.
+        faceMask:
+          allOf:
+            - $ref: "#/components/schemas/ExampleFaceMask"
+          nullable: true
+          description: Where a moderator placed the "your face here" cut-out on this example (prototype, Issue #1733); null while none is placed.
+
+    ExampleFaceMask:
+      type: object
+      required: [oval, label, bend]
+      description: A face cut-out placement, every value a fraction of the picture (0..1).
+      properties:
+        oval:
+          $ref: "#/components/schemas/ExampleFaceMaskBox"
+        label:
+          allOf:
+            - $ref: "#/components/schemas/ExampleFaceMaskBox"
+          nullable: true
+        bend:
+          type: object
+          nullable: true
+          required: [x, y]
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+
+    ExampleFaceMaskBox:
+      type: object
+      required: [x, y, w, h]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        w:
+          type: number
+        h:
+          type: number
 
     FactListResponse:
       type: object
@@ -1435,6 +1480,11 @@ components:
           type: string
           nullable: true
           enum: [portrait, square, landscape, null]
+        faceMask:
+          allOf:
+            - $ref: "#/components/schemas/ExampleFaceMask"
+          nullable: true
+          description: For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue #1733); null otherwise.
 
     FactHeroPicturesResponse:
       type: object
@@ -1787,6 +1837,9 @@ components:
           maxLength: 80
         email:
           type: string
+        password:
+          type: string
+          description: The account's password, asked only with `email` and only for an account that has one (Issue #1717). An account without a password proves itself with a sign-in in the last 10 minutes instead.
 
     UpdateProfileResponse:
       type: object

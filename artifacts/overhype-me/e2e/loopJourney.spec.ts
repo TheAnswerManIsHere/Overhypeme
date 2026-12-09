@@ -19,6 +19,7 @@ import { expect, test, type Browser, type Page, type Route } from "@playwright/t
 import { NO_REACTIONS, factDetail, memeDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
+import { clickFinishSetUp } from "./helpers/finishSetUp";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } from "./helpers/testAccounts";
 
 const FACT_ID = 6301;
@@ -111,9 +112,7 @@ async function registerConfirmOnboard(page: Page, email: string, name: string, p
   await page.getByLabel("Day", { exact: true }).fill("15");
   await page.getByLabel("Year", { exact: true }).fill("1990");
   await page.getByTestId("onboard-legal-agree").check();
-  const finish = page.getByRole("button", { name: "Finish set-up" });
-  await expect(finish).toBeEnabled({ timeout: 30_000 });
-  await finish.click();
+  await clickFinishSetUp(page);
   await page.getByRole("button", { name: "Skip for now" }).click();
 }
 
