@@ -252,6 +252,16 @@ export interface ExampleFaceMask {
   label: ExampleFaceMaskBox | null;
   /** @nullable */
   bend: ExampleFaceMaskBend;
+  /**
+   * The oval's turn in degrees, clockwise about its centre; absent or null for upright.
+   * @nullable
+   */
+  rotation?: number | null;
+  /**
+   * Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.
+   * @nullable
+   */
+  tip?: number | null;
 }
 
 export interface OverhypeExample {
