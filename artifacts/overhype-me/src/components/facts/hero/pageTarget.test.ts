@@ -1,9 +1,9 @@
 /**
- * @purpose Where a wheel, trackpad or key gesture takes the Facts list on a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md): one card, never more, and the browser's at the list's ends and whenever the list is released. The gesture timing and the glide are the browser test's (e2e/factsPhone.spec.ts).
+ * @purpose Where a wheel, trackpad or key gesture takes the Facts list on a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md): one card a gesture (a notched wheel: one card a click, Issue #1752), and the browser's at the list's ends and whenever the list is released. The gesture timing and the glide are the browser test's (e2e/factsPhone.spec.ts).
  * @subsystem public-site
  */
 import { describe, expect, it } from "vitest";
-import { pageTarget, wheelPixels } from "./HeroFactList";
+import { pageTarget, wheelNotches, wheelPixels } from "./HeroFactList";
 
 const base = { idx: 2, count: 5, released: false, aboveStart: false, pastEnd: false };
 
@@ -45,5 +45,27 @@ describe("wheelPixels", () => {
     expect(wheelPixels({ deltaY: 100, deltaMode: 0 }, 800)).toBe(100);
     expect(wheelPixels({ deltaY: 3, deltaMode: 1 }, 800)).toBe(48);
     expect(wheelPixels({ deltaY: -1, deltaMode: 2 }, 800)).toBe(-800);
+  });
+});
+
+describe("wheelNotches (Issue #1752, Q5: each wheel click moves one card)", () => {
+  it("counts a notched wheel's clicks: 120 of the legacy delta a click, or three lines a click", () => {
+    expect(wheelNotches({ deltaY: 100, deltaMode: 0, wheelDeltaY: -120 })).toBe(1); // Chrome on Windows
+    expect(wheelNotches({ deltaY: -100, deltaMode: 0, wheelDeltaY: 120 })).toBe(1);
+    expect(wheelNotches({ deltaY: 200, deltaMode: 0, wheelDeltaY: -240 })).toBe(2); // two clicks in one event
+    expect(wheelNotches({ deltaY: 4, deltaMode: 0, wheelDeltaY: -120 })).toBe(1); // a clicking wheel on a Mac
+    expect(wheelNotches({ deltaY: 3, deltaMode: 1 })).toBe(1); // Firefox, in lines
+    expect(wheelNotches({ deltaY: -6, deltaMode: 1 })).toBe(2);
+    expect(wheelNotches({ deltaY: 1, deltaMode: 1 })).toBe(1);
+    expect(wheelNotches({ deltaY: 1, deltaMode: 2 })).toBe(1);
+  });
+
+  it("reads a smooth device, whose legacy delta is three times its travel, as no clicks, a multiple of 120 included", () => {
+    expect(wheelNotches({ deltaY: 13, deltaMode: 0, wheelDeltaY: -39 })).toBe(0); // a trackpad
+    expect(wheelNotches({ deltaY: 40, deltaMode: 0, wheelDeltaY: -120 })).toBe(0);
+    expect(wheelNotches({ deltaY: 80, deltaMode: 0, wheelDeltaY: -240 })).toBe(0);
+    expect(wheelNotches({ deltaY: 7, deltaMode: 0 })).toBe(0); // no legacy delta at all
+    expect(wheelNotches({ deltaY: 0, deltaMode: 0, wheelDeltaY: 0 })).toBe(0);
+    expect(wheelNotches({ deltaY: 0, deltaMode: 1 })).toBe(0);
   });
 });

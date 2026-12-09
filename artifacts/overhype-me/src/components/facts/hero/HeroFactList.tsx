@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list — on a tablet, beside its column too — is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a wheel or trackpad gesture moves one card, its inertia tail swallowed, and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
+ * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list — on a tablet, beside its column too — is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a trackpad gesture moves one card, its inertia tail swallowed, and a mouse wheel one card for every click, spinning included (Issue #1752), and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, type RefObject } from "react";
@@ -32,6 +32,25 @@ const PEEK_PX = 16;
 const WHEEL_GAP_MS = 200;
 /** A wheel gesture moves a card once it has travelled this far (px, after normalising). */
 const WHEEL_STEP_PX = 40;
+
+/**
+ * How many clicks of a notched mouse wheel one wheel event carries, or 0 for a
+ * smooth device (a trackpad, a free-spinning wheel), whose gesture moves one
+ * card whatever its length (Issue #1752, Q5: each click moves one card). A
+ * line-mode event (Firefox) is a wheel, three lines a click. Elsewhere the
+ * legacy `wheelDeltaY` is 120 a click from a notched wheel (Chrome and Edge
+ * on Windows and Linux; on a Mac too, for a wheel that clicks), while a
+ * smooth device's is its accelerated travel, three times `deltaY`; Safari's
+ * is always that, so Safari's wheel is read as smooth.
+ */
+export function wheelNotches(e: { deltaY: number; deltaMode: number; wheelDeltaY?: number }): number {
+  const mode = e.deltaMode; // read before deltaY: Firefox then reports a wheel in lines
+  if (e.deltaY === 0) return 0;
+  if (mode === 1) return Math.max(1, Math.round(Math.abs(e.deltaY) / 3));
+  if (mode === 2) return 1;
+  const w = e.wheelDeltaY ?? 0;
+  return w !== 0 && w % 120 === 0 && w !== -3 * e.deltaY ? Math.abs(w) / 120 : 0;
+}
 
 /** A wheel event's vertical travel in pixels, whatever unit it came in. */
 export function wheelPixels(e: { deltaY: number; deltaMode: number }, viewportH: number): number {
@@ -122,6 +141,8 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   const listRef = useRef<HTMLDivElement>(null);
   const cards = useRef(new Map<number, HTMLElement>());
   const anim = useRef<number | null>(null);
+  /** The glide's speed now (scroll px/ms), so a wheel click mid-glide carries it on to the next card. */
+  const glideV = useRef(0);
   /** Where the list last put the page for the current card: what tells a card's own content growing from its resting place moving. */
   const placed = useRef<{ id: number; to: number } | null>(null);
   /** The fact at rest, or being glided to; null above the first card or before any swipe. */
@@ -197,6 +218,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     if (scrollBehavior() === "auto") { window.scrollTo(0, to); placed.current = { id: factId, to }; return; } // less motion asked for
     const w = SPRING_OMEGA / 1000; // per ms
     let x0 = window.scrollY - to, v = v0, start = performance.now();
+    glideV.current = v0;
     const step = (now: number) => {
       const fresh = restOf(factId);
       if (fresh != null && Math.abs(fresh - to!) > 0.5) { to = fresh; x0 = window.scrollY - to; v0 = v; start = now; }
@@ -204,6 +226,11 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       const e = Math.exp(-w * t);
       const x = (x0 + (v0 + w * x0) * t) * e;
       v = (v0 - w * (x0 + (v0 + w * x0) * t)) * e;
+      // The glide's true speed, dx/dt, for a wheel click to carry on (Fable,
+      // PR #1759 round 1). `v` itself differs from it by ωx0·e^(−ωt) and is left as
+      // it is: it drives the settle test and a late picture's restart, which
+      // the phone's swipe shares.
+      glideV.current = (v0 - w * (v0 + w * x0) * t) * e;
       if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); placed.current = { id: factId, to: to! }; anim.current = null; return; }
       window.scrollTo(0, to! + x);
       anim.current = requestAnimationFrame(step);
@@ -353,18 +380,25 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       const i = currentId.current == null ? -1 : facts.findIndex((f) => f.id === currentId.current);
       return i >= 0 && (anim.current != null || Math.abs((restOf(currentId.current!) ?? -1e9) - window.scrollY) <= AT_REST_PX) ? i : nearest();
     };
+    // Above the first card, a move down enters the list; once a glide the
+    // list started is running, the card it is going to is where the next
+    // move starts, however near the top the page still is (PR #1759 round 1).
+    const entering = () => anim.current == null;
     const targetFor = (dir: number, released: boolean) =>
-      pageTarget({ dir, idx: currentIdx(), count: facts.length, released, aboveStart: aboveStart(), pastEnd: pastEnd(), firstWhole: firstWhole() });
+      pageTarget({ dir, idx: currentIdx(), count: facts.length, released, aboveStart: entering() && aboveStart(), pastEnd: pastEnd(), firstWhole: entering() && firstWhole() });
 
     // A wheel or trackpad gesture: classified on its first event, then owned
-    // to its end. The list's moves one card at its first WHEEL_STEP_PX and
-    // swallows the rest, inertia included.
+    // to its end. A smooth one (a trackpad) that is the list's moves one card
+    // at its first WHEEL_STEP_PX and swallows the rest, inertia included; a
+    // notched wheel's moves a card for every click, each glide carrying on
+    // from the last, and stops at the list's last or first card (Issue #1752).
     // A pause in the events ends a gesture, except while the glide it started
     // is still running and the wheel still turns its way: a hitch in a
     // trackpad's inertia tail on a busy page is not a second flick.
-    let wheel: { mine: boolean; acc: number; moved: boolean; last: number; dir: number } | null = null;
+    let wheel: { mine: boolean; notched: boolean; acc: number; moved: boolean; last: number; dir: number } | null = null;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return; // pinch-zoom
+      const clicks = wheelNotches(e);
       const dy = wheelPixels(e, window.innerHeight);
       if (wheel && e.timeStamp - wheel.last > WHEEL_GAP_MS
         && !(wheel.moved && anim.current != null && Math.sign(dy) === wheel.dir)) wheel = null;
@@ -372,11 +406,23 @@ export function HeroFactList({ facts, ranked, slotRef }: {
         if (dy === 0) return; // sideways: not ours, and not a start
         const target = e.target instanceof Element ? e.target : null;
         const own = e.defaultPrevented || pageLocked() || !!target?.closest(OWN_SURFACE) || scrollsItself(target, Math.sign(dy));
-        wheel = { mine: targetFor(Math.sign(dy), released.current || own) !== "free", acc: 0, moved: false, last: e.timeStamp, dir: 0 };
+        wheel = { mine: targetFor(Math.sign(dy), released.current || own) !== "free", notched: clicks > 0, acc: 0, moved: false, last: e.timeStamp, dir: 0 };
       }
       wheel.last = e.timeStamp;
       if (!wheel.mine) return;
       e.preventDefault();
+      if (wheel.notched) {
+        if (!clicks) return;
+        const dir = Math.sign(dy);
+        let to: number | "free" = "free";
+        for (let i = 0, at = currentIdx(); i < clicks; i++) {
+          const next = pageTarget({ dir, idx: at, count: facts.length, released: false, aboveStart: i === 0 && entering() && aboveStart(), pastEnd: i === 0 && pastEnd(), firstWhole: i === 0 && entering() && firstWhole() });
+          if (next === "free") break;
+          to = at = next;
+        }
+        if (to !== "free") glideTo(facts[to]!.id, anim.current != null && Math.sign(glideV.current) === dir ? glideV.current : 0, dir);
+        return;
+      }
       if (wheel.moved) return;
       wheel.acc += dy;
       if (Math.abs(wheel.acc) < WHEEL_STEP_PX) return;
