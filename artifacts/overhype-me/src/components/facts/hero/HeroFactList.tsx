@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a wheel or trackpad gesture moves one card, its inertia tail swallowed, and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
+ * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list — on a tablet, beside its column too — is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a wheel or trackpad gesture moves one card, its inertia tail swallowed, and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, type RefObject } from "react";
@@ -8,7 +8,7 @@ import { HeroFactCard } from "./HeroFactCard";
 import { useHeroPictures } from "./heroPictures";
 import { scrollBehavior } from "@/lib/motion";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
-import { isShortScreen } from "@/hooks/use-mobile";
+import { isShortScreen, PHONE_QUERY } from "@/hooks/use-mobile";
 import { MaskSwitch } from "../example-mask-prototype/MaskedExample";
 
 /** A swipe moves one card once the finger has travelled this far … */
@@ -277,10 +277,29 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       if (held) { scrolledWhileHeld = true; return; }
       armSnap();
     };
+    // On a tablet the list is a centred column with the page's margins beside
+    // it: a finger there swipes the list as on it, never the browser's own
+    // scroll with its long coast (Issue #1751). Only level with the list
+    // itself, below the bar's foot, and not past the last card's resting
+    // place: above and below it (the strip, Load more, the footer) scrolling
+    // stays free. Never while a modal holds the page (a dialog's backdrop
+    // lies beside the column), on a surface of its own, on anything that
+    // scrolls itself — or on a phone's layout, where the list is the
+    // screen's width.
+    const besideList = (t: Touch, target: EventTarget | null) => {
+      const list = listRef.current;
+      if (!list || !(target instanceof Element) || window.matchMedia?.(PHONE_QUERY).matches !== false) return false;
+      if (pageLocked() || pastEnd()) return false;
+      const r = list.getBoundingClientRect();
+      if (t.clientX >= r.left && t.clientX <= r.right) return false;
+      if (t.clientY <= Math.max(r.top, slotBottom()) || t.clientY >= r.bottom) return false;
+      if (target.closest(`${OWN_SURFACE},header,nav,[data-bottom-nav]`)) return false;
+      return !scrollsItself(target, 1) && !scrollsItself(target, -1);
+    };
     const down = (e: TouchEvent) => {
       const t = e.touches[0];
       const inList = e.target instanceof Node && listRef.current?.contains(e.target);
-      if (!t || !inList || e.touches.length !== 1) { gesture = null; return; }
+      if (!t || !(inList || besideList(t, e.target)) || e.touches.length !== 1) { gesture = null; return; }
       stop(); // a finger catches the glide
       const above = aboveStart();
       const startIdx = above ? -1 : nearest();
@@ -431,7 +450,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       window.clearTimeout(idle);
       stop();
     };
-  }, [facts, glideTo, nearest, restOf]);
+  }, [facts, glideTo, nearest, restOf, slotBottom]);
 
   // The room a card at rest has: from the sticky bar's foot (as it sits when
   // stuck) to the fixed bottom navigation's top (its safe-area inset
