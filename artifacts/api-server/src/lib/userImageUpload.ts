@@ -1,5 +1,5 @@
 /**
- * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG, while an avatar, opened at the type check like a meme, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes, which are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
+ * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG, while an avatar, opened at the type check like a meme, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes (an avatar's on the bytes as sent), and the stored bytes are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
  * @subsystem studio
  */
 import { randomUUID } from "crypto";
@@ -178,8 +178,11 @@ async function screenUpload(
       return notValid(res, label);
     }
     if (meta.format !== format || !meta.width || !meta.height) return notValid(res, label);
+    // With every frame loaded, sharp's height is all the frames stacked, so
+    // width × height is already the whole animation's pixels: the count
+    // limitInputPixels applies to the re-encode below.
     const pages = meta.pages ?? 1;
-    if (meta.width * meta.height * pages > MAX_CONVERT_PIXELS) {
+    if (meta.width * meta.height > MAX_CONVERT_PIXELS) {
       res.status(422).json({ error: "The uploaded image is too large to use. Try a smaller photo." });
       return null;
     }
@@ -651,10 +654,15 @@ export async function processAndStoreUserUpload(
     return null;
   }
 
-  const layer1 = await runLayer1Moderation(req, res, storedBytes, storedContentType);
+  // A profile photo is scanned as the member sent it, as it always was: the
+  // known-file match, the scan hash that intimate-image copy matching and the
+  // refused-photo identity read, and the classifier all see the original,
+  // while only its re-encoding is stored (#1716). A meme is scanned as stored.
+  const scannedBytes = screened.variant === "avatar" ? buffer : storedBytes;
+  const layer1 = await runLayer1Moderation(req, res, scannedBytes, storedContentType);
   if (layer1.state === "rejected") return null;
 
-  const layer2 = await runNsfwClassifier(req, res, storedBytes, storedContentType);
+  const layer2 = await runNsfwClassifier(req, res, scannedBytes, storedContentType);
   if (layer2.state === "rejected") return null;
 
   try {

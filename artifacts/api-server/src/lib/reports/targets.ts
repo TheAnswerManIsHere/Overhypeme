@@ -144,7 +144,7 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
   }
 }
 
-/** The content hashes of stored files: their provenance sha256, and an upload's scan hash (the same bytes' hash). */
+/** The content hashes of stored files: their provenance sha256, and an upload's scan hash (the stored bytes' hash for a meme photo; for a profile photo, stored re-encoded, the hash of the file as sent: #1716). */
 export async function hashesOfPaths(paths: string[], executor: Executor = db): Promise<string[]> {
   if (!paths.length) return [];
   const list = sql.join(paths.map((p) => sql`${p}`), sql`, `);

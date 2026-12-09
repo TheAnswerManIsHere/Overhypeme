@@ -21,6 +21,7 @@ import { eq, sql } from "drizzle-orm";
 import storageRouter from "../routes/storage.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation.js";
+import { ARACHNID_BASE_URL } from "../lib/moderation/arachnid.js";
 import { logger } from "../lib/logger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -151,16 +152,58 @@ describe("#1716: a profile photo is opened, and what is stored carries nothing e
     }
   });
 
-  it("an animated GIF keeps every frame", async () => {
-    const frames = await Promise.all(["#ff0000", "#00ff00", "#0000ff"].map((c) =>
-      sharp({ create: { width: 32, height: 32, channels: 3, background: c } }).png().toBuffer()));
-    const multi = await sharp(frames, { join: { animated: true } }).gif({ loop: 0, delay: [100, 100, 100] }).toBuffer();
-    const source = (await sharp(multi, { animated: true }).metadata()).pages ?? 1;
-    assert.ok(source > 1, "the fixture is animated");
+  it("an ordinary animated GIF is taken whole: its frames are counted once against the size cap, and all are kept", async () => {
+    // 80 frames of 400 × 400 is 12.8 million pixels: refused when the cap counted every frame twice (Codex, PR #1739).
+    const frames = await Promise.all(Array.from({ length: 80 }, (_, i) =>
+      sharp({ create: { width: 400, height: 400, channels: 3, background: { r: (i * 53) % 256, g: (i * 101) % 256, b: (i * 29) % 256 } } }).png().toBuffer()));
+    const multi = await sharp(frames, { join: { animated: true } }).gif({ loop: 0, delay: frames.map(() => 50) }).toBuffer();
+    assert.equal((await sharp(multi, { animated: true }).metadata()).pages, 80, "the fixture has 80 frames");
     const res = await upload("image/gif", multi);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const meta = await sharp(await stored(res.body.objectPath), { animated: true }).metadata();
     assert.equal(meta.format, "gif");
-    assert.equal(meta.pages, source, "every frame is kept");
+    assert.equal(meta.pages, 80, "every frame is kept");
+  });
+
+  it("an image over the size cap is still refused, before anything is counted", async () => {
+    const countedBefore = await uploadsCounted();
+    const huge = await sharp({ create: { width: 10_001, height: 10_000, channels: 3, background: "#224466" } }).png({ compressionLevel: 9 }).toBuffer();
+    const res = await upload("image/png", huge);
+    assert.equal(res.status, 422, JSON.stringify(res.body));
+    assert.match(res.body.error, /too large to use/);
+    assert.equal(await uploadsCounted(), countedBefore);
+  });
+
+  it("the safety scan sees the file as the member sent it, and only the re-encoding is stored", async () => {
+    // A phone JPEG with location data: what the scan receives must be these exact bytes.
+    const phone = await sharp({ create: { width: 90, height: 70, channels: 3, background: "#448866" } }).jpeg().withExif(PHONE_EXIF).toBuffer();
+    const scanned: Buffer[] = [];
+    process.env.ARACHNID_SHIELD_USERNAME = "test";
+    process.env.ARACHNID_SHIELD_PASSWORD = "test";
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith(ARACHNID_BASE_URL)) {
+        scanned.push(Buffer.from(init!.body as Uint8Array));
+        return new Response(JSON.stringify({ sha1_base32: "AA", sha256_hex: "ab", classification: "no-known-match", match_type: null, size_bytes: 4 }), {
+          status: 200, headers: { "Content-Type": "application/json" },
+        });
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+    let res: request.Response;
+    try {
+      res = await upload("image/jpeg", phone);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.ARACHNID_SHIELD_USERNAME;
+      delete process.env.ARACHNID_SHIELD_PASSWORD;
+    }
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(scanned.length, 1, "the scan ran once");
+    assert.ok(scanned[0]!.equals(phone), "the scan received the bytes exactly as sent");
+    const bytes = await stored(res.body.objectPath);
+    assert.ok(!bytes.equals(phone), "what is stored is the re-encoding");
+    assert.equal(await carriesEmbedded(bytes), false);
   });
 });
