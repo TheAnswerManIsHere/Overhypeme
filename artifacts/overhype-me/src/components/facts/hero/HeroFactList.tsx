@@ -31,6 +31,19 @@ const PEEK_PX = 16;
 const WHEEL_GAP_MS = 200;
 /** A wheel gesture moves a card once it has travelled this far (px, after normalising). */
 const WHEEL_STEP_PX = 40;
+/**
+ * A gesture travels this far before its events' wheelDeltaY is read. Chrome
+ * gives a mouse wheel's 1.2 times its deltaY (120 a click of 100px) and a
+ * touchpad's about equal to it; over a few events the rounding evens out
+ * (measured on a Windows laptop, Issue #1773: wheels 1.17 to 1.2, its
+ * touchpad 0.97 to 1.0). Safari and a Mac's trackpad give three times.
+ */
+const WHEEL_READ_PX = 20;
+const WHEEL_RATE_MIN = 1.1;
+const WHEEL_RATE_MAX = 1.3;
+/** After a touchpad's fingers lift, a movement this many times its last few, and at least this far, is a new swipe (Issue #1774). */
+const NEW_SWIPE_RISE = 2.5;
+const NEW_SWIPE_MIN_PX = 8;
 
 /**
  * How many clicks of a notched mouse wheel one wheel event carries, or 0 for a
@@ -411,20 +424,65 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     // A pause in the events ends a gesture, except while the glide it started
     // is still running and the wheel still turns its way: a hitch in a
     // trackpad's inertia tail on a busy page is not a second flick.
-    let wheel: { mine: boolean; notched: boolean; acc: number; moved: boolean; last: number; dir: number } | null = null;
+    // Chrome on Windows can deliver each click of a mouse wheel as dozens of
+    // small events over half a second (Issue #1773): a gesture whose events
+    // carry a wheel's wheelDeltaY (1.2 times deltaY; a touchpad's is about
+    // equal to it) is a wheel, a click for every 120 of it. And a touchpad's
+    // fingers lifting is an event of no travel there, after which its tail
+    // only fades: a jump back up is a new swipe, not more tail (Issue #1774).
+    let wheel: {
+      mine: boolean; notched: boolean; acc: number; moved: boolean; last: number; dir: number;
+      /** Travel and wheelDeltaY seen while the gesture is not yet known to be a wheel's. */
+      sumY: number; sumW: number;
+      /** A wheel read from its wheelDeltaY: that total, and the clicks already counted from it. */
+      spread: boolean; clicksSeen: number;
+      /** A touchpad's fingers have lifted, and its last few movements. */
+      lifted: boolean; recent: number[];
+    } | null = null;
+    const newSwipe = (w: NonNullable<typeof wheel>, dy: number) => {
+      if (w.notched || !w.lifted || w.recent.length < 3) return false;
+      return Math.abs(dy) >= Math.max(NEW_SWIPE_MIN_PX, NEW_SWIPE_RISE * Math.min(...w.recent.slice(-3)));
+    };
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return; // pinch-zoom
-      const clicks = wheelNotches(e);
+      let clicks = wheelNotches(e);
       const dy = wheelPixels(e, window.innerHeight);
+      const wd = Math.abs((e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0); // legacy, not in the DOM types
       if (wheel && e.timeStamp - wheel.last > WHEEL_GAP_MS
         && !(wheel.moved && anim.current != null && Math.sign(dy) === wheel.dir)) wheel = null;
+      if (wheel?.spread && dy !== 0 && Math.sign(dy) !== wheel.dir) wheel = null; // the wheel turned back
+      if (wheel && newSwipe(wheel, dy)) wheel = null;
       if (!wheel) {
         if (dy === 0) return; // sideways: not ours, and not a start
         const target = e.target instanceof Element ? e.target : null;
         const own = e.defaultPrevented || pageLocked() || !!target?.closest(OWN_SURFACE) || scrollsItself(target, Math.sign(dy));
-        wheel = { mine: targetFor(Math.sign(dy), released.current || own) !== "free", notched: clicks > 0, acc: 0, moved: false, last: e.timeStamp, dir: 0 };
+        wheel = {
+          mine: targetFor(Math.sign(dy), released.current || own) !== "free", notched: clicks > 0, acc: 0, moved: false, last: e.timeStamp, dir: 0,
+          sumY: 0, sumW: 0, spread: false, clicksSeen: 0, lifted: false, recent: [],
+        };
       }
       wheel.last = e.timeStamp;
+      if (dy === 0) wheel.lifted = true;
+      else { wheel.recent.push(Math.abs(dy)); if (wheel.recent.length > 3) wheel.recent.shift(); }
+      // Not yet known: once it has travelled far enough to tell, a gesture
+      // whose wheelDeltaY runs at a wheel's rate is a wheel's.
+      if (wheel.spread) wheel.sumW += wd;
+      else if (!wheel.notched && !wheel.moved && e.deltaMode === 0) {
+        wheel.sumY += Math.abs(e.deltaY);
+        wheel.sumW += wd;
+        const rate = wheel.sumW / wheel.sumY;
+        if (wheel.sumY >= WHEEL_READ_PX && rate >= WHEEL_RATE_MIN && rate <= WHEEL_RATE_MAX) {
+          wheel.notched = wheel.spread = true;
+          wheel.dir = Math.sign(dy);
+        }
+      }
+      if (wheel.spread) {
+        // A click at each half-click mark: the first card moves without
+        // waiting for the whole first click, and a spin's every click counts.
+        const total = Math.floor((wheel.sumW + 60) / 120);
+        clicks = total - wheel.clicksSeen;
+        wheel.clicksSeen = total;
+      }
       if (!wheel.mine) return;
       e.preventDefault();
       if (wheel.notched) {
