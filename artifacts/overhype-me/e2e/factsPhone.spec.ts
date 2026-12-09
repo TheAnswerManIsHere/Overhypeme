@@ -899,9 +899,15 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
 // laptop, its window 390px tall), so no rotate message (plan
 // PLAN_FACTS_ROTATE_MESSAGE.md, Must Not Change).
 test.describe("The Facts page in a short window that is not a phone (Issue #1738)", () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: SIDEWAYS, screen: { width: 1280, height: 800 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: SIDEWAYS });
 
   test.beforeEach(async ({ page }) => {
+    // A large screen. (Playwright's own screen option is replaced by the
+    // viewport's size once the page navigates, so the screen is set here.)
+    await page.addInitScript(() => {
+      Object.defineProperty(Screen.prototype, "width", { get: () => 1280 });
+      Object.defineProperty(Screen.prototype, "height", { get: () => 800 });
+    });
     await seedIdentity(page, "Raena", "she/her");
     await stubPublicFacts(page, { facts: FACTS });
   });
