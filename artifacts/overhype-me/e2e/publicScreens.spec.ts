@@ -76,7 +76,9 @@ test.describe("Public described screens", () => {
       await page.goto("/goat");
       const tabs = page.getByTestId("fact-tabs");
       await expect(page.getByRole("heading", { level: 3, name: /scrolls fact 0\./i })).toBeVisible();
-      await page.mouse.wheel(0, 1500);
+      // A wheel gesture moves one card (Issue #1738), so the page is scrolled deep directly;
+      // the list then settles on the nearest card.
+      await page.evaluate(() => window.scrollTo(0, 1500));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
       for (const name of ["Hot Now", "G.O.A.T", "Freshly Minted", "Discover"]) {
         const link = tabs.getByRole("link", { name });
