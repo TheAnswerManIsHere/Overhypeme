@@ -1360,6 +1360,14 @@ components:
               type: number
             y:
               type: number
+        rotation:
+          type: number
+          nullable: true
+          description: The oval's turn in degrees, clockwise about its centre; absent or null for upright.
+        tip:
+          type: number
+          nullable: true
+          description: Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.
 
     ExampleFaceMaskBox:
       type: object

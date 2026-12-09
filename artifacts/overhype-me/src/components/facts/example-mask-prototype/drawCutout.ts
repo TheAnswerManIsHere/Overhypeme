@@ -1,9 +1,9 @@
 /**
- * @purpose Draws the carnival cut-out onto a canvas over an example picture (prototype, Issue #1733): a dark hole with a stencilled rim where the moderator put the oval, the "{Subj} face here" label fitted to its box, and a thick cartoon arrow from the label into the hole.
+ * @purpose Draws the carnival cut-out onto a canvas over an example picture (prototype, Issue #1733): a dark hole with a stencilled rim where the moderator put the oval, the "{Subj} face here" label fitted to its box (the subject word in orange), and a thick cartoon arrow from the label into the hole.
  * @subsystem public-site
  */
 import type { ExampleFaceMask } from "@workspace/api-client-react";
-import { maskToPixels, quadAt, type ArrowPath, type Box, type Pt } from "./geometry";
+import { labelParts, maskToPixels, quadAt, type ArrowPath, type Box, type Pt } from "./geometry";
 
 const ORANGE = "hsl(24 100% 50%)";
 const INK = "#0b0b0d";
@@ -12,39 +12,39 @@ const BOARD = "#f6ecd4";
 /** The display font the label is set in; loaded before drawing so the canvas does not fall back. */
 export const LABEL_FONT_FAMILY = "Oswald";
 
-function ellipse(ctx: CanvasRenderingContext2D, o: Box): void {
+function ellipse(ctx: CanvasRenderingContext2D, o: Box, rotationDeg: number): void {
   ctx.beginPath();
-  ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2, (rotationDeg * Math.PI) / 180, 0, Math.PI * 2);
 }
 
 /** The hole: near-black with a little depth, a thick board-coloured rim and a dark outline, like a painted photo board. */
-export function drawHole(ctx: CanvasRenderingContext2D, o: Box): void {
+export function drawHole(ctx: CanvasRenderingContext2D, o: Box, rotationDeg = 0): void {
   const rim = Math.max(4, Math.min(o.w, o.h) * 0.07);
   ctx.save();
-  ellipse(ctx, o);
+  ellipse(ctx, o, rotationDeg);
   const g = ctx.createRadialGradient(o.x + o.w / 2, o.y + o.h * 0.42, 0, o.x + o.w / 2, o.y + o.h / 2, Math.max(o.w, o.h) / 2);
   g.addColorStop(0, "#1c1c22");
   g.addColorStop(1, INK);
   ctx.fillStyle = g;
   ctx.fill();
-  ellipse(ctx, o);
+  ellipse(ctx, o, rotationDeg);
   ctx.lineWidth = rim + rim * 0.5;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  ellipse(ctx, o);
+  ellipse(ctx, o, rotationDeg);
   ctx.lineWidth = rim;
   ctx.strokeStyle = BOARD;
   ctx.stroke();
   // A dashed stencil line just inside the rim.
   ctx.setLineDash([rim * 0.9, rim * 0.7]);
-  ellipse(ctx, { x: o.x + rim * 0.9, y: o.y + rim * 0.9, w: o.w - rim * 1.8, h: o.h - rim * 1.8 });
+  ellipse(ctx, { x: o.x + rim * 0.9, y: o.y + rim * 0.9, w: o.w - rim * 1.8, h: o.h - rim * 1.8 }, rotationDeg);
   ctx.lineWidth = Math.max(1.5, rim * 0.18);
   ctx.strokeStyle = "rgba(246,236,212,0.55)";
   ctx.stroke();
   ctx.restore();
 }
 
-/** The label, as large as fits its box, white with a heavy dark outline. */
+/** The label, as large as fits its box, with a heavy dark outline: the subject word ("YOUR", "SAM'S") orange, the rest white. */
 export function drawLabel(ctx: CanvasRenderingContext2D, box: Box, text: string): void {
   let size = box.h * 0.82;
   ctx.save();
@@ -53,15 +53,19 @@ export function drawLabel(ctx: CanvasRenderingContext2D, box: Box, text: string)
     if (ctx.measureText(text).width <= box.w * 0.94 || size < 6) break;
     size *= 0.92;
   }
-  ctx.textAlign = "center";
+  const { subject, rest } = labelParts(text);
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+  const left = box.x + box.w / 2 - ctx.measureText(text).width / 2, cy = box.y + box.h / 2;
+  const restX = left + ctx.measureText(subject).width;
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(2, size * 0.2);
   ctx.strokeStyle = INK;
-  ctx.strokeText(text, cx, cy);
+  ctx.strokeText(text, left, cy);
+  ctx.fillStyle = ORANGE;
+  if (subject) ctx.fillText(subject, left, cy);
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(text, cx, cy);
+  ctx.fillText(rest, restX, cy);
   ctx.restore();
 }
 
@@ -128,8 +132,8 @@ export function arrowThickness(width: number, height: number): number {
 
 /** The whole cut-out over a picture already drawn at `width` by `height`. */
 export function drawCutout(ctx: CanvasRenderingContext2D, mask: ExampleFaceMask, width: number, height: number, text: string): void {
-  const { oval, label, arrow } = maskToPixels(mask, width, height);
-  drawHole(ctx, oval);
+  const { oval, rotation, label, arrow } = maskToPixels(mask, width, height);
+  drawHole(ctx, oval, rotation);
   drawArrow(ctx, arrow, arrowThickness(width, height));
   drawLabel(ctx, label, text);
 }
