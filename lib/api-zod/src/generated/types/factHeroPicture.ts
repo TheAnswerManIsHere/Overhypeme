@@ -5,6 +5,7 @@
  * API specification for Overhype.me
  * OpenAPI spec version: 0.1.0
  */
+import type { ExampleFaceMask } from "./exampleFaceMask";
 import type { FactHeroPictureShape } from "./factHeroPictureShape";
 import type { FactHeroPictureSource } from "./factHeroPictureSource";
 
@@ -19,4 +20,6 @@ export interface FactHeroPicture {
   source: FactHeroPictureSource;
   /** @nullable */
   shape: FactHeroPictureShape;
+  /** For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue */
+  faceMask?: ExampleFaceMask | null;
 }

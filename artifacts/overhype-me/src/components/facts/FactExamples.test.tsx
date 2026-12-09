@@ -21,7 +21,9 @@ describe("FactExamples", () => {
     const links = screen.getAllByTestId("fact-example-make");
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/facts/7/overhype?gag=9", "/facts/7/overhype?gag=10"]);
     expect(links[0]!.textContent).toMatch(/sign up for a free one/i);
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    // No example carries an action of its own; the only buttons are the
+    // prototype's cut-out switch, below the examples (Issue #1733).
+    for (const fig of screen.getAllByTestId("fact-example")) expect(fig.querySelectorAll("button")).toHaveLength(0);
   });
 
   it("says Make yours to a signed-in member", () => {
