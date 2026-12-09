@@ -125,6 +125,7 @@ describe("changing the email (Issue #1717)", () => {
     fireEvent.click(screen.getByTestId("profile-email-save"));
     fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
+    // jsdom opens no popup, so this is the blocked-popup fallback: the whole page goes.
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/google?returnTo="));
     expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm");
   });
@@ -188,5 +189,47 @@ describe("changing the email (Issue #1717)", () => {
     fireEvent.click(await screen.findByTestId("profile-email-confirm-apple"));
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/apple?returnTo="));
+  });
+  // David, 2026-12-09: "All you need to do is pop open a sign-in again dialog
+  // for re-authentication" — the account's own methods, in a dialog, and no
+  // codes or sign-out instructions.
+  it("the confirmation is a Sign in again dialog naming the new address, with the account's own methods", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: true, providers: ["google", "apple"] });
+    renderCard();
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toMatch(/sign in again/i);
+    expect(dialog.textContent).toMatch(/new@example\.test/);
+    expect(screen.getByTestId("profile-email-confirm-google")).toBeTruthy();
+    expect(screen.getByTestId("profile-email-confirm-apple")).toBeTruthy();
+    expect(screen.getByTestId("profile-email-password")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/sign out|code/i);
+  });
+
+  it("Continue with Google opens the sign-in in a popup, keeping this page and the address", async () => {
+    const open = vi.fn(() => ({}) as Window);
+    vi.stubGlobal("open", open);
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: ["google"] });
+    renderCard({ hasPassword: false, linkedProviders: ["google"] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
+    expect(open).toHaveBeenCalledTimes(1);
+    const url = decodeURIComponent((open.mock.calls[0] as unknown as [string])[0]);
+    expect(url).toContain("api/login/google?returnTo=/profile?emailChange=confirm");
+    expect(url).toContain("&popup=1");
+    expect(go).not.toHaveBeenCalled();
+    expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
+  });
+
+  it("an account with no way to sign in again gets one plain line and no dialog (Q10: 1)", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: [] });
+    renderCard({ hasPassword: false, linkedProviders: [] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    expect((await screen.findByTestId("profile-email-no-method")).textContent).toMatch(/add a password or connect google or apple/i);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 });

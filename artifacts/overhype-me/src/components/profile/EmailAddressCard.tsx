@@ -1,5 +1,5 @@
 /**
- * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717): the card asks the server whether this session's sign-in still confirms one, sends at once when it does, and otherwise asks for a fresh Google or Apple sign-in (the account's own) or its password, finishing the change on its own after the sign-in brings the member back, and only for the account that started it (a different account coming back sends nothing and says so). The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
+ * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717; David, 2026-12-09): the card asks the server whether this session's sign-in still confirms one and sends at once when it does; otherwise a Sign in again dialog opens with the account's own sign-in methods (its password, Continue with Google or Apple in a popup), and the link is sent once the member has signed in again, only for the account that started it. The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
  * @subsystem accounts-auth
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey, useUpdateMyProfile, type UserProfile } from "@workspace/api-client-react";
 import { AlertTriangle, Eye, EyeOff, Mail, Send, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { pageNavigation } from "@/lib/navigation";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -99,10 +100,19 @@ function takePending(): PendingChange | "unbound" | null {
 const OTHER_ACCOUNT_NOTE =
   "You came back signed in to a different account, so no email was changed. Sign in to the account you were changing, then try again.";
 
-/** A fresh provider sign-in comes back to this page, marked so the card finishes the change. */
-function providerReauthUrl(provider: Provider): string {
-  return `${BASE_URL}api/login/${provider}?returnTo=${encodeURIComponent(`${window.location.pathname}?${RETURN_PARAM}=confirm`)}`;
+/**
+ * A fresh provider sign-in comes back to this page, marked so the card
+ * finishes the change. In a popup the sign-in's last page moves this page
+ * there and closes itself (`finishJourney`, `routes/auth.ts`); without one the
+ * whole page makes the trip.
+ */
+function providerReauthUrl(provider: Provider, popup: boolean): string {
+  const returnTo = encodeURIComponent(`${window.location.pathname}?${RETURN_PARAM}=confirm`);
+  return `${BASE_URL}api/login/${provider}?returnTo=${returnTo}${popup ? "&popup=1" : ""}`;
 }
+
+/** Q10: 1 — an account with no way to sign in again is told how to add one, with no dialog. */
+const NO_METHOD_NOTE = "Add a password or connect Google or Apple below to change your email.";
 
 function backFromSignIn(): boolean {
   return typeof window !== "undefined" && new URLSearchParams(window.location.search).get(RETURN_PARAM) === "confirm";
@@ -147,6 +157,8 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const [returnNote, setReturnNote] = useState("");
   const saving = status.kind === "saving";
   const dirty = draft.trim() !== "";
+  /** The Sign in again dialog: open while a change waits on a confirmation the account can give. */
+  const dialogOpen = confirm !== null && (confirm.providers.length > 0 || confirm.hasPassword);
   useReportUnsaved("your new email address", dirty);
 
   async function resend() {
@@ -203,7 +215,9 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   function confirmWithProvider(provider: Provider) {
     rememberPending({ accountId: profile.id, email: draft.trim() });
     allowLeave();
-    pageNavigation.go(providerReauthUrl(provider));
+    // A popup keeps this page in place; a blocked one falls back to the trip.
+    const popup = window.open(providerReauthUrl(provider, true), "overhype-reauth", "popup,width=480,height=640");
+    if (!popup) pageNavigation.go(providerReauthUrl(provider, false));
   }
 
   function confirmWithPassword() {
@@ -280,42 +294,44 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
             </Button>
           </PausedWhenReadOnly>
         </div>
-        {confirm && (
-          <div className="space-y-3 border border-border rounded-sm p-4 mt-3 max-w-md" data-testid="profile-email-confirm">
-            <p className="text-sm text-foreground flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-              <span>
-                <span className="font-bold">Confirm it's you to change your email.</span>{" "}
-                {confirm.providers.length > 0
-                  ? "Sign in again and we'll send the link as soon as you're back."
-                  : confirm.hasPassword
-                    ? "Enter your password to send the link."
-                    : "Sign out, sign back in, then send the link again."}
-              </span>
-            </p>
-            {confirm.providers.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {confirm.providers.map((p) => (
-                  <Button key={p} variant="outline" size="sm" onClick={() => confirmWithProvider(p)} data-testid={`profile-email-confirm-${p}`}>
-                    Continue with {PROVIDER_LABEL[p]}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {confirm.hasPassword && (
-              <div>
-                <label htmlFor="profile-email-password" className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">
-                  {confirm.providers.length > 0 ? "Or your password" : "Your password"}
-                </label>
-                <div className="flex flex-col sm:flex-row gap-2 sm:items-start">
-                  <div className="relative w-full">
+        {confirm && confirm.providers.length === 0 && !confirm.hasPassword && (
+          <p className="text-sm text-foreground flex items-start gap-2 mt-2" role="status" data-testid="profile-email-no-method">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <span>{NO_METHOD_NOTE}</span>
+          </p>
+        )}
+        <Dialog
+          open={dialogOpen}
+          onOpenChange={(open) => { if (!open && !saving) { setConfirm(null); setPassword(""); } }}
+        >
+          <DialogContent className="max-w-sm" data-testid="profile-email-confirm">
+            <DialogTitle className="font-display uppercase tracking-tight flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-primary" /> Sign in again
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              To change your email to <strong className="break-all text-foreground">{draft.trim()}</strong>, confirm it's you.
+            </DialogDescription>
+            <div className="space-y-3">
+              {confirm?.providers.map((p) => (
+                <Button key={p} variant="outline" className="w-full" onClick={() => confirmWithProvider(p)} data-testid={`profile-email-confirm-${p}`}>
+                  Continue with {PROVIDER_LABEL[p]}
+                </Button>
+              ))}
+              {confirm?.hasPassword && (
+                <form
+                  className="space-y-2"
+                  onSubmit={(e) => { e.preventDefault(); confirmWithPassword(); }}
+                >
+                  <label htmlFor="profile-email-password" className="block text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                    {confirm.providers.length > 0 ? "Or your password" : "Your password"}
+                  </label>
+                  <div className="relative">
                     <input
                       id="profile-email-password"
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") confirmWithPassword(); }}
                       className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground focus:border-primary transition-colors"
                       data-testid="profile-email-password"
                     />
@@ -328,14 +344,15 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  <Button variant="outline" size="sm" onClick={confirmWithPassword} disabled={password === "" || saving} className="shrink-0" data-testid="profile-email-confirm-password">
-                    Confirm and send
+                  <Button type="submit" className="w-full" disabled={password === "" || saving} data-testid="profile-email-confirm-password">
+                    {saving ? <BusyLabel>Signing in…</BusyLabel> : "Sign in and send the link"}
                   </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+                </form>
+              )}
+              {status.kind === "failed" && <p className="text-sm text-destructive font-medium" role="alert">{status.message}</p>}
+            </div>
+          </DialogContent>
+        </Dialog>
         <p className="text-xs text-muted-foreground mt-1">We'll send a link to the new address and tell your current address. Your email changes once you open the link.</p>
         {returnNote && (
           <p className="text-sm text-foreground flex items-start gap-2 mt-2" role="status" data-testid="profile-email-other-account">
@@ -343,7 +360,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
             <span>{returnNote}</span>
           </p>
         )}
-        <div className="mt-2"><SaveStatusLine status={status} testId="profile-email-status" /></div>
+        {!dialogOpen && <div className="mt-2"><SaveStatusLine status={status} testId="profile-email-status" /></div>}
       </div>
     </ProfileCard>
   );
