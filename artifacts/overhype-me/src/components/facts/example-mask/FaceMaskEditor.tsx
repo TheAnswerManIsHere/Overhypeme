@@ -13,8 +13,8 @@ type Corner = "nw" | "ne" | "sw" | "se";
 type Drag = { grab: Pt } & (
   | { kind: "move"; target: "oval" | "label"; from: Pt; box: Box }
   | { kind: "resize"; target: "label"; fixed: Pt }
-  | { kind: "resize-oval"; fixed: Pt; last: Pt }
-  | { kind: "rotate"; below: boolean }
+  | { kind: "resize-oval"; fixed: Pt; last: Pt; limit: number }
+  | { kind: "rotate"; below: boolean; limit: number }
   | { kind: "bend" }
   | { kind: "tip" });
 
@@ -99,22 +99,62 @@ export function movedOval(b: Box, rotationDeg: number, dx: number, dy: number, w
   return { ...b, x: cx / width - b.w / 2, y: cy / height - b.h / 2 };
 }
 
+/** The slack (pixels) a turn or resize may run past the edge, for rounding. */
+export const EDGE_SLACK = 0.5;
+
 /**
- * The furthest step from `from` towards `to` (0..1 of the way) whose result
- * runs no further past the picture's edge than `from` already did: a resize
- * or a turn stops at the edge instead of crossing it, and a saved placement
+ * The limit for a turn or resize drag, fixed once at the press: the slack, or
+ * the oval's overflow then when a saved placement is already further out.
+ * Fixed for the whole drag and never more than where the press began, so
+ * neither a long drag nor a run of re-grabs can creep out, and a placement
  * already past the edge can be dragged back in but not further out.
  */
-export function furthestInside<T>(make: (t: number) => T, overflow: (v: T) => number): T {
-  const bound = overflow(make(0)) + 0.5;
+export function dragLimit(oval: Box, rotationDeg: number, width: number, height: number): number {
+  return Math.max(ovalOverflow(oval, rotationDeg, width, height), EDGE_SLACK);
+}
+
+/**
+ * The furthest step towards `make(1)` (0..1 of the way) whose result runs no
+ * further past the picture's edge than `limit`: a resize or a turn stops at
+ * the edge instead of crossing it. Null when not even the start is within the
+ * limit; the caller then leaves the oval as it is.
+ */
+export function furthestInside<T>(make: (t: number) => T, overflow: (v: T) => number, limit: number): T | null {
   const end = make(1);
-  if (overflow(end) <= bound) return end;
+  if (overflow(end) <= limit) return end;
   let lo = 0, hi = 1;
   for (let i = 0; i < 14; i++) {
     const mid = (lo + hi) / 2;
-    if (overflow(make(mid)) <= bound) lo = mid; else hi = mid;
+    if (overflow(make(mid)) <= limit) lo = mid; else hi = mid;
   }
-  return make(lo);
+  const best = make(lo);
+  return overflow(best) <= limit ? best : null;
+}
+
+/** A turn's angle, to a tenth of a degree, in -180..180. */
+const tenth = (deg: number) => Math.round((((deg + 540) % 360) - 180) * 10) / 10;
+
+/** One turn-drag event: the oval turned the short way from `rot` towards `want`, stopping where its outline would pass `limit`. */
+export function turnStep(oval: Box, rot: number, want: number, limit: number, width: number, height: number): number {
+  const delta = ((want - rot + 540) % 360) - 180;
+  return furthestInside((t) => tenth(rot + delta * t), (deg) => ovalOverflow(oval, deg, width, height), limit) ?? rot;
+}
+
+/**
+ * One resize-drag event on a turned oval: the corner moved from `last`
+ * towards `pointer` (pixels), the opposite corner `fixed`, stopping where the
+ * outline would pass `limit`. Returns the oval and where the dragged corner
+ * now is; null when no step fits, the oval then left as it is.
+ */
+export function resizeStep(fixed: Pt, last: Pt, pointer: Pt, rot: number, limit: number, width: number, height: number): { oval: Box; last: Pt } | null {
+  const oval = furthestInside(
+    (t) => resizedOval(fixed, { x: last.x + (pointer.x - last.x) * t, y: last.y + (pointer.y - last.y) * t }, rot, width, height),
+    (o) => ovalOverflow(o, rot, width, height),
+    limit,
+  );
+  if (!oval) return null;
+  const c = { x: (oval.x + oval.w / 2) * width, y: (oval.y + oval.h / 2) * height };
+  return { oval, last: { x: 2 * c.x - fixed.x, y: 2 * c.y - fixed.y } };
 }
 
 /** A handle's place in the frame (relative), moved in so its whole touch target is on screen in a frame `frameW` × `frameH` CSS pixels. */
@@ -257,9 +297,10 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
     else if (d.kind === "corner") {
       const opp: Corner = (({ nw: "se", ne: "sw", sw: "ne", se: "nw" }) as const)[d.corner];
       drag.current = d.target === "oval"
-        ? { grab, kind: "resize-oval", fixed: ovalCorner(opp), last: ovalCorner(d.corner) }
+        ? { grab, kind: "resize-oval", fixed: ovalCorner(opp), last: ovalCorner(d.corner), limit: dragLimit(mask.oval, rotation, W, H) }
         : { grab, kind: "resize", target: "label", fixed: { x: opp.includes("w") ? label.x : label.x + label.w, y: opp.includes("n") ? label.y : label.y + label.h } };
-    } else drag.current = { grab, ...d };
+    } else if (d.kind === "rotate") drag.current = { grab, ...d, limit: dragLimit(mask.oval, rotation, W, H) };
+    else drag.current = { grab, ...d };
   }
 
   function move(e: ReactPointerEvent) {
@@ -278,20 +319,13 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
         case "rotate": {
           const c = { x: ovalPx.x + ovalPx.w / 2, y: ovalPx.y + ovalPx.h / 2 };
           const want = rotationFor(pp.x - c.x, pp.y - c.y, d.below);
-          // Turn the short way round, stopping where the outline would cross the edge.
-          const delta = ((want - rot + 540) % 360) - 180;
-          const r = furthestInside((t) => rot + delta * t, (deg) => ovalOverflow(m.oval, deg, W, H));
-          return { ...m, label: lab, rotation: Math.round((((r + 540) % 360) - 180) * 10) / 10 };
+          return { ...m, label: lab, rotation: turnStep(m.oval, rot, want, d.limit, W, H) };
         }
         case "resize-oval": {
-          const from = d.last;
-          const oval = furthestInside(
-            (t) => resizedOval(d.fixed, { x: from.x + (pp.x - from.x) * t, y: from.y + (pp.y - from.y) * t }, rot, W, H),
-            (o) => ovalOverflow(o, rot, W, H),
-          );
-          const c = { x: (oval.x + oval.w / 2) * W, y: (oval.y + oval.h / 2) * H };
-          d.last = { x: 2 * c.x - d.fixed.x, y: 2 * c.y - d.fixed.y };
-          return { ...m, label: lab, oval };
+          const step = resizeStep(d.fixed, d.last, pp, rot, d.limit, W, H);
+          if (!step) return m;
+          d.last = step.last;
+          return { ...m, label: lab, oval: step.oval };
         }
         case "resize": return { ...m, label: resizedBox(d.fixed, p) };
         case "move": {

@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { arrowPath, boxToPixels, defaultLabelBox, ellipseAngleOf, ellipseRimAt, ellipseRimToward, fitInside, labelParts, labelText, maskForRegion, maskToPixels, quadAt, visibleRegion } from "./geometry";
-import { furthestInside, gripInside, movedBox, movedOval, ovalOverflow, resizedBox, resizedOval, rotationFor } from "./FaceMaskEditor";
+import { dragLimit, EDGE_SLACK, furthestInside, gripInside, movedBox, movedOval, ovalOverflow, resizedBox, resizedOval, resizeStep, rotationFor, turnStep } from "./FaceMaskEditor";
 import { suppliedNameFor } from "@/hooks/use-identity-gate";
 
 const mask = { oval: { x: 0.4, y: 0.2, w: 0.2, h: 0.3 }, label: { x: 0.1, y: 0.7, w: 0.5, h: 0.1 }, bend: { x: 0.3, y: 0.55 } };
@@ -205,14 +205,15 @@ describe("hardening: new edits keep the turned oval inside the picture (Issue #1
       const oval = movedOval({ x: 0.4, y: 0.4, w: 0.1 + r() * 0.2, h: 0.1 + r() * 0.2 }, 0, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6, W, H);
       const rot0 = 0;
       const want = r() * 360 - 180;
-      const turned = furthestInside((t) => rot0 + want * t, (d) => ovalOverflow(oval, d, W, H));
-      expect(ovalOverflow(oval, turned, W, H)).toBeLessThanOrEqual(0.5 + 1e-9);
+      const turned = furthestInside((t) => rot0 + want * t, (d) => ovalOverflow(oval, d, W, H), dragLimit(oval, rot0, W, H))!;
+      expect(ovalOverflow(oval, turned, W, H)).toBeLessThanOrEqual(EDGE_SLACK + 1e-9);
       const px = { x: oval.x * W, y: oval.y * H, w: oval.w * W, h: oval.h * H };
       const fixed = { x: px.x, y: px.y };
       const from = { x: px.x + px.w, y: px.y + px.h };
       const to = { x: r() * W * 1.5, y: r() * H * 1.5 };
-      const resized = furthestInside((t) => resizedOval(fixed, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, 30, W, H), (o) => ovalOverflow(o, 30, W, H));
-      expect(ovalOverflow(resized, 30, W, H)).toBeLessThanOrEqual(ovalOverflow(resizedOval(fixed, from, 30, W, H), 30, W, H) + 0.5 + 1e-9);
+      const limit = ovalOverflow(resizedOval(fixed, from, 30, W, H), 30, W, H) + EDGE_SLACK;
+      const resized = furthestInside((t) => resizedOval(fixed, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, 30, W, H), (o) => ovalOverflow(o, 30, W, H), limit);
+      if (resized) expect(ovalOverflow(resized, 30, W, H)).toBeLessThanOrEqual(limit + 1e-9);
     }
   });
 
@@ -220,10 +221,57 @@ describe("hardening: new edits keep the turned oval inside the picture (Issue #1
     const out = { x: 0.8, y: 0.3, w: 0.2, h: 0.3 };
     const before = ovalOverflow(out, 45, W, H);
     expect(before).toBeGreaterThan(0);
-    const further = furthestInside((t) => 45 + 40 * t, (d) => ovalOverflow(out, d, W, H));
-    expect(ovalOverflow(out, further, W, H)).toBeLessThanOrEqual(before + 0.5);
+    const further = furthestInside((t) => 45 + 40 * t, (d) => ovalOverflow(out, d, W, H), dragLimit(out, 45, W, H))!;
+    expect(ovalOverflow(out, further, W, H)).toBeLessThanOrEqual(before + 1e-9);
     const backIn = movedOval(out, 45, -0.1, 0, W, H);
     expect(ovalOverflow(backIn, 45, W, H)).toBeLessThan(1e-6);
+  });
+
+  // Codex round 1 on PR #1769: the limit was re-measured from each event's
+  // result, so a long drag crept out half a pixel at a time.
+  it("a long turn drag past the edge stops there and does not creep out (Codex's example)", () => {
+    const oval = { x: 0.02, y: 0.2, w: 0.2, h: 0.5 };
+    const limit = dragLimit(oval, 0, W, H);
+    let rot = 0;
+    for (let i = 0; i < 200; i++) {
+      rot = turnStep(oval, rot, 70, limit, W, H);
+      expect(ovalOverflow(oval, rot, W, H)).toBeLessThanOrEqual(limit + 1e-9);
+    }
+    expect(ovalOverflow(oval, rot, W, H)).toBeLessThanOrEqual(EDGE_SLACK + 1e-9);
+  });
+
+  it("seeded turn and turned-resize drags of hundreds of events never pass the limit fixed at the press, re-grab after re-grab", () => {
+    const r = rng(23);
+    for (let drag = 0; drag < 300; drag++) {
+      let oval = movedOval({ x: 0.4, y: 0.4, w: 0.1 + r() * 0.3, h: 0.1 + r() * 0.3 }, 0, (r() - 0.5) * 0.9, (r() - 0.5) * 0.9, W, H);
+      let rot = Math.round((r() * 360 - 180) * 10) / 10;
+      const start = ovalOverflow(oval, rot, W, H);
+      // Three presses in a row, each starting where the last let go.
+      for (let press = 0; press < 3; press++) {
+        if (r() < 0.5) {
+          const limit = dragLimit(oval, rot, W, H);
+          for (let i = 0; i < 150; i++) {
+            rot = turnStep(oval, rot, r() * 360 - 180, limit, W, H);
+            expect(ovalOverflow(oval, rot, W, H)).toBeLessThanOrEqual(limit + 1e-9);
+          }
+        } else {
+          const px = { x: oval.x * W, y: oval.y * H, w: oval.w * W, h: oval.h * H };
+          const c = { x: px.x + px.w / 2, y: px.y + px.h / 2 };
+          const corner = { x: c.x + (px.w / 2) * Math.cos((rot * Math.PI) / 180) - (px.h / 2) * Math.sin((rot * Math.PI) / 180), y: c.y + (px.w / 2) * Math.sin((rot * Math.PI) / 180) + (px.h / 2) * Math.cos((rot * Math.PI) / 180) };
+          const fixed = { x: 2 * c.x - corner.x, y: 2 * c.y - corner.y };
+          const limit = dragLimit(oval, rot, W, H);
+          let last = corner;
+          for (let i = 0; i < 150; i++) {
+            const step = resizeStep(fixed, last, { x: (r() * 1.6 - 0.3) * W, y: (r() * 1.6 - 0.3) * H }, rot, limit, W, H);
+            if (!step) continue;
+            oval = step.oval; last = step.last;
+            expect(ovalOverflow(oval, rot, W, H)).toBeLessThanOrEqual(limit + 1e-9);
+          }
+        }
+      }
+      // However many presses, no further out than where the first began, or the slack.
+      expect(ovalOverflow(oval, rot, W, H)).toBeLessThanOrEqual(Math.max(start, EDGE_SLACK) + 1e-9);
+    }
   });
 
   it("a handle's whole 44px touch target stays in the frame", () => {

@@ -53,7 +53,7 @@ export function paintOverlay(ctx: CanvasRenderingContext2D, mask: ExampleFaceMas
 }
 
 /** Why a cut-out could not be drawn; each is reported once per page. */
-type CutoutFailure = "font-timeout" | "font-failed" | "no-canvas" | "draw-error";
+type CutoutFailure = "image-failed" | "font-timeout" | "font-failed" | "no-canvas" | "draw-error";
 
 const reported = new Set<CutoutFailure>();
 function report(kind: CutoutFailure, attemptRef: string, err?: unknown): void {
@@ -106,8 +106,14 @@ export function MaskedExampleImage({ src, faceMask, suppliedName, wrapperClassNa
   const [phase, setPhase] = useState<Phase>("preparing");
   const placed = faceMask != null;
 
-  // A new picture starts over.
-  useEffect(() => { setLoaded(!!picture.current?.complete && !!picture.current.naturalWidth); setPhase("preparing"); }, [src]);
+  // A new picture starts over; one already broken by now goes straight to the plain picture.
+  useEffect(() => {
+    const i = picture.current;
+    const broken = !!i?.complete && !i.naturalWidth && !!i.currentSrc;
+    setLoaded(!!i?.complete && !!i.naturalWidth);
+    setPhase(placed && broken ? "fallback" : "preparing");
+    if (placed && broken) report("image-failed", src);
+  }, [src, placed]);
 
   // The lettering: ready, or past its deadline (still drawn once it arrives), or failed.
   useEffect(() => {
@@ -175,6 +181,7 @@ export function MaskedExampleImage({ src, faceMask, suppliedName, wrapperClassNa
         ref={picture}
         src={src}
         onLoad={(e) => { setLoaded(true); img.onLoad?.(e); }}
+        onError={(e) => { setLoaded(false); if (placed) { setPhase("fallback"); report("image-failed", src); } img.onError?.(e); }}
         style={{ ...img.style, visibility: preparing ? "hidden" : undefined }}
       />
       {placed && (

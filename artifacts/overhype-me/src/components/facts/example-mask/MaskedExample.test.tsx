@@ -192,6 +192,43 @@ describe("a placed example on the page", () => {
     expect(captureMessage.mock.calls.map((c) => String(c[0]))).toEqual(["Face cut-out not drawn: font-failed"]);
   });
 
+  // Codex round 1 on PR #1769: a picture that failed left the shimmer up for good.
+  it("shows the plain picture, reported once, when the picture fails with the lettering ready, and draws a valid replacement", async () => {
+    const onError = vi.fn();
+    const { rerender } = render(<MaskedExampleImage src="/gone.png" faceMask={turned} suppliedName="Sam" alt="" onError={onError} />);
+    await act(async () => { await Promise.resolve(); });
+    const img = () => screen.getByTestId("masked-example").querySelector("img")!;
+    fireEvent.error(img());
+    await act(async () => { await Promise.resolve(); });
+    expect(states()).toEqual(["fallback"]);
+    expect(screen.queryByTestId("masked-example-loading")).toBeNull();
+    expect(img().style.visibility).toBe("");
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(captureMessage.mock.calls.map((c) => String(c[0]))).toEqual(["Face cut-out not drawn: image-failed"]);
+    rerender(<MaskedExampleImage src="/a.png" faceMask={turned} suppliedName="Sam" alt="" onError={onError} />);
+    expect(states()).toEqual(["preparing"]);
+    await loadPictures();
+    expect(states()).toEqual(["drawn"]);
+    expect(lastDrawn()).toEqual(editorDraw(turned));
+  });
+
+  it("shows the plain picture, reported, when the picture is already broken when it is first read", async () => {
+    const complete = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "complete");
+    const currentSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "currentSrc");
+    Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
+    Object.defineProperty(HTMLImageElement.prototype, "currentSrc", { configurable: true, get() { return (this as HTMLImageElement).src; } });
+    try {
+      render(<MaskedExampleImage src="/gone.png" faceMask={turned} suppliedName="Sam" alt="" />);
+      await act(async () => { await Promise.resolve(); });
+      expect(states()).toEqual(["fallback"]);
+      expect(screen.queryByTestId("masked-example-loading")).toBeNull();
+      expect(captureMessage.mock.calls.map((c) => String(c[0]))).toEqual(["Face cut-out not drawn: image-failed"]);
+    } finally {
+      if (complete) Object.defineProperty(HTMLImageElement.prototype, "complete", complete); else delete (HTMLImageElement.prototype as { complete?: boolean }).complete;
+      if (currentSrc) Object.defineProperty(HTMLImageElement.prototype, "currentSrc", currentSrc); else delete (HTMLImageElement.prototype as { currentSrc?: string }).currentSrc;
+    }
+  });
+
   it("shows the plain picture, reported, when the phone cannot make a canvas", async () => {
     vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(() => null);
     render(<MaskedExampleImage src="/a.png" faceMask={legacy} suppliedName="Sam" alt="" />);
