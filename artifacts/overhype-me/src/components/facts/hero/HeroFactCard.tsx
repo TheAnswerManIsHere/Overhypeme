@@ -120,14 +120,14 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
       {short ? (
         /* A short screen: the picture beside the text whatever its shape, a
            landscape one whole (letterboxed), so the card fits the height. */
-        <div className="flex flex-row-reverse" style={shortBodyStyle} data-testid="hero-short-body">
+        <div className="flex flex-row" style={shortBodyStyle} data-testid="hero-short-body">
+          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
           <div className={cn("flex-shrink-0 h-full bg-secondary", wide ? "w-1/2" : "w-[38%]")} data-testid="hero-picture">
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
                 ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
                 : <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />)}
           </div>
-          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
         </div>
       ) : wide ? (
         <>
@@ -152,14 +152,14 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
           </div>
         </>
       ) : (
-        <div className="flex flex-row-reverse h-[max(300px,calc(var(--upright-h,100svh)*0.44))]" data-testid="hero-body">
+        <div className="flex flex-row h-[max(300px,calc(var(--upright-h,100svh)*0.44))]" data-testid="hero-body">
+          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
                 ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" />
                 : <img src={src} alt="" className="w-full h-full object-cover" />)}
           </div>
-          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
         </div>
       )}
       <div className="border-t border-border/50 px-3.5 py-2.5">

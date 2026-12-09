@@ -36,5 +36,10 @@ describe("the hero card's picture opens the fact's page", () => {
     expect(link.getAttribute("tabindex")).toBe("-1");
     expect(link.getAttribute("aria-hidden")).toBe("true");
     expect(link.querySelector("img, [data-testid='masked'], [data-testid='hero-placeholder']")).not.toBeNull();
+    // The text comes before the picture in the page, as it does on screen, so Tab
+    // order matches what the eye reads (the keyboard guard's reordered-container rule).
+    const textLink = screen.getAllByRole("link").find((a) => a.getAttribute("href") === "/facts/42")!;
+    expect(textLink.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector("[class*='row-reverse']")).toBeNull();
   });
 });
