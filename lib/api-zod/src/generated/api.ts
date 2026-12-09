@@ -365,6 +365,18 @@ export const GetFactHeroPicturesResponse = zod.object({
                   y: zod.number(),
                 })
                 .nullable(),
+              rotation: zod
+                .number()
+                .nullish()
+                .describe(
+                  "The oval's turn in degrees, clockwise about its centre; absent or null for upright.",
+                ),
+              tip: zod
+                .number()
+                .nullish()
+                .describe(
+                  "Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.",
+                ),
             })
             .describe(
               "A face cut-out placement, every value a fraction of the picture (0..1).",
@@ -634,6 +646,18 @@ export const GetFactResponse = zod
                         y: zod.number(),
                       })
                       .nullable(),
+                    rotation: zod
+                      .number()
+                      .nullish()
+                      .describe(
+                        "The oval's turn in degrees, clockwise about its centre; absent or null for upright.",
+                      ),
+                    tip: zod
+                      .number()
+                      .nullish()
+                      .describe(
+                        "Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.",
+                      ),
                   })
                   .describe(
                     "A face cut-out placement, every value a fraction of the picture (0..1).",

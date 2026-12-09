@@ -1,5 +1,5 @@
 /**
- * @purpose The face cut-out placement a moderator saves on an example picture (prototype, Issue #1733): the oval's box, the label's box and the arrow's bend, each relative to the picture (0..1).
+ * @purpose The face cut-out placement a moderator saves on an example picture (prototype, Issue #1733): the oval's box and turn, the label's box, and the arrow's bend and tip, each box and point relative to the picture (0..1).
  * @subsystem public-site
  *
  * Plan docs/plans/PLAN_EXAMPLE_MASK.md. The same shape is what the public reads
@@ -17,6 +17,10 @@ export const exampleFaceMaskSchema = z.strictObject({
   label: box.nullable(),
   /** The arrow's middle handle, a point in the picture; null for the automatic curve. */
   bend: z.strictObject({ x: unit, y: unit }).nullable(),
+  /** The oval's turn in degrees, clockwise about its centre; absent or null for upright (version 2). */
+  rotation: z.number().finite().min(-360).max(360).nullable().optional(),
+  /** Where round the oval the arrow's head lands, in degrees in the oval's own frame; absent or null for automatic (version 2). */
+  tip: z.number().finite().min(-360).max(360).nullable().optional(),
 });
 
 export type ExampleFaceMaskPlacement = z.infer<typeof exampleFaceMaskSchema>;

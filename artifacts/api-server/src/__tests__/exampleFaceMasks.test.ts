@@ -84,6 +84,10 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
     const ovalOnly = { oval: MASK.oval, label: null, bend: null };
     assert.equal((await request(admin).put(path(ids.male)).send(ovalOnly)).status, 200);
     assert.deepEqual((await request(admin).get(path(ids.male))).body, { faceMask: ovalOnly });
+    // Version 2: a turned oval and a swung arrow tip are kept as given.
+    const turned = { ...MASK, rotation: -25.5, tip: 140 };
+    assert.equal((await request(admin).put(path(ids.male)).send(turned)).status, 200);
+    assert.deepEqual((await request(admin).get(path(ids.male))).body, { faceMask: turned });
     assert.equal((await request(admin).delete(path(ids.male))).status, 200);
     assert.deepEqual((await request(admin).get(path(ids.male))).body, { faceMask: null });
   });
@@ -100,6 +104,8 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
       { oval: { x: 0.1, y: 0.1, w: 0, h: 0.3 }, label: null, bend: null }, // no width
       { label: null, bend: null }, // no oval
       { ...MASK, extra: true },
+      { ...MASK, rotation: 9999 }, // more than a full turn
+      { ...MASK, tip: "left" },
     ]) {
       const res = await request(admin).put(path(ids.male)).send(bad);
       assert.equal(res.status, 400, `${JSON.stringify(bad)} → ${res.status}`);

@@ -2,8 +2,8 @@
  * The face cut-out's geometry (prototype, Issue #1733; plan PLAN_EXAMPLE_MASK.md, the ci lane): a placement maps to the right pixels at any picture size, the arrow ends on the oval's rim and passes through its handle, the label says the supplied name or "your", and the editor's boxes move, resize from a fixed corner and stay inside the picture.
  */
 import { describe, expect, it } from "vitest";
-import { arrowPath, boxToPixels, defaultLabelBox, ellipseRimToward, fitInside, labelText, maskForRegion, maskToPixels, quadAt, visibleRegion } from "./geometry";
-import { movedBox, resizedBox } from "./FaceMaskEditor";
+import { arrowPath, boxToPixels, defaultLabelBox, ellipseAngleOf, ellipseRimAt, ellipseRimToward, fitInside, labelParts, labelText, maskForRegion, maskToPixels, quadAt, visibleRegion } from "./geometry";
+import { movedBox, resizedBox, resizedOval, rotationFor } from "./FaceMaskEditor";
 import { suppliedNameFor } from "@/hooks/use-identity-gate";
 
 const mask = { oval: { x: 0.4, y: 0.2, w: 0.2, h: 0.3 }, label: { x: 0.1, y: 0.7, w: 0.5, h: 0.1 }, bend: { x: 0.3, y: 0.55 } };
@@ -116,5 +116,69 @@ describe("a cropped frame keeps the label in view (the phone card)", () => {
     // No label placed: its default place is brought in too.
     const none = maskForRegion({ ...mask, label: null, bend: null }, region);
     expect(none.label!.x).toBeGreaterThanOrEqual(region.x);
+  });
+});
+
+describe("version 2: the turned oval, the arrow's tip and the two-colour label", () => {
+  const onTurnedRim = (o: { x: number; y: number; w: number; h: number }, p: { x: number; y: number }, deg: number) => {
+    const cx = o.x + o.w / 2, cy = o.y + o.h / 2, a = (deg * Math.PI) / 180;
+    const lx = (p.x - cx) * Math.cos(a) + (p.y - cy) * Math.sin(a), ly = -(p.x - cx) * Math.sin(a) + (p.y - cy) * Math.cos(a);
+    return (lx / (o.w / 2)) ** 2 + (ly / (o.h / 2)) ** 2;
+  };
+
+  it("lands the arrow on a turned oval's rim", () => {
+    const turned = { ...mask, rotation: 35 };
+    const { oval, arrow, rotation } = maskToPixels(turned, 1200, 800);
+    expect(rotation).toBe(35);
+    expect(onTurnedRim(oval, arrow.end, 35)).toBeCloseTo(1, 6);
+    expect(onTurnedRim(oval, ellipseRimToward(oval, { x: 0, y: 0 }, -70), -70)).toBeCloseTo(1, 6);
+  });
+
+  it("puts the arrow's head where the moderator swung the tip, and reads the angle back", () => {
+    const oval = { x: 100, y: 100, w: 200, h: 400 };
+    for (const [rot, tip] of [[0, 0], [0, -90], [30, 45], [-60, 170]] as const) {
+      const p = ellipseRimAt(oval, tip, rot);
+      expect(onTurnedRim(oval, p, rot)).toBeCloseTo(1, 6);
+      expect(ellipseAngleOf(oval, p, rot)).toBeCloseTo(tip, 6);
+    }
+    expect(ellipseRimAt(oval, -90, 0)).toEqual({ x: 200, y: 100 }); // the top
+    const a = arrowPath({ x: 0, y: 700, w: 300, h: 60 }, oval, null, 0, 0);
+    expect(a.end.x).toBeCloseTo(300, 6); // the oval's right side, not the side facing the label
+    expect(a.end.y).toBeCloseTo(300, 6);
+  });
+
+  it("keeps an old placement (no turn, no tip) drawing exactly as before", () => {
+    const before = maskToPixels(mask, 1000, 1000).arrow;
+    const after = maskToPixels({ ...mask, rotation: null, tip: null }, 1000, 1000).arrow;
+    expect(after).toEqual(before);
+  });
+
+  it("splits the label so the subject word can be orange", () => {
+    expect(labelParts("YOUR FACE HERE")).toEqual({ subject: "YOUR", rest: " FACE HERE" });
+    expect(labelParts("SAM'S FACE HERE")).toEqual({ subject: "SAM'S", rest: " FACE HERE" });
+    expect(labelParts("ODD")).toEqual({ subject: "", rest: "ODD" });
+  });
+
+  it("resizes a turned oval from a corner, keeping the opposite corner put", () => {
+    const W = 1000, H = 500, rot = 30;
+    const fixed = { x: 400, y: 200 };
+    const b = resizedOval(fixed, { x: 600, y: 400 }, rot, W, H);
+    const cx = (b.x + b.w / 2) * W, cy = (b.y + b.h / 2) * H, a = (rot * Math.PI) / 180;
+    const hw = (b.w * W) / 2, hh = (b.h * H) / 2;
+    // The corner opposite the dragged one, turned with the oval, is still where it was.
+    const corner = { x: cx - hw * Math.cos(a) + hh * Math.sin(a), y: cy - hw * Math.sin(a) - hh * Math.cos(a) };
+    expect(corner.x).toBeCloseTo(fixed.x, 6);
+    expect(corner.y).toBeCloseTo(fixed.y, 6);
+    // Upright, it is the plain box between the two points.
+    const up = resizedOval({ x: 100, y: 100 }, { x: 300, y: 400 }, 0, W, H);
+    expect(up.x).toBeCloseTo(0.1); expect(up.y).toBeCloseTo(0.2); expect(up.w).toBeCloseTo(0.2); expect(up.h).toBeCloseTo(0.6);
+  });
+
+  it("turns with the knob and snaps upright near zero", () => {
+    expect(rotationFor(0, -50, false)).toBe(0);
+    expect(rotationFor(50, 0, false)).toBe(90);
+    expect(rotationFor(2, -50, false)).toBe(0); // within the snap
+    expect(rotationFor(30, -50, false)).toBeCloseTo(31, 0);
+    expect(rotationFor(0, 50, true)).toBe(0); // the knob below the oval
   });
 });

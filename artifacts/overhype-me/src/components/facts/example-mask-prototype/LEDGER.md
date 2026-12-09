@@ -9,7 +9,9 @@ flip to production this list is the scope of the hardening PR.
 - The build label beside the switch reads the Sentry release name, which is "dev" on a build without a commit.
 - The admin route takes the attempt id as a 32-bit id from the path, while attempts are bigserial.
 - The placement's JSON is validated by the API on write only; nothing in the database checks its shape.
-- The editor has no undo, no keyboard placement, no rotation, and its handles are sized for a mouse; on a phone they are small.
+- The editor has no undo and no keyboard placement; its handles are finger-sized (44px targets) but a small oval's handles can crowd the arrow's, and the oval's corners win where they overlap.
+- The oval's turn is checked only to lie within a full turn either way, and its unturned box (not the turned outline) is what is kept inside the picture, so a turned oval near an edge can poke out of it.
+- The rotate knob jumps below the oval when above would leave the picture; nothing else keeps a handle on screen.
 - The label is one line, sized to fit its box; a long name shrinks it rather than wrapping.
 - The admin editor's preview always says "YOUR FACE HERE"; a visitor's name is not previewed.
 - An oval is not required to approve a gag; a published example without one shows untouched.
