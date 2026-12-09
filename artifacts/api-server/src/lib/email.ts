@@ -989,6 +989,44 @@ function deletionDate(when: Date): string {
 }
 
 /**
+ * Sent to the address an account has when a change to another address is
+ * requested (Issue #1717), so an owner whose signed-in browser someone else is
+ * using hears of it before the new address's link is opened.
+ */
+export function buildEmailChangeRequestedEmail(newEmail: string, profileUrl: string): Pick<EmailPayload, "subject" | "text" | "html"> {
+  const subject = "Your Overhype.me email is being changed";
+
+  const text = [
+    "YOUR EMAIL IS BEING CHANGED.",
+    "",
+    `Someone signed in to your Overhype.me account asked to change its email address to: ${newEmail}`,
+    "",
+    "Nothing changes until that address opens the link we sent it.",
+    "",
+    "If this was you, there's nothing to do.",
+    "If it wasn't, sign in, change your password, and check your email address on your profile:",
+    profileUrl,
+    "",
+    "— The Overhype.me Team",
+  ].join("\n");
+
+  const body = `
+<h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">Your Email Is<br/>Being Changed.</h1>
+<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Someone signed in to your Overhype.me account asked to change its email address&nbsp;to:</p>
+<p style="margin:0 0 28px;font-size:16px;font-weight:600;color:#ffffff;word-break:break-all;">${escapeHtml(newEmail)}</p>
+<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">Nothing changes until that address opens the link we sent it. If this was you, there&#39;s nothing to do. If it wasn&#39;t, sign in, change your password, and check your email address on your&nbsp;profile.</p>
+${ctaButton(profileUrl, "Open My Profile")}
+${linkFallback(profileUrl)}`;
+
+  const html = buildEmailShell(
+    body,
+    "You&#39;re receiving this because a change of email address was requested on your Overhype.me account.",
+  );
+
+  return { subject, text, html };
+}
+
+/**
  * Sent when an account deletion is accepted (launch Phase 5, plan S14): what
  * happens on which date, and how to keep the account. Facts stay, credited to
  * a former member; the copy never promises that no copy remains (S15).

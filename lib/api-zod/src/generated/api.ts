@@ -1077,6 +1077,12 @@ export const UpdateMyProfileBody = zod.object({
   lastName: zod.string().max(updateMyProfileBodyLastNameMax).optional(),
   pronouns: zod.string().min(1).max(updateMyProfileBodyPronounsMax).optional(),
   email: zod.string().optional(),
+  password: zod
+    .string()
+    .optional()
+    .describe(
+      "The account's password, asked only with `email` and only for an account that has one (Issue",
+    ),
 });
 
 export const UpdateMyProfileResponse = zod.object({

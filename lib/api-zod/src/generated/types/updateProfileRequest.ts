@@ -22,4 +22,6 @@ export interface UpdateProfileRequest {
    */
   pronouns?: string;
   email?: string;
+  /** The account's password, asked only with `email` and only for an account that has one (Issue */
+  password?: string;
 }
