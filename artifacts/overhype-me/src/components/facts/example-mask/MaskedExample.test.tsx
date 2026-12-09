@@ -1,16 +1,16 @@
 /**
- * The face cut-out where the public sees it (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md): the overlay lands on the picture's own pixels for a contained or covering frame and is clipped to the picture; every public drawer draws what the editor's preview draws for the same placement, name and framing; a placed example shows a loading shimmer until painted, the plain picture (reported once) when it cannot be drawn, and the cut-out again when late lettering arrives; frames far from the screen let go of their drawing; a member's own picture is never covered; there is no switch.
+ * The face cut-out where the public sees it (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md): the overlay lands on the picture's own pixels for a contained or covering frame and is clipped to the picture; every public drawer draws what the editor's preview draws for the same placement and framing, whatever name the visitor gave; a placed example shows a loading shimmer until painted, the plain picture (reported once) when it cannot be drawn, and the cut-out again when late lettering arrives; frames far from the screen let go of their drawing; a member's own picture is never covered; there is no switch.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ExampleFaceMask } from "@workspace/api-client-react";
 import { FONT_DEADLINE_MS, MaskedExampleImage, overlayFrame, paintOverlay, resetCutoutReports, resetLabelFont, type Fit } from "./MaskedExample";
 import { drawCutout } from "./drawCutout";
-import { labelText, maskForRegion, visibleRegion } from "./geometry";
+import { maskForRegion, visibleRegion } from "./geometry";
 
 const captureMessage = vi.fn();
 vi.mock("@/lib/sentry", () => ({ Sentry: { captureMessage: (...a: unknown[]) => captureMessage(...a) } }));
-vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Sam", pronouns: "she/her", isFallback: false }), useSuppliedName: () => "Sam" }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Sam", pronouns: "she/her", isFallback: false }) }));
 vi.mock("@/hooks/use-record-display", () => ({ useRecordDisplay: () => undefined }));
 vi.mock("@/contexts/fact-expansion-context", () => ({ useFactExpansion: () => ({ isExpanded: () => false, toggle: () => undefined, getDraft: () => "", setDraft: () => undefined }) }));
 vi.mock("../FactActionCluster", () => ({ FactActionCluster: () => null }));
@@ -48,16 +48,15 @@ const legacy: ExampleFaceMask = { oval: { x: 0.4, y: 0.2, w: 0.2, h: 0.3 }, labe
 const turned: ExampleFaceMask = { oval: { x: 0.3, y: 0.1, w: 0.3, h: 0.25 }, label: { x: 0.05, y: 0.7, w: 0.5, h: 0.08 }, bend: { x: 0.2, y: 0.5 }, rotation: 35, tip: 120 };
 /** A turned oval near the picture's right edge, whose rim strokes run past it. */
 const edge: ExampleFaceMask = { oval: { x: 0.78, y: 0.3, w: 0.22, h: 0.3 }, label: { x: 0.1, y: 0.8, w: 0.5, h: 0.08 }, bend: null, rotation: 30, tip: null };
-const TEXT = labelText("Sam");
 
 function editorDraw(mask: ExampleFaceMask): Call[] {
   const ctx = recorder();
-  drawCutout(ctx, mask, NAT.w, NAT.h, TEXT);
+  drawCutout(ctx, mask, NAT.w, NAT.h);
   return ctx.calls;
 }
 function overlayDraw(mask: ExampleFaceMask, box: { w: number; h: number }, fit: Fit, dpr = 1) {
   const ctx = recorder();
-  paintOverlay(ctx, mask, NAT, box, fit, TEXT, dpr);
+  paintOverlay(ctx, mask, NAT, box, fit, dpr);
   return ctx.calls;
 }
 
@@ -146,7 +145,7 @@ const lastDrawn = () => drawnPart(contexts.at(-1)!.calls);
 
 describe("a placed example on the page", () => {
   it("shows the loading shimmer with the picture hidden until the cut-out is painted, then the picture with it", async () => {
-    render(<MaskedExampleImage src="/a.png" faceMask={turned} suppliedName="Sam" alt="" />);
+    render(<MaskedExampleImage src="/a.png" faceMask={turned} alt="" />);
     expect(states()).toEqual(["preparing"]);
     expect(screen.getByTestId("masked-example-loading")).toBeTruthy();
     expect(screen.getByTestId("masked-example").querySelector("img")!.style.visibility).toBe("hidden");
@@ -159,7 +158,7 @@ describe("a placed example on the page", () => {
   });
 
   it("shows an example with no placement as it is: no shimmer, no overlay, no tag, no switch", () => {
-    render(<MaskedExampleImage src="/c.png" faceMask={null} suppliedName={null} alt="" />);
+    render(<MaskedExampleImage src="/c.png" faceMask={null} alt="" />);
     expect(states()).toEqual(["none"]);
     expect(screen.queryByTestId("masked-example-loading")).toBeNull();
     expect(screen.queryByTestId("masked-example-overlay")).toBeNull();
@@ -171,7 +170,7 @@ describe("a placed example on the page", () => {
     vi.useFakeTimers();
     let arrive!: () => void;
     Object.defineProperty(document, "fonts", { configurable: true, value: { load: () => new Promise<void>((ok) => { arrive = ok; }) } });
-    render(<><MaskedExampleImage src="/a.png" faceMask={legacy} suppliedName="Sam" alt="" /><MaskedExampleImage src="/b.png" faceMask={legacy} suppliedName="Sam" alt="" /></>);
+    render(<><MaskedExampleImage src="/a.png" faceMask={legacy} alt="" /><MaskedExampleImage src="/b.png" faceMask={legacy} alt="" /></>);
     await loadPictures();
     expect(states()).toEqual(["preparing", "preparing"]);
     await act(async () => { vi.advanceTimersByTime(FONT_DEADLINE_MS + 10); });
@@ -185,7 +184,7 @@ describe("a placed example on the page", () => {
 
   it("shows the plain picture, reported once, when the lettering fails to load", async () => {
     Object.defineProperty(document, "fonts", { configurable: true, value: { load: () => Promise.reject(new Error("blocked")) } });
-    render(<MaskedExampleImage src="/a.png" faceMask={legacy} suppliedName="Sam" alt="" />);
+    render(<MaskedExampleImage src="/a.png" faceMask={legacy} alt="" />);
     await loadPictures();
     expect(states()).toEqual(["fallback"]);
     expect(screen.getByTestId("masked-example").querySelector("img")!.style.visibility).toBe("");
@@ -195,7 +194,7 @@ describe("a placed example on the page", () => {
   // Codex round 1 on PR #1769: a picture that failed left the shimmer up for good.
   it("shows the plain picture, reported once, when the picture fails with the lettering ready, and draws a valid replacement", async () => {
     const onError = vi.fn();
-    const { rerender } = render(<MaskedExampleImage src="/gone.png" faceMask={turned} suppliedName="Sam" alt="" onError={onError} />);
+    const { rerender } = render(<MaskedExampleImage src="/gone.png" faceMask={turned} alt="" onError={onError} />);
     await act(async () => { await Promise.resolve(); });
     const img = () => screen.getByTestId("masked-example").querySelector("img")!;
     fireEvent.error(img());
@@ -205,7 +204,7 @@ describe("a placed example on the page", () => {
     expect(img().style.visibility).toBe("");
     expect(onError).toHaveBeenCalledTimes(1);
     expect(captureMessage.mock.calls.map((c) => String(c[0]))).toEqual(["Face cut-out not drawn: image-failed"]);
-    rerender(<MaskedExampleImage src="/a.png" faceMask={turned} suppliedName="Sam" alt="" onError={onError} />);
+    rerender(<MaskedExampleImage src="/a.png" faceMask={turned} alt="" onError={onError} />);
     expect(states()).toEqual(["preparing"]);
     await loadPictures();
     expect(states()).toEqual(["drawn"]);
@@ -218,7 +217,7 @@ describe("a placed example on the page", () => {
     Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
     Object.defineProperty(HTMLImageElement.prototype, "currentSrc", { configurable: true, get() { return (this as HTMLImageElement).src; } });
     try {
-      render(<MaskedExampleImage src="/gone.png" faceMask={turned} suppliedName="Sam" alt="" />);
+      render(<MaskedExampleImage src="/gone.png" faceMask={turned} alt="" />);
       await act(async () => { await Promise.resolve(); });
       expect(states()).toEqual(["fallback"]);
       expect(screen.queryByTestId("masked-example-loading")).toBeNull();
@@ -231,7 +230,7 @@ describe("a placed example on the page", () => {
 
   it("shows the plain picture, reported, when the phone cannot make a canvas", async () => {
     vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(() => null);
-    render(<MaskedExampleImage src="/a.png" faceMask={legacy} suppliedName="Sam" alt="" />);
+    render(<MaskedExampleImage src="/a.png" faceMask={legacy} alt="" />);
     await loadPictures();
     expect(states()).toEqual(["fallback"]);
     expect(String(captureMessage.mock.calls[0][0])).toContain("no-canvas");
@@ -239,7 +238,7 @@ describe("a placed example on the page", () => {
 
   it("shows the plain picture, reported, when drawing throws", async () => {
     vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(() => ({ setTransform: () => { throw new Error("boom"); } }) as never);
-    render(<MaskedExampleImage src="/a.png" faceMask={legacy} suppliedName="Sam" alt="" />);
+    render(<MaskedExampleImage src="/a.png" faceMask={legacy} alt="" />);
     await loadPictures();
     expect(states()).toEqual(["fallback"]);
     expect(String(captureMessage.mock.calls[0][0])).toContain("draw-error");
@@ -255,7 +254,7 @@ describe("a placed example on the page", () => {
     // @ts-expect-error test stub
     globalThis.IntersectionObserver = IO;
     const N = 8;
-    render(<>{Array.from({ length: N }, (_, i) => <MaskedExampleImage key={i} src={`/${i}.png`} faceMask={legacy} suppliedName="Sam" alt="" />)}</>);
+    render(<>{Array.from({ length: N }, (_, i) => <MaskedExampleImage key={i} src={`/${i}.png`} faceMask={legacy} alt="" />)}</>);
     await loadPictures();
     const canvases = () => screen.getAllByTestId("masked-example-overlay") as HTMLCanvasElement[];
     const held = () => canvases().filter((c) => c.width > 0).length;
@@ -312,10 +311,19 @@ describe("the public callers", () => {
   it("the fact page's examples: the whole picture's drawing, clipped with the picture's rounding", async () => {
     const { FactExamples } = await import("../FactExamples");
     const ex = { gagId: 1, imageUrl: "/ex.png", description: null, faceMask: turned } as never;
-    expect(await drawnBy(<FactExamples factId={5} examples={[ex]} signedIn={false} name="Sam" suppliedName="Sam" />)).toEqual(editorDraw(turned));
+    expect(await drawnBy(<FactExamples factId={5} examples={[ex]} signedIn={false} name="Sam" />)).toEqual(editorDraw(turned));
     expect(screen.getByTestId("masked-example").className).toContain("rounded-[10px]");
     expect(screen.getByTestId("masked-example").className).toContain("overflow-hidden");
     expect(screen.queryByTestId("mask-switch")).toBeNull();
+  });
+  it("the label's colour the moderator picked (Issue #1780): the fact page draws what the editor draws", async () => {
+    const coloured: ExampleFaceMask = { ...turned, labelColor: "#000000" };
+    const { FactExamples } = await import("../FactExamples");
+    const ex = { gagId: 1, imageUrl: "/ex.png", description: null, faceMask: coloured } as never;
+    const drawn = await drawnBy(<FactExamples factId={5} examples={[ex]} signedIn={false} name="Sam" />);
+    expect(drawn).toEqual(editorDraw(coloured));
+    expect(drawn).toContainEqual(["set", "fillStyle", "#000000"]);
+    expect(drawn).toContainEqual(["fillText", "YOUR FACE HERE", expect.any(Number), expect.any(Number)]);
   });
   it("never covers a member's own picture on the hero card", async () => {
     const { HeroFactCard } = await import("../hero/HeroFactCard");

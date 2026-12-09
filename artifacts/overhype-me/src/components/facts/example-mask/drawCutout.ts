@@ -1,13 +1,42 @@
 /**
- * @purpose Draws the carnival cut-out onto a canvas over an example picture (Issue #1733): a dark hole with a stencilled rim where the moderator put the oval, the "{Subj} face here" label fitted to its box (the subject word in orange), and a thick cartoon arrow from the label into the hole.
+ * @purpose Draws the carnival cut-out onto a canvas over an example picture (Issue #1733): a dark hole with a stencilled rim where the moderator put the oval, the "YOUR FACE HERE" label fitted to its box in the one colour the moderator picked (Issue #1780), and a thick cartoon arrow from the label into the hole.
  * @subsystem public-site
  */
 import type { ExampleFaceMask } from "@workspace/api-client-react";
-import { labelParts, maskToPixels, quadAt, type ArrowPath, type Box, type Pt } from "./geometry";
+import { LABEL_TEXT, maskToPixels, quadAt, type ArrowPath, type Box, type Pt } from "./geometry";
 
-const ORANGE = "hsl(24 100% 50%)";
+/** The brand orange (hsl(24 100% 50%)), the arrow's fill and one of the label's swatches. */
+export const ORANGE = "#ff6600";
 const INK = "#0b0b0d";
 const BOARD = "#f6ecd4";
+
+/** The label's colour when the moderator picked none. */
+export const DEFAULT_LABEL_COLOR = "#ffffff";
+
+/** The colour a placement's label is drawn in: the one picked, else white. */
+export function labelColorOf(mask: Pick<ExampleFaceMask, "labelColor">): string {
+  return mask.labelColor && /^#[0-9a-fA-F]{6}$/.test(mask.labelColor) ? mask.labelColor.toLowerCase() : DEFAULT_LABEL_COLOR;
+}
+
+/** WCAG relative luminance of a `#rrggbb` colour. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two `#rrggbb` colours. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** The label's outline: whichever of the dark ink and the light board colour stands out more against its fill, the ink on a tie. */
+export function labelOutlineFor(fill: string): string {
+  return contrastRatio(fill, BOARD) > contrastRatio(fill, INK) ? BOARD : INK;
+}
 
 /** The display font the label is set in; loaded before drawing so the canvas does not fall back. */
 export const LABEL_FONT_FAMILY = "Oswald";
@@ -44,28 +73,24 @@ export function drawHole(ctx: CanvasRenderingContext2D, o: Box, rotationDeg = 0)
   ctx.restore();
 }
 
-/** The label, as large as fits its box, with a heavy dark outline: the subject word ("YOUR", "SAM'S") orange, the rest white. */
-export function drawLabel(ctx: CanvasRenderingContext2D, box: Box, text: string): void {
+/** The label, as large as fits its box, in one colour with a heavy outline that stands out against it. */
+export function drawLabel(ctx: CanvasRenderingContext2D, box: Box, fill: string): void {
   let size = box.h * 0.82;
   ctx.save();
   for (let i = 0; i < 40; i++) {
     ctx.font = `700 ${size}px ${LABEL_FONT_FAMILY}, "Arial Narrow", sans-serif`;
-    if (ctx.measureText(text).width <= box.w * 0.94 || size < 6) break;
+    if (ctx.measureText(LABEL_TEXT).width <= box.w * 0.94 || size < 6) break;
     size *= 0.92;
   }
-  const { subject, rest } = labelParts(text);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  const left = box.x + box.w / 2 - ctx.measureText(text).width / 2, cy = box.y + box.h / 2;
-  const restX = left + ctx.measureText(subject).width;
+  const left = box.x + box.w / 2 - ctx.measureText(LABEL_TEXT).width / 2, cy = box.y + box.h / 2;
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(2, size * 0.2);
-  ctx.strokeStyle = INK;
-  ctx.strokeText(text, left, cy);
-  ctx.fillStyle = ORANGE;
-  if (subject) ctx.fillText(subject, left, cy);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(rest, restX, cy);
+  ctx.strokeStyle = labelOutlineFor(fill);
+  ctx.strokeText(LABEL_TEXT, left, cy);
+  ctx.fillStyle = fill;
+  ctx.fillText(LABEL_TEXT, left, cy);
   ctx.restore();
 }
 
@@ -131,9 +156,9 @@ export function arrowThickness(width: number, height: number): number {
 }
 
 /** The whole cut-out over a picture already drawn at `width` by `height`. */
-export function drawCutout(ctx: CanvasRenderingContext2D, mask: ExampleFaceMask, width: number, height: number, text: string): void {
+export function drawCutout(ctx: CanvasRenderingContext2D, mask: ExampleFaceMask, width: number, height: number): void {
   const { oval, rotation, label, arrow } = maskToPixels(mask, width, height);
   drawHole(ctx, oval, rotation);
   drawArrow(ctx, arrow, arrowThickness(width, height));
-  drawLabel(ctx, label, text);
+  drawLabel(ctx, label, labelColorOf(mask));
 }

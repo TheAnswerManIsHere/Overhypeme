@@ -7,7 +7,7 @@ import { Link } from "wouter";
 import { AnimatePresence } from "framer-motion";
 import type { FactSummary } from "@workspace/api-client-react";
 import { cn } from "@/components/ui/Button";
-import { useRenderIdentity, useSuppliedName } from "@/hooks/use-identity-gate";
+import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useRecordDisplay } from "@/hooks/use-record-display";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { tagHref } from "@/lib/facts-view";
@@ -41,7 +41,6 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
   picture: HeroPicture | undefined;
 }) {
   const { name, pronouns } = useRenderIdentity();
-  const suppliedName = useSuppliedName();
   const textRef = useRef<HTMLHeadingElement>(null);
   useRecordDisplay(textRef, fact.id);
   const expansion = useFactExpansion();
@@ -115,7 +114,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
           <div className={cn("flex-shrink-0 h-full bg-secondary", wide ? "w-1/2" : "w-[38%]")} data-testid="hero-picture">
             {!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
                 : <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />}
           </div>
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
@@ -138,7 +137,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
             data-testid="hero-picture"
           >
             {picture?.source === "example" && src
-              ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
+              ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
               : <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />}
           </div>
         </>
@@ -147,7 +146,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
             {!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" />
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" />
                 : <img src={src} alt="" className="w-full h-full object-cover" />}
           </div>
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>

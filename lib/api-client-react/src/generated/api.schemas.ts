@@ -262,6 +262,11 @@ export interface ExampleFaceMask {
    * @nullable
    */
   tip?: number | null;
+  /**
+   * The label's one colour as six-digit hex; absent for white.
+   * @pattern ^#[0-9a-fA-F]{6}$
+   */
+  labelColor?: string;
 }
 
 export interface OverhypeExample {

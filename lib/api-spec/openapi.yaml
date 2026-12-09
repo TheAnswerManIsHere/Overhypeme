@@ -1368,6 +1368,10 @@ components:
           type: number
           nullable: true
           description: Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.
+        labelColor:
+          type: string
+          pattern: "^#[0-9a-fA-F]{6}$"
+          description: The label's one colour as six-digit hex; absent for white.
 
     ExampleFaceMaskBox:
       type: object

@@ -14,6 +14,10 @@ export interface StoredExampleFaceMask {
   oval: { x: number; y: number; w: number; h: number };
   label: { x: number; y: number; w: number; h: number } | null;
   bend: { x: number; y: number } | null;
+  rotation?: number | null;
+  tip?: number | null;
+  /** The label's colour, `#rrggbb`; absent for white (Issue #1780). */
+  labelColor?: string;
 }
 
 export const exampleFaceMasksTable = pgTable("example_face_masks", {
