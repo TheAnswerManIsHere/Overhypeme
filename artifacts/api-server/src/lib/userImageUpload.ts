@@ -1,5 +1,5 @@
 /**
- * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, (for a meme) header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG; then the moderation scans run on the stored bytes, which are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
+ * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG, while an avatar, opened at the type check like a meme, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes (an avatar's on the bytes as sent), and the stored bytes are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
  * @subsystem studio
  */
 import { randomUUID } from "crypto";
@@ -70,12 +70,22 @@ const MEME_ACCEPTED_TYPES = new Map<string, { format: "jpeg"; label: string } | 
 const MAX_CONVERT_PIXELS = 100_000_000;
 /** JPEG quality for a PNG converted by `sharp`. */
 const CONVERTED_JPEG_QUALITY = 92;
-const AVATAR_ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-] as const;
+/**
+ * What a profile photo may claim to be, and the format `sharp` must read in its
+ * bytes for that claim to hold (#1716). The photo is public, so whatever is
+ * kept is re-encoded in its own format: what is stored is pixels the server
+ * decoded, never the bytes as sent, and carries none of the file's embedded
+ * data (location, camera, comments).
+ */
+type AvatarFormat = "jpeg" | "png" | "webp" | "gif";
+const AVATAR_ACCEPTED_TYPES = new Map<string, AvatarFormat>([
+  ["image/jpeg", "jpeg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"],
+  ["image/gif", "gif"],
+]);
+/** Quality for a re-encoded lossy profile photo (JPEG or WebP). */
+const AVATAR_QUALITY = 92;
 
 const EXT_BY_CONTENT_TYPE: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -136,7 +146,7 @@ function tooLarge(res: Response): null {
  */
 type ScreenedUpload =
   | { variant: "meme"; claimed: { format: "jpeg"; label: string } | ConvertedFormat }
-  | { variant: "avatar" };
+  | { variant: "avatar"; format: AvatarFormat; animated: boolean };
 
 /**
  * The checks that cost nothing to fail: the type, the size, and for a meme
@@ -152,11 +162,31 @@ async function screenUpload(
   variant: UploadVariant,
 ): Promise<ScreenedUpload | null> {
   if (variant === "avatar") {
-    if (!AVATAR_ALLOWED_TYPES.includes(contentType as typeof AVATAR_ALLOWED_TYPES[number])) {
+    const format = AVATAR_ACCEPTED_TYPES.get(contentType);
+    if (!format) {
       res.status(400).json({ error: "Only JPEG, PNG, WebP, or GIF images are accepted" });
       return null;
     }
-    return { variant: "avatar" };
+    // The bytes are opened, as a meme photo's are: a file that is not the
+    // image its type claims is refused here, before anything is counted.
+    const label = format === "jpeg" ? "JPEG" : format === "webp" ? "WebP" : format.toUpperCase();
+    let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
+    try {
+      meta = await sharp(buffer, { failOn: "error", animated: true }).metadata();
+    } catch (err) {
+      req.log.warn({ err }, `[user-upload] avatar header parse failed — not a valid ${label}`);
+      return notValid(res, label);
+    }
+    if (meta.format !== format || !meta.width || !meta.height) return notValid(res, label);
+    // With every frame loaded, sharp's height is all the frames stacked, so
+    // width × height is already the whole animation's pixels: the count
+    // limitInputPixels applies to the re-encode below.
+    const pages = meta.pages ?? 1;
+    if (meta.width * meta.height > MAX_CONVERT_PIXELS) {
+      res.status(422).json({ error: "The uploaded image is too large to use. Try a smaller photo." });
+      return null;
+    }
+    return { variant: "avatar", format, animated: pages > 1 };
   }
   const claimed = MEME_ACCEPTED_TYPES.get(contentType);
   if (!claimed) {
@@ -209,6 +239,34 @@ async function convertToJpeg(
   } catch (err) {
     req.log.warn({ err }, `[user-upload] ${claimed.label} to JPEG conversion failed`);
     return notValid(res, claimed.label);
+  }
+}
+
+/**
+ * Re-encode a screened profile photo in its own format (#1716). `sharp` keeps
+ * no metadata unless asked, so the stored file carries none of the upload's
+ * embedded data; a still photo is turned upright first, since its orientation
+ * tag goes with the rest, and an animated GIF or WebP keeps its frames.
+ * Returns null, with the response written, when the bytes do not decode.
+ */
+async function reencodeAvatar(
+  req: Request,
+  res: Response,
+  buffer: Buffer,
+  screened: { format: AvatarFormat; animated: boolean },
+): Promise<Buffer | null> {
+  try {
+    let image = sharp(buffer, { failOn: "error", animated: screened.animated, limitInputPixels: MAX_CONVERT_PIXELS });
+    if (!screened.animated) image = image.autoOrient();
+    switch (screened.format) {
+      case "jpeg": return await image.jpeg({ quality: AVATAR_QUALITY }).toBuffer();
+      case "png": return await image.png().toBuffer();
+      case "webp": return await image.webp({ quality: AVATAR_QUALITY }).toBuffer();
+      case "gif": return await image.gif().toBuffer();
+    }
+  } catch (err) {
+    req.log.warn({ err }, `[user-upload] avatar re-encode failed (${screened.format})`);
+    return notValid(res, screened.format.toUpperCase());
   }
 }
 
@@ -552,11 +610,15 @@ export async function processAndStoreUserUpload(
     if (!(await admitByDailyAllowance(req, res))) return null;
 
     if (screened.variant === "avatar") {
-      // Avatars skip dimension decoding (the route never used it); width/height
-      // are recorded as 0 in metadata.
-      storedBytes = buffer;
+      // A profile photo is public, so what is stored is the re-encoded image,
+      // never the bytes as sent (#1716). Its width/height are recorded as 0 in
+      // metadata, as before (nothing reads them for an avatar).
+      const reencoded = await reencodeAvatar(req, res, buffer, screened);
+      if (!reencoded) return null;
+      if (reencoded.length > MAX_UPLOAD_BYTES) return tooLarge(res);
+      storedBytes = reencoded;
       storedContentType = normalizedContentType;
-      probed = { width: 0, height: 0, isLowRes: false, fileSizeBytes: buffer.length };
+      probed = { width: 0, height: 0, isLowRes: false, fileSizeBytes: reencoded.length };
     } else {
       let jpeg = buffer;
       if (claimed && claimed.format !== "jpeg") {
@@ -592,10 +654,15 @@ export async function processAndStoreUserUpload(
     return null;
   }
 
-  const layer1 = await runLayer1Moderation(req, res, storedBytes, storedContentType);
+  // A profile photo is scanned as the member sent it, as it always was: the
+  // known-file match, the scan hash that intimate-image copy matching and the
+  // refused-photo identity read, and the classifier all see the original,
+  // while only its re-encoding is stored (#1716). A meme is scanned as stored.
+  const scannedBytes = screened.variant === "avatar" ? buffer : storedBytes;
+  const layer1 = await runLayer1Moderation(req, res, scannedBytes, storedContentType);
   if (layer1.state === "rejected") return null;
 
-  const layer2 = await runNsfwClassifier(req, res, storedBytes, storedContentType);
+  const layer2 = await runNsfwClassifier(req, res, scannedBytes, storedContentType);
   if (layer2.state === "rejected") return null;
 
   try {
@@ -618,7 +685,7 @@ export async function processAndStoreUserUpload(
       snapshot: {
         variant: options.variant,
         declaredContentType: normalizedContentType,
-        ...(converted ? { convertedToJpeg: true } : {}),
+        ...(converted ? (options.variant === "avatar" ? { reencoded: true } : { convertedToJpeg: true }) : {}),
       },
     });
 

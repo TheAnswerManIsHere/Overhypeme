@@ -463,8 +463,12 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
     const me = await free.json<{ profileImageUrl: string | null }>("7", "GET", "/api/users/me");
     if (me.profileImageUrl !== `/api/storage${avatarBody.objectPath}`) throw new JourneyError("7", "the profile photo is set", `profileImageUrl is ${me.profileImageUrl}`);
     const stored = await readImage(free, "7", "the profile photo is stored", me.profileImageUrl);
-    if (!stored.bytes.equals(photo)) throw new JourneyError("7", "the profile photo is stored", `${stored.bytes.length} bytes differ from the ${photo.length} uploaded`);
-    Object.assign(ev, { objectPath, ownerBytesEqual: true, otherUserStatus: otherStatus, avatarObjectPath: avatarBody.objectPath, avatarBytesEqual: true });
+    // A profile photo is stored re-encoded, never as sent (#1716): the same picture, as a JPEG with nothing embedded.
+    const sent = await sharp(photo).metadata();
+    const kept = await sharp(stored.bytes).metadata();
+    if (kept.format !== "jpeg" || kept.width !== sent.width || kept.height !== sent.height) throw new JourneyError("7", "the profile photo is stored", `stored ${kept.format} ${kept.width}×${kept.height}, uploaded ${sent.width}×${sent.height}`);
+    if (kept.exif || kept.xmp || kept.iptc || kept.comments?.length) throw new JourneyError("7", "the profile photo is stored", "the stored profile photo still carries embedded metadata");
+    Object.assign(ev, { objectPath, ownerBytesEqual: true, otherUserStatus: otherStatus, avatarObjectPath: avatarBody.objectPath, avatarReencoded: true });
   });
 
   // --- journey 4: the free user's public photo meme --------------------------
