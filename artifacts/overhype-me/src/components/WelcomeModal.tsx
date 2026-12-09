@@ -124,13 +124,21 @@ export function WelcomeModal() {
   useEffect(() => {
     if (!open) return;
     const visibleRoot = () => rootRef.current;
-    const t = setTimeout(() => {
+    const focusStart = () => {
       const root = visibleRoot();
       const target = knownName
         ? root?.querySelector<HTMLElement>("[data-identity-pronouns] button")
         : root?.querySelector<HTMLElement>('[data-testid="identity-name-input"]');
       target?.focus();
-    }, 100);
+    };
+    const t = setTimeout(focusStart, 100);
+    // A page that mounts under the sheet after it opened (a lazy route's
+    // autofocused field) must not take focus out of it (#1738).
+    function onFocusIn(e: FocusEvent) {
+      const root = visibleRoot();
+      if (root && e.target instanceof Node && !root.contains(e.target)) focusStart();
+    }
+    document.addEventListener("focusin", onFocusIn);
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -143,6 +151,7 @@ export function WelcomeModal() {
     document.addEventListener("keydown", onKeyDown);
     return () => {
       clearTimeout(t);
+      document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open, knownName]);
