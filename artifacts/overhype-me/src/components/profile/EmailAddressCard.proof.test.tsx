@@ -32,7 +32,7 @@ function renderCard(profile: Partial<UserProfile> = {}) {
   );
 }
 
-function confirmState(state: { confirmedUntil: string | null; hasPassword: boolean; providers: string[]; codeTo?: string | null }) {
+function confirmState(state: { confirmedUntil: string | null; hasPassword: boolean; providers: string[] }) {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(state), { status: 200, headers: { "Content-Type": "application/json" } })));
 }
 
@@ -125,6 +125,7 @@ describe("changing the email (Issue #1717)", () => {
     fireEvent.click(screen.getByTestId("profile-email-save"));
     fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
+    // jsdom opens no popup, so this is the blocked-popup fallback: the whole page goes.
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/google?returnTo="));
     expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm");
   });
@@ -189,57 +190,46 @@ describe("changing the email (Issue #1717)", () => {
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/apple?returnTo="));
   });
-  // UAT T1 of PR #1758 (David): "If you want them to log in again you need to
-  // surface a login request that they respond to, don't tell them to go log
-  // out and log back in!!!" — an account with no password and no Google or
-  // Apple confirms with an emailed code, in the card.
-  it("an account with no password and no providers is offered an emailed code, never told to sign out", async () => {
-    const calls: { url: string; body?: unknown }[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (url.endsWith("api/users/me/email-change")) return new Response(JSON.stringify({ confirmedUntil: null, hasPassword: false, providers: [], codeTo: "ov***@gmail.com" }), { status: 200 });
-      if (url.endsWith("api/users/me/email-change/code")) return new Response(JSON.stringify({ sentTo: "ov***@gmail.com" }), { status: 200 });
-      if (url.endsWith("api/users/me/email-change/code/verify")) return new Response(JSON.stringify({ confirmedUntil: inMinutes(10) }), { status: 200 });
-      return new Response("{}", { status: 404 });
-    }));
-    mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
-    renderCard({ hasPassword: false, linkedProviders: [] });
+  // David, 2026-12-09: "All you need to do is pop open a sign-in again dialog
+  // for re-authentication" — the account's own methods, in a dialog, and no
+  // codes or sign-out instructions.
+  it("the confirmation is a Sign in again dialog naming the new address, with the account's own methods", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: true, providers: ["google", "apple"] });
+    renderCard();
     typeNewEmail();
     fireEvent.click(screen.getByTestId("profile-email-save"));
-    const panel = await screen.findByTestId("profile-email-confirm");
-    expect(panel.textContent).not.toMatch(/sign out/i);
-    expect(panel.textContent).toMatch(/email you a code/i);
-    fireEvent.click(screen.getByTestId("profile-email-code-send"));
-    fireEvent.change(await screen.findByTestId("profile-email-code-input"), { target: { value: "123456" } });
-    expect(screen.getByText(/code sent to ov\*\*\*@gmail\.com/i)).toBeTruthy();
-    fireEvent.click(screen.getByTestId("profile-email-code-confirm"));
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
-    expect(calls.find((c) => c.url.endsWith("code/verify"))?.body).toEqual({ code: "123456" });
-    expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toMatch(/sign in again/i);
+    expect(dialog.textContent).toMatch(/new@example\.test/);
+    expect(screen.getByTestId("profile-email-confirm-google")).toBeTruthy();
+    expect(screen.getByTestId("profile-email-confirm-apple")).toBeTruthy();
+    expect(screen.getByTestId("profile-email-password")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/sign out|code/i);
   });
 
-  it("a wrong code says so and sends nothing", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.endsWith("api/users/me/email-change")) return new Response(JSON.stringify({ confirmedUntil: null, hasPassword: false, providers: [], codeTo: "ov***@gmail.com" }), { status: 200 });
-      if (url.endsWith("api/users/me/email-change/code")) return new Response(JSON.stringify({ sentTo: "ov***@gmail.com" }), { status: 200 });
-      return new Response(JSON.stringify({ error: "That code isn't right. Check the email and try again.", code: "CODE_WRONG" }), { status: 400 });
-    }));
-    renderCard({ hasPassword: false, linkedProviders: [] });
-    typeNewEmail();
-    fireEvent.click(screen.getByTestId("profile-email-save"));
-    fireEvent.click(await screen.findByTestId("profile-email-code-send"));
-    fireEvent.change(await screen.findByTestId("profile-email-code-input"), { target: { value: "000000" } });
-    fireEvent.click(screen.getByTestId("profile-email-code-confirm"));
-    expect(await screen.findByText(/that code isn't right/i)).toBeTruthy();
-    expect(mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it("an account with Google is offered the code as well, so nobody has to leave the page", async () => {
-    confirmState({ confirmedUntil: null, hasPassword: false, providers: ["google"], codeTo: "ov***@gmail.com" });
+  it("Continue with Google opens the sign-in in a popup, keeping this page and the address", async () => {
+    const open = vi.fn(() => ({}) as Window);
+    vi.stubGlobal("open", open);
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: ["google"] });
     renderCard({ hasPassword: false, linkedProviders: ["google"] });
     typeNewEmail();
     fireEvent.click(screen.getByTestId("profile-email-save"));
-    expect(await screen.findByTestId("profile-email-confirm-google")).toBeTruthy();
-    expect(screen.getByTestId("profile-email-code-send").textContent).toMatch(/or email a code to ov\*\*\*@gmail\.com/i);
+    fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
+    expect(open).toHaveBeenCalledTimes(1);
+    const url = decodeURIComponent((open.mock.calls[0] as unknown as [string])[0]);
+    expect(url).toContain("api/login/google?returnTo=/profile?emailChange=confirm");
+    expect(url).toContain("&popup=1");
+    expect(go).not.toHaveBeenCalled();
+    expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
+  });
+
+  it("an account with no way to sign in again gets one plain line and no dialog (Q10: 1)", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: [] });
+    renderCard({ hasPassword: false, linkedProviders: [] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    expect((await screen.findByTestId("profile-email-no-method")).textContent).toMatch(/add a password or connect google or apple/i);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 });
