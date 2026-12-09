@@ -19,8 +19,8 @@
  *     pictures arriving late never move a swipe's landing; no build label; a
  *     card's text opens the fact page;
  *   - Every screen (Issue #1738, plan PLAN_FACTS_CARDS_EVERYWHERE.md): on a
- *     desktop one centred column of hero cards, one card per wheel notch,
- *     trackpad burst or arrow key, the list left at its ends and while
+ *     desktop one centred column of hero cards, one card per wheel click
+ *     (a spin moves one a click, #1752), trackpad burst or arrow key, the list left at its ends and while
  *     comments or a dialog are open, Space kept by a focused button; on a
  *     phone held sideways the slim row (Search, help, account, Report a Bug)
  *     that hides with the tab bar while moving down, each card's actions on
@@ -603,6 +603,21 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
     await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
     await page.keyboard.press("ArrowUp");
     await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+  });
+
+  // Issue #1752 (Q5: each click moves one card). Chromium's test wheel
+  // reports one click per event (a legacy delta of 120), so each 100px event
+  // here is a click of a notched wheel.
+  test("spinning the wheel moves a card for every click, with no dead spell; at the last card the spin stops there (Issue #1752)", async ({ page }) => {
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(40); }
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9103");
+    // Straight on, with no pause: the next click is answered.
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9104");
+    for (let i = 0; i < 2; i++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(40); }
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+    for (let i = 0; i < 15; i++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(30); }
+    await expect.poll(() => restingCard(page), { timeout: 4000 }).toBe("9111");
   });
 
   test("a trackpad burst with its inertia tail moves exactly one card; a separate burst moves one more", async ({ page }) => {
