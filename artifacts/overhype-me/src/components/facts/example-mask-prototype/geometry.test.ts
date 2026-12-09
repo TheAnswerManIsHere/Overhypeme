@@ -2,7 +2,7 @@
  * The face cut-out's geometry (prototype, Issue #1733; plan PLAN_EXAMPLE_MASK.md, the ci lane): a placement maps to the right pixels at any picture size, the arrow ends on the oval's rim and passes through its handle, the label says the supplied name or "your", and the editor's boxes move, resize from a fixed corner and stay inside the picture.
  */
 import { describe, expect, it } from "vitest";
-import { arrowPath, boxToPixels, defaultLabelBox, ellipseRimToward, labelText, maskToPixels, quadAt } from "./geometry";
+import { arrowPath, boxToPixels, defaultLabelBox, ellipseRimToward, fitInside, labelText, maskForRegion, maskToPixels, quadAt, visibleRegion } from "./geometry";
 import { movedBox, resizedBox } from "./FaceMaskEditor";
 import { suppliedNameFor } from "@/hooks/use-identity-gate";
 
@@ -80,5 +80,41 @@ describe("the editor's boxes", () => {
     const tiny = resizedBox({ x: 0.5, y: 0.5 }, { x: 0.5, y: 0.5 });
     expect(tiny.w).toBeGreaterThanOrEqual(0.03 - 1e-9);
     expect(resizedBox({ x: 0.5, y: 0.5 }, { x: 3, y: -2 })).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 });
+  });
+});
+
+describe("a cropped frame keeps the label in view (the phone card)", () => {
+  it("the part a covering frame shows, centred", () => {
+    // A 3:4 portrait in a 0.6-wide frame: the full height, the middle 80% of the width.
+    const r = visibleRegion(768, 1024, 0.6);
+    expect(r.y).toBe(0); expect(r.h).toBe(1);
+    expect(r.w).toBeCloseTo(0.8); expect(r.x).toBeCloseTo(0.1);
+    // A 16:9 picture in a square frame: the middle columns.
+    expect(visibleRegion(1600, 900, 1).w).toBeCloseTo(0.5625);
+    // A frame wider than the picture: the middle rows.
+    expect(visibleRegion(800, 800, 2)).toEqual({ x: 0, y: 0.25, w: 1, h: 0.5 });
+  });
+
+  it("a label hanging off the shown part moves in; one wider than it shrinks, keeping its proportions", () => {
+    const region = { x: 0.2, y: 0, w: 0.6, h: 1 };
+    const moved = fitInside({ x: 0.05, y: 0.6, w: 0.3, h: 0.1 }, region, 0);
+    expect(moved).toEqual({ x: 0.2, y: 0.6, w: 0.3, h: 0.1 });
+    const shrunk = fitInside({ x: 0, y: 0.5, w: 0.9, h: 0.1 }, region, 0);
+    expect(shrunk.w).toBeCloseTo(0.6); expect(shrunk.h).toBeCloseTo(0.1 * 0.6 / 0.9);
+    expect(shrunk.x).toBeCloseTo(0.2);
+  });
+
+  it("the whole picture leaves the placement as it is; a crop keeps the oval and pulls the bend in", () => {
+    const mask = { oval: { x: 0.4, y: 0.1, w: 0.2, h: 0.25 }, label: { x: 0.02, y: 0.6, w: 0.5, h: 0.08 }, bend: { x: 0.05, y: 0.4 } };
+    expect(maskForRegion(mask, { x: 0, y: 0, w: 1, h: 1 })).toBe(mask);
+    const region = { x: 0.2, y: 0, w: 0.6, h: 1 };
+    const out = maskForRegion(mask, region);
+    expect(out.oval).toEqual(mask.oval);
+    expect(out.label!.x).toBeGreaterThanOrEqual(region.x);
+    expect(out.label!.x + out.label!.w).toBeLessThanOrEqual(region.x + region.w + 1e-9);
+    expect(out.bend!.x).toBeCloseTo(0.2 + 0.08 * 0.6);
+    // No label placed: its default place is brought in too.
+    const none = maskForRegion({ ...mask, label: null, bend: null }, region);
+    expect(none.label!.x).toBeGreaterThanOrEqual(region.x);
   });
 });

@@ -2,10 +2,10 @@
  * @purpose The face cut-out drawn over a gag example where the public sees it (prototype, Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK.md): the picture with the cut-out composited at its own size, the "cut-out | untouched" switch every example on the page follows, and the "no oval yet" tag.
  * @subsystem public-site
  */
-import { useEffect, useState, useSyncExternalStore, type ImgHTMLAttributes } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ImgHTMLAttributes, type RefObject } from "react";
 import type { ExampleFaceMask } from "@workspace/api-client-react";
 import { drawCutout, LABEL_FONT_FAMILY } from "./drawCutout";
-import { labelText } from "./geometry";
+import { labelText, maskForRegion, visibleRegion } from "./geometry";
 
 export type MaskMode = "cutout" | "untouched";
 
@@ -37,10 +37,15 @@ export function useMaskMode(): MaskMode {
   );
 }
 
-/** The picture with its cut-out drawn in, as an object URL; null until drawn, or when it cannot be (the caller shows the original). */
-export function useCutoutPicture(src: string | null | undefined, mask: ExampleFaceMask | null | undefined, text: string, on: boolean): { url: string | null; failed: boolean } {
+/**
+ * The picture with its cut-out drawn in, as an object URL; null until drawn, or
+ * when it cannot be (the caller shows the original). `frameAspect`, where the
+ * picture is cropped to fill a frame of that width / height, keeps the label
+ * inside the part that shows; null draws for the whole picture.
+ */
+export function useCutoutPicture(src: string | null | undefined, mask: ExampleFaceMask | null | undefined, text: string, on: boolean, frameAspect: number | null = null): { url: string | null; failed: boolean } {
   const [state, setState] = useState<{ key: string; url: string | null; failed: boolean }>({ key: "", url: null, failed: false });
-  const key = on && src && mask ? `${src}|${JSON.stringify(mask)}|${text}` : "";
+  const key = on && src && mask && frameAspect !== 0 ? `${src}|${JSON.stringify(mask)}|${text}|${frameAspect ?? "whole"}` : "";
   useEffect(() => {
     if (!key || !src || !mask) return;
     let cancelled = false;
@@ -58,7 +63,8 @@ export function useCutoutPicture(src: string | null | undefined, mask: ExampleFa
         const ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("no canvas");
         ctx.drawImage(img, 0, 0);
-        drawCutout(ctx, mask, canvas.width, canvas.height, text);
+        const shown = frameAspect ? maskForRegion(mask, visibleRegion(canvas.width, canvas.height, frameAspect)) : mask;
+        drawCutout(ctx, shown, canvas.width, canvas.height, text);
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
         if (!blob) throw new Error("no blob");
         made = URL.createObjectURL(blob);
@@ -77,25 +83,51 @@ export function useCutoutPicture(src: string | null | undefined, mask: ExampleFa
 }
 
 /**
+ * The frame's width / height, rounded so a pixel of resizing does not redraw
+ * the picture; 0 until measured. Measured only when `on`.
+ */
+function useFrameAspect(on: boolean): { ref: RefObject<HTMLDivElement | null>; aspect: number } {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [aspect, setAspect] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el) return;
+    const read = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width > 0 && height > 0) setAspect(Math.round((width / height) * 50) / 50);
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [on]);
+  return { ref, aspect };
+}
+
+/**
  * A gag example as the public sees it: with the cut-out when the switch says
  * so and a moderator placed one; untouched, tagged "no oval yet", when none is
  * placed. Until the cut-out is drawn the picture is held hidden, so the face
  * never flashes.
  */
-export function MaskedExampleImage({ src, faceMask, suppliedName, wrapperClassName, ...img }: {
+export function MaskedExampleImage({ src, faceMask, suppliedName, wrapperClassName, cover = false, ...img }: {
   src: string;
   faceMask: ExampleFaceMask | null | undefined;
   /** The name the visitor supplied (`useSuppliedName`), or null: the label then says "your". */
   suppliedName: string | null;
   wrapperClassName?: string;
+  /** The picture is cropped to fill its frame (object-cover): the label is kept inside what shows. */
+  cover?: boolean;
 } & Omit<ImgHTMLAttributes<HTMLImageElement>, "src">) {
   const mode = useMaskMode();
   const text = labelText(suppliedName);
   const wantCutout = mode === "cutout" && faceMask != null;
-  const { url, failed } = useCutoutPicture(src, faceMask, text, wantCutout);
+  const frameAspect = useFrameAspect(cover);
+  const { url, failed } = useCutoutPicture(src, faceMask, text, wantCutout, cover ? frameAspect.aspect : null);
   const pending = wantCutout && !url && !failed;
   return (
-    <div className={`relative ${wrapperClassName ?? ""}`} data-testid="masked-example" data-mask-state={!faceMask ? "no-oval" : wantCutout ? (url ? "cutout" : failed ? "failed" : "drawing") : "untouched"}>
+    <div ref={frameAspect.ref} className={`relative ${wrapperClassName ?? ""}`} data-testid="masked-example" data-mask-state={!faceMask ? "no-oval" : wantCutout ? (url ? "cutout" : failed ? "failed" : "drawing") : "untouched"}>
       <img {...img} src={wantCutout && url ? url : src} style={{ ...img.style, visibility: pending ? "hidden" : undefined }} />
       {mode === "cutout" && !faceMask && (
         <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white" data-testid="no-oval-tag">

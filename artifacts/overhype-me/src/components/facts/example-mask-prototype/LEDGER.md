@@ -14,3 +14,5 @@ flip to production this list is the scope of the hardening PR.
 - The admin editor's preview always says "YOUR FACE HERE"; a visitor's name is not previewed.
 - An oval is not required to approve a gag; a published example without one shows untouched.
 - Only the male example has a placement; the female and pet examples have none.
+- Where the phone card crops a picture, the label and the arrow's bend are moved (and the label shrunk) to stay in view; the moderator's editor shows the whole picture, not the crop, so the card's label can sit somewhere other than where it was placed, and a strongly bent arrow can still brush the crop's edge.
+- The editor's preview, the hero card and the fact page each draw the cut-out separately from one shared drawing module; only the module is tested, not that the three agree pixel for pixel.

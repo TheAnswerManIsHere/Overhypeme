@@ -95,3 +95,47 @@ export function maskToPixels(mask: ExampleFaceMask, width: number, height: numbe
   const bend = mask.bend ? { x: mask.bend.x * width, y: mask.bend.y * height } : null;
   return { oval, label, arrow: arrowPath(label, oval, bend) };
 }
+
+/**
+ * The part of a picture a frame of `frameAspect` (width / height) shows when
+ * it covers the frame, centred, in the picture's relative units. A card that
+ * crops the picture shows only this; the whole picture when the aspects match.
+ */
+export function visibleRegion(imageWidth: number, imageHeight: number, frameAspect: number): Box {
+  const imageAspect = imageWidth / imageHeight;
+  if (frameAspect < imageAspect) {
+    const w = frameAspect / imageAspect;
+    return { x: (1 - w) / 2, y: 0, w, h: 1 };
+  }
+  const h = imageAspect / frameAspect;
+  return { x: 0, y: (1 - h) / 2, w: 1, h };
+}
+
+/** `box` moved (and shrunk, keeping its proportions, where it is too big) to sit inside `region`, `margin` in from its edges. */
+export function fitInside(box: Box, region: Box, margin = 0.02): Box {
+  const room = { x: region.x + margin * region.w, y: region.y + margin * region.h, w: region.w * (1 - 2 * margin), h: region.h * (1 - 2 * margin) };
+  const scale = Math.min(1, room.w / box.w, room.h / box.h);
+  const w = box.w * scale, h = box.h * scale;
+  const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+  const x = Math.min(Math.max(cx - w / 2, room.x), room.x + room.w - w);
+  const y = Math.min(Math.max(cy - h / 2, room.y), room.y + room.h - h);
+  return { x, y, w, h };
+}
+
+/** A point held inside `region`. */
+export function clampInside(p: Pt, region: Box): Pt {
+  return { x: Math.min(Math.max(p.x, region.x), region.x + region.w), y: Math.min(Math.max(p.y, region.y), region.y + region.h) };
+}
+
+/**
+ * The placement as a cropping frame should draw it: the label (its default
+ * place included) and the arrow's bend kept inside what the frame shows, so
+ * the words are never cut off. The oval stays where the moderator put it.
+ */
+export function maskForRegion(mask: ExampleFaceMask, region: Box): ExampleFaceMask {
+  if (region.w >= 0.999 && region.h >= 0.999) return mask;
+  const label = fitInside(mask.label ?? defaultLabelBox(mask.oval), region);
+  // The bend is held a little further in, so the arrow's thick body does not run off the edge.
+  const bendRoom = { x: region.x + 0.08 * region.w, y: region.y + 0.08 * region.h, w: region.w * 0.84, h: region.h * 0.84 };
+  return { ...mask, label, bend: mask.bend ? clampInside(mask.bend, bendRoom) : null };
+}

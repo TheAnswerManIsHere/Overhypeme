@@ -95,7 +95,7 @@ export function HeroFactCard({ fact, showRank, picture }: {
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
             {!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" />
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" cover />
                 : <img src={src} alt="" className="w-full h-full object-cover" />}
           </div>
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
