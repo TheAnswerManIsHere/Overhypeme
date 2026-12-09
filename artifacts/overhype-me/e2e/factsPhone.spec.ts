@@ -817,9 +817,9 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await cdp.detach();
     };
-    await swipeAt(col.x + col.width / 2);
-    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
-    for (const [x, next] of [[col.x / 2, "9101"], [col.x + col.width + (1180 - col.x - col.width) / 2, "9102"]] as const) {
+    await swipeAt(col.x + col.width / 2); // the first card is in view at load: on to the second (Issue #1778)
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    for (const [x, next] of [[col.x / 2, "9102"], [col.x + col.width + (1180 - col.x - col.width) / 2, "9103"]] as const) {
       // The farthest the page goes, frame by frame, until it rests.
       const furthest = page.evaluate(() => new Promise<number>((done) => {
         let max = scrollY;
@@ -877,7 +877,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
     const mid = col.x + col.width / 2;
-    for (const next of ["9100", "9101", "9102"]) {
+    for (const next of ["9101", "9102"]) { // the first card is in view at load (Issue #1778)
       await swipeAt(page, mid, 650, 400);
       await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(next);
     }
@@ -923,8 +923,8 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await page.goto("/goat");
     const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
     await swipeAt(page, col.x + col.width / 2, 650, 400);
-    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
-    const first = page.getByTestId("hero-fact-card").first();
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101"); // the first card is in view at load (Issue #1778)
+    const first = page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]');
     const y0 = await page.evaluate(() => scrollY);
     await first.getByTitle("Share").click();
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -936,7 +936,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
     await page.waitForTimeout(400);
-    expect(await restingCard(page)).toBe("9100");
+    expect(await restingCard(page)).toBe("9101");
   });
 
   test("below the list, at the foot of the page, a swipe beside the column is the browser's either way (PR #1757, round 1)", async ({ page }) => {

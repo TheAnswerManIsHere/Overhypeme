@@ -339,14 +339,15 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
       const inList = e.target instanceof Node && listRef.current?.contains(e.target);
       if (!t || !(inList || aroundList(t, e.target)) || e.touches.length !== 1) { gesture = null; return; }
       stop(); // a finger catches the glide
-      // Above the first card's resting place with that card already whole on
-      // screen (a tablet's page loads 12px above it), the first card is the
-      // one in view: a swipe on goes to the second, as the wheel does
-      // (pageTarget's firstWhole), never just those few pixels (Issue #1778).
-      const above = aboveStart() && !firstWhole();
+      // A page closer to the first card's resting place than a swipe's own
+      // least travel is at the first card: a tablet's page loads 12px above
+      // it, and entering the list from there only glided those 12px, which
+      // read as the swipe bouncing back (Issue #1778). Further above (the
+      // strip on screen) the first swipe still brings the first card to rest.
+      const first = firstRest();
+      const above = aboveStart() && first != null && first - window.scrollY > SWIPE_MIN_PX;
       const startIdx = above ? -1 : nearest();
       const anchorId = facts[Math.max(0, startIdx)]?.id ?? -1;
-      const first = firstRest();
       gesture = {
         y0: t.clientY, x0: t.clientX, scroll0: window.scrollY, startIdx, anchorId, anchorTop0: docTop(anchorId),
         atOrAboveFirst: first != null && window.scrollY <= first + AT_REST_PX,
