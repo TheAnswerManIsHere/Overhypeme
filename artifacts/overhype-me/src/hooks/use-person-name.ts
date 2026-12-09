@@ -221,6 +221,12 @@ interface PersonNameContextValue {
   resolveShareLink: (signedIn: boolean) => void;
   /** This page load's share link has been settled, so the identity is the visitor's, not the link's pending one. */
   shareLinkResolved: boolean;
+  /**
+   * The name is one the visitor (or their account) set, not one a share link
+   * carried in (Issue #1731): a fact page's "make it about you" prompt shows
+   * until it is.
+   */
+  nameIsOwn: boolean;
 }
 
 const PersonNameContext = createContext<PersonNameContextValue>({
@@ -235,6 +241,7 @@ const PersonNameContext = createContext<PersonNameContextValue>({
   syncFromProfile: () => {},
   resolveShareLink: () => {},
   shareLinkResolved: true,
+  nameIsOwn: false,
 });
 
 function splitSubjectObject(pronouns: string): { subject: string; object: string } {
@@ -254,6 +261,7 @@ export function PersonNameProvider({ children }: { children: ReactNode }) {
   const [name,     setNameState]     = useState<string>(initial.name);
   const [pronouns, setPronounsState] = useState<string>(initial.pronouns);
   const [pronounsSupplied, setPronounsSupplied] = useState<boolean>(initial.pronounsSupplied);
+  const [nameIsOwn, setNameIsOwn] = useState<boolean>(() => !!initial.name && !initial.pending.name && storage.get(STORAGE_KEY_EXPLICIT) === "1");
   // Dropped half by half as the visitor or the account writes that half, and
   // cleared once resolved, so resolving never overrides a later choice and a
   // later sign-out never replays the link.
@@ -278,6 +286,7 @@ export function PersonNameProvider({ children }: { children: ReactNode }) {
     storage.remove(LEGACY_KEY_FIRST);
     storage.remove(LEGACY_KEY_LAST);
     setNameState(n);
+    setNameIsOwn(!!n);
   }
 
   function setPronouns(value: string) {
@@ -295,6 +304,7 @@ export function PersonNameProvider({ children }: { children: ReactNode }) {
     setNameState(DEFAULT_NAME);
     setPronounsState(DEFAULT_PRONOUNS);
     setPronounsSupplied(false);
+    setNameIsOwn(false);
   }
 
   function syncFromProfile(newName: string, newPronouns: string) {
@@ -307,6 +317,7 @@ export function PersonNameProvider({ children }: { children: ReactNode }) {
     if (p) storage.set(STORAGE_KEY_PRONOUNS, p);
     else storage.remove(STORAGE_KEY_PRONOUNS);
     setNameState(n);
+    setNameIsOwn(!!n);
     setPronounsState(p ?? DEFAULT_PRONOUNS);
     setPronounsSupplied(!!p);
   }
@@ -334,7 +345,10 @@ export function PersonNameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function onStorage(e: StorageEvent) {
       pendingRef.current = dropPendingForKey(pendingRef.current, e.key);
-      if (e.key === STORAGE_KEY_NAME) setNameState(e.newValue?.trim() || DEFAULT_NAME);
+      if (e.key === STORAGE_KEY_NAME) {
+        setNameState(e.newValue?.trim() || DEFAULT_NAME);
+        setNameIsOwn(!!e.newValue?.trim() && storage.get(STORAGE_KEY_EXPLICIT) === "1");
+      }
       if (e.key === STORAGE_KEY_PRONOUNS) {
         setPronounsState(e.newValue || DEFAULT_PRONOUNS);
         setPronounsSupplied(!!e.newValue);
@@ -359,6 +373,7 @@ export function PersonNameProvider({ children }: { children: ReactNode }) {
         syncFromProfile,
         resolveShareLink,
         shareLinkResolved,
+        nameIsOwn,
       },
     },
     children,

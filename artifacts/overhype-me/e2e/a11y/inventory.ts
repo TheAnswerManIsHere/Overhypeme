@@ -155,8 +155,9 @@ const helpPanel: OpenState = {
 
 const customer: ScanEntry[] = [
   {
+    // A first visit meets the welcome screen (Issue #1731), not the identity sheet.
     id: "home-first-visit", declaration: "/", audience: "customer", url: "/", account: "visitor", firstVisit: true,
-    prepare: publicFacts, ready: testId("identity-sheet"),
+    prepare: publicFacts, ready: testId("welcome-screen"),
   },
   { id: "home", declaration: "/", audience: "customer", url: "/", account: "visitor", prepare: publicFacts, ready: heading(/counted to infinity/i) },
   {

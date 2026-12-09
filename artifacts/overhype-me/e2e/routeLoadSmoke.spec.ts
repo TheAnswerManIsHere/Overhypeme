@@ -457,7 +457,8 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       api.begin();
       await page.goto(path, { waitUntil: "domcontentloaded" });
       if (path === "/") {
-        await expect(page.getByTestId("fact-tabs").first(), "PR425 R1: / should render the real feed for a logged-out visitor").toBeVisible({ timeout: 20_000 });
+        // A first-time visitor meets the welcome screen, with the live #1 fact (Issue #1731).
+        await expect(page.getByTestId("welcome-screen").first(), "PR425 R1: / should render the welcome screen for a first-time logged-out visitor").toBeVisible({ timeout: 20_000 });
         await expect(page.getByPlaceholder("Enter your password"), "PR425 R1: / should not put a sign-in wall in front of a logged-out visitor").toHaveCount(0);
       }
       await expect

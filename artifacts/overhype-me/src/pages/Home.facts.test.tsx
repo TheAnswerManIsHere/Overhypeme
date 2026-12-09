@@ -22,7 +22,7 @@ vi.mock("@/components/facts/FactCard", () => ({
   ),
 }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
-vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Chuck", pronouns: "he/him" }) }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ welcomeScreen: "hide" }), useRenderIdentity: () => ({ name: "Chuck", pronouns: "he/him" }) }));
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 

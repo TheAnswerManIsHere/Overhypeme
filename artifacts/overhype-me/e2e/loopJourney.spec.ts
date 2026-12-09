@@ -194,7 +194,10 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
     // Content first (identity flow): the meme, with no name asked.
     await expect(page.getByTestId("identity-name-input")).toHaveCount(0);
     await page.getByTestId("make-your-own").filter({ visible: true }).click();
-    await registerConfirmOnboard(page, `loop-meme+${Date.now()}@example.test`, "Robin");
+    // A nameless visitor is asked for the name first, then goes on to Create account (Issue #1731).
+    await page.getByTestId("name-prompt-input").fill("Robin");
+    await page.getByTestId("name-prompt-save").click();
+    await registerConfirmOnboard(page, `loop-meme+${Date.now()}@example.test`, "Robin", "Robin");
     await expectBuilderOnFact(page);
     expect((await currentUser(page))?.["displayName"]).toBe("Robin");
     await page.context().close();
@@ -207,7 +210,10 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
     await expect(page.getByTestId("overhype-image")).toBeVisible();
     await expect(page.getByTestId("identity-name-input")).toHaveCount(0);
     await page.getByTestId("make-your-own").click();
-    await registerConfirmOnboard(page, `loop-overhype+${Date.now()}@example.test`, "Jordan");
+    // A nameless visitor is asked for the name first, then goes on to Create account (Issue #1731).
+    await page.getByTestId("name-prompt-input").fill("Jordan");
+    await page.getByTestId("name-prompt-save").click();
+    await registerConfirmOnboard(page, `loop-overhype+${Date.now()}@example.test`, "Jordan", "Jordan");
     await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`), { timeout: 30_000 });
     await expect(page.getByTestId("ai-picture-who")).toBeVisible();
     await page.context().close();

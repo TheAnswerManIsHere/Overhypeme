@@ -190,7 +190,8 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
   test("the name sheet on a first visit: type a name, choose pronouns, save, and focus stays on the page", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await stubPublicFacts(page, { facts: [factDetail({ id: 801, text: "{NAME} counted to infinity. Twice." })] });
-    await page.goto("/");
+    // Home's first visit is the welcome screen (Issue #1731); the sheet asks on an ordinary page.
+    await page.goto("/search");
     const sheet = page.getByTestId("identity-sheet").filter({ visible: true });
     await expect(sheet).toBeVisible();
     await expectFocusIn(sheet, "the sheet opening");

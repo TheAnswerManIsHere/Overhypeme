@@ -19,7 +19,7 @@ import { WelcomeModal } from "@/components/WelcomeModal";
 import { MemberHelpHost } from "@/components/help/MemberHelpContext";
 import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
-import { AnalyticsNotice } from "@/components/legal/AnalyticsNotice";
+import { AnalyticsNoticeHost } from "@/components/welcome-prototype/AnalyticsNoticeHost";
 import { PendingActionRunner, ShareLinkResolver } from "@/hooks/use-identity-gate";
 import { claimWizardStates, clearAllWizardStates } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
@@ -369,7 +369,7 @@ function Router() {
       </Switch>
       </Suspense>
       <WelcomeModal />
-      <AnalyticsNotice />
+      <AnalyticsNoticeHost />
       <MemberHelpControl />
       <MemberHelpHost />
     </>

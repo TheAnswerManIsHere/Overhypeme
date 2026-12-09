@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "r
 import { useAuth } from "@workspace/replit-auth-web";
 import { useLocation } from "wouter";
 import { LANDING_LOCATION, usePersonName } from "@/hooks/use-person-name";
-import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, type IdentityAuthState, type IdentityDecisionInput } from "@/lib/identity";
+import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, welcomeScreenState, type IdentityAuthState, type IdentityDecisionInput, type WelcomeScreenState } from "@/lib/identity";
 import { DEFAULT_PRONOUNS } from "@/lib/pronouns";
 
 export interface IdentityGate {
@@ -33,6 +33,8 @@ export interface IdentityGate {
    * it; signed out, the browser's.
    */
   builderSeed: { name: string; pronouns: string };
+  /** Whether the welcome screen replaces the Facts page now (Issue #1731). */
+  welcomeScreen: WelcomeScreenState;
 }
 
 /** A builder's starting identity: the account's own fields when signed in, else the browser's. */
@@ -198,6 +200,12 @@ export function useIdentityGate(): IdentityGate {
     builderReady: state.builderReady,
     contentReady: canShowPersonalizedContent(state.decision),
     builderSeed: state.builderSeed,
+    welcomeScreen: welcomeScreenState({
+      auth: state.auth,
+      hasName: state.decision.completeness.hasName,
+      dismissed: state.decision.dismissed,
+      location: state.location,
+    }),
   };
 }
 
@@ -311,7 +319,12 @@ export function renderIdentityFor(
   account: { displayName?: string | null; pronouns?: string | null } | null,
   browser: { name: string; pronouns: string; pronounsSupplied: boolean },
 ): RenderIdentity {
-  if (!dismissedTab) return { name: browser.name, pronouns: browser.pronouns, isFallback: false };
+  if (!dismissedTab) {
+    // A nameless visitor reads "Your Name" (Issue #1731): a shared fact now
+    // shows before a name is asked for.
+    if (!browser.name.trim()) return { name: FALLBACK_NAME, pronouns: browser.pronouns, isFallback: true };
+    return { name: browser.name, pronouns: browser.pronouns, isFallback: false };
+  }
   const signedIn = auth === "signedIn";
   const name = (signedIn ? account?.displayName?.trim() : "") || browser.name.trim();
   const pronouns = (signedIn ? account?.pronouns?.trim() : "") || (browser.pronounsSupplied ? browser.pronouns.trim() : "");
