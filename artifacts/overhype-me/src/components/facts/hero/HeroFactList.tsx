@@ -9,7 +9,6 @@ import { useHeroPictures } from "./heroPictures";
 import { scrollBehavior } from "@/lib/motion";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { isShortScreen, PHONE_QUERY } from "@/hooks/use-mobile";
-import { MaskSwitch } from "../example-mask-prototype/MaskedExample";
 
 /** A swipe moves one card once the finger has travelled this far … */
 const SWIPE_MIN_PX = 40;
@@ -543,8 +542,6 @@ export function HeroFactList({ facts, ranked, slotRef }: {
           <HeroFactCard fact={fact} showRank={ranked} picture={pictures.get(fact.id)} />
         </div>
       ))}
-      {/* Prototype (Issue #1733): cut-out or untouched for every example picture. */}
-      <MaskSwitch className="py-2" />
       {/* Room for the last card to rest just below the bar. */}
       <div aria-hidden style={{ height: "35svh" }} />
     </div>

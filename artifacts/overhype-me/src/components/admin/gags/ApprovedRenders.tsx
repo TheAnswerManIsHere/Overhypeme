@@ -6,18 +6,21 @@
  * draft change, else the published ones, the same picks production approval
  * publishes. A place per gag is kept for styled examples, which a later
  * increment draws and approves; none is drawn here. Under the hero render
- * sits the face cut-out editor (prototype, Issue #1733, version 3), so the
- * moderator places the oval, label and arrow as part of moderation.
+ * sits the face cut-out editor (Issue #1733), so the moderator places the
+ * oval, label and arrow as part of moderation; a fact cannot go live until
+ * each gag's hero render has one, and a save re-reads that here.
  */
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { GAG_EXAMPLE_KINDS, KIND_LABEL, pickSet, type FactGagsView } from "@workspace/api-zod";
 import { gagApi } from "./gagApi";
-import { FaceMaskEditor } from "@/components/facts/example-mask-prototype/FaceMaskEditor";
+import { FaceMaskEditor } from "@/components/facts/example-mask/FaceMaskEditor";
 
 export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: number; reloadKey?: number; onView?: (v: FactGagsView) => void }) {
   const [view, setView] = useState<FactGagsView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bumped when a placement is saved or cleared here, so whether the fact may go live is re-read.
+  const [savedKey, setSavedKey] = useState(0);
   const onViewRef = useRef(onView);
   onViewRef.current = onView;
 
@@ -28,7 +31,7 @@ export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: num
       if (r.ok) { setView(r.view); setError(null); onViewRef.current?.(r.view); } else setError(r.error);
     });
     return () => { live = false; };
-  }, [factId, reloadKey]);
+  }, [factId, reloadKey, savedKey]);
 
   if (!view) {
     return error
@@ -67,11 +70,11 @@ export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: num
                 );
               })}
             </div>
-            {/* Prototype (Issue #1733, version 3): the face cut-out placed here, in the moderation flow, on the hero render the public sees. */}
+            {/* The face cut-out placed here, in the moderation flow, on the hero render the public sees (Issue #1733). A fact cannot go live until it is placed. */}
             {hero?.imageUrl && (
               <div className="space-y-1 border-t border-border pt-2" data-testid="approved-gag-face-mask">
                 <p className="text-xs font-semibold text-foreground">Face cut-out — hero render</p>
-                <FaceMaskEditor attemptId={hero.attemptId} imageUrl={hero.imageUrl} />
+                <FaceMaskEditor attemptId={hero.attemptId} imageUrl={hero.imageUrl} onSaved={() => setSavedKey((k) => k + 1)} />
               </div>
             )}
             <p className="text-[11px] text-muted-foreground border-t border-border pt-2" data-testid="approved-gag-styled">

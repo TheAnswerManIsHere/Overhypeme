@@ -1,5 +1,5 @@
 /**
- * @purpose The admin's face cut-out placement on one male gag example (prototype, Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK.md): an oval in a free bounding box (drag the middle to move, a corner to resize, no fixed aspect ratio, a knob on a stalk to turn it), the "{Subj} face here" label in its own box, and the cartoon arrow bent by its middle handle with its tip swung round the oval's rim, every handle finger-sized, previewed as the public will see it, then saved or cleared.
+ * @purpose The admin's face cut-out placement on one male gag example (Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md): an oval in a free bounding box (drag the middle to move, a corner to resize, no fixed aspect ratio, a knob on a stalk to turn it), the "{Subj} face here" label in its own box, and the cartoon arrow bent by its middle handle with its tip swung round the oval's rim, every handle finger-sized, previewed as the public will see it, then saved or cleared. New edits keep the turned oval inside the picture and every handle's touch target on screen; a saved placement is shown as saved.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -9,13 +9,17 @@ import { drawCutout, LABEL_FONT_FAMILY } from "./drawCutout";
 import { defaultLabelBox, ellipseAngleOf, labelText, maskToPixels, type Box, type Pt } from "./geometry";
 
 type Corner = "nw" | "ne" | "sw" | "se";
-type Drag =
+/** A drag in progress; `grab` is the handle's true place minus the pointer's at the press, so a handle drawn moved in from the edge does not jump. */
+type Drag = { grab: Pt } & (
   | { kind: "move"; target: "oval" | "label"; from: Pt; box: Box }
   | { kind: "resize"; target: "label"; fixed: Pt }
-  | { kind: "resize-oval"; fixed: Pt }
+  | { kind: "resize-oval"; fixed: Pt; last: Pt }
   | { kind: "rotate"; below: boolean }
   | { kind: "bend" }
-  | { kind: "tip" };
+  | { kind: "tip" });
+
+/** Half a handle's touch target (44px), in CSS pixels. */
+const GRIP_HALF = 22;
 
 const MIN = 0.03;
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -66,6 +70,59 @@ export function rotationFor(dx: number, dy: number, below: boolean): number {
   return Math.round(deg * 10) / 10;
 }
 
+/** Half the width and height of a turned oval's outline, in pixels. */
+function turnedExtent(w: number, h: number, rotationDeg: number): { ex: number; ey: number } {
+  const a = rad(rotationDeg), c = Math.cos(a), s = Math.sin(a);
+  const rx = w / 2, ry = h / 2;
+  return { ex: Math.sqrt(rx * rx * c * c + ry * ry * s * s), ey: Math.sqrt(rx * rx * s * s + ry * ry * c * c) };
+}
+
+/**
+ * How far (pixels) the oval runs past the picture's edge: its turned outline,
+ * and its unturned box (the stored shape keeps that inside the picture); 0
+ * when both are inside.
+ */
+export function ovalOverflow(oval: Box, rotationDeg: number, width: number, height: number): number {
+  const px = { x: oval.x * width, y: oval.y * height, w: oval.w * width, h: oval.h * height };
+  const t = turnedExtent(px.w, px.h, rotationDeg);
+  const ex = Math.max(t.ex, px.w / 2), ey = Math.max(t.ey, px.h / 2);
+  const cx = px.x + px.w / 2, cy = px.y + px.h / 2;
+  return Math.max(0, ex - cx, cx + ex - width, ey - cy, cy + ey - height);
+}
+
+/** The oval moved by (dx, dy), its turned outline and its box kept inside the picture (centred where it is wider than the picture). */
+export function movedOval(b: Box, rotationDeg: number, dx: number, dy: number, width: number, height: number): Box {
+  const t = turnedExtent(b.w * width, b.h * height, rotationDeg);
+  const ex = Math.max(t.ex, (b.w * width) / 2), ey = Math.max(t.ey, (b.h * height) / 2);
+  const hold = (c: number, e: number, size: number) => (2 * e >= size ? size / 2 : clamp(c, e, size - e));
+  const cx = hold((b.x + b.w / 2 + dx) * width, ex, width), cy = hold((b.y + b.h / 2 + dy) * height, ey, height);
+  return { ...b, x: cx / width - b.w / 2, y: cy / height - b.h / 2 };
+}
+
+/**
+ * The furthest step from `from` towards `to` (0..1 of the way) whose result
+ * runs no further past the picture's edge than `from` already did: a resize
+ * or a turn stops at the edge instead of crossing it, and a saved placement
+ * already past the edge can be dragged back in but not further out.
+ */
+export function furthestInside<T>(make: (t: number) => T, overflow: (v: T) => number): T {
+  const bound = overflow(make(0)) + 0.5;
+  const end = make(1);
+  if (overflow(end) <= bound) return end;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    if (overflow(make(mid)) <= bound) lo = mid; else hi = mid;
+  }
+  return make(lo);
+}
+
+/** A handle's place in the frame (relative), moved in so its whole touch target is on screen in a frame `frameW` × `frameH` CSS pixels. */
+export function gripInside(p: Pt, frameW: number, frameH: number): Pt {
+  if (frameW <= 2 * GRIP_HALF || frameH <= 2 * GRIP_HALF) return p;
+  return { x: clamp(p.x, GRIP_HALF / frameW, 1 - GRIP_HALF / frameW), y: clamp(p.y, GRIP_HALF / frameH, 1 - GRIP_HALF / frameH) };
+}
+
 /** The oval's corner in its own frame, as a sign pair. */
 const CORNER_SIGN: Record<Corner, Pt> = { nw: { x: -1, y: -1 }, ne: { x: 1, y: -1 }, sw: { x: -1, y: 1 }, se: { x: 1, y: 1 } };
 
@@ -109,7 +166,12 @@ const SQUARE = "h-[22px] w-[22px] rounded-[3px] border-2 border-black bg-white s
 const DOT = "h-[22px] w-[22px] rounded-full border-2 border-black shadow";
 
 /** The editor itself: picture, live preview, the handles, Save and Clear. */
-export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; imageUrl: string }) {
+export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
+  attemptId: number;
+  imageUrl: string;
+  /** Called after a placement is saved or cleared, so a page that shows whether the fact may go live can re-read it. */
+  onSaved?: () => void;
+}) {
   const [saved, setSaved] = useState<ExampleFaceMask | null | undefined>(undefined);
   const [mask, setMask] = useState<ExampleFaceMask>(startingPlacement);
   const [status, setStatus] = useState<string | null>(null);
@@ -119,6 +181,18 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
   const img = useRef<HTMLImageElement | null>(null);
   const drag = useRef<Drag | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [frameSize, setFrameSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const read = () => { const r = el.getBoundingClientRect(); setFrameSize((f) => (f.w === r.width && f.h === r.height ? f : { w: r.width, h: r.height })); };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [size]);
 
   useEffect(() => {
     let off = false;
@@ -169,23 +243,30 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
   const knobBelow = knobAbove.y + centre.y < 0 || knobAbove.x + centre.x < 0 || knobAbove.x + centre.x > W;
   const knob = { x: centre.x + (knobBelow ? -knobAbove.x : knobAbove.x), y: centre.y + (knobBelow ? -knobAbove.y : knobAbove.y) };
 
-  function down(e: ReactPointerEvent, d: Drag | { kind: "grab"; target: "oval" | "label" } | { kind: "corner"; target: "oval" | "label"; corner: Corner }) {
+  /** A handle drawn where it belongs, or moved in so its touch target stays on screen. */
+  const shownAt = (p: Pt): Pt => gripInside(p, frameSize.w, frameSize.h);
+
+  /** `truePos` is where the handle really is (relative): the drag follows the pointer's movement from there. */
+  function down(e: ReactPointerEvent, d: { kind: "rotate"; below: boolean } | { kind: "bend" } | { kind: "tip" } | { kind: "grab"; target: "oval" | "label" } | { kind: "corner"; target: "oval" | "label"; corner: Corner }, truePos?: Pt) {
     e.preventDefault();
     e.stopPropagation();
     frame.current?.setPointerCapture(e.pointerId);
-    if (d.kind === "grab") drag.current = { kind: "move", target: d.target, from: at(e), box: d.target === "oval" ? mask.oval : label };
+    const p = at(e);
+    const grab = truePos ? { x: truePos.x - p.x, y: truePos.y - p.y } : { x: 0, y: 0 };
+    if (d.kind === "grab") drag.current = { grab, kind: "move", target: d.target, from: p, box: d.target === "oval" ? mask.oval : label };
     else if (d.kind === "corner") {
       const opp: Corner = (({ nw: "se", ne: "sw", sw: "ne", se: "nw" }) as const)[d.corner];
       drag.current = d.target === "oval"
-        ? { kind: "resize-oval", fixed: ovalCorner(opp) }
-        : { kind: "resize", target: "label", fixed: { x: opp.includes("w") ? label.x : label.x + label.w, y: opp.includes("n") ? label.y : label.y + label.h } };
-    } else drag.current = d;
+        ? { grab, kind: "resize-oval", fixed: ovalCorner(opp), last: ovalCorner(d.corner) }
+        : { grab, kind: "resize", target: "label", fixed: { x: opp.includes("w") ? label.x : label.x + label.w, y: opp.includes("n") ? label.y : label.y + label.h } };
+    } else drag.current = { grab, ...d };
   }
 
   function move(e: ReactPointerEvent) {
     const d = drag.current;
     if (!d) return;
-    const p = at(e);
+    const raw = at(e);
+    const p = { x: raw.x + d.grab.x, y: raw.y + d.grab.y };
     const pp = { x: p.x * W, y: p.y * H };
     setMask((m) => {
       const lab = m.label ?? defaultLabelBox(m.oval);
@@ -196,13 +277,26 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
         case "tip": return { ...m, label: lab, tip: Math.round(ellipseAngleOf(ovalPx, pp, rot) * 10) / 10 };
         case "rotate": {
           const c = { x: ovalPx.x + ovalPx.w / 2, y: ovalPx.y + ovalPx.h / 2 };
-          return { ...m, label: lab, rotation: rotationFor(pp.x - c.x, pp.y - c.y, d.below) };
+          const want = rotationFor(pp.x - c.x, pp.y - c.y, d.below);
+          // Turn the short way round, stopping where the outline would cross the edge.
+          const delta = ((want - rot + 540) % 360) - 180;
+          const r = furthestInside((t) => rot + delta * t, (deg) => ovalOverflow(m.oval, deg, W, H));
+          return { ...m, label: lab, rotation: Math.round((((r + 540) % 360) - 180) * 10) / 10 };
         }
-        case "resize-oval": return { ...m, label: lab, oval: resizedOval(d.fixed, pp, rot, W, H) };
+        case "resize-oval": {
+          const from = d.last;
+          const oval = furthestInside(
+            (t) => resizedOval(d.fixed, { x: from.x + (pp.x - from.x) * t, y: from.y + (pp.y - from.y) * t }, rot, W, H),
+            (o) => ovalOverflow(o, rot, W, H),
+          );
+          const c = { x: (oval.x + oval.w / 2) * W, y: (oval.y + oval.h / 2) * H };
+          d.last = { x: 2 * c.x - d.fixed.x, y: 2 * c.y - d.fixed.y };
+          return { ...m, label: lab, oval };
+        }
         case "resize": return { ...m, label: resizedBox(d.fixed, p) };
         case "move": {
-          const box = movedBox(d.box, p.x - d.from.x, p.y - d.from.y);
-          return d.target === "oval" ? { ...m, label: lab, oval: box } : { ...m, label: box };
+          if (d.target === "label") return { ...m, label: movedBox(d.box, p.x - d.from.x, p.y - d.from.y) };
+          return { ...m, label: lab, oval: movedOval(d.box, rot, p.x - d.from.x, p.y - d.from.y, W, H) };
         }
       }
     });
@@ -220,14 +314,14 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
     setBusy(true);
     const r = await call("PUT", attemptId, full(mask)!);
     setBusy(false);
-    if (r.ok) { setSaved(r.faceMask); setStatus("Saved. The public pictures show it now."); } else setStatus(r.error);
+    if (r.ok) { setSaved(r.faceMask); setStatus("Saved. The public pictures show it now."); onSaved?.(); } else setStatus(r.error);
   }
 
   async function clear() {
     setBusy(true);
     const r = await call("DELETE", attemptId);
     setBusy(false);
-    if (r.ok) { setSaved(null); setMask(startingPlacement()); setStatus("Cleared. The public pictures show this example untouched."); } else setStatus(r.error);
+    if (r.ok) { setSaved(null); setMask(startingPlacement()); setStatus("Cleared. A fact needs this placed again before it next goes live."); onSaved?.(); } else setStatus(r.error);
   }
 
   const dirty = JSON.stringify(full(saved)) !== JSON.stringify(full(mask));
@@ -237,7 +331,7 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
   return (
     <div className="space-y-2 rounded-sm border border-border p-2" data-testid="face-mask-editor" data-attempt-id={attemptId}>
       <p className="text-xs text-muted-foreground">
-        Drag the oval over the star&apos;s face and the label to a clear spot; resize either from its corners, and turn the oval with the round knob on its stalk. Drag the white dot on the arrow to bend it, and the orange dot on the oval&apos;s rim to swing where the arrow points in. <span className="font-semibold">Prototype.</span>
+        Drag the oval over the star&apos;s face and the label to a clear spot; resize either from its corners, and turn the oval with the round knob on its stalk. Drag the white dot on the arrow to bend it, and the orange dot on the oval&apos;s rim to swing where the arrow points in.
       </p>
       <div
         ref={frame}
@@ -267,25 +361,28 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
             <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
               <line x1={centre.x} y1={centre.y} x2={knob.x} y2={knob.y} stroke="white" strokeWidth={Math.max(2, W / 300)} strokeDasharray={`${W / 120} ${W / 160}`} />
             </svg>
-            <Grip at={rel(px.arrow.handle)} cursor="grab" testId="face-mask-bend" title="Drag to bend the arrow" onDown={(e) => down(e, { kind: "bend" })}>
+            <Grip at={shownAt(rel(px.arrow.handle))} cursor="grab" testId="face-mask-bend" title="Drag to bend the arrow" onDown={(e) => down(e, { kind: "bend" }, rel(px.arrow.handle))}>
               <div className={`${DOT} bg-white`} />
             </Grip>
-            <Grip at={rel(px.arrow.end)} cursor="grab" testId="face-mask-tip" title="Drag round the oval to swing where the arrow points in" onDown={(e) => down(e, { kind: "tip" })}>
+            <Grip at={shownAt(rel(px.arrow.end))} cursor="grab" testId="face-mask-tip" title="Drag round the oval to swing where the arrow points in" onDown={(e) => down(e, { kind: "tip" }, rel(px.arrow.end))}>
               <div className={`${DOT} bg-orange-500`} />
             </Grip>
             {corners.map((c) => (
-              <Grip key={`oval-${c}`} at={rel(ovalCorner(c))} cursor={cursorFor(c)} testId={`face-mask-oval-${c}`} onDown={(e) => down(e, { kind: "corner", target: "oval", corner: c })}>
+              <Grip key={`oval-${c}`} at={shownAt(rel(ovalCorner(c)))} cursor={cursorFor(c)} testId={`face-mask-oval-${c}`} onDown={(e) => down(e, { kind: "corner", target: "oval", corner: c }, rel(ovalCorner(c)))}>
                 <div className={SQUARE} style={{ transform: `rotate(${rotation}deg)` }} />
               </Grip>
             ))}
-            {corners.map((c) => (
+            {corners.map((c) => {
+              const corner = { x: c.includes("w") ? label.x : label.x + label.w, y: c.includes("n") ? label.y : label.y + label.h };
+              return (
               <Grip key={`label-${c}`} cursor={cursorFor(c)} testId={`face-mask-label-${c}`}
-                at={{ x: c.includes("w") ? label.x : label.x + label.w, y: c.includes("n") ? label.y : label.y + label.h }}
-                onDown={(e) => down(e, { kind: "corner", target: "label", corner: c })}>
+                at={shownAt(corner)}
+                onDown={(e) => down(e, { kind: "corner", target: "label", corner: c }, corner)}>
                 <div className={SQUARE} />
               </Grip>
-            ))}
-            <Grip at={rel(knob)} cursor="grab" testId="face-mask-rotate" title="Drag to turn the oval" onDown={(e) => down(e, { kind: "rotate", below: knobBelow })}>
+              );
+            })}
+            <Grip at={shownAt(rel(knob))} cursor="grab" testId="face-mask-rotate" title="Drag to turn the oval" onDown={(e) => down(e, { kind: "rotate", below: knobBelow }, rel(knob))}>
               <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-black bg-white shadow">
                 <RotateCw className="h-4 w-4 text-black" aria-hidden />
               </div>
@@ -313,7 +410,7 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
           Reset arrow
         </button>
         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" data-testid="face-mask-status">
-          {status ?? (saved === undefined ? <><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…</> : saved ? "Placed." : "No placement yet: the public sees this example untouched.")}
+          {status ?? (saved === undefined ? <><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…</> : saved ? "Placed." : "No placement yet: the fact cannot go live until one is saved.")}
         </span>
       </div>
     </div>
@@ -321,12 +418,12 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
 }
 
 /** The editor behind a disclosure, mounted only once opened so a panel of many gags loads no extra pictures. */
-export function FaceMaskDisclosure({ title, attemptId, imageUrl, role }: { title: string; attemptId: number; imageUrl: string; role: string }) {
+export function FaceMaskDisclosure({ title, attemptId, imageUrl, role, onSaved }: { title: string; attemptId: number; imageUrl: string; role: string; onSaved?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="rounded-sm" data-testid="face-mask-details" data-role={role} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className="cursor-pointer text-xs font-semibold text-primary">{title}</summary>
-      {open && <FaceMaskEditor attemptId={attemptId} imageUrl={imageUrl} />}
+      {open && <FaceMaskEditor attemptId={attemptId} imageUrl={imageUrl} onSaved={onSaved} />}
     </details>
   );
 }

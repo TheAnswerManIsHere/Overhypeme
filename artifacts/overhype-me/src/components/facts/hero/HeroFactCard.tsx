@@ -21,7 +21,7 @@ import { useShortScreen } from "@/hooks/use-mobile";
 const ACTION_ROW_CHROME_PX = 23;
 /** The least height a short screen's card body is given. */
 const SHORT_BODY_MIN_PX = 120;
-import { MaskedExampleImage } from "../example-mask-prototype/MaskedExample";
+import { MaskedExampleImage } from "../example-mask/MaskedExample";
 
 /** The placeholder a fact without an example shows (Q18: every fact has one by production). */
 function Placeholder() {
@@ -111,7 +111,10 @@ export function HeroFactCard({ fact, showRank, picture }: {
            landscape one whole (letterboxed), so the card fits the height. */
         <div className="flex flex-row-reverse" style={shortBodyStyle} data-testid="hero-short-body">
           <div className={cn("flex-shrink-0 h-full bg-secondary", wide ? "w-1/2" : "w-[38%]")} data-testid="hero-picture">
-            {src ? <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} /> : <Placeholder />}
+            {!src ? <Placeholder />
+              : picture?.source === "example"
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
+                : <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />}
           </div>
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
         </div>
@@ -140,7 +143,7 @@ export function HeroFactCard({ fact, showRank, picture }: {
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
             {!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" cover />
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" />
                 : <img src={src} alt="" className="w-full h-full object-cover" />}
           </div>
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>

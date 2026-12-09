@@ -17,7 +17,7 @@ import factsRouter from "../routes/facts.js";
 import { heroPictures, ownHeroPictures } from "../lib/heroPictures.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { withCast } from "./helpers/gagCast.js";
-import { giveExampleSet } from "./helpers/gagExampleSets.js";
+import { giveExampleSet, TEST_PLACEMENT } from "./helpers/gagExampleSets.js";
 import { availableGags, exampleImagePath, offeredExamplePictures } from "../lib/gags/resolver.js";
 
 const PREFIX = "t-hero-";
@@ -243,7 +243,7 @@ describe("the hero card's picture (Issue #1673)", () => {
 
     const pictures = await heroPictures([first.factId, none.factId], null);
     assert.deepEqual(pictures, [
-      { factId: first.factId, imageUrl: exampleImagePath(firstEx), source: "example", shape: "landscape", faceMask: null },
+      { factId: first.factId, imageUrl: exampleImagePath(firstEx), source: "example", shape: "landscape", faceMask: TEST_PLACEMENT },
       { factId: none.factId, imageUrl: null, source: null, shape: null, faceMask: null },
     ]);
   });

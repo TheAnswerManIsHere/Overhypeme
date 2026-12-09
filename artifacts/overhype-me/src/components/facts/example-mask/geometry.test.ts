@@ -1,9 +1,9 @@
 /**
- * The face cut-out's geometry (prototype, Issue #1733; plan PLAN_EXAMPLE_MASK.md, the ci lane): a placement maps to the right pixels at any picture size, the arrow ends on the oval's rim and passes through its handle, the label says the supplied name or "your", and the editor's boxes move, resize from a fixed corner and stay inside the picture.
+ * The face cut-out's geometry (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md, the ci lane): a placement maps to the right pixels at any picture size, the arrow ends on the oval's rim and passes through its handle, the label says the supplied name or "your", and the editor's boxes move, resize from a fixed corner and stay inside the picture.
  */
 import { describe, expect, it } from "vitest";
 import { arrowPath, boxToPixels, defaultLabelBox, ellipseAngleOf, ellipseRimAt, ellipseRimToward, fitInside, labelParts, labelText, maskForRegion, maskToPixels, quadAt, visibleRegion } from "./geometry";
-import { movedBox, resizedBox, resizedOval, rotationFor } from "./FaceMaskEditor";
+import { furthestInside, gripInside, movedBox, movedOval, ovalOverflow, resizedBox, resizedOval, rotationFor } from "./FaceMaskEditor";
 import { suppliedNameFor } from "@/hooks/use-identity-gate";
 
 const mask = { oval: { x: 0.4, y: 0.2, w: 0.2, h: 0.3 }, label: { x: 0.1, y: 0.7, w: 0.5, h: 0.1 }, bend: { x: 0.3, y: 0.55 } };
@@ -180,5 +180,60 @@ describe("version 2: the turned oval, the arrow's tip and the two-colour label",
     expect(rotationFor(2, -50, false)).toBe(0); // within the snap
     expect(rotationFor(30, -50, false)).toBeCloseTo(31, 0);
     expect(rotationFor(0, 50, true)).toBe(0); // the knob below the oval
+  });
+});
+
+describe("hardening: new edits keep the turned oval inside the picture (Issue #1733)", () => {
+  const W = 1000, H = 1500;
+  /** A repeatable pseudo-random sequence. */
+  function rng(seed: number) { return () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648); }
+
+  it("a move keeps the turned outline and the stored box inside, however far it is dragged", () => {
+    const r = rng(7);
+    for (let i = 0; i < 300; i++) {
+      const oval = { x: 0.3, y: 0.3, w: 0.05 + r() * 0.4, h: 0.05 + r() * 0.4 };
+      const rot = r() * 360 - 180;
+      const moved = movedOval(oval, rot, (r() - 0.5) * 3, (r() - 0.5) * 3, W, H);
+      expect(ovalOverflow(moved, rot, W, H)).toBeLessThan(1e-6);
+      expect(moved.w).toBe(oval.w);
+    }
+  });
+
+  it("a resize or a turn stops at the edge instead of crossing it", () => {
+    const r = rng(11);
+    for (let i = 0; i < 200; i++) {
+      const oval = movedOval({ x: 0.4, y: 0.4, w: 0.1 + r() * 0.2, h: 0.1 + r() * 0.2 }, 0, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6, W, H);
+      const rot0 = 0;
+      const want = r() * 360 - 180;
+      const turned = furthestInside((t) => rot0 + want * t, (d) => ovalOverflow(oval, d, W, H));
+      expect(ovalOverflow(oval, turned, W, H)).toBeLessThanOrEqual(0.5 + 1e-9);
+      const px = { x: oval.x * W, y: oval.y * H, w: oval.w * W, h: oval.h * H };
+      const fixed = { x: px.x, y: px.y };
+      const from = { x: px.x + px.w, y: px.y + px.h };
+      const to = { x: r() * W * 1.5, y: r() * H * 1.5 };
+      const resized = furthestInside((t) => resizedOval(fixed, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, 30, W, H), (o) => ovalOverflow(o, 30, W, H));
+      expect(ovalOverflow(resized, 30, W, H)).toBeLessThanOrEqual(ovalOverflow(resizedOval(fixed, from, 30, W, H), 30, W, H) + 0.5 + 1e-9);
+    }
+  });
+
+  it("a placement already past the edge can be dragged back in, never further out", () => {
+    const out = { x: 0.8, y: 0.3, w: 0.2, h: 0.3 };
+    const before = ovalOverflow(out, 45, W, H);
+    expect(before).toBeGreaterThan(0);
+    const further = furthestInside((t) => 45 + 40 * t, (d) => ovalOverflow(out, d, W, H));
+    expect(ovalOverflow(out, further, W, H)).toBeLessThanOrEqual(before + 0.5);
+    const backIn = movedOval(out, 45, -0.1, 0, W, H);
+    expect(ovalOverflow(backIn, 45, W, H)).toBeLessThan(1e-6);
+  });
+
+  it("a handle's whole 44px touch target stays in the frame", () => {
+    for (const p of [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 1.2, y: -0.3 }, { x: 0.5, y: 0.5 }]) {
+      const q = gripInside(p, 400, 600);
+      expect(q.x * 400).toBeGreaterThanOrEqual(22);
+      expect(q.x * 400).toBeLessThanOrEqual(400 - 22);
+      expect(q.y * 600).toBeGreaterThanOrEqual(22);
+      expect(q.y * 600).toBeLessThanOrEqual(600 - 22);
+    }
+    expect(gripInside({ x: 0.5, y: 0.5 }, 400, 600)).toEqual({ x: 0.5, y: 0.5 });
   });
 });

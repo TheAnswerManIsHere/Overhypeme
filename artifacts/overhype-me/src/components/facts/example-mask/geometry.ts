@@ -1,5 +1,5 @@
 /**
- * @purpose The face cut-out's geometry (prototype, Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK.md): a placement relative to the picture turned into pixels, the label's text, and the curved arrow's path from the label to the oval's rim with its middle handle.
+ * @purpose The face cut-out's geometry (Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md): a placement relative to the picture turned into pixels, the label's text, and the curved arrow's path from the label to the oval's rim with its middle handle.
  * @subsystem public-site
  */
 import type { ExampleFaceMask } from "@workspace/api-client-react";
