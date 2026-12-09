@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list — on a tablet, beside its column too — is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a trackpad gesture moves one card, its inertia tail swallowed, and a mouse wheel one card for every click, spinning included (Issue #1752), and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
+ * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list — on a tablet, beside its column too — is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a trackpad gesture moves one card, its inertia tail swallowed, and a mouse wheel one card for every click, spinning included (Issue #1752), and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to. A phone held sideways whose visitor chose "Show them anyway" gets the list's free mode (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md): no gesture of the list's, no snapping, no resize repositioning, bars always shown, and cards at their upright-phone size, so the page simply scrolls.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, type RefObject } from "react";
@@ -132,11 +132,13 @@ export function swipeIsBrowsers({ atOrAboveFirst, fingerDown }: { atOrAboveFirst
   return atOrAboveFirst && fingerDown;
 }
 
-export function HeroFactList({ facts, ranked, slotRef }: {
+export function HeroFactList({ facts, ranked, slotRef, free = false }: {
   facts: FactSummary[];
   ranked: boolean;
   /** The sticky tabs-and-filter bar; a card at rest sits just below it. */
   slotRef: RefObject<HTMLElement | null>;
+  /** Free mode: the page scrolls on its own and cards keep their upright-phone size (a phone held sideways, "Show them anyway"). */
+  free?: boolean;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const cards = useRef(new Map<number, HTMLElement>());
@@ -239,6 +241,9 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   }, [restOf, facts]);
 
   useEffect(() => {
+    // Free mode: none of the list's own gestures, snapping or repositioning,
+    // and the bars are shown.
+    if (free) { stop(); setChromeHidden(false); currentId.current = null; return; }
     const firstRest = () => restOf(facts[0]?.id);
     // Below the last card (Load more and the foot of the list), scrolling is free …
     const pastEnd = () => {
@@ -496,7 +501,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       window.clearTimeout(idle);
       stop();
     };
-  }, [facts, glideTo, nearest, restOf, slotBottom]);
+  }, [facts, glideTo, nearest, restOf, slotBottom, free]);
 
   // The room a card at rest has: from the sticky bar's foot (as it sits when
   // stuck) to the fixed bottom navigation's top (its safe-area inset
@@ -505,6 +510,8 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   useEffect(() => {
     const list = listRef.current, slot = slotRef.current;
     if (!list || !slot) return;
+    // In free mode no card fits the room: the room is not published.
+    if (free) { list.style.removeProperty("--hero-room"); return; }
     const measure = () => {
       const stuckBottom = (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight;
       // The navigation is fixed to the foot of the screen: its top read from
@@ -518,7 +525,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     resized?.observe(slot);
     window.addEventListener("resize", measure);
     return () => { resized?.disconnect(); window.removeEventListener("resize", measure); };
-  }, [slotRef]);
+  }, [slotRef, free]);
 
   // Leaving the page (or the list) always brings a short screen's bars back.
   useEffect(() => () => setChromeHidden(false), []);
@@ -529,10 +536,10 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   useEffect(() => {
     const closed = wasOpen.current && !commentsOpen;
     wasOpen.current = commentsOpen;
-    if (!closed || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
+    if (!closed || free || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
     const f = facts[nearest()];
     if (f) glideTo(f.id);
-  }, [commentsOpen, facts, glideTo, nearest]);
+  }, [commentsOpen, facts, glideTo, nearest, free]);
 
   const pictures = useHeroPictures(facts.map((f) => f.id));
 
@@ -540,13 +547,13 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     <div ref={listRef} className="flex flex-col gap-3" data-testid="hero-fact-list">
       {facts.map((fact) => (
         <div key={fact.id} ref={(el) => { if (el) cards.current.set(fact.id, el); else cards.current.delete(fact.id); }}>
-          <HeroFactCard fact={fact} showRank={ranked} picture={pictures.get(fact.id)} />
+          <HeroFactCard fact={fact} showRank={ranked} picture={pictures.get(fact.id)} upright={free} />
         </div>
       ))}
       {/* Prototype (Issue #1733): cut-out or untouched for every example picture. */}
       <MaskSwitch className="py-2" />
       {/* Room for the last card to rest just below the bar. */}
-      <div aria-hidden style={{ height: "35svh" }} />
+      {!free && <div aria-hidden style={{ height: "35svh" }} />}
     </div>
   );
 }
