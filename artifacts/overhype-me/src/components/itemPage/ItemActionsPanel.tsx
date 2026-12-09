@@ -7,6 +7,7 @@ import { Link } from "wouter";
 import { Download, Globe, Share2, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { MakeItAboutYou } from "@/components/welcome-prototype/MakeItAboutYou";
 import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
@@ -96,6 +97,8 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
 
   return (
     <div className="space-y-3">
+      {/* Shared content shows first; the visitor can make it about them (Issue #1731). */}
+      {!actions.makerExtras && <MakeItAboutYou className="w-full justify-center" />}
       {primary}
       {next}
       {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} {...maker} />}

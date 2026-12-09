@@ -101,6 +101,14 @@ test.describe("Public described screens", () => {
     ];
     await stubPublicFacts(page, { facts });
 
+    // A cold visitor meets the welcome screen, never the identity sheet (Issue #1731).
+    await page.goto("/");
+    await expect(page.getByTestId("welcome-screen")).toBeVisible();
+    await expect(page.getByTestId("identity-sheet").filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Legal" })).toBeVisible();
+
+    // From here this test is about the Facts page itself.
+    await seedIdentity(page);
     await page.goto("/");
     const navbar = page.getByRole("navigation").first();
     await expect(navbar.getByRole("link", { name: "Overhype.me" })).toBeVisible();
@@ -110,9 +118,6 @@ test.describe("Public described screens", () => {
       await expect(page.getByRole("link", { name: link, exact: true })).toBeVisible();
     }
     await expect(page.getByRole("link", { name: "Top Facts", exact: true })).toHaveCount(0);
-    await expect(page.getByText("About David Franklin").filter({ visible: true })).toBeVisible();
-    // A cold visitor is asked for their name by the identity sheet (#719), not by a box on Home.
-    await expect(page.getByTestId("identity-sheet").filter({ visible: true })).toBeVisible();
     await expect(page.getByPlaceholder("Type your first name…")).toHaveCount(0);
     await expect(page.getByTestId("fact-tabs")).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: /counted to infinity\. twice\./i })).toBeVisible();
@@ -130,8 +135,6 @@ test.describe("Public described screens", () => {
       await expect(page.getByRole("heading", { name: /counted to infinity/i })).toBeVisible();
     }
 
-    // A fact page asks a visitor with no name first (identity-flow Phase 4); from here this test is about the page.
-    await seedIdentity(page);
     await page.goto("/facts/501");
     await expect(page.getByRole("heading", { level: 1, name: /counted to infinity\. twice\./i })).toBeVisible();
     await expect(page.getByRole("button", { name: /make a meme of this/i }).first()).toBeVisible();
@@ -143,16 +146,15 @@ test.describe("Public described screens", () => {
   // PR398 R5 — the name highlight in fact text elsewhere in the app is the brand orange.
   test("the name inside fact text is drawn in the brand orange", async ({ page }) => {
     const orange = brandOrangeRgb();
-    await stubPublicFacts(page, { facts: [] });
+    await stubPublicFacts(page, { facts: [factDetail({ id: 510, text: "{NAME} out-ran the weekend." })] });
     await page.goto("/");
 
-    // The cold-visitor card's fact, with its sample name (Home's own card, not the identity sheet's billboard).
-    const teaser = page.locator("main").getByRole("heading", { name: /pushes it/i });
-    await expect(teaser).toBeVisible();
-    const name = teaser.getByText("David Franklin", { exact: true });
-    await expect(name).toHaveCSS("color", orange);
+    // The welcome screen's #1 fact, read as Your Name (Issue #1731).
+    const hero = page.getByTestId("welcome-hero-fact");
+    await expect(hero).toBeVisible();
+    await expect(hero.getByText("Your Name", { exact: true })).toHaveCSS("color", orange);
     // The rest of the sentence is not highlighted.
-    await expect(teaser.getByText(/the universe doesn't expand/i)).not.toHaveCSS("color", orange);
+    await expect(hero.getByText(/out-ran the weekend/i)).not.toHaveCSS("color", orange);
 
     // A feed card, once the visitor has given a name of their own.
     await seedIdentity(page, "David Franklin");
@@ -180,13 +182,13 @@ test.describe("Public described screens", () => {
       images: ["/api/memes/e2e-root-meme/image"],
     });
 
+    // A visitor with a name sees the feed (a cold one meets the welcome screen, Issue #1731).
+    await seedIdentity(page);
     await page.goto("/");
     await expect(page.getByRole("heading", { name: /does not sleep/i })).toBeVisible();
     await expect(page.getByRole("heading", { name: /can divide by zero/i })).toBeVisible();
     await expect(page.getByRole("link", { name: "#legend" }).first()).toBeVisible();
 
-    // A fact page asks a visitor with no name first (identity-flow Phase 4); from here this test is about the page.
-    await seedIdentity(page);
     await page.goto("/facts/531");
     await expect(page.getByRole("heading", { level: 1, name: /does not sleep/i })).toBeVisible();
     await expect(page.getByRole("link", { name: "#night" })).toBeVisible();

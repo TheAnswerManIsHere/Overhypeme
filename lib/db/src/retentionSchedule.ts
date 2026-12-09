@@ -501,6 +501,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   fact_readings: adminRecord("facts", "a fact's readings: the research and draft humor note of each run"),
   fact_gags: adminRecord("facts", "a fact's gags"),
   fact_gag_examples: adminRecord("fact_gags", "a gag's examples"),
+  example_face_masks: adminRecord("image_prompt_attempts", "where a moderator placed an example picture's face cut-out"),
   fact_gag_descriptions: adminRecord("fact_gags", "a gag's one-line descriptions"),
   prompt_recipe_versions: adminRecord(null, "prompt wording, never edited"),
   prompt_recipe_promotions: adminRecord(null, "which prompt wording was live when"),

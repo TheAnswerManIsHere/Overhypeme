@@ -46,6 +46,7 @@ import { gagName, type GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
 import { GagVersions } from "./GagVersions";
 import { Kbd } from "@/components/admin/moderation/keyboard";
+import { FaceMaskDisclosure } from "@/components/facts/example-mask-prototype/FaceMaskEditor";
 
 const POLL_MS = 2000;
 
@@ -963,6 +964,7 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
  */
 function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }) {
   return (
+    <div className="space-y-2">
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="gag-approved-examples">
       {GAG_EXAMPLE_KINDS.map((k) => {
         const r = gag.roles[k];
@@ -988,6 +990,11 @@ function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }
           </div>
         );
       })}
+    </div>
+    {/* Prototype (Issue #1733): where the public's face cut-out goes on each male example. */}
+    {officialOf(gag.roles.male).map(({ role, example }) => example.imageUrl && (
+      <FaceMaskDisclosure key={role} role={role} title={`Face cut-out — male, ${roleWords(role, factLive).toLowerCase()}`} attemptId={example.attemptId} imageUrl={example.imageUrl} />
+    ))}
     </div>
   );
 }

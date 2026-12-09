@@ -42,11 +42,11 @@ describe("isSuppressedPath", () => {
 });
 
 describe("isLandingExceptionPath", () => {
-  it.each(["/m/abc", "/m/abc?x=1", "/o/abc", "/o/abc?x=1"])("treats %s as a landing page", (p) =>
+  // A fact page joins them (Issue #1731, David's Q24: 1, 2026-12-08, reversing Phase 4's rule of 2026-11-04).
+  it.each(["/m/abc", "/m/abc?x=1", "/o/abc", "/o/abc?x=1", "/facts/7", "/facts/7?ref=share"])("treats %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(true),
   );
-  // Phase 4 (David, 2026-11-04): a fact page is not a landing page.
-  it.each(["/facts/7", "/facts/7?ref=share", "/facts/7/meme", "/facts/7/overhype", "/m", "/m/abc/x", "/o", "/o/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
+  it.each(["/facts/7/meme", "/facts/7/overhype", "/m", "/m/abc/x", "/o", "/o/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(false),
   );
 });
@@ -65,7 +65,10 @@ describe("shouldAskForIdentity", () => {
     for (const c of [NONE, NAME_ONLY, PRONOUNS_ONLY]) {
       expect(ask({ completeness: c })).toBe(true);
     }
-    expect(ask({ completeness: NONE, location: "/", landingLocation: "/" })).toBe(true);
+    // The welcome screen asks a nameless visitor on the Facts addresses instead (Issue #1731).
+    expect(ask({ completeness: NONE, location: "/", landingLocation: "/" })).toBe(false);
+    expect(ask({ completeness: PRONOUNS_ONLY, location: "/goat", landingLocation: "/goat" })).toBe(false);
+    expect(ask({ completeness: NAME_ONLY, location: "/", landingLocation: "/" })).toBe(true);
   });
 
   it("never asks for a complete identity", () => {
@@ -86,16 +89,17 @@ describe("shouldAskForIdentity", () => {
     expect(ask({ location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
   });
 
-  // Phase 4 (David, 2026-11-04): a fact page asks on arrival, like every other page.
-  it("asks on a fact page the visit landed on, signed out and for a set-up incomplete account", () => {
-    expect(ask({ location: "/facts/7", landingLocation: "/facts/7" })).toBe(true);
-    expect(ask({ location: "/facts/7", landingLocation: "/facts/7", completeness: NAME_ONLY })).toBe(true);
-    expect(ask({ location: "/facts/7", landingLocation: "/facts/7", auth: "signedIn", accountEligible: true, accountDisplayName: "Raena", accountPronouns: null })).toBe(true);
+  // Issue #1731 (Q24: 1): a shared fact shows first, like a shared meme; it asks once the visitor moves on or acts.
+  it("does not ask on the fact page the visit landed on, until the visitor moves on or acts", () => {
+    expect(ask({ location: "/facts/7", landingLocation: "/facts/7" })).toBe(false);
+    expect(ask({ location: "/facts/7", landingLocation: "/facts/7", completeness: NAME_ONLY })).toBe(false);
+    expect(ask({ location: "/facts/7", landingLocation: "/facts/7", actionPending: true })).toBe(true);
+    expect(ask({ location: "/facts/8", landingLocation: "/facts/7" })).toBe(true);
     expect(ask({ location: "/facts/7", landingLocation: "/facts/7", completeness: COMPLETE })).toBe(false);
   });
 
   it("asks once the visitor leaves the landing page", () => {
-    expect(ask({ location: "/", landingLocation: "/m/abc" })).toBe(true);
+    expect(ask({ location: "/search", landingLocation: "/m/abc" })).toBe(true);
     expect(ask({ location: "/m/def", landingLocation: "/m/abc" })).toBe(true);
   });
 
@@ -172,7 +176,7 @@ describe("mustWaitForIdentity (Phase 3: whether an in-page action waits)", () =>
 });
 
 describe("canShowPersonalizedContent (Phase 4: a fact never renders as \"__\")", () => {
-  const base = { auth: "signedOut" as const, completeness: NONE, location: "/facts/7", landingLocation: "/facts/7", landingLapsed: false };
+  const base = { auth: "signedOut" as const, completeness: NONE, location: "/facts/7", landingLocation: "/", landingLapsed: true };
   it("holds while auth is unknown (loading or failed) and the browser identity is incomplete", () => {
     for (const c of [NONE, NAME_ONLY, PRONOUNS_ONLY]) {
       expect(canShowPersonalizedContent({ ...base, auth: "loading", completeness: c })).toBe(false);

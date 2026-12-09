@@ -353,34 +353,6 @@
     {
       "entry": "home-first-visit",
       "state": "default",
-      "rule": "color-contrast",
-      "element": "button[data-testid=\"fact-card-overhype\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "home-first-visit",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "home-first-visit",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "div \"Overhype.me\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "home-first-visit",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "span \"SIGN IN\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "home-first-visit",
-      "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",
       "deadline": "full-us"

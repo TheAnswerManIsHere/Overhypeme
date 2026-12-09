@@ -1,5 +1,5 @@
 /**
- * @purpose Real-browser checks of the identity flow's Phases 1, 3 and 4 (#719, #722, #856): the identity sheet opens for a cold visitor on every ordinary page including not-found and closes on save or another tab's save, never opens on sign-in pages or on the report and contact pages, share links fill only what is missing, the sheet's × closes it so the tab browses as David Franklin while creation still asks and closing there returns to the fact, the first landing on a shared meme shows its content and leaving asks, route builders wait for a complete identity, sign-out clears the browser copy, and signed-out capture sends no name to the server; on a shared meme an in-page action asks first and then runs, and a signed-out heart goes straight to sign-in without asking; a cold fact page asks on arrival and never shows its fact before a name is saved, then renders whole, and the name tag never shows pronouns nobody chose.
+ * @purpose Real-browser checks of the identity flow's Phases 1, 3 and 4 (#719, #722, #856): the identity sheet opens for a cold visitor on every ordinary page including not-found and closes on save or another tab's save, never opens on sign-in pages or on the report and contact pages, share links fill only what is missing, the sheet's × closes it so the tab browses as Your Name while creation still asks and closing there returns to the fact, the first landing on a shared meme shows its content and leaving asks, route builders wait for a complete identity, sign-out clears the browser copy, and signed-out capture sends no name to the server; on a shared meme an in-page action asks first and then runs, and a signed-out heart goes straight to sign-in without asking; Home meets a first-time visitor with the welcome screen, and a cold fact page shows first as Your Name once sign-in is known (Issue #1731), and the name tag never shows pronouns nobody chose.
  * @subsystem public-site
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -39,9 +39,13 @@ test.describe("Identity flow, Phase 1", () => {
     await page.setViewportSize(DESKTOP);
   });
 
-  test("a cold visitor is asked on Home, saving stores both halves, and a reload never asks again", async ({ page }) => {
+  test("a cold visitor meets the welcome screen on Home and is asked on an ordinary page; saving stores both halves, and a reload never asks again", async ({ page }) => {
     await stubPublicFacts(page, { facts: [] });
+    // Home's first screen is the welcome screen, never the sheet (Issue #1731).
     await page.goto("/");
+    await expect(page.getByTestId("welcome-screen")).toBeVisible();
+    await expectNoSheet(page);
+    await page.goto("/search");
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).getByRole("heading", { name: /what's your name\?/i })).toBeVisible();
     await saveIdentity(page, "Raena");
@@ -75,7 +79,7 @@ test.describe("Identity flow, Phase 1", () => {
     const suggestCalls: string[] = [];
     page.on("request", (r) => { if (r.url().includes("/api/ai/suggest-pronouns")) suggestCalls.push(r.url()); });
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/");
+    await page.goto("/search");
     await sheet(page).getByTestId("identity-name-input").fill("Raena");
     await page.waitForTimeout(800);
     await sheet(page).getByTestId("identity-save").click();
@@ -111,12 +115,12 @@ test.describe("Identity flow, Phase 1", () => {
 
   test("another tab's save closes an open sheet", async ({ context, page }) => {
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/goat");
+    await page.goto("/search");
     await expect(sheet(page)).toBeVisible();
     const other = await context.newPage();
     await other.setViewportSize(DESKTOP);
     await stubPublicFacts(other, { facts: [] });
-    await other.goto("/goat");
+    await other.goto("/search");
     await saveIdentity(other, "Raena");
     await expect(sheet(page)).toHaveCount(0);
   });
@@ -131,14 +135,14 @@ test.describe("Identity flow, Phase 1", () => {
     await expect(page.getByTestId("meme-image")).toBeVisible();
     await expectNoSheet(page);
 
-    // A new tab is a fresh visit; on a fact page that asks (Phase 4, David
-    // 2026-11-04), and the original tab is unchanged.
+    // A new tab is a fresh visit; a fact page landed on shows first (Issue
+    // #1731, Q24: 1), and the original tab is unchanged.
     const link = page.getByRole("link", { name: /see the fact/i }).filter({ visible: true }).first();
     const [popup] = await Promise.all([page.context().waitForEvent("page"), link.click({ modifiers: ["Control"] })]);
     await popup.setViewportSize(DESKTOP);
     await stubPublicFacts(popup, { facts: [factDetail({ id: 551, text: "{NAME} makes onions cry." })] });
     await popup.waitForLoadState();
-    await expect(sheet(popup)).toBeVisible();
+    await expectNoSheet(popup);
     await expectNoSheet(page);
     await popup.close();
 
@@ -162,7 +166,7 @@ test.describe("Identity flow, Phase 1", () => {
     await expect(sheet(page)).toBeVisible();
   });
 
-  test("on a phone, tapping the wordmark to leave a shared meme asks on Home", async ({ browser }) => {
+  test("on a phone, tapping the wordmark to leave a shared meme meets the welcome screen on Home", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const phone = await context.newPage();
     await stubPublicFacts(phone, {
@@ -174,8 +178,9 @@ test.describe("Identity flow, Phase 1", () => {
     await expectNoSheet(phone);
     // The mobile wordmark is a button that navigates on touchend and suppresses the click.
     await phone.locator("header button, nav button").filter({ hasText: /overhype/i }).filter({ visible: true }).first().tap();
-    await phone.waitForURL((u) => u.pathname === "/");
-    await expect(sheet(phone)).toBeVisible();
+    await phone.waitForURL((u) => u.pathname === "/" || ["/hot", "/goat"].includes(u.pathname));
+    await expect(phone.getByTestId("welcome-screen")).toBeVisible();
+    await expectNoSheet(phone);
     await context.close();
   });
 
@@ -264,7 +269,7 @@ test.describe("Identity flow, Phase 1", () => {
 
   test("a name with no pronoun suggestion cannot be saved until the visitor picks pronouns", async ({ page }) => {
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/");
+    await page.goto("/search");
     const s = sheet(page);
     await s.getByTestId("identity-name-input").fill("Zorblax");
     await expect(s.getByTestId("identity-save")).toBeDisabled();
@@ -276,7 +281,7 @@ test.describe("Identity flow, Phase 1", () => {
 
   test("an open sheet takes up a name another tab stores, and saving keeps it", async ({ context, page }) => {
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/goat");
+    await page.goto("/search");
     await expect(sheet(page)).toBeVisible();
     const other = await context.newPage();
     await stubPublicFacts(other, { facts: [] });
@@ -290,7 +295,7 @@ test.describe("Identity flow, Phase 1", () => {
     expect(await stored(page)).toEqual({ name: "Alex", pronouns: "they/them" });
   });
 
-  test("signing out clears the browser copy, so the next page asks", async ({ page }) => {
+  test("signing out clears the browser copy, so Home is a first visit again", async ({ page }) => {
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/profile");
     // Stored once (not by an init script, which would re-seed after the sign-out redirect).
@@ -302,7 +307,7 @@ test.describe("Identity flow, Phase 1", () => {
     await page.waitForURL((u) => u.pathname === "/");
     await page.waitForLoadState("load");
     expect(await stored(page)).toEqual({ name: null, pronouns: null });
-    await expect(sheet(page)).toBeVisible();
+    await expect(page.getByTestId("welcome-screen")).toBeVisible();
   });
 });
 
@@ -331,26 +336,32 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await context.close();
   });
 
-  test("on a shared fact, once the arrival sheet is saved, share opens the share modal at once", async ({ page }) => {
+  test("on a shared fact, once the visitor makes it about them, share opens the share modal at once", async ({ page }) => {
     await stubPublicFacts(page, { facts: [factDetail({ id: 571, text: "{NAME} out-paced the rain." })] });
     await page.goto("/facts/571");
-    await expect(sheet(page)).toBeVisible();
-    await saveIdentity(page, "Raena");
+    // It shows first, as Your Name (Issue #1731); the prompt makes it theirs.
+    await expect(page.getByText(/Your Name out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
+    await expectNoSheet(page);
+    await page.getByTestId("make-it-about-you").click();
+    await page.getByTestId("name-prompt-input").fill("Raena");
+    await page.getByTestId("name-prompt-save").click();
     await expect(page.getByText(/Raena out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
     await page.getByTitle("Share").filter({ visible: true }).first().click();
     await expect(page.getByRole("dialog").filter({ hasText: /share/i }).first()).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test("on a shared fact, once the arrival sheet is saved, the rest of the page loads and the gallery sort applies at once", async ({ page }) => {
+  test("on a shared fact, the whole page loads with no name asked; changing the gallery sort asks first, then applies", async ({ page }) => {
     await stubPublicFacts(page, { facts: [factDetail({ id: 573, text: "{NAME} folds fitted sheets." })] });
     await page.goto("/facts/573");
-    await expect(sheet(page)).toBeVisible();
-    await saveIdentity(page, "Raena");
-    // The below-fold sections mount after the hold releases (Phase 4, Astra round 2).
+    await expectNoSheet(page);
+    // The below-fold sections mount once the identity hold releases; a shared fact holds only for sign-in now (Issue #1731).
     const sort = page.getByLabel("Sort memes");
     await expect(sort).toBeVisible();
+    // An in-page action on the landing page asks first, as on a shared meme (Phase 3).
     await sort.selectOption("new");
+    await expect(sheet(page)).toBeVisible();
+    await saveIdentity(page, "Raena");
     await expect(sort).toHaveValue("new");
     await expectNoSheet(page);
   });
@@ -369,12 +380,12 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
   });
 });
 
-test.describe("Identity flow, Phase 4: a fact page asks first; the name tag shows only chosen pronouns", () => {
+test.describe("Identity flow, Phase 4: a fact page waits for sign-in, then shows first (Issue #1731); the name tag shows only chosen pronouns", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(DESKTOP);
   });
 
-  test("a cold fact page never shows its fact before a name is saved, then renders whole with it", async ({ page }) => {
+  test("a cold fact page never shows its fact before sign-in is known, then shows it as Your Name with no sheet", async ({ page }) => {
     // Record whether the fact's words ever reach the page, from the first paint.
     await page.addInitScript(() => {
       const w = window as unknown as { __factSeen: boolean };
@@ -396,10 +407,8 @@ test.describe("Identity flow, Phase 4: a fact page asks first; the name tag show
     await page.waitForTimeout(PAST_OPEN_DELAY_MS);
     expect(await factSeen()).toBe(false);
     releaseAuth();
-    await expect(sheet(page)).toBeVisible();
-    expect(await factSeen()).toBe(false);
-    await saveIdentity(page, "Raena");
-    await expect(page.getByText(/Raena raced the dawn/i).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText(/Your Name raced the dawn/i).filter({ visible: true }).first()).toBeVisible();
+    await expectNoSheet(page);
     await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
   });
 
@@ -431,13 +440,15 @@ test.describe("The name sheet can be closed (#1557)", () => {
   const PHONE = { width: 390, height: 844 };
 
   for (const [label, viewport] of [["phone", PHONE], ["desktop", DESKTOP]] as const) {
-    test(`on a ${label}, the × lets a cold visitor read a fact as David Franklin, saving nothing`, async ({ page }) => {
+    test(`on a ${label}, the × lets a cold visitor read facts as Your Name, saving nothing`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await stubPublicFacts(page, { facts: [factDetail({ id: 701, text: "{NAME} taught {POSS} shadow to fetch." })] });
-      await page.goto("/facts/701");
+      await page.goto("/search");
       await sheet(page).getByTestId("identity-close").click();
       await expectNoSheet(page);
-      await expect(page.getByText(/David Franklin taught his shadow to fetch/).first()).toBeVisible();
+      await page.goto("/facts/701");
+      await expectNoSheet(page);
+      await expect(page.getByText(/Your Name taught his shadow to fetch/).first()).toBeVisible();
       expect(await stored(page)).toEqual({ name: null, pronouns: null });
     });
   }
@@ -445,33 +456,38 @@ test.describe("The name sheet can be closed (#1557)", () => {
   test("Escape closes it too, and a reload of the tab keeps the close", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await stubPublicFacts(page, { facts: [factDetail({ id: 702, text: "{NAME} out-stared the sun." })] });
-    await page.goto("/facts/702");
+    await page.goto("/search");
     await expect(sheet(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expectNoSheet(page);
     await page.reload();
     await expectNoSheet(page);
-    await expect(page.getByText(/David Franklin out-stared the sun/).first()).toBeVisible();
+    // The close also skips the welcome screen (Issue #1731), and facts read as Your Name.
+    await page.goto("/");
+    await expect(page.getByTestId("welcome-screen")).toHaveCount(0);
+    await page.goto("/facts/702");
+    await expect(page.getByText(/Your Name out-stared the sun/).first()).toBeVisible();
   });
 
   test("a freshly opened tab in the same browser asks again (Q15, Q19)", async ({ context, page }) => {
     await page.setViewportSize(DESKTOP);
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/");
+    await page.goto("/search");
     await sheet(page).getByTestId("identity-close").click();
     await expectNoSheet(page);
     const fresh = await context.newPage();
     await fresh.setViewportSize(DESKTOP);
     await stubPublicFacts(fresh, { facts: [] });
-    await fresh.goto("/");
+    await fresh.goto("/search");
     await expect(sheet(fresh)).toBeVisible();
   });
 
   test("making a meme asks again, and closing there returns to the fact (Q16, Q18)", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await stubPublicFacts(page, { facts: [factDetail({ id: 703, text: "{NAME} juggles thunder." })] });
-    await page.goto("/facts/703");
+    await page.goto("/search");
     await sheet(page).getByTestId("identity-close").click();
+    await page.goto("/facts/703");
     await expectNoSheet(page);
     await page.getByRole("button", { name: /make a meme/i }).filter({ visible: true }).first().click();
     await expect(sheet(page)).toBeVisible();
@@ -489,7 +505,7 @@ test.describe("The name sheet can be closed (#1557)", () => {
   test("sign-up after a close starts with an empty name, never the fallback", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/");
+    await page.goto("/search");
     await sheet(page).getByTestId("identity-close").click();
     await page.goto("/signup");
     await expect(page.getByPlaceholder("First").filter({ visible: true })).toHaveValue("");

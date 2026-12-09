@@ -33,16 +33,46 @@ export function isSuppressedPath(path: string): boolean {
 
 /**
  * The shared-content pages whose first landing shows their content before
- * asking: `/m/:slug` and `/o/:slug`. A meme's image already carries its
- * creator's name, and an Overhype's picture is drawn as someone already, so
- * each is worth seeing as it is (an Overhype since launch Phase 6, Q14). A
- * fact page is not one (identity-flow Phase 4, David 2026-11-04): a fact is a
- * template with nothing to show until it has a name, so `/facts/:id` asks on
- * arrival like every other page.
+ * asking. `isSharedItemPath`: `/m/:slug` and `/o/:slug` — a meme's image
+ * already carries its creator's name, and an Overhype's picture is drawn as
+ * someone already (an Overhype since launch Phase 6, Q14). `isLandingExceptionPath`
+ * adds `/facts/:id` (welcome-screen prototype, Issue #1731, David's Q24: 1 of
+ * 2026-12-08, reversing identity-flow Phase 4's rule of 2026-11-04 that a fact
+ * page asks on arrival): a shared fact shows first, read with "Your Name" or
+ * the name its link carries.
  */
-export function isLandingExceptionPath(path: string): boolean {
+export function isSharedItemPath(path: string): boolean {
   const s = segments(path);
   return s.length === 2 && (s[0] === "m" || s[0] === "o");
+}
+
+export function isLandingExceptionPath(path: string): boolean {
+  const s = segments(path);
+  return s.length === 2 && (s[0] === "m" || s[0] === "o" || s[0] === "facts");
+}
+
+/**
+ * The Facts addresses a first-time visitor meets the welcome screen on
+ * (welcome-screen prototype, Issue #1731): the bare address and the four tabs,
+ * with or without a trailing slash.
+ */
+export function isWelcomePath(path: string): boolean {
+  const s = segments(path);
+  return s.length === 0 || (s.length === 1 && ["hot", "goat", "fresh", "discover"].includes(s[0]!));
+}
+
+/**
+ * Whether the welcome screen replaces the Facts page now (Issue #1731): "show"
+ * for a signed-out visitor with no name who has not skipped it in this tab, on
+ * a welcome path; "wait" while auth is unknown for a nameless visitor there, so
+ * a member never sees it flash; "hide" otherwise. While it shows or waits, the
+ * identity sheet never opens: the welcome screen is the ask.
+ */
+export type WelcomeScreenState = "show" | "wait" | "hide";
+export function welcomeScreenState(input: { auth: IdentityAuthState; hasName: boolean; dismissed?: boolean; location: string }): WelcomeScreenState {
+  if (!isWelcomePath(input.location) || input.hasName || input.dismissed) return "hide";
+  if (input.auth === "loading") return "wait";
+  return input.auth === "signedOut" ? "show" : "hide";
 }
 
 export interface IdentityCompleteness {
@@ -98,8 +128,8 @@ export interface IdentityDecisionInput {
   dismissed?: boolean;
 }
 
-/** The fallback identity a dismissed tab renders with: the system's default example person (#983, #1557). */
-export const FALLBACK_NAME = "David Franklin";
+/** The name a nameless visitor's facts render with (#983, #1557; "Your Name" since the welcome-screen prototype, Issue #1731). Never stored, never a builder's seed. */
+export const FALLBACK_NAME = "Your Name";
 
 /**
  * The creation routes (#1557, Q16): the meme and Overhype builders under a
@@ -142,6 +172,8 @@ export function shouldAskForIdentity(input: IdentityDecisionInput): boolean {
   const { auth, completeness, accountDisplayName, location, landingLocation, landingLapsed } = input;
   if (auth === "loading") return false;
   if (isSuppressedPath(location)) return false;
+  // The welcome screen is the ask on its own paths (Issue #1731).
+  if (welcomeScreenState({ auth, hasName: input.completeness.hasName, dismissed: input.dismissed, location }) !== "hide") return false;
   // A dismissed tab is not asked again outside a creation route (#1557): an
   // action waiting there runs with the fallback, since none of them puts the
   // visitor's name into anything made.

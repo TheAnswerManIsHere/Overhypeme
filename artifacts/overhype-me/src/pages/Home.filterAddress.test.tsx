@@ -14,7 +14,7 @@ import Home from "./Home";
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/facts/hero/HeroFactList", () => ({ HeroFactList: ({ facts }: { facts: { id: number }[] }) => <>{facts.map((fact) => <div key={fact.id} data-testid="fact-card">{fact.id}</div>)}</> }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
-vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Chuck", pronouns: "he/him" }) }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ welcomeScreen: "hide" }), useRenderIdentity: () => ({ name: "Chuck", pronouns: "he/him" }) }));
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 

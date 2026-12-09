@@ -36,7 +36,7 @@ vi.mock("@/components/facts/hero/HeroFactCard", () => ({
 }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 let visitorName = "Chuck";
-vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: visitorName, pronouns: "he/him" }) }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ welcomeScreen: "hide" }), useRenderIdentity: () => ({ name: visitorName, pronouns: "he/him" }) }));
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 const DAY = 86_400_000;

@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. The cold visitor's teaser sits above the tabs. On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3).
+ * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. A first-time visitor with no name meets the welcome screen in its place (Issue #1731, components/welcome-prototype/). On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3).
  * @subsystem public-site
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,11 +9,9 @@ import { HeroFactList } from "@/components/facts/hero/HeroFactList";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
 import { useShortScreen } from "@/hooks/use-mobile";
 import { FactsSlimRow } from "@/components/facts/FactsSlimRow";
-import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { Layout } from "@/components/layout/Layout";
-import { DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
-import { useRenderIdentity } from "@/hooks/use-identity-gate";
-import { FALLBACK_NAME } from "@/lib/identity";
+import { useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
+import { WelcomeScreen } from "@/components/welcome-prototype/WelcomeScreen";
 import { cn } from "@/components/ui/Button";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFactPages } from "@/hooks/use-fact-pages";
@@ -52,12 +50,6 @@ export function discoverSeed(): number {
 /** The open tab's first screen: the facts the strip never offers, as they are already in view. */
 const FIRST_SCREEN_FACTS = 6;
 
-// Placeholder fact used in the cold-visitor teaser before they've typed a name.
-const COLD_TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
-
-// Sample name shown in the cold-visitor teaser so visitors immediately see
-// the personalisation — the name renders in orange just like their own will.
-const DEMO_NAME = FALLBACK_NAME;
 
 // A tab link keeps the address's query, so the filter stays as the visitor moves between tabs.
 function TabRow({ active, query, compact = false }: { active: FactTab | undefined; query: string; compact?: boolean }) {
@@ -113,46 +105,6 @@ function HashtagRail({ hashtags, selectedTags, onToggle }: {
   );
 }
 
-// The cold visitor's teaser: the placeholder fact with a demo name. The
-// identity sheet asks for the visitor's own name over it (#719).
-function ColdTeaser() {
-  return (
-    <>
-      <div className="md:hidden flex flex-col" style={{ minHeight: "calc(100svh - 56px)" }}>
-        <div className="flex-1 px-5 pt-8 pb-6 flex flex-col justify-center">
-          <div className="flex items-center gap-2 mb-5">
-            <span className="w-5 h-px bg-muted-foreground/40" />
-            <span className="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase font-display">
-              About {DEMO_NAME}
-            </span>
-            <span className="w-5 h-px bg-muted-foreground/40" />
-          </div>
-          <h2 className="font-display font-bold uppercase tracking-tight leading-[0.95] text-foreground"
-            style={{ fontSize: "clamp(36px, 10vw, 52px)" }}>
-            <HighlightedFactText template={COLD_TEASER_FACT} name={DEMO_NAME} pronouns={DEFAULT_PRONOUNS} />
-          </h2>
-        </div>
-      </div>
-      <div className="hidden md:block pt-6 pb-2">
-        <div className="max-w-[1120px] mx-auto px-6">
-          <div className="rounded-[32px] bg-card border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] px-10 py-9">
-            <div className="flex items-center gap-2 mb-3 text-[11px] font-bold tracking-[0.18em] text-muted-foreground uppercase font-display">
-              <span className="w-5 h-px bg-muted-foreground/40" />
-              About {DEMO_NAME}
-            </div>
-            <h2
-              className="font-display font-bold text-[52px] leading-[0.96] uppercase tracking-tight mb-8 text-foreground"
-              style={{ textWrap: "pretty" } as React.CSSProperties}
-            >
-              <HighlightedFactText template={COLD_TEASER_FACT} name={DEMO_NAME} pronouns={DEFAULT_PRONOUNS} />
-            </h2>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
-
 /** What an empty tab says: why it is empty, in words. */
 function emptyText(tab: FactTab, filtered: boolean): string {
   if (filtered) return `No ${tab.label} facts match that filter. Try fewer words or tags.`;
@@ -164,10 +116,10 @@ export default function Home() {
   const [location, setLocation] = useLocation();
   const search = useSearch();
   const tab = tabOfPath(location);
+  // A first-time visitor with no name meets the welcome screen instead of the
+  // list (welcome-screen prototype, Issue #1731); it replaced the cold teaser.
+  const { welcomeScreen } = useIdentityGate();
   const { name } = useRenderIdentity();
-  // Cold visitor = no name yet, and the sheet not closed in this tab (a
-  // closed sheet renders as the fallback identity, #1557).
-  const isCold = !name;
 
   // The bare address opens Hot Now once ten facts are hot, G.O.A.T until
   // then; an address that names a tab is never moved (Q7: 1).
@@ -251,11 +203,13 @@ export default function Home() {
     </div>
   );
 
+  if (welcomeScreen === "show") return <WelcomeScreen />;
+  if (welcomeScreen === "wait") return <div className="min-h-screen bg-background" data-testid="welcome-wait" />;
+
   return (
     <Layout>
       {/* The page's heading, for screen readers and route focus: the open tab's name. */}
       <h1 className="sr-only">{tab ? `${tab.label} facts` : "Facts"}</h1>
-      {isCold && <ColdTeaser />}
 
       {/* Tabs and the filter: sticky under the top bar. */}
       {/* Pinned just below the shell's sticky rows: on a phone, the header's
@@ -303,7 +257,7 @@ export default function Home() {
       {/* One centred column on every screen wider than a phone (Q1: 1). */}
       <section className="max-w-[1120px] md:max-w-[680px] mx-auto px-4 md:px-6 py-4 md:py-6" data-testid="fact-list" data-tab={tab?.id ?? ""}>
         {/* Back after a week or more: one fact they have not seen, once per session (Q8: 1). Not for a visitor without a name: the teaser's place. */}
-        {!isCold && <ReturningStrip firstScreenIds={firstScreenIds} />}
+        {name && <ReturningStrip firstScreenIds={firstScreenIds} />}
 
         {(isLoading || !tab) && (
           <div className="flex flex-col gap-3 animate-pulse" aria-busy="true">

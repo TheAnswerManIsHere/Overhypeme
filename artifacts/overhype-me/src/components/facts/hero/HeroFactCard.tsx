@@ -7,7 +7,7 @@ import { Link } from "wouter";
 import { AnimatePresence } from "framer-motion";
 import type { FactSummary } from "@workspace/api-client-react";
 import { cn } from "@/components/ui/Button";
-import { useRenderIdentity } from "@/hooks/use-identity-gate";
+import { useRenderIdentity, useSuppliedName } from "@/hooks/use-identity-gate";
 import { useRecordDisplay } from "@/hooks/use-record-display";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { tagHref } from "@/lib/facts-view";
@@ -21,6 +21,7 @@ import { useShortScreen } from "@/hooks/use-mobile";
 const ACTION_ROW_CHROME_PX = 23;
 /** The least height a short screen's card body is given. */
 const SHORT_BODY_MIN_PX = 120;
+import { MaskedExampleImage } from "../example-mask-prototype/MaskedExample";
 
 /** The placeholder a fact without an example shows (Q18: every fact has one by production). */
 function Placeholder() {
@@ -38,6 +39,7 @@ export function HeroFactCard({ fact, showRank, picture }: {
   picture: HeroPicture | undefined;
 }) {
   const { name, pronouns } = useRenderIdentity();
+  const suppliedName = useSuppliedName();
   const textRef = useRef<HTMLHeadingElement>(null);
   useRecordDisplay(textRef, fact.id);
   const expansion = useFactExpansion();
@@ -128,13 +130,18 @@ export function HeroFactCard({ fact, showRank, picture }: {
             style={{ maxHeight: "calc(var(--hero-room, 100svh) - max(24svh, 165px) - 96px)" }}
             data-testid="hero-picture"
           >
-            <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />
+            {picture?.source === "example" && src
+              ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
+              : <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />}
           </div>
         </>
       ) : (
         <div className="flex flex-row-reverse h-[44svh] min-h-[300px]">
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
-            {src ? <img src={src} alt="" className="w-full h-full object-cover" /> : <Placeholder />}
+            {!src ? <Placeholder />
+              : picture?.source === "example"
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" cover />
+                : <img src={src} alt="" className="w-full h-full object-cover" />}
           </div>
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
         </div>

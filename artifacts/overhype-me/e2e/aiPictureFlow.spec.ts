@@ -207,7 +207,8 @@ test("a signed-out visitor sees each gag's example on the fact page, read in the
   await expect(block.getByTestId("fact-example-description").first()).not.toContainText("{NAME}");
   await expect.poll(() => served.sort()).toEqual(["/api/member-pictures/examples/41/image", "/api/member-pictures/examples/42/image"]);
   // An example is never a background: no "use this", only the link to make your own.
-  await expect(block.getByRole("button")).toHaveCount(0);
+  // (Counted inside each example: the face cut-out prototype's switch below them is not an example's control, Issue #1733.)
+  await expect(block.getByTestId("fact-example").getByRole("button")).toHaveCount(0);
   await expect(block.getByTestId("fact-example-make")).toHaveText([/sign up for a free one/i, /sign up for a free one/i]);
   await block.getByTestId("fact-example-make").nth(1).click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype\\?gag=10$`));
