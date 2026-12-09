@@ -321,6 +321,8 @@ export const GetFactHeroPicturesQueryParams = zod.object({
     .describe("One to fifty fact ids, comma-separated."),
 });
 
+export const getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorMax = 7;
+
 export const getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorRegExp =
   new RegExp("^#[0-9a-fA-F]{6}$");
 
@@ -382,6 +384,9 @@ export const GetFactHeroPicturesResponse = zod.object({
                 ),
               labelColor: zod
                 .string()
+                .max(
+                  getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorMax,
+                )
                 .regex(
                   getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorRegExp,
                 )
@@ -550,6 +555,8 @@ export const getFactResponseOneReactionTotalMin = 0;
 
 export const getFactResponseOneShareCountMin = 0;
 
+export const getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorMax = 7;
+
 export const getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorRegExp =
   new RegExp("^#[0-9a-fA-F]{6}$");
 
@@ -675,6 +682,9 @@ export const GetFactResponse = zod
                       ),
                     labelColor: zod
                       .string()
+                      .max(
+                        getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorMax,
+                      )
                       .regex(
                         getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorRegExp,
                       )

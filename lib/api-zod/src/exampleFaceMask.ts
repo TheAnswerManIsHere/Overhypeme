@@ -22,7 +22,7 @@ export const exampleFaceMaskSchema = z.strictObject({
   /** Where round the oval the arrow's head lands, in degrees in the oval's own frame; absent or null for automatic (version 2). */
   tip: z.number().finite().min(-360).max(360).nullable().optional(),
   /** The label's one colour, `#rrggbb`; absent for white (Issue #1780). */
-  labelColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "the label colour must be #rrggbb").optional(),
+  labelColor: z.string().max(7).regex(/^#[0-9a-fA-F]{6}$/, "the label colour must be #rrggbb").optional(),
 });
 
 export type ExampleFaceMaskPlacement = z.infer<typeof exampleFaceMaskSchema>;
