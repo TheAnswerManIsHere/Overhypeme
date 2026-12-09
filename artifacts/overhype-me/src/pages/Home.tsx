@@ -1,14 +1,16 @@
 /**
- * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. A first-time visitor with no name meets the welcome screen in its place (Issue #1731, components/welcome-prototype/). On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3).
+ * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. A first-time visitor with no name meets the welcome screen in its place (Issue #1731, components/welcome-prototype/). On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3). On a phone held sideways the list's place holds "Turn your phone upright to see the facts" with "Show them anyway", which for the rest of the tab gives the cards at their upright size in a phone-width column, scrolling freely (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md).
  * @subsystem public-site
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { HeroFactList } from "@/components/facts/hero/HeroFactList";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
 import { useShortScreen } from "@/hooks/use-mobile";
 import { FactsSlimRow } from "@/components/facts/FactsSlimRow";
+import { RotateMessage } from "@/components/facts/RotateMessage";
+import { uprightScreen, useShowSidewaysAnyway, useSidewaysPhone } from "@/hooks/use-sideways-phone";
 import { Layout } from "@/components/layout/Layout";
 import { useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
 import { WelcomeScreen } from "@/components/welcome-prototype/WelcomeScreen";
@@ -161,6 +163,23 @@ export default function Home() {
   const short = useShortScreen();
   const stickyRef = useRef<HTMLDivElement>(null);
 
+  // A phone held sideways: the message in the list's place, until the visitor
+  // chooses to see the facts anyway (kept for the tab). Upright, neither counts.
+  const sideways = useSidewaysPhone();
+  const [showAnyway, chooseShowAnyway] = useShowSidewaysAnyway();
+  const rotateMessage = sideways && !showAnyway;
+  const freeList = sideways && showAnyway;
+  // Turning sideways part-way down the list brings the message into view:
+  // a turn changes no route, so nothing else resets the scroll.
+  useLayoutEffect(() => {
+    if (rotateMessage) window.scrollTo(0, 0);
+  }, [rotateMessage]);
+  const freeColumn = useMemo((): CSSProperties | undefined => {
+    if (!freeList) return undefined;
+    const { width, height } = uprightScreen();
+    return { maxWidth: `${width + 32}px`, "--upright-h": `${height}px` } as CSSProperties;
+  }, [freeList]);
+
   // The strip waits for the open tab's first screen, which it never offers.
   const firstIds = facts.slice(0, FIRST_SCREEN_FACTS).map((f) => f.id).join(",");
   const firstScreenIds = useMemo(
@@ -255,7 +274,15 @@ export default function Home() {
 
       {/* ── The list ─────────────────────────────────────────── */}
       {/* One centred column on every screen wider than a phone (Q1: 1). */}
-      <section className="max-w-[1120px] md:max-w-[680px] mx-auto px-4 md:px-6 py-4 md:py-6" data-testid="fact-list" data-tab={tab?.id ?? ""}>
+      {/* On a phone held sideways, "Show them anyway" gives an upright phone's
+          column: its width, centred, its cards sized from its upright height. */}
+      <section className="max-w-[1120px] md:max-w-[680px] mx-auto px-4 md:px-6 py-4 md:py-6" style={freeColumn} data-testid="fact-list" data-tab={tab?.id ?? ""} data-free={freeList ? "" : undefined}>
+        {rotateMessage ? (
+          /* Nothing of the list is mounted behind the message: not the strip,
+             whose once-per-session showing mounting would spend, nor the list's
+             own gestures. */
+          <RotateMessage onShowAnyway={chooseShowAnyway} />
+        ) : (<>
         {/* Back after a week or more: one fact they have not seen, once per session (Q8: 1). Not for a visitor without a name: the teaser's place. */}
         {name && <ReturningStrip firstScreenIds={firstScreenIds} />}
 
@@ -276,13 +303,14 @@ export default function Home() {
         {tab && !isLoading && !error && (
           facts.length > 0 ? (
             <>
-              <HeroFactList facts={facts} ranked={tab.ranked} slotRef={stickyRef} />
+              <HeroFactList facts={facts} ranked={tab.ranked} slotRef={stickyRef} free={freeList} />
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
             </>
           ) : (
             <p className="text-muted-foreground text-center py-12 text-lg" data-testid="fact-list-empty">{emptyText(tab, filtered)}</p>
           )
         )}
+        </>)}
 
       </section>
     </Layout>
