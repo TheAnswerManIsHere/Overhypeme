@@ -17,6 +17,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { currentUser, submitLoginForm } from "./helpers/testAccounts";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
+import { clickFinishSetUp } from "./helpers/finishSetUp";
 
 const FIRST_PASSWORD = "journey-first-password-1";
 const SECOND_PASSWORD = "journey-second-password-2";
@@ -109,9 +110,7 @@ test("a production-mode account: register, verify, act, sign out, recover the pa
   // Cloudflare's always-pass test keys: the widget solves itself.
   // Agreeing to the Terms is set-up's own explicit step (launch Phase 14, increment 4).
   await page.getByTestId("onboard-legal-agree").check();
-  const finish = page.getByRole("button", { name: "Finish set-up" });
-  await expect(finish).toBeEnabled({ timeout: 30_000 });
-  await finish.click();
+  await clickFinishSetUp(page);
   // An adult is offered the optional photo; skipping it lands on the profile.
   await page.getByRole("button", { name: "Skip for now" }).click();
   // The profile carries the verification confirmation; the server must have
@@ -219,9 +218,7 @@ test("an email sign-up from a page returns there after confirming in a fresh bro
     await other.getByLabel("Day", { exact: true }).fill("15");
     await other.getByLabel("Year", { exact: true }).fill("1990");
     await other.getByTestId("onboard-legal-agree").check();
-    const finish = other.getByRole("button", { name: "Finish set-up" });
-    await expect(finish).toBeEnabled({ timeout: 30_000 });
-    await finish.click();
+    await clickFinishSetUp(other);
     await other.getByRole("button", { name: "Skip for now" }).click();
     await other.waitForURL((url) => url.pathname + url.search === startPage, { timeout: 30_000 });
   } finally {

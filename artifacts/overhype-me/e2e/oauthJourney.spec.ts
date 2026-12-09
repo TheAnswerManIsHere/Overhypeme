@@ -14,6 +14,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
+import { clickFinishSetUp } from "./helpers/finishSetUp";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, submitLoginForm } from "./helpers/testAccounts";
 
 async function currentUser(page: Page): Promise<Record<string, unknown> | null> {
@@ -100,10 +101,11 @@ async function finishSetUp(page: Page): Promise<void> {
   await expect(page.getByLabel("Year", { exact: true }), "the draft survives a reload").toHaveValue("1988", { timeout: 30_000 });
   // Agreeing to the Terms is set-up's own explicit step (launch Phase 14, increment 4).
   await page.getByTestId("onboard-legal-agree").check();
-  const finish = page.getByRole("button", { name: "Finish set-up" });
-  await expect(finish).toBeEnabled({ timeout: 30_000 });
-  await finish.click();
-  await page.getByRole("button", { name: "Skip for now" }).click();
+  await clickFinishSetUp(page);
+  // The set-up was accepted, so the optional photo step follows.
+  const skip = page.getByRole("button", { name: "Skip for now" });
+  await expect(skip, "the photo step follows an accepted set-up").toBeVisible({ timeout: 30_000 });
+  await skip.click();
 }
 
 test.describe.configure({ mode: "serial" });
