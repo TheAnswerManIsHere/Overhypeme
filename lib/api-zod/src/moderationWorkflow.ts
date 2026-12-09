@@ -84,7 +84,7 @@ export function canProvisionallyApprove(stage: ReviewWorkflowStage, status: stri
 }
 
 /**
- * Run the reading again: at any unresolved stage past triage (Issue #1764).
+ * Run the analysis again: at any unresolved stage past triage (Issue #1764).
  * Past Reading a finished run only stores its draft and research; the reading
  * job queues gag ideas only while the stage is reading, and nothing applies the
  * draft until the moderator adopts it.
@@ -201,8 +201,8 @@ export const REVIEW_WORKFLOW_STAGE_DISPLAY: Record<ReviewWorkflowStage, ReviewWo
     group: "needs_first_pass",
   },
   reading: {
-    label: "Reading",
-    hint: "Check how the fact was read: approve the humor note, written from the reference research beneath it.",
+    label: "Analysis",
+    hint: "Check how the AI analyzed the fact: approve the humor note, written from the reference research beneath it.",
     group: "reading",
   },
   gags: {

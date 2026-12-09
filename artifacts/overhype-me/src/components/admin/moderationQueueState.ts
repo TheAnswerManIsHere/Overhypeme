@@ -52,10 +52,10 @@ export function deriveModerationQueueState(review: {
       return { label: "Needs triage", spinner: false, actionStep: "triage", tone: "neutral" };
     case "reading": {
       const rs = review.readingStatus;
-      if (rs === "pending") return { label: "Reading the fact…", spinner: true, actionStep: "reading", tone: "working" };
-      if (rs === "ok") return { label: "Ready to check the reading", spinner: false, actionStep: "reading", tone: "ready" };
-      if (rs === "failed") return { label: "The reading failed", spinner: false, actionStep: "reading", tone: "attention" };
-      return { label: "Reading not written yet", spinner: false, actionStep: "reading", tone: "attention" };
+      if (rs === "pending") return { label: "Analyzing the fact…", spinner: true, actionStep: "reading", tone: "working" };
+      if (rs === "ok") return { label: "Ready to check the analysis", spinner: false, actionStep: "reading", tone: "ready" };
+      if (rs === "failed") return { label: "The analysis failed", spinner: false, actionStep: "reading", tone: "attention" };
+      return { label: "Analysis not written yet", spinner: false, actionStep: "reading", tone: "attention" };
     }
     case "gags": {
       const cs = review.visualConceptStatus;

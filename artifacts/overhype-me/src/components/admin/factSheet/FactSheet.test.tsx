@@ -110,7 +110,7 @@ describe("FactSheet", () => {
     open();
     expect((await screen.findByTestId("sheet-wording")).textContent).toContain(SHEET.text);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(FACT_SHEET_TABS.map((t) => t.label));
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Reading and taxonomy", "Gags", "Renders", "History"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Analysis and taxonomy", "Gags", "Renders", "History"]);
     expect((screen.getByTestId("sheet-status")).textContent).toContain("Live");
     const header = screen.getByTestId("fact-sheet").querySelector("header")!;
     expect(header.textContent).toContain("Example missing");

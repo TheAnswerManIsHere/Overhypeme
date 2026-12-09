@@ -277,7 +277,7 @@ test.describe("Admin described screens", () => {
     await row.click();
 
     const sheet = page.getByTestId("fact-sheet");
-    await expect(sheet.getByRole("tab")).toHaveText(["Overview", "Reading and taxonomy", "Gags", "Renders", "History"]);
+    await expect(sheet.getByRole("tab")).toHaveText(["Overview", "Analysis and taxonomy", "Gags", "Renders", "History"]);
     for (const g of ["identity", "scoring", "usage", "pictures", "hashtags"]) {
       await expect(sheet.getByTestId(`sheet-group-${g}`), `group ${g}`).toBeVisible();
     }

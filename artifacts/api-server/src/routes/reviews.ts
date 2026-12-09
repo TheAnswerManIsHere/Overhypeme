@@ -846,7 +846,7 @@ router.post("/admin/reviews/:id/reading/retry", requireAdmin, bounded({ params: 
     });
     if (outcome.kind === "not_found") { res.status(404).json({ error: "Review not found" }); return; }
     if (outcome.kind === "running") {
-      res.status(409).json({ error: "The reading is still being written. Wait for it to finish.", code: "READING_PENDING" });
+      res.status(409).json({ error: "The analysis is still being written. Wait for it to finish.", code: "READING_PENDING" });
       return;
     }
     res.status(202).json({ success: true, readingId: outcome.readingId });
@@ -902,11 +902,11 @@ router.post("/admin/reviews/:id/approve-reading", requireAdmin, bounded({
     });
     if (outcome.kind === "not_found") { res.status(404).json({ error: "Review not found" }); return; }
     if (outcome.kind === "no_reading") {
-      res.status(409).json({ error: "There is no finished reading to approve yet.", code: "READING_NOT_READY" });
+      res.status(409).json({ error: "There is no finished analysis to approve yet.", code: "READING_NOT_READY" });
       return;
     }
     if (outcome.kind === "newer_reading") {
-      res.status(409).json({ error: "A newer reading replaced the one on your screen. Reload the review and check it.", code: "READING_REPLACED" });
+      res.status(409).json({ error: "A newer analysis replaced the one on your screen. Reload the review and check it.", code: "READING_REPLACED" });
       return;
     }
     res.json({ success: true, workflowStage: "gags", humorNote: { text, readingId, approvedBy: req.user.id, approvedAt: outcome.approvedAt.toISOString() }, ideasRewritten: outcome.ideasRewritten });
@@ -1627,11 +1627,11 @@ router.put("/admin/reviews/:id/humor-note", requireAdmin, bounded({
     });
     if (saved.kind === "not_found") { res.status(404).json({ error: "Review not found" }); return; }
     if (saved.kind === "newer_reading") {
-      res.status(409).json({ error: "A newer reading replaced the one on your screen. Check it, then use the note you want.", code: "READING_REPLACED" });
+      res.status(409).json({ error: "A newer analysis replaced the one on your screen. Check it, then use the note you want.", code: "READING_REPLACED" });
       return;
     }
     if (saved.kind === "no_reading") {
-      res.status(409).json({ error: "That reading hasn't finished, so its note can't be used yet.", code: "READING_NOT_READY" });
+      res.status(409).json({ error: "That analysis hasn't finished, so its note can't be used yet.", code: "READING_NOT_READY" });
       return;
     }
     logger.info({ reviewId: id, factId: saved.factId, adminId: req.user.id }, "[moderation] humor note saved");
