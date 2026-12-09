@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
+import { showInDevOverlay } from "./build/devOverlayFilter";
 
 // Single source of truth for the Sentry release name. Used by both the source-map
 // upload plugin (below) AND injected into the client bundle as
@@ -65,7 +66,8 @@ export default defineConfig({
     standalonePages(),
     react(),
     tailwindcss(),
-    runtimeErrorOverlay(),
+    // Shows the app's own errors only; see build/devOverlayFilter.ts.
+    runtimeErrorOverlay({ filter: showInDevOverlay }),
     // Upload source maps to Sentry on production builds. Skipped automatically
     // when SENTRY_AUTH_TOKEN is missing (e.g. local dev or contributor builds).
     // Must be the LAST plugin so it runs after the build has emitted assets.
