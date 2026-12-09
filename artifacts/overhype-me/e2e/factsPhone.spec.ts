@@ -36,6 +36,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, json, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
 const PHONE = { width: 390, height: 844 };
@@ -45,6 +48,32 @@ const DAY = 86_400_000;
 
 const FACTS = Array.from({ length: 12 }, (_, i) =>
   factDetail({ id: 9100 + i, text: `{NAME} phone fact ${i + 1}, which runs on for a line or two so the card has a real height.` }));
+
+const FACTS_20 = Array.from({ length: 20 }, (_, i) =>
+  factDetail({ id: 9100 + i, text: `{NAME} phone fact ${i + 1}, which runs on for a line or two so the card has a real height.` }));
+
+/** Wheel events recorded on a real device: [ms since the first, deltaY, deltaMode, wheelDeltaY]. */
+type Recorded = [number, number, number, number][];
+const REC = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures/windowsChromeWheel.json"), "utf8")) as Record<"wheelOneClick" | "wheelSpinDown" | "wheelSpinUp" | "touchpadSwipeThenSwipeWhileCoasting", Recorded>;
+
+/** Replays recorded wheel events at their own pace, at the pointer's place, with the legacy wheelDeltaY Chrome gives them. */
+async function replayWheel(page: Page, events: Recorded) {
+  await page.evaluate((evs) => new Promise<void>((done) => {
+    const target = document.elementFromPoint(640, 600) ?? document.body;
+    const t0 = performance.now();
+    let i = 0;
+    const tick = () => {
+      while (i < evs.length && performance.now() - t0 >= evs[i]![0]) {
+        const [, deltaY, deltaMode, wheelDeltaY] = evs[i++]!;
+        const e = new WheelEvent("wheel", { deltaY, deltaMode, clientX: 640, clientY: 600, bubbles: true, cancelable: true });
+        Object.defineProperty(e, "wheelDeltaY", { value: wheelDeltaY });
+        target.dispatchEvent(e);
+      }
+      if (i < evs.length) setTimeout(tick, 1); else done();
+    };
+    tick();
+  }), events);
+}
 
 async function seen(page: Page): Promise<number[]> {
   return page.evaluate(() => JSON.parse(localStorage.getItem("overhype_seen_facts") ?? "[]") as number[]);
@@ -657,17 +686,51 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
     expect(max).toBeLessThanOrEqual(await page.evaluate(() => scrollY) + 1);
   });
 
-  test("a trackpad burst with its inertia tail moves exactly one card; a separate burst moves one more", async ({ page }) => {
-    // Back to back: each wheel's own round trip spaces them (a pause added on
-    // top can open a gap past 200ms on a loaded runner, splitting the burst).
-    const burst = async () => {
-      for (let i = 0; i < 30; i++) await page.mouse.wheel(0, i < 10 ? 40 : 8);
-    };
-    await burst();
+  // A touchpad's events, replayed from a real one (Playwright's own wheel is a
+  // mouse wheel's shape in Chrome: wheelDeltaY 1.2 times deltaY).
+  // The recorded swipes go up the list (Windows' natural scrolling), so each
+  // test starts four cards down.
+  const fourDown = async (page: Page) => {
+    for (const id of ["9101", "9102", "9103", "9104"]) {
+      await page.keyboard.press("ArrowDown");
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(id);
+    }
+  };
+
+  test("a touchpad swipe with its coasting tail moves exactly one card; a separate swipe moves one more", async ({ page }) => {
+    await fourDown(page);
+    const swipe = REC.touchpadSwipeThenSwipeWhileCoasting.filter(([t]) => t < 880); // the first swipe and its tail
+    await replayWheel(page, swipe);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9103");
+    await page.waitForTimeout(400);
+    await replayWheel(page, swipe);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+  });
+
+  // Issue #1774: a second swipe made while the first is still coasting is a
+  // new swipe, not more of the first one's tail.
+  test("a touchpad swipe made while the last one is still coasting moves one more card (Issue #1774)", async ({ page }) => {
+    await fourDown(page);
+    await replayWheel(page, REC.touchpadSwipeThenSwipeWhileCoasting);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+  });
+
+  // Issue #1773: Chrome on Windows can deliver each click of a mouse wheel as
+  // dozens of small events over half a second, a click's worth adding up to
+  // a wheelDeltaY of 120. Each click still moves one card, spinning included.
+  test("a mouse wheel whose clicks arrive as many small events moves one card per click, spinning included (Issue #1773)", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS_20 });
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await page.mouse.move(640, 600);
+    await replayWheel(page, REC.wheelOneClick);
     await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
     await page.waitForTimeout(400);
-    await burst();
-    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+    await replayWheel(page, REC.wheelSpinDown); // 11 clicks' worth
+    await expect.poll(() => restingCard(page), { timeout: 4000 }).toBe("9112");
+    await page.waitForTimeout(400);
+    await replayWheel(page, REC.wheelSpinUp); // 14 clicks' worth: stops at the first card
+    await expect.poll(() => restingCard(page), { timeout: 4000 }).toBe("9100");
   });
 
   test("at the last card a burst stays; a new gesture down leaves the list for Load more and the foot", async ({ page }) => {
