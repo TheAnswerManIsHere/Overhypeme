@@ -1,5 +1,5 @@
 /**
- * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717): the card asks the server whether this session's sign-in still confirms one, sends at once when it does, and otherwise asks for a fresh Google or Apple sign-in (the account's own) or its password, finishing the change on its own after the sign-in brings the member back. The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
+ * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717): the card asks the server whether this session's sign-in still confirms one, sends at once when it does, and otherwise asks for a fresh Google or Apple sign-in (the account's own) or its password, finishing the change on its own after the sign-in brings the member back, and only for the account that started it (a different account coming back sends nothing and says so). The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
  * @subsystem accounts-auth
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -21,7 +21,12 @@ const BASE_URL = import.meta.env.BASE_URL ?? "/";
 type Provider = "google" | "apple";
 const PROVIDER_LABEL: Record<Provider, string> = { google: "Google", apple: "Apple" };
 
-/** The address waiting across a Google or Apple sign-in, kept in this tab only. */
+/**
+ * The address waiting across a Google or Apple sign-in, with the account that
+ * typed it, kept in this tab only. The sign-in signs in whichever account the
+ * chosen identity belongs to, so the account is what lets the return send the
+ * change only for the account that started it (PR #1758, round 1).
+ */
 const PENDING_KEY = "overhype.emailChange.pending";
 /** The marker the sign-in comes back with, so the card finishes the change. */
 const RETURN_PARAM = "emailChange";
@@ -58,19 +63,41 @@ function providersOf(list: readonly string[] | undefined): Provider[] {
   return (list ?? []).filter((p): p is Provider => p === "google" || p === "apple");
 }
 
-/** Storage can be unavailable (private mode, blocked site data): the card then asks for the address again. */
-function rememberPending(email: string): void {
-  try { window.sessionStorage.setItem(PENDING_KEY, email); } catch { /* typed again after the sign-in */ }
+interface PendingChange {
+  accountId: string;
+  email: string;
 }
-function takePending(): string | null {
+
+/** Storage can be unavailable (private mode, blocked site data): the card then asks for the address again. */
+function rememberPending(pending: PendingChange): void {
+  try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { /* typed again after the sign-in */ }
+}
+
+/**
+ * The waiting change, removed as it is read. Anything that does not name both
+ * an account and an address — the earlier address-only shape included — reads
+ * as `"unbound"`, which never sends.
+ */
+function takePending(): PendingChange | "unbound" | null {
+  let raw: string | null;
   try {
-    const value = window.sessionStorage.getItem(PENDING_KEY);
+    raw = window.sessionStorage.getItem(PENDING_KEY);
     window.sessionStorage.removeItem(PENDING_KEY);
-    return value;
   } catch {
     return null;
   }
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PendingChange> | null;
+    if (parsed && typeof parsed.accountId === "string" && parsed.accountId !== "" && typeof parsed.email === "string" && parsed.email !== "") {
+      return { accountId: parsed.accountId, email: parsed.email };
+    }
+  } catch { /* not a record */ }
+  return "unbound";
 }
+
+const OTHER_ACCOUNT_NOTE =
+  "You came back signed in to a different account, so no email was changed. Sign in to the account you were changing, then try again.";
 
 /** A fresh provider sign-in comes back to this page, marked so the card finishes the change. */
 function providerReauthUrl(provider: Provider): string {
@@ -116,6 +143,8 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const { allowLeave } = useUnsavedChanges();
   const [status, setStatus] = useSaveStatus(8000);
   const [resendStatus, setResendStatus] = useState("");
+  /** Stays until the member types again: the return found a different account. */
+  const [returnNote, setReturnNote] = useState("");
   const saving = status.kind === "saving";
   const dirty = draft.trim() !== "";
   useReportUnsaved("your new email address", dirty);
@@ -172,7 +201,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   }
 
   function confirmWithProvider(provider: Provider) {
-    rememberPending(draft.trim());
+    rememberPending({ accountId: profile.id, email: draft.trim() });
     allowLeave();
     pageNavigation.go(providerReauthUrl(provider));
   }
@@ -193,10 +222,14 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
     const rest = params.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
     const pending = takePending();
-    if (pending) {
-      setDraft(pending);
-      void send(pending, null);
+    if (pending === null) return;
+    if (pending === "unbound" || pending.accountId !== profile.id) {
+      // Not the account that started the change: send nothing, keep nothing.
+      setReturnNote(OTHER_ACCOUNT_NOTE);
+      return;
     }
+    setDraft(pending.email);
+    void send(pending.email, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the return from the sign-in
   }, []);
 
@@ -235,7 +268,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
               type="email"
               autoComplete="email"
               value={draft}
-              onChange={(e) => { setDraft(e.target.value); setConfirm(null); }}
+              onChange={(e) => { setDraft(e.target.value); setConfirm(null); setReturnNote(""); }}
               onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
               placeholder="New email address"
               className="w-full max-w-md bg-secondary border border-border rounded-sm px-3 py-2 text-foreground focus:border-primary transition-colors"
@@ -304,6 +337,12 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
           </div>
         )}
         <p className="text-xs text-muted-foreground mt-1">We'll send a link to the new address and tell your current address. Your email changes once you open the link.</p>
+        {returnNote && (
+          <p className="text-sm text-foreground flex items-start gap-2 mt-2" role="status" data-testid="profile-email-other-account">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <span>{returnNote}</span>
+          </p>
+        )}
         <div className="mt-2"><SaveStatusLine status={status} testId="profile-email-status" /></div>
       </div>
     </ProfileCard>

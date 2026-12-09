@@ -27,7 +27,7 @@ function renderCard(profile: Partial<UserProfile> = {}) {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <EmailAddressCard profile={{ email: "old@example.test", emailVerified: true, pendingEmail: null, hasPassword: true, linkedProviders: ["google", "apple"], ...profile } as UserProfile} />
+      <EmailAddressCard profile={{ id: "acct-1", email: "old@example.test", emailVerified: true, pendingEmail: null, hasPassword: true, linkedProviders: ["google", "apple"], ...profile } as UserProfile} />
     </QueryClientProvider>,
   );
 }
@@ -124,17 +124,18 @@ describe("changing the email (Issue #1717)", () => {
     typeNewEmail();
     fireEvent.click(screen.getByTestId("profile-email-save"));
     fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
-    expect(window.sessionStorage.getItem("overhype.emailChange.pending")).toBe("new@example.test");
+    expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/google?returnTo="));
     expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm");
   });
 
   it("back from the sign-in, the waiting address is sent without being typed again, and the address is cleaned", async () => {
-    window.sessionStorage.setItem("overhype.emailChange.pending", "new@example.test");
+    window.sessionStorage.setItem("overhype.emailChange.pending", JSON.stringify({ accountId: "acct-1", email: "new@example.test" }));
     window.history.replaceState(null, "", "/profile?emailChange=confirm");
     mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
     renderCard();
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
     expect(window.location.search).toBe("");
     expect(window.sessionStorage.getItem("overhype.emailChange.pending")).toBeNull();
@@ -148,5 +149,44 @@ describe("changing the email (Issue #1717)", () => {
     fireEvent.click(screen.getByTestId("profile-email-save"));
     expect(await screen.findByTestId("profile-email-confirm-google")).toBeTruthy();
     expect(screen.getByTestId("profile-email-password")).toBeTruthy();
+  });
+  // PR #1758, round 1: the sign-in signs in whichever account the chosen
+  // identity reaches, so the waiting change is sent only for the account
+  // that started it.
+  it("back from the sign-in on a different account, nothing is sent and the member is told", async () => {
+    window.sessionStorage.setItem("overhype.emailChange.pending", JSON.stringify({ accountId: "acct-OTHER", email: "new@example.test" }));
+    window.history.replaceState(null, "", "/profile?emailChange=confirm");
+    renderCard();
+    expect((await screen.findByTestId("profile-email-other-account")).textContent).toMatch(/different account, so no email was changed/i);
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect((screen.getByLabelText(/change your email/i) as HTMLInputElement).value).toBe("");
+    expect(window.location.search).toBe("");
+    expect(window.sessionStorage.getItem("overhype.emailChange.pending")).toBeNull();
+  });
+
+  it("a waiting record that names no account (the earlier address-only shape, or anything else) never sends", async () => {
+    for (const stored of ["new@example.test", JSON.stringify({ email: "new@example.test" }), "{not json"]) {
+      mutateAsync.mockReset();
+      window.sessionStorage.setItem("overhype.emailChange.pending", stored);
+      window.history.replaceState(null, "", "/profile?emailChange=confirm");
+      const { unmount } = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <EmailAddressCard profile={{ id: "acct-1", email: "old@example.test", emailVerified: true, pendingEmail: null, hasPassword: true, linkedProviders: ["google"] } as UserProfile} />
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByTestId("profile-email-other-account")).toBeTruthy();
+      expect(mutateAsync).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  it("Continue with Apple stores the starting account too", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: ["apple"] });
+    renderCard({ hasPassword: false, linkedProviders: ["apple"] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    fireEvent.click(await screen.findByTestId("profile-email-confirm-apple"));
+    expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
+    expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/apple?returnTo="));
   });
 });

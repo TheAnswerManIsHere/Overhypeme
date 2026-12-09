@@ -335,8 +335,12 @@ or password confirmation plus 10 minutes, or null), `hasPassword` and
 (with 30 seconds to spare) sends at once; otherwise it shows *Confirm it's you
 to change your email* with Continue with Google / Apple for the account's own
 providers and, on a password account, its password. A provider sign-in keeps
-the typed address in this tab's `sessionStorage`, returns to the page with
-`?emailChange=confirm`, and the card sends the change on its own. A server
+the typed address, with the account that typed it, in this tab's
+`sessionStorage`, returns to the page with `?emailChange=confirm`, and the
+card sends the change on its own, **only when the account on the page is
+that account** (PR #1758 round 1: the sign-in signs in whichever account the
+chosen identity reaches). A different account, or a record naming no account,
+sends nothing and is told so. A server
 `REAUTH_REQUIRED` always reopens the panel, so the server stays the judge.
 Part 2 of the issue (the
 register and sign-in answers that tell whether an address has an account)
