@@ -1,5 +1,6 @@
 import {
   REVIEW_WORKFLOW_STAGE_DISPLAY,
+  isPreparingStage,
   type ReviewWorkflowStage,
   type RenderReviewState,
 } from "@workspace/api-zod";
@@ -120,7 +121,7 @@ export function canOpenWizardStep(
     case "triage":
       return true;
     case "reading":
-      return stage === "reading" || stage === "gags" || stage === "test_renders";
+      return isPreparingStage(stage);
     case "concept":
       return stage === "gags" || stage === "test_renders";
     case "render":

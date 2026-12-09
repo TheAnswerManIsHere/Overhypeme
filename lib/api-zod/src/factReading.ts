@@ -6,7 +6,7 @@
  * note keeps the run it was written from.
  */
 import { z } from "zod";
-import { HUMOR_NOTE_MAX_CHARS } from "./visualConcepts";
+import { HUMOR_NOTE_MAX_CHARS, humorNoteSaveSchema } from "./visualConcepts";
 
 /**
  * Whether a source link is an ordinary web address (http or https). The links
@@ -87,8 +87,7 @@ export interface ReviewReadingView {
  * records it as the note's source. Without it (the Edit link) the note's
  * source is left as it was.
  */
-export const reviewHumorNoteSaveSchema = z.object({
-  text: z.string().trim().min(1, "The humor note is empty").max(HUMOR_NOTE_MAX_CHARS, `The humor note is over ${HUMOR_NOTE_MAX_CHARS} characters`),
+export const reviewHumorNoteSaveSchema = humorNoteSaveSchema.extend({
   readingId: z.number().int().positive().optional(),
 }).strict();
 

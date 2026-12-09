@@ -97,7 +97,7 @@ describe("ReadingStep past the first pass", () => {
     ({ latest, approved: approved(readingId), lastOk });
 
   it("shows the approved note and the AI's original draft of its own reading, read-only, with no Approve", () => {
-    render(<ReadingStep reading={revisit(run(), 7)} firstPass={false} stage="test_renders"
+    render(<ReadingStep reading={revisit(run(), 7)} stage="test_renders"
       onApprove={async () => null} onUseNote={async () => null} onRetry={async () => {}} />);
     expect(screen.getByTestId("reading-approved-note").textContent).toMatch(/The sharks are the audience/);
     // The approved text was edited from the draft; the draft is still shown.
@@ -110,7 +110,7 @@ describe("ReadingStep past the first pass", () => {
 
   it("runs the reading again", async () => {
     const onRetry = vi.fn(async () => {});
-    render(<ReadingStep reading={revisit(run(), 7)} firstPass={false} stage="gags"
+    render(<ReadingStep reading={revisit(run(), 7)} stage="gags"
       onApprove={async () => null} onUseNote={async () => null} onRetry={onRetry} />);
     await act(async () => { fireEvent.click(screen.getByTestId("reading-run-again")); });
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -118,7 +118,7 @@ describe("ReadingStep past the first pass", () => {
 
   it("a newer run pending: the approved note, the live line and the last finished reading stay shown", () => {
     render(<ReadingStep reading={revisit(run({ id: 8, status: "pending", draftNote: null, research: null }), 7, run())}
-      firstPass={false} stage="test_renders" onApprove={async () => null} onUseNote={async () => null} onRetry={async () => {}} />);
+      stage="test_renders" onApprove={async () => null} onUseNote={async () => null} onRetry={async () => {}} />);
     expect(screen.getByTestId("reading-approved-note")).toBeTruthy();
     expect(screen.getByTestId("reading-pending")).toBeTruthy();
     expect(screen.getByTestId("reading-original-draft").textContent).toMatch(/sharks hold a week/);
@@ -128,7 +128,7 @@ describe("ReadingStep past the first pass", () => {
 
   it("a newer run failed: says why, offers Try again, keeps the approved note and last research", () => {
     render(<ReadingStep reading={revisit(run({ id: 8, status: "failed", draftNote: null, research: null, error: "timeout" }), 7, run())}
-      firstPass={false} stage="gags" onApprove={async () => null} onUseNote={async () => null} onRetry={async () => {}} />);
+      stage="gags" onApprove={async () => null} onUseNote={async () => null} onRetry={async () => {}} />);
     expect(screen.getByTestId("reading-failed").textContent).toMatch(/timeout/);
     expect(screen.getByTestId("reading-approved-note")).toBeTruthy();
     expect(screen.getByTestId("reading-research")).toBeTruthy();
@@ -137,7 +137,7 @@ describe("ReadingStep past the first pass", () => {
   it("a newer finished run: its draft is offered, and Use this note sends the text as edited and its reading id", async () => {
     const onUseNote = vi.fn(async () => null);
     const newer = run({ id: 8, draftNote: "Sharks schedule a week around Alex." });
-    render(<ReadingStep reading={revisit(newer, 7)} firstPass={false} stage="test_renders"
+    render(<ReadingStep reading={revisit(newer, 7)} stage="test_renders"
       onApprove={async () => null} onUseNote={onUseNote} onRetry={async () => {}} />);
     expect(screen.getByTestId("reading-new-draft").textContent).toMatch(/Nothing changes until you use it/);
     expect(screen.getByTestId("reading-new-draft").textContent).toMatch(/Your gags and their renders stay as they are/);
@@ -147,13 +147,13 @@ describe("ReadingStep past the first pass", () => {
   });
 
   it("at the gags stage, says untouched gags take the new ideas", () => {
-    render(<ReadingStep reading={revisit(run({ id: 8 }), 7)} firstPass={false} stage="gags"
+    render(<ReadingStep reading={revisit(run({ id: 8 }), 7)} stage="gags"
       onApprove={async () => null} onUseNote={async () => null} onRetry={async () => {}} />);
     expect(screen.getByTestId("reading-new-draft").textContent).toMatch(/gags you edited are kept/);
   });
 
   it("shows a refusal from Use this note", async () => {
-    render(<ReadingStep reading={revisit(run({ id: 8 }), 7)} firstPass={false} stage="gags"
+    render(<ReadingStep reading={revisit(run({ id: 8 }), 7)} stage="gags"
       onApprove={async () => null} onUseNote={async () => "A newer reading replaced the one on your screen."} onRetry={async () => {}} />);
     await act(async () => { fireEvent.click(screen.getByTestId("use-reading-note")); });
     expect(screen.getByTestId("reading-use-error").textContent).toMatch(/newer reading replaced/);

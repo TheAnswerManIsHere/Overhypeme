@@ -67,26 +67,24 @@ export async function startReading(
   return { readingId: row!.id };
 }
 
-/** The fact's latest reading run, or null when none was ever started. */
-export async function latestReading(factId: number, executor: Executor = db) {
+async function newestReading(factId: number, executor: Executor, okOnly: boolean) {
   const [row] = await executor
     .select()
     .from(factReadingsTable)
-    .where(eq(factReadingsTable.factId, factId))
+    .where(okOnly ? and(eq(factReadingsTable.factId, factId), eq(factReadingsTable.status, "ok")) : eq(factReadingsTable.factId, factId))
     .orderBy(desc(factReadingsTable.id))
     .limit(1);
   return row ?? null;
 }
 
+/** The fact's latest reading run, or null when none was ever started. */
+export function latestReading(factId: number, executor: Executor = db) {
+  return newestReading(factId, executor, false);
+}
+
 /** The fact's most recent successful run, or null when none succeeded. */
-export async function latestOkReading(factId: number, executor: Executor = db) {
-  const [row] = await executor
-    .select()
-    .from(factReadingsTable)
-    .where(and(eq(factReadingsTable.factId, factId), eq(factReadingsTable.status, "ok")))
-    .orderBy(desc(factReadingsTable.id))
-    .limit(1);
-  return row ?? null;
+export function latestOkReading(factId: number, executor: Executor = db) {
+  return newestReading(factId, executor, true);
 }
 
 function toView(row: typeof factReadingsTable.$inferSelect): FactReadingView {
