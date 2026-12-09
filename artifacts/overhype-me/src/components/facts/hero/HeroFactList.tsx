@@ -339,7 +339,11 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
       const inList = e.target instanceof Node && listRef.current?.contains(e.target);
       if (!t || !(inList || aroundList(t, e.target)) || e.touches.length !== 1) { gesture = null; return; }
       stop(); // a finger catches the glide
-      const above = aboveStart();
+      // Above the first card's resting place with that card already whole on
+      // screen (a tablet's page loads 12px above it), the first card is the
+      // one in view: a swipe on goes to the second, as the wheel does
+      // (pageTarget's firstWhole), never just those few pixels (Issue #1778).
+      const above = aboveStart() && !firstWhole();
       const startIdx = above ? -1 : nearest();
       const anchorId = facts[Math.max(0, startIdx)]?.id ?? -1;
       const first = firstRest();

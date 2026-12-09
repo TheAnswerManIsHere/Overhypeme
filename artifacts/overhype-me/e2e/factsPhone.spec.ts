@@ -844,6 +844,28 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await cdp.detach();
   }
 
+  // Issue #1778: on a tablet the page loads a few pixels above the first
+  // card's resting place, with that card whole on screen, so the first swipe
+  // only glided it those few pixels and looked like a bounce back.
+  test("the first swipe after the page loads moves on to the second card (Issue #1778)", async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    await swipeAt(page, col.x + col.width / 2, 650, 400);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    // The next swipe carries on one card, and one back returns to the first.
+    await swipeAt(page, col.x + col.width / 2, 650, 400);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+    for (const back of ["9101", "9100"]) {
+      await swipeAt(page, col.x + col.width / 2, 400, 650);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(back);
+    }
+  });
+
   // Issue #1771: the top navigation (the top bar, the Facts/Library/Activity
   // row and the Facts bar with its tabs) sits above the list, so a finger that
   // started there got the browser's own scroll and its long coast.
