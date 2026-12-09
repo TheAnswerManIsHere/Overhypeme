@@ -764,6 +764,65 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
       expect(max).toBeLessThanOrEqual(await page.evaluate(() => scrollY) + 1);
     }
   });
+
+  /** A touch swipe from y0 to y1 at x, then lifted. */
+  async function swipeAt(page: Page, x: number, y0: number, y1: number) {
+    const cdp = await page.context().newCDPSession(page);
+    const p = (y: number) => [{ x, y, id: 1 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: p(y0) });
+    for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: p(y0 + ((y1 - y0) * i) / 6) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  }
+
+  test("a swipe on the backdrop beside an open dialog leaves the page and the fact behind it where they were (PR #1757, round 1)", async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    await swipeAt(page, col.x + col.width / 2, 650, 400);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
+    const first = page.getByTestId("hero-fact-card").first();
+    const y0 = await page.evaluate(() => scrollY);
+    await first.getByTitle("Share").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    for (const [a, b] of [[650, 350], [350, 650]] as const) {
+      await swipeAt(page, col.x / 2, a, b);
+      await page.waitForTimeout(600);
+      expect(await page.evaluate(() => scrollY)).toBe(y0);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.waitForTimeout(400);
+    expect(await restingCard(page)).toBe("9100");
+  });
+
+  test("below the list, at the foot of the page, a swipe beside the column is the browser's either way (PR #1757, round 1)", async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS.slice(0, 3) });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card")).toHaveCount(3);
+    const foot = await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); return scrollY; });
+    await page.waitForTimeout(400);
+    const list = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    const x = list.x / 2;
+    const y = Math.max(list.y + list.height + 20, 500); // below the list's box
+    expect(y).toBeLessThan(800);
+    // Finger down: the page goes back up by the browser's own scroll, and is
+    // never carried to a card by the list (which glides, then rests on one).
+    await swipeAt(page, x, y - 200, y);
+    await page.waitForTimeout(800);
+    const up = await page.evaluate(() => scrollY);
+    expect(up).toBeLessThan(foot - 50);
+    expect(await restingCard(page)).toBeNull();
+    // Finger up: back down to the foot, the browser's again.
+    await swipeAt(page, x, y, y - 200);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(up + 50);
+    expect(await restingCard(page)).toBeNull();
+  });
 });
 
 test.describe("The Facts page on a short screen: a phone held sideways (Issue #1738)", () => {

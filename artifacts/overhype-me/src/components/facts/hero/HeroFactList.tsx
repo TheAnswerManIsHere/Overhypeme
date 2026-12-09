@@ -259,15 +259,21 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     };
     // On a tablet the list is a centred column with the page's margins beside
     // it: a finger there swipes the list as on it, never the browser's own
-    // scroll with its long coast (Issue #1751). Not the bars above the list,
-    // a surface of its own, or anything that scrolls itself — and not on a
-    // phone's layout, where the list is the screen's width.
+    // scroll with its long coast (Issue #1751). Only level with the list
+    // itself, below the bar's foot, and not past the last card's resting
+    // place: above and below it (the strip, Load more, the footer) scrolling
+    // stays free. Never while a modal holds the page (a dialog's backdrop
+    // lies beside the column), on a surface of its own, on anything that
+    // scrolls itself — or on a phone's layout, where the list is the
+    // screen's width.
     const besideList = (t: Touch, target: EventTarget | null) => {
       const list = listRef.current;
       if (!list || !(target instanceof Element) || window.matchMedia?.(PHONE_QUERY).matches !== false) return false;
+      if (pageLocked() || pastEnd()) return false;
       const r = list.getBoundingClientRect();
       if (t.clientX >= r.left && t.clientX <= r.right) return false;
-      if (t.clientY <= slotBottom() || target.closest(`${OWN_SURFACE},header,nav,[data-bottom-nav]`)) return false;
+      if (t.clientY <= Math.max(r.top, slotBottom()) || t.clientY >= r.bottom) return false;
+      if (target.closest(`${OWN_SURFACE},header,nav,[data-bottom-nav]`)) return false;
       return !scrollsItself(target, 1) && !scrollsItself(target, -1);
     };
     const down = (e: TouchEvent) => {
