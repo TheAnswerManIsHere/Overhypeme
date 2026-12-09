@@ -426,6 +426,13 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
     await admin.json("3", "PUT", `/api/admin/facts/${stagingFactId}/gags/${gagId}/description`, {
       contentFingerprint: version.contentFingerprint, text: "{NAME} pulls off the impossible.", reviewId,
     });
+    // A fact goes live only with each gag's hero (male) render given its face
+    // cut-out (Issue #1733, Q12: 1): the moderator places one on Approved Renders.
+    const hero = (required as Array<{ kind: string; latestAttemptId?: number | null }>).find((c) => c.kind === "male");
+    if (hero?.latestAttemptId == null) throw new JourneyError("3", "place the face cut-out", "no male render to place it on");
+    await admin.json("3", "PUT", `/api/admin/example-face-masks/${hero.latestAttemptId}`, {
+      oval: { x: 0.38, y: 0.12, w: 0.24, h: 0.3 }, label: { x: 0.3, y: 0.62, w: 0.4, h: 0.08 }, bend: null,
+    });
     const approved = await admin.json<{ factId: number }>("3", "POST", `/api/admin/reviews/${reviewId}/approve-for-production`, {
       hashtags: hashtags.length > 0 ? hashtags : ["baseline"],
       adminNote: "AI baseline",
