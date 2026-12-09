@@ -151,7 +151,7 @@ export function MaskSwitch({ className }: { className?: string }) {
           type="button"
           onClick={() => setMaskMode(m)}
           aria-pressed={mode === m}
-          className={`rounded-full px-2.5 py-1 font-display uppercase tracking-wider ${mode === m ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
+          className={`rounded-full px-2.5 py-1 font-display uppercase tracking-wider ${mode === m ? "bg-primary/15 text-primary ring-1 ring-primary" : "bg-secondary text-foreground"}`}
           data-testid={`mask-switch-${m}`}
         >
           {m === "cutout" ? "Cut-out" : "Untouched"}

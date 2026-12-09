@@ -79,7 +79,7 @@ export function HeroFactCard({ fact, showRank, picture }: {
   const text = (
     <>
       {rank != null && (
-        <span className="self-start mb-2 px-2 h-7 min-w-[2rem] rounded-md bg-primary text-primary-foreground font-display font-bold text-base flex items-center justify-center">#{rank}</span>
+        <span className="self-start mb-2 px-2 h-7 md:h-9 min-w-[2rem] md:min-w-[2.5rem] rounded-md bg-primary text-primary-foreground md:bg-primary/15 md:text-primary md:ring-1 md:ring-primary font-display font-bold text-base md:text-xl flex items-center justify-center">#{rank}</span>
       )}
       <Link href={`/facts/${fact.id}`} className="block flex-1 min-h-0 overflow-y-auto no-scrollbar">
         <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
