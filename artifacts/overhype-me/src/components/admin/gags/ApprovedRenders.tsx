@@ -5,12 +5,15 @@
  * any approved female and pet examples — the draft's picks when the gag has a
  * draft change, else the published ones, the same picks production approval
  * publishes. A place per gag is kept for styled examples, which a later
- * increment draws and approves; none is drawn here.
+ * increment draws and approves; none is drawn here. Under the hero render
+ * sits the face cut-out editor (prototype, Issue #1733, version 3), so the
+ * moderator places the oval, label and arrow as part of moderation.
  */
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { GAG_EXAMPLE_KINDS, KIND_LABEL, pickSet, type FactGagsView } from "@workspace/api-zod";
 import { gagApi } from "./gagApi";
+import { FaceMaskEditor } from "@/components/facts/example-mask-prototype/FaceMaskEditor";
 
 export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: number; reloadKey?: number; onView?: (v: FactGagsView) => void }) {
   const [view, setView] = useState<FactGagsView | null>(null);
@@ -64,6 +67,13 @@ export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: num
                 );
               })}
             </div>
+            {/* Prototype (Issue #1733, version 3): the face cut-out placed here, in the moderation flow, on the hero render the public sees. */}
+            {hero?.imageUrl && (
+              <div className="space-y-1 border-t border-border pt-2" data-testid="approved-gag-face-mask">
+                <p className="text-xs font-semibold text-foreground">Face cut-out — hero render</p>
+                <FaceMaskEditor attemptId={hero.attemptId} imageUrl={hero.imageUrl} />
+              </div>
+            )}
             <p className="text-[11px] text-muted-foreground border-t border-border pt-2" data-testid="approved-gag-styled">
               Styled examples: not drawn yet. A later update adds them here.
             </p>

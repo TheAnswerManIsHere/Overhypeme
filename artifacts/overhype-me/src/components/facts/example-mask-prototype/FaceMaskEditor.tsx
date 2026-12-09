@@ -129,7 +129,8 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
     });
     const i = new Image();
     i.src = imageUrl;
-    void Promise.all([i.decode(), document.fonts?.load(`700 40px ${LABEL_FONT_FAMILY}`).catch(() => undefined)])
+    const decoded = typeof i.decode === "function" ? i.decode() : new Promise<void>((ok, fail) => { i.onload = () => ok(); i.onerror = () => fail(new Error("image")); });
+    void Promise.all([decoded, document.fonts?.load(`700 40px ${LABEL_FONT_FAMILY}`).catch(() => undefined)])
       .then(() => { if (!off) { img.current = i; setSize({ w: i.naturalWidth, h: i.naturalHeight }); } })
       .catch(() => { if (!off) setStatus("The picture could not be loaded."); });
     return () => { off = true; };
