@@ -2,10 +2,11 @@
  * @purpose The one welcome panel (Issue #1731, version 2): every place the site asks a visitor for their name draws it — the front door, the ask on any other page or before an action, "Make it about you" and "Make your own". One welcome line, the live #1 G.O.A.T fact large with its hero picture, the name with pronouns that pick themselves (he/him when the name gives no clue), "Hype me", the #2 and #3 facts as text and a count, all rewriting as the visitor types, and a way out. The caller decides what saving and leaving do.
  * @subsystem public-site
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link } from "wouter";
 import { useListFacts, getListFactsQueryKey } from "@workspace/api-client-react";
-import { useHeroPictures } from "@/components/facts/hero/heroPictures";
+import { useHeroPictures, type HeroPicture } from "@/components/facts/hero/heroPictures";
+import { MaskedExampleImage } from "@/components/facts/example-mask/MaskedExample";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
@@ -66,7 +67,7 @@ export function WelcomePanel(props: {
   const facts = useListFacts(TOP_FACTS_QUERY, { query: { queryKey: getListFactsQueryKey(TOP_FACTS_QUERY), staleTime: 60_000 } });
   const [lead, ...rest] = facts.data?.facts ?? [];
   const pictures = useHeroPictures(lead ? [lead.id] : []);
-  const picture = lead ? pictures.get(lead.id)?.imageUrl ?? null : null;
+  const picture = lead ? pictures.get(lead.id) ?? null : null;
   const more = Math.max(0, (facts.data?.total ?? 0) - 3);
 
   const nameField = useNameField(draftName, (val) => {
@@ -103,14 +104,14 @@ export function WelcomePanel(props: {
         : <p className="mt-6 text-[17px] leading-snug text-muted-foreground md:text-lg" data-testid="welcome-line">{line}</p>}
 
       <section className="mt-5" aria-label="The number one fact" data-testid="welcome-hero">
-        {picture ? (
-          <img src={picture} alt="" className="aspect-[16/10] max-h-[300px] w-full rounded-[20px] object-cover" data-testid="welcome-hero-picture" />
-        ) : (
-          <div className="aspect-[16/10] max-h-[300px] w-full rounded-[20px] bg-gradient-to-br from-primary/40 via-card to-background" aria-hidden />
-        )}
-        <h1 className="mt-4 font-display text-[30px] font-bold uppercase leading-[0.98] tracking-tight md:text-[40px]" data-testid="welcome-hero-fact">
-          {lead ? fact(lead.text) : <span className="text-muted-foreground">&nbsp;</span>}
-        </h1>
+        {picture?.imageUrl
+          ? <HeroFact picture={{ ...picture, imageUrl: picture.imageUrl }} suppliedName={typed || null}>{lead ? fact(lead.text) : null}</HeroFact>
+          : (
+            <>
+              <div className="aspect-[16/10] max-h-[300px] w-full rounded-[20px] bg-gradient-to-br from-primary/40 via-card to-background" aria-hidden />
+              <FittedFact className="mt-4">{lead ? fact(lead.text) : null}</FittedFact>
+            </>
+          )}
       </section>
 
       <form
@@ -180,5 +181,79 @@ export function WelcomePanel(props: {
       {/* The legal pages are reachable from every page (launch Phase 14). */}
       <LegalLinks className="mt-10 text-xs text-muted-foreground [&_a]:scroll-mb-28" />
     </div>
+  );
+}
+
+/** The shape's ratio (width over height) until the picture itself has loaded and given its own. */
+const SHAPE_RATIO: Record<string, number> = { landscape: 16 / 9, square: 1, portrait: 9 / 16 };
+
+/**
+ * The #1 fact and its picture, the picture always whole (David, 2026-12-09: "I
+ * don't want any part of the image cut off"): its frame takes the picture's own
+ * ratio, so nothing is cropped and no bars are drawn. A tall or square picture
+ * sits on the right, at most 45% of the width and half the screen's height, with
+ * the fact beside it, as the phone fact cards do; a wide one runs the full width
+ * above the fact. A gag example carries the name label over the face.
+ */
+function HeroFact({ picture, suppliedName, children }: { picture: HeroPicture & { imageUrl: string }; suppliedName: string | null; children: ReactNode }) {
+  const [loadedRatio, setLoadedRatio] = useState<number | null>(null);
+  const ratio = loadedRatio ?? (picture.shape ? SHAPE_RATIO[picture.shape] : undefined) ?? 9 / 16;
+  const wide = ratio > 1.05;
+  const onLoad = (e: SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+    if (w > 0 && h > 0) setLoadedRatio(w / h);
+  };
+  const frameClass = "h-full w-full overflow-hidden rounded-[20px] bg-secondary";
+  const frame = (
+    <div
+      className={wide ? "w-full" : "flex-shrink-0"}
+      style={wide ? { aspectRatio: String(ratio) } : { aspectRatio: String(ratio), width: `min(45%, calc(50svh * ${ratio}))` }}
+      data-testid="welcome-hero-picture"
+      data-picture-side={wide ? "top" : "right"}
+    >
+      {picture.source === "example"
+        ? <MaskedExampleImage src={picture.imageUrl} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" onLoad={onLoad} className="h-full w-full object-contain" wrapperClassName={frameClass} fit="contain" />
+        : <div className={frameClass}><img src={picture.imageUrl} alt="" onLoad={onLoad} className="h-full w-full object-contain" /></div>}
+    </div>
+  );
+  return wide
+    ? <>{frame}<FittedFact className="mt-4">{children}</FittedFact></>
+    : <div className="flex items-start gap-4">{<FittedFact className="min-w-0 flex-1">{children}</FittedFact>}{frame}</div>;
+}
+
+/**
+ * The fact in its large lettering, never breaking a word: when the longest word
+ * (a long name, usually) is wider than the room, the lettering steps down until
+ * it fits, to no less than 18 px; a word too long even then is broken.
+ */
+function FittedFact({ className, children }: { className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  // Sized by hand, never by React's style prop, so a re-render cannot undo it.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      el.style.overflowWrap = "";
+      let px = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth + 1 && px > 18) { px -= 1; el.style.fontSize = `${px}px`; }
+      // Still too wide at the floor: only then is the word broken.
+      if (el.scrollWidth > el.clientWidth + 1) el.style.overflowWrap = "anywhere";
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  return (
+    <h1
+      ref={ref}
+      className={`${className ?? ""} overflow-hidden font-display text-[30px] font-bold uppercase leading-[0.98] tracking-tight md:text-[40px]`}
+      data-testid="welcome-hero-fact"
+    >
+      {children ?? <span className="text-muted-foreground">&nbsp;</span>}
+    </h1>
   );
 }

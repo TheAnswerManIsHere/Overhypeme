@@ -11,3 +11,4 @@ Issue #1731. Prototype phase, `main` regime (`docs/ai-context/overlay-declaratio
 - The he/him fallback lives in this prototype's dialog and screen only (`welcomeIdentity.ts`); the identity sheet and Profile keep theirs.
 - The analytics notice is a slim strip everywhere (version 2), two lines at most on a phone with a tap to read the rest; only its foot position differs on the welcome screen, through `AnalyticsNoticeHost.tsx`.
 - The pronoun chips carry no pressed state for screen readers (the shared `PronounEditor`, unchanged).
+- The #1 picture (2026-12-09): its frame takes the loaded picture's own ratio, guessed from the shape until it loads; the fact's lettering is fitted by measuring in a layout effect, steps of 1 px down to 18 px, then broken.
