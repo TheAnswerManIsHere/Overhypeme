@@ -186,6 +186,29 @@ test.describe("Admin · moderation · Gags and renders", () => {
     await expect(go).toBeEnabled();
   });
 
+  test("tapping a step in the review's header opens that step; a step with no screen at this stage is not a button", async ({ page }) => {
+    await stubReview(page);
+    await page.goto("/admin/moderation");
+    await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
+
+    await page.getByTestId("step-tab-render").click();
+    await expect(page.getByTestId("approved-gag")).toHaveCount(2);
+    await page.getByTestId("step-tab-triage").click();
+    await expect(page.getByTestId("continue-approved-renders")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Continue to Gags and renders/ })).toBeVisible();
+    await page.getByTestId("step-tab-concept").click();
+    await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
+
+    // Past its stage, Reading has no screen, and the current step is not a button either.
+    await expect(page.getByTestId("step-tab-reading")).not.toHaveRole("button");
+    await expect(page.getByTestId("step-tab-concept")).toHaveAttribute("aria-current", "step");
+
+    // Unsaved gag edits keep Approved Renders shut, as they do its Continue button.
+    await page.getByTestId("gag-card").first().getByTestId("visual-concept-textarea").fill("{NAME} outlifts two forklifts.");
+    await expect(page.getByTestId("step-tab-render")).not.toHaveRole("button");
+  });
+
   // Issue #1304 (plan PLAN_RENDER_HISTORY.md D3 and D6): the approved render is
   // locked beside the working one, and each gag's history opens to its renders,
   // pages, and deletes an old one after a confirmation naming it.

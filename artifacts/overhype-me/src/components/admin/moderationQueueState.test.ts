@@ -1,7 +1,7 @@
 /** deriveModerationQueueState — the §8 label table, as a pure unit test. */
 
 import { describe, it, expect } from "vitest";
-import { deriveModerationQueueState, stageToWizardStep } from "./moderationQueueState";
+import { canOpenWizardStep, deriveModerationQueueState, stageToWizardStep } from "./moderationQueueState";
 
 describe("deriveModerationQueueState — label table", () => {
   it("terminal statuses short-circuit regardless of stage", () => {
@@ -85,5 +85,27 @@ describe("stageToWizardStep", () => {
     expect(stageToWizardStep("test_renders")).toBe("concept");
     expect(stageToWizardStep("approved")).toBeNull();
     expect(stageToWizardStep("rejected")).toBeNull();
+  });
+});
+
+describe("canOpenWizardStep — the step header opens the steps that have a screen", () => {
+  const clean = { gagsUnsaved: false };
+  const open = (stage: Parameters<typeof canOpenWizardStep>[1], opts = clean) =>
+    (["triage", "reading", "concept", "render"] as const).filter((s) => canOpenWizardStep(s, stage, opts));
+
+  it("opens exactly the steps the Back and Continue buttons reach, at each stage", () => {
+    expect(open("triage")).toEqual(["triage"]);
+    expect(open("reading")).toEqual(["triage", "reading"]);
+    expect(open("gags")).toEqual(["triage", "concept"]);
+    expect(open("test_renders")).toEqual(["triage", "concept", "render"]);
+  });
+
+  it("keeps Approved Renders shut while a gag has unsaved edits", () => {
+    expect(open("test_renders", { gagsUnsaved: true })).toEqual(["triage", "concept"]);
+  });
+
+  it("opens nothing on a resolved review", () => {
+    expect(open("approved")).toEqual([]);
+    expect(open("rejected")).toEqual([]);
   });
 });

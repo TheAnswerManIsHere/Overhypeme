@@ -28,6 +28,7 @@ import {
 import {
   deriveModerationQueueState,
   stageToWizardStep,
+  canOpenWizardStep,
   type WizardStep,
 } from "@/components/admin/moderationQueueState";
 import { ReadingStep } from "@/components/admin/ReadingStep";
@@ -262,22 +263,35 @@ const WIZARD_STEPS: { id: WizardStep; label: string }[] = [
   { id: "render", label: "Approved Renders" },
 ];
 
-/** SubmitFact-style two-step indicator (numbered steps + connector). */
-function StepIndicator({ step }: { step: WizardStep }) {
+/**
+ * The four-step header (numbered steps + connector). A step that has a screen
+ * at the review's stage is a button that opens it (`canOpen`); the rest are
+ * labels. It follows the same rule as the Back and Continue buttons.
+ */
+function StepIndicator({
+  step,
+  canOpen,
+  onSelect,
+}: {
+  step: WizardStep;
+  canOpen: (target: WizardStep) => boolean;
+  onSelect: (target: WizardStep) => void;
+}) {
   const stepIndex = WIZARD_STEPS.findIndex((s) => s.id === step);
   return (
     <div className="flex items-center justify-center" data-testid="moderation-step-indicator">
-      {WIZARD_STEPS.map((s, i) => (
-        <div key={s.id} className="flex items-center">
-          <div
-            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide transition-all ${
-              step === s.id
-                ? "bg-primary text-primary-foreground"
-                : stepIndex > i
-                  ? "text-green-500"
-                  : "text-muted-foreground"
-            }`}
-          >
+      {WIZARD_STEPS.map((s, i) => {
+        const current = step === s.id;
+        const clickable = !current && canOpen(s.id);
+        const className = `flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide transition-all ${
+          current
+            ? "bg-primary text-primary-foreground"
+            : stepIndex > i
+              ? "text-green-500"
+              : "text-muted-foreground"
+        } ${clickable ? "cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" : ""}`;
+        const content = (
+          <>
             {stepIndex > i ? (
               <CheckCheck className="w-4 h-4" />
             ) : (
@@ -286,12 +300,26 @@ function StepIndicator({ step }: { step: WizardStep }) {
               </span>
             )}
             {s.label}
+          </>
+        );
+        return (
+          <div key={s.id} className="flex items-center">
+            {clickable ? (
+              <button type="button" className={className} onClick={() => onSelect(s.id)}
+                data-testid={`step-tab-${s.id}`}>
+                {content}
+              </button>
+            ) : (
+              <div className={className} aria-current={current ? "step" : undefined} data-testid={`step-tab-${s.id}`}>
+                {content}
+              </div>
+            )}
+            {i < WIZARD_STEPS.length - 1 && (
+              <div className={`w-10 h-px mx-1 ${stepIndex > i ? "bg-green-500/40" : "bg-border"}`} />
+            )}
           </div>
-          {i < WIZARD_STEPS.length - 1 && (
-            <div className={`w-10 h-px mx-1 ${stepIndex > i ? "bg-green-500/40" : "bg-border"}`} />
-          )}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -867,7 +895,10 @@ function ReviewModal({
 
         <div ref={modalBodyRef} className="p-6 space-y-6 overflow-y-auto">
           {/* Step indicator — only for the non-terminal wizard. */}
-          {!isResolved && <StepIndicator step={step} />}
+          {!isResolved && (
+            <StepIndicator step={step} onSelect={setStep}
+              canOpen={(target) => !loading && canOpenWizardStep(target, stage, { gagsUnsaved })} />
+          )}
 
           {/* Submitter + fact + duplicate context: Triage step, and always when resolved. */}
           {(isResolved || step === "triage") && SubmitterContext}
