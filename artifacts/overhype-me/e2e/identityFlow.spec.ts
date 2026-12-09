@@ -47,7 +47,8 @@ test.describe("Identity flow, Phase 1", () => {
     await expectNoSheet(page);
     await page.goto("/search");
     await expect(sheet(page)).toBeVisible();
-    await expect(sheet(page).getByRole("heading", { name: /what's your name\?/i })).toBeVisible();
+    // The ask is the welcome panel (Issue #1731, version 2): the #1 fact, read as Your Name.
+    await expect(sheet(page).getByTestId("welcome-hero-fact")).toBeVisible();
     await saveIdentity(page, "Raena");
     expect(await stored(page)).toEqual({ name: "Raena", pronouns: expect.any(String) });
     await page.reload();
@@ -267,16 +268,17 @@ test.describe("Identity flow, Phase 1", () => {
     await expect(page.getByText(/Raena out-ran the weekend/i).filter({ visible: true }).first()).toBeVisible();
   });
 
-  test("a name with no pronoun suggestion cannot be saved until the visitor picks pronouns", async ({ page }) => {
+  test("a name with no pronoun suggestion picks he/him, and a pick of the visitor's own wins (David, 2026-12-08)", async ({ page }) => {
     await stubPublicFacts(page, { facts: [] });
     await page.goto("/search");
     const s = sheet(page);
     await s.getByTestId("identity-name-input").fill("Zorblax");
-    await expect(s.getByTestId("identity-save")).toBeDisabled();
+    await expect(s.getByTestId("identity-save")).toBeEnabled();
     await s.getByRole("button", { name: "they/them" }).click();
+    await s.getByTestId("identity-name-input").fill("Zorblax Q");
     await s.getByTestId("identity-save").click();
     await expect(sheet(page)).toHaveCount(0);
-    expect(await stored(page)).toEqual({ name: "Zorblax", pronouns: "they/them" });
+    expect(await stored(page)).toEqual({ name: "Zorblax Q", pronouns: "they/them" });
   });
 
   test("an open sheet takes up a name another tab stores, and saving keeps it", async ({ context, page }) => {
@@ -343,8 +345,8 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await expect(page.getByText(/Your Name out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
     await expectNoSheet(page);
     await page.getByTestId("make-it-about-you").click();
-    await page.getByTestId("name-prompt-input").fill("Raena");
-    await page.getByTestId("name-prompt-save").click();
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-name-input").fill("Raena");
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-save").click();
     await expect(page.getByText(/Raena out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
     await page.getByTitle("Share").filter({ visible: true }).first().click();
     await expect(page.getByRole("dialog").filter({ hasText: /share/i }).first()).toBeVisible();
