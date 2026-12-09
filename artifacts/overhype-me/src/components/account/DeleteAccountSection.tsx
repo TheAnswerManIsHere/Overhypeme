@@ -11,6 +11,7 @@ import { pageNavigation } from "@/lib/navigation";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
+import { PROFILE_SECTIONS } from "@/lib/profileLanding";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -22,7 +23,8 @@ const PROVIDER_LABEL: Record<Provider, string> = { google: "Google", apple: "App
  * (Profile, or the adults-only screen), open and ready to confirm.
  */
 function providerReauthUrl(provider: Provider): string {
-  return `${BASE_URL}api/login/${provider}?returnTo=${encodeURIComponent(`${window.location.pathname}?delete=confirm`)}`;
+  // Back at the Delete account section, where the form waits (same class as UAT T1 of PR #1770).
+  return `${BASE_URL}api/login/${provider}?returnTo=${encodeURIComponent(`${window.location.pathname}?delete=confirm#${PROFILE_SECTIONS.deleteAccount}`)}`;
 }
 
 function backFromSignIn(): boolean {

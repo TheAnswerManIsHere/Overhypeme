@@ -91,7 +91,8 @@ describe("DeleteAccountSection", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /^Delete my account$/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
-    expect(go).toHaveBeenCalledWith("/api/login/google?returnTo=%2Fprofile%3Fdelete%3Dconfirm");
+    // Back at the Delete account section, not the top of the page (same class as UAT T1 of PR #1770).
+    expect(go).toHaveBeenCalledWith("/api/login/google?returnTo=%2Fprofile%3Fdelete%3Dconfirm%23delete-account");
   });
 
   it("says how many paid credits deleting loses, and that they are not refunded; says nothing when there are none (Phase 7, Q8: 1)", async () => {

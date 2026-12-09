@@ -127,7 +127,8 @@ describe("changing the email (Issue #1717)", () => {
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
     // jsdom opens no popup, so this is the blocked-popup fallback: the whole page goes.
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/google?returnTo="));
-    expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm");
+    // Back at the Account section, where this card is, not the top of the page (UAT T1 of PR #1770).
+    expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm#account");
   });
 
   it("back from the sign-in, the waiting address is sent without being typed again, and the address is cleaned", async () => {
@@ -217,7 +218,7 @@ describe("changing the email (Issue #1717)", () => {
     fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
     expect(open).toHaveBeenCalledTimes(1);
     const url = decodeURIComponent((open.mock.calls[0] as unknown as [string])[0]);
-    expect(url).toContain("api/login/google?returnTo=/profile?emailChange=confirm");
+    expect(url).toContain("api/login/google?returnTo=/profile?emailChange=confirm#account");
     expect(url).toContain("&popup=1");
     expect(go).not.toHaveBeenCalled();
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
