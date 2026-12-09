@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { ExampleFaceMask } from "@workspace/api-client-react";
+import { Loader2 } from "lucide-react";
 import { drawCutout, LABEL_FONT_FAMILY } from "./drawCutout";
 import { arrowPath, defaultLabelBox, labelText, type Box, type Pt } from "./geometry";
 
@@ -214,8 +215,8 @@ export function FaceMaskEditor({ attemptId, imageUrl }: { attemptId: number; ima
             Clear
           </button>
         )}
-        <span className="text-[11px] text-muted-foreground" data-testid="face-mask-status">
-          {status ?? (saved === undefined ? "Loading…" : saved ? "Placed." : "No placement yet: the public sees this example untouched.")}
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" data-testid="face-mask-status">
+          {status ?? (saved === undefined ? <><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…</> : saved ? "Placed." : "No placement yet: the public sees this example untouched.")}
         </span>
       </div>
     </div>
