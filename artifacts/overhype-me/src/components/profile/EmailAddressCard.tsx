@@ -14,7 +14,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { resendVerification } from "@/lib/resendVerification";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
-import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
+import { ProfileCard, SaveStatusLine, scrollToCard, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
@@ -31,6 +31,7 @@ const PROVIDER_LABEL: Record<Provider, string> = { google: "Google", apple: "App
 const PENDING_KEY = "overhype.emailChange.pending";
 /** The marker the sign-in comes back with, so the card finishes the change. */
 const RETURN_PARAM = "emailChange";
+const EMAIL_CARD_ANCHOR = "email-address";
 
 /**
  * A confirmation that runs out this soon is treated as already gone, so the
@@ -235,6 +236,10 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
     params.delete(RETURN_PARAM);
     const rest = params.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+    // The page came back at its top; show the card the change is finishing in.
+    // Not cancelled on cleanup: this runs once (the ref), and a dev re-run
+    // would otherwise cancel the only scroll.
+    scrollToCard(EMAIL_CARD_ANCHOR);
     const pending = takePending();
     if (pending === null) return;
     if (pending === "unbound" || pending.accountId !== profile.id) {
@@ -248,7 +253,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   }, []);
 
   return (
-    <ProfileCard title="Email address" icon={<Mail className="w-5 h-5 text-primary" />} testId="profile-email-address">
+    <ProfileCard title="Email address" icon={<Mail className="w-5 h-5 text-primary" />} testId="profile-email-address" anchorId={EMAIL_CARD_ANCHOR}>
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-foreground font-medium break-all" data-testid="profile-email-current">{profile.email ?? "No email on file"}</span>
         {profile.emailVerified ? (

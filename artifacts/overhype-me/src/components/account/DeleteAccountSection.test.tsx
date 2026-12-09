@@ -114,4 +114,20 @@ describe("DeleteAccountSection", () => {
     expect(screen.getByText("You signed in again. You can delete your account now.")).toBeTruthy();
     expect(window.location.search).toBe("");
   });
+
+  // Same class as UAT T1 of PR #1770: the page the sign-in returns to loads
+  // at its top, so it brings the deletion card into view.
+  it("back from that sign-in, the page scrolls to the deletion card", async () => {
+    vi.stubGlobal("fetch", respond(200, {}));
+    const scrolled: string[] = [];
+    // jsdom has no scrollIntoView; stand one in that records which card.
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { scrolled.push(this.id); };
+    try {
+      window.history.replaceState(null, "", "/profile?delete=confirm");
+      renderSection({ hasPassword: false, linkedProviders: ["apple"] });
+      await waitFor(() => expect(scrolled).toContain("delete-account"));
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+  });
 });

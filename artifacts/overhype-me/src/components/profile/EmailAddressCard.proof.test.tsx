@@ -9,7 +9,7 @@
  * @subsystem accounts-auth
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UserProfile } from "@workspace/api-client-react";
 
@@ -140,6 +140,31 @@ describe("changing the email (Issue #1717)", () => {
     expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
     expect(window.location.search).toBe("");
     expect(window.sessionStorage.getItem("overhype.emailChange.pending")).toBeNull();
+  });
+
+  // UAT T1 of PR #1770 (David, 2026-12-09): the page a Google or Apple
+  // sign-in returns to loads at its top; it brings the email card into view.
+  it("back from the sign-in, the page scrolls to the email card; an ordinary visit does not", async () => {
+    // Let an earlier test's return scroll (a frame, then 500 ms) run out first.
+    await new Promise((r) => setTimeout(r, 600));
+    const scrolled: string[] = [];
+    // jsdom has no scrollIntoView; stand one in that records which card.
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { scrolled.push(this.id); };
+    try {
+      window.history.replaceState(null, "", "/profile");
+      renderCard();
+      await new Promise((r) => setTimeout(r, 600));
+      expect(scrolled).toEqual([]);
+      cleanup();
+      window.sessionStorage.setItem("overhype.emailChange.pending", JSON.stringify({ accountId: "acct-1", email: "new@example.test" }));
+      window.history.replaceState(null, "", "/profile?emailChange=confirm");
+      mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
+      renderCard();
+      await waitFor(() => expect(scrolled).toContain("email-address"));
+      expect(screen.getByTestId("profile-email-address").id).toBe("email-address");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
   });
 
   it("a server refusal is the final word: the card that thought it was confirmed asks how to confirm", async () => {

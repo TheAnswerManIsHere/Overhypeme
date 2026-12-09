@@ -10,7 +10,9 @@ import { useForgetThisBrowser } from "@/hooks/use-sign-out";
 import { pageNavigation } from "@/lib/navigation";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
-import { ProfileCard } from "@/components/profile/ProfileGroup";
+import { ProfileCard, scrollToCard } from "@/components/profile/ProfileGroup";
+
+const DELETE_CARD_ANCHOR = "delete-account";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -42,10 +44,12 @@ export function DeleteAccountSection({ hasPassword, linkedProviders }: { hasPass
     params.delete("delete");
     const rest = params.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+    // The page came back at its top; show the form the deletion is waiting in.
+    return scrollToCard(DELETE_CARD_ANCHOR);
   }, [returned]);
 
   return (
-    <ProfileCard title="Delete your account" icon={<Trash2 className="w-5 h-5 text-destructive" />} tone="danger">
+    <ProfileCard title="Delete your account" icon={<Trash2 className="w-5 h-5 text-destructive" />} tone="danger" anchorId={DELETE_CARD_ANCHOR}>
       {open ? (
         <DeleteForm
           hasPassword={hasPassword}
