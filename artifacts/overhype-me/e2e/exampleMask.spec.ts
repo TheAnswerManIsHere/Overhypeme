@@ -12,42 +12,12 @@
  * moderationTestRenders.spec.ts, beside the rest of that screen.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { factDetail, json, stubPublicFacts } from "./helpers/apiStubs";
+import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { EXAMPLE, FACTS, OWN, PLACEMENT, stubPictures } from "./helpers/exampleMaskStubs";
 import { seedIdentity } from "./helpers/identity";
 
 const PHONE = { width: 390, height: 844 };
 const SIDEWAYS = { width: 844, height: 390 };
-
-const OWN = 9300;
-const EXAMPLE = 9301;
-const FACTS = [OWN, EXAMPLE, 9302, 9303].map((id, i) =>
-  factDetail({ id, text: `{NAME} cut-out fact ${i + 1}, which runs on for a line or two so the card has a real height.` }));
-
-const PLACEMENT = {
-  oval: { x: 0.38, y: 0.12, w: 0.24, h: 0.24 },
-  label: { x: 0.3, y: 0.62, w: 0.4, h: 0.08 },
-  bend: null,
-  rotation: 12,
-  tip: null,
-};
-
-/** A plain picture of the given size, standing in for a render. */
-function picture(w: number, h: number): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#3a6"/><circle cx="${w / 2}" cy="${h / 4}" r="${Math.min(w, h) / 8}" fill="#fc9"/></svg>`;
-}
-
-async function stubPictures(page: Page, shape: "portrait" | "landscape") {
-  await page.route(/\/api\/facts\/hero-pictures\?/, (route) => {
-    const ids = (new URL(route.request().url()).searchParams.get("ids") ?? "").split(",").map(Number);
-    return json(route, { pictures: ids.map((factId) => (
-      factId === OWN ? { factId, imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: "portrait", faceMask: PLACEMENT }
-        : factId === EXAMPLE ? { factId, imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape, faceMask: PLACEMENT }
-          : { factId, imageUrl: null, source: null, shape: null, faceMask: null })) });
-  });
-  const [w, h] = shape === "landscape" ? [1200, 700] : [800, 1200];
-  await page.route(/\/api\/(memes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) =>
-    route.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(w, h) }));
-}
 
 /** How many of the overlay's pixels are painted: the cut-out is drawn, not just placed. */
 async function paintedPixels(overlay: Locator): Promise<number> {
