@@ -45,12 +45,29 @@ describe("changing the email (Issue #1717)", () => {
     expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
   });
 
-  it("sends nothing until the password is typed", () => {
-    renderCard({ hasPassword: true, linkedProviders: [] });
+  // UAT T1 of PR #1741: a password account that signed in with Google or
+  // Apple may not know its password; a blank password is sent, and a refusal
+  // offers both ways to confirm.
+  it("a blank password sends the address alone, and a refusal offers the password or the account's providers", async () => {
+    mutateAsync.mockRejectedValue({ data: { error: "Enter your password, or sign in again, to change your email.", code: "REAUTH_REQUIRED", hasPassword: true, providers: ["google", "apple"] } });
+    renderCard({ hasPassword: true, linkedProviders: ["google", "apple"] });
     typeNewEmail();
     fireEvent.click(screen.getByTestId("profile-email-save"));
-    expect(mutateAsync).not.toHaveBeenCalled();
-    expect(screen.getByText(/enter your password to change your email/i)).toBeTruthy();
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
+    expect(await screen.findByText(/enter your password, or sign in again/i)).toBeTruthy();
+    const reauth = await screen.findByTestId("profile-email-reauth");
+    expect(reauth.textContent).toMatch(/sign in with google/i);
+    expect(reauth.textContent).toMatch(/sign in with apple/i);
+    expect(screen.getByTestId("profile-email-password")).toBeTruthy();
+  });
+
+  it("a password account that signed in recently changes its email with the password left blank", async () => {
+    mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
+    renderCard({ hasPassword: true, linkedProviders: ["google"] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
+    expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
   });
 
   it("an account without a password sends only the address, and is offered its providers when a fresh sign-in is needed", async () => {

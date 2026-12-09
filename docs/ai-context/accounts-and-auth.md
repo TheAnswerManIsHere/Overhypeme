@@ -316,17 +316,22 @@ address already verified another way needs no session. An email-change link is u
 **Asking for an email change proves it is the owner** (Issue #1717, part 1;
 David, Q9: 1, 2026-12-08). `PATCH /users/me` with `email` is limited per
 account (`users.email-change`, 5 an hour, every attempt counted, wrong
-passwords included, before the password is checked), then asks the account's
-password in the same body (`401 PASSWORD_REQUIRED` without it,
-`REAUTH_FAILED` when wrong); an account without a password needs a sign-in on
-this session in the last 10 minutes (`hasConnectProof`, the deletion and
-connect standard), else `401 REAUTH_REQUIRED` naming its providers. An accepted
-request sends the link to the new address and `email_change_requested` to the
-address the account has now (`buildEmailChangeRequestedEmail`), so an owner
-whose signed-in browser someone else holds hears of it before the link is
-opened. The Profile email card asks the password once an address is typed, or
-offers Sign in with Google or Apple on `REAUTH_REQUIRED`. Part 2 of the issue
-(the register and sign-in answers that tell whether an address has an account)
+passwords included, before any proof is checked), then needs one of two
+proofs: the account's password typed in the same body (`401 REAUTH_FAILED`
+when wrong), or a sign-in on this session in the last 10 minutes by any
+method, Google and Apple included (or a password confirmed on it in that
+time). Without either it answers `401 REAUTH_REQUIRED` with `hasPassword` and
+the account's `providers`. A password account takes the recent sign-in too
+(David, UAT T1 of PR #1741, 2026-12-09: a member who signs in with Google or
+Apple "may or may not have a password"), reversing the first version's
+password-only rule for such accounts. An accepted request sends the link to
+the new address and `email_change_requested` to the address the account has
+now (`buildEmailChangeRequestedEmail`), so an owner whose signed-in browser
+someone else holds hears of it before the link is opened. The Profile email
+card shows the password field on a password account, which may be left
+blank after a recent sign-in, and on `REAUTH_REQUIRED` offers Sign in with
+Google or Apple for the account's linked providers. Part 2 of the issue (the
+register and sign-in answers that tell whether an address has an account)
 is still open on it.
 
 **A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in (and the link's password) re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`). Registration's first session commits in the same transaction as its account (round 4), so the owner's attach can never see an account whose session is still to come; and a correct password given with the link refunds its per-IP hit, as the password sign-in does (Q5, Issue #1043).
