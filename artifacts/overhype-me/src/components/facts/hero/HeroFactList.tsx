@@ -121,6 +121,8 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   const listRef = useRef<HTMLDivElement>(null);
   const cards = useRef(new Map<number, HTMLElement>());
   const anim = useRef<number | null>(null);
+  /** Where the list last put the page for the current card: what tells a card's own content growing from its resting place moving. */
+  const placed = useRef<{ id: number; to: number } | null>(null);
   /** The fact at rest, or being glided to; null above the first card or before any swipe. */
   const currentId = useRef<number | null>(null);
 
@@ -191,7 +193,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     let to = restOf(factId);
     if (to == null) return;
     currentId.current = factId;
-    if (scrollBehavior() === "auto") { window.scrollTo(0, to); return; } // less motion asked for
+    if (scrollBehavior() === "auto") { window.scrollTo(0, to); placed.current = { id: factId, to }; return; } // less motion asked for
     const w = SPRING_OMEGA / 1000; // per ms
     let x0 = window.scrollY - to, v = v0, start = performance.now();
     const step = (now: number) => {
@@ -201,7 +203,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       const e = Math.exp(-w * t);
       const x = (x0 + (v0 + w * x0) * t) * e;
       v = (v0 - w * (x0 + (v0 + w * x0) * t)) * e;
-      if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); anim.current = null; return; }
+      if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); placed.current = { id: factId, to: to! }; anim.current = null; return; }
       window.scrollTo(0, to! + x);
       anim.current = requestAnimationFrame(step);
     };
@@ -365,8 +367,17 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     // (Absent only outside a browser, as in the unit tests' DOM.)
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
       if (gesture || anim.current != null || currentId.current == null) return;
-      const to = restOf(currentId.current);
-      if (to != null && Math.abs(window.scrollY - to) > 1 && Math.abs(window.scrollY - to) < window.innerHeight) window.scrollTo(0, to);
+      const id = currentId.current;
+      const to = restOf(id);
+      if (to == null) return;
+      // With comments open the reader scrolls freely: a card's content
+      // changing (comments arriving, a post, the list refreshing) leaves them
+      // where they are. Only the card's resting place itself moving (the
+      // screen turned, a picture above it arrived) brings it back.
+      const last = placed.current;
+      if (released.current && last?.id === id && Math.abs(last.to - to) <= 1) return;
+      placed.current = { id, to };
+      if (Math.abs(window.scrollY - to) > 1 && Math.abs(window.scrollY - to) < window.innerHeight) window.scrollTo(0, to);
     });
     cards.current.forEach((el) => resized?.observe(el));
 

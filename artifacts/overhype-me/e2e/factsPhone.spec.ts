@@ -36,7 +36,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, json, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
-import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
@@ -633,6 +633,62 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
     expect(await restingCard(page)).toBeNull(); // no snap pulls it back
   });
 
+  /** A run of comments long enough to change the card's height when they arrive. */
+  const COMMENTS = Array.from({ length: 6 }, (_, i) => ({
+    id: 70 + i, factId: 9101, text: `Comment ${i + 1}, which says something about the fact at a little length.`, authorName: "A reader", authorImage: null,
+    createdAt: "2026-12-01T00:00:00Z", reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReactions: [],
+  }));
+
+  test("comments arriving while the reader scrolls them leave the page where the reader put it (PR #1750, round 1)", async ({ page }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    await page.route(/\/api\/facts\/9101\/comments(\?.*)?$/, async (route) => { await gate; return json(route, { comments: COMMENTS, total: COMMENTS.length }); });
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    await page.waitForTimeout(300);
+    const card = page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]');
+    await card.getByTitle("Comments").click();
+    await page.waitForTimeout(300);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => restingCard(page), { timeout: 2000 }).toBeNull();
+    await page.waitForTimeout(400);
+    const y = await page.evaluate(() => scrollY);
+    release();
+    await expect(card.getByText("Comment 3,")).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(2);
+    expect(await restingCard(page)).toBeNull();
+  });
+
+  test("posting a comment, which refreshes the list under it, leaves the page where the reader put it (PR #1750, round 1)", async ({ page }) => {
+    await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD); // no challenge before posting
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.route(/\/api\/facts\/9101\/comments(\?.*)?$/, (route) => route.request().method() === "POST"
+      ? json(route, { ...COMMENTS[0], id: 99, text: "Posted from the test.", status: "approved" }, 201)
+      : json(route, { comments: COMMENTS, total: COMMENTS.length }));
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await page.mouse.move(640, 600);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    await page.waitForTimeout(300);
+    const card = page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]');
+    await card.getByTitle("Comments").click();
+    await expect(card.getByText("Comment 3,")).toBeVisible();
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => restingCard(page), { timeout: 2000 }).toBeNull();
+    await page.waitForTimeout(400);
+    const y = await page.evaluate(() => scrollY);
+    await card.getByRole("textbox").first().fill("Posted from the test.");
+    const refreshed = page.waitForRequest((r) => /\/api\/facts\?/.test(r.url()) && r.method() === "GET");
+    await card.getByRole("button", { name: /^post/i }).click();
+    await refreshed;
+    await page.waitForTimeout(800);
+    expect(await restingCard(page)).toBeNull();
+    expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(40); // the new row may nudge it; never back to the card's top
+  });
+
   test("with a fact's comments open, the wheel scrolls the page and nothing snaps", async ({ page }) => {
     await page.getByTestId("hero-fact-card").first().getByTitle("Comments").click();
     await page.waitForTimeout(300);
@@ -765,11 +821,20 @@ test.describe("The Facts page on a short screen: a phone held sideways (Issue #1
     await card.getByTitle("Comments").click();
     const box = card.getByRole("textbox").first();
     await box.fill("still here after the turn");
+    // The fact stays on screen through each turn: its top within the screen.
+    const inView = async (h: number) => {
+      await page.waitForTimeout(500);
+      const top = (await card.boundingBox())!.y;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(h / 2);
+    };
     await page.setViewportSize(SIDEWAYS);
     await expect(page.getByTestId("facts-slim-row")).toBeVisible();
     await expect(card.getByRole("textbox").first()).toHaveValue("still here after the turn");
+    await inView(SIDEWAYS.height);
     await page.setViewportSize(PHONE);
     await expect(card.getByRole("textbox").first()).toHaveValue("still here after the turn");
+    await inView(PHONE.height);
   });
 });
 
