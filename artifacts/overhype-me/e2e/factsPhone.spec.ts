@@ -894,10 +894,20 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
   });
 });
 
-test.describe("The Facts page on a short screen: a phone held sideways (Issue #1738)", () => {
+// A short window that is not a phone held sideways keeps PR #1750's short
+// layout: here a touch screen whose screen is large (a tablet or a touch
+// laptop, its window 390px tall), so no rotate message (plan
+// PLAN_FACTS_ROTATE_MESSAGE.md, Must Not Change).
+test.describe("The Facts page in a short window that is not a phone (Issue #1738)", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: SIDEWAYS });
 
   test.beforeEach(async ({ page }) => {
+    // A large screen. (Playwright's own screen option is replaced by the
+    // viewport's size once the page navigates, so the screen is set here.)
+    await page.addInitScript(() => {
+      Object.defineProperty(Screen.prototype, "width", { get: () => 1280 });
+      Object.defineProperty(Screen.prototype, "height", { get: () => 800 });
+    });
     await seedIdentity(page, "Raena", "she/her");
     await stubPublicFacts(page, { facts: FACTS });
   });
@@ -1028,5 +1038,149 @@ test.describe("A short screen is a phone on every page (Issue #1738)", () => {
     await page.getByTestId("hero-fact-card").first().getByTitle("Share").click();
     const box = (await page.getByRole("dialog").boundingBox())!;
     expect(Math.round(box.y)).toBe(16);
+  });
+});
+
+const IPAD_UA = "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+
+/** Whether an element lies wholly inside the screen's height. */
+async function inView(page: Page, testId: string, height: number) {
+  const box = await page.getByTestId(testId).boundingBox();
+  return !!box && box.y >= 0 && box.y + box.height <= height;
+}
+
+// Issue #1738, plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md: on a phone held
+// sideways the list's place holds a message with a way past it. Playwright's
+// screen follows the viewport here, so 844×390 with touch is a phone's screen
+// turned landscape.
+test.describe("The Facts page on a phone held sideways: turn your phone upright (Issue #1738)", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: SIDEWAYS });
+
+  test.beforeEach(async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page, { shapes: { 9100: "portrait", 9101: "landscape" } });
+  });
+
+  test("the message stands in the list's place, with the slim row's controls working above it", async ({ page }, info) => {
+    await page.goto("/goat");
+    await expect(page.getByText("Turn your phone upright to see the facts")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show them anyway" })).toBeVisible();
+    await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
+    await expect(page.getByTestId("facts-slim-row")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("rotate-message.png") });
+    await page.getByTestId("fact-tabs").getByRole("link", { name: "Freshly Minted" }).click();
+    await expect(page).toHaveURL(/\/fresh/);
+    await expect(page.getByTestId("rotate-message")).toBeVisible();
+    await page.getByTestId("slim-search").click();
+    await expect(page.getByRole("combobox").or(page.getByRole("searchbox")).first()).toBeVisible();
+  });
+
+  test("\"Show them anyway\" gives upright-size cards that scroll freely, never snapping, with nothing drawn over the fact", async ({ page }, info) => {
+    await page.goto("/goat");
+    await page.getByRole("button", { name: "Show them anyway" }).click();
+    const cards = page.getByTestId("hero-fact-card");
+    await expect(cards.first()).toBeVisible();
+    // Upright-size: the portrait card's body is 44% of the phone's upright height (844), not of the sideways screen.
+    const body = (await cards.first().getByTestId("hero-body").boundingBox())!;
+    expect(body.height).toBeGreaterThan(360);
+    // A phone-width column.
+    expect((await cards.first().boundingBox())!.width).toBeLessThanOrEqual(390);
+    // The fact's text ends above its hashtags and its actions, on both picture shapes.
+    for (const id of ["9100", "9101"]) {
+      const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${id}"]`);
+      const h3 = (await card.locator("h3").boundingBox())!;
+      const share = (await card.getByTitle("Share").boundingBox())!;
+      expect(h3.y + h3.height).toBeLessThanOrEqual(share.y);
+    }
+    const wideText = (await page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]').getByTestId("hero-text").boundingBox())!;
+    expect(wideText.height).toBeGreaterThan(190); // 24% of 844, not of 390
+    await page.screenshot({ path: info.outputPath("rotate-anyway.png") });
+    // The page follows the finger and stays where it is put: no snap.
+    await swipe(page, 300, 180, 200);
+    await page.waitForTimeout(600);
+    const y = await page.evaluate(() => scrollY);
+    expect(y).toBeGreaterThan(60);
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => scrollY)).toBe(y);
+    expect(await page.evaluate(() => document.documentElement.dataset.chrome ?? "")).toBe("");
+    await expect(page.locator("[data-facts-bar]")).toBeInViewport();
+  });
+
+  test("the choice holds through turning upright and back, and through a reload; upright is the snapping list as before", async ({ page }) => {
+    await page.goto("/goat");
+    await page.getByRole("button", { name: "Show them anyway" }).click();
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await page.setViewportSize(PHONE);
+    await expect(page.getByTestId("rotate-message")).toHaveCount(0);
+    await expect(page.getByTestId("fact-list")).not.toHaveAttribute("data-free", "");
+    await swipe(page, 700, 560);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    await page.setViewportSize(SIDEWAYS);
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await expect(page.getByTestId("rotate-message")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await expect(page.getByTestId("rotate-message")).toHaveCount(0);
+  });
+
+  test("turning sideways part-way down the upright list brings the message into view", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    for (let i = 0; i < 3; i++) {
+      await swipe(page, 700, 560);
+      await page.waitForTimeout(500);
+    }
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(600);
+    await page.setViewportSize(SIDEWAYS);
+    await expect(page.getByTestId("rotate-message")).toBeVisible();
+    await expect.poll(() => inView(page, "rotate-message", SIDEWAYS.height)).toBe(true);
+    await expect.poll(() => inView(page, "rotate-show-anyway", SIDEWAYS.height)).toBe(true);
+    await expect(page).toHaveURL(/\/goat/);
+  });
+});
+
+test.describe("No rotate message off a phone (Issue #1738)", () => {
+  test.beforeEach(async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+  });
+
+  test.describe("a laptop window 390px tall", () => {
+    test.use({ viewport: SIDEWAYS });
+    test("keeps the short layout's list", async ({ page }) => {
+      await page.goto("/goat");
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      await expect(page.getByTestId("rotate-message")).toHaveCount(0);
+      await expect(page.getByTestId("facts-slim-row")).toBeVisible();
+    });
+  });
+
+  test.describe("an iPad held sideways, full screen", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 }, userAgent: IPAD_UA });
+    test("shows the list", async ({ page }) => {
+      await page.goto("/goat");
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      await expect(page.getByTestId("rotate-message")).toHaveCount(0);
+    });
+  });
+
+  test.describe("an iPad in a small window whose screen reads phone-sized (as Safari's fingerprinting protection can make it)", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: SIDEWAYS });
+    for (const [identity, ua] of [["mobile", IPAD_UA], ["desktop", MAC_UA]] as const) {
+      test.describe(`in its ${identity} identity`, () => {
+        test.use({ userAgent: ua });
+        test("shows the list", async ({ page }) => {
+          // iPadOS reports five touch points; Chromium's touch emulation reports one.
+          await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "maxTouchPoints", { get: () => 5 }));
+          await page.goto("/goat");
+          await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+          await expect(page.getByTestId("rotate-message")).toHaveCount(0);
+        });
+      });
+    }
   });
 });

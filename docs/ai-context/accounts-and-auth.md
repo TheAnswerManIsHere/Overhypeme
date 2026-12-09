@@ -332,16 +332,26 @@ has to know when they last signed in** (David, UAT of PR #1748, 2026-12-09):
 `GET /users/me/email-change` answers `confirmedUntil` (this session's sign-in
 or password confirmation plus 10 minutes, or null), `hasPassword` and
 `providers`. The Profile email card reads it on Send link: still confirmed
-(with 30 seconds to spare) sends at once; otherwise it shows *Confirm it's you
-to change your email* with Continue with Google / Apple for the account's own
-providers and, on a password account, its password. A provider sign-in keeps
-the typed address, with the account that typed it, in this tab's
-`sessionStorage`, returns to the page with `?emailChange=confirm`, and the
-card sends the change on its own, **only when the account on the page is
-that account** (PR #1758 round 1: the sign-in signs in whichever account the
-chosen identity reaches). A different account, or a record naming no account,
-sends nothing and is told so. A server
-`REAUTH_REQUIRED` always reopens the panel, so the server stays the judge.
+(with 30 seconds to spare) sends at once; otherwise **a *Sign in again*
+dialog opens over the page** (David, 2026-12-09: "pop open a sign-in again
+dialog for re-authentication … make it simple for the user"), offering the
+account's own methods: Continue with Google / Apple for its connected
+providers and, on a password account, its password; signing in sends the
+link. Google and Apple open in a popup window (`/api/login/<provider>?popup=1`),
+so the member never leaves the profile page; only a browser that blocks the
+popup takes the full-page route. Either way the typed address is kept, with
+the account that typed it, in this tab's `sessionStorage`, the sign-in
+returns to the page with `?emailChange=confirm`, and the card sends the
+change on its own, **only when the account on the page is that account**
+(PR #1758 round 1: the sign-in signs in whichever account the chosen identity
+reaches). A different account, or a record naming no account, sends nothing
+and is told so. An account with no way to sign in again (no password, no
+provider — a seeded or admin-made account) gets one plain line, *Add a
+password or connect Google or Apple below to change your email*, and no
+dialog (David, Q10: 1, 2026-12-09). No code is emailed to confirm a change:
+the emailed-code step of PR #1768 was reverted on David's word ("No emailing
+codes, no hurdles"). A server `REAUTH_REQUIRED` always reopens the dialog, so
+the server stays the judge.
 Part 2 of the issue (the
 register and sign-in answers that tell whether an address has an account)
 is still open on it.
