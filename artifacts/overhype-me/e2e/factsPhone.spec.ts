@@ -844,6 +844,56 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await cdp.detach();
   }
 
+  // Issue #1771: the top navigation (the top bar, the Facts/Library/Activity
+  // row and the Facts bar with its tabs) sits above the list, so a finger that
+  // started there got the browser's own scroll and its long coast.
+  test("a swipe that starts on the top navigation moves exactly one card, with no coast past it (Issue #1771)", async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    const mid = col.x + col.width / 2;
+    for (const next of ["9100", "9101", "9102"]) {
+      await swipeAt(page, mid, 650, 400);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(next);
+    }
+    const bar = (await page.locator("[data-facts-bar]").boundingBox())!;
+    const tabs = (await page.getByTestId("fact-tabs").boundingBox())!;
+    expect(bar.y).toBeGreaterThan(100); // the top bar and the row above it
+    /** The page's farthest travel either way, frame by frame, until it rests. */
+    const travel = () => page.evaluate(() => new Promise<{ min: number; max: number }>((done) => {
+      let min = scrollY, max = scrollY;
+      const t0 = performance.now();
+      const tick = () => {
+        min = Math.min(min, scrollY); max = Math.max(max, scrollY);
+        if (performance.now() - t0 < 1500) requestAnimationFrame(tick); else done({ min, max });
+      };
+      requestAnimationFrame(tick);
+    }));
+    // [x, y0, y1, the card it rests on]: the finger going down goes back up
+    // the list, going up goes on down it, one card each.
+    const swipes: [number, number, number, string][] = [
+      [col.x / 2, 32, 332, "9101"], // the top bar, beside the column
+      [mid, 64 + 22, 386, "9100"], // the Facts/Library/Activity row, on the column
+      [tabs.x + tabs.width / 2, tabs.y + tabs.height / 2, 4, "9101"], // the tabs, finger up
+      [col.x + col.width + 40, bar.y + bar.height - 4, 4, "9102"], // the bar's foot, beside the column
+    ];
+    for (const [x, y0, y1, next] of swipes) {
+      const moved = travel();
+      await swipeAt(page, x, y0, y1);
+      const { min, max } = await moved;
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(next);
+      const rest = await page.evaluate(() => scrollY);
+      if (y1 > y0) expect(min).toBeGreaterThanOrEqual(rest - 1);
+      else expect(max).toBeLessThanOrEqual(rest + 1);
+    }
+    // A tap on a tab still opens it.
+    await page.getByTestId("fact-tabs").getByRole("link", { name: "Freshly Minted" }).tap();
+    await expect(page).toHaveURL(/\/fresh/);
+  });
+
   test("a swipe on the backdrop beside an open dialog leaves the page and the fact behind it where they were (PR #1757, round 1)", async ({ page }) => {
     await seedIdentity(page, "Raena", "she/her");
     await stubPublicFacts(page, { facts: FACTS });
