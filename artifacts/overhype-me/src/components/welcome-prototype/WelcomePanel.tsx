@@ -11,6 +11,7 @@ import { PronounEditor } from "@/components/ui/PronounEditor";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { FALLBACK_NAME } from "@/lib/identity";
 import { LegalLinks } from "@/components/legal/LegalLinks";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 import { pronounsReady, suggestPronouns } from "./welcomeIdentity";
 
 /** David's two lines (Q26: 1 and 3), one picked per visit. */
@@ -150,7 +151,7 @@ export function WelcomePanel(props: {
           data-testid={ids.save}
           className="mt-4 h-[56px] w-full rounded-[14px] bg-primary font-display text-lg font-bold uppercase tracking-[0.15em] text-white transition hover:brightness-110 disabled:opacity-40"
         >
-          {props.saving ? "Saving…" : "Hype me"}
+          {props.saving ? <BusyLabel>Saving…</BusyLabel> : "Hype me"}
         </button>
       </form>
 
