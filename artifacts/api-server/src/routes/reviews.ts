@@ -49,7 +49,7 @@ import {
   REFERENCE_IDENTITY_TYPES,
   renderScenarioKeySchema,
   sanitizeCandidateSceneText,
-  humorNoteSaveSchema,
+  reviewHumorNoteSaveSchema,
   isUnresolvedSubmissionStage,
   CANDIDATE_SCENE_MAX_CHARS,
   PENDING_REVIEW_STAGES,
@@ -89,7 +89,7 @@ import { referenceAssetHealth } from "../lib/defaultReferenceResolver";
 import { logger } from "../lib/logger";
 import { editTriageWording, WordingError } from "../lib/reviewWording";
 import { lockFactRow, lockReviewAt, ReviewMovedError, reviewMovedBody, sendIfMovedSinceRead, sendIfReviewMoved } from "../lib/reviewLocks";
-import { latestReading, readingView, startReading } from "../lib/readingJobs";
+import { latestOkReading, latestReading, readingView, startReading } from "../lib/readingJobs";
 import { checkDuplicateInternal, findIdenticalSubmission } from "./ai";
 import { recordAdminAction } from "../lib/adminActions";
 import { purgeRejectedFact, type PurgeOutcome } from "../lib/rejectedSubmissionPurge";
@@ -452,7 +452,12 @@ router.get("/admin/reviews/:id", requireAdmin, bounded({ params: z.strictObject(
     duplicateView(review),
     review.stagingFactId != null ? latestReading(review.stagingFactId) : null,
   ]);
-  const reading = stagingFact ? readingView(latestRun, stagingFact) : null;
+  // While a newer run is pending or failed, the last successful one is still
+  // shown on Reading (Issue #1764), so read it when the latest is not it.
+  const lastOkRun = stagingFact && latestRun && latestRun.status !== "ok"
+    ? await latestOkReading(stagingFact.id)
+    : null;
+  const reading = stagingFact ? readingView(latestRun, stagingFact, lastOkRun) : null;
 
   // Slice 2A: normalized candidate Visual concepts with a SERVER-computed
   // `current` flag (stored reviewId/inputHash vs. the review's
@@ -1563,17 +1568,20 @@ router.post("/admin/reviews/:id/visual-concepts/regenerate", requireAdmin, bound
 });
 
 // PUT /admin/reviews/:id/humor-note — a moderator corrects the fact's approved
-// humor note on the Gags or Test Renders step (it is first approved at the
-// Reading step: approve-reading). Generation, the reading job and the taxonomy
-// never write it. The moderator and the time are recorded. A changed note
-// writes fresh ideas at once (plan item 7).
+// humor note past the Reading step (it is first approved there: approve-reading).
+// Generation, the reading job and the taxonomy never write it. The moderator
+// and the time are recorded. A changed note writes fresh ideas at once (plan
+// item 7). With `readingId` ("Use this note" on Reading, Issue #1764) the save
+// adopts that reading: refused unless it is the fact's latest run and finished,
+// and recorded as the note's source. Without it (the Edit link) the source
+// stays as it was.
 router.put("/admin/reviews/:id/humor-note", requireAdmin, bounded({
   params: z.strictObject(idParam),
-  body: z.strictObject({ text: text(HUMOR_NOTE_MAX_CHARS * 2).optional() }),
+  body: z.strictObject({ text: text(HUMOR_NOTE_MAX_CHARS * 2).optional(), readingId: bigId.optional() }),
 }), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-  const parsed = humorNoteSaveSchema.safeParse(req.body ?? {});
+  const parsed = reviewHumorNoteSaveSchema.safeParse(req.body ?? {});
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid humor note" }); return; }
 
   const approvedAt = new Date();
@@ -1583,15 +1591,29 @@ router.put("/admin/reviews/:id/humor-note", requireAdmin, bounded({
       const review = await lockReviewAt(tx, id, canEditApprovedNote);
       if (!review || review.stagingFactId == null) return { kind: "not_found" as const };
       const factId = review.stagingFactId;
+      const { readingId } = parsed.data;
+      if (readingId !== undefined) {
+        // Adopting a reading: only the fact's latest run, and only once it has
+        // finished (the same refusals as approve-reading).
+        const latest = await latestReading(factId, tx);
+        if (!latest || latest.id !== readingId) return { kind: "newer_reading" as const };
+        if (latest.status !== "ok") return { kind: "no_reading" as const };
+      }
       await lockFactRow(tx, factId);
       const [before] = await tx.select({ humorNote: factsTable.humorNote }).from(factsTable).where(eq(factsTable.id, factId)).limit(1);
       const rows = await tx
         .update(factsTable)
-        .set({ humorNote: parsed.data.text, humorNoteApprovedBy: req.user.id, humorNoteApprovedAt: approvedAt })
+        .set({
+          humorNote: parsed.data.text,
+          humorNoteApprovedBy: req.user.id,
+          humorNoteApprovedAt: approvedAt,
+          ...(readingId !== undefined ? { humorNoteReadingId: readingId } : {}),
+        })
         .where(eq(factsTable.id, factId))
-        .returning({ humorNote: factsTable.humorNote });
+        .returning({ humorNote: factsTable.humorNote, humorNoteReadingId: factsTable.humorNoteReadingId });
       if (rows.length === 0) return { kind: "not_found" as const };
-      await recordAdminAction({ reviewId: id, factId }, req.user.id, "humor_note_save", { text: parsed.data.text }, tx);
+      await recordAdminAction({ reviewId: id, factId }, req.user.id, "humor_note_save",
+        readingId !== undefined ? { text: parsed.data.text, readingId } : { text: parsed.data.text }, tx);
       // A changed note writes fresh ideas by itself (plan item 7; Issue #1018,
       // increment 1.3b), in this commit. When they land, gags still exactly the
       // idea they were pre-filled from are replaced (lib/gags/prefill.ts). A
@@ -1601,11 +1623,19 @@ router.put("/admin/reviews/:id/humor-note", requireAdmin, bounded({
         await enqueueVisualConceptsForReview({ reviewId: id, factId }, tx);
         await recordAdminAction({ reviewId: id, factId }, req.user.id, "gag_ideas_requested", { withDraft: false, noteChanged: true }, tx);
       }
-      return { kind: "saved" as const, text: rows[0]!.humorNote, factId, ideasRewritten: changed };
+      return { kind: "saved" as const, text: rows[0]!.humorNote, readingId: rows[0]!.humorNoteReadingId, factId, ideasRewritten: changed };
     });
     if (saved.kind === "not_found") { res.status(404).json({ error: "Review not found" }); return; }
+    if (saved.kind === "newer_reading") {
+      res.status(409).json({ error: "A newer reading replaced the one on your screen. Check it, then use the note you want.", code: "READING_REPLACED" });
+      return;
+    }
+    if (saved.kind === "no_reading") {
+      res.status(409).json({ error: "That reading hasn't finished, so its note can't be used yet.", code: "READING_NOT_READY" });
+      return;
+    }
     logger.info({ reviewId: id, factId: saved.factId, adminId: req.user.id }, "[moderation] humor note saved");
-    res.json({ humorNote: { text: saved.text, approvedBy: req.user.id, approvedAt: approvedAt.toISOString() }, ideasRewritten: saved.ideasRewritten });
+    res.json({ humorNote: { text: saved.text, readingId: saved.readingId, approvedBy: req.user.id, approvedAt: approvedAt.toISOString() }, ideasRewritten: saved.ideasRewritten });
   } catch (err) {
     if (!sendIfReviewMoved(err, res)) throw err;
     return;

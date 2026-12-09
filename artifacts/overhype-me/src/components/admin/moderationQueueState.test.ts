@@ -96,12 +96,13 @@ describe("canOpenWizardStep — the step header opens the steps that have a scre
   it("opens exactly the steps the Back and Continue buttons reach, at each stage", () => {
     expect(open("triage")).toEqual(["triage"]);
     expect(open("reading")).toEqual(["triage", "reading"]);
-    expect(open("gags")).toEqual(["triage", "concept"]);
-    expect(open("test_renders")).toEqual(["triage", "concept", "render"]);
+    // Reading stays reachable once its note is approved (Issue #1764).
+    expect(open("gags")).toEqual(["triage", "reading", "concept"]);
+    expect(open("test_renders")).toEqual(["triage", "reading", "concept", "render"]);
   });
 
   it("keeps Approved Renders shut while a gag has unsaved edits", () => {
-    expect(open("test_renders", { gagsUnsaved: true })).toEqual(["triage", "concept"]);
+    expect(open("test_renders", { gagsUnsaved: true })).toEqual(["triage", "reading", "concept"]);
   });
 
   it("opens nothing on a resolved review", () => {

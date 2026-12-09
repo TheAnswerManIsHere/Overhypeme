@@ -13,6 +13,7 @@ import {
 import {
   type FactEnrichment,
   REVIEW_WORKFLOW_STAGE_DISPLAY,
+  isPreparingStage,
   type ReviewWorkflowStage,
   type RenderReviewState,
   type VisualConceptsResponse,
@@ -386,6 +387,8 @@ function ReviewModal({
   const isReading = stage === "reading";
   const isConceptReview = stage === "gags";
   const isProductionReview = stage === "test_renders";
+  /** Past triage and unresolved: the stages Reading has a screen at. */
+  const isPreparing = isPreparingStage(stage);
   const isResolved = review.status !== "pending";
   // Reject past triage asks first: it deletes the submission's gags and emails
   // the submitter, and cannot be undone.
@@ -485,8 +488,9 @@ function ReviewModal({
   useEffect(() => { void loadDetail(); }, [loadDetail]);
 
   // Live reading polling (rule 8): while the reading run is in flight, poll
-  // ~1.2s with NO timeout so the Reading step updates until it is terminal.
-  const readingPending = isReading && detail?.reading?.latest?.status === "pending";
+  // ~1.2s with NO timeout so the Reading step updates until it is terminal —
+  // at any stage past triage, since a reading can be run again later (#1764).
+  const readingPending = isPreparing && detail?.reading?.latest?.status === "pending";
   useEffect(() => {
     if (!readingPending) return;
     const h = setInterval(() => { void loadDetail(); }, 1200);
@@ -539,15 +543,19 @@ function ReviewModal({
 
   // PUT the humor note (confirm or correction). Returns an error message, or
   // null when saved; the panel shows "Saving…" and keeps the text on failure.
-  const onSaveHumorNote = useCallback(async (text: string): Promise<string | null> => {
+  // With `readingId` it is Reading's "Use this note" (Issue #1764): it adopts
+  // that reading and records it as the note's source; the review stays put.
+  const onSaveHumorNote = useCallback(async (text: string, readingId?: number): Promise<string | null> => {
     try {
       const r = await fetch(`/api/admin/reviews/${review.id}/humor-note`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(readingId === undefined ? { text } : { text, readingId }),
       });
       if (!r.ok) {
+        // A refused adoption means the reading on screen is out of date.
+        if (readingId !== undefined) void loadDetail();
         const d = (await r.json().catch(() => ({}))) as { error?: string };
         return d.error ?? `Could not save the humor note (${r.status}).`;
       }
@@ -691,7 +699,7 @@ function ReviewModal({
     }
   }, [review.id, applyTransition, loadDetail]);
 
-  // The Reading step's "Try again" / "Write the reading".
+  // The Reading step's "Try again" / "Write the reading" / "Run the reading again".
   const onRetryReading = useCallback(async (): Promise<void> => {
     setError("");
     try {
@@ -909,13 +917,15 @@ function ReviewModal({
           )}
 
           {/* ── READING: the draft humor note and the research beneath it ── */}
-          {!isResolved && step === "reading" && isReading && (
+          {!isResolved && step === "reading" && isPreparing && (
             <div className="space-y-4">
               {SubmittedFactCard}
               <ReadingStep
                 reading={detail?.reading}
+                stage={stage}
                 disabled={loading}
                 onApprove={onApproveReading}
+                onUseNote={onSaveHumorNote}
                 onRetry={onRetryReading}
               />
             </div>
@@ -1025,11 +1035,11 @@ function ReviewModal({
             )}
 
             {/* A later step reachable from Triage: a "next" affordance. */}
-            {!isResolved && step === "triage" && (isReading || isConceptReview || isProductionReview) && (
+            {!isResolved && step === "triage" && isPreparing && (
               <div className="flex flex-wrap gap-3">
-                <Button onClick={() => setStep(isReading ? "reading" : "concept")} disabled={loading}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
-                  {isReading ? "Continue to Reading" : "Continue to Gags and renders"} <ChevronRight className="w-4 h-4" />
+                <Button onClick={() => setStep("reading")} disabled={loading}
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-reading">
+                  Continue to Reading <ChevronRight className="w-4 h-4" />
                 </Button>
                 <Button variant="outline" onClick={onReject} isLoading={loading}
                   className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
@@ -1039,14 +1049,22 @@ function ReviewModal({
               </div>
             )}
 
-            {/* Reading: approving the note is in the step body; here, reject. */}
-            {!isResolved && step === "reading" && isReading && (
+            {/* Reading: on the first pass approving the note is in the step body;
+                past it, Continue goes forward whatever a re-run is doing. */}
+            {!isResolved && step === "reading" && isPreparing && (
               <div className="space-y-3">
                 {DecisionInputs}
                 <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2">
+                  <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2"
+                    data-testid="back-to-triage">
                     <ChevronLeft className="w-4 h-4" /> Back to Triage
                   </Button>
+                  {!isReading && (
+                    <Button onClick={() => setStep("concept")} disabled={loading}
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-gags">
+                      Continue to Gags and renders <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  )}
                   <Button variant="outline" onClick={onReject} isLoading={loading}
                     className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
                     <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
@@ -1061,8 +1079,9 @@ function ReviewModal({
               <div className="space-y-3">
                 {DecisionInputs}
                 <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2">
-                    <ChevronLeft className="w-4 h-4" /> Back to Triage
+                  <Button variant="outline" onClick={() => setStep("reading")} disabled={loading} className="gap-2"
+                    data-testid="back-to-reading">
+                    <ChevronLeft className="w-4 h-4" /> Back to Reading
                   </Button>
                   {isProductionReview && (
                     <Button onClick={() => setStep("render")} disabled={loading || gagsUnsaved}

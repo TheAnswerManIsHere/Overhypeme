@@ -71,14 +71,26 @@ export function isUnresolvedSubmissionStage(stage: ReviewWorkflowStage): boolean
   return UNRESOLVED_SUBMISSION_STAGES.has(stage);
 }
 
+const PREPARING_STAGES: ReadonlySet<ReviewWorkflowStage> = new Set(PREPARING_STAGE_VALUES);
+
+/** An unresolved stage past triage: the staging fact exists and is being prepared. */
+export function isPreparingStage(stage: ReviewWorkflowStage): boolean {
+  return PREPARING_STAGES.has(stage);
+}
+
 /** First moderator gate: accept a submission at triage and start its prep. */
 export function canProvisionallyApprove(stage: ReviewWorkflowStage, status: string): boolean {
   return status === "pending" && stage === "triage";
 }
 
-/** Run the reading again: while the review waits at the Reading step. */
+/**
+ * Run the reading again: at any unresolved stage past triage (Issue #1764).
+ * Past Reading a finished run only stores its draft and research; the reading
+ * job queues gag ideas only while the stage is reading, and nothing applies the
+ * draft until the moderator adopts it.
+ */
 export function canRetryReading(stage: ReviewWorkflowStage, status: string): boolean {
-  return status === "pending" && stage === "reading";
+  return status === "pending" && isPreparingStage(stage);
 }
 
 /** Approve the humor note: Reading → Gags. */

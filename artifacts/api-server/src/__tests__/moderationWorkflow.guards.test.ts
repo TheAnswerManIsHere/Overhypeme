@@ -57,7 +57,8 @@ describe("moderationWorkflow — the four steps", () => {
 
   it("each transition is allowed from exactly its own step", () => {
     assert.deepEqual(allowed(canProvisionallyApprove), ["triage"]);
-    assert.deepEqual(allowed(canRetryReading), ["reading"]);
+    // The reading can be run again from the Reading step at any preparing stage (Issue #1764).
+    assert.deepEqual(allowed(canRetryReading), ["reading", "gags", "test_renders"]);
     assert.deepEqual(allowed(canApproveReading), ["reading"]);
     assert.deepEqual(allowed(canApproveGags), ["gags"]);
     assert.deepEqual(allowed(canSendBackToGags), ["test_renders"]);
