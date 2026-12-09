@@ -226,7 +226,11 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       const e = Math.exp(-w * t);
       const x = (x0 + (v0 + w * x0) * t) * e;
       v = (v0 - w * (x0 + (v0 + w * x0) * t)) * e;
-      glideV.current = v;
+      // The glide's true speed, dx/dt, for a wheel click to carry on (Fable,
+      // PR #1759 round 1). `v` itself differs from it by ωx0·e^(−ωt) and is left as
+      // it is: it drives the settle test and a late picture's restart, which
+      // the phone's swipe shares.
+      glideV.current = (v0 - w * (v0 + w * x0) * t) * e;
       if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); placed.current = { id: factId, to: to! }; anim.current = null; return; }
       window.scrollTo(0, to! + x);
       anim.current = requestAnimationFrame(step);
@@ -337,8 +341,12 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       const i = currentId.current == null ? -1 : facts.findIndex((f) => f.id === currentId.current);
       return i >= 0 && (anim.current != null || Math.abs((restOf(currentId.current!) ?? -1e9) - window.scrollY) <= AT_REST_PX) ? i : nearest();
     };
+    // Above the first card, a move down enters the list; once a glide the
+    // list started is running, the card it is going to is where the next
+    // move starts, however near the top the page still is (PR #1759 round 1).
+    const entering = () => anim.current == null;
     const targetFor = (dir: number, released: boolean) =>
-      pageTarget({ dir, idx: currentIdx(), count: facts.length, released, aboveStart: aboveStart(), pastEnd: pastEnd(), firstWhole: firstWhole() });
+      pageTarget({ dir, idx: currentIdx(), count: facts.length, released, aboveStart: entering() && aboveStart(), pastEnd: pastEnd(), firstWhole: entering() && firstWhole() });
 
     // A wheel or trackpad gesture: classified on its first event, then owned
     // to its end. A smooth one (a trackpad) that is the list's moves one card
@@ -369,7 +377,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
         const dir = Math.sign(dy);
         let to: number | "free" = "free";
         for (let i = 0, at = currentIdx(); i < clicks; i++) {
-          const next = pageTarget({ dir, idx: at, count: facts.length, released: false, aboveStart: i === 0 && aboveStart(), pastEnd: i === 0 && pastEnd(), firstWhole: i === 0 && firstWhole() });
+          const next = pageTarget({ dir, idx: at, count: facts.length, released: false, aboveStart: i === 0 && entering() && aboveStart(), pastEnd: i === 0 && pastEnd(), firstWhole: i === 0 && entering() && firstWhole() });
           if (next === "free") break;
           to = at = next;
         }
