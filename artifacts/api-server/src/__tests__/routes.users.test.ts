@@ -516,6 +516,37 @@ describe("PATCH /users/me — an email change proves it is the owner", () => {
     assert.equal(tokens.length, 1, "only the one accepted request issued a link");
   });
 
+  // UAT of PR #1748 (David): the card must know whether a fresh sign-in is
+  // needed, not ask the member to guess.
+  it("GET /users/me/email-change says until when this session's sign-in confirms a change, and the other ways", async () => {
+    const fresh = await passwordUser(60 * 1000, true);
+    const a = await request(makeApp()).get("/users/me/email-change").set("authorization", `Bearer ${fresh.sid}`);
+    assert.equal(a.status, 200);
+    assert.equal(a.body.hasPassword, true);
+    assert.deepEqual(a.body.providers, ["google"]);
+    const until = new Date(a.body.confirmedUntil).getTime();
+    assert.ok(until > Date.now() + 8 * 60 * 1000 && until <= Date.now() + 9 * 60 * 1000 + 5000, `confirmedUntil ${a.body.confirmedUntil}`);
+    assert.equal(a.headers["cache-control"], "no-store");
+
+    const stale = await passwordUser(11 * 60 * 1000);
+    const b = await request(makeApp()).get("/users/me/email-change").set("authorization", `Bearer ${stale.sid}`);
+    assert.equal(b.status, 200);
+    assert.equal(b.body.confirmedUntil, null);
+    assert.deepEqual(b.body.providers, []);
+
+    const signedOut = await request(makeApp()).get("/users/me/email-change");
+    assert.equal(signedOut.status, 401);
+  });
+
+  it("what GET /users/me/email-change says is what the change accepts", async () => {
+    for (const ago of [60 * 1000, 11 * 60 * 1000]) {
+      const { sid } = await passwordUser(ago);
+      const read = await request(makeApp()).get("/users/me/email-change").set("authorization", `Bearer ${sid}`);
+      const change = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+      assert.equal(change.status === 200, read.body.confirmedUntil !== null, `signed in ${ago} ms ago`);
+    }
+  });
+
   it("the name fields still save without a password", async () => {
     const { userId, sid } = await passwordUser();
     const res = await patch(sid, { displayName: "Alex" });

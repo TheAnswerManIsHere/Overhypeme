@@ -327,10 +327,22 @@ Apple "may or may not have a password"), reversing the first version's
 password-only rule for such accounts. An accepted request sends the link to
 the new address and `email_change_requested` to the address the account has
 now (`buildEmailChangeRequestedEmail`), so an owner whose signed-in browser
-someone else holds hears of it before the link is opened. The Profile email
-card shows the password field on a password account, which may be left
-blank after a recent sign-in, and on `REAUTH_REQUIRED` offers Sign in with
-Google or Apple for the account's linked providers. Part 2 of the issue (the
+someone else holds hears of it before the link is opened. **The member never
+has to know when they last signed in** (David, UAT of PR #1748, 2026-12-09):
+`GET /users/me/email-change` answers `confirmedUntil` (this session's sign-in
+or password confirmation plus 10 minutes, or null), `hasPassword` and
+`providers`. The Profile email card reads it on Send link: still confirmed
+(with 30 seconds to spare) sends at once; otherwise it shows *Confirm it's you
+to change your email* with Continue with Google / Apple for the account's own
+providers and, on a password account, its password. A provider sign-in keeps
+the typed address, with the account that typed it, in this tab's
+`sessionStorage`, returns to the page with `?emailChange=confirm`, and the
+card sends the change on its own, **only when the account on the page is
+that account** (PR #1758 round 1: the sign-in signs in whichever account the
+chosen identity reaches). A different account, or a record naming no account,
+sends nothing and is told so. A server
+`REAUTH_REQUIRED` always reopens the panel, so the server stays the judge.
+Part 2 of the issue (the
 register and sign-in answers that tell whether an address has an account)
 is still open on it.
 
