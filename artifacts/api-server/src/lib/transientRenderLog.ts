@@ -13,30 +13,17 @@ import { db } from "@workspace/db";
 import { transientRendersTable } from "@workspace/db/schema";
 import { logger } from "./logger";
 import { hashIp } from "./ipSalt";
+import { clientAddress } from "./clientAddress";
 
 /**
- * Extract the connecting IP from a request. Cloudflare sets
- * `CF-Connecting-IP` to the originating client IP; we trust it because the
- * platform terminates TLS at Cloudflare and rewrites the header for us. The
- * `X-Forwarded-For` chain is intentionally NOT consulted — it can be spoofed
- * upstream when Cloudflare is bypassed, and Express's `req.ip` honours it
- * when `trust proxy` is set.
- *
- * Falls back through the chain so dev / test (which doesn't route through CF)
- * still gets a usable value:
- *   1. CF-Connecting-IP
- *   2. req.ip      (Express's interpretation of trust-proxy)
- *   3. socket.remoteAddress
- *   4. literal "unknown"
+ * The caller's address for an audit row or a per-address limit. The reading —
+ * `CF-Connecting-IP` believed only on a request that came through a Cloudflare
+ * address, the connecting peer otherwise (Issue #1715) — lives in
+ * `./clientAddress`; this name is kept because every per-address limit imports
+ * it from here.
  */
 export function ipFromRequest(req: Request): string {
-  const cfHeader = req.headers["cf-connecting-ip"];
-  if (typeof cfHeader === "string" && cfHeader.length > 0) return cfHeader;
-  if (Array.isArray(cfHeader) && cfHeader[0]) return cfHeader[0];
-  if (req.ip) return req.ip;
-  const socketIp = req.socket?.remoteAddress;
-  if (socketIp) return socketIp;
-  return "unknown";
+  return clientAddress(req);
 }
 
 // Re-exported so existing callers keep importing the hash from the audit
