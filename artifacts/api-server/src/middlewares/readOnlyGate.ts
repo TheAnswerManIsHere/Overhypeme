@@ -94,6 +94,8 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /users/me/onboarding": { allowed: false, why: "account set-up" },
   "POST /users/me/legal-acceptance": { allowed: false, why: "account set-up: agreeing to the current Terms (launch Phase 14)" },
   "POST /users/me/deletion": { allowed: false, why: "schedules an account deletion" },
+  "POST /users/me/email-change/code": { allowed: false, why: "emails a code that only confirms an email change, which is refused while read-only" },
+  "POST /users/me/email-change/code/verify": { allowed: false, why: "confirms an email change, which is refused while read-only" },
 
   "PATCH /users/me/notifications": { allowed: false, why: "changes a profile setting" },
   "POST /users/me/profile-image": { allowed: false, why: "changes a profile" },
