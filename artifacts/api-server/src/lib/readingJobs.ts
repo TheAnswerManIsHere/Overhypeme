@@ -284,7 +284,7 @@ export const readingJobHandler: JobHandler = {
   async onAbandon(row: AsyncJobRow): Promise<void> {
     const readingId = (row.payload as ReadingJobPayload | null)?.readingId;
     if (typeof readingId !== "number") return;
-    await failRun(readingId, `The reading could not be written: ${row.lastError ?? "the model did not answer"}`);
+    await failRun(readingId, `The analysis could not be written: ${row.lastError ?? "the model did not answer"}`);
   },
 };
 

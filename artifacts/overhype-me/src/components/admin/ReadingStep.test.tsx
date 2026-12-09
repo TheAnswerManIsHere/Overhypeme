@@ -1,6 +1,6 @@
 /**
  * ReadingStep — the Reading step's states (Issue #1018, increment 1.2c-ii):
- * no run → "Write the reading"; pending → live note; failed → why + "Try
+ * no run → "Analyze the fact"; pending → live note; failed → why + "Try
  * again"; ok → the draft note, editable, approved as shown, with the research
  * beneath it. Polling never overwrites what the moderator is typing.
  */
@@ -40,7 +40,7 @@ describe("ReadingStep", () => {
 
   it("pending: says the fact is being read, live, with no approve", () => {
     render(<ReadingStep reading={view(run({ status: "pending", draftNote: null, research: null }))} onApprove={async () => null} onRetry={async () => {}} />);
-    expect(screen.getByTestId("reading-pending").textContent).toMatch(/Reading the fact/);
+    expect(screen.getByTestId("reading-pending").textContent).toMatch(/Analyzing the fact/);
     expect(screen.queryByTestId("approve-reading")).toBeNull();
   });
 

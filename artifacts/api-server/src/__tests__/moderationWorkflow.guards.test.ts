@@ -41,7 +41,7 @@ describe("moderationWorkflow — the four steps", () => {
 
   it("every stage has display metadata; the rejected label does not say renders were discarded", () => {
     for (const s of ALL) assert.ok(REVIEW_WORKFLOW_STAGE_DISPLAY[s].label, s);
-    assert.equal(REVIEW_WORKFLOW_STAGE_DISPLAY.reading.label, "Reading");
+    assert.equal(REVIEW_WORKFLOW_STAGE_DISPLAY.reading.label, "Analysis");
     assert.equal(REVIEW_WORKFLOW_STAGE_DISPLAY.gags.label, "Gags");
     assert.equal(REVIEW_WORKFLOW_STAGE_DISPLAY.test_renders.label, "Test Renders");
     assert.doesNotMatch(REVIEW_WORKFLOW_STAGE_DISPLAY.rejected.hint, /discarded/i);

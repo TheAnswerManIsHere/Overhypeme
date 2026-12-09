@@ -5,10 +5,10 @@
  * beneath it, read-only, the reference research it was written from.
  *
  * States (async-ui-status.md: the step that waits for background work shows it):
- *   no run    → a review the stage cutover moved here: "Write the reading".
- *   pending   → "Reading the fact…", live (the parent polls).
+ *   no run    → a review the stage cutover moved here: "Analyze the fact".
+ *   pending   → "Analyzing the fact…", live (the parent polls).
  *   failed    → why, and "Try again".
- *   ok        → the note editor, Approve, the research, "Run the reading again".
+ *   ok        → the note editor, Approve, the research, "Run the analysis again".
  *
  * Past the first pass (the review is at gags or test_renders; Issue #1764) the
  * step is reopened from the wizard: the approved note, read-only, stays on top
@@ -169,10 +169,10 @@ export function ReadingStep({
       return (
         <div className="rounded-sm border border-amber-500/40 bg-amber-500/10 p-4 space-y-3" data-testid="reading-none">
           <p className="text-sm text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 shrink-0" /> This fact hasn't been read yet.
+            <AlertTriangle className="w-4 h-4 shrink-0" /> The AI hasn't analyzed this fact yet.
           </p>
           <Button onClick={() => void retry()} isLoading={busy} disabled={disabled || busy} className="gap-2" data-testid="reading-start">
-            <RefreshCw className="w-4 h-4" /> Write the reading
+            <RefreshCw className="w-4 h-4" /> Analyze the fact
           </Button>
         </div>
       );
@@ -182,7 +182,7 @@ export function ReadingStep({
         <div className="rounded-sm border border-blue-500/30 bg-blue-500/10 p-4" data-testid="reading-pending">
           <p className="text-sm text-blue-700 dark:text-blue-300 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-            Reading the fact: researching its references, then drafting the humor note. This updates live; you don't need to refresh.
+            Analyzing the fact: researching its references, then drafting the humor note. This updates live; you don't need to refresh.
           </p>
         </div>
       );
@@ -192,7 +192,7 @@ export function ReadingStep({
         <div className="rounded-sm border border-destructive/50 bg-destructive/10 p-4 space-y-3" data-testid="reading-failed">
           <p className="text-sm text-destructive flex items-start gap-1.5">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{latest.error ?? "The reading could not be written."}</span>
+            <span>{latest.error ?? "The analysis could not be written."}</span>
           </p>
           <Button onClick={() => void retry()} isLoading={busy} disabled={disabled || busy} className="gap-2" data-testid="reading-retry">
             <RefreshCw className="w-4 h-4" /> Try again
@@ -207,7 +207,7 @@ export function ReadingStep({
   const runAgain = latest?.status === "ok" && (
     <Button variant="outline" onClick={() => void retry()} isLoading={busy} disabled={disabled || busy}
       className="gap-2" data-testid="reading-run-again">
-      <RefreshCw className="w-4 h-4" /> Run the reading again
+      <RefreshCw className="w-4 h-4" /> Run the analysis again
     </Button>
   );
 
@@ -217,7 +217,7 @@ export function ReadingStep({
     return (
       <div className="space-y-4" data-testid="reading-ok">
         <NoteEditor id="reading-note" label="Humor note"
-          hint="The AI's reading of the joke, written from the research below. Correct it if it's wrong: the gag ideas are written from the note you approve."
+          hint="The AI's analysis of the joke, written from the research below. Correct it if it's wrong: the gag ideas are written from the note you approve."
           text={text} onText={onText} busy={busy} disabled={disabled} error={error}
           submitLabel="Approve the humor note" onSubmit={() => void submit(onApprove, latest.id)}
           testIds={{ input: "reading-note", submit: "approve-reading", error: "reading-approve-error" }} />
@@ -247,15 +247,15 @@ export function ReadingStep({
       {stateBlock()}
 
       {newDraft && onUseNote ? (
-        <NoteEditor id="reading-new-note" label="New reading"
-          hint={`The AI's new reading of the joke. Nothing changes until you use it. ${effect}`}
+        <NoteEditor id="reading-new-note" label="New analysis"
+          hint={`The AI's new analysis of the joke. Nothing changes until you use it. ${effect}`}
           text={text} onText={onText} busy={busy} disabled={disabled} error={error}
           submitLabel="Use this note" onSubmit={() => void submit(onUseNote, newDraft.id)}
           testIds={{ box: "reading-new-draft", input: "reading-new-note", submit: "use-reading-note", error: "reading-use-error" }} />
       ) : lastOk && (
         <div className="rounded-sm border border-border bg-card p-4 space-y-1.5" data-testid="reading-original-draft">
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-            {lastOk.id === approved?.readingId ? "The AI's draft from this reading" : "The last finished reading"}
+            {lastOk.id === approved?.readingId ? "The AI's draft from this analysis" : "The last finished analysis"}
           </p>
           <p className="text-sm text-muted-foreground whitespace-pre-wrap">{lastOk.draftNote ?? ""}</p>
         </div>

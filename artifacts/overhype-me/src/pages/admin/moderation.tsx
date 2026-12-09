@@ -117,7 +117,7 @@ interface ReviewsResponse {
 
 /** The pending stages the queue can be narrowed to. */
 export type ModerationStageFilter = "triage" | "reading" | "gags" | "test_renders";
-const STAGE_FILTER_LABELS: Record<ModerationStageFilter, string> = { triage: "Triage", reading: "Reading", gags: "Gags", test_renders: "Test Renders" };
+const STAGE_FILTER_LABELS: Record<ModerationStageFilter, string> = { triage: "Triage", reading: "Analysis", gags: "Gags", test_renders: "Test Renders" };
 /** The queue's batch views (launch Phase 13, increment 2), opened by `?view=`. */
 export type ModerationBatchView = "renders" | "publish";
 export function batchViewFromSearch(search: string): ModerationBatchView | null {
@@ -259,7 +259,7 @@ interface ReviewDetail extends Review {
 /** Four-step wizard for a non-terminal review (WizardStep from the shared helper). */
 const WIZARD_STEPS: { id: WizardStep; label: string }[] = [
   { id: "triage", label: "Triage" },
-  { id: "reading", label: "Reading" },
+  { id: "reading", label: "Analysis" },
   { id: "concept", label: "Gags and renders" },
   { id: "render", label: "Approved Renders" },
 ];
@@ -699,7 +699,7 @@ function ReviewModal({
     }
   }, [review.id, applyTransition, loadDetail]);
 
-  // The Reading step's "Try again" / "Write the reading" / "Run the reading again".
+  // The Reading step's "Try again" / "Analyze the fact" / "Run the analysis again".
   const onRetryReading = useCallback(async (): Promise<void> => {
     setError("");
     try {
@@ -709,10 +709,10 @@ function ReviewModal({
       });
       if (!r.ok) {
         const d = (await r.json().catch(() => ({}))) as { error?: string };
-        setError(d.error ?? `Could not start the reading (${r.status}).`);
+        setError(d.error ?? `Could not start the analysis (${r.status}).`);
       }
     } catch {
-      setError("Network error — could not start the reading.");
+      setError("Network error — could not start the analysis.");
     } finally {
       void loadDetail();
       onRendersEnqueued();
@@ -1039,7 +1039,7 @@ function ReviewModal({
               <div className="flex flex-wrap gap-3">
                 <Button onClick={() => setStep("reading")} disabled={loading}
                   className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-reading">
-                  Continue to Reading <ChevronRight className="w-4 h-4" />
+                  Continue to Analysis <ChevronRight className="w-4 h-4" />
                 </Button>
                 <Button variant="outline" onClick={onReject} isLoading={loading}
                   className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
@@ -1081,7 +1081,7 @@ function ReviewModal({
                 <div className="flex flex-wrap gap-3">
                   <Button variant="outline" onClick={() => setStep("reading")} disabled={loading} className="gap-2"
                     data-testid="back-to-reading">
-                    <ChevronLeft className="w-4 h-4" /> Back to Reading
+                    <ChevronLeft className="w-4 h-4" /> Back to Analysis
                   </Button>
                   {isProductionReview && (
                     <Button onClick={() => setStep("render")} disabled={loading || gagsUnsaved}
@@ -1409,7 +1409,7 @@ function FactReviewsPanel() {
                   {r.stagingFact && (r.workflowStage === "reading" || r.workflowStage === "gags" || r.workflowStage === "test_renders") && (
                     <div className="flex flex-wrap gap-2 mt-2">
                       {r.workflowStage === "reading" && (
-                        <PrepStepPill icon={Wand2} label="Reading" status={r.readingStatus ?? null} attentionWhenNull />
+                        <PrepStepPill icon={Wand2} label="Analysis" status={r.readingStatus ?? null} attentionWhenNull />
                       )}
                       {/* Gags: Gag ideas are the required gate. A null status
                           reads as "not generated", never a spinner. */}

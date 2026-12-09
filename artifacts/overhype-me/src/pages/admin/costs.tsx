@@ -113,7 +113,7 @@ const KIND_LABELS: Record<string, string> = {
   engine_comparison: "Engine comparisons",
   gag_writing: "Gag writing",
   enrichment: "Enrichment",
-  reading: "Reading",
+  reading: "Analysis",
   visual_concepts: "Visual concepts",
   embeddings: "Duplicate fingerprints",
   reference_research: "Reference research",

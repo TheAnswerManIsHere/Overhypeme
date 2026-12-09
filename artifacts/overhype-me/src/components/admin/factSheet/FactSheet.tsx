@@ -8,7 +8,7 @@
  *
  *   Overview            — collapsible groups, read-only except the hashtags,
  *                         which save at once.
- *   Reading and taxonomy — the Humor Note (saves at once), the research it was
+ *   Analysis and taxonomy — the Humor Note (saves at once), the research it was
  *                         written from (the Reading step's `ReadingResearch`),
  *                         and the stored taxonomy with its history and Re-run
  *                         (`FactTaxonomyPanel`).
@@ -51,7 +51,7 @@ import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 export const FACT_SHEET_TABS = [
   { id: "overview", label: "Overview" },
-  { id: "reading", label: "Reading and taxonomy" },
+  { id: "reading", label: "Analysis and taxonomy" },
   { id: "gags", label: "Gags" },
   { id: "renders", label: "Renders" },
   { id: "history", label: "History" },
