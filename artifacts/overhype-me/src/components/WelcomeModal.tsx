@@ -4,7 +4,9 @@
  */
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
-import { useUpdateMyProfile } from "@workspace/api-client-react";
+import { getListFactsQueryKey, useListFacts, useUpdateMyProfile } from "@workspace/api-client-react";
+
+const TOP_FACTS = { sort: "top", limit: 3 } as const;
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Link, useLocation } from "wouter";
@@ -55,6 +57,8 @@ export function WelcomeModal() {
   const pronouns = accountPronouns || person.pronouns;
   const pronounsSupplied = !!accountPronouns || person.pronounsSupplied;
   const updateProfile = useUpdateMyProfile();
+  // The billboard is the live #1 G.O.A.T fact (Issue #1731), the welcome screen's query.
+  const topFact = useListFacts(TOP_FACTS, { query: { queryKey: getListFactsQueryKey(TOP_FACTS), staleTime: 60_000 } });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -226,7 +230,7 @@ export function WelcomeModal() {
   if (!open) return null;
 
   const saveEnabled = canSave(draftPronouns) && draftName.trim().length > 0 && !nameField.tooLong && !saving;
-  const teaser = teaserFor(draftName);
+  const teaser = teaserFor(draftName, topFact.data?.facts[0]?.text);
   const displayName = teaser.name;
 
   const nameForm = (
@@ -317,11 +321,11 @@ export function WelcomeModal() {
     <>
       <div className="flex items-center gap-2 mb-3 text-[11px] font-bold tracking-[0.18em] text-muted-foreground uppercase font-display">
         <span className="w-5 h-px bg-muted-foreground/40" />
-        ABOUT {displayName.toUpperCase()}
+        ABOUT {teaser.isFallback ? "YOU" : displayName.toUpperCase()}
         <span className="w-5 h-px bg-muted-foreground/40" />
       </div>
       <h1 className="font-display font-bold text-4xl md:text-[88px] uppercase tracking-tight leading-[1.0] md:leading-[0.95] text-foreground" style={{ textWrap: "pretty" } as React.CSSProperties}>
-        <HighlightedFactText template={teaser.template} name={displayName} pronouns={draftPronouns || DEFAULT_PRONOUNS} />
+        <HighlightedFactText template={teaser.template} name={displayName} pronouns={draftPronouns || DEFAULT_PRONOUNS} nameIsFallback={teaser.isFallback} />
       </h1>
     </>
   );

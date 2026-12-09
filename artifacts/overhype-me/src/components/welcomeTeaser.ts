@@ -1,14 +1,11 @@
 /**
- * @purpose The identity sheet's billboard teaser: about the typed name once there is one, spoken to the visitor before that.
+ * @purpose The identity sheet's billboard: the live #1 G.O.A.T fact read with the name as typed, "Your Name" before one is (welcome-screen prototype, Issue #1731, which retired the placeholder "The universe doesn't expand" line).
  * @subsystem token-rendering
  */
+import { FALLBACK_NAME } from "@/lib/identity";
 
-const TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
-/** "You" is second person, so its verb takes the base form whatever pronouns are picked. */
-const TEASER_FACT_YOU = "The universe doesn't expand. {NAME} push it.";
-
-/** The teaser's template and the name to render into it, for the name field as typed so far. */
-export function teaserFor(draftName: string): { template: string; name: string } {
+/** The billboard's template and the name to render into it; no template while the #1 fact has not loaded. */
+export function teaserFor(draftName: string, topFactTemplate: string | null | undefined): { template: string; name: string; isFallback: boolean } {
   const name = draftName.trim();
-  return name ? { template: TEASER_FACT, name } : { template: TEASER_FACT_YOU, name: "You" };
+  return { template: topFactTemplate ?? "", name: name || FALLBACK_NAME, isFallback: !name };
 }

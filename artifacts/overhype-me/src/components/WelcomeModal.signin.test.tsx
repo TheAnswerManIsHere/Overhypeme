@@ -11,7 +11,7 @@ import { render, screen } from "@testing-library/react";
 
 let signedIn = false;
 
-vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync: vi.fn() }), useListFacts: () => ({ data: undefined }), getListFactsQueryKey: () => ["facts"] }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: signedIn, refreshUser: vi.fn(), user: null }) }));
 vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ shouldAsk: true }) }));
 vi.mock("@/hooks/use-person-name", () => ({

@@ -17,7 +17,7 @@ let signedIn = true;
 let accountUser: { displayName: string | null; pronouns: string | null } | null = null;
 let browser = { name: "Raena", pronouns: "she/her", pronounsSupplied: true };
 
-vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync }) }));
+vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync }), useListFacts: () => ({ data: undefined }), getListFactsQueryKey: () => ["facts"] }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: signedIn, refreshUser, user: accountUser }) }));
 const dismissIdentitySheet = vi.fn();
 vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ shouldAsk: true }), dismissIdentitySheet: () => dismissIdentitySheet() }));
