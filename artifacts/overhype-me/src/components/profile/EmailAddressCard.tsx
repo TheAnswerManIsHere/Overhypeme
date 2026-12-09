@@ -1,11 +1,11 @@
 /**
- * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Save. A change asks for the account's password, or a sign-in in the last 10 minutes by any method, Google and Apple included (Issue #1717), and still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
+ * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717): the card asks the server whether this session's sign-in still confirms one, sends at once when it does, and otherwise asks for a fresh Google or Apple sign-in (the account's own) or its password, finishing the change on its own after the sign-in brings the member back. The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
  * @subsystem accounts-auth
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey, useUpdateMyProfile, type UserProfile } from "@workspace/api-client-react";
-import { AlertTriangle, Eye, EyeOff, Mail, Send } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Mail, Send, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { pageNavigation } from "@/lib/navigation";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
@@ -21,17 +21,73 @@ const BASE_URL = import.meta.env.BASE_URL ?? "/";
 type Provider = "google" | "apple";
 const PROVIDER_LABEL: Record<Provider, string> = { google: "Google", apple: "Apple" };
 
-/** A fresh provider sign-in comes back to this page, where the change is typed again. */
+/** The address waiting across a Google or Apple sign-in, kept in this tab only. */
+const PENDING_KEY = "overhype.emailChange.pending";
+/** The marker the sign-in comes back with, so the card finishes the change. */
+const RETURN_PARAM = "emailChange";
+
+/**
+ * A confirmation that runs out this soon is treated as already gone, so the
+ * request never races the server's 10-minute window.
+ */
+const CONFIRM_MARGIN_MS = 30_000;
+
+interface ConfirmState {
+  confirmedUntil: string | null;
+  hasPassword: boolean;
+  providers: string[];
+}
+
+/** Whether this session's sign-in still confirms a change, read from the server (`GET /users/me/email-change`). */
+async function readConfirmState(): Promise<ConfirmState | null> {
+  try {
+    const res = await fetch(`${BASE_URL}api/users/me/email-change`, { credentials: "include" });
+    if (!res.ok) return null;
+    return (await res.json()) as ConfirmState;
+  } catch {
+    return null;
+  }
+}
+
+function stillConfirmed(state: ConfirmState | null): boolean {
+  if (!state?.confirmedUntil) return false;
+  return new Date(state.confirmedUntil).getTime() - Date.now() > CONFIRM_MARGIN_MS;
+}
+
+function providersOf(list: readonly string[] | undefined): Provider[] {
+  return (list ?? []).filter((p): p is Provider => p === "google" || p === "apple");
+}
+
+/** Storage can be unavailable (private mode, blocked site data): the card then asks for the address again. */
+function rememberPending(email: string): void {
+  try { window.sessionStorage.setItem(PENDING_KEY, email); } catch { /* typed again after the sign-in */ }
+}
+function takePending(): string | null {
+  try {
+    const value = window.sessionStorage.getItem(PENDING_KEY);
+    window.sessionStorage.removeItem(PENDING_KEY);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+/** A fresh provider sign-in comes back to this page, marked so the card finishes the change. */
 function providerReauthUrl(provider: Provider): string {
-  return `${BASE_URL}api/login/${provider}?returnTo=${encodeURIComponent(window.location.pathname)}`;
+  return `${BASE_URL}api/login/${provider}?returnTo=${encodeURIComponent(`${window.location.pathname}?${RETURN_PARAM}=confirm`)}`;
+}
+
+function backFromSignIn(): boolean {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get(RETURN_PARAM) === "confirm";
 }
 
 /** The refusal's code and the providers it names, read off the failed request. */
-function refusalOf(err: unknown): { code?: string; providers?: string[] } {
-  const data = (err as { data?: { code?: unknown; providers?: unknown } } | null)?.data;
+function refusalOf(err: unknown): { code?: string; providers?: string[]; hasPassword?: boolean } {
+  const data = (err as { data?: { code?: unknown; providers?: unknown; hasPassword?: unknown } } | null)?.data;
   return {
     code: typeof data?.code === "string" ? data.code : undefined,
     providers: Array.isArray(data?.providers) ? data.providers.filter((p): p is string => typeof p === "string") : undefined,
+    hasPassword: typeof data?.hasPassword === "boolean" ? data.hasPassword : undefined,
   };
 }
 
@@ -55,9 +111,9 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const [draft, setDraft] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [reauthProviders, setReauthProviders] = useState<Provider[] | null>(null);
+  /** Shown when this session's sign-in no longer confirms a change: how to confirm it. */
+  const [confirm, setConfirm] = useState<{ providers: Provider[]; hasPassword: boolean } | null>(null);
   const { allowLeave } = useUnsavedChanges();
-  const hasPassword = profile.hasPassword === true;
   const [status, setStatus] = useSaveStatus(8000);
   const [resendStatus, setResendStatus] = useState("");
   const saving = status.kind === "saving";
@@ -69,22 +125,17 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
     setResendStatus((await resendVerification()).message);
   }
 
-  async function save() {
-    if (!dirty || saving) return;
-    // Changing the email is paused while the site is read-only; the field keeps it.
-    if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
-    // A typed password is sent; without one, the server accepts a sign-in in
-    // the last 10 minutes and otherwise says how to confirm (Issue #1717).
-    const sent = draft;
+  /** Sends the change, with the password when one was typed in the confirm panel. */
+  async function send(sent: string, withPassword: string | null) {
     const email = sent.trim();
     setStatus({ kind: "saving" });
-    setReauthProviders(null);
     try {
-      const result = await updateProfile.mutateAsync({ data: hasPassword && password !== "" ? { email, password } : { email } });
+      const result = await updateProfile.mutateAsync({ data: withPassword ? { email, password: withPassword } : { email } });
       await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-      // Typing after Save was pressed is newer than this request, and stays.
+      // Typing after Send was pressed is newer than this request, and stays.
       setDraft((d) => (d === sent ? "" : d));
       setPassword("");
+      setConfirm(null);
       setStatus({
         kind: "saved",
         message: result.emailVerificationPending
@@ -94,15 +145,60 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
     } catch (err: unknown) {
       const refusal = refusalOf(err);
       if (refusal.code === "REAUTH_REQUIRED") {
-        const named = (refusal.providers ?? profile.linkedProviders ?? []).filter((p): p is Provider => p === "google" || p === "apple");
-        setReauthProviders(named);
-        setStatus(hasPassword ? { kind: "failed", message: saveFailureMessage(err) } : { kind: "idle" });
+        // The server is the judge: whatever the card read, it asks again here.
+        setConfirm({ providers: providersOf(refusal.providers ?? profile.linkedProviders), hasPassword: refusal.hasPassword ?? profile.hasPassword === true });
+        setStatus({ kind: "idle" });
         return;
       }
       if (refusal.code === "REAUTH_FAILED") setPassword("");
       setStatus({ kind: "failed", message: saveFailureMessage(err) });
     }
   }
+
+  async function save() {
+    if (!dirty || saving) return;
+    // Changing the email is paused while the site is read-only; the field keeps it.
+    if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
+    setStatus({ kind: "saving" });
+    const state = await readConfirmState();
+    if (state && !stillConfirmed(state)) {
+      // Not confirmed any more: ask how, and send nothing yet.
+      setConfirm({ providers: providersOf(state.providers), hasPassword: state.hasPassword });
+      setStatus({ kind: "idle" });
+      return;
+    }
+    // Confirmed, or the read failed (the server still decides).
+    await send(draft, null);
+  }
+
+  function confirmWithProvider(provider: Provider) {
+    rememberPending(draft.trim());
+    allowLeave();
+    pageNavigation.go(providerReauthUrl(provider));
+  }
+
+  function confirmWithPassword() {
+    if (password === "" || saving) return;
+    void send(draft, password);
+  }
+
+  // Back from the Google or Apple sign-in: clean the address, then finish the
+  // change that was waiting, once.
+  const finishedReturn = useRef(false);
+  useEffect(() => {
+    if (finishedReturn.current || !backFromSignIn()) return;
+    finishedReturn.current = true;
+    const params = new URLSearchParams(window.location.search);
+    params.delete(RETURN_PARAM);
+    const rest = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+    const pending = takePending();
+    if (pending) {
+      setDraft(pending);
+      void send(pending, null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the return from the sign-in
+  }, []);
 
   return (
     <ProfileCard title="Email address" icon={<Mail className="w-5 h-5 text-primary" />} testId="profile-email-address">
@@ -139,60 +235,72 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
               type="email"
               autoComplete="email"
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => { setDraft(e.target.value); setConfirm(null); }}
               onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
               placeholder="New email address"
               className="w-full max-w-md bg-secondary border border-border rounded-sm px-3 py-2 text-foreground focus:border-primary transition-colors"
             />
           </PausedWhenReadOnly>
           <PausedWhenReadOnly>
-            <Button onClick={() => { void save(); }} disabled={!dirty || saving} variant="outline" className="gap-2 shrink-0" data-testid="profile-email-save">
+            <Button onClick={() => { void save(); }} disabled={!dirty || saving || confirm !== null} variant="outline" className="gap-2 shrink-0" data-testid="profile-email-save">
               {saving ? <BusyLabel>Sending…</BusyLabel> : <><Send className="w-4 h-4" /> Send link</>}
             </Button>
           </PausedWhenReadOnly>
         </div>
-        {hasPassword && dirty && (
-          <div className="mt-3 max-w-md">
-            <label htmlFor="profile-email-password" className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">Your password</label>
-            <p className="text-xs text-muted-foreground mb-1">Signed in with Google or Apple in the last 10 minutes? You can leave this blank.</p>
-            <div className="relative">
-              <input
-                id="profile-email-password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
-                placeholder="Confirm it's you"
-                className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground focus:border-primary transition-colors"
-                data-testid="profile-email-password"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-        )}
-        {reauthProviders && (reauthProviders.length > 0 || !hasPassword) && (
-          <div className="space-y-3 border border-border rounded-sm p-4 mt-3 max-w-md" data-testid="profile-email-reauth">
+        {confirm && (
+          <div className="space-y-3 border border-border rounded-sm p-4 mt-3 max-w-md" data-testid="profile-email-confirm">
             <p className="text-sm text-foreground flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-              {hasPassword
-                ? "Or confirm it's you by signing in again, then type the new address once more. A sign-in counts for 10 minutes."
-                : "To confirm it's you, sign in again, then type the new address once more. A sign-in counts for 10 minutes."}
+              <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <span>
+                <span className="font-bold">Confirm it's you to change your email.</span>{" "}
+                {confirm.providers.length > 0
+                  ? "Sign in again and we'll send the link as soon as you're back."
+                  : confirm.hasPassword
+                    ? "Enter your password to send the link."
+                    : "Sign out, sign back in, then send the link again."}
+              </span>
             </p>
-            <div className="flex flex-wrap gap-2">
-              {reauthProviders.map((p) => (
-                <Button key={p} variant="outline" size="sm" onClick={() => { allowLeave(); pageNavigation.go(providerReauthUrl(p)); }}>
-                  Sign in with {PROVIDER_LABEL[p]}
-                </Button>
-              ))}
-            </div>
+            {confirm.providers.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {confirm.providers.map((p) => (
+                  <Button key={p} variant="outline" size="sm" onClick={() => confirmWithProvider(p)} data-testid={`profile-email-confirm-${p}`}>
+                    Continue with {PROVIDER_LABEL[p]}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {confirm.hasPassword && (
+              <div>
+                <label htmlFor="profile-email-password" className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">
+                  {confirm.providers.length > 0 ? "Or your password" : "Your password"}
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2 sm:items-start">
+                  <div className="relative w-full">
+                    <input
+                      id="profile-email-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") confirmWithPassword(); }}
+                      className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground focus:border-primary transition-colors"
+                      data-testid="profile-email-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={confirmWithPassword} disabled={password === "" || saving} className="shrink-0" data-testid="profile-email-confirm-password">
+                    Confirm and send
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
         <p className="text-xs text-muted-foreground mt-1">We'll send a link to the new address and tell your current address. Your email changes once you open the link.</p>

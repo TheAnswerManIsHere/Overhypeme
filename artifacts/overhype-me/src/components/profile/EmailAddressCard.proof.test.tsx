@@ -1,95 +1,152 @@
 /**
- * Issue #1717: changing the email asks the account's password, or, for an
- * account without one, sends the person to sign in again.
+ * Issue #1717: changing the email needs the owner confirmed. The card asks
+ * the server whether this session's sign-in still confirms a change, sends at
+ * once when it does, and otherwise offers a fresh Google or Apple sign-in or
+ * the password, finishing the change on its own after the sign-in returns
+ * (David, UAT of PR #1741 and PR #1748).
  *
- * @purpose Proves the email card shows a password field once a new address is typed on an account with a password, sends the password with the address and refuses locally without one, and on a "sign in again" refusal offers the account's own providers.
+ * @purpose Proves the email card sends straight away on a recent sign-in, asks how to confirm (the account's own providers, its password) when the sign-in is stale, sends the password from that panel, keeps the address across a provider sign-in and sends it on the return, and treats a server refusal as the final word.
  * @subsystem accounts-auth
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UserProfile } from "@workspace/api-client-react";
 
 const mutateAsync = vi.fn();
+const go = vi.fn();
 vi.mock("@workspace/api-client-react", () => ({
   useUpdateMyProfile: () => ({ mutateAsync }),
   getGetMyProfileQueryKey: () => ["/api/users/me"],
 }));
+vi.mock("@/lib/navigation", () => ({ pageNavigation: { go: (url: string) => go(url) } }));
 
 import { EmailAddressCard } from "./EmailAddressCard";
 
-function renderCard(profile: Partial<UserProfile>) {
+function renderCard(profile: Partial<UserProfile> = {}) {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <EmailAddressCard profile={{ email: "old@example.test", emailVerified: true, pendingEmail: null, ...profile } as UserProfile} />
+      <EmailAddressCard profile={{ email: "old@example.test", emailVerified: true, pendingEmail: null, hasPassword: true, linkedProviders: ["google", "apple"], ...profile } as UserProfile} />
     </QueryClientProvider>,
   );
 }
+
+function confirmState(state: { confirmedUntil: string | null; hasPassword: boolean; providers: string[] }) {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(state), { status: 200, headers: { "Content-Type": "application/json" } })));
+}
+
+const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 
 function typeNewEmail(value = "new@example.test") {
   fireEvent.change(screen.getByLabelText(/change your email/i), { target: { value } });
 }
 
-beforeEach(() => { mutateAsync.mockReset(); });
+beforeEach(() => {
+  mutateAsync.mockReset();
+  go.mockReset();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/profile");
+});
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("changing the email (Issue #1717)", () => {
-  it("asks the password on an account that has one, and sends it with the address", async () => {
+  it("sends at once when this session's sign-in still confirms a change, asking nothing", async () => {
+    confirmState({ confirmedUntil: inMinutes(8), hasPassword: true, providers: ["google"] });
     mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
-    renderCard({ hasPassword: true, linkedProviders: [] });
-    expect(screen.queryByTestId("profile-email-password")).toBeNull();
+    renderCard();
     typeNewEmail();
-    fireEvent.change(screen.getByTestId("profile-email-password"), { target: { value: "secret-pass" } });
     fireEvent.click(screen.getByTestId("profile-email-save"));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
+    expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
+    expect(screen.queryByTestId("profile-email-confirm")).toBeNull();
+    expect(screen.queryByTestId("profile-email-password")).toBeNull();
+  });
+
+  it("when the sign-in is stale, asks how to confirm — the account's own providers and its password — and sends nothing", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: true, providers: ["apple"] });
+    renderCard();
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    const panel = await screen.findByTestId("profile-email-confirm");
+    expect(panel.textContent).toMatch(/confirm it's you/i);
+    expect(screen.getByTestId("profile-email-confirm-apple")).toBeTruthy();
+    expect(screen.queryByTestId("profile-email-confirm-google")).toBeNull();
+    expect(screen.getByTestId("profile-email-password")).toBeTruthy();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("a confirmation about to run out is treated as gone, so the member is never sent into a refusal", async () => {
+    confirmState({ confirmedUntil: new Date(Date.now() + 10_000).toISOString(), hasPassword: false, providers: ["google"] });
+    renderCard({ hasPassword: false, linkedProviders: ["google"] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    expect(await screen.findByTestId("profile-email-confirm-google")).toBeTruthy();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("an account with no password is offered only its providers", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: ["google"] });
+    renderCard({ hasPassword: false, linkedProviders: ["google"] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    expect(await screen.findByTestId("profile-email-confirm-google")).toBeTruthy();
+    expect(screen.queryByTestId("profile-email-password")).toBeNull();
+  });
+
+  it("the password from the panel is sent with the address", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: true, providers: [] });
+    mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
+    renderCard({ linkedProviders: [] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    fireEvent.change(await screen.findByTestId("profile-email-password"), { target: { value: "secret-pass" } });
+    fireEvent.click(screen.getByTestId("profile-email-confirm-password"));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test", password: "secret-pass" } }));
     expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
   });
 
-  // UAT T1 of PR #1741: a password account that signed in with Google or
-  // Apple may not know its password; a blank password is sent, and a refusal
-  // offers both ways to confirm.
-  it("a blank password sends the address alone, and a refusal offers the password or the account's providers", async () => {
-    mutateAsync.mockRejectedValue({ data: { error: "Enter your password, or sign in again, to change your email.", code: "REAUTH_REQUIRED", hasPassword: true, providers: ["google", "apple"] } });
-    renderCard({ hasPassword: true, linkedProviders: ["google", "apple"] });
-    typeNewEmail();
-    fireEvent.click(screen.getByTestId("profile-email-save"));
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
-    expect(await screen.findByText(/enter your password, or sign in again/i)).toBeTruthy();
-    const reauth = await screen.findByTestId("profile-email-reauth");
-    expect(reauth.textContent).toMatch(/sign in with google/i);
-    expect(reauth.textContent).toMatch(/sign in with apple/i);
-    expect(screen.getByTestId("profile-email-password")).toBeTruthy();
-  });
-
-  it("a password account that signed in recently changes its email with the password left blank", async () => {
-    mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
-    renderCard({ hasPassword: true, linkedProviders: ["google"] });
-    typeNewEmail();
-    fireEvent.click(screen.getByTestId("profile-email-save"));
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
-    expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
-  });
-
-  it("an account without a password sends only the address, and is offered its providers when a fresh sign-in is needed", async () => {
-    mutateAsync.mockRejectedValue({ data: { error: "Sign in again", code: "REAUTH_REQUIRED", providers: ["google"] } });
-    renderCard({ hasPassword: false, linkedProviders: ["google"] });
-    typeNewEmail();
-    expect(screen.queryByTestId("profile-email-password")).toBeNull();
-    fireEvent.click(screen.getByTestId("profile-email-save"));
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
-    const reauth = await screen.findByTestId("profile-email-reauth");
-    expect(reauth.textContent).toMatch(/sign in with google/i);
-    expect(reauth.textContent).not.toMatch(/apple/i);
-  });
-
   it("a wrong password says so and clears the field", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: true, providers: [] });
     mutateAsync.mockRejectedValue({ data: { error: "That password is not right.", code: "REAUTH_FAILED" } });
-    renderCard({ hasPassword: true, linkedProviders: [] });
+    renderCard({ linkedProviders: [] });
     typeNewEmail();
-    const field = screen.getByTestId("profile-email-password") as HTMLInputElement;
-    fireEvent.change(field, { target: { value: "nope" } });
     fireEvent.click(screen.getByTestId("profile-email-save"));
+    fireEvent.change(await screen.findByTestId("profile-email-password"), { target: { value: "nope" } });
+    fireEvent.click(screen.getByTestId("profile-email-confirm-password"));
     expect(await screen.findByText(/that password is not right/i)).toBeTruthy();
     expect((screen.getByTestId("profile-email-password") as HTMLInputElement).value).toBe("");
+  });
+
+  it("Continue with Google keeps the address and goes to the sign-in, marked to come back here", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: ["google"] });
+    renderCard({ hasPassword: false, linkedProviders: ["google"] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
+    expect(window.sessionStorage.getItem("overhype.emailChange.pending")).toBe("new@example.test");
+    expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/google?returnTo="));
+    expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm");
+  });
+
+  it("back from the sign-in, the waiting address is sent without being typed again, and the address is cleaned", async () => {
+    window.sessionStorage.setItem("overhype.emailChange.pending", "new@example.test");
+    window.history.replaceState(null, "", "/profile?emailChange=confirm");
+    mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
+    renderCard();
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
+    expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
+    expect(window.location.search).toBe("");
+    expect(window.sessionStorage.getItem("overhype.emailChange.pending")).toBeNull();
+  });
+
+  it("a server refusal is the final word: the card that thought it was confirmed asks how to confirm", async () => {
+    confirmState({ confirmedUntil: inMinutes(5), hasPassword: true, providers: ["google"] });
+    mutateAsync.mockRejectedValue({ data: { error: "Sign in again.", code: "REAUTH_REQUIRED", hasPassword: true, providers: ["google"] } });
+    renderCard();
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    expect(await screen.findByTestId("profile-email-confirm-google")).toBeTruthy();
+    expect(screen.getByTestId("profile-email-password")).toBeTruthy();
   });
 });

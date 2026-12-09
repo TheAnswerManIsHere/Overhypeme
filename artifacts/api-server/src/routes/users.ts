@@ -69,6 +69,40 @@ function hasRecentSignIn(session: Request["authSession"]): boolean {
 }
 
 /**
+ * Until when this session's recent sign-in (or password confirmation)
+ * confirms an email change, or null when it no longer does: the same reading
+ * as `hasRecentSignIn`, as a time the Profile card can act on without the
+ * member having to know when they last signed in.
+ */
+function emailChangeConfirmedUntil(session: Request["authSession"], now: number = Date.now()): number | null {
+  const times = [session?.signedInAt, session?.passwordConfirmedAt].filter((t): t is number => typeof t === "number");
+  if (times.length === 0) return null;
+  const until = Math.max(...times) + FRESH_SIGN_IN_MS;
+  return until > now ? until : null;
+}
+
+// GET /users/me/email-change — what the Profile card needs before it sends a
+// change (Issue #1717): whether this session's sign-in still confirms one, and
+// until when, and the account's other ways to confirm (its password, its
+// linked Google and Apple). Reads only this session and the account's row.
+router.get("/users/me/email-change", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const [account] = await db
+    .select({ passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.user.id))
+    .limit(1);
+  if (!account) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const until = emailChangeConfirmedUntil(req.authSession);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    confirmedUntil: until === null ? null : new Date(until).toISOString(),
+    hasPassword: !!account.passwordHash,
+    providers: [account.googleLinked ? "google" : null, account.appleLinked ? "apple" : null].filter(Boolean),
+  });
+});
+
+/**
  * A profile photo's ACL change failed, so nothing was saved. A retryable media
  * error (its backup copy could not be made first) is 503 "try again shortly";
  * a missing object is the caller's bad path; anything else is 500.
