@@ -89,6 +89,37 @@ function useIdentityDismissed(): boolean {
   return useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
 }
 
+/**
+ * An explicit ask for the visitor's name (Issue #1731, version 2): "Make it
+ * about you" and a nameless "Make your own" open the same welcome panel the
+ * identity decision opens, whatever the decision says, and `then` runs once the
+ * name is saved. Closing it drops the request and changes nothing else.
+ */
+export interface IdentityRequest { then?: () => void }
+let identityRequest: IdentityRequest | null = null;
+const requestListeners = new Set<() => void>();
+function setIdentityRequest(next: IdentityRequest | null) {
+  identityRequest = next;
+  requestListeners.forEach((l) => l());
+}
+export function requestIdentity(then?: () => void) {
+  setIdentityRequest({ then });
+}
+/** Test seam: the explicit ask now open, if any. */
+export function identityRequestForTest(): IdentityRequest | null {
+  return identityRequest;
+}
+export function clearIdentityRequest() {
+  setIdentityRequest(null);
+}
+export function useIdentityRequest(): IdentityRequest | null {
+  return useSyncExternalStore(
+    (l) => { requestListeners.add(l); return () => requestListeners.delete(l); },
+    () => identityRequest,
+    () => identityRequest,
+  );
+}
+
 /** The sheet's close (×, Escape): this tab browses with the fallback identity until a name is chosen. */
 export function dismissIdentitySheet() {
   setDismissed(true);
@@ -146,6 +177,7 @@ export function takePendingActionForTest(): (() => void) | null {
 /** Test seam: forget any pending action, the landing lapse and the snapshot. */
 export function resetIdentityGateForTest() {
   pendingAction = null;
+  identityRequest = null;
   landingLapsed = false;
   askSnapshot = null;
   pendingListeners.forEach((l) => l());

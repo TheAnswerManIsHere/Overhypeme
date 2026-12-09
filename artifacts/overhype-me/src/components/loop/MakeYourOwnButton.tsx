@@ -3,11 +3,10 @@
  * @subsystem public-site
  */
 import { ArrowRight } from "lucide-react";
-import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { usePersonName } from "@/hooks/use-person-name";
 import { useAuth } from "@workspace/replit-auth-web";
-import { NamePromptDialog } from "@/components/welcome-prototype/MakeItAboutYou";
+import { requestIdentity } from "@/hooks/use-identity-gate";
 import { MAKE_YOUR_OWN_LABEL, MAKE_YOUR_OWN_SUBLINE } from "@/lib/loop-journey";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
@@ -49,22 +48,19 @@ function MakeLink({ href, testId }: { href: string; testId: string }) {
   const { name } = usePersonName();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
-  const [asking, setAsking] = useState(false);
   return (
-    <>
-      <Link
-        href={href}
-        className={`${BASE} hover:brightness-110`}
-        data-testid={testId}
-        onClick={(e) => {
-          if (user || name.trim()) return;
-          e.preventDefault();
-          setAsking(true);
-        }}
-      >
-        <Words waiting={false} />
-      </Link>
-      {asking && <NamePromptDialog open title="First, your name" onClose={() => setAsking(false)} onSaved={() => setLocation(href)} />}
-    </>
+    <Link
+      href={href}
+      className={`${BASE} hover:brightness-110`}
+      data-testid={testId}
+      onClick={(e) => {
+        if (user || name.trim()) return;
+        e.preventDefault();
+        // The same welcome panel as every other ask (Issue #1731, version 2), then on to the same place.
+        requestIdentity(() => setLocation(href));
+      }}
+    >
+      <Words waiting={false} />
+    </Link>
   );
 }

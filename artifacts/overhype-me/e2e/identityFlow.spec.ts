@@ -343,8 +343,8 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await expect(page.getByText(/Your Name out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
     await expectNoSheet(page);
     await page.getByTestId("make-it-about-you").click();
-    await page.getByTestId("name-prompt-input").fill("Raena");
-    await page.getByTestId("name-prompt-save").click();
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-name-input").fill("Raena");
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-save").click();
     await expect(page.getByText(/Raena out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
     await page.getByTitle("Share").filter({ visible: true }).first().click();
     await expect(page.getByRole("dialog").filter({ hasText: /share/i }).first()).toBeVisible();

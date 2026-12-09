@@ -5,7 +5,8 @@
  * @subsystem public-site
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { identityRequestForTest } from "@/hooks/use-identity-gate";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -100,8 +101,10 @@ describe("MemePage — Make your own (#851; launch Phase 6, increment 3)", () =>
     fireEvent.click(button);
     // A nameless visitor is asked for the name first, then goes on (Issue #1731).
     expect(location.history.at(-1)).toBe("/m/abc");
-    fireEvent.change(await screen.findByTestId("name-prompt-input"), { target: { value: "Amanda" } });
-    fireEvent.click(screen.getByTestId("name-prompt-save"));
+    // The welcome panel takes the name (mounted at route level, not here); once saved, the visitor goes on.
+    const request = identityRequestForTest();
+    expect(request).not.toBeNull();
+    act(() => request!.then!());
     expect(location.history.at(-1)).toBe(`/signup?from=${encodeURIComponent("/facts/42/meme")}`);
   });
 });
