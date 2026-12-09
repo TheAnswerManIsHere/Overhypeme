@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a wheel or trackpad gesture moves one card, its inertia tail swallowed, and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
+ * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a wheel or trackpad gesture moves one card, its inertia tail swallowed, and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, type RefObject } from "react";
@@ -239,23 +239,43 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     } | null = null;
     const docTop = (id: number) => (cards.current.get(id)?.getBoundingClientRect().top ?? 0) + window.scrollY;
 
+    // A mouse or pen button held on the page — the page's scroll bar being
+    // dragged is one (Chromium sends its press and release) — holds the idle
+    // snap: the page goes where the reader drags it, pauses included, and
+    // settles on a card once they let go (Issue #1753). A release the page
+    // never hears (let go outside the window) ends with the pointer's next
+    // move with no button down, or the window losing focus.
+    let held = false, scrolledWhileHeld = false;
+    const press = (e: PointerEvent) => { if (e.pointerType !== "touch") { held = true; scrolledWhileHeld = false; } };
+    const letGo = () => {
+      if (!held) return;
+      held = false;
+      if (scrolledWhileHeld) armSnap();
+    };
+    const hover = (e: PointerEvent) => { if (held && e.buttons === 0) letGo(); };
+
+    // A wheel, a keyboard or a swipe that began off the list: snap once it stops.
+    // Never off the very top of the page, however near the first card's
+    // resting place is: without the strip that place is a few pixels down,
+    // closer than AT_REST_PX, and the top is where a pull down lands and the
+    // browser's pull-to-refresh lives (Issue #1730).
+    const armSnap = () => {
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => {
+        // A glide or drag begun since the scroll that armed this owns the list.
+        if (gesture || anim.current != null || held) return;
+        if (pastEnd() || aboveStart() || window.scrollY <= 0 || released.current || pageLocked()) return;
+        const f = facts[nearest()];
+        if (f) glideTo(f.id);
+      }, SCROLL_IDLE_MS);
+    };
     const onScroll = () => {
       window.clearTimeout(idle);
       // Free above the first card, a short screen's bars are always shown.
       if (chromeHidden() && isShortScreen() && (window.scrollY <= 0 || aboveStart())) setChromeHidden(false);
       if (gesture || anim.current != null || released.current) return;
-      // A wheel, a keyboard or a swipe that began off the list: snap once it stops.
-      // Never off the very top of the page, however near the first card's
-      // resting place is: without the strip that place is a few pixels down,
-      // closer than AT_REST_PX, and the top is where a pull down lands and the
-      // browser's pull-to-refresh lives (Issue #1730).
-      idle = window.setTimeout(() => {
-        // A glide or drag begun since the scroll that armed this owns the list.
-        if (gesture || anim.current != null) return;
-        if (pastEnd() || aboveStart() || window.scrollY <= 0 || released.current || pageLocked()) return;
-        const f = facts[nearest()];
-        if (f) glideTo(f.id);
-      }, SCROLL_IDLE_MS);
+      if (held) { scrolledWhileHeld = true; return; }
+      armSnap();
     };
     const down = (e: TouchEvent) => {
       const t = e.touches[0];
@@ -389,6 +409,11 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     window.addEventListener("touchmove", move, { passive: false });
     window.addEventListener("touchend", up, { passive: true });
     window.addEventListener("touchcancel", up, { passive: true });
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("pointerup", letGo, true);
+    window.addEventListener("pointercancel", letGo, true);
+    window.addEventListener("pointermove", hover, true);
+    window.addEventListener("blur", letGo);
     return () => {
       resized?.disconnect();
       window.removeEventListener("scroll", onScroll);
@@ -398,6 +423,11 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", up);
       window.removeEventListener("touchcancel", up);
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("pointerup", letGo, true);
+      window.removeEventListener("pointercancel", letGo, true);
+      window.removeEventListener("pointermove", hover, true);
+      window.removeEventListener("blur", letGo);
       window.clearTimeout(idle);
       stop();
     };
