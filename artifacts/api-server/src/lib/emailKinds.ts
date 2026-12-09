@@ -16,6 +16,8 @@ export const EMAIL_KINDS = {
   email_change_verification: ACCOUNT,
   /** Issue #1717: the account's current address is told a change was requested. */
   email_change_requested: ACCOUNT,
+  /** Issue #1717: the code that confirms an email change from inside the Profile card. */
+  email_change_code: ACCOUNT,
   password_reset: ACCOUNT,
   review_result: ACCOUNT,
   billing_payment_action: ACCOUNT,

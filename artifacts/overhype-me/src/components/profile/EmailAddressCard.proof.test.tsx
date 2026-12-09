@@ -32,7 +32,7 @@ function renderCard(profile: Partial<UserProfile> = {}) {
   );
 }
 
-function confirmState(state: { confirmedUntil: string | null; hasPassword: boolean; providers: string[] }) {
+function confirmState(state: { confirmedUntil: string | null; hasPassword: boolean; providers: string[]; codeTo?: string | null }) {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(state), { status: 200, headers: { "Content-Type": "application/json" } })));
 }
 
@@ -188,5 +188,58 @@ describe("changing the email (Issue #1717)", () => {
     fireEvent.click(await screen.findByTestId("profile-email-confirm-apple"));
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/apple?returnTo="));
+  });
+  // UAT T1 of PR #1758 (David): "If you want them to log in again you need to
+  // surface a login request that they respond to, don't tell them to go log
+  // out and log back in!!!" — an account with no password and no Google or
+  // Apple confirms with an emailed code, in the card.
+  it("an account with no password and no providers is offered an emailed code, never told to sign out", async () => {
+    const calls: { url: string; body?: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url.endsWith("api/users/me/email-change")) return new Response(JSON.stringify({ confirmedUntil: null, hasPassword: false, providers: [], codeTo: "ov***@gmail.com" }), { status: 200 });
+      if (url.endsWith("api/users/me/email-change/code")) return new Response(JSON.stringify({ sentTo: "ov***@gmail.com" }), { status: 200 });
+      if (url.endsWith("api/users/me/email-change/code/verify")) return new Response(JSON.stringify({ confirmedUntil: inMinutes(10) }), { status: 200 });
+      return new Response("{}", { status: 404 });
+    }));
+    mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
+    renderCard({ hasPassword: false, linkedProviders: [] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    const panel = await screen.findByTestId("profile-email-confirm");
+    expect(panel.textContent).not.toMatch(/sign out/i);
+    expect(panel.textContent).toMatch(/email you a code/i);
+    fireEvent.click(screen.getByTestId("profile-email-code-send"));
+    fireEvent.change(await screen.findByTestId("profile-email-code-input"), { target: { value: "123456" } });
+    expect(screen.getByText(/code sent to ov\*\*\*@gmail\.com/i)).toBeTruthy();
+    fireEvent.click(screen.getByTestId("profile-email-code-confirm"));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { email: "new@example.test" } }));
+    expect(calls.find((c) => c.url.endsWith("code/verify"))?.body).toEqual({ code: "123456" });
+    expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
+  });
+
+  it("a wrong code says so and sends nothing", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("api/users/me/email-change")) return new Response(JSON.stringify({ confirmedUntil: null, hasPassword: false, providers: [], codeTo: "ov***@gmail.com" }), { status: 200 });
+      if (url.endsWith("api/users/me/email-change/code")) return new Response(JSON.stringify({ sentTo: "ov***@gmail.com" }), { status: 200 });
+      return new Response(JSON.stringify({ error: "That code isn't right. Check the email and try again.", code: "CODE_WRONG" }), { status: 400 });
+    }));
+    renderCard({ hasPassword: false, linkedProviders: [] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    fireEvent.click(await screen.findByTestId("profile-email-code-send"));
+    fireEvent.change(await screen.findByTestId("profile-email-code-input"), { target: { value: "000000" } });
+    fireEvent.click(screen.getByTestId("profile-email-code-confirm"));
+    expect(await screen.findByText(/that code isn't right/i)).toBeTruthy();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("an account with Google is offered the code as well, so nobody has to leave the page", async () => {
+    confirmState({ confirmedUntil: null, hasPassword: false, providers: ["google"], codeTo: "ov***@gmail.com" });
+    renderCard({ hasPassword: false, linkedProviders: ["google"] });
+    typeNewEmail();
+    fireEvent.click(screen.getByTestId("profile-email-save"));
+    expect(await screen.findByTestId("profile-email-confirm-google")).toBeTruthy();
+    expect(screen.getByTestId("profile-email-code-send").textContent).toMatch(/or email a code to ov\*\*\*@gmail\.com/i);
   });
 });

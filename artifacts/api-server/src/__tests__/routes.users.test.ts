@@ -34,7 +34,7 @@ import {
   asyncJobsTable,
   rateLimitCountersTable,
 } from "@workspace/db/schema";
-import { eq, like, sql, and, inArray } from "drizzle-orm";
+import { eq, like, sql, and, inArray, desc } from "drizzle-orm";
 
 import usersRouter from "../routes/users.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
@@ -545,6 +545,89 @@ describe("PATCH /users/me — an email change proves it is the owner", () => {
       const change = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
       assert.equal(change.status === 200, read.body.confirmedUntil !== null, `signed in ${ago} ms ago`);
     }
+  });
+
+  // UAT T1 of PR #1758 (David): never send a member off to sign out — every
+  // account can confirm in place with a code emailed to its current address.
+  async function emailedCode(to: string, run: () => Promise<unknown>): Promise<string> {
+    const prior = process.env["RESEND_API_KEY_DEV"];
+    process.env["RESEND_API_KEY_DEV"] = "re_producer_check";
+    try {
+      await run();
+      const [row] = await db.select().from(asyncJobsTable).where(and(
+        eq(asyncJobsTable.queue, "email"),
+        sql`${asyncJobsTable.payload}->>'to' = ${to}`,
+        sql`${asyncJobsTable.payload}->>'kind' = 'email_change_code'`,
+      )).orderBy(desc(asyncJobsTable.createdAt)).limit(1);
+      assert.ok(row, "a code email is queued to the current address");
+      const m = /Your code is (\d{6})/.exec((row.payload as { text: string }).text);
+      assert.ok(m, "the email carries a six-digit code");
+      return m![1]!;
+    } finally {
+      if (prior === undefined) delete process.env["RESEND_API_KEY_DEV"]; else process.env["RESEND_API_KEY_DEV"] = prior;
+    }
+  }
+
+  it("an account with no password and no Google or Apple confirms an email change with an emailed code, in place", async () => {
+    const userId = await createTestUser();
+    const sid = await createSession({
+      user: { id: userId } as unknown as SessionData["user"],
+      access_token: "test-token",
+      signedInAt: Date.now() - 11 * 60 * 1000,
+    } as SessionData, userId);
+    const auth = { authorization: `Bearer ${sid}` };
+
+    const read = await request(makeApp()).get("/users/me/email-change").set(auth);
+    assert.equal(read.body.confirmedUntil, null);
+    assert.equal(read.body.codeTo, `${userId.slice(0, 2)}***@test.local`);
+
+    const refused = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+    assert.equal(refused.status, 401);
+
+    let sent: request.Response | undefined;
+    const code = await emailedCode(`${userId}@test.local`, async () => {
+      sent = await request(makeApp()).post("/users/me/email-change/code").set(auth).send({});
+    });
+    assert.equal(sent!.status, 200);
+    assert.equal(sent!.body.sentTo, `${userId.slice(0, 2)}***@test.local`);
+
+    const wrongCode = code === "000000" ? "111111" : "000000";
+    const wrong = await request(makeApp()).post("/users/me/email-change/code/verify").set(auth).send({ code: wrongCode });
+    assert.equal(wrong.status, 400);
+    assert.equal(wrong.body.code, "CODE_WRONG");
+
+    const right = await request(makeApp()).post("/users/me/email-change/code/verify").set(auth).send({ code });
+    assert.equal(right.status, 200);
+    assert.ok(new Date(right.body.confirmedUntil).getTime() > Date.now() + 9 * 60 * 1000);
+
+    const accepted = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+    assert.equal(accepted.status, 200);
+
+    const reused = await request(makeApp()).post("/users/me/email-change/code/verify").set(auth).send({ code });
+    assert.equal(reused.status, 400, "a code works once");
+  });
+
+  it("five wrong tries end the code, even before the right one", async () => {
+    const userId = await createTestUser();
+    const sid = await bearerForUser(userId);
+    const auth = { authorization: `Bearer ${sid}` };
+    const code = await emailedCode(`${userId}@test.local`, () => request(makeApp()).post("/users/me/email-change/code").set(auth).send({}));
+    const wrongCode = code === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++) {
+      const res = await request(makeApp()).post("/users/me/email-change/code/verify").set(auth).send({ code: wrongCode });
+      assert.equal(res.body.code, "CODE_WRONG", `try ${i + 1}`);
+    }
+    const late = await request(makeApp()).post("/users/me/email-change/code/verify").set(auth).send({ code });
+    assert.equal(late.status, 400);
+    assert.equal(late.body.code, "CODE_EXPIRED");
+  });
+
+  it("codes sent are limited per account", async () => {
+    const userId = await createTestUser();
+    const sid = await bearerForUser(userId);
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push((await request(makeApp()).post("/users/me/email-change/code").set({ authorization: `Bearer ${sid}` }).send({})).status);
+    assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
   });
 
   it("the name fields still save without a password", async () => {

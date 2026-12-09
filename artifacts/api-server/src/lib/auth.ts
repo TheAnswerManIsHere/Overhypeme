@@ -45,6 +45,14 @@ export interface SessionData {
   signInMethod?: SignInMethod;
   /** When the account's password was last confirmed on this session to connect a sign-in method (Issue #846). */
   passwordConfirmedAt?: number;
+  /**
+   * The code emailed to the account's current address to confirm an email
+   * change (Issue #1717): its SHA-256, when it stops working, and the wrong
+   * tries so far. Held here only, never sent back.
+   */
+  emailChangeCode?: { hash: string; expiresAt: number; attempts: number };
+  /** When that code was entered correctly on this session: confirms an email change for the window, nothing else. */
+  emailCodeConfirmedAt?: number;
 }
 
 // The bootstrap admin email is always granted admin access regardless of the
