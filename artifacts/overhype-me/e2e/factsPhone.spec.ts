@@ -817,9 +817,9 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await cdp.detach();
     };
-    await swipeAt(col.x + col.width / 2);
-    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
-    for (const [x, next] of [[col.x / 2, "9101"], [col.x + col.width + (1180 - col.x - col.width) / 2, "9102"]] as const) {
+    await swipeAt(col.x + col.width / 2); // the first card is in view at load: on to the second (Issue #1778)
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    for (const [x, next] of [[col.x / 2, "9102"], [col.x + col.width + (1180 - col.x - col.width) / 2, "9103"]] as const) {
       // The farthest the page goes, frame by frame, until it rests.
       const furthest = page.evaluate(() => new Promise<number>((done) => {
         let max = scrollY;
@@ -844,6 +844,28 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await cdp.detach();
   }
 
+  // Issue #1778: on a tablet the page loads a few pixels above the first
+  // card's resting place, with that card whole on screen, so the first swipe
+  // only glided it those few pixels and looked like a bounce back.
+  test("the first swipe after the page loads moves on to the second card (Issue #1778)", async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    await swipeAt(page, col.x + col.width / 2, 650, 400);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    // The next swipe carries on one card, and one back returns to the first.
+    await swipeAt(page, col.x + col.width / 2, 650, 400);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+    for (const back of ["9101", "9100"]) {
+      await swipeAt(page, col.x + col.width / 2, 400, 650);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(back);
+    }
+  });
+
   // Issue #1771: the top navigation (the top bar, the Facts/Library/Activity
   // row and the Facts bar with its tabs) sits above the list, so a finger that
   // started there got the browser's own scroll and its long coast.
@@ -855,7 +877,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
     const mid = col.x + col.width / 2;
-    for (const next of ["9100", "9101", "9102"]) {
+    for (const next of ["9101", "9102"]) { // the first card is in view at load (Issue #1778)
       await swipeAt(page, mid, 650, 400);
       await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(next);
     }
@@ -901,8 +923,8 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await page.goto("/goat");
     const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
     await swipeAt(page, col.x + col.width / 2, 650, 400);
-    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
-    const first = page.getByTestId("hero-fact-card").first();
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101"); // the first card is in view at load (Issue #1778)
+    const first = page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]');
     const y0 = await page.evaluate(() => scrollY);
     await first.getByTitle("Share").click();
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -914,7 +936,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
     await page.waitForTimeout(400);
-    expect(await restingCard(page)).toBe("9100");
+    expect(await restingCard(page)).toBe("9101");
   });
 
   test("below the list, at the foot of the page, a swipe beside the column is the browser's either way (PR #1757, round 1)", async ({ page }) => {
