@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
-import { SHOW_SIDEWAYS_KEY } from "@/hooks/use-sideways-phone";
+import { SHOW_SIDEWAYS_KEY, reloadShowSidewaysForTest } from "@/hooks/use-sideways-phone";
 import Home from "./Home";
 
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
@@ -30,6 +30,7 @@ vi.mock("@/hooks/use-sideways-phone", async (orig) => ({ ...(await orig<typeof i
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 function renderAt(path = "/goat") {
+  reloadShowSidewaysForTest();
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = new URL(input, "http://localhost");

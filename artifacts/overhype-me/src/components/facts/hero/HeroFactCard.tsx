@@ -35,7 +35,7 @@ function Placeholder() {
 export function HeroFactCard({ fact, showRank, picture, upright = false }: {
   fact: FactSummary;
   showRank: boolean;
-  /** The upright-phone layout and size, whatever the viewport (the list's free mode). */
+  /** The upright-phone layout whatever the viewport (the list's free mode, whose column sets --upright-h for the heights). */
   upright?: boolean;
   /** Undefined until its batch answers: the card draws the placeholder on the right meanwhile. */
   picture: HeroPicture | undefined;
@@ -120,20 +120,18 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
       ) : wide ? (
         <>
           {/* The fact keeps the room a portrait card gives it (55% of the width
-              by 44svh is about 24svh at full width); the picture follows whole,
+              by 44svh is about 24svh at full width; in the list's free mode,
+              of the device's upright height, --upright-h, not the viewport's);
+              the picture follows whole,
               16:9 at full width. On a short phone that would push the card past
               the bottom navigation, so its height is capped at the room the
               list measures for a card (--hero-room), less this card's own text
               box and action row (96 px with its border). Capped, the picture
               is letterboxed, never cropped. */}
-          <div
-            className={cn("flex flex-col p-3.5", !upright && "h-[24svh] min-h-[165px]")}
-            style={upright ? { height: "max(165px, calc(var(--upright-h) * 0.24))" } : undefined}
-            data-testid="hero-text"
-          >{text}</div>
+          <div className="h-[max(165px,calc(var(--upright-h,100svh)*0.24))] flex flex-col p-3.5" data-testid="hero-text">{text}</div>
           <div
             className="w-full aspect-[16/9] bg-secondary"
-            style={upright ? undefined : { maxHeight: "calc(var(--hero-room, 100svh) - max(24svh, 165px) - 96px)" }}
+            style={{ maxHeight: "calc(var(--hero-room, var(--upright-h, 100svh)) - max(calc(var(--upright-h, 100svh) * 0.24), 165px) - 96px)" }}
             data-testid="hero-picture"
           >
             {picture?.source === "example" && src
@@ -142,11 +140,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
           </div>
         </>
       ) : (
-        <div
-          className={cn("flex flex-row-reverse", !upright && "h-[44svh] min-h-[300px]")}
-          style={upright ? { height: "max(300px, calc(var(--upright-h) * 0.44))" } : undefined}
-          data-testid="hero-body"
-        >
+        <div className="flex flex-row-reverse h-[max(300px,calc(var(--upright-h,100svh)*0.44))]" data-testid="hero-body">
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
             {!src ? <Placeholder />
               : picture?.source === "example"

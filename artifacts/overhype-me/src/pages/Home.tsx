@@ -174,10 +174,11 @@ export default function Home() {
   useLayoutEffect(() => {
     if (rotateMessage) window.scrollTo(0, 0);
   }, [rotateMessage]);
-  const upright = freeList ? uprightScreen() : null;
-  const freeColumn: CSSProperties | undefined = upright
-    ? ({ maxWidth: `${upright.width + 32}px`, "--upright-h": `${upright.height}px` } as CSSProperties)
-    : undefined;
+  const freeColumn = useMemo((): CSSProperties | undefined => {
+    if (!freeList) return undefined;
+    const { width, height } = uprightScreen();
+    return { maxWidth: `${width + 32}px`, "--upright-h": `${height}px` } as CSSProperties;
+  }, [freeList]);
 
   // The strip waits for the open tab's first screen, which it never offers.
   const firstIds = facts.slice(0, FIRST_SCREEN_FACTS).map((f) => f.id).join(",");

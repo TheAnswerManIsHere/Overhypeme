@@ -23,11 +23,7 @@ describe("a phone held sideways", () => {
     expect(isSidewaysPhone({ ...phone, screenWidth: 440, screenHeight: 956 })).toBe(true); // the largest iPhone
   });
 
-  it("is not a phone held upright", () => {
-    expect(isSidewaysPhone({ ...phone, orientationType: "portrait-primary", legacyOrientation: 0 })).toBe(false);
-  });
-
-  it("is not an upright phone whose keyboard made the visible page wider than tall: the screen's orientation stays portrait", () => {
+  it("is not a phone held upright, even one whose keyboard made the visible page wider than tall: the screen's orientation stays portrait", () => {
     expect(isSidewaysPhone({ ...phone, orientationType: "portrait-primary", legacyOrientation: 0 })).toBe(false);
   });
 

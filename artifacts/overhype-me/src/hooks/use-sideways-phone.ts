@@ -2,7 +2,7 @@
  * @purpose Whether this device is a phone held sideways, for the Facts page's "Turn your phone upright" message (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md), and the visitor's "Show them anyway" choice, kept for the tab's life. A device fact, never a viewport one: a touch screen whose screen is phone-sized (its short side 500px or less), turned landscape by the screen's orientation (so an upright phone's keyboard never counts), and never an iPad in either of its browser identities, whatever its screen reports (Safari's fingerprinting protection can report a small window's size). Read on the first render and kept current as the device turns. The global short-screen layout (use-mobile.tsx) is untouched.
  * @subsystem public-site
  */
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 /** A screen whose short side is this or less is a phone's: iPhones report 320–440, every iPad 744 or more. */
 export const PHONE_SCREEN_MAX_PX = 500;
@@ -39,6 +39,7 @@ function landscape({ orientationType, legacyOrientation }: Pick<DeviceSignals, "
 
 /** The decision, from the device's signals alone. */
 export function isSidewaysPhone(s: DeviceSignals): boolean {
+  // The cheap reading first: most screens are not a phone's.
   const shortSide = Math.min(s.screenWidth, s.screenHeight);
   return s.coarse && shortSide > 0 && shortSide <= PHONE_SCREEN_MAX_PX && !isIpad(s) && landscape(s);
 }
@@ -58,6 +59,7 @@ export function readDeviceSignals(): DeviceSignals | null {
 }
 
 function snapshot(): boolean {
+  if (typeof screen === "undefined" || Math.min(screen.width, screen.height) > PHONE_SCREEN_MAX_PX) return false;
   const s = readDeviceSignals();
   return s != null && isSidewaysPhone(s);
 }
@@ -88,23 +90,28 @@ export function uprightScreen(): { height: number; width: number } {
 /** Where "Show them anyway" is kept: for the tab's life, across reloads and navigation. */
 export const SHOW_SIDEWAYS_KEY = "overhype_facts_show_sideways";
 
-const showListeners = new Set<() => void>();
-/** The choice where storage is refused: it lasts while the page does. */
-let memoryShow = false;
+// Held at module level and read from storage once, as the identity sheet's
+// own tab-lifetime flag is (use-identity-gate.ts).
 function readShow(): boolean {
-  try { return memoryShow || sessionStorage.getItem(SHOW_SIDEWAYS_KEY) === "1"; } catch { return memoryShow; }
+  try { return sessionStorage.getItem(SHOW_SIDEWAYS_KEY) === "1"; } catch { return false; }
+}
+let shown = typeof window === "undefined" ? false : readShow();
+const showListeners = new Set<() => void>();
+function chooseShow() {
+  shown = true;
+  try { sessionStorage.setItem(SHOW_SIDEWAYS_KEY, "1"); } catch { /* blocked storage: the choice lasts this page load only */ }
+  showListeners.forEach((l) => l());
 }
 function subscribeShow(onChange: () => void) {
   showListeners.add(onChange);
   return () => { showListeners.delete(onChange); };
 }
+const getShown = () => shown;
+
+/** For tests: read the choice from storage again. */
+export function reloadShowSidewaysForTest() { shown = readShow(); }
 
 /** Whether the visitor chose "Show them anyway" in this tab, and the way to choose it. */
 export function useShowSidewaysAnyway(): [boolean, () => void] {
-  const shown = useSyncExternalStore(subscribeShow, readShow, () => false);
-  const show = useCallback(() => {
-    try { sessionStorage.setItem(SHOW_SIDEWAYS_KEY, "1"); } catch { memoryShow = true; }
-    showListeners.forEach((l) => l());
-  }, []);
-  return [shown, show];
+  return [useSyncExternalStore(subscribeShow, getShown, () => false), chooseShow];
 }
