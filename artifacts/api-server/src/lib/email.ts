@@ -989,32 +989,6 @@ function deletionDate(when: Date): string {
 }
 
 /**
- * The code that confirms an email change from inside the Profile card
- * (Issue #1717), sent to the address the account has now: a member with no
- * password and no Google or Apple sign-in confirms this way, and anyone else
- * may.
- */
-export function buildEmailChangeCodeEmail(code: string): Pick<EmailPayload, "subject" | "text" | "html"> {
-  const subject = `${code} is your Overhype.me confirmation code`;
-  const text = [
-    "CONFIRM IT'S YOU.",
-    "",
-    `Your code is ${code}. Enter it on your profile to change your email address. It works for 10 minutes.`,
-    "",
-    "Didn't ask for this? Someone signed in to your account may be trying to change its email. Ignore this message, and change your password if you have one.",
-    "",
-    "— The Overhype.me Team",
-  ].join("\n");
-  const body = `
-<h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">Confirm It&#39;s You.</h1>
-<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Enter this code on your profile to change your email address. It works for 10&nbsp;minutes.</p>
-<p style="margin:0 0 28px;font-size:32px;font-weight:700;letter-spacing:6px;color:#ffffff;">${escapeHtml(code)}</p>
-<p style="margin:0;font-size:12px;color:#888888;line-height:1.7;font-family:'Inter',-apple-system,sans-serif;">Didn&#39;t ask for this? Someone signed in to your account may be trying to change its email. Ignore this message, and change your password if you have&nbsp;one.</p>`;
-  const html = buildEmailShell(body, "You&#39;re receiving this because an email change was started on your Overhype.me account.");
-  return { subject, text, html };
-}
-
-/**
  * Sent to the address an account has when a change to another address is
  * requested (Issue #1717), so an owner whose signed-in browser someone else is
  * using hears of it before the new address's link is opened.

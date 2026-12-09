@@ -340,17 +340,7 @@ the typed address, with the account that typed it, in this tab's
 card sends the change on its own, **only when the account on the page is
 that account** (PR #1758 round 1: the sign-in signs in whichever account the
 chosen identity reaches). A different account, or a record naming no account,
-sends nothing and is told so. **Nobody is sent away to sign out** (David, UAT
-of PR #1758, 2026-12-09: "surface a login request that they respond to, don't
-tell them to go log out and log back in"): the panel also offers a code
-emailed to the account's current address (`POST /users/me/email-change/code`,
-5 an hour per account, a 6-digit code held as its SHA-256 on the session for
-10 minutes; `POST /users/me/email-change/code/verify`, 10 tries per 15 minutes
-per account and 5 per code, a right one setting `emailCodeConfirmedAt`, which
-confirms an email change for the same window and nothing else). It is the only
-way for an account with no password and no Google or Apple sign-in, and an
-extra one for everyone else; `GET /users/me/email-change` names where it would
-go (`codeTo`, masked). A server
+sends nothing and is told so. A server
 `REAUTH_REQUIRED` always reopens the panel, so the server stays the judge.
 Part 2 of the issue (the
 register and sign-in answers that tell whether an address has an account)

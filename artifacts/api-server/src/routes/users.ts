@@ -6,7 +6,7 @@ import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { copyProviderPictureIn, offerPictureFetcher, offerWaits, providerPictureCheck } from "../lib/providerPicture";
-import { FRESH_SIGN_IN_MS, takeProviderPicture, updateSession } from "../lib/auth";
+import { FRESH_SIGN_IN_MS, takeProviderPicture } from "../lib/auth";
 import {
   checkConfirmationVersion,
   confirmedPhotoPaths,
@@ -28,7 +28,7 @@ import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
 import crypto from "crypto";
-import { sendEmail, buildEmailChangeVerificationEmail, buildEmailChangeRequestedEmail, buildEmailChangeCodeEmail } from "../lib/email";
+import { sendEmail, buildEmailChangeVerificationEmail, buildEmailChangeRequestedEmail } from "../lib/email";
 import bcrypt from "bcryptjs";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { hasConnectProof } from "../lib/signInIdentities";
@@ -64,9 +64,8 @@ const EMAIL_CHANGE_RATE = { limit: 5, windowMs: 60 * 60 * 1000 };
  */
 function hasRecentSignIn(session: Request["authSession"]): boolean {
   if (hasConnectProof(session, false)) return true;
-  const now = Date.now();
-  return [session?.passwordConfirmedAt, session?.emailCodeConfirmedAt]
-    .some((at) => typeof at === "number" && now - at <= FRESH_SIGN_IN_MS);
+  const at = session?.passwordConfirmedAt;
+  return typeof at === "number" && Date.now() - at <= FRESH_SIGN_IN_MS;
 }
 
 /**
@@ -76,7 +75,7 @@ function hasRecentSignIn(session: Request["authSession"]): boolean {
  * member having to know when they last signed in.
  */
 function emailChangeConfirmedUntil(session: Request["authSession"], now: number = Date.now()): number | null {
-  const times = [session?.signedInAt, session?.passwordConfirmedAt, session?.emailCodeConfirmedAt].filter((t): t is number => typeof t === "number");
+  const times = [session?.signedInAt, session?.passwordConfirmedAt].filter((t): t is number => typeof t === "number");
   if (times.length === 0) return null;
   const until = Math.max(...times) + FRESH_SIGN_IN_MS;
   return until > now ? until : null;
@@ -89,7 +88,7 @@ function emailChangeConfirmedUntil(session: Request["authSession"], now: number 
 router.get("/users/me/email-change", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const [account] = await db
-    .select({ email: usersTable.email, passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
+    .select({ passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
     .from(usersTable)
     .where(eq(usersTable.id, req.user.id))
     .limit(1);
@@ -100,85 +99,7 @@ router.get("/users/me/email-change", async (req: Request, res: Response) => {
     confirmedUntil: until === null ? null : new Date(until).toISOString(),
     hasPassword: !!account.passwordHash,
     providers: [account.googleLinked ? "google" : null, account.appleLinked ? "apple" : null].filter(Boolean),
-    // Every account with an address can confirm by a code sent to it.
-    codeTo: account.email ? maskAddress(account.email) : null,
   });
-});
-
-/** `ov***@gmail.com`: enough for the member to recognise, not the whole address. */
-function maskAddress(address: string): string {
-  const at = address.lastIndexOf("@");
-  if (at <= 0) return "***";
-  return `${address.slice(0, Math.min(2, at))}***${address.slice(at)}`;
-}
-
-const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
-const EMAIL_CODE_MAX_TRIES = 5;
-/** Per account: codes sent, and codes tried (Issue #1717). */
-const EMAIL_CODE_SEND_RATE = { limit: 5, windowMs: 60 * 60 * 1000 };
-const EMAIL_CODE_TRY_RATE = { limit: 10, windowMs: 15 * 60 * 1000 };
-
-function codeHash(code: string): string {
-  return crypto.createHash("sha256").update(code).digest("hex");
-}
-
-async function limited(res: Response, endpoint: string, userId: string, config: { limit: number; windowMs: number }): Promise<boolean> {
-  const result = await checkSharedRateLimit({ endpoint, userId }, config);
-  if (result.allowed) return false;
-  res.setHeader("Retry-After", String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))));
-  res.status(429).json({ error: "Too many attempts. Please try again later." });
-  return true;
-}
-
-// POST /users/me/email-change/code — sends a 6-digit code to the account's
-// current address (Issue #1717). The confirmation every account has: a member
-// with no password and no Google or Apple sign-in confirms an email change
-// here, without leaving the page. The code is held on this session only.
-router.post("/users/me/email-change/code", async (req: Request, res: Response) => {
-  if (!req.isAuthenticated() || !req.authSessionId || !req.authSession) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const userId = req.user.id;
-  if (await limited(res, "users.email-change.code", userId, EMAIL_CODE_SEND_RATE)) return;
-  const [account] = await db.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  if (!account?.email) { res.status(400).json({ error: "This account has no email address to send a code to.", code: "NO_EMAIL" }); return; }
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
-  req.authSession = { ...req.authSession, emailChangeCode: { hash: codeHash(code), expiresAt: Date.now() + EMAIL_CODE_TTL_MS, attempts: 0 } };
-  await updateSession(req.authSessionId, req.authSession);
-  try {
-    await sendEmail({ to: account.email, kind: "email_change_code", ...buildEmailChangeCodeEmail(code) });
-  } catch (err) {
-    logger.error({ err }, "[users] Failed to send the email change code");
-    res.status(502).json({ error: "We couldn't send the code. Try again in a minute." });
-    return;
-  }
-  res.json({ sentTo: maskAddress(account.email) });
-});
-
-// POST /users/me/email-change/code/verify — body { code }. A right code
-// confirms an email change on this session for the same 10 minutes a sign-in
-// does; five wrong tries end the code.
-router.post("/users/me/email-change/code/verify", async (req: Request, res: Response) => {
-  if (!req.isAuthenticated() || !req.authSessionId || !req.authSession) { res.status(401).json({ error: "Unauthorized" }); return; }
-  if (await limited(res, "users.email-change.verify", req.user.id, EMAIL_CODE_TRY_RATE)) return;
-  const typed = typeof (req.body as { code?: unknown } | null)?.code === "string" ? ((req.body as { code: string }).code).replace(/\s+/g, "") : "";
-  const held = req.authSession.emailChangeCode;
-  if (!held || held.expiresAt < Date.now() || held.attempts >= EMAIL_CODE_MAX_TRIES) {
-    req.authSession = { ...req.authSession, emailChangeCode: undefined };
-    await updateSession(req.authSessionId, req.authSession);
-    res.status(400).json({ error: "That code has expired. Send a new one.", code: "CODE_EXPIRED" });
-    return;
-  }
-  const a = Buffer.from(codeHash(typed), "hex");
-  const b = Buffer.from(held.hash, "hex");
-  if (!/^\d{6}$/.test(typed) || !crypto.timingSafeEqual(a, b)) {
-    req.authSession = { ...req.authSession, emailChangeCode: { ...held, attempts: held.attempts + 1 } };
-    await updateSession(req.authSessionId, req.authSession);
-    res.status(400).json({ error: "That code isn't right. Check the email and try again.", code: "CODE_WRONG" });
-    return;
-  }
-  const now = Date.now();
-  req.authSession = { ...req.authSession, emailChangeCode: undefined, emailCodeConfirmedAt: now };
-  await updateSession(req.authSessionId, req.authSession);
-  res.json({ confirmedUntil: new Date(now + FRESH_SIGN_IN_MS).toISOString() });
 });
 
 /**

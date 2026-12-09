@@ -1,5 +1,5 @@
 /**
- * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717): the card asks the server whether this session's sign-in still confirms one, sends at once when it does, and otherwise asks, right in the card, for a fresh Google or Apple sign-in (the account's own), its password, or a code emailed to its current address — never sending the member off to sign out — finishing the change on its own after the sign-in brings the member back, and only for the account that started it (a different account coming back sends nothing and says so). The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
+ * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717): the card asks the server whether this session's sign-in still confirms one, sends at once when it does, and otherwise asks for a fresh Google or Apple sign-in (the account's own) or its password, finishing the change on its own after the sign-in brings the member back, and only for the account that started it (a different account coming back sends nothing and says so). The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
  * @subsystem accounts-auth
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -41,22 +41,6 @@ interface ConfirmState {
   confirmedUntil: string | null;
   hasPassword: boolean;
   providers: string[];
-  /** The account's address, masked, when a code can be emailed to it. */
-  codeTo?: string | null;
-}
-
-async function postJson(path: string, body: unknown): Promise<{ ok: boolean; data: { error?: string; sentTo?: string } }> {
-  try {
-    const res = await fetch(`${BASE_URL}api/${path}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body ?? {}),
-    });
-    return { ok: res.ok, data: (await res.json().catch(() => ({}))) as { error?: string; sentTo?: string } };
-  } catch {
-    return { ok: false, data: { error: "Network error. Try again." } };
-  }
 }
 
 /** Whether this session's sign-in still confirms a change, read from the server (`GET /users/me/email-change`). */
@@ -155,12 +139,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   /** Shown when this session's sign-in no longer confirms a change: how to confirm it. */
-  const [confirm, setConfirm] = useState<{ providers: Provider[]; hasPassword: boolean; codeTo: string | null } | null>(null);
-  /** The emailed code: where it went once sent, what was typed, and the panel's own message. */
-  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [codeError, setCodeError] = useState("");
-  const [codeBusy, setCodeBusy] = useState(false);
+  const [confirm, setConfirm] = useState<{ providers: Provider[]; hasPassword: boolean } | null>(null);
   const { allowLeave } = useUnsavedChanges();
   const [status, setStatus] = useSaveStatus(8000);
   const [resendStatus, setResendStatus] = useState("");
@@ -185,7 +164,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
       // Typing after Send was pressed is newer than this request, and stays.
       setDraft((d) => (d === sent ? "" : d));
       setPassword("");
-      closeConfirm();
+      setConfirm(null);
       setStatus({
         kind: "saved",
         message: result.emailVerificationPending
@@ -196,12 +175,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
       const refusal = refusalOf(err);
       if (refusal.code === "REAUTH_REQUIRED") {
         // The server is the judge: whatever the card read, it asks again here.
-        const state = await readConfirmState();
-        openConfirm({
-          providers: providersOf(state?.providers ?? refusal.providers ?? profile.linkedProviders),
-          hasPassword: state?.hasPassword ?? refusal.hasPassword ?? profile.hasPassword === true,
-          codeTo: state?.codeTo ?? null,
-        });
+        setConfirm({ providers: providersOf(refusal.providers ?? profile.linkedProviders), hasPassword: refusal.hasPassword ?? profile.hasPassword === true });
         setStatus({ kind: "idle" });
         return;
       }
@@ -218,45 +192,11 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
     const state = await readConfirmState();
     if (state && !stillConfirmed(state)) {
       // Not confirmed any more: ask how, and send nothing yet.
-      openConfirm({ providers: providersOf(state.providers), hasPassword: state.hasPassword, codeTo: state.codeTo ?? null });
+      setConfirm({ providers: providersOf(state.providers), hasPassword: state.hasPassword });
       setStatus({ kind: "idle" });
       return;
     }
     // Confirmed, or the read failed (the server still decides).
-    await send(draft, null);
-  }
-
-  function openConfirm(next: { providers: Provider[]; hasPassword: boolean; codeTo: string | null }) {
-    setConfirm(next);
-    setCodeSentTo(null);
-    setCode("");
-    setCodeError("");
-  }
-
-  function closeConfirm() {
-    setConfirm(null);
-    setCodeSentTo(null);
-    setCode("");
-    setCodeError("");
-  }
-
-  async function sendCode() {
-    if (codeBusy) return;
-    setCodeBusy(true);
-    setCodeError("");
-    const { ok, data } = await postJson("users/me/email-change/code", {});
-    setCodeBusy(false);
-    if (ok && data.sentTo) { setCodeSentTo(data.sentTo); setCode(""); return; }
-    setCodeError(data.error ?? "We couldn't send the code. Try again.");
-  }
-
-  async function confirmWithCode() {
-    if (code.trim() === "" || codeBusy || saving) return;
-    setCodeBusy(true);
-    setCodeError("");
-    const { ok, data } = await postJson("users/me/email-change/code/verify", { code: code.trim() });
-    setCodeBusy(false);
-    if (!ok) { setCodeError(data.error ?? "That code isn't right."); return; }
     await send(draft, null);
   }
 
@@ -328,7 +268,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
               type="email"
               autoComplete="email"
               value={draft}
-              onChange={(e) => { setDraft(e.target.value); closeConfirm(); setReturnNote(""); }}
+              onChange={(e) => { setDraft(e.target.value); setConfirm(null); setReturnNote(""); }}
               onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
               placeholder="New email address"
               className="w-full max-w-md bg-secondary border border-border rounded-sm px-3 py-2 text-foreground focus:border-primary transition-colors"
@@ -350,9 +290,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
                   ? "Sign in again and we'll send the link as soon as you're back."
                   : confirm.hasPassword
                     ? "Enter your password to send the link."
-                    : confirm.codeTo
-                      ? "We'll email you a code to enter here."
-                      : "We can't confirm it's you from here. Contact support to change your email."}
+                    : "Sign out, sign back in, then send the link again."}
               </span>
             </p>
             {confirm.providers.length > 0 && (
@@ -362,41 +300,6 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
                     Continue with {PROVIDER_LABEL[p]}
                   </Button>
                 ))}
-              </div>
-            )}
-            {confirm.codeTo && (
-              <div data-testid="profile-email-code">
-                {codeSentTo === null ? (
-                  <Button variant="outline" size="sm" onClick={() => { void sendCode(); }} disabled={codeBusy} data-testid="profile-email-code-send">
-                    {codeBusy ? <BusyLabel>Sending…</BusyLabel> : (confirm.providers.length > 0 || confirm.hasPassword ? `Or email a code to ${confirm.codeTo}` : `Email a code to ${confirm.codeTo}`)}
-                  </Button>
-                ) : (
-                  <div>
-                    <label htmlFor="profile-email-code-input" className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">
-                      Code sent to {codeSentTo}
-                    </label>
-                    <div className="flex flex-col sm:flex-row gap-2 sm:items-start">
-                      <input
-                        id="profile-email-code-input"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        value={code}
-                        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                        onKeyDown={(e) => { if (e.key === "Enter") void confirmWithCode(); }}
-                        className="w-full bg-secondary border border-border rounded-sm px-3 py-2 text-foreground tracking-widest focus:border-primary transition-colors"
-                        data-testid="profile-email-code-input"
-                      />
-                      <Button variant="outline" size="sm" onClick={() => { void confirmWithCode(); }} disabled={code.length !== 6 || codeBusy || saving} className="shrink-0" data-testid="profile-email-code-confirm">
-                        Confirm and send
-                      </Button>
-                    </div>
-                    <button type="button" onClick={() => { void sendCode(); }} className="text-xs text-muted-foreground underline mt-1" disabled={codeBusy}>
-                      Send a new code
-                    </button>
-                  </div>
-                )}
-                {codeError && <p className="text-sm text-destructive font-medium mt-1" role="alert">{codeError}</p>}
               </div>
             )}
             {confirm.hasPassword && (
