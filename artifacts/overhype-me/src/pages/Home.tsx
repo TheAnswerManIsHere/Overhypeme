@@ -170,9 +170,26 @@ export default function Home() {
   const rotateMessage = sideways && !showAnyway;
   const freeList = sideways && showAnyway;
   // Turning sideways part-way down the list brings the message into view:
-  // a turn changes no route, so nothing else resets the scroll.
+  // a turn changes no route, so nothing else resets the scroll. iPhone Safari
+  // moves the page again after the turn (it keeps the old position, clamped
+  // to the now-short page, which leaves the footer on screen and the message
+  // under the header), so the page is held at its top for a moment after the
+  // message appears and after every turn or resize while it shows.
   useLayoutEffect(() => {
-    if (rotateMessage) window.scrollTo(0, 0);
+    if (!rotateMessage) return;
+    const HOLD_MS = 1000;
+    let holdUntil = 0;
+    const hold = () => { holdUntil = performance.now() + HOLD_MS; window.scrollTo(0, 0); };
+    const onScroll = () => { if (window.scrollY !== 0 && performance.now() < holdUntil) window.scrollTo(0, 0); };
+    hold();
+    window.addEventListener("resize", hold);
+    window.addEventListener("orientationchange", hold);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("resize", hold);
+      window.removeEventListener("orientationchange", hold);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [rotateMessage]);
   const freeColumn = useMemo((): CSSProperties | undefined => {
     if (!freeList) return undefined;
