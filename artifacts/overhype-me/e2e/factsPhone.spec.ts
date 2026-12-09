@@ -1212,6 +1212,23 @@ test.describe("The Facts page on a phone held sideways: turn your phone upright 
     await expect.poll(() => inView(page, "rotate-show-anyway", SIDEWAYS.height)).toBe(true);
     await expect(page).toHaveURL(/\/goat/);
   });
+
+  test("iPhone Safari moving the page after the turn still leaves the message in view (Issue #1777)", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    for (let i = 0; i < 3; i++) {
+      await swipe(page, 700, 560);
+      await page.waitForTimeout(500);
+    }
+    await page.setViewportSize(SIDEWAYS);
+    await expect(page.getByTestId("rotate-message")).toBeVisible();
+    // Safari keeps the old scroll position after the turn, clamped to the now-short page.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect.poll(() => inView(page, "rotate-message", SIDEWAYS.height)).toBe(true);
+    await expect.poll(() => inView(page, "rotate-show-anyway", SIDEWAYS.height)).toBe(true);
+  });
 });
 
 test.describe("No rotate message off a phone (Issue #1738)", () => {
