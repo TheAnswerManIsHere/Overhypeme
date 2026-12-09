@@ -6,7 +6,8 @@ Issue #1731. Prototype phase, `main` regime (`docs/ai-context/overlay-declaratio
 - The welcome line's rotation is a random pick per visit, with no memory of the last one shown.
 - Desktop is the phone column centred, not a second design.
 - The Facts page's own queries still run behind the welcome screen (it returns early after its hooks); nothing is shown from them.
-- "Make it about you" opens its own small dialog (`MakeItAboutYou.tsx`), not the identity sheet, so a link-supplied name can be replaced; it saves signed-out only, as the sheet does, and is not shown signed in.
+- Version 2: every ask draws the one welcome panel (`WelcomePanel.tsx`) full screen over the page; the old sheet's two layouts, slide-in motion and backdrop are gone. "Make it about you" and a nameless "Make your own" open it through `requestIdentity`, a module-level request beside the identity decision, not through the decision itself.
+- The panel takes its starting values when it mounts; a name another tab saves while it is open redraws it.
 - The he/him fallback lives in this prototype's dialog and screen only (`welcomeIdentity.ts`); the identity sheet and Profile keep theirs.
-- The analytics notice's thin strip is a prop on the shared notice, mounted through `AnalyticsNoticeHost.tsx`.
+- The analytics notice is a slim strip everywhere (version 2), two lines at most on a phone with a tap to read the rest; only its foot position differs on the welcome screen, through `AnalyticsNoticeHost.tsx`.
 - The pronoun chips carry no pressed state for screen readers (the shared `PronounEditor`, unchanged).
