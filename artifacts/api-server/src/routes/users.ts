@@ -6,7 +6,7 @@ import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { copyProviderPictureIn, offerPictureFetcher, offerWaits, providerPictureCheck } from "../lib/providerPicture";
-import { takeProviderPicture } from "../lib/auth";
+import { FRESH_SIGN_IN_MS, takeProviderPicture } from "../lib/auth";
 import {
   checkConfirmationVersion,
   confirmedPhotoPaths,
@@ -55,6 +55,18 @@ const router: IRouter = Router();
 
 /** Per account: email change requests (Issue #1717). Each sends a message to an address the requester chose. */
 const EMAIL_CHANGE_RATE = { limit: 5, windowMs: 60 * 60 * 1000 };
+
+/**
+ * A sign-in on this session in the last 10 minutes, by any method, or a
+ * password confirmed on it in that time: the email change's proof when no
+ * password is typed (Issue #1717). `hasConnectProof(session, false)` is the
+ * any-method sign-in reading; a password confirmation also counts.
+ */
+function hasRecentSignIn(session: Request["authSession"]): boolean {
+  if (hasConnectProof(session, false)) return true;
+  const at = session?.passwordConfirmedAt;
+  return typeof at === "number" && Date.now() - at <= FRESH_SIGN_IN_MS;
+}
 
 /**
  * A profile photo's ACL change failed, so nothing was saved. A retryable media
@@ -317,9 +329,11 @@ router.patch("/users/me", async (req: Request, res: Response) => {
     }
     const emailNormalized = email.trim().toLowerCase();
 
-    // Issue #1717: a change request is limited per account, and asks the
-    // password (or, for an account without one, a sign-in this recent), as
-    // deleting the account and connecting a sign-in method do. Without both,
+    // Issue #1717: a change request is limited per account, and asks for
+    // proof it is the owner: the account's password, or a sign-in on this
+    // session in the last 10 minutes by any method — a member who signs in
+    // with Google or Apple may not know whether the account has a password
+    // (David, UAT T1 of PR #1741). Without both,
     // a member could mail any stranger without end, and whoever held a
     // signed-in browser could move the account to their own address and reset
     // the password from there. Counted before the password is checked, so the
@@ -336,20 +350,23 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       .where(eq(usersTable.id, userId))
       .limit(1);
     if (!account) { res.status(401).json({ error: "Unauthorized" }); return; }
-    if (account.passwordHash) {
-      if (typeof password !== "string" || password.length === 0) {
-        res.status(401).json({ error: "Enter your password to change your email.", code: "PASSWORD_REQUIRED" });
+    const providers = [account.googleLinked ? "google" : null, account.appleLinked ? "apple" : null].filter(Boolean);
+    const typedPassword = typeof password === "string" && password.length > 0 ? password : null;
+    if (typedPassword !== null && account.passwordHash) {
+      if (!(await bcrypt.compare(typedPassword, account.passwordHash))) {
+        res.status(401).json({ error: "That password is not right.", code: "REAUTH_FAILED", hasPassword: true, providers });
         return;
       }
-      if (!(await bcrypt.compare(password, account.passwordHash))) {
-        res.status(401).json({ error: "That password is not right.", code: "REAUTH_FAILED" });
-        return;
-      }
-    } else if (!hasConnectProof(req.authSession, false)) {
+    } else if (!hasRecentSignIn(req.authSession)) {
       res.status(401).json({
-        error: "Sign in again to confirm it's you, then change your email.",
+        error: account.passwordHash
+          ? (providers.length > 0
+            ? "Enter your password, or sign in again, to change your email."
+            : "Enter your password to change your email.")
+          : "Sign in again to confirm it's you, then change your email.",
         code: "REAUTH_REQUIRED",
-        providers: [account.googleLinked ? "google" : null, account.appleLinked ? "apple" : null].filter(Boolean),
+        hasPassword: !!account.passwordHash,
+        providers,
       });
       return;
     }

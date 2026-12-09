@@ -1,5 +1,5 @@
 /**
- * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Save. A change asks the account's password, or, for an account without one, a Google or Apple sign-in in the last 10 minutes (Issue #1717), and still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
+ * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Save. A change asks for the account's password, or a sign-in in the last 10 minutes by any method, Google and Apple included (Issue #1717), and still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
  * @subsystem accounts-auth
  */
 import { useState, type ReactNode } from "react";
@@ -73,17 +73,14 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
     if (!dirty || saving) return;
     // Changing the email is paused while the site is read-only; the field keeps it.
     if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
-    // The password is asked before anything is sent (Issue #1717).
-    if (hasPassword && password === "") {
-      setStatus({ kind: "failed", message: "Enter your password to change your email." });
-      return;
-    }
+    // A typed password is sent; without one, the server accepts a sign-in in
+    // the last 10 minutes and otherwise says how to confirm (Issue #1717).
     const sent = draft;
     const email = sent.trim();
     setStatus({ kind: "saving" });
     setReauthProviders(null);
     try {
-      const result = await updateProfile.mutateAsync({ data: hasPassword ? { email, password } : { email } });
+      const result = await updateProfile.mutateAsync({ data: hasPassword && password !== "" ? { email, password } : { email } });
       await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
       // Typing after Save was pressed is newer than this request, and stays.
       setDraft((d) => (d === sent ? "" : d));
@@ -99,7 +96,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
       if (refusal.code === "REAUTH_REQUIRED") {
         const named = (refusal.providers ?? profile.linkedProviders ?? []).filter((p): p is Provider => p === "google" || p === "apple");
         setReauthProviders(named);
-        setStatus({ kind: "idle" });
+        setStatus(hasPassword ? { kind: "failed", message: saveFailureMessage(err) } : { kind: "idle" });
         return;
       }
       if (refusal.code === "REAUTH_FAILED") setPassword("");
@@ -157,6 +154,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
         {hasPassword && dirty && (
           <div className="mt-3 max-w-md">
             <label htmlFor="profile-email-password" className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">Your password</label>
+            <p className="text-xs text-muted-foreground mb-1">Signed in with Google or Apple in the last 10 minutes? You can leave this blank.</p>
             <div className="relative">
               <input
                 id="profile-email-password"
@@ -180,11 +178,13 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
             </div>
           </div>
         )}
-        {reauthProviders && (
+        {reauthProviders && (reauthProviders.length > 0 || !hasPassword) && (
           <div className="space-y-3 border border-border rounded-sm p-4 mt-3 max-w-md" data-testid="profile-email-reauth">
             <p className="text-sm text-foreground flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-              To confirm it's you, sign in again, then type the new address once more. A sign-in counts for 10 minutes.
+              {hasPassword
+                ? "Or confirm it's you by signing in again, then type the new address once more. A sign-in counts for 10 minutes."
+                : "To confirm it's you, sign in again, then type the new address once more. A sign-in counts for 10 minutes."}
             </p>
             <div className="flex flex-wrap gap-2">
               {reauthProviders.map((p) => (

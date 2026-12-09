@@ -372,10 +372,16 @@ describe("PATCH /users/me — success", () => {
 describe("PATCH /users/me — an email change proves it is the owner", () => {
   const PASSWORD = "right-password-x";
 
-  async function passwordUser(): Promise<{ userId: string; sid: string; oldEmail: string }> {
+  /** A password account whose session signed in `signedInAgoMs` ago (11 minutes by default: not recent). */
+  async function passwordUser(signedInAgoMs = 11 * 60 * 1000, linked = false): Promise<{ userId: string; sid: string; oldEmail: string }> {
     const userId = await createTestUser();
-    await db.update(usersTable).set({ passwordHash: await bcrypt.hash(PASSWORD, 4) }).where(eq(usersTable.id, userId));
-    return { userId, sid: await bearerForUser(userId), oldEmail: `${userId}@test.local` };
+    await db.update(usersTable).set({ passwordHash: await bcrypt.hash(PASSWORD, 4), googleLinked: linked }).where(eq(usersTable.id, userId));
+    const sid = await createSession({
+      user: { id: userId } as unknown as SessionData["user"],
+      access_token: "test-token",
+      signedInAt: Date.now() - signedInAgoMs,
+    } as SessionData, userId);
+    return { userId, sid, oldEmail: `${userId}@test.local` };
   }
 
   async function providerUser(signedInAgoMs: number): Promise<{ userId: string; sid: string }> {
@@ -434,11 +440,30 @@ describe("PATCH /users/me — an email change proves it is the owner", () => {
     await db.delete(rateLimitCountersTable).where(sql`${rateLimitCountersTable.keyRaw} LIKE ${`%${USER_PREFIX}%`}`);
   });
 
-  it("a password account that sends no password is refused, and nothing is sent or stored", async () => {
-    const { userId, sid } = await passwordUser();
+  it("a password account with no password and no recent sign-in is refused, offered both ways, and nothing is sent or stored", async () => {
+    const { userId, sid } = await passwordUser(11 * 60 * 1000, true);
     const res = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
     assert.equal(res.status, 401);
-    assert.equal(res.body.code, "PASSWORD_REQUIRED");
+    assert.equal(res.body.code, "REAUTH_REQUIRED");
+    assert.equal(res.body.hasPassword, true);
+    assert.deepEqual(res.body.providers, ["google"]);
+    await nothingChanged(userId);
+  });
+
+  // UAT T1 of PR #1741 (David): a member who signs in with Google or Apple
+  // may not know the account's password, so a recent sign-in is proof too.
+  it("a password account that signed in in the last 10 minutes needs no password", async () => {
+    const { sid } = await passwordUser(60 * 1000, true);
+    const res = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.emailVerificationPending, true);
+  });
+
+  it("a wrong password is refused even on a recent sign-in", async () => {
+    const { userId, sid } = await passwordUser(60 * 1000);
+    const res = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local`, password: "wrong-password-x" });
+    assert.equal(res.status, 401);
+    assert.equal(res.body.code, "REAUTH_FAILED");
     await nothingChanged(userId);
   });
 
