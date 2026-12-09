@@ -9,7 +9,7 @@
  * @subsystem accounts-auth
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UserProfile } from "@workspace/api-client-react";
 
@@ -127,7 +127,8 @@ describe("changing the email (Issue #1717)", () => {
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });
     // jsdom opens no popup, so this is the blocked-popup fallback: the whole page goes.
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/google?returnTo="));
-    expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm");
+    // Back at the Account section, where this card is, not the top of the page (UAT T1 of PR #1770).
+    expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm#account");
   });
 
   it("back from the sign-in, the waiting address is sent without being typed again, and the address is cleaned", async () => {
@@ -140,31 +141,6 @@ describe("changing the email (Issue #1717)", () => {
     expect(await screen.findByText(/we've sent a link to new@example\.test/i)).toBeTruthy();
     expect(window.location.search).toBe("");
     expect(window.sessionStorage.getItem("overhype.emailChange.pending")).toBeNull();
-  });
-
-  // UAT T1 of PR #1770 (David, 2026-12-09): the page a Google or Apple
-  // sign-in returns to loads at its top; it brings the email card into view.
-  it("back from the sign-in, the page scrolls to the email card; an ordinary visit does not", async () => {
-    // Let an earlier test's return scroll (a frame, then 500 ms) run out first.
-    await new Promise((r) => setTimeout(r, 600));
-    const scrolled: string[] = [];
-    // jsdom has no scrollIntoView; stand one in that records which card.
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { scrolled.push(this.id); };
-    try {
-      window.history.replaceState(null, "", "/profile");
-      renderCard();
-      await new Promise((r) => setTimeout(r, 600));
-      expect(scrolled).toEqual([]);
-      cleanup();
-      window.sessionStorage.setItem("overhype.emailChange.pending", JSON.stringify({ accountId: "acct-1", email: "new@example.test" }));
-      window.history.replaceState(null, "", "/profile?emailChange=confirm");
-      mutateAsync.mockResolvedValue({ success: true, emailVerificationPending: true });
-      renderCard();
-      await waitFor(() => expect(scrolled).toContain("email-address"));
-      expect(screen.getByTestId("profile-email-address").id).toBe("email-address");
-    } finally {
-      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
-    }
   });
 
   it("a server refusal is the final word: the card that thought it was confirmed asks how to confirm", async () => {
@@ -242,7 +218,7 @@ describe("changing the email (Issue #1717)", () => {
     fireEvent.click(await screen.findByTestId("profile-email-confirm-google"));
     expect(open).toHaveBeenCalledTimes(1);
     const url = decodeURIComponent((open.mock.calls[0] as unknown as [string])[0]);
-    expect(url).toContain("api/login/google?returnTo=/profile?emailChange=confirm");
+    expect(url).toContain("api/login/google?returnTo=/profile?emailChange=confirm#account");
     expect(url).toContain("&popup=1");
     expect(go).not.toHaveBeenCalled();
     expect(JSON.parse(window.sessionStorage.getItem("overhype.emailChange.pending")!)).toEqual({ accountId: "acct-1", email: "new@example.test" });

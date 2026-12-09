@@ -91,7 +91,8 @@ describe("DeleteAccountSection", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /^Delete my account$/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
-    expect(go).toHaveBeenCalledWith("/api/login/google?returnTo=%2Fprofile%3Fdelete%3Dconfirm");
+    // Back at the Delete account section, not the top of the page (same class as UAT T1 of PR #1770).
+    expect(go).toHaveBeenCalledWith("/api/login/google?returnTo=%2Fprofile%3Fdelete%3Dconfirm%23delete-account");
   });
 
   it("says how many paid credits deleting loses, and that they are not refunded; says nothing when there are none (Phase 7, Q8: 1)", async () => {
@@ -113,21 +114,5 @@ describe("DeleteAccountSection", () => {
     renderSection({ hasPassword: false, linkedProviders: ["apple"] });
     expect(screen.getByText("You signed in again. You can delete your account now.")).toBeTruthy();
     expect(window.location.search).toBe("");
-  });
-
-  // Same class as UAT T1 of PR #1770: the page the sign-in returns to loads
-  // at its top, so it brings the deletion card into view.
-  it("back from that sign-in, the page scrolls to the deletion card", async () => {
-    vi.stubGlobal("fetch", respond(200, {}));
-    const scrolled: string[] = [];
-    // jsdom has no scrollIntoView; stand one in that records which card.
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { scrolled.push(this.id); };
-    try {
-      window.history.replaceState(null, "", "/profile?delete=confirm");
-      renderSection({ hasPassword: false, linkedProviders: ["apple"] });
-      await waitFor(() => expect(scrolled).toContain("delete-account"));
-    } finally {
-      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
-    }
   });
 });

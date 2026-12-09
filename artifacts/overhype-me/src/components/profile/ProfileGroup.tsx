@@ -29,7 +29,6 @@ export function ProfileCard({
   action,
   tone,
   testId,
-  anchorId,
   children,
 }: {
   title: string;
@@ -38,14 +37,11 @@ export function ProfileCard({
   action?: ReactNode;
   tone?: "danger";
   testId?: string;
-  /** An id to scroll to, for a card a sign-in returns the member to. */
-  anchorId?: string;
   children: ReactNode;
 }) {
   return (
     <div
-      id={anchorId}
-      className={`scroll-mt-28 bg-card border-2 ${tone === "danger" ? "border-destructive/40" : "border-border"} p-5 md:p-6 rounded-sm shadow`}
+      className={`bg-card border-2 ${tone === "danger" ? "border-destructive/40" : "border-border"} p-5 md:p-6 rounded-sm shadow`}
       data-testid={testId}
     >
       <div className="flex items-center justify-between gap-3 mb-4 border-b border-border pb-4">
@@ -58,18 +54,6 @@ export function ProfileCard({
       {children}
     </div>
   );
-}
-
-/**
- * Bring a card into view on the page a sign-in returned to, which loads at
- * its top. Once on the next frame, and again once the cards above it have
- * had a moment to load and push it down.
- */
-export function scrollToCard(anchorId: string): () => void {
-  const go = () => document.getElementById(anchorId)?.scrollIntoView?.({ block: "start" });
-  const frame = requestAnimationFrame(go);
-  const later = window.setTimeout(go, 500);
-  return () => { cancelAnimationFrame(frame); window.clearTimeout(later); };
 }
 
 /** Where a save unit stands, said beside its Save. */
