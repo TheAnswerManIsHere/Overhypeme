@@ -685,6 +685,23 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
     expect(await restingCard(page)).toBeNull(); // no snap pulls it back
   });
 
+  // Issue #1753: dragging the page's scroll bar is a mouse button held on the
+  // page (Chromium sends the press and the release, measured on a drag of the
+  // real bar); the browser tests hide the bar, so the press is made beside the
+  // column and the drag's scrolling is the page's own.
+  test("while a mouse button is held the page stays where the reader drags it, pauses included; it settles on a card once let go (Issue #1753)", async ({ page }) => {
+    await page.mouse.move(60, 600);
+    await page.mouse.down();
+    for (const y of [300, 620, 780, 1150]) {
+      await page.evaluate((to) => scrollTo(0, to), y);
+      await page.waitForTimeout(400); // a pause in the drag, longer than the idle snap's wait
+      expect(Math.round(await page.evaluate(() => scrollY))).toBe(y);
+    }
+    expect(await restingCard(page)).toBeNull();
+    await page.mouse.up();
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).not.toBeNull();
+  });
+
   /** A run of comments long enough to change the card's height when they arrive. */
   const COMMENTS = Array.from({ length: 6 }, (_, i) => ({
     id: 70 + i, factId: 9101, text: `Comment ${i + 1}, which says something about the fact at a little length.`, authorName: "A reader", authorImage: null,
