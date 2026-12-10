@@ -590,8 +590,14 @@ test.describe("The seen list on a member's account (Issue #1616, increment 3)", 
     await page.setViewportSize(DESKTOP);
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await stubPublicFacts(page, { facts: FACTS });
-    const lastVisit = page.waitForResponse((r) => r.url().endsWith("/api/fact-views/last-visit"));
-    const recorded = page.waitForResponse((r) => r.url().endsWith("/api/fact-views") && r.request().method() === "POST");
+    // The page sign-in lands on sends these same two requests (SeenRecorder is
+    // on every page), and its answers are dropped when the browser moves to
+    // /goat, so a waiter that caught one could not read it (Protocol error:
+    // "No resource with given identifier found"). Only an answer that arrives
+    // while the browser is on /goat is this test's.
+    const onGoat = () => new URL(page.url()).pathname === "/goat";
+    const lastVisit = page.waitForResponse((r) => onGoat() && r.url().endsWith("/api/fact-views/last-visit"));
+    const recorded = page.waitForResponse((r) => onGoat() && r.url().endsWith("/api/fact-views") && r.request().method() === "POST");
     await page.goto("/goat");
     const visit = await lastVisit;
     expect(await visit.json()).toMatchObject({ recording: true });
