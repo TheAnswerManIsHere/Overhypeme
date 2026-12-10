@@ -98,6 +98,55 @@ export function WelcomePanel(props: {
     <HighlightedFactText template={template} name={shownName} pronouns={draftPronouns} nameIsFallback={!typed} />
   );
 
+  // The name, pronouns and "Hype me": beside a tall picture, under the fact
+  // (David, 2026-12-10, Q3: 1), so the space there is used and the whole ask
+  // sits on the first screen; under the picture and fact otherwise.
+  const nameForm = (compact: boolean) => (
+  <form
+    className={compact ? "mt-4" : "mt-6"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label htmlFor={ids.name} className="sr-only">Your name</label>
+      <div className="relative">
+        <input
+          id={ids.name}
+          type="text"
+          {...nameField.inputProps}
+          placeholder="Your name"
+          autoComplete="name"
+          data-testid={ids.name}
+          className={`${compact ? "h-[48px] px-3 text-[16px]" : "h-[56px] px-4 text-[18px]"} w-full rounded-[14px] border border-border bg-secondary font-medium text-foreground transition-colors placeholder:text-muted-foreground/50 focus:border-primary`}
+        />
+        <NameFieldHint hint={nameField.hint} />
+      </div>
+      <div className={compact ? "mt-2" : "mt-3"} data-testid="welcome-pronouns" data-identity-pronouns>
+        <PronounEditor
+          // Compact, the four chips sit two by two, so the column stays about the picture's height.
+          className={compact ? "[&>div:first-child]:grid [&>div:first-child]:grid-cols-2 [&>div:first-child>button]:px-1" : ""}
+          value={draftPronouns}
+          onChange={(v) => {
+            pickedRef.current = true;
+            setDraftPronouns(v);
+          }}
+        />
+      </div>
+      {props.error && (
+        <p role="alert" className="mt-3 text-sm text-destructive" data-testid={ids.error}>{props.error}</p>
+      )}
+      <button
+        type="submit"
+        disabled={!canSave}
+        data-testid={ids.save}
+        className={`${compact ? "mt-3 h-[48px] text-base tracking-[0.1em]" : "mt-4 h-[56px] text-lg tracking-[0.15em]"} w-full rounded-[14px] bg-primary font-display font-bold uppercase text-white transition hover:brightness-110 disabled:opacity-40`}
+      >
+        {props.saving ? <BusyLabel>Saving…</BusyLabel> : "Hype me"}
+      </button>
+    </form>
+  );
+
   return (
     <div className="mx-auto flex max-w-[560px] flex-col px-5 pb-28 pt-4 md:pt-8" data-testid={ids.root}>
       <header className="flex items-center justify-between">
@@ -116,56 +165,16 @@ export function WelcomePanel(props: {
 
       <section className="mt-5" aria-label="The number one fact" data-testid="welcome-hero">
         {picture?.imageUrl
-          ? <HeroFact picture={{ ...picture, imageUrl: picture.imageUrl }} maxHeight={pictureMaxH}>{lead ? fact(lead.text) : null}</HeroFact>
+          ? <HeroFact picture={{ ...picture, imageUrl: picture.imageUrl }} maxHeight={pictureMaxH} nameForm={nameForm}>{lead ? fact(lead.text) : null}</HeroFact>
           : (
             <>
               <div className="aspect-[16/10] max-h-[300px] w-full rounded-[20px] bg-gradient-to-br from-primary/40 via-card to-background" aria-hidden />
               <FittedFact className="mt-4">{lead ? fact(lead.text) : null}</FittedFact>
+              {nameForm(false)}
             </>
           )}
       </section>
 
-      <form
-        className="mt-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <label htmlFor={ids.name} className="sr-only">Your name</label>
-        <div className="relative">
-          <input
-            id={ids.name}
-            type="text"
-            {...nameField.inputProps}
-            placeholder="Your name"
-            autoComplete="name"
-            data-testid={ids.name}
-            className="h-[56px] w-full rounded-[14px] border border-border bg-secondary px-4 text-[18px] font-medium text-foreground transition-colors placeholder:text-muted-foreground/50 focus:border-primary"
-          />
-          <NameFieldHint hint={nameField.hint} />
-        </div>
-        <div className="mt-3" data-testid="welcome-pronouns" data-identity-pronouns>
-          <PronounEditor
-            value={draftPronouns}
-            onChange={(v) => {
-              pickedRef.current = true;
-              setDraftPronouns(v);
-            }}
-          />
-        </div>
-        {props.error && (
-          <p role="alert" className="mt-3 text-sm text-destructive" data-testid={ids.error}>{props.error}</p>
-        )}
-        <button
-          type="submit"
-          disabled={!canSave}
-          data-testid={ids.save}
-          className="mt-4 h-[56px] w-full rounded-[14px] bg-primary font-display text-lg font-bold uppercase tracking-[0.15em] text-white transition hover:brightness-110 disabled:opacity-40"
-        >
-          {props.saving ? <BusyLabel>Saving…</BusyLabel> : "Hype me"}
-        </button>
-      </form>
 
       {rest.length > 0 && (
         <ul className="mt-8 space-y-3 border-l-2 border-primary/40 pl-4" data-testid="welcome-more-facts">
@@ -205,9 +214,10 @@ const SHAPE_RATIO: Record<string, number> = { landscape: 16 / 9, square: 1, port
  * ratio, so nothing is cropped and no bars are drawn. A tall or square picture
  * sits on the right, at most 45% of the width and half the screen's height, with
  * the fact beside it, as the phone fact cards do; a wide one runs the full width
- * above the fact. A gag example carries the name label over the face.
+ * above the fact. A gag example carries the name label over the face. The name
+ * form goes under the fact: in the column beside a tall picture, compact.
  */
-function HeroFact({ picture, maxHeight, children }: { picture: HeroPicture & { imageUrl: string }; maxHeight: string; children: ReactNode }) {
+function HeroFact({ picture, maxHeight, nameForm, children }: { picture: HeroPicture & { imageUrl: string }; maxHeight: string; nameForm: (compact: boolean) => ReactNode; children: ReactNode }) {
   const [loadedRatio, setLoadedRatio] = useState<number | null>(null);
   const ratio = loadedRatio ?? (picture.shape ? SHAPE_RATIO[picture.shape] : undefined) ?? 9 / 16;
   const wide = ratio > 1.05;
@@ -229,8 +239,16 @@ function HeroFact({ picture, maxHeight, children }: { picture: HeroPicture & { i
     </div>
   );
   return wide
-    ? <>{frame}<FittedFact className="mt-4">{children}</FittedFact></>
-    : <div className="flex items-start gap-4">{<FittedFact className="min-w-0 flex-1">{children}</FittedFact>}{frame}</div>;
+    ? <>{frame}<FittedFact className="mt-4">{children}</FittedFact>{nameForm(false)}</>
+    : (
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1" data-testid="welcome-hero-column">
+          <FittedFact>{children}</FittedFact>
+          {nameForm(true)}
+        </div>
+        {frame}
+      </div>
+    );
 }
 
 /**

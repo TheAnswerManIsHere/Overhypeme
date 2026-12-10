@@ -13,3 +13,4 @@ Issue #1731. Prototype phase, `main` regime (`docs/ai-context/overlay-declaratio
 - The pronoun chips carry no pressed state for screen readers (the shared `PronounEditor`, unchanged).
 - The #1 picture (2026-12-09): its frame takes the loaded picture's own ratio, guessed from the shape until it loads; the fact's lettering is fitted by measuring in a layout effect, steps of 1 px down to 18 px, then broken.
 - Sideways (2026-12-10): the Facts page's message and its one tab-lifetime "view it horizontally" choice, shared with the Facts page; seen anyway, the picture keeps an upright phone's height cap, read from the screen once per render.
+- Beside a tall picture (2026-12-10, Q3: 1): the name form moves into the fact's column, compact, its pronoun chips two by two through a child selector on the shared PronounEditor; it renders under the fact until the picture answers, so a name typed in that moment loses focus when the form moves.
