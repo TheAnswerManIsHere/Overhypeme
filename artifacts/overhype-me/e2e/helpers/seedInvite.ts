@@ -1,6 +1,6 @@
 /**
  * Following a seed invite before a sign-up journey (launch Phase 18: sign-up
- * needs a working invite). The E2E seed writes a pool of sent invites whose
+ * needs a working invite). The E2E seed writes a pool of live (opened) invites whose
  * tokens are derived from `invitePool` in `e2e-test-accounts.json`; this takes
  * one that still works and follows it through the real API the invite page
  * calls, so the browser holds the invite cookie the sign-up consumes.

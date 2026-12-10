@@ -127,7 +127,7 @@ for (const id of [freeId, paidId]) {
   });
 }
 
-// The journeys' invite pool (e2e-test-accounts.json, invitePool): sent invites
+// The journeys' invite pool (e2e-test-accounts.json, invitePool): live invites
 // whose tokens the browser specs can derive, so a sign-up journey follows a
 // real invite link. A token already present is left as it is, used or not.
 {
@@ -136,8 +136,12 @@ for (const id of [freeId, paidId]) {
   const rows = Array.from({ length: size }, (_, i) => ({
     email: `e2e-invite-${i}@example.test`,
     tokenHash: sha256Hex(sha256Hex(`${tokenSeed}${i}`)),
-    status: "sent" as const,
+    // Opened, not sent: an opened invite still admits a sign-up, and the
+    // admin menu's Invites count (live invites nobody has followed) stays
+    // at zero, so the admin screens read as they do on a fresh database.
+    status: "opened" as const,
     sentAt: now,
+    openedAt: now,
     expiresAt: new Date(now.getTime() + 30 * 86_400_000),
     blockToken: randomUUID().replace(/-/g, ""),
   }));
