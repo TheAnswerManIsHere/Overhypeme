@@ -10,6 +10,7 @@
  *
  * Prefix convention: "t-unproven-".
  */
+import { invitePool, joinBySeedInvite } from "./helpers/seedInvite.js";
 import { describe, it, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -66,9 +67,14 @@ let app: Express | undefined;
 let ipCounter = 0;
 type Method = "get" | "post";
 /** One request to the real app, with its own IP (sign-up and sign-in are rate limited per IP) and the CSRF pair. */
+/** Sign-up is by invite (launch Phase 18): each sign-up request carries a fresh one. */
+const invites = invitePool();
+before(() => invites.fill());
+const SIGN_UPS = new Set(["/api/auth/register", "/api/auth/pending-identity/create"]);
 function call(method: Method, path: string, cookie: string = "") {
   app ??= createApp();
   ipCounter += 1;
+  if (method === "post" && SIGN_UPS.has(path)) cookie = invites.with(cookie);
   return request(app)[method](path)
     .set("CF-Connecting-IP", `172.31.${(ipCounter >> 8) & 255}.${ipCounter & 255}`)
     .set("Cookie", [cookie, `csrf_token=${CSRF}`].filter(Boolean).join("; "))
@@ -225,6 +231,7 @@ describe("Issue #1714: the address's owner signs in with Google after someone el
       dateOfBirth: "1990-01-01", passwordHash: await bcrypt.hash(ATTACKER_PASSWORD, 4),
     });
     await acceptCurrentLegal(id);
+    await joinBySeedInvite(id);
     const earlier = await createSession({ user: { id } as unknown as SessionData["user"], access_token: "t" }, id);
 
     const res = await googleCallback(tokens(subject(), email, true));

@@ -38,6 +38,7 @@ import { SUPPORT_ALLOW_LIST } from "../middlewares/supportGate.js";
 import { MEMBER_LISTS } from "../lib/adminMemberSupport.js";
 import { withCast } from "./helpers/gagCast.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const RUN = randomUUID().slice(0, 8);
 const PREFIX = `tsv-${RUN}-`;
@@ -54,6 +55,7 @@ async function account(values: Partial<typeof usersTable.$inferInsert> = {}): Pr
     id, email: `${id}@test.local`, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(), dateOfBirth: "1990-01-01", ...values,
   } as typeof usersTable.$inferInsert);
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   return id;
 }
 
@@ -190,26 +192,20 @@ describe("the permission", () => {
     assert.equal(g!.approvedAt, null);
   });
 
-  it("an administrator target is refused by each recognition path; so is a member whose deletion is requested; a suspended member can be asked", async () => {
+  it("an administrator target is refused; an account named only in ADMIN_USER_IDS is not one (Q38: 1); so is a member whose deletion is requested refused; a suspended member can be asked", async () => {
     const admin = await account({ isAdmin: true });
     const adminSid = await sidFor(admin);
     const byFlag = await account({ isAdmin: true });
-    const byList = await account();
+    assert.equal((await request(app).post(`/api/admin/users/${byFlag}/support-access`).set(bearer(adminSid))).status, 409);
+    // The id list and the coded address grant nothing since launch Phase 18.
+    const { isAdministrator } = await import("../lib/supportViewing.js");
     const prior = process.env["ADMIN_USER_IDS"];
-    process.env["ADMIN_USER_IDS"] = byList;
+    process.env["ADMIN_USER_IDS"] = "x";
     try {
-      for (const target of [byFlag, byList]) {
-        const res = await request(app).post(`/api/admin/users/${target}/support-access`).set(bearer(adminSid));
-        assert.equal(res.status, 409, target);
-      }
+      assert.equal(isAdministrator({ isAdmin: false }), false);
     } finally {
       if (prior === undefined) delete process.env["ADMIN_USER_IDS"]; else process.env["ADMIN_USER_IDS"] = prior;
     }
-    // The bootstrap address: checked through the lib (the address is unique, so one row at most can hold it).
-    const { isAdministrator } = await import("../lib/supportViewing.js");
-    assert.equal(isAdministrator({ id: "x", email: "OverhypeMe+admin@gmail.com", emailVerifiedAt: new Date(), isAdmin: false }), true);
-    // Unverified, the address grants nothing (Issue #1711).
-    assert.equal(isAdministrator({ id: "x", email: "OverhypeMe+admin@gmail.com", emailVerifiedAt: null, isAdmin: false }), false);
     const leaving = await account();
     await db.insert(accountDeletionRequestsTable).values({ userId: leaving, requestedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000), requestedBy: "self" } as never);
     assert.equal((await request(app).post(`/api/admin/users/${leaving}/support-access`).set(bearer(adminSid))).status, 409);

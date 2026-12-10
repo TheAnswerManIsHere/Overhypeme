@@ -4,7 +4,7 @@
  * (routes/localAuth.ts) mints a session for exactly this account, so the row
  * must exist before the Playwright smoke suite can authenticate.
  *
- * Imports the canonical BOOTSTRAP_ADMIN_EMAIL (src/lib/auth.ts) rather than
+ * Imports the canonical DEV_ADMIN_EMAIL (src/lib/auth.ts) rather than
  * repeating the address, so the seeded row can never drift from the email the
  * login route looks up.
  *
@@ -13,10 +13,10 @@
  * Run: pnpm --filter @workspace/api-server exec tsx scripts/seed-dev-admin.ts
  */
 
-import { BOOTSTRAP_ADMIN_EMAIL } from "../src/lib/auth";
+import { DEV_ADMIN_EMAIL } from "../src/lib/auth";
 import { ensureBootstrapAdmin } from "./lib/bootstrapAdmin";
 
 const { created } = await ensureBootstrapAdmin();
-console.log(created ? `seeded admin user ${BOOTSTRAP_ADMIN_EMAIL}` : `admin user already present (${BOOTSTRAP_ADMIN_EMAIL})`);
+console.log(created ? `seeded admin user ${DEV_ADMIN_EMAIL}` : `admin user already present (${DEV_ADMIN_EMAIL})`);
 
 process.exit(0);

@@ -2,28 +2,31 @@
  * Launch Phase 3, increment 3 (#770; plan docs/plans/PLAN_PHASE3_DATA_ENVIRONMENTS.md
  * §3, "admin access is proven the normal way"): on a database built from the
  * schema baseline, an account made through the ordinary sign-up reaches the
- * admin console once its id is in ADMIN_USER_IDS — and not before. No seeded
+ * admin console once it holds the admin tick — and not before. No seeded
  * admin row, no dev-admin login: the path a freshly reset production offers.
  *
- * (The bootstrap-email grant is the other route; routes.admin.test.ts and
- * adminLockout.integration.test.ts already exercise it, and signing up as that
- * one address here would collide with them in a shared shard database.)
+ * Since launch Phase 18 (Q38: 1) the tick is the only grant, set on the
+ * database by whoever operates it; ADMIN_USER_IDS grants nothing, and the
+ * sign-up itself needs an invite.
  */
 
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { eq } from "drizzle-orm";
 
 import { db, usersTable } from "@workspace/db";
+import { seedInvitesTable } from "@workspace/db/schema";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import localAuthRouter from "../routes/localAuth.js";
 import adminRouter from "../routes/admin.js";
+import { INVITE_COOKIE } from "../lib/seedInvites.js";
 
 const email = `t_p3signin_${randomUUID()}@test.local`;
 const priorAdminIds = process.env.ADMIN_USER_IDS;
+const inviteToken = randomBytes(32).toString("hex");
 
 function makeApp() {
   const app = express();
@@ -32,6 +35,11 @@ function makeApp() {
     next();
   });
   app.use(express.json());
+  // The invite cookie the sign-up consumes (launch Phase 18).
+  app.use((req, _res, next) => {
+    req.cookies = { [INVITE_COOKIE]: inviteToken };
+    next();
+  });
   app.use(authMiddleware);
   app.use(localAuthRouter);
   app.use(adminRouter);
@@ -42,10 +50,16 @@ describe("admin by the ordinary sign-in", () => {
   after(async () => {
     if (priorAdminIds === undefined) delete process.env.ADMIN_USER_IDS;
     else process.env.ADMIN_USER_IDS = priorAdminIds;
+    await db.delete(seedInvitesTable).where(eq(seedInvitesTable.tokenHash, createHash("sha256").update(inviteToken).digest("hex")));
     await db.delete(usersTable).where(eq(usersTable.email, email));
   });
 
-  it("an account made by sign-up reaches the admin console through ADMIN_USER_IDS, and only through it", async () => {
+  it("an account made by sign-up reaches the admin console through the admin tick, and not through ADMIN_USER_IDS", async () => {
+    const now = new Date();
+    await db.insert(seedInvitesTable).values({
+      email, tokenHash: createHash("sha256").update(inviteToken).digest("hex"), status: "sent", sentAt: now,
+      expiresAt: new Date(now.getTime() + 86_400_000), blockToken: randomUUID().replace(/-/g, ""),
+    });
     const app = makeApp();
     const signup = await request(app).post("/auth/register").send({
       email,
@@ -69,6 +83,9 @@ describe("admin by the ordinary sign-in", () => {
     assert.equal(before.status, 403, "a new account is not an admin");
 
     process.env.ADMIN_USER_IDS = [priorAdminIds, id].filter(Boolean).join(",");
+    assert.equal((await asUser()).status, 403, "the id list grants nothing (Q38: 1)");
+
+    await db.update(usersTable).set({ isAdmin: true }).where(eq(usersTable.id, id));
     const granted = await asUser();
     assert.equal(granted.status, 200, JSON.stringify(granted.body));
   });

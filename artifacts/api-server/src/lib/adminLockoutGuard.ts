@@ -5,21 +5,15 @@
  * PATCH/DELETE operations, including concurrent ones, may reduce the number of
  * accounts that can actually reach the admin console to zero.
  *
- * Three things this has to get right, each of which a simpler guard gets wrong:
+ * Two things this has to get right, each of which a simpler guard gets wrong:
  *
- * 1. WHAT COUNTS AS AN ADMIN. Over all three grant mechanisms and restricted to
- *    `is_active = true` — see `adminIdentity.ts`. Counting `is_admin = true`
- *    alone, which is what `/admin/administrators` did, undercounts env- and
- *    bootstrap-granted admins and would let the guard pass while zeroing the
- *    real population.
+ * 1. WHAT COUNTS AS AN ADMIN. The stored tick, restricted to accounts that can
+ *    reach the console — active, not suspended, not leaving — see
+ *    `adminIdentity.ts`. Since launch Phase 18 (Q38: 1) the tick is the only
+ *    grant, so demotion, suspension, deactivation and deletion are the ways to
+ *    remove one; an email change no longer is.
  *
- * 2. WHAT COUNTS AS REMOVING ONE. Demotion, deactivation, and deletion are the
- *    obvious three. An EMAIL CHANGE is the fourth and the easy one to miss:
- *    `authMiddleware` derives real-admin status partly from the email, so
- *    changing the last bootstrap-email-only admin's address removes their admin
- *    status without touching `is_admin` or `is_active`.
- *
- * 3. SERIALIZATION. A transaction alone does not deliver this. At READ
+ * 2. SERIALIZATION. A transaction alone does not deliver this. At READ
  *    COMMITTED, two transactions demoting DIFFERENT admin rows both read a
  *    count of two, both conclude they are safe, and both commit — the rows they
  *    write don't overlap, so nothing serializes them. Hence a
@@ -27,7 +21,7 @@
  *    and the write. It must be transaction-scoped: a session-level lock could
  *    outlive its transaction under this app's connection pooling.
  *
- * @purpose Last-admin guard: under a transaction-scoped advisory lock it refuses a demotion, suspension, deletion or bootstrap-boundary email change that would leave no active reachable admin, and exports a self-demotion check; used by the admin user routes, suspension, the deletion engine and email-change verification.
+ * @purpose Last-admin guard: under a transaction-scoped advisory lock it refuses a demotion, suspension or deletion that would leave no active reachable admin, and exports a self-demotion check; used by the admin user routes, suspension and the deletion engine.
  * @subsystem accounts-auth
  */
 
@@ -35,7 +29,6 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { ADVISORY_LOCK_KEYS } from "./advisoryLockKeys";
-import { isAdminByEmail } from "./auth";
 import { isReachableAdminSql } from "./adminIdentity";
 
 const ADMIN_POPULATION_LOCK_KEY = ADVISORY_LOCK_KEYS.adminPopulation;
@@ -57,20 +50,6 @@ export class SelfDemotionError extends Error {
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/**
- * Does this email change cross the bootstrap boundary in either direction?
- *
- * Running the guard in the *granting* direction as well is deliberate and
- * cheap: it costs one count, and it means the rule is "any crossing" rather
- * than a direction the next reader has to reason about.
- */
-export function crossesBootstrapBoundary(
-  currentEmail: string | null | undefined,
-  nextEmail: string | null | undefined,
-): boolean {
-  return isAdminByEmail(currentEmail) !== isAdminByEmail(nextEmail);
-}
 
 /**
  * Takes the transaction-scoped population lock. Re-entrant within one

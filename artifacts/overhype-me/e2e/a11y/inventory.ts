@@ -209,6 +209,7 @@ const customer: ScanEntry[] = [
     ready: h1(/scheduled for deletion/i),
   },
   { id: "account-suspended", declaration: "/account/suspended", audience: "customer", url: "/account/suspended", account: "visitor", ready: h1(/suspended/i) },
+  { id: "account-invite-only", declaration: "/account/invite-only", audience: "customer", url: "/account/invite-only", account: "visitor", ready: h1(/invite-only/i) },
   { id: "account-adults-only", declaration: "/account/adults-only", audience: "customer", url: "/account/adults-only", account: "visitor", ready: h1(/for adults/i) },
   { id: "account-terms", declaration: "/account/terms", audience: "customer", url: "/account/terms", account: "visitor", ready: h1(/our terms/i) },
   // The Facts page's tabs (Issue #1616). The id is the Top Facts page's, which G.O.A.T replaced, so its baselined findings carry over.

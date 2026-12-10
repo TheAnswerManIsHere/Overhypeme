@@ -8,6 +8,7 @@
  *
  * Prefix convention: "t-linked-".
  */
+import { invitePool, joinBySeedInvite } from "./helpers/seedInvite.js";
 import { describe, it, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -50,6 +51,9 @@ const BINDING = `${OAUTH_BINDING_COOKIE}=${TEST_OAUTH_BINDING}`;
 // (.agents/memory/codeql-test-file-triggers.md). These requests carry a
 // Bearer token or no session cookie, so the CSRF pair is never asked for.
 let app: Express | undefined;
+/** Sign-up is by invite (launch Phase 18): each "Create a new account" carries a fresh one. */
+const invites = invitePool();
+before(() => invites.fill());
 function makeApp(): Express {
   app ??= createApp();
   return app;
@@ -72,6 +76,7 @@ async function createUser(opts: { password?: boolean; google?: boolean; onboarde
     googleLinked: opts.google ?? false,
   });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   return { id, email: addr };
 }
 
@@ -241,7 +246,7 @@ describe("each journey is bound to the browser that started it (C5)", () => {
     assert.ok(pendingCookieOf(res));
     assert.equal((await request(makeApp()).get("/api/auth/pending-identity")).status, 404);
     assert.equal((await request(makeApp()).get("/api/auth/pending-identity").set("Cookie", `${PENDING_IDENTITY_COOKIE}=guess`)).status, 404);
-    assert.equal((await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${PENDING_IDENTITY_COOKIE}=guess`)).status, 404);
+    assert.equal((await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", invites.with(`${PENDING_IDENTITY_COOKIE}=guess`))).status, 404);
   });
 
   it("\"Not now\" drops the waiting sign-in: nothing is created and the attempt cannot be completed afterwards", async () => {
@@ -253,7 +258,7 @@ describe("each journey is bound to the browser that started it (C5)", () => {
     assert.equal(cancelled.status, 200);
     assert.match(String(cancelled.headers["set-cookie"]), new RegExp(`${PENDING_IDENTITY_COOKIE}=;`));
     assert.equal((await db.select().from(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.email, addr))).length, 0);
-    assert.equal((await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", cookie)).status, 404);
+    assert.equal((await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", invites.with(cookie))).status, 404);
     assert.equal((await usersWithEmail(addr)).length, 0);
   });
 
@@ -262,7 +267,7 @@ describe("each journey is bound to the browser that started it (C5)", () => {
     const addr = email();
     const res = await googleCallback(tokens(`${PREFIX}${randomUUID()}`, addr));
     await db.update(pendingSignInIdentitiesTable).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(pendingSignInIdentitiesTable.email, addr));
-    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", pendingCookieOf(res)!);
+    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", invites.with(pendingCookieOf(res)!));
     assert.equal(created.status, 404);
     assert.equal(created.body.code, "PENDING_EXPIRED");
     assert.equal((await usersWithEmail(addr)).length, 0);
@@ -275,7 +280,7 @@ describe("completing the step", () => {
     const addr = email();
     const sub = `${PREFIX}${randomUUID()}`;
     const res = await googleCallback(tokens(sub, addr));
-    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", pendingCookieOf(res)!);
+    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", invites.with(pendingCookieOf(res)!));
     assert.equal(created.status, 200, JSON.stringify(created.body));
     assert.equal(created.body.redirect, "/onboard?returnTo=%2Flibrary&signup=google");
     const [user] = await usersWithEmail(addr);
@@ -288,7 +293,7 @@ describe("completing the step", () => {
     const owner = await createUser({ google: true });
     await disconnectSignInMethod(owner.id, { provider: "google" });
     const again = await googleCallback(tokens(`${PREFIX}${randomUUID()}`, owner.email));
-    const refused = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", pendingCookieOf(again)!);
+    const refused = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", invites.with(pendingCookieOf(again)!));
     assert.equal(refused.status, 409);
     assert.equal(refused.body.code, "EMAIL_TAKEN");
     assert.equal((await usersWithEmail(owner.email)).length, 1);
@@ -309,7 +314,7 @@ describe("completing the step", () => {
       .set("Cookie", pendingCookieOf(a)!)
       .send({});
     assert.equal(connected.status, 200, JSON.stringify(connected.body));
-    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", pendingCookieOf(b)!);
+    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", invites.with(pendingCookieOf(b)!));
     assert.equal(created.status, 409);
     assert.equal(created.body.code, "CONNECTED_ELSEWHERE");
     assert.equal((await usersWithEmail(addrB)).length, 0, "the account insert rolled back");

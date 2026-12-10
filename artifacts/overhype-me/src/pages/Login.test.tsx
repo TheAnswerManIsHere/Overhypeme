@@ -22,6 +22,8 @@ import Login from "./Login";
 const fetchMock = vi.fn();
 beforeEach(() => {
   fetchMock.mockReset();
+  // The Create account side asks whether this browser holds an invite (launch Phase 18).
+  fetchMock.mockImplementation(() => answer(200, { held: true }));
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("scrollTo", vi.fn());
 });
@@ -83,9 +85,8 @@ describe("Login — an email sign-up carries the page it started from (Issue #12
     fireEvent.change(screen.getByPlaceholderText("Last"), { target: { value: "Franklin" } });
     fireEvent.change(screen.getByPlaceholderText("Min 8 characters"), { target: { value: "hunter2222" } });
     fireEvent.submit(document.querySelector("form")!);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("/api/auth/register");
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[0] === "/api/auth/register")).toBe(true));
+    const [, init] = fetchMock.mock.calls.find((c) => c[0] === "/api/auth/register") as [string, RequestInit];
     return JSON.parse(String(init.body)) as Record<string, unknown>;
   }
 
@@ -145,5 +146,36 @@ describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
     window.history.replaceState(null, "", "/login?reset=success");
     render(<Login />);
     expect(screen.getByText(/password has been reset/)).toBeTruthy();
+  });
+});
+
+describe("Login — joining is by invite (launch Phase 18)", () => {
+  function onSignup(held: boolean, register?: Promise<Response>) {
+    window.history.replaceState(null, "", "/signup");
+    route.path = "/signup";
+    fetchMock.mockImplementation((url: string) => (url === "/api/invite/held" ? answer(200, { held }) : register ?? answer(500, {})));
+    render(<Login />);
+  }
+
+  it("says so up front to a browser that has followed no invite", async () => {
+    onSignup(false);
+    expect(await screen.findByTestId("signup-invite-only-note")).toBeTruthy();
+  });
+
+  it("shows the ordinary form to a browser holding a followed invite", async () => {
+    onSignup(true);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/invite/held", expect.anything()));
+    expect(screen.queryByTestId("signup-invite-only-note")).toBeNull();
+  });
+
+  it("a refused sign-up shows the server's words and the way to support", async () => {
+    onSignup(false, answer(403, { error: "Overhype.me is invite-only for now.", code: "INVITE_REQUIRED" }));
+    fireEvent.change(screen.getByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
+    fireEvent.change(screen.getByPlaceholderText("First"), { target: { value: "Alex" } });
+    fireEvent.change(screen.getByPlaceholderText("Last"), { target: { value: "Franklin" } });
+    fireEvent.change(screen.getByPlaceholderText("Min 8 characters"), { target: { value: "hunter2222" } });
+    fireEvent.submit(document.querySelector("form")!);
+    expect(await screen.findByText(/invite-only for now/i)).toBeTruthy();
+    expect(screen.getByTestId("login-invite-support").getAttribute("href")).toBe("/support?category=account");
   });
 });

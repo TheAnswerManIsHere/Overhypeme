@@ -652,7 +652,7 @@ jobs:
 
       # The smoke spec authenticates via POST /api/auth/dev-admin-login, which
       # looks up the bootstrap admin account. The seed script imports the
-      # canonical BOOTSTRAP_ADMIN_EMAIL so CI can't drift from the route.
+      # canonical DEV_ADMIN_EMAIL so CI can't drift from the route.
       - name: Seed admin user
         run: pnpm --filter @workspace/api-server exec tsx scripts/seed-dev-admin.ts
 

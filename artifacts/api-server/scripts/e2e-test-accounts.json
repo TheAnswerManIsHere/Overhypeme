@@ -14,5 +14,10 @@
     "firstName": "Paid",
     "lastName": "Tester",
     "pronouns": "they/them"
+  },
+  "invitePool": {
+    "_comment": "Launch Phase 18: sign-up needs a working seed invite. The seed writes this many sent invites; invite i's token is the sha256 hex of tokenSeed followed by i, so the browser journeys can follow one through the real invite link without an admin or an inbox. Test databases only, like the password above.",
+    "tokenSeed": "overhype-e2e-invite:",
+    "size": 500
   }
 }

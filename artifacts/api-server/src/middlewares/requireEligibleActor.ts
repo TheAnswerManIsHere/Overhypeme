@@ -4,6 +4,7 @@
  */
 import type { Request, Response, NextFunction } from "express";
 import { SUSPENDED_MESSAGE, type Eligibility } from "../lib/eligibility";
+import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE } from "../lib/seedParticipation";
 
 /**
  * The code a refusal carries for each state that cannot act. Order of
@@ -17,6 +18,7 @@ export const REFUSAL_CODE: Readonly<Record<Exclude<Eligibility, "eligible">, str
   unverified: "EMAIL_VERIFICATION_REQUIRED",
   unonboarded: "ONBOARDING_REQUIRED",
   terms_unaccepted: "TERMS_ACCEPTANCE_REQUIRED",
+  uninvited: INVITE_REQUIRED_CODE,
 };
 
 /** What an under-age account is told at every door (launch Phase 14, increment 4). */
@@ -29,6 +31,7 @@ const REFUSAL_MESSAGE: Readonly<Record<Exclude<Eligibility, "eligible">, string>
   unverified: "Verify your email address to continue.",
   unonboarded: "Finish setting up your account to continue.",
   terms_unaccepted: "Agree to the Terms and acknowledge the Privacy Policy to continue.",
+  uninvited: INVITE_ONLY_MESSAGE,
 };
 
 /** A route as `METHOD /path`, the path as mounted under `/api`, `:param` for a segment. */
@@ -130,6 +133,20 @@ export const GATE_EXCEPTIONS: Readonly<Record<Exclude<Eligibility, "eligible">, 
     // Issue #1616, increment 3 (PR #1652, round 2): which fact the
     // returning-visitor strip offers, a public read sent as a POST for its
     // long exclusion list. It reads; recording on the account stays refused.
+    "POST /fact-views/returning-pick",
+  ],
+  // Launch Phase 18, increment 1: an account that came in without an invite
+  // keeps every write about keeping or leaving the account — the
+  // terms_unaccepted set — and loses everything that contributes. Accepting a
+  // new Terms version is about keeping the account, so it stays; the
+  // returning-visitor pick is a read.
+  uninvited: [
+    ...RECOVERY,
+    ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS,
+    "POST /users/me/legal-acceptance",
+    "POST /users/me/deletion",
+    "POST /stripe/portal",
+    "POST /stripe/subscription/cancel",
     "POST /fact-views/returning-pick",
   ],
 };

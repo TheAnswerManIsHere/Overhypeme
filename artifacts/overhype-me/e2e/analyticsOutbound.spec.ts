@@ -26,6 +26,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm, submitLoginForm } from "./helpers/testAccounts";
+import { followSeededInvite } from "./helpers/seedInvite";
 
 // A fresh browser, and an ordinary browser's identity: PostHog drops events
 // from a browser that looks automated, as headless Chromium does (see the
@@ -194,7 +195,8 @@ test("analytics send route patterns and funnel events, never a name, a search or
   expect(phEvents.filter((e) => e.event === "personalise"), "the name-tag save after the link counts nothing more").toHaveLength(1);
   expect(gaCommands.filter((c) => c[0] === "event" && c[1] === "personalise")).toHaveLength(1);
 
-  // Sign up through the real form, then sign out.
+  // Sign up through the real form, with an invite (launch Phase 18), then sign out.
+  await followSeededInvite(page);
   const email = `analytics-${randomUUID()}@test.local`;
   const password = `Pw-${randomUUID()}`;
   await page.goto("/login");

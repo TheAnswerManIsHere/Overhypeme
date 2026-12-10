@@ -1,5 +1,5 @@
 /**
- * @purpose Derives an account's eligibility to act (eligible, or the first reason it may not — under 18 and Terms not accepted included) and its 18+ threshold from the loaded user row, so one function decides what the verified-actor gate enforces and nothing stores a flag that could drift from the row.
+ * @purpose Derives an account's eligibility to act (eligible, or the first reason it may not — under 18, Terms not accepted and joined without an invite included) and its 18+ threshold from the loaded user row, so one function decides what the verified-actor gate enforces and nothing stores a flag that could drift from the row.
  * @subsystem accounts-auth
  */
 
@@ -19,7 +19,8 @@ export type Eligibility =
   | "deletion_pending"
   | "unverified"
   | "unonboarded"
-  | "terms_unaccepted";
+  | "terms_unaccepted"
+  | "uninvited";
 
 /** What a suspended account is told at every door: that it is suspended, never why (the reason is admins' only). */
 export const SUSPENDED_MESSAGE = "This account is suspended.";
@@ -41,6 +42,12 @@ export interface EligibilityRow {
    * accepted, so a caller that forgets to load it fails closed.
    */
   legalAccepted?: boolean;
+  /**
+   * True when the account joined with a seed invite, or holds the admin tick
+   * (`invitedExpr`, lib/seedParticipation.ts; launch Phase 18). Absent is read
+   * as not invited, so a caller that forgets to load it fails closed.
+   */
+  invited?: boolean;
 }
 
 /**
@@ -63,8 +70,10 @@ export function isUnderAge(row: EligibilityRow, now: Date = new Date()): boolean
  * deletion); then under age, ahead of a pending deletion, so an under-age
  * account that asked for deletion still reads nothing and cannot cancel; then
  * a pending deletion; an unverified account is never asked to onboard first;
- * and acceptance is asked of an onboarded account (set-up records it for a
- * new one).
+ * acceptance is asked of an onboarded account (set-up records it for a
+ * new one); and an account that came in without an invite is last (launch
+ * Phase 18), because its fix is not in its own hands: every step it can take
+ * is asked of it first.
  */
 export function eligibilityOf(row: EligibilityRow, now: Date = new Date()): Eligibility {
   if (row.suspendedAt != null) return "suspended";
@@ -73,6 +82,7 @@ export function eligibilityOf(row: EligibilityRow, now: Date = new Date()): Elig
   if (row.emailVerifiedAt == null) return "unverified";
   if (row.onboardingCompletedAt == null) return "unonboarded";
   if (row.legalAccepted !== true) return "terms_unaccepted";
+  if (row.invited !== true) return "uninvited";
   return "eligible";
 }
 

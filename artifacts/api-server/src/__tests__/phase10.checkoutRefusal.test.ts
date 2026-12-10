@@ -35,6 +35,7 @@ import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "../lib/billableSubscriptions.js";
 import { clearStripeEnv, setStoredMode } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const RUN = randomUUID().slice(0, 6);
 const PREFIX = `tp10c-${RUN}-`;
@@ -54,6 +55,7 @@ async function buyer(tier: "registered" | "legendary" = "registered"): Promise<{
   // A buyer who may pay: verified, onboarded, terms accepted, and an allowed
   // tester, since these run in test mode (Issue #1604).
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   const sid = await createSession({ user: { id } as unknown as SessionData["user"], access_token: "t" }, id);
   return { id, sid };
 }

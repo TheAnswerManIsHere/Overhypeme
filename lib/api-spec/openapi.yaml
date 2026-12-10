@@ -1138,8 +1138,11 @@ components:
             matching code. `underage` (launch Phase 14): the account can only
             sign out or ask for deletion, and its other reads run signed out.
             `terms_unaccepted`: it can read but must accept the current Terms
-            and Privacy page before it acts.
-          enum: [eligible, suspended, underage, deletion_pending, unverified, unonboarded, terms_unaccepted]
+            and Privacy page before it acts. `uninvited` (launch Phase 18): it
+            came in without a seed invite; it reads as itself and keeps every
+            write about keeping or leaving the account, and is refused
+            contributing with `INVITE_REQUIRED`.
+          enum: [eligible, suspended, underage, deletion_pending, unverified, unonboarded, terms_unaccepted, uninvited]
           nullable: true
         emailVerified:
           type: boolean

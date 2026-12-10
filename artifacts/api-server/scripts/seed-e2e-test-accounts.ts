@@ -48,7 +48,7 @@ interface AccountDefinition {
 
 const definitions = JSON.parse(
   fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "e2e-test-accounts.json"), "utf8"),
-) as { password: string; free: AccountDefinition; paid: AccountDefinition };
+) as { password: string; free: AccountDefinition; paid: AccountDefinition; invitePool: { tokenSeed: string; size: number } };
 
 // Only after the refusals: these imports reach the database.
 const bcrypt = (await import("bcryptjs")).default;
@@ -58,6 +58,8 @@ const { ensureBootstrapAdmin } = await import("./lib/bootstrapAdmin");
 const { authorizeAdminGrant } = await import("../src/lib/entitlementVerification");
 const { applyAdminGrant } = await import("../src/lib/membershipSources");
 const { recordLegalAcceptance } = await import("../src/lib/legalAcceptance");
+const { seedInvitesTable } = await import("@workspace/db/schema");
+const { createHash, randomUUID } = await import("node:crypto");
 
 const passwordHash = await bcrypt.hash(definitions.password, Number(process.env.BCRYPT_SALT_ROUNDS ?? 10));
 
@@ -109,6 +111,37 @@ await db
 // act. Re-running adds nothing: an acceptance already held is skipped.
 for (const id of [freeId, paidId, admin.id]) {
   await recordLegalAcceptance(db, id);
+}
+
+// Launch Phase 18: every account joins by invite. Each seeded journey account
+// holds a joined invite, as one that signed up through an invite does; the
+// admin needs none. Re-running adds nothing for an account that holds one.
+const sha256Hex = (value: string) => createHash("sha256").update(value).digest("hex");
+for (const id of [freeId, paidId]) {
+  const [held] = await db.select({ id: seedInvitesTable.id }).from(seedInvitesTable).where(eq(seedInvitesTable.joinedUserId, id)).limit(1);
+  if (held) continue;
+  const now = new Date();
+  await db.insert(seedInvitesTable).values({
+    email: null, tokenHash: sha256Hex(randomUUID()), status: "joined", sentAt: now, joinedAt: now, joinedUserId: id,
+    expiresAt: new Date(now.getTime() + 30 * 86_400_000), blockToken: randomUUID().replace(/-/g, ""),
+  });
+}
+
+// The journeys' invite pool (e2e-test-accounts.json, invitePool): sent invites
+// whose tokens the browser specs can derive, so a sign-up journey follows a
+// real invite link. A token already present is left as it is, used or not.
+{
+  const { tokenSeed, size } = definitions.invitePool;
+  const now = new Date();
+  const rows = Array.from({ length: size }, (_, i) => ({
+    email: `e2e-invite-${i}@example.test`,
+    tokenHash: sha256Hex(sha256Hex(`${tokenSeed}${i}`)),
+    status: "sent" as const,
+    sentAt: now,
+    expiresAt: new Date(now.getTime() + 30 * 86_400_000),
+    blockToken: randomUUID().replace(/-/g, ""),
+  }));
+  await db.insert(seedInvitesTable).values(rows).onConflictDoNothing();
 }
 
 const { created } = await applyAdminGrant(

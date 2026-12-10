@@ -21,6 +21,7 @@ import { createSession, getSession, type SessionData } from "../lib/auth.js";
 import { __setOfferPictureFetcherForTests, type PictureFetcher } from "../lib/providerPicture.js";
 import { isPhotoConfirmed, PHOTO_CONFIRMATION } from "../lib/photoConfirmation.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const PREFIX = "t_p14offer_";
 const GOOGLE = "https://lh3.googleusercontent.com/a/ACg8ocK=s96-c";
@@ -74,6 +75,7 @@ describe("the Google picture offer after sign-in (Q28 → 1)", () => {
       dateOfBirth: "1990-05-05", profileImageUrl: opts.profileImageUrl ?? null,
     });
     await acceptCurrentLegal(id);
+    await joinBySeedInvite(id);
     return id;
   }
   async function signedIn(userId: string, picture: string | null = GOOGLE): Promise<string> {

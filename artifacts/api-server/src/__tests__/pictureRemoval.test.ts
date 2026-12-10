@@ -20,6 +20,7 @@ import { copyProviderPictureIn, type PictureFetcher } from "../lib/providerPictu
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const PREFIX = "t-picremove-";
 const GOOGLE = "https://lh3.googleusercontent.com/a/ACg8ocK=s96-c";
@@ -32,6 +33,7 @@ async function member(isAdmin = false): Promise<string> {
     emailVerifiedAt: now, onboardingCompletedAt: now, dateOfBirth: "1990-05-05",
   });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   return id;
 }
 

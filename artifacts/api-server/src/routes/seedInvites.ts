@@ -31,6 +31,7 @@ import {
   seedInviteSummary,
   sendSeedInvite,
   setInviteCookie,
+  inviteTokenFrom,
   type SendResult,
 } from "../lib/seedInvites";
 
@@ -137,6 +138,18 @@ router.post("/invite/open", async (req: Request, res: Response): Promise<void> =
   const state = await openSeedInvite(token, { record: !(await isReadOnly()) });
   if (state === "valid") setInviteCookie(res, token as string);
   res.json({ state });
+});
+
+/**
+ * Whether this browser holds a working invite (launch Phase 18): the sign-up
+ * page says joining is by invite when it does not. Read-only — it records no
+ * open — and says nothing about the invite but that it works. The server's
+ * admission decision is made at sign-up, never from this.
+ */
+router.get("/invite/held", async (req: Request, res: Response): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  const state = await openSeedInvite(inviteTokenFrom(req), { record: false });
+  res.json({ held: state === "valid" });
 });
 
 export default router;

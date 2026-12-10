@@ -11,7 +11,7 @@
  *
  * `users.may_test_purchase` is an admin's explicit choice, or null for "no one
  * has chosen". The effective value of null is whether the account is really an
- * admin by all three grants (`isRealAdminRow`), which deliberately ignores the
+ * admin by the stored tick (`isRealAdminRow`), which deliberately ignores the
  * view-as-user toggle: an admin's permission does not change with what they are
  * viewing. A plain account permission — never an input to tier, role,
  * entitlement or credits.

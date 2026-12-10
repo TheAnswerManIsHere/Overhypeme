@@ -23,6 +23,7 @@
  * authMiddleware.test.ts for the full convention.
  */
 
+import { inviteCookie } from "./helpers/seedInvite.js";
 import { describe, it, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto, { randomUUID } from "node:crypto";
@@ -83,7 +84,8 @@ async function createAtStep(res: request.Response): Promise<request.Response> {
   assert.match(res.headers["location"] ?? "", /\/sign-in\/connect$/, "a first sign-in goes to the step");
   const cookie = ([res.headers["set-cookie"] ?? []].flat() as string[]).find((c) => c.startsWith(`${PENDING_IDENTITY_COOKIE}=`));
   assert.ok(cookie, "a pending identity is stored for this browser");
-  return request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", cookie.split(";")[0]!);
+  // Sign-up is by invite (launch Phase 18).
+  return request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${cookie.split(";")[0]!}; ${await inviteCookie()}`);
 }
 
 async function cleanup(): Promise<void> {

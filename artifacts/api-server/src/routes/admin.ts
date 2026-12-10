@@ -56,7 +56,6 @@ import {
   acquireAdminPopulationLock,
   assertAdminPopulationSurvives,
   assertNotSelfDemotion,
-  crossesBootstrapBoundary,
   respondToGuardError,
 } from "../lib/adminLockoutGuard";
 import { isReachableAdminSql, isRealAdminRow, isRealAdminSql } from "../lib/adminIdentity";
@@ -292,10 +291,8 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
     // the boundary-crossing check alone would reject changing a genuinely
     // multi-mechanism admin's email as `last_admin` even though nothing is
     // actually being removed.
-    // One read of the row, for the email-crossing check below and for the
-    // switch's audit line (its value before the update).
-    // The row as it stands, locked, for the email-crossing check below and
-    // for the audit record's before values (PLAN_ADMIN_USERS_SUPPORT.md).
+    // The row as it stands, locked, for the audit record's before values
+    // (PLAN_ADMIN_USERS_SUPPORT.md).
     const [current] = await tx
       .select()
       .from(usersTable)
@@ -304,25 +301,12 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
     if (!current) return [undefined];
     const previousMayTestPurchase = effectiveMayTestPurchase(current);
 
-    let emailCrossesBootstrap = false;
     let previousEmail: string | null = null;
-    if (updates.email !== undefined) {
-      previousEmail = current.email ?? null;
-      if (crossesBootstrapBoundary(current.email, updates.email as string | null)) {
-        const nextIsAdmin =
-          updates.isAdmin !== undefined ? (updates.isAdmin as boolean) : current.isAdmin;
-        const wasAdmin = isRealAdminRow(current);
-        const willBeAdmin = isRealAdminRow({
-          id: current.id,
-          email: updates.email as string | null,
-          emailVerifiedAt: current.emailVerifiedAt,
-          isAdmin: nextIsAdmin,
-        });
-        emailCrossesBootstrap = wasAdmin && !willBeAdmin;
-      }
-    }
+    if (updates.email !== undefined) previousEmail = current.email ?? null;
 
-    const removesAdminAccess = demoting || emailCrossesBootstrap;
+    // Only the admin tick grants admin standing (launch Phase 18, Q38: 1), so
+    // demotion is the one edit here that removes it; an address change does not.
+    const removesAdminAccess = demoting;
 
     // The lock, the count, and the write are ONE transaction. Splitting them
     // leaves the race the guard exists to close: at READ COMMITTED two

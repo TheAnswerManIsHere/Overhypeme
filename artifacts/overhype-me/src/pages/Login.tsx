@@ -1,5 +1,5 @@
 /**
- * @purpose Sign-in page, one page with two sides (Issue #1541): `/login` opens on Sign in and `/signup` on Create account, with a Sign in | Create account switch always at the top of the card; email/password login or registration (no pronoun question of its own: a choice the browser already holds is sent, and onboarding asks — identity-flow Phase 2), Google and Apple sign-in, a resend-verification prompt, and the reset-success and OAuth error notices; a local sign-in returns to the safe from path.
+ * @purpose Sign-in page, one page with two sides (Issue #1541): `/login` opens on Sign in and `/signup` on Create account, with a Sign in | Create account switch always at the top of the card; email/password login or registration (no pronoun question of its own: a choice the browser already holds is sent, and onboarding asks — identity-flow Phase 2), with a note that joining is by invite for a browser without a followed invite (launch Phase 18), Google and Apple sign-in, a resend-verification prompt, and the reset-success and OAuth error notices; a local sign-in returns to the safe from path.
  * @subsystem accounts-auth
  */
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
@@ -21,6 +21,7 @@ import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { lastSignInMethod, type LastSignInMethod } from "@/lib/lastSignIn";
 import { ProviderIcon } from "@/components/auth/ProviderIcon";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { INVITE_REQUIRED_CODE } from "@/lib/inviteOnly";
 
 /** Marks the method this device last signed in with (Issue #846; device-only, David 2026-11-01). */
 function LastUsedBadge({ method, last, onPrimary = false }: { method: LastSignInMethod; last: LastSignInMethod | null; onPrimary?: boolean }) {
@@ -43,6 +44,42 @@ function SuspendedSupportLink() {
   return (
     <p className="mt-1 font-normal">
       Think this is a mistake? <Link href="/support?category=account" className="underline hover:text-primary" data-testid="login-suspended-support">Contact support</Link>.
+    </p>
+  );
+}
+
+/**
+ * Joining is by invite (launch Phase 18): said up front on the Create account
+ * side to a browser that has not followed a working invite. Presentation only:
+ * the server decides at sign-up, so the attempt is still allowed.
+ */
+function InviteOnlyNote() {
+  return (
+    <div className="bg-muted/40 border border-border rounded-sm px-4 py-3 text-sm text-muted-foreground" data-testid="signup-invite-only-note">
+      Joining Overhype.me is by invite for now. If you have one, open the link in your invite email first, then create your account here.
+    </div>
+  );
+}
+
+/** Whether this browser holds a working invite; null until known, and on a failed read (no note is shown then). */
+function useInviteHeld(active: boolean): boolean | null {
+  const [held, setHeld] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    fetch("/api/invite/held", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { held?: unknown } | null) => { if (live && data) setHeld(data.held === true); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [active]);
+  return held;
+}
+
+function InviteRequiredSupportLink() {
+  return (
+    <p className="mt-1 font-normal">
+      <Link href="/support?category=account" className="underline hover:text-primary" data-testid="login-invite-support">Ask us on the support page</Link>.
     </p>
   );
 }
@@ -182,6 +219,7 @@ export default function Login() {
     setLastName(v);
   });
   const [loading, setLoading] = useState(false);
+  const inviteHeld = useInviteHeld(mode === "register");
   const [registeredEmail, setRegisteredEmail] = useState("");
   const resetSuccess = getResetSuccess();
   const authError = getAuthError();
@@ -353,6 +391,7 @@ export default function Login() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === "register" && inviteHeld === false && <InviteOnlyNote />}
             <div>
               <label className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">
                 Email <span className="text-destructive">*</span>
@@ -462,6 +501,7 @@ export default function Login() {
               <div className="bg-destructive/10 text-destructive border border-destructive/20 rounded-sm px-4 py-3 text-sm font-medium">
                 {error}
                 {errorCode === "ACCOUNT_SUSPENDED" && <SuspendedSupportLink />}
+                {errorCode === INVITE_REQUIRED_CODE && <InviteRequiredSupportLink />}
               </div>
             )}
 

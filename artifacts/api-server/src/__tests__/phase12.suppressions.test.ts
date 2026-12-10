@@ -44,6 +44,7 @@ import { cloudflareRedirectExpression, EXCEPTED_PATHS } from "../lib/geography.j
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const USER_PREFIX = "p12_supp_";
 const QUEUE_PREFIX = "test_p12_supp_";
@@ -72,6 +73,7 @@ async function member(): Promise<{ id: string; email: string }> {
     marketingConsentWordingVersion: "v-test",
   });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   await backfillListChoices(db, id);
   return { id, email };
 }

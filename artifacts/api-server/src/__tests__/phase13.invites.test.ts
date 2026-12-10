@@ -43,6 +43,7 @@ import { buildSeedInviteEmail } from "../lib/email.js";
 import { issueInviteToken, newToken, resolveInviteToken } from "../lib/emailChoices.js";
 import { menuCounts } from "../lib/adminDashboard.js";
 import { emailAddressTokensTable } from "@workspace/db/schema";
+import { INVITE_ONLY_MESSAGE } from "../lib/seedParticipation.js";
 
 process.env.RESEND_API_KEY = process.env.RESEND_API_KEY ?? "re_test_dummy";
 
@@ -186,6 +187,12 @@ describe("sending", () => {
     assert.match(email.text, /https:\/\/overhype\.me\/invite#t=abc/);
     assert.match(email.text, /Don't send me these: https:\/\/overhype\.me\/email\/invite-block#t=xyz/);
     assert.match(email.html!, /invite#t=abc/);
+    // The Seed ask (launch Phase 18, Q35: 1), in both parts.
+    for (const part of [email.text, email.html!]) {
+      assert.match(part, /submit at least three facts/);
+      assert.match(part, /make and share at least one meme/);
+      assert.match(part, /tell us about anything that seems/);
+    }
   });
 });
 
@@ -245,9 +252,66 @@ describe("joining", () => {
     assert.match(String(res.headers["set-cookie"]), new RegExp(`${INVITE_COOKIE}=;`));
   });
 
-  it("a sign-up with no invite still succeeds before launch Phase 18", async () => {
-    const res = await registerWithPassword(addr());
-    assert.equal(res.status, 201);
+  // Launch Phase 18, increment 1 (plan PLAN_PHASE18_SEED.md, *Testing Plan*,
+  // the admission invariant): on every creation path, a sign-up with no
+  // working invite creates no account, leaves the invite's state unchanged,
+  // and is refused with INVITE_REQUIRED.
+  async function badInvites(): Promise<Array<{ label: string; cookie: string | null; id: number | null }>> {
+    const expired = await invite({ expiresInMs: -1000 });
+    const revoked = await invite({ status: "revoked" });
+    const used = await invite();
+    const u = await createUser();
+    assert.equal(await db.transaction((tx) => consumeSeedInvite(tx, used.token, u.id)), "consumed");
+    return [
+      { label: "no invite", cookie: null, id: null },
+      { label: "a garbage cookie", cookie: `${INVITE_COOKIE}=garbage`, id: null },
+      { label: "an expired invite", cookie: `${INVITE_COOKIE}=${expired.token}`, id: expired.id },
+      { label: "a revoked invite", cookie: `${INVITE_COOKIE}=${revoked.token}`, id: revoked.id },
+      { label: "a used invite", cookie: `${INVITE_COOKIE}=${used.token}`, id: used.id },
+    ];
+  }
+
+  it("a password sign-up without a working invite creates nothing, changes no invite, and is refused (launch Phase 18)", async () => {
+    for (const bad of await badInvites()) {
+      const before = bad.id == null ? null : await rowOf(bad.id);
+      const email = addr();
+      const res = await registerWithPassword(email, bad.cookie ?? undefined);
+      assert.equal(res.status, 403, `${bad.label}: ${JSON.stringify(res.body)}`);
+      assert.equal(res.body.code, "INVITE_REQUIRED", bad.label);
+      assert.equal(res.body.error, INVITE_ONLY_MESSAGE, bad.label);
+      assert.equal((await db.select().from(usersTable).where(eq(usersTable.email, email))).length, 0, `${bad.label}: no account is kept`);
+      assert.equal(String(res.headers["set-cookie"] ?? "").includes("sid="), false, `${bad.label}: no session is set`);
+      if (before) assert.deepEqual(await rowOf(bad.id!), before, `${bad.label}: the invite is unchanged`);
+    }
+  });
+
+  for (const provider of ["google", "apple"] as const) {
+    it(`a ${provider} sign-up without a working invite creates nothing, changes no invite, and is refused (launch Phase 18)`, async () => {
+      for (const bad of await badInvites()) {
+        const before = bad.id == null ? null : await rowOf(bad.id);
+        const email = addr();
+        const pending = await pendingIdentity(provider, email);
+        const cookie = [`${PENDING_IDENTITY_COOKIE}=${pending}`, ...(bad.cookie ? [bad.cookie] : [])].join("; ");
+        const res = await request(signUpApp()).post("/api/auth/pending-identity/create").set("Cookie", cookie);
+        assert.equal(res.status, 403, `${bad.label}: ${JSON.stringify(res.body)}`);
+        assert.equal(res.body.code, "INVITE_REQUIRED", bad.label);
+        assert.equal((await db.select().from(usersTable).where(eq(usersTable.email, email))).length, 0, `${bad.label}: no account is kept`);
+        assert.equal(String(res.headers["set-cookie"] ?? "").includes("sid="), false, `${bad.label}: no session is set`);
+        if (before) assert.deepEqual(await rowOf(bad.id!), before, `${bad.label}: the invite is unchanged`);
+        // The pending identity was not claimed: it is left to expire as it does today.
+        const [left] = await db.select().from(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.tokenHash, sha(pending)));
+        assert.ok(left, `${bad.label}: the pending identity is left in place`);
+      }
+    });
+  }
+
+  it("the sign-up page can ask whether this browser holds a working invite, without recording an open", async () => {
+    const inv = await invite();
+    const held = await request(signUpApp()).get("/api/invite/held").set("Cookie", `${INVITE_COOKIE}=${inv.token}`);
+    assert.deepEqual(held.body, { held: true });
+    assert.equal((await rowOf(inv.id)).status, "sent", "asking records no open");
+    assert.deepEqual((await request(signUpApp()).get("/api/invite/held")).body, { held: false });
+    assert.deepEqual((await request(signUpApp()).get("/api/invite/held").set("Cookie", `${INVITE_COOKIE}=garbage`)).body, { held: false });
   });
 
   for (const provider of ["google", "apple"] as const) {
@@ -310,7 +374,7 @@ describe("joining", () => {
     assert.equal(await openSeedInvite(resent.token, { record: true }), "unknown", "the old link stops working");
   });
 
-  it("every journey that creates an account consumes the invite (admins create none: Add User is retired)", () => {
+  it("every journey that creates an account admits it by invite (admins create none: Add User is retired)", () => {
     const routes = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../routes");
     const sites: string[] = [];
     for (const file of readdirSync(routes).filter((f) => f.endsWith(".ts"))) {
@@ -320,7 +384,7 @@ describe("joining", () => {
       for (let m = re.exec(src); m; m = re.exec(src)) starts.push({ at: m.index, key: `${file} ${m[1]!.toUpperCase()} ${m[2]}` });
       starts.forEach((s, i) => {
         const body = src.slice(s.at, i + 1 < starts.length ? starts[i + 1]!.at : src.length);
-        if (/insert\(usersTable\)/.test(body)) sites.push(`${s.key}${/consumeSeedInvite\(/.test(body) ? "" : " (does not consume)"}`);
+        if (/insert\(usersTable\)/.test(body)) sites.push(`${s.key}${/admitBySeedInvite\(/.test(body) ? "" : " (does not admit by invite)"}`);
       });
     }
     assert.deepEqual(sites.sort(), [

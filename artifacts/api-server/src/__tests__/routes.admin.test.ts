@@ -49,7 +49,7 @@ import {
 
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import adminRouter from "../routes/admin.js";
-import { createSession, type SessionData, BOOTSTRAP_ADMIN_EMAIL } from "../lib/auth.js";
+import { createSession, type SessionData, DEV_ADMIN_EMAIL } from "../lib/auth.js";
 import {
   FACT_TEXT_EDIT_CODES,
   buildPlaceholderFactEnrichment,
@@ -430,7 +430,7 @@ describe("PATCH /admin/users/:id", () => {
     const targetId = await createTestUser({ isAdmin: true });
     // Start the target ON the bootstrap address so the change below actually
     // crosses the boundary — the bug only reproduces on a real crossing.
-    await db.update(usersTable).set({ email: BOOTSTRAP_ADMIN_EMAIL }).where(eq(usersTable.id, targetId));
+    await db.update(usersTable).set({ email: DEV_ADMIN_EMAIL }).where(eq(usersTable.id, targetId));
     const newEmail = `${randomUUID()}@example.test`;
     const res = await request(makeApp())
       .patch(`/admin/users/${targetId}`)

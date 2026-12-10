@@ -1,5 +1,5 @@
 /**
- * @purpose Session and OAuth primitives: the sid cookie and 7-day TTL, Postgres-backed session create, get (expired rows deleted), update and delete, the Bearer-then-cookie session id, Google and Apple OIDC configuration, and the ADMIN_USER_IDS and bootstrap-email admin checks.
+ * @purpose Session and OAuth primitives: the sid cookie and 7-day TTL, Postgres-backed session create, get (expired rows deleted), update and delete, the Bearer-then-cookie session id, Google and Apple OIDC configuration, and the dev-admin account's address.
  * @subsystem accounts-auth
  */
 import * as client from "openid-client";
@@ -47,36 +47,13 @@ export interface SessionData {
   passwordConfirmedAt?: number;
 }
 
-// The bootstrap admin email is always granted admin access regardless of the
-// DB's is_admin flag. This ensures there is always at least one account that
-// can log in and use the admin panel to grant access to other users.
-export const BOOTSTRAP_ADMIN_EMAIL = "overhypeme+admin@gmail.com";
-
-// Returns true when the given user id appears in the comma-separated
-// ADMIN_USER_IDS env var. Lives here (rather than in a route module) so the
-// auth middleware can import it without creating a route ↔ middleware cycle.
-export function isAdminById(userId: string): boolean {
-  const ids = process.env["ADMIN_USER_IDS"]?.split(",").map((s) => s.trim()) ?? [];
-  return ids.includes(userId);
-}
-
-// Returns true when the given email matches the hardcoded bootstrap admin email.
-// This is the fallback that guarantees at least one account always has admin
-// access even if the DB is_admin flag has not been set yet.
-export function isAdminByEmail(email: string | null | undefined): boolean {
-  return !!email && email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
-}
-
 /**
- * The bootstrap GRANT: the address, and only once it is verified. The address
- * is a fixed string anyone can read, and anyone can register an address they
- * do not own, so an unverified holder is not an admin (Issue #1711).
- * `isAdminByEmail` stays the bare address match, for the email-change boundary
- * guard, which asks whether an address crosses the line, not who holds it.
+ * The address of the dev-admin account the seed scripts create (with the admin
+ * tick set) and the dev-admin login signs into. It grants nothing: since
+ * launch Phase 18 (Q38: 1) the stored `is_admin` tick is the only admin grant
+ * (`adminIdentity.ts`).
  */
-export function isBootstrapAdmin(email: string | null | undefined, emailVerifiedAt: Date | string | null | undefined): boolean {
-  return emailVerifiedAt != null && isAdminByEmail(email);
-}
+export const DEV_ADMIN_EMAIL = "overhypeme+admin@gmail.com";
 
 // ── Google ────────────────────────────────────────────────────────────────────
 

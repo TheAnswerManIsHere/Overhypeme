@@ -10,7 +10,7 @@
 import crypto from "crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, sessionsTable, supportAccessGrantsTable as grants, supportViewingsTable as viewings, usersTable } from "@workspace/db";
-import { createSession, destroyParkedSessions, isAdminById, isBootstrapAdmin, type DbTransaction as Tx, type SessionData } from "./auth";
+import { createSession, destroyParkedSessions, type DbTransaction as Tx, type SessionData } from "./auth";
 import { userLeaving } from "./contentVisibility";
 import { sendEmail } from "./email";
 import { buildSupportAccessApprovedEmail, buildSupportAccessRequestEmail } from "./supportAccessEmails";
@@ -53,9 +53,9 @@ async function adminName(executor: Pick<typeof db, "select">, adminId: string | 
   return row?.name ?? null;
 }
 
-/** An administrator by any of the three ways one is recognised (rule 5). */
-export function isAdministrator(row: { id: string; email: string | null; emailVerifiedAt: Date | string | null; isAdmin: boolean | null }): boolean {
-  return !!row.isAdmin || isAdminById(row.id) || isBootstrapAdmin(row.email, row.emailVerifiedAt);
+/** An administrator: the stored tick, the one grant since launch Phase 18 (rule 5). */
+export function isAdministrator(row: { isAdmin: boolean | null }): boolean {
+  return !!row.isAdmin;
 }
 
 /** The member row, locked FOR UPDATE: the lock suspension and deletion take (rule 4). */

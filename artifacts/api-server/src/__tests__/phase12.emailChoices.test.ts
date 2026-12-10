@@ -52,6 +52,7 @@ import { createApp } from "../app.js";
 import { createSession, SESSION_COOKIE, type SessionData } from "../lib/auth.js";
 import { __resetReadOnlyForTests, __setReadOnlyReaderForTests } from "../lib/readOnlyMode.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 import adminRouter from "../routes/admin.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 
@@ -82,7 +83,7 @@ async function member(opts: {
     marketingConsentWordingVersion: opts.method ? "v-test" : null,
     suspendedAt: opts.suspended ? new Date() : null,
   });
-  if (onboarded && opts.termsAccepted !== false) await acceptCurrentLegal(id);
+  if (onboarded && opts.termsAccepted !== false) { await acceptCurrentLegal(id); await joinBySeedInvite(id); }
   return { id, email };
 }
 

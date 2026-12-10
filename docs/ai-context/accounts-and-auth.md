@@ -109,7 +109,10 @@ the server enforces it:
   `email_verified_at` is null, `unonboarded` while
   `onboarding_completed_at` is null, `terms_unaccepted` while the account
   holds no `legal_acceptances` row at the current version of both the Terms
-  and the Privacy page (§ Terms and Privacy acceptance), else `eligible`.
+  and the Privacy page (§ Terms and Privacy acceptance), `uninvited` while
+  no seed invite names the account as `joined_user_id` and it holds no admin
+  tick (`invitedExpr`, `lib/seedParticipation.ts`; launch Phase 18 — last,
+  because its fix is not in the account's hands), else `eligible`.
   `authMiddleware` puts it on `req.user.eligibility`, with `is18Plus`
   derived from `date_of_birth` at read time, never stored.
   `identityFieldsOf(row)` is the one derivation, spread by `authMiddleware`
@@ -120,8 +123,8 @@ the server enforces it:
   request, and the inventoried GETs that write (`GET /link/:provider`), from
   a signed-in account that is not eligible: 403 with
   `ACCOUNT_SUSPENDED`, `UNDER_AGE`, `DELETION_PENDING`,
-  `EMAIL_VERIFICATION_REQUIRED`, `ONBOARDING_REQUIRED` or
-  `TERMS_ACCEPTANCE_REQUIRED`. Its exported `GATE_EXCEPTIONS` table (state →
+  `EMAIL_VERIFICATION_REQUIRED`, `ONBOARDING_REQUIRED`,
+  `TERMS_ACCEPTANCE_REQUIRED` or `INVITE_REQUIRED`. Its exported `GATE_EXCEPTIONS` table (state →
   routes) is the only statement of who may write in each state: the
   recovery routes (register, local login, forgot/reset password, resend
   verification, logout, the Apple callback, the dev-admin login) for an
@@ -248,15 +251,30 @@ cannot use it up.
 **Every journey that creates an account consumes it, inside the account's
 own transaction**: password sign-up (`POST /auth/register`, whose insert now
 runs in a transaction for this) and the Google and Apple path
-(`POST /auth/pending-identity/create`) call `consumeSeedInvite`, one
+(`POST /auth/pending-identity/create`) call `admitBySeedInvite`, which runs
+`consumeSeedInvite`, one
 `UPDATE … WHERE token_hash = $1 AND status IN ('sent','opened') AND
 expires_at > now()`. A sign-up that fails leaves the invite usable; an
 invite is consumed once, ever, by whoever holds the link (Q11: 1); the
 Invites screen shows the joined account's address beside the invited one.
 Admins create no accounts (Add User is retired). `phase13.invites.test.ts` fails when
-a new account-creating route does not call it. **Until launch Phase 18 a
-sign-up without an invite still succeeds**; Phase 18 refuses on the same
-consume result.
+a new account-creating route does not call it. **Since launch Phase 18 a
+sign-up without a working invite is refused** (`PLAN_PHASE18_SEED.md`,
+increment 1): `admitBySeedInvite` throws `InviteRequiredError` inside the
+transaction, so no account, session or invite change is kept, and the route
+answers 403 `INVITE_REQUIRED` with the invite-only message. A pending Google
+or Apple identity is left unclaimed to expire. The sign-up page asks
+`GET /invite/held` (read-only, records no open) and, for a browser holding no
+working invite, says up front that joining is by invite; the server decides.
+
+**Participation follows the joined account.** An account that holds no
+joined invite and no admin tick is `uninvited` (§ Eligibility above): it reads
+as itself and keeps the `terms_unaccepted` set of writes (recovery, support,
+unsubscribe, support access, legal acceptance, deletion, the Stripe portal
+and cancel), and is refused every contribution with `INVITE_REQUIRED`; the web
+app answers that refusal, for a signed-in account, with `/account/invite-only`
+(`lib/inviteOnly.ts`), which never traps the account. The gate is code, not a
+setting: Phase 20 (Full US) removes it in a pull request.
 
 The invite email's "Don't send me these" link carries the invite's own
 `block_token`, not the shared per-address token a friend's share invite
@@ -940,25 +958,23 @@ separation is what makes admin lockout impossible by configuration: nothing
 that grants console access lives in the grid. See
 [`membership-entitlements.md`](./membership-entitlements.md).
 
-**`isAdmin` is granted three ways**, all checked in `authMiddleware.ts:122`:
-a manually-set `usersTable.isAdmin` flag (via `PATCH /admin/users/:id`); an
-env-var allowlist, `ADMIN_USER_IDS` (`auth.ts:27-30`); and one hardcoded
-bootstrap email, `BOOTSTRAP_ADMIN_EMAIL` (`auth.ts`), which
-guarantees at least one account can always reach the admin panel to grant
-access to others. **The bootstrap address grants admin only once the
-account's email is verified** (`isBootstrapAdmin`; Issue #1711): the address
-is a fixed string readable in this public repository, and anyone can register
-an address they do not own, so an unverified holder is not an admin by any
-check, request, row or SQL. Launch Phase 18 (`PLAN_PHASE18_SEED.md`, Q38: 1)
-removes this grant and `ADMIN_USER_IDS` from production altogether.
+**`isAdmin` is granted one way: the stored `users.is_admin` tick**, set by
+an admin from `PATCH /admin/users/:id` or, for the first admin of a fresh
+database, on the database by whoever operates it. Until launch Phase 18 there
+were two more — an env allowlist, `ADMIN_USER_IDS`, and a hardcoded bootstrap
+address — and David's Q38: 1 (`PLAN_PHASE18_SEED.md`) removed both: a server
+setting or an address can no longer make an account an admin. The address
+survives only as `DEV_ADMIN_EMAIL` (`lib/auth.ts`), the dev-admin account the
+seed scripts create with the tick set and the dev-admin login (refused in
+production) signs into; it grants nothing. An email change therefore never
+removes admin standing, so the last-admin guard watches demotion, suspension,
+deactivation and deletion only.
 
-All three are honoured together by `artifacts/api-server/src/lib/adminIdentity.ts`, which is the single
-definition used anywhere the question is asked outside a request — the
-active-admin count that prevents lockout, alert-recipient selection, and the
-admin listing. Asking only the stored column (which several sites did) makes
-env- and bootstrap-granted admins invisible to those queries: they could pass
-every gate in the request path and still receive no fraud or dispute alerts,
-and the last-admin guard could approve zeroing the real population.
+`artifacts/api-server/src/lib/adminIdentity.ts` is the single definition
+(`isRealAdminSql`, `isRealAdminRow`, `isRealAdminRequest`), used wherever the
+question is asked — the request path, the active-admin count that prevents
+lockout, alert-recipient selection, the admin listing, support viewing, the
+budget exemption, the test-purchase default and the invite exemption.
 
 ## Files to inspect before accounts/auth work
 

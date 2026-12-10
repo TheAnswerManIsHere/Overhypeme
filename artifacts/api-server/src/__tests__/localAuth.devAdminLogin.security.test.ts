@@ -25,7 +25,7 @@ import localAuthRouter from "../routes/localAuth.js";
 import { isDevAdminLoginEnabled } from "../lib/devAdminLogin.js";
 import { getSafeReturnTo } from "../lib/safeReturnTo.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
-import { BOOTSTRAP_ADMIN_EMAIL as ADMIN_EMAIL, seedBootstrapAdmin, sessionIdFromResponse } from "./helpers/devAdminFixture.js";
+import { DEV_ADMIN_EMAIL as ADMIN_EMAIL, seedBootstrapAdmin, sessionIdFromResponse } from "./helpers/devAdminFixture.js";
 
 const ENV_KEYS = ["ENABLE_DEV_ADMIN_LOGIN", "NODE_ENV", "REPLIT_DEPLOYMENT", "REPLIT_DEV_DOMAIN", "DEV_PREVIEW_KEY"] as const;
 let savedEnv: Record<string, string | undefined>;

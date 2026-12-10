@@ -16,6 +16,7 @@ import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { requiredLegalVersions } from "../lib/legalAcceptance.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const PREFIX = "t-p14agefix-";
 
@@ -36,12 +37,15 @@ async function refusedAccount(): Promise<string> {
   await db.insert(usersTable).values({
     id, email: `${id}@test.local`, emailVerifiedAt: new Date(), ageRefusedAt: new Date(),
   });
+  await joinBySeedInvite(id);
   return id;
 }
 
 async function freshAccount(): Promise<string> {
   const id = `${PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({ id, email: `${id}@test.local`, emailVerifiedAt: new Date() });
+  // It joined by invite, as every account since launch Phase 18 has.
+  await joinBySeedInvite(id);
   return id;
 }
 
@@ -52,6 +56,7 @@ async function adminSession(): Promise<string> {
     dateOfBirth: "1980-01-01", isAdmin: true,
   });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   return bearer(id, true);
 }
 
@@ -158,6 +163,7 @@ describe("POST /api/admin/users/:id/correct-date-of-birth", () => {
       id: member, email: `${member}@test.local`, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(), dateOfBirth: "1990-01-01",
     });
     await acceptCurrentLegal(member);
+    await joinBySeedInvite(member);
     const asMember = await correct(await bearer(member), id, yearsAgo(30));
     assert.equal(asMember.status, 403);
     assert.ok((await row(id)).ageRefusedAt instanceof Date);

@@ -14,6 +14,7 @@ import { accountDeletionRequestsTable, uploadImageMetadataTable, usersTable } fr
 import { eq, like } from "drizzle-orm";
 
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 import { copyProviderPictureIn, googlePictureUrl, type PictureFetcher } from "../lib/providerPicture.js";
 
 const PREFIX = "t_provpic_";
@@ -62,7 +63,7 @@ describe("copying the Google picture in at sign-in", () => {
       dateOfBirth: opts.dateOfBirth === undefined ? "1990-05-05" : opts.dateOfBirth,
       profileImageUrl: opts.profileImageUrl ?? null,
     });
-    if (opts.legal !== false) await acceptCurrentLegal(id);
+    if (opts.legal !== false) { await acceptCurrentLegal(id); await joinBySeedInvite(id); }
     return id;
   }
   const GOOGLE = "https://lh3.googleusercontent.com/a/ACg8ocK=s96-c";

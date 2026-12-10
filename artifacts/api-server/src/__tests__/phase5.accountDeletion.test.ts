@@ -42,6 +42,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { memeKey } from "../lib/storageKeys.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const PREFIX = "t-p5del-";
 const PASSWORD = "correct horse battery staple";
@@ -67,6 +68,7 @@ async function createUser(opts: { password?: boolean; admin?: boolean; google?: 
     isAdmin: opts.admin ?? false,
   });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   return id;
 }
 

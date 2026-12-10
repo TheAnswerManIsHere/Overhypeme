@@ -25,6 +25,7 @@ import { claimWizardStates, clearAllWizardStates } from "@/components/meme-build
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
+import { INVITE_ONLY_PATH, onInviteRefusal } from "@/lib/inviteOnly";
 import SentryFallback from "@/components/SentryFallback";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
@@ -45,6 +46,7 @@ const Onboard = lazy(() => import("@/pages/Onboard"));
 const CheckEmail = lazy(() => import("@/pages/CheckEmail"));
 const AccountDeletion = lazy(() => import("@/pages/AccountDeletion"));
 const AccountSuspended = lazy(() => import("@/pages/AccountSuspended"));
+const AccountInviteOnly = lazy(() => import("@/pages/AccountInviteOnly"));
 const AccountAdultsOnly = lazy(() => import("@/pages/AccountAdultsOnly"));
 const AcceptTerms = lazy(() => import("@/pages/AcceptTerms"));
 const LegalPage = lazy(() => import("@/pages/Legal"));
@@ -183,6 +185,21 @@ function SetupRedirect() {
 }
 
 /**
+ * Shows the invite-only screen when the server refuses a signed-in account's
+ * contribution because it came in without an invite (launch Phase 18). Only
+ * on a refusal, never on arrival: such an account browses, reads and manages
+ * itself as before. A refused sign-up has no account, so its own form says why.
+ */
+function InviteRefusalRedirect() {
+  const { isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
+  useEffect(() => onInviteRefusal(() => {
+    if (isAuthenticated) setLocation(INVITE_ONLY_PATH);
+  }), [isAuthenticated, setLocation]);
+  return null;
+}
+
+/**
  * Maps stable route keys (produced by normalizePathToRouteKey) to their
  * lazy-import functions.  Only prefetchable pages are listed here;
  * admin routes and auth flows are intentionally omitted.
@@ -299,6 +316,7 @@ function Router() {
       <AccountIdentityMirror />
       <SeenRecorder />
       <SetupRedirect />
+      <InviteRefusalRedirect />
       <ShareLinkResolver />
       <PendingActionRunner />
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
@@ -314,6 +332,7 @@ function Router() {
         <Route path="/check-email" component={CheckEmail} />
         <Route path="/account/deletion" component={AccountDeletion} />
         <Route path="/account/suspended" component={AccountSuspended} />
+        <Route path="/account/invite-only" component={AccountInviteOnly} />
         <Route path="/account/adults-only" component={AccountAdultsOnly} />
         <Route path="/account/terms" component={AcceptTerms} />
         <Route path="/admin/facts" component={AdminFacts} />
