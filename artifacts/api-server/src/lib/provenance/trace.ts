@@ -17,6 +17,7 @@ import {
 import { blindImagePath } from "../comparison/judging";
 import { readStampedId } from "./imageFile";
 import { readWatermark } from "./watermark";
+import { stripJpegEmbeddedData } from "../jpegEmbeddedData";
 import { switchedFallbackOf } from "../engineFallback";
 
 /** How a record was found: from a typed id or link, or from a picture itself (its stamp, its exact bytes, its watermark). */
@@ -269,9 +270,12 @@ export async function traceImageFile(file: Buffer): Promise<TraceResult> {
   }
 
   // The hash lookup and the watermark reading are independent; the reading is the slow one.
-  const sha256 = createHash("sha256").update(file).digest("hex");
+  // A member's meme photo is stored with its embedded data cut out (#1744),
+  // so the photo as they sent it is also looked up as it would be stored.
+  const hashes = [...new Set([file, embeddedDataCutOut(file)].filter((b): b is Buffer => b !== null)
+    .map((b) => createHash("sha256").update(b).digest("hex")))];
   const [byHash, reading] = await Promise.all([
-    db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.sha256, sha256)),
+    db.select().from(imageProvenanceTable).where(inArray(imageProvenanceTable.sha256, hashes)),
     readWatermark(file).then((r) => ({ ok: true as const, r }), (err: unknown) => ({ ok: false as const, err })),
   ]);
   tried.push(`exact bytes: ${byHash.length ? `${byHash.length} record${byHash.length === 1 ? "" : "s"}` : "no record of these exact bytes (the file has been re-saved, resized or edited)"}`);
@@ -291,4 +295,13 @@ export async function traceImageFile(file: Buffer): Promise<TraceResult> {
   }
 
   return { method, matches: await expand([...found.values()].sort(NEWEST_FIRST)), tried, note: null };
+}
+
+/** The file as a meme upload would store it, or null when it is not a JPEG that can be walked. */
+function embeddedDataCutOut(file: Buffer): Buffer | null {
+  try {
+    return stripJpegEmbeddedData(file);
+  } catch {
+    return null;
+  }
 }

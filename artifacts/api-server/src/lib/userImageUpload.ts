@@ -1,5 +1,5 @@
 /**
- * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG, while an avatar, opened at the type check like a meme, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes (an avatar's on the bytes as sent), and the stored bytes are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
+ * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG with its embedded data cut out and its picture data kept as sent, while an avatar, opened at the type check like a meme, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes (an avatar's on the bytes as sent), and the stored bytes are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
  * @subsystem studio
  */
 import { ipFromRequest } from "./transientRenderLog";
@@ -25,6 +25,7 @@ import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
 import { withCostKind } from "./costLedger/context";
 import { reserveHeicSlot, type HeicSlot } from "./heicToJpeg";
 import { admitUpload, alertAdmitted, enterCopyBoundary } from "./reports/copyMatching";
+import { stripJpegEmbeddedData } from "./jpegEmbeddedData";
 
 /**
  * Unified user-image upload pipeline.
@@ -268,6 +269,20 @@ async function reencodeAvatar(
   } catch (err) {
     req.log.warn({ err }, `[user-upload] avatar re-encode failed (${screened.format})`);
     return notValid(res, screened.format.toUpperCase());
+  }
+}
+
+/**
+ * Cut a meme JPEG's embedded data out, keeping its picture data as sent
+ * (#1744). Returns null, with the response written, when its segments
+ * cannot be walked.
+ */
+function stripEmbeddedData(req: Request, res: Response, jpeg: Buffer): Buffer | null {
+  try {
+    return stripJpegEmbeddedData(jpeg);
+  } catch (err) {
+    req.log.warn({ err }, "[user-upload] JPEG segments could not be read — not a valid JPEG");
+    return notValid(res, "JPEG");
   }
 }
 
@@ -605,6 +620,10 @@ export async function processAndStoreUserUpload(
 
   let storedBytes: Buffer;
   let storedContentType: string;
+  let convertedMeme = false;
+  // A meme is scanned as the JPEG it arrived as, or was converted to, before
+  // its embedded data is cut out (#1744), as before that change.
+  let memeScanBytes: Buffer | null = null;
   let probed: UploadImageMetadata;
   try {
     // Counted once, here, for every upload that reaches it.
@@ -629,17 +648,24 @@ export async function processAndStoreUserUpload(
         if (converted.length > MAX_UPLOAD_BYTES) return tooLarge(res);
         jpeg = converted;
       }
+      // Nothing embedded in a meme photo is kept (#1744): its location, camera
+      // data and the rest are cut out, while the picture data is copied as
+      // sent, so every pixel survives; only the orientation tag stays.
+      const stripped = stripEmbeddedData(req, res, jpeg);
+      if (!stripped) return null;
       // Every meme upload, converted or not, passes the same JPEG check.
-      const meta = await probeStoredJpeg(req, res, jpeg);
+      const meta = await probeStoredJpeg(req, res, stripped);
       if (!meta) return null;
-      storedBytes = jpeg;
+      convertedMeme = jpeg !== buffer;
+      memeScanBytes = jpeg;
+      storedBytes = stripped;
       storedContentType = "image/jpeg";
       probed = meta;
     }
   } finally {
     heicSlot?.release();
   }
-  const converted = storedBytes !== buffer;
+  const converted = screened.variant === "avatar" ? storedBytes !== buffer : convertedMeme;
 
   // The photo's address is chosen now, so its confirmation can be recorded
   // against it before the moderation scans send the bytes anywhere: an upload
@@ -658,8 +684,10 @@ export async function processAndStoreUserUpload(
   // A profile photo is scanned as the member sent it, as it always was: the
   // known-file match, the scan hash that intimate-image copy matching and the
   // refused-photo identity read, and the classifier all see the original,
-  // while only its re-encoding is stored (#1716). A meme is scanned as stored.
-  const scannedBytes = screened.variant === "avatar" ? buffer : storedBytes;
+  // while only its re-encoding is stored (#1716). A meme is scanned as the
+  // JPEG it arrived as or was converted to, while only that JPEG with its
+  // embedded data cut out is stored (#1744).
+  const scannedBytes = screened.variant === "avatar" ? buffer : memeScanBytes ?? storedBytes;
   const layer1 = await runLayer1Moderation(req, res, scannedBytes, storedContentType);
   if (layer1.state === "rejected") return null;
 
