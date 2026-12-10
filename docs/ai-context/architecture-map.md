@@ -546,6 +546,28 @@ deliberately excludes them and points here instead.
   Phase 13, increment 6 (`lib/codeSettings.ts`, `moderation/ncmecJobs.ts`).
   The narrative half lives in
   [`3-moderation.md`](../manual/3-moderation.md)'s legal/safety section.
+- **Seed's checks and tools** (launch Phase 18, increment 3; plan
+  `docs/plans/PLAN_PHASE18_SEED.md`):
+  - **The spend-recording drill**, on Admin → Operations
+    (`POST /api/admin/operations/spend-drill`, `lib/spendRecordingDrill.ts`):
+    admin only, an explicit confirm (`{ confirm: "spend" }`) and a rate limit,
+    like the crash drill. Three of the drill's own writes fail, then one
+    succeeds, each result going through the real detector's accounting
+    (`noteWriteResult` in `lib/costLedger/record.ts`) on its own stream
+    (`writer: drill`, `provider: drill`, started afresh each run). The third
+    failure raises the `unrecorded_spend` alert, which rings the phone on the
+    live site, and the success re-arms it. Each write is a database
+    transaction that writes no row, so there is no paid call and nothing in
+    `ai_cost_records`. All four writes run on the server that answered,
+    because the detector's state is in process memory.
+  - **The Seed progress report** (`lib/seedProgress.ts`, run as
+    `scripts/seed-progress-report.ts --roster "<invite ids>"` through the
+    Replit connector): read-only. It counts the facts toward Seed's 50. A
+    fact counts when it is live, its submitter joined through a roster
+    invite and is not an admin, every offered gag's male example is
+    approved, and it has a meme that is not deleted. Each roster member's
+    fact that does not yet count is listed with what it lacks. The roster
+    lives on the workstream issue, never in the database.
 
 ## Test structure
 

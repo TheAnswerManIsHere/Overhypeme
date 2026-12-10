@@ -50,8 +50,14 @@ export interface Submission {
   at?: Date;
 }
 
-/** Who wrote: the live seam, the receipt repair, or the engine comparison's settlement. */
-export type CostWriter = "seam" | "repair" | "comparison";
+/**
+ * Who wrote: the live seam, the receipt repair, the engine comparison's
+ * settlement, or the Operations page's spend-recording drill (launch Phase 18,
+ * increment 3), whose stream is its own and records nothing.
+ */
+export type CostWriter = "seam" | "repair" | "comparison" | "drill";
+/** A stream's provider: a real one, or the drill's own. */
+export type CostStreamProvider = AiCostProvider | "drill";
 
 // ── Episodes ─────────────────────────────────────────────────────────
 
@@ -77,7 +83,7 @@ function stream(key: string): Stream {
 }
 
 /** Note one write's result for a stream; returns true when this result rang. Exported for tests. */
-export function noteWriteResult(writer: CostWriter, provider: AiCostProvider, ok: boolean, now = Date.now()): boolean {
+export function noteWriteResult(writer: CostWriter, provider: CostStreamProvider, ok: boolean, now = Date.now()): boolean {
   const s = stream(`${writer}:${provider}`);
   s.events.push({ at: now, ok });
   while (s.events.length && s.events[0]!.at < now - WINDOW_MS) s.events.shift();
@@ -102,6 +108,16 @@ export function noteWriteResult(writer: CostWriter, provider: AiCostProvider, ok
     return true;
   }
   return false;
+}
+
+/** Starts one stream afresh (the drill's own, so every drill begins from the same state). */
+export function resetCostStream(writer: CostWriter, provider: CostStreamProvider): void {
+  streams.delete(`${writer}:${provider}`);
+}
+
+/** Whether a stream's run arm would ring on its next run of failures: no run is in progress that has rung. */
+export function costStreamRunArmed(writer: CostWriter, provider: CostStreamProvider): boolean {
+  return !(streams.get(`${writer}:${provider}`)?.runRang ?? false);
 }
 
 /** Test-only reset. */

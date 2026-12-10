@@ -407,6 +407,14 @@ function AlertParts({ verdict }: { verdict: AlertVerdict }) {
   );
 }
 
+/** What the spend-recording drill's answer means, in words: a drill that did not ring is a fault, never a pass. */
+function spendDrillMessage({ rang, rearmed, rings }: { rang: boolean; rearmed: boolean; rings: boolean }): string {
+  if (!rang) return "The alert did not fire on the third failure. That is a fault in the check, not a pass.";
+  const phone = rings ? "Watch for the phone." : "This is not the live site, so the phone will not ring.";
+  if (!rearmed) return `The alert fired on the third failure, but the success did not re-arm it. ${phone}`;
+  return `The alert fired on the third failure and the success re-armed it. ${phone}`;
+}
+
 function formatTime(iso: string | null): string {
   if (!iso) return "never";
   const d = new Date(iso);
@@ -424,6 +432,9 @@ export default function AdminOperations() {
     { status: "idle" | "starting" | "failed" } | { status: "started"; alreadyRunning: boolean; holdMinutes: number; alertAfterMinutes: number }
   >({ status: "idle" });
   const [crash, setCrash] = useState<{ status: "idle" | "sending" | "failed" } | { status: "sent"; rings: boolean }>({ status: "idle" });
+  const [spend, setSpend] = useState<
+    { status: "idle" | "running" | "failed" } | { status: "done"; rang: boolean; rearmed: boolean; rings: boolean }
+  >({ status: "idle" });
   const hasData = useRef(false);
   const seq = useRef(0);
   const appliedSeq = useRef(0);
@@ -504,6 +515,24 @@ export default function AdminOperations() {
       setCrash({ status: "sent", rings: body.rings === true });
     } catch {
       setCrash({ status: "failed" });
+    }
+  };
+
+  const runSpendDrill = async (): Promise<void> => {
+    if (!window.confirm("Run the spend-recording drill? Three cost writes fail on purpose and one succeeds, on this server. Nothing is paid for or recorded. On the live site your phone rings.")) return;
+    setSpend({ status: "running" });
+    try {
+      const res = await fetch("/api/admin/operations/spend-drill", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "spend" }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = (await res.json()) as { rang?: boolean; rearmed?: boolean; rings?: boolean };
+      setSpend({ status: "done", rang: body.rang === true, rearmed: body.rearmed === true, rings: body.rings === true });
+    } catch {
+      setSpend({ status: "failed" });
     }
   };
 
@@ -696,6 +725,27 @@ export default function AdminOperations() {
           )}
           {crash.status === "failed" && (
             <p className="mt-2 text-sm text-destructive">The crash drill could not be sent. Try again in a minute.</p>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-lg font-semibold">Drill: spend could not be recorded</h2>
+          <p className="mb-2 text-sm text-muted-foreground">
+            Sends three cost writes that fail on purpose, then one that succeeds, through the same check that watches
+            real AI spend being recorded. Three failures in a row raise the alert; the success re-arms it. No AI work is
+            paid for and nothing is added to the spend record. On the live site your phone rings.
+          </p>
+          <Button variant="outline" onClick={() => void runSpendDrill()} disabled={spend.status === "running"} data-testid="operations-spend-drill">
+            {spend.status === "running" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+            Run the spend drill
+          </Button>
+          {spend.status === "done" && (
+            <p className={spend.rang && spend.rearmed ? "mt-2 text-sm" : "mt-2 text-sm text-destructive"} data-testid="operations-spend-drill-result">
+              {spendDrillMessage(spend)}
+            </p>
+          )}
+          {spend.status === "failed" && (
+            <p className="mt-2 text-sm text-destructive">The drill could not run. Nothing was recorded; try again in a minute.</p>
           )}
         </section>
 
