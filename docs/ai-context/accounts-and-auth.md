@@ -272,8 +272,10 @@ joined invite and no admin tick is `uninvited` (§ Eligibility above): it reads
 as itself and keeps the `terms_unaccepted` set of writes (recovery, support,
 unsubscribe, support access, legal acceptance, deletion, the Stripe portal
 and cancel), and is refused every contribution with `INVITE_REQUIRED`; the web
-app answers that refusal, for a signed-in account, with `/account/invite-only`
-(`lib/inviteOnly.ts`), which never traps the account. The gate is code, not a
+app answers that refusal, for a signed-in account, with a toast saying the
+site is invite-only for now and linking to support
+(`components/account/InviteOnlyNotice.tsx`, fed by `lib/inviteOnly.ts` in the
+global fetch wrapper), which leaves the page as it was and traps nothing. The gate is code, not a
 setting: Phase 20 (Full US) removes it in a pull request.
 
 The invite email's "Don't send me these" link carries the invite's own
