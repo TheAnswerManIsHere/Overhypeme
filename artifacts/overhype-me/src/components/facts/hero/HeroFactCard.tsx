@@ -32,8 +32,10 @@ function Placeholder() {
   );
 }
 
-export function HeroFactCard({ fact, showRank, picture, upright = false }: {
+export function HeroFactCard({ fact, showRank, picture, upright = false, pictureOpensFull = false }: {
   fact: FactSummary;
+  /** On the fact's own page: a tap on the picture opens it full size in a new tab, not the page itself, and the card leaves its two make buttons to the page's own (Issue #1731, version 4). */
+  pictureOpensFull?: boolean;
   showRank: boolean;
   /** The upright-phone layout whatever the viewport (the list's free mode, whose column sets --upright-h for the heights). */
   upright?: boolean;
@@ -80,7 +82,11 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
   // The picture opens the fact's page too. The fact's text is the same link
   // and carries its name, so this one is left out of the tab order and the
   // accessibility tree rather than read out twice.
-  const pictureLink = (children: React.ReactNode) => (
+  const pictureLink = (children: React.ReactNode) => pictureOpensFull && src ? (
+    <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the picture full size in a new tab" className="block w-full h-full" data-testid="hero-picture-full">
+      {children}
+    </a>
+  ) : (
     <Link href={`/facts/${fact.id}`} tabIndex={-1} aria-hidden="true" className="block w-full h-full" data-testid="hero-picture-link">
       {children}
     </Link>
@@ -163,7 +169,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
       )}
       <div className="border-t border-border/50 px-3.5 py-2.5">
         <div ref={actionsRef}>
-          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={() => expansion.toggle(fact.id)} size="sm" showMakeMeme commentAriaExpanded={expanded} />
+          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={() => expansion.toggle(fact.id)} size="sm" showMakeMeme={!pictureOpensFull} commentAriaExpanded={expanded} />
         </div>
         <AnimatePresence>
           {expanded && (

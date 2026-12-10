@@ -37,6 +37,12 @@ export interface ShareOptionsProps {
   onShared?: () => void;
 }
 
+/** The email button names what it sends (David, 2026-12-10: "Send {thing being sent}"). */
+export function sendLabel(item: ShareItem | null): string {
+  if (!item) return "Send invite";
+  return item.kind === "overhype" ? "Send Overhype" : item.kind === "meme" ? "Send meme" : "Send fact";
+}
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function popup(url: string): void {
@@ -139,7 +145,7 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
         <SiteButton testId="share-modal-telegram" label="Telegram" icon={<IconTelegram />} brand="#0088cc" onClick={site("telegram")} wide />
       </div>
 
-      <EmailInvite url={url} recipientName={recipientName} onSent={() => shared("email")} />
+      <EmailInvite item={item} url={url} recipientName={recipientName} onSent={() => shared("email")} />
     </div>
   );
 }
@@ -191,7 +197,7 @@ function SiteButton({ testId, label, icon, brand, onClick, wide }: { testId: str
  * sender passes Turnstile first; it mounts only once an address is typed, so
  * nobody who never emails loads the third-party script.
  */
-function EmailInvite({ url, recipientName, onSent }: { url: string; recipientName?: string; onSent: () => void }) {
+function EmailInvite({ item, url, recipientName, onSent }: { item: ShareItem | null; url: string; recipientName?: string; onSent: () => void }) {
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const needsCaptcha = !isAuthenticated;
@@ -273,7 +279,7 @@ function EmailInvite({ url, recipientName, onSent }: { url: string; recipientNam
           )}
           <PausedWhenReadOnly className="w-full">
             <Button variant="primary" className="w-full gap-2" onClick={() => void send()} disabled={!canSend} isLoading={sending}>
-              <Send className="h-3.5 w-3.5" /> Send Invite
+              <Send className="h-3.5 w-3.5" /> {sendLabel(item)}
             </Button>
           </PausedWhenReadOnly>
         </div>
