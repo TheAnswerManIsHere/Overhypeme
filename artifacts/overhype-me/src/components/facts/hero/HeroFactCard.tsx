@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's card on every screen (Issue #1673; plans docs/plans/PLAN_FACTS_HERO_HARDENING.md and, for desktop and short screens, PLAN_FACTS_CARDS_EVERYWHERE.md, Issue #1738): about half the screen, the fact in the visitor's name with its rank and hashtags, its picture (the member's own Overhype, else the gag example, else a placeholder) and the usual action row full width at the foot; comments open below with the shared draft kept. A portrait or square picture runs down the right side, most of the card's height (David, 2026-12-07); a landscape one runs full width under the fact, whole, the card growing to about three fifths of the screen so the fact keeps its room (David, 2026-12-08, Q21: 1). From tablet width up it is the width of the list's centred column and shows every hashtag; on a short screen (a phone held sideways) both picture shapes sit beside the text and the collapsed card fits the room the list measures (--hero-room). In the list's free mode ("Show them anyway" on a phone held sideways, Issue #1738) the card takes its upright-phone layout and sizes from the device's upright height (--upright-h, the screen's long side), never from the viewport's, so Safari's bars cannot squeeze it. Escape closes its comments, and its comment count counts a comment the moment it is posted, as the desktop card did.
+ * @purpose The Facts page's card on every screen (Issue #1673; plans docs/plans/PLAN_FACTS_HERO_HARDENING.md and, for desktop and short screens, PLAN_FACTS_CARDS_EVERYWHERE.md, Issue #1738): about half the screen, the fact in the visitor's name with its rank and hashtags, its picture (the member's own Overhype, else the gag example, else a placeholder; like the fact's text, it opens the fact's page) and the usual action row full width at the foot; comments open below with the shared draft kept. A portrait or square picture runs down the right side, most of the card's height (David, 2026-12-07); a landscape one runs full width under the fact, whole, the card growing to about three fifths of the screen so the fact keeps its room (David, 2026-12-08, Q21: 1). From tablet width up it is the width of the list's centred column and shows every hashtag; on a short screen (a phone held sideways) both picture shapes sit beside the text and the collapsed card fits the room the list measures (--hero-room). In the list's free mode ("Show them anyway" on a phone held sideways, Issue #1738) the card takes its upright-phone layout and sizes from the device's upright height (--upright-h, the screen's long side), never from the viewport's, so Safari's bars cannot squeeze it. Escape closes its comments, and its comment count counts a comment the moment it is posted, as the desktop card did.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -78,6 +78,15 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
   }, [short]);
   const shortBodyStyle = { height: `max(${SHORT_BODY_MIN_PX}px, calc(var(--hero-room, 100svh) - ${actionsH + ACTION_ROW_CHROME_PX}px))` };
 
+  // The picture opens the fact's page too. The fact's text is the same link
+  // and carries its name, so this one is left out of the tab order and the
+  // accessibility tree rather than read out twice.
+  const pictureLink = (children: React.ReactNode) => (
+    <Link href={`/facts/${fact.id}`} tabIndex={-1} aria-hidden="true" className="block w-full h-full" data-testid="hero-picture-link">
+      {children}
+    </Link>
+  );
+
   const text = (
     <>
       {rank != null && (
@@ -111,14 +120,14 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
       {short ? (
         /* A short screen: the picture beside the text whatever its shape, a
            landscape one whole (letterboxed), so the card fits the height. */
-        <div className="flex flex-row-reverse" style={shortBodyStyle} data-testid="hero-short-body">
+        <div className="flex flex-row" style={shortBodyStyle} data-testid="hero-short-body">
+          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
           <div className={cn("flex-shrink-0 h-full bg-secondary", wide ? "w-1/2" : "w-[38%]")} data-testid="hero-picture">
-            {!src ? <Placeholder />
+            {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
                 ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
-                : <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />}
+                : <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />)}
           </div>
-          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
         </div>
       ) : wide ? (
         <>
@@ -137,20 +146,20 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
             style={{ maxHeight: "calc(var(--hero-room, var(--upright-h, 100svh)) - max(calc(var(--upright-h, 100svh) * 0.24), 165px) - 96px)" }}
             data-testid="hero-picture"
           >
-            {picture?.source === "example" && src
+            {pictureLink(picture?.source === "example" && src
               ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
-              : <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />}
+              : <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />)}
           </div>
         </>
       ) : (
-        <div className="flex flex-row-reverse h-[max(300px,calc(var(--upright-h,100svh)*0.44))]" data-testid="hero-body">
+        <div className="flex flex-row h-[max(300px,calc(var(--upright-h,100svh)*0.44))]" data-testid="hero-body">
+          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
-            {!src ? <Placeholder />
+            {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
                 ? <MaskedExampleImage src={src} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" />
-                : <img src={src} alt="" className="w-full h-full object-cover" />}
+                : <img src={src} alt="" className="w-full h-full object-cover" />)}
           </div>
-          <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
         </div>
       )}
       <div className="border-t border-border/50 px-3.5 py-2.5">
