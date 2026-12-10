@@ -14,6 +14,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
+import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
 const FACT_TEXT = "When {NAME} does pushups, {SUBJ} doesn't push {REFL} up – {Subj} pushes the Earth down.";
 const RATIOS = ["portrait", "square", "landscape"] as const;
@@ -61,6 +62,8 @@ const valueOf = async (page: Page, index: number) => Number(await page.getByRole
 test.describe("Meme builder caption position sliders (Issue #1260)", () => {
   test("wherever the sliders are put, every caption line is whole and separate, in every ratio and font size", async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
+    // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
+    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await seedIdentity(page, "David Franklin", "he/him");
     await stubPublicFacts(page, { facts: [factDetail({ id: 1260, text: FACT_TEXT })] });
     await page.goto("/facts/1260/meme");
@@ -107,6 +110,8 @@ test.describe("Meme builder caption position sliders (Issue #1260)", () => {
 
   test("moving a slider moves its block from the first step, and the other block stays where it is", async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
+    // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
+    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await seedIdentity(page, "David Franklin", "he/him");
     await stubPublicFacts(page, { facts: [factDetail({ id: 1261, text: FACT_TEXT })] });
     await page.goto("/facts/1261/meme");

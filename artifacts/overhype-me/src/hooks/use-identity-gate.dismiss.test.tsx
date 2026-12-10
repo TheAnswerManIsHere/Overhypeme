@@ -126,11 +126,11 @@ describe("closing the sheet", () => {
     expect(waiting).toHaveBeenCalledTimes(1);
   });
 
-  it("still asks on a creation route", () => {
+  it("never asks a signed-out visitor on a creation route, which goes to Create account (Issue #1731, version 3)", () => {
     const { result } = setup();
     act(() => dismissIdentitySheet());
     go("/facts/7/meme");
-    expect(result.current.gate.shouldAsk).toBe(true);
+    expect(result.current.gate.shouldAsk).toBe(false);
     go("/facts/7");
     expect(result.current.gate.shouldAsk).toBe(false);
   });

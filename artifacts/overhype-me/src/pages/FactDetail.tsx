@@ -20,6 +20,8 @@ import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
 import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
 import { MakeItAboutYou } from "@/components/welcome-prototype/MakeItAboutYou";
+import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
+import { signupHrefFrom } from "@/lib/safe-return-to";
 
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
@@ -84,8 +86,16 @@ export default function FactDetail() {
   // friend" opens this page's share dialog (?share=1).
   const pictureWho = search.get("who") === "someone" ? "someone" : "me";
   const shareOnArrival = search.get("share") === "1";
-  const [, setLocation] = useLocation();
-  const { isAuthenticated, user, role, entitlements } = useAuth();
+  const [location, setLocation] = useLocation();
+  const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
+  // Asking to make a meme or an Overhype while signed out goes straight to
+  // Create account, which says why and returns here (Issue #1731, version 3).
+  const searchString = useSearch();
+  useEffect(() => {
+    if (authLoading || isAuthenticated) return;
+    if (!(isMemeRoute || isPictureRoute || isOldPictureRoute)) return;
+    setLocation(signupHrefFrom(`${location}${searchString ? `?${searchString}` : ""}`), { replace: true });
+  }, [authLoading, isAuthenticated, isMemeRoute, isPictureRoute, isOldPictureRoute, location, searchString, setLocation]);
 
   const { data: fact, isLoading: factLoading, error: factError } = useGetFact(factId, {
     query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId }
@@ -361,6 +371,9 @@ export default function FactDetail() {
           </Button>
           </PausedWhenReadOnly>
         </div>
+        {!authLoading && !isAuthenticated && (
+          <p className="-mt-4 mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
+        )}
 
         {/* Each offered gag's example, to anyone (Launch Phase 7, increment 3). */}
         <FactExamples

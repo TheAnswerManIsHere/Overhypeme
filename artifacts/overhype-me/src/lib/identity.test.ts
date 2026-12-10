@@ -119,8 +119,10 @@ describe("shouldAskForIdentity", () => {
     expect(ask({ location: "/m/abc", landingLocation: "/m/abc", actionPending: true, auth: "loading" })).toBe(false);
   });
 
-  it("asks on a builder sub-route even when the visit landed there", () => {
-    expect(ask({ location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(true);
+  // Issue #1731, version 3: signed out, a builder means Create account, so nothing asks; a signed-in account missing its name is still asked there.
+  it("asks a signed-in account on a builder sub-route even when the visit landed there, and never a signed-out visitor", () => {
+    expect(ask({ location: "/facts/7/meme", landingLocation: "/facts/7/meme", auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
+    expect(ask({ location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(false);
   });
 
   // Phase 2: a set-up account is complete when the ACCOUNT has a name and
@@ -253,9 +255,11 @@ describe("a dismissed tab (#1557)", () => {
     expect(mustWaitForIdentity({ auth: "signedOut", completeness: NONE, location: "/search", landingLocation: "/search", landingLapsed: false, dismissed: true })).toBe(false);
   });
 
-  it("is still asked on a creation route, whether the visit landed there or navigated to it", () => {
-    expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(true);
-    expect(ask({ dismissed: true, location: "/facts/7/overhype", landingLocation: "/" , landingLapsed: true })).toBe(true);
+  it("is still asked on a creation route when signed in, whether the visit landed there or navigated to it", () => {
+    expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme", auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
+    expect(ask({ dismissed: true, location: "/facts/7/overhype", landingLocation: "/" , landingLapsed: true, auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
+    // Signed out, a builder goes to Create account instead (Issue #1731, version 3).
+    expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(false);
   });
 
   it("changes nothing for a complete identity, a suppressed page or loading auth", () => {
@@ -267,7 +271,6 @@ describe("a dismissed tab (#1557)", () => {
   it("lets a fact page render, but never lets a builder start", () => {
     const base = { auth: "signedOut" as const, completeness: NONE, location: "/facts/7", landingLocation: "/facts/7", landingLapsed: false, dismissed: true };
     expect(canShowPersonalizedContent(base)).toBe(true);
-    expect(canShowPersonalizedContent({ ...base, location: "/facts/7/meme" })).toBe(false);
     expect(canStartBuilder("signedOut", NONE)).toBe(false);
   });
 

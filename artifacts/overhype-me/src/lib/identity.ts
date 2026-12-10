@@ -172,6 +172,8 @@ export function shouldAskForIdentity(input: IdentityDecisionInput): boolean {
   const { auth, completeness, accountDisplayName, location, landingLocation, landingLapsed } = input;
   if (auth === "loading") return false;
   if (isSuppressedPath(location)) return false;
+  // A signed-out visitor on a builder goes straight to Create account (Issue #1731, version 3); nothing asks first.
+  if (auth === "signedOut" && isCreationRoute(location)) return false;
   // The welcome screen is the ask on its own paths (Issue #1731).
   if (welcomeScreenState({ auth, hasName: input.completeness.hasName, dismissed: input.dismissed, location }) !== "hide") return false;
   // A dismissed tab is not asked again outside a creation route (#1557): an
