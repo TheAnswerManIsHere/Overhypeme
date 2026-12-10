@@ -12,4 +12,4 @@ Issue #1731. Prototype phase, `main` regime (`docs/ai-context/overlay-declaratio
 - The analytics notice is a slim strip everywhere (version 2), two lines at most on a phone with a tap to read the rest; only its foot position differs on the welcome screen, through `AnalyticsNoticeHost.tsx`.
 - The pronoun chips carry no pressed state for screen readers (the shared `PronounEditor`, unchanged).
 - The #1 picture (2026-12-09): its frame takes the loaded picture's own ratio, guessed from the shape until it loads; the fact's lettering is fitted by measuring in a layout effect, steps of 1 px down to 18 px, then broken.
-- Sideways (2026-12-10): the Facts page's message and its one tab-lifetime "view them horizontally" choice, shared with the Facts page; seen anyway, the picture keeps an upright phone's height cap, read from the screen once per render.
+- Sideways (2026-12-10): the Facts page's message and its one tab-lifetime "view it horizontally" choice, shared with the Facts page; seen anyway, the picture keeps an upright phone's height cap, read from the screen once per render.
