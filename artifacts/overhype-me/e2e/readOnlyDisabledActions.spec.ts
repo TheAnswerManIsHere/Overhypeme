@@ -23,6 +23,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { stubInviteHeld } from "./helpers/seedInvite";
 
 const EXPLANATION =
   "Overhype.me is undergoing maintenance. Real men get pedicures. Keep browsing but the site is read-only until we're done waiting for our toes to dry.";
@@ -274,6 +275,8 @@ test("read-only mode on a touch screen: a tap explains and does nothing else; si
     await expect(page.getByTestId("read-only-explanation")).toHaveText(EXPLANATION);
     await expect(page).toHaveURL(new RegExp(`/facts/${FACT.id}$`));
 
+    // The paused Create account form is the invited visitor's (#1816).
+    await stubInviteHeld(page);
     await page.goto("/login");
     await expect(page.getByRole("button", { name: /sign in/i }).and(page.locator('[type="submit"]'))).toBeEnabled();
     await page.getByRole("tab", { name: "Create account" }).tap();
