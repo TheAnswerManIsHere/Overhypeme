@@ -15,6 +15,7 @@ import { HighlightedFactText } from "../HighlightedFactText";
 import { FactActionCluster } from "../FactActionCluster";
 import { FactComments } from "../FactComments";
 import type { HeroPicture } from "./heroPictures";
+import { PictureLightbox } from "./PictureLightbox";
 import { useShortScreen } from "@/hooks/use-mobile";
 
 /** The action row's padding and borders around the cluster (py-2.5, its border-t, the card's border). */
@@ -36,7 +37,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   fact: FactSummary;
   /** In place of opening the card's short comment list: the fact page goes to its full comments section (Issue #1731, version 4). */
   onCommentClick?: () => void;
-  /** On the fact's own page: a tap on the picture opens it full size in a new tab, not the page itself, and the card leaves its two make buttons to the page's own (Issue #1731, version 4). */
+  /** On the fact's own page: a tap on the picture opens it large in a modal, not the page itself, and the card leaves its two make buttons to the page's own (Issue #1731, version 4). */
   pictureOpensFull?: boolean;
   showRank: boolean;
   /** The upright-phone layout whatever the viewport (the list's free mode, whose column sets --upright-h for the heights). */
@@ -84,10 +85,11 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   // The picture opens the fact's page too. The fact's text is the same link
   // and carries its name, so this one is left out of the tab order and the
   // accessibility tree rather than read out twice.
+  const [fullOpen, setFullOpen] = useState(false);
   const pictureLink = (children: React.ReactNode) => pictureOpensFull && src ? (
-    <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the picture full size in a new tab" className="block w-full h-full" data-testid="hero-picture-full">
+    <button type="button" onClick={() => setFullOpen(true)} aria-label="See the picture large" className="block w-full h-full cursor-zoom-in" data-testid="hero-picture-full">
       {children}
-    </a>
+    </button>
   ) : (
     <Link href={`/facts/${fact.id}`} tabIndex={-1} aria-hidden="true" className="block w-full h-full" data-testid="hero-picture-link">
       {children}
@@ -196,6 +198,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           )}
         </AnimatePresence>
       </div>
+      {pictureOpensFull && picture && <PictureLightbox picture={picture} open={fullOpen} onOpenChange={setFullOpen} />}
     </div>
   );
 }

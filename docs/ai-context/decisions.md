@@ -13,6 +13,13 @@
 
 ---
 
+### 2026-12-10 · Every member surface is built as if it were already an installed phone app: nothing opens in a new tab (Issue #1731, version 4)
+- **Decision:** Member-facing screens keep the member inside the product. A picture, a detail or a choice opens in a modal or a sheet over the page, with a large, easy-to-find X or Close, never in a new browser tab. A step that must leave the product (an outside payment page, a link to another site) is the exception and says so. First application: a fact page's picture opens large in a modal that keeps its face cut-out, replacing the new tab version 4 first shipped.
+- **Why:** David, 2026-12-10: once launched with critical mass, Overhype.me becomes an app installed on the phone, and "the idea of multiple browser tabs doesn't translate well there so we should think about what the UX will be like as an app." A new tab also showed the bare image file, without its oval. A modal behaves the same on the web and in an app shell.
+- **Ruled out:** opening pictures or pages in a new tab; a separate full-screen picture page.
+- **Reference:** `artifacts/overhype-me/src/components/facts/hero/PictureLightbox.tsx`; the `overhype-design` skill, *Interaction guidelines*.
+- **Revisit if:** the app plan is dropped, or the app shell gives a native way to open a picture that replaces the modal.
+
 ### 2026-12-10 · A meme photo keeps every pixel but none of its embedded data (Issue #1744, Q6: 2)
 - **Decision:** A meme upload's JPEG is stored with its picture data byte for byte as sent and its embedded data cut out: EXIF (a phone's location and camera among it), XMP, IPTC, comments, extra embedded pictures and anything after the end of the image. The colour profile, JFIF and Adobe segments a decoder reads are kept, and so is the orientation tag, rewritten on its own, so the photo still shows the right way up. The moderation scans still see the JPEG as it arrived, and the admin trace finds a member's original by the hash it would be stored under. This replaces "the bytes are stored verbatim" for the meme route; "every available pixel survives" still holds exactly.
 - **Why:** Any meme upload can be made the public profile photo, so its location must never reach storage. Cutting the data out at upload closes every route to the public at once, keeps nothing private about a member that the product does not use, and costs no picture quality. Considered: a cleaned copy only when a photo becomes the profile photo (the launch session's pick), which keeps every location at rest and needs every future public path to repeat the fix; and re-encoding every meme photo, which loses quality.
