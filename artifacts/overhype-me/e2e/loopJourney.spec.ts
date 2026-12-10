@@ -96,8 +96,13 @@ async function registerConfirmOnboard(page: Page, email: string, name: string, p
   await expect(page).toHaveURL(/\/signup\?from=/);
   await expect(page.getByRole("tab", { name: "Create account" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Sign in" })).toBeVisible();
-  // The new person holds an invite, as everyone joining Seed does (launch Phase 18).
+  // Without an invite the side offers no form, only the invite panel (#1816).
+  await expect(page.getByTestId("invite-only-panel")).toBeVisible();
+  await expect(page.getByPlaceholder("your@email.com")).toHaveCount(0);
+  // The new person follows an invite, as everyone joining Seed does (launch
+  // Phase 18), and comes back to the page, which now offers the form.
   await followSeededInvite(page);
+  await page.reload();
   const registeredAt = new Date();
   await expect(page.getByPlaceholder(/How facts will address you/), "what the sign-up form starts from").toHaveValue(prefilled);
   await page.getByPlaceholder("your@email.com").fill(email);

@@ -5,7 +5,9 @@ Sign in to react, comment, submit facts and make memes and Overhypes. You can us
 
 ## How do I create an account?
 
-On the sign-in page, choose **Create account**. Enter your email, the name facts should use for you, and a password, or choose **Continue with Google** or **Continue with Apple**. We then send a link to verify your email.
+Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose **Create account** on the sign-in page. Enter your email, the name facts should use for you, and a password, or choose **Continue with Google** or **Continue with Apple**. We then send a link to verify your email.
+
+Without an invite, **Create account** shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the [support page](https://overhype.me/support?category=account).
 
 Go to [Create account](https://overhype.me/signup) to start. The switch at the top of the page moves between **Sign in** and **Create account**.
 
@@ -17,7 +19,7 @@ On the **Check your email** screen, choose **I've clicked the link** once you ha
 
 ## Why am I asked "Already have an account?"
 
-You signed in with Google or Apple, but no Overhype.me account uses it yet. Choose **Sign in and connect it** if you already have an account, so both ways sign you in to it. Choose **Create a new account** only if you're new.
+You signed in with Google or Apple, but no Overhype.me account uses it yet. Choose **Sign in and connect it** if you already have an account, so both ways sign you in to it. Choose **Create a new account** only if you're new; it's offered once you've opened your invite link on this device.
 
 If this screen says the sign-in expired, just start again from the [sign-in page](https://overhype.me/login).
 

@@ -510,6 +510,8 @@ test.describe("The name sheet can be closed (#1557)", () => {
     await stubPublicFacts(page, { facts: [] });
     await page.goto("/search");
     await sheet(page).getByTestId("identity-close").click();
+    // The form is the invited visitor's (#1816).
+    await page.route(/\/api\/invite\/held$/, (r) => r.fulfill({ json: { held: true } }));
     await page.goto("/signup");
     await expect(page.getByPlaceholder("First").filter({ visible: true })).toHaveValue("");
   });

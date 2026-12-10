@@ -1,5 +1,5 @@
 /**
- * @purpose The "Already have an account?" step (Issue #846, plan PLAN_LINKED_SIGN_IN.md): a Google or Apple sign-in that matched no account stops here instead of creating one. The person signs in to their account in this browser and confirms the connection (with their password when the account has one), or creates a new account. Reads the pending sign-in only through its HTTP-only cookie.
+ * @purpose The "Already have an account?" step (Issue #846, plan PLAN_LINKED_SIGN_IN.md): a Google or Apple sign-in that matched no account stops here instead of creating one. The person signs in to their account in this browser and confirms the connection (with their password when the account has one), or, only once the server confirms this browser holds a followed invite (#1816), creates a new account; without one the invite-only panel stands in for that choice. Reads the pending sign-in only through its HTTP-only cookie.
  * @subsystem accounts-auth
  */
 import { useCallback, useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/a
 import { AlertTriangle, Link2, LogIn, UserPlus } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { InviteRequired, useInviteCheck } from "@/components/account/InviteGate";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -44,7 +45,7 @@ function reloadStep(): void {
 }
 
 const STEP_ERRORS: Record<string, string> = {
-  not_recognised: "That sign-in doesn't match an Overhype.me account either. Try another way in, or create a new account.",
+  not_recognised: "That sign-in doesn't match an Overhype.me account either. Try another way in.",
   unverified_provider_email: "That sign-in didn't confirm its email address. Use your password, or reset it from \"Forgot password\".",
   account_suspended: "That account is suspended.",
 };
@@ -73,6 +74,10 @@ export default function SignInConnect() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  // Creating a new account is offered only once the server confirms this browser
+  // holds a working invite (#1816); signing in and connecting never waits on it.
+  const invite = useInviteCheck(true);
+  const canCreate = invite.status === "held";
 
   const refresh = useCallback(async () => {
     const res = await fetch(`${BASE_URL}api/auth/pending-identity`, { credentials: "include" });
@@ -224,8 +229,9 @@ export default function SignInConnect() {
                   {!choosingSignIn ? (
                     <p className="text-muted-foreground" data-testid="sign-in-connect-explainer">
                       Already have an Overhype.me account? Choose <strong className="text-foreground">Sign in and connect it</strong> to add
-                      this {name} account to it, so either one signs you in. New to Overhype.me? Choose{" "}
-                      <strong className="text-foreground">Create a new account</strong> to start a new account with this {name} account.
+                      this {name} account to it, so either one signs you in.
+                      {canCreate && <>{" "}New to Overhype.me? Choose{" "}
+                      <strong className="text-foreground">Create a new account</strong> to start a new account with this {name} account.</>}
                     </p>
                   ) : (
                     <p className="text-muted-foreground" data-testid="sign-in-connect-choose-explainer">
@@ -243,11 +249,15 @@ export default function SignInConnect() {
                     <Button variant="primary" className="w-full gap-2" onClick={() => { setChoosingSignIn(true); setError(null); }} data-testid="sign-in-connect-existing">
                       <LogIn className="w-5 h-5" /> SIGN IN AND CONNECT IT
                     </Button>
-                    <PausedWhenReadOnly>
-                      <Button variant="outline" className="w-full gap-2" onClick={() => void createAccount()} isLoading={busy} data-testid="sign-in-connect-create">
-                        <UserPlus className="w-5 h-5" /> CREATE A NEW ACCOUNT
-                      </Button>
-                    </PausedWhenReadOnly>
+                    {invite.status === "held" ? (
+                      <PausedWhenReadOnly>
+                        <Button variant="outline" className="w-full gap-2" onClick={() => void createAccount()} isLoading={busy} data-testid="sign-in-connect-create">
+                          <UserPlus className="w-5 h-5" /> CREATE A NEW ACCOUNT
+                        </Button>
+                      </PausedWhenReadOnly>
+                    ) : (
+                      <InviteRequired status={invite.status} retry={invite.retry} />
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-5" data-testid="sign-in-connect-choose">
