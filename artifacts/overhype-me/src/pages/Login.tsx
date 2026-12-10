@@ -362,7 +362,7 @@ export default function Login() {
           </div>
 
           {mode === "register" && invite.status !== "held" ? (
-            <InviteRequired status={invite.status} retry={invite.retry} onSignIn={() => selectSide("login")} signInLabel="SIGN IN INSTEAD" />
+            <InviteRequired status={invite.status} retry={invite.retry} signIn={{ label: "SIGN IN INSTEAD", onClick: () => selectSide("login") }} />
           ) : (<>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

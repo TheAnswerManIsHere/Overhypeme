@@ -24,7 +24,8 @@ export function useInviteCheck(active: boolean): { status: InviteCheck; retry: (
   useEffect(() => {
     if (!active) return;
     let live = true;
-    setStatus("checking");
+    // A switch back to this side re-asks without flashing the checking line over a known answer.
+    setStatus((s) => (s === "held" || s === "none" ? s : "checking"));
     fetch("/api/invite/held", { credentials: "include" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((data: { held?: unknown }) => { if (live) setStatus(data.held === true ? "held" : "none"); })
@@ -38,15 +39,14 @@ export function useInviteCheck(active: boolean): { status: InviteCheck; retry: (
 /**
  * Stands in for the creation controls while the check is not `held`: a brief
  * line while checking, a retry when the check failed, and the invite-only
- * panel when the browser holds no invite. `onSignIn` is the surface's own way
+ * panel when the browser holds no invite. `signIn` is the surface's own way
  * to an existing account; a surface that already shows one (the connect step's
  * Sign in and connect it) passes none, so nothing is offered twice.
  */
-export function InviteRequired({ status, retry, onSignIn, signInLabel }: {
+export function InviteRequired({ status, retry, signIn }: {
   status: Exclude<InviteCheck, "held">;
   retry: () => void;
-  onSignIn?: () => void;
-  signInLabel?: string;
+  signIn?: { label: string; onClick: () => void };
 }) {
   if (status === "checking") {
     return <p className="text-sm text-muted-foreground text-center" role="status" data-testid="invite-check-checking"><BusyLabel>Checking for your invite…</BusyLabel></p>;
@@ -69,9 +69,9 @@ export function InviteRequired({ status, retry, onSignIn, signInLabel }: {
           If you have an invite, open the link in your invite email on this device, and you can create your account here.
         </p>
       </div>
-      {onSignIn && (
-        <Button variant="outline" className="w-full gap-2" onClick={onSignIn} data-testid="invite-only-sign-in">
-          <LogIn className="w-5 h-5" /> {signInLabel}
+      {signIn && (
+        <Button variant="outline" className="w-full gap-2" onClick={signIn.onClick} data-testid="invite-only-sign-in">
+          <LogIn className="w-5 h-5" /> {signIn.label}
         </Button>
       )}
       <p className="text-sm text-muted-foreground text-center">

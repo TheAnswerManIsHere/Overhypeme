@@ -5,6 +5,7 @@
 import { expect, type Page } from "@playwright/test";
 import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
 import { LEGAL_SLUGS } from "../../src/generated/legal/index";
+import { stubInviteHeld } from "../helpers/seedInvite";
 
 /** Who the scan is signed in as. `visitor` is signed out. */
 export type Account = "visitor" | "free" | "paid" | "admin";
@@ -255,7 +256,7 @@ const customer: ScanEntry[] = [
     states: [{
       name: "validation-error",
       open: async (page) => {
-        await page.route(/\/api\/invite\/held$/, (r) => json(r, { held: true }));
+        await stubInviteHeld(page);
         await page.reload();
         await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
         await emptySubmit(/create account/i, /required|enter|please/i).open(page);

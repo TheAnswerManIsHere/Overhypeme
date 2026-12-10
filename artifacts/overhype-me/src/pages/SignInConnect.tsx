@@ -77,7 +77,6 @@ export default function SignInConnect() {
   // Creating a new account is offered only once the server confirms this browser
   // holds a working invite (#1816); signing in and connecting never waits on it.
   const invite = useInviteCheck(true);
-  const canCreate = invite.status === "held";
 
   const refresh = useCallback(async () => {
     const res = await fetch(`${BASE_URL}api/auth/pending-identity`, { credentials: "include" });
@@ -230,7 +229,7 @@ export default function SignInConnect() {
                     <p className="text-muted-foreground" data-testid="sign-in-connect-explainer">
                       Already have an Overhype.me account? Choose <strong className="text-foreground">Sign in and connect it</strong> to add
                       this {name} account to it, so either one signs you in.
-                      {canCreate && <>{" "}New to Overhype.me? Choose{" "}
+                      {invite.status === "held" && <>{" "}New to Overhype.me? Choose{" "}
                       <strong className="text-foreground">Create a new account</strong> to start a new account with this {name} account.</>}
                     </p>
                   ) : (
