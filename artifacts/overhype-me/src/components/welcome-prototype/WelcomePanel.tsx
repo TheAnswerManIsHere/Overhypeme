@@ -13,6 +13,8 @@ import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { FALLBACK_NAME } from "@/lib/identity";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { RotateMessage } from "@/components/facts/RotateMessage";
+import { uprightScreen, useShowSidewaysAnyway, useSidewaysPhone } from "@/hooks/use-sideways-phone";
 import { pronounsReady, suggestPronouns } from "./welcomeIdentity";
 
 /** David's two lines (Q26: 1 and 3), one picked per visit. */
@@ -76,6 +78,14 @@ export function WelcomePanel(props: {
     if (!pickedRef.current) setDraftPronouns(suggestPronouns(val));
   });
 
+  // A phone held sideways: the Facts page's message in the panel's place, until
+  // the visitor chooses to see it anyway; that one choice covers both, for the
+  // tab's life (Issue #1738's hook). Seen anyway, the picture keeps an upright
+  // phone's size.
+  const sideways = useSidewaysPhone();
+  const [showAnyway, chooseShowAnyway] = useShowSidewaysAnyway();
+  const pictureMaxH = sideways ? `${Math.round(uprightScreen().height * 0.5)}px` : "50svh";
+
   const typed = draftName.trim();
   const shownName = typed || FALLBACK_NAME;
   const canSave = !!typed && !nameField.tooLong && pronounsReady(draftPronouns) && !props.saving;
@@ -99,13 +109,14 @@ export function WelcomePanel(props: {
         )}
       </header>
 
+      {sideways && !showAnyway ? <RotateMessage onShowAnyway={chooseShowAnyway} /> : (<>
       {props.heading
         ? <h2 className="mt-6 font-display text-2xl font-bold uppercase tracking-tight">{props.heading}</h2>
         : <p className="mt-6 text-[17px] leading-snug text-muted-foreground md:text-lg" data-testid="welcome-line">{line}</p>}
 
       <section className="mt-5" aria-label="The number one fact" data-testid="welcome-hero">
         {picture?.imageUrl
-          ? <HeroFact picture={{ ...picture, imageUrl: picture.imageUrl }}>{lead ? fact(lead.text) : null}</HeroFact>
+          ? <HeroFact picture={{ ...picture, imageUrl: picture.imageUrl }} maxHeight={pictureMaxH}>{lead ? fact(lead.text) : null}</HeroFact>
           : (
             <>
               <div className="aspect-[16/10] max-h-[300px] w-full rounded-[20px] bg-gradient-to-br from-primary/40 via-card to-background" aria-hidden />
@@ -177,6 +188,7 @@ export function WelcomePanel(props: {
       >
         {props.skipLabel ?? "Just look around"}
       </button>
+      </>)}
 
       {/* The legal pages are reachable from every page (launch Phase 14). */}
       <LegalLinks className="mt-10 text-xs text-muted-foreground [&_a]:scroll-mb-28" />
@@ -195,7 +207,7 @@ const SHAPE_RATIO: Record<string, number> = { landscape: 16 / 9, square: 1, port
  * the fact beside it, as the phone fact cards do; a wide one runs the full width
  * above the fact. A gag example carries the name label over the face.
  */
-function HeroFact({ picture, children }: { picture: HeroPicture & { imageUrl: string }; children: ReactNode }) {
+function HeroFact({ picture, maxHeight, children }: { picture: HeroPicture & { imageUrl: string }; maxHeight: string; children: ReactNode }) {
   const [loadedRatio, setLoadedRatio] = useState<number | null>(null);
   const ratio = loadedRatio ?? (picture.shape ? SHAPE_RATIO[picture.shape] : undefined) ?? 9 / 16;
   const wide = ratio > 1.05;
@@ -207,7 +219,7 @@ function HeroFact({ picture, children }: { picture: HeroPicture & { imageUrl: st
   const frame = (
     <div
       className={wide ? "w-full" : "flex-shrink-0"}
-      style={wide ? { aspectRatio: String(ratio) } : { aspectRatio: String(ratio), width: `min(45%, calc(50svh * ${ratio}))` }}
+      style={wide ? { aspectRatio: String(ratio) } : { aspectRatio: String(ratio), width: `min(45%, calc(${maxHeight} * ${ratio}))` }}
       data-testid="welcome-hero-picture"
       data-picture-side={wide ? "top" : "right"}
     >
