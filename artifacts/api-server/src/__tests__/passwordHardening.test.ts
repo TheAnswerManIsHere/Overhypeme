@@ -26,6 +26,7 @@ import { createApp } from "../app.js";
 import { providerEmailVerified } from "../lib/signInIdentities.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const USER_PREFIX = "t_pwhard_";
 
@@ -42,6 +43,7 @@ async function createUser(password = "old-password-1"): Promise<string> {
   // Verified and onboarded: the full-stack cases run behind the verified-actor gate.
   await db.insert(usersTable).values({ id, email: `${id}@test.local`, passwordHash: await bcrypt.hash(password, 4), emailVerifiedAt: new Date(), onboardingCompletedAt: new Date() });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   return id;
 }
 

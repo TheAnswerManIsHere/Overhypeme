@@ -25,6 +25,7 @@ import { claimWizardStates, clearAllWizardStates } from "@/components/meme-build
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
+import { InviteOnlyNotice } from "@/components/account/InviteOnlyNotice";
 import SentryFallback from "@/components/SentryFallback";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
@@ -299,6 +300,7 @@ function Router() {
       <AccountIdentityMirror />
       <SeenRecorder />
       <SetupRedirect />
+      <InviteOnlyNotice />
       <ShareLinkResolver />
       <PendingActionRunner />
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>

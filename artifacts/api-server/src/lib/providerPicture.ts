@@ -13,9 +13,9 @@ import { makeProfilePhoto } from "./profilePhoto";
 import { profilePictureUrl } from "./profilePicture";
 import { ageInYears, MINIMUM_AGE, eligibilityOf } from "./eligibility";
 import { legalAcceptedExpr } from "./legalAcceptance";
+import { invitedExpr } from "./seedParticipation";
 import { userLeaving } from "./contentVisibility";
 import { effectiveTierForRow } from "./membershipState";
-import { isAdminById } from "./auth";
 
 /** The most a provider picture may weigh: the photo upload route's own cap. */
 export const PROVIDER_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
@@ -87,7 +87,7 @@ function pipelineContext(user: typeof usersTable.$inferSelect): { req: Request; 
   const child = logger.child({ route: "provider-picture", userId: user.id });
   const req = {
     isAuthenticated: () => true,
-    user: { id: user.id, membershipTier: effectiveTierForRow(user), isRealAdmin: user.isAdmin || isAdminById(user.id) },
+    user: { id: user.id, membershipTier: effectiveTierForRow(user), isRealAdmin: !!user.isAdmin },
     ip: null,
     headers: {},
     originalUrl: "/auth/provider-picture",
@@ -119,7 +119,7 @@ type Clear = { blocked: null; user: typeof usersTable.$inferSelect; url: URL };
  */
 export async function providerPictureCheck(userId: string, rawPicture: unknown): Promise<Blocked | Clear> {
   const [row] = await db
-    .select({ user: usersTable, deletionPending: userLeaving(), legalAccepted: legalAcceptedExpr() })
+    .select({ user: usersTable, deletionPending: userLeaving(), legalAccepted: legalAcceptedExpr(), invited: invitedExpr() })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
@@ -131,9 +131,9 @@ export async function providerPictureCheck(userId: string, rawPicture: unknown):
   // copy is set, which is what makes it hold against a copy in flight.
   if (user.noAutoPicture) return { blocked: "declined" };
   // Signing in does not make an account able to add media: one suspended,
-  // under age, awaiting deletion, unverified, not yet onboarded or behind on
-  // the Terms gets nothing, by the same rule the verified-actor gate enforces.
-  const eligibility = eligibilityOf({ ...user, deletionPending: row.deletionPending, legalAccepted: row.legalAccepted });
+  // under age, awaiting deletion, unverified, not yet onboarded, behind on
+  // the Terms or in without an invite gets nothing, by the same rule the verified-actor gate enforces.
+  const eligibility = eligibilityOf({ ...user, deletionPending: row.deletionPending, legalAccepted: row.legalAccepted, invited: row.invited });
   if (eligibility !== "eligible") return { blocked: "not_eligible" };
   // Photo uploads are for members 18 and over (plan S12); this is one.
   const age = ageInYears(user.dateOfBirth);

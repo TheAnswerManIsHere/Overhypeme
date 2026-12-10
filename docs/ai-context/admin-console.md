@@ -107,8 +107,8 @@ routing is not a confidentiality boundary.
 No separate admin login — admins sign in through the normal auth flow
 (mechanics in [`accounts-and-auth.md`](./accounts-and-auth.md)).
 `AdminLayout` itself gates on the frontend `role`, showing an
-"Access Denied" panel with first-time-setup guidance (pointing at
-`ADMIN_USER_IDS`) otherwise. Nav is a persistent collapsible sidebar
+"Access Denied" panel with first-time-setup guidance (an existing admin
+ticks the account under Admin → Users) otherwise. Nav is a persistent collapsible sidebar
 (collapse state in `localStorage`) plus a separate mobile drawer, grouped
 under headings. Moderation (pending reviews plus held comments), Safety,
 Refunds & Disputes and Email Queue carry counts, all from the dashboard's

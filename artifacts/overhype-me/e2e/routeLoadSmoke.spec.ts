@@ -366,6 +366,7 @@ test.describe("7b — Facts page and fact lifecycle (PR228, PR242)", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { FREE_ACCOUNT, PAID_ACCOUNT, csrfToken } from "./helpers/testAccounts";
+import { followSeededInvite } from "./helpers/seedInvite";
 
 /**
  * Non-2xx answers an ordinary load gets on this stack by design: none since
@@ -539,6 +540,8 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       try {
         const own = await signup.newPage();
         await own.goto("/login", { waitUntil: "domcontentloaded" });
+        // Sign-up is by invite (launch Phase 18).
+        await followSeededInvite(own);
         const registered = await own.evaluate(async (address) => {
           const csrf = document.cookie.split("; ").find((c) => c.startsWith("csrf_token="))?.slice("csrf_token=".length);
           const res = await fetch("/api/auth/register", {

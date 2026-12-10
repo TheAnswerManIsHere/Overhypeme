@@ -10,9 +10,10 @@
 import crypto from "crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, sessionsTable, supportAccessGrantsTable as grants, supportViewingsTable as viewings, usersTable } from "@workspace/db";
-import { createSession, destroyParkedSessions, isAdminById, isBootstrapAdmin, type DbTransaction as Tx, type SessionData } from "./auth";
+import { createSession, destroyParkedSessions, type DbTransaction as Tx, type SessionData } from "./auth";
 import { userLeaving } from "./contentVisibility";
 import { sendEmail } from "./email";
+import { isRealAdminRow } from "./adminIdentity";
 import { buildSupportAccessApprovedEmail, buildSupportAccessRequestEmail } from "./supportAccessEmails";
 import { getSiteBaseUrl } from "./siteUrl";
 import { sha256Hex } from "./signInIdentities";
@@ -42,8 +43,8 @@ function newToken(): { raw: string; hash: string } {
   return { raw, hash: hashToken(raw) };
 }
 
-/** An account's columns for the three-way administrator check and its state. */
-const ACCOUNT_COLS = { id: usersTable.id, email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive };
+/** An account's columns for the administrator check and its state. */
+const ACCOUNT_COLS = { id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive };
 
 /** The admin's name as a member reads it: their display name, else their first name. */
 async function adminName(executor: Pick<typeof db, "select">, adminId: string | null): Promise<string | null> {
@@ -53,10 +54,6 @@ async function adminName(executor: Pick<typeof db, "select">, adminId: string | 
   return row?.name ?? null;
 }
 
-/** An administrator by any of the three ways one is recognised (rule 5). */
-export function isAdministrator(row: { id: string; email: string | null; emailVerifiedAt: Date | string | null; isAdmin: boolean | null }): boolean {
-  return !!row.isAdmin || isAdminById(row.id) || isBootstrapAdmin(row.email, row.emailVerifiedAt);
-}
 
 /** The member row, locked FOR UPDATE: the lock suspension and deletion take (rule 4). */
 async function lockMember(tx: Tx, memberId: string) {
@@ -64,12 +61,12 @@ async function lockMember(tx: Tx, memberId: string) {
   return row;
 }
 
-type MemberState = { id: string; email: string | null; emailVerifiedAt: Date | string | null; isAdmin: boolean | null; isActive: boolean | null; leaving: boolean } | undefined;
+type MemberState = { id: string; email: string | null; isAdmin: boolean | null; isActive: boolean | null; leaving: boolean } | undefined;
 
 /** Why this member can't be viewed as them, or null when they can (rule 5, a deletion request, an absent account). The one statement of it. */
 function notViewable(member: MemberState): EndReason | null {
   if (!member || !member.isActive) return "member_gone";
-  if (isAdministrator(member)) return "member_admin";
+  if (isRealAdminRow(member)) return "member_admin";
   if (member.leaving) return "deletion";
   return null;
 }
@@ -233,7 +230,7 @@ async function grantOrAccountProblem(v: ViewingRow, executor: Pick<typeof db, "s
   if (!grant.accessExpiresAt || grant.accessExpiresAt <= now) return "access_expired";
   const memberWhy = notViewable(member);
   if (memberWhy) return memberWhy;
-  if (!operator || !operator.isActive || !isAdministrator(operator)) return "operator_not_admin";
+  if (!operator || !operator.isActive || !isRealAdminRow(operator)) return "operator_not_admin";
   return null;
 }
 
@@ -337,7 +334,7 @@ export async function exitViewing(raw: string): Promise<{ sid: string | null }> 
     if (v.parkedSession && v.parkedExpire && v.parkedExpire > now && !v.restoredAt && v.operatorId) {
       const [operator] = await tx.select(ACCOUNT_COLS)
         .from(usersTable).where(eq(usersTable.id, v.operatorId)).for("share");
-      if (operator?.isActive && isAdministrator(operator)) {
+      if (operator?.isActive && isRealAdminRow(operator)) {
         sid = await createSession(v.parkedSession as unknown as SessionData, v.operatorId, tx);
         // createSession sets a fresh 7-day expiry; keep the parked one, so a restoration never outlives its session.
         await tx.update(sessionsTable).set({ expire: v.parkedExpire }).where(eq(sessionsTable.sid, sid));

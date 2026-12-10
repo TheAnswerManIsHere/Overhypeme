@@ -5,6 +5,7 @@
  * @purpose Proves, through the real app stack, that only a verified account can save a draft or complete onboarding, that a draft with a date under 18 stores nothing while a submitted one is recorded as a refusal on the account (date not stored, nothing else destroyed, no resubmission), that completion requires and records agreement to the current Terms and Privacy versions (an old or invented version refused), that completion writes the date, pronouns, each list's sign-up record with its method and wording version (Issue #1535), and the completion time in one write and clears the draft, that the marketing default follows the edge country, that a failed challenge records nothing, that completing twice changes nothing, and that age and eligibility derive from the row to the day.
  * @subsystem accounts-auth
  */
+import { inviteCookie, joinBySeedInvite } from "./helpers/seedInvite.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -38,6 +39,8 @@ async function user(opts: { verified?: boolean; onboarded?: boolean; pronouns?: 
   });
   // An account onboarded since launch Phase 14 agreed to the Terms at set-up.
   if (opts.onboarded) await acceptCurrentLegal(id);
+  // Every account since launch Phase 18 joined by invite, before set-up.
+  await joinBySeedInvite(id);
   return id;
 }
 
@@ -230,6 +233,7 @@ describe("POST /api/users/me/onboarding", () => {
     const email = `${USER_PREFIX}${randomUUID()}@test.local`;
     const custom = "ze|hir|hir|hirs|hirself|s";
     const res = await request(createApp()).post("/api/auth/register")
+      .set("Cookie", await inviteCookie())
       .send({ email, password: "long-enough-1", firstName: "David", lastName: "Franklin", displayName: "David", pronouns: custom });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const [r] = await db.select({ pronouns: usersTable.pronouns, id: usersTable.id, registered: usersTable.registeredUnderOnboarding }).from(usersTable).where(eq(usersTable.email, email));
@@ -345,11 +349,16 @@ describe("age and eligibility derive from the row", () => {
     assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: null }, now), "unonboarded");
     assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: v }, now), "terms_unaccepted", "absent acceptance fails closed");
     assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: false }, now), "terms_unaccepted");
-    assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: true }, now), "eligible");
+    assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: true }, now), "uninvited", "absent invite fails closed (launch Phase 18)");
+    assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: true, invited: false }, now), "uninvited");
+    assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: true, invited: true }, now), "eligible");
+    // Last: every step the account can take itself is asked first.
+    assert.equal(eligibilityOf({ emailVerifiedAt: null, onboardingCompletedAt: null, invited: false }, now), "unverified");
+    assert.equal(eligibilityOf({ emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: false, invited: false }, now), "terms_unaccepted");
   });
   it("under 18 comes after suspension and before everything else, and lapses on the 18th birthday", () => {
     const v = new Date();
-    const adult = { emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: true };
+    const adult = { emailVerifiedAt: v, onboardingCompletedAt: v, legalAccepted: true, invited: true };
     assert.equal(eligibilityOf({ ...adult, dateOfBirth: "2008-11-02" }, now), "underage");
     assert.equal(eligibilityOf({ ...adult, dateOfBirth: "2008-11-01" }, now), "eligible");
     assert.equal(eligibilityOf({ ...adult, dateOfBirth: "2008-11-02", deletionPending: true }, now), "underage");

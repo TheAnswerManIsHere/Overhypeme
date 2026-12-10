@@ -498,8 +498,8 @@ deliberately excludes them and points here instead.
 
 ## Admin and moderation surfaces
 
-- Admin gate: single `is_admin` (via DB flag, `ADMIN_USER_IDS` env, or bootstrap
-  email); `requireAdmin` on every admin route. No multi-role model.
+- Admin gate: single `is_admin`, the stored tick and nothing else since launch
+  Phase 18 (Q38: 1); `requireAdmin` on every admin route. No multi-role model.
 - Two **separate** moderation systems: content-quality review
   (`pending_reviews` + workflow stages — see
   [`moderation-workflow.md`](./moderation-workflow.md)) and legal/safety

@@ -8,26 +8,19 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db, usersTable, passwordResetTokensTable, emailVerificationTokensTable } from "@workspace/db";
 import { eq, and, or, sql, isNull, gt, getTableColumns } from "drizzle-orm";
-import { createSession, createSignInSession, SuspendedAccountError, StaleSignInCredentialError, updateSession, deleteSession, getSessionId, revokeUserSessions, destroyParkedSessions, type SessionData, type DbTransaction } from "../lib/auth";
+import { createSession, createSignInSession, SuspendedAccountError, StaleSignInCredentialError, DEV_ADMIN_EMAIL, updateSession, deleteSession, getSessionId, revokeUserSessions, type SessionData, type DbTransaction } from "../lib/auth";
 import { isDevAdminLoginEnabled } from "../lib/devAdminLogin";
 import { previewKeyAdmits, refuseDevPreview } from "../middlewares/devPreviewGate";
 import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
-import { isAdminById, setLastSignInCookie } from "./auth";
+import { setLastSignInCookie } from "./auth";
 import { checkSharedRateLimit, refundSharedRateLimit } from "../lib/sharedRateLimiter";
 import { queuePasswordResetEmail, sendVerificationEmail } from "../lib/accountEmails";
 import { LOGIN_EMAIL_MAX, LOGIN_EMAIL_WINDOW_MS, signInAddressScope } from "../lib/signInThrottle";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { logger } from "../lib/logger";
-import { clearInviteCookie, consumeSeedInvite, inviteTokenFrom } from "../lib/seedInvites";
+import { admitBySeedInvite, clearInviteCookie, inviteTokenFrom, respondToInviteRefusal } from "../lib/seedInvites";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
 import { effectiveTierForRow } from "../lib/membershipState";
-import {
-  acquireAdminPopulationLock,
-  assertAdminPopulationSurvives,
-  crossesBootstrapBoundary,
-  respondToGuardError,
-} from "../lib/adminLockoutGuard";
-import { isRealAdminRow } from "../lib/adminIdentity";
 import { SUSPENDED_MESSAGE } from "../lib/eligibility";
 import { endUnprovenWaysIn } from "../lib/signInIdentities";
 
@@ -174,48 +167,54 @@ router.post("/auth/register", async (req: Request, res: Response) => {
 
   // The account and the consume of the invite this browser followed commit
   // together (launch Phase 13, increment 4): a sign-up that fails leaves the
-  // invite usable. Until Phase 18 a sign-up without one still succeeds.
-  const user = await db.transaction(async (tx) => {
-    const [user] = await tx
-      .insert(usersTable)
-      .values({
-        passwordHash,
-        email: emailNormalized,
-        displayName: displayNameTrimmed,
-        firstName: firstNameTrimmed,
-        lastName:  lastNameTrimmed,
-        pronouns: sanitizedPronouns,
-        isActive: true,
-        // A self-registration: cleaned up if never onboarded (0118).
-        registeredUnderOnboarding: true,
-        // The page they signed up from (Issue #1203, Q6): any confirmation
-        // link, first or resent, returns them here after set-up. Unsafe values,
-        // the home page and sign-in-flow pages store nothing.
-        signupReturnTo: getSafeSignupReturnTo(returnTo),
-      })
-      .returning();
-    await consumeSeedInvite(tx, inviteTokenFrom(req), user!.id);
-    // The session commits with the account (Issue #1714, PR #1722 round 4):
-    // made after it, the account would already be visible to its address's
-    // owner signing in with Google or Apple, whose clean-up could end the
-    // sign-up's ways in before this session existed to be ended.
-    const sessionData: SessionData = {
-      user: {
-        id: user!.id,
-        email: user!.email,
-        profileImageUrl: user!.profileImageUrl,
-        membershipTier: effectiveTierForRow(user!),
-      },
-      access_token: "",
-      isAdmin: user!.isAdmin || isAdminById(user!.id),
-    };
-    const sid = await createSignInSession(sessionData, user!.id, tx);
-    return { user: user!, sid };
-  }).then(({ user, sid }) => {
-    clearInviteCookie(res);
-    setSessionCookie(res, sid);
-    return user;
-  });
+  // invite usable. Since launch Phase 18 a sign-up without a working invite
+  // is refused, and nothing it began is kept.
+  let created;
+  try {
+    created = await db.transaction(async (tx) => {
+      const [user] = await tx
+        .insert(usersTable)
+        .values({
+          passwordHash,
+          email: emailNormalized,
+          displayName: displayNameTrimmed,
+          firstName: firstNameTrimmed,
+          lastName:  lastNameTrimmed,
+          pronouns: sanitizedPronouns,
+          isActive: true,
+          // A self-registration: cleaned up if never onboarded (0118).
+          registeredUnderOnboarding: true,
+          // The page they signed up from (Issue #1203, Q6): any confirmation
+          // link, first or resent, returns them here after set-up. Unsafe values,
+          // the home page and sign-in-flow pages store nothing.
+          signupReturnTo: getSafeSignupReturnTo(returnTo),
+        })
+        .returning();
+      await admitBySeedInvite(tx, inviteTokenFrom(req), user!.id);
+      // The session commits with the account (Issue #1714, PR #1722 round 4):
+      // made after it, the account would already be visible to its address's
+      // owner signing in with Google or Apple, whose clean-up could end the
+      // sign-up's ways in before this session existed to be ended.
+      const sessionData: SessionData = {
+        user: {
+          id: user!.id,
+          email: user!.email,
+          profileImageUrl: user!.profileImageUrl,
+          membershipTier: effectiveTierForRow(user!),
+        },
+        access_token: "",
+        isAdmin: !!user!.isAdmin,
+      };
+      const sid = await createSignInSession(sessionData, user!.id, tx);
+      return { user: user!, sid };
+    });
+  } catch (err) {
+    if (respondToInviteRefusal(err, res)) return;
+    throw err;
+  }
+  clearInviteCookie(res);
+  setSessionCookie(res, created.sid);
+  const user = created.user;
 
   // Fire verification email asynchronously — don't block registration
   if (emailNormalized) {
@@ -321,7 +320,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
       membershipTier: effectiveTierForRow(user),
     },
     access_token: "",
-    isAdmin: user.isAdmin || isAdminById(user.id),
+    isAdmin: !!user.isAdmin,
     // A password sign-in is a password confirmation at signedInAt (Issue #846).
     signInMethod: "password",
   };
@@ -582,53 +581,24 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
   let viaPassword = false;
   let provenHash: string | null = null;
   if (record.pendingEmail) {
-    // Email change verification — promote pendingEmail to email. This is a
-    // SECOND path (besides PATCH /admin/users/:id) that can cross the
-    // bootstrap-admin-email boundary, so it needs the same lockout guard:
-    // round 2 of PR #425's review found the last bootstrap-email-only admin
-    // could confirm a pending non-bootstrap address here and silently lose
-    // console access with no guard catching it.
+    // Email change verification — promote pendingEmail to email. An address
+    // grants no admin standing (launch Phase 18, Q38: 1), so this path needs
+    // no last-admin guard.
     const pendingEmail = record.pendingEmail;
-    try {
-      await db.transaction(async (tx) => {
-        // Lock FIRST — round 5 of PR #425's review found this path reading
-        // the target's email/isAdmin before entering a transaction at all,
-        // the same shape admin.ts's PATCH handler had before round 4's fix.
-        // The decision of whether this promotion removes admin access must
-        // be made under the population lock, not from a read taken before
-        // any transaction opens.
-        await acquireAdminPopulationLock(tx);
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ email: usersTable.email })
+        .from(usersTable)
+        .where(eq(usersTable.id, record.userId))
+        .limit(1);
 
-        const [current] = await tx
-          .select({ id: usersTable.id, email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt, isAdmin: usersTable.isAdmin })
-          .from(usersTable)
-          .where(eq(usersTable.id, record.userId))
-          .limit(1);
-
-        const removesAdminAccess =
-          !!current &&
-          crossesBootstrapBoundary(current.email, pendingEmail) &&
-          isRealAdminRow(current) &&
-          !isRealAdminRow({ id: current.id, email: pendingEmail, emailVerifiedAt: new Date(), isAdmin: current.isAdmin });
-
-        if (removesAdminAccess) {
-          await assertAdminPopulationSurvives(tx, record.userId);
-        }
-
-        await tx
-          .update(usersTable)
-          .set({ email: pendingEmail, pendingEmail: null, emailVerifiedAt: new Date() })
-          .where(eq(usersTable.id, record.userId));
-        // Leaving the bootstrap address ends administrator standing: any of
-        // their sessions parked in a support viewing is destroyed with it.
-        if (removesAdminAccess) await destroyParkedSessions(tx, record.userId, "operator_not_admin");
-        // The old address's unsubscribe links end with it (launch Phase 12).
-        await retireMemberListTokensOnAddressChange(tx, record.userId, current?.email, pendingEmail);
-      });
-    } catch (err) {
-      if (respondToGuardError(err, res)) return;
-      throw err;
-    }
+      await tx
+        .update(usersTable)
+        .set({ email: pendingEmail, pendingEmail: null, emailVerifiedAt: new Date() })
+        .where(eq(usersTable.id, record.userId));
+      // The old address's unsubscribe links end with it (launch Phase 12).
+      await retireMemberListTokensOnAddressChange(tx, record.userId, current?.email, pendingEmail);
+    });
   } else {
     // New account email verification. The page they signed up from is read
     // and cleared in the same transaction (Issue #1203): it is handed back
@@ -729,7 +699,7 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
         membershipTier: effectiveTierForRow(verifiedUser),
       },
       access_token: "",
-      isAdmin: verifiedUser.isAdmin || isAdminById(verifiedUser.id),
+      isAdmin: !!verifiedUser.isAdmin,
       // The password given with the link is a password sign-in (Issue #846's proof).
       ...(viaPassword ? { signInMethod: "password" as const } : {}),
     };
@@ -1001,11 +971,10 @@ async function handleDevAdminLogin(req: Request, res: Response) {
     return;
   }
 
-  const ADMIN_EMAIL = "overhypeme+admin@gmail.com";
   const [adminUser] = await db
     .select()
     .from(usersTable)
-    .where(and(eq(usersTable.email, ADMIN_EMAIL), eq(usersTable.isActive, true)))
+    .where(and(eq(usersTable.email, DEV_ADMIN_EMAIL), eq(usersTable.isActive, true)))
     .limit(1);
 
   if (!adminUser) {
@@ -1021,7 +990,7 @@ async function handleDevAdminLogin(req: Request, res: Response) {
       membershipTier: effectiveTierForRow(adminUser),
     },
     access_token: "",
-    isAdmin: adminUser.isAdmin || isAdminById(adminUser.id),
+    isAdmin: !!adminUser.isAdmin,
     adminModeDisabled: false,
   };
 

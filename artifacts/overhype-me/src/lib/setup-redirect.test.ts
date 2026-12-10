@@ -70,3 +70,10 @@ describe("setupRedirectFor", () => {
     expect(setupRedirectFor("underage", "/submit", { termsDeferred: true })).toBe("/account/adults-only");
   });
 });
+
+describe("setupRedirectFor — an account in without an invite (launch Phase 18)", () => {
+  it("is never sent anywhere on arrival: it browses and manages itself as before", () => {
+    for (const p of ["/", "/submit", "/profile", "/facts/1"]) expect(setupRedirectFor("uninvited", p)).toBeNull();
+  });
+});
+

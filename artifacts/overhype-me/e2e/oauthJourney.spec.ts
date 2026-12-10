@@ -16,6 +16,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
 import { clickFinishSetUp } from "./helpers/finishSetUp";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, submitLoginForm } from "./helpers/testAccounts";
+import { followSeededInvite } from "./helpers/seedInvite";
 
 async function currentUser(page: Page): Promise<Record<string, unknown> | null> {
   const res = await page.request.get("/api/auth/user");
@@ -70,11 +71,12 @@ async function signInWith(page: Page, provider: "Google" | "Apple", email: strin
   return popup;
 }
 
-/** A provider account the site has not seen stops at the step; "Create a new account" makes it. */
+/** A provider account the site has not seen stops at the step; "Create a new account" makes it, with the invite this browser followed (launch Phase 18). */
 async function createAtStep(page: Page): Promise<void> {
   await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: /already have an account\?/i })).toBeVisible();
   expect(await currentUser(page), "nothing is signed in, or created, before the choice").toBeNull();
+  await followSeededInvite(page);
   await page.getByTestId("sign-in-connect-create").click();
 }
 

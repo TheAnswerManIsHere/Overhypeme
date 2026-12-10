@@ -21,6 +21,7 @@ import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
 import { clickFinishSetUp } from "./helpers/finishSetUp";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } from "./helpers/testAccounts";
+import { followSeededInvite } from "./helpers/seedInvite";
 
 const FACT_ID = 6301;
 const FACT_TEXT = "{NAME} taught a shark to apologise.";
@@ -95,6 +96,8 @@ async function registerConfirmOnboard(page: Page, email: string, name: string, p
   await expect(page).toHaveURL(/\/signup\?from=/);
   await expect(page.getByRole("tab", { name: "Create account" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Sign in" })).toBeVisible();
+  // The new person holds an invite, as everyone joining Seed does (launch Phase 18).
+  await followSeededInvite(page);
   const registeredAt = new Date();
   await expect(page.getByPlaceholder(/How facts will address you/), "what the sign-up form starts from").toHaveValue(prefilled);
   await page.getByPlaceholder("your@email.com").fill(email);

@@ -2,7 +2,7 @@
  * @purpose OAuth and session routes: Google and Apple login, provider linking and the two callbacks, logout, GET /auth/user with the resolved entitlements, the entitlement-version probe, and the admin-mode toggle.
  * @subsystem accounts-auth
  */
-import { clearInviteCookie, consumeSeedInvite, inviteTokenFrom } from "../lib/seedInvites";
+import { admitBySeedInvite, clearInviteCookie, inviteTokenFrom, respondToInviteRefusal } from "../lib/seedInvites";
 import { isRealAdminRequest } from "../lib/adminIdentity";
 import {
   getGridRevision,
@@ -31,7 +31,6 @@ import {
   updateSession,
   deleteSession,
   presentedSessionIds,
-  isAdminById,
   SESSION_COOKIE,
   SESSION_TTL,
   type SessionData,
@@ -63,11 +62,6 @@ import {
   type ProvenConnectOutcome,
 } from "../lib/signInIdentities";
 import { isConstraintViolation } from "../lib/webhookHandlers";
-
-// Re-exported for back-compat with other route modules that import from "./auth".
-// Canonical home is `lib/auth.ts` so the auth middleware can use it without a
-// route ↔ middleware import cycle.
-export { isAdminById };
 
 // ── Test seams ────────────────────────────────────────────────────────────────
 // These are only called from tests — never in production paths.
@@ -495,7 +489,7 @@ async function handleOAuthCallback(
       membershipTier: effectiveTierForRow(dbUser),
     },
     access_token: tokens.access_token,
-    isAdmin: dbUser.isAdmin || isAdminById(dbUser.id),
+    isAdmin: !!dbUser.isAdmin,
     signInMethod: provider,
     ...(offeredPicture ? { providerPicture: offeredPicture.toString() } : {}),
   };
@@ -612,15 +606,8 @@ router.post("/auth/toggle-admin-mode", async (req: Request, res: Response) => {
     return;
   }
 
-  // The canonical resolution, over all three grant mechanisms — the same one
-  // authMiddleware already computed for this request.
-  //
-  // This site used to run its own query and check `isAdmin || isAdminById(...)`,
-  // omitting the `isAdminByEmail(...)` clause. A bootstrap-email-only admin
-  // therefore passed every other gate in the system and then got a 403 from the
-  // one route that lets them LEAVE preview mode — defeating the no-lockout
-  // guarantee for exactly the account the bootstrap carve-out exists to
-  // protect, since no UI anywhere can turn the toggle back off once it is on.
+  // The canonical resolution, the same one authMiddleware already computed
+  // for this request (`adminIdentity.ts`).
   if (!isRealAdminRequest(req)) {
     res.status(403).json({ error: "Not an admin" });
     return;
@@ -919,9 +906,10 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
         .returning();
       const outcome = await connectIdentity(tx, user.id, provider, pending.subject, pending.email);
       if (outcome !== "connected") throw new IdentityTakenError();
-      // The invite this browser followed is consumed with the account, or not
-      // at all (launch Phase 13, increment 4).
-      await consumeSeedInvite(tx, inviteTokenFrom(req), user.id);
+      // The invite this browser followed is consumed with the account, or the
+      // sign-up is refused and nothing is kept (launch Phase 18): the pending
+      // identity rolls back unclaimed and expires as it does today.
+      await admitBySeedInvite(tx, inviteTokenFrom(req), user.id);
       await tx.delete(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.tokenHash, hash));
       const sessionData: SessionData = {
         user: {
@@ -932,7 +920,7 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
           membershipTier: effectiveTierForRow(user),
         },
         access_token: "",
-        isAdmin: user.isAdmin || isAdminById(user.id),
+        isAdmin: !!user.isAdmin,
         signInMethod: provider,
         ...(pending.pictureUrl ? { providerPicture: pending.pictureUrl } : {}),
       };
@@ -941,6 +929,7 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
     });
   } catch (err) {
     // Lost a race: the identity was connected elsewhere, or the email taken, after our reads. Nothing was written.
+    if (respondToInviteRefusal(err, res)) return;
     if (err instanceof IdentityTakenError) {
       res.status(409).json({ error: "That account was just connected to another Overhype.me account.", code: "CONNECTED_ELSEWHERE" });
       return;

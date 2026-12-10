@@ -21,7 +21,7 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { and, eq, like, not, sql } from "drizzle-orm";
 
-import { BOOTSTRAP_ADMIN_EMAIL } from "../lib/auth.js";
+import { DEV_ADMIN_EMAIL } from "../lib/auth.js";
 import { isReachableAdminSql } from "../lib/adminIdentity.js";
 import { db as _dbTypeAnchor } from "@workspace/db";
 type Tx = Parameters<Parameters<typeof _dbTypeAnchor.transaction>[0]>[0];
@@ -31,7 +31,6 @@ import {
   SelfDemotionError,
   assertAdminPopulationSurvives,
   assertNotSelfDemotion,
-  crossesBootstrapBoundary,
 } from "../lib/adminLockoutGuard.js";
 
 const PREFIX = "tlockout-";
@@ -149,39 +148,26 @@ beforeEach(cleanup);
 
 // ── Who counts as an admin ───────────────────────────────────────────────────
 
-describe("the admin population is counted over all three grant mechanisms", () => {
+describe("the admin population is the ticked accounts (Q38: 1)", () => {
   it("counts a stored-column admin", async () => {
     await createUser({ isAdmin: true });
     assert.equal(await ourReachableAdminCount(), 1);
   });
 
-  it("counts an ADMIN_USER_IDS admin whose stored flag is false", async () => {
+  it("does NOT count an unticked account named in ADMIN_USER_IDS", async () => {
     const id = await createUser({ isAdmin: false });
     const previous = process.env["ADMIN_USER_IDS"];
     process.env["ADMIN_USER_IDS"] = id;
     try {
-      assert.equal(
-        await ourReachableAdminCount(),
-        1,
-        "an env-granted admin must be visible to the population count",
-      );
+      assert.equal(await ourReachableAdminCount(), 0);
     } finally {
       if (previous === undefined) delete process.env["ADMIN_USER_IDS"];
       else process.env["ADMIN_USER_IDS"] = previous;
     }
   });
 
-  it("counts a bootstrap-email admin whose stored flag is false", async () => {
-    await createUser({ isAdmin: false, email: BOOTSTRAP_ADMIN_EMAIL });
-    assert.equal(
-      await ourReachableAdminCount(),
-      1,
-      "a bootstrap-email admin must be visible to the population count",
-    );
-  });
-
-  it("does NOT count an unverified account holding the bootstrap address (Issue #1711)", async () => {
-    await createUser({ isAdmin: false, email: BOOTSTRAP_ADMIN_EMAIL, emailVerified: false });
+  it("does NOT count an unticked, verified account holding the former bootstrap address", async () => {
+    await createUser({ isAdmin: false, email: DEV_ADMIN_EMAIL });
     assert.equal(await ourReachableAdminCount(), 0);
   });
 
@@ -191,28 +177,11 @@ describe("the admin population is counted over all three grant mechanisms", () =
   });
 });
 
-// ── Test 6 — the guard, over each grant mechanism ────────────────────────────
+// ── Test 6 — the guard ───────────────────────────────────────────────────────
 
 describe("the last admin cannot be removed", () => {
   it("rejects removing the last stored-column admin", async () => {
     const id = await createUser({ isAdmin: true });
-    await assertLockoutRefused(id);
-  });
-
-  it("rejects removing an account that is an admin ONLY by ADMIN_USER_IDS", async () => {
-    const id = await createUser({ isAdmin: false });
-    const previous = process.env["ADMIN_USER_IDS"];
-    process.env["ADMIN_USER_IDS"] = id;
-    try {
-      await assertLockoutRefused(id);
-    } finally {
-      if (previous === undefined) delete process.env["ADMIN_USER_IDS"];
-      else process.env["ADMIN_USER_IDS"] = previous;
-    }
-  });
-
-  it("rejects removing an account that is an admin ONLY by bootstrap email", async () => {
-    const id = await createUser({ isAdmin: false, email: BOOTSTRAP_ADMIN_EMAIL });
     await assertLockoutRefused(id);
   });
 
@@ -226,34 +195,6 @@ describe("the last admin cannot be removed", () => {
     const active = await createUser({ isAdmin: true });
     await createUser({ isAdmin: true, isActive: false });
     await assertLockoutRefused(active);
-  });
-});
-
-// ── The email-change mutation kind ───────────────────────────────────────────
-
-describe("an email change is an admin-removing mutation", () => {
-  it("detects crossing the bootstrap boundary in the removing direction", () => {
-    assert.equal(crossesBootstrapBoundary(BOOTSTRAP_ADMIN_EMAIL, "someone@example.test"), true);
-  });
-
-  it("detects crossing it in the granting direction too", () => {
-    assert.equal(crossesBootstrapBoundary("someone@example.test", BOOTSTRAP_ADMIN_EMAIL), true);
-  });
-
-  it("is case-insensitive, matching isAdminByEmail", () => {
-    assert.equal(
-      crossesBootstrapBoundary(BOOTSTRAP_ADMIN_EMAIL.toUpperCase(), BOOTSTRAP_ADMIN_EMAIL),
-      false,
-      "a case-only change does not cross the boundary",
-    );
-  });
-
-  it("is not triggered by an ordinary email change", () => {
-    assert.equal(crossesBootstrapBoundary("a@example.test", "b@example.test"), false);
-  });
-
-  it("treats clearing the bootstrap admin's email as a crossing", () => {
-    assert.equal(crossesBootstrapBoundary(BOOTSTRAP_ADMIN_EMAIL, null), true);
   });
 });
 
@@ -300,28 +241,5 @@ describe("concurrent removals of DIFFERENT admins cannot both succeed", () => {
       1,
       "the population must never reach zero, whatever the interleaving",
     );
-  });
-});
-
-// ── The listing an operator reads before demoting someone ────────────────────
-
-describe("the admin listing reflects the real population", () => {
-  it("includes an env-granted admin whose stored flag is false", async () => {
-    const stored = await createUser({ isAdmin: true });
-    const envOnly = await createUser({ isAdmin: false });
-    const previous = process.env["ADMIN_USER_IDS"];
-    process.env["ADMIN_USER_IDS"] = envOnly;
-    try {
-      const rows = await db
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(and(isReachableAdminSql(), like(usersTable.id, `${PREFIX}%`)));
-      const ids = rows.map((r) => r.id);
-      assert.ok(ids.includes(stored));
-      assert.ok(ids.includes(envOnly), "the listing must not undercount env-granted admins");
-    } finally {
-      if (previous === undefined) delete process.env["ADMIN_USER_IDS"];
-      else process.env["ADMIN_USER_IDS"] = previous;
-    }
   });
 });

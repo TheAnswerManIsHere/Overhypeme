@@ -207,10 +207,8 @@ router.get("/users/me", async (req: Request, res: Response) => {
 
   const likedSummaries = await buildFactSummaries(likedFacts, userId);
 
-  // The canonical real-admin resolution, not a re-read of the stored column.
-  // An ADMIN_USER_IDS- or bootstrap-granted admin was previously unable to even
-  // SEE their own admin notification preferences here, because this projection
-  // only knew about mechanism 1 of 3.
+  // The canonical real-admin resolution (`adminIdentity.ts`), not a re-read
+  // of the stored column in a route of its own.
   const isAdmin = isRealAdminRequest(req);
 
   res.json({

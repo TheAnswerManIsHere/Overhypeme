@@ -51,7 +51,7 @@ export const AuthUserRealUserRole = {
 } as const;
 
 /**
- * Whether the account may act, or the first reason it may not (launch Phase 5): verify the email, then onboard, then act. A signed-in request that writes while this is not `eligible` is refused with the matching code. `underage` (launch Phase 14): the account can only sign out or ask for deletion, and its other reads run signed out. `terms_unaccepted`: it can read but must accept the current Terms and Privacy page before it acts.
+ * Whether the account may act, or the first reason it may not (launch Phase 5): verify the email, then onboard, then act. A signed-in request that writes while this is not `eligible` is refused with the matching code. `underage` (launch Phase 14): the account can only sign out or ask for deletion, and its other reads run signed out. `terms_unaccepted`: it can read but must accept the current Terms and Privacy page before it acts. `uninvited` (launch Phase 18): it came in without a seed invite; it reads as itself and keeps every write about keeping or leaving the account, and is refused contributing with `INVITE_REQUIRED`.
  * @nullable
  */
 export type AuthUserEligibility =
@@ -66,6 +66,7 @@ export const AuthUserEligibility = {
   unverified: "unverified",
   unonboarded: "unonboarded",
   terms_unaccepted: "terms_unaccepted",
+  uninvited: "uninvited",
 } as const;
 
 export interface AuthUser {
@@ -93,7 +94,7 @@ export interface AuthUser {
   /** @nullable */
   realUserRole?: AuthUserRealUserRole;
   /**
-   * Whether the account may act, or the first reason it may not (launch Phase 5): verify the email, then onboard, then act. A signed-in request that writes while this is not `eligible` is refused with the matching code. `underage` (launch Phase 14): the account can only sign out or ask for deletion, and its other reads run signed out. `terms_unaccepted`: it can read but must accept the current Terms and Privacy page before it acts.
+   * Whether the account may act, or the first reason it may not (launch Phase 5): verify the email, then onboard, then act. A signed-in request that writes while this is not `eligible` is refused with the matching code. `underage` (launch Phase 14): the account can only sign out or ask for deletion, and its other reads run signed out. `terms_unaccepted`: it can read but must accept the current Terms and Privacy page before it acts. `uninvited` (launch Phase 18): it came in without a seed invite; it reads as itself and keeps every write about keeping or leaving the account, and is refused contributing with `INVITE_REQUIRED`.
    * @nullable
    */
   eligibility?: AuthUserEligibility;

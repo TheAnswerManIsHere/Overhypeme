@@ -549,9 +549,8 @@ operational privilege never does.
 management, moderation, config) stay on `requireRole` over `realUserRole` and
 are **not** grid features. That separation is what makes admin lockout
 impossible by configuration: nothing that grants console access lives in the
-grid. `adminIdentity.ts` is the single definition of "really an admin", over
-all three grant mechanisms (stored column, `ADMIN_USER_IDS`,
-`BOOTSTRAP_ADMIN_EMAIL`).
+grid. `adminIdentity.ts` is the single definition of "really an admin": the
+stored `is_admin` tick, the one grant since launch Phase 18 (Q38: 1).
 
 *Queued work is authorized as of submission.* A queued generator persists the
 resolved decision alongside the principal when the request arrives, and its

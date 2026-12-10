@@ -17,6 +17,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { currentUser, submitLoginForm } from "./helpers/testAccounts";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
+import { followSeededInvite } from "./helpers/seedInvite";
 import { clickFinishSetUp } from "./helpers/finishSetUp";
 
 const FIRST_PASSWORD = "journey-first-password-1";
@@ -57,7 +58,9 @@ test("a production-mode account: register, verify, act, sign out, recover the pa
   expect(await devAdmin.json()).toEqual({ error: "Not found" });
   expect(await currentUser(page)).toBeNull();
 
-  // Register through the real form.
+  // Register through the real form, holding the invite this browser followed
+  // (launch Phase 18: sign-up is by invite).
+  await followSeededInvite(page);
   const registeredAt = new Date();
   await page.goto("/login");
   await page.getByRole("tab", { name: "Create account" }).click();
@@ -189,6 +192,7 @@ test("an email sign-up from a page returns there after confirming in a fresh bro
   const email = `journey-return+${Date.now()}@example.test`;
   const startPage = "/pricing?ref=e2e-1203";
 
+  await followSeededInvite(page);
   const registeredAt = new Date();
   await page.goto(`/login?from=${encodeURIComponent(startPage)}`);
   await page.getByRole("tab", { name: "Create account" }).click();

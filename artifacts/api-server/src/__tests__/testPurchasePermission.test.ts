@@ -19,7 +19,7 @@ import { db, usersTable } from "@workspace/db";
 import { adminConfigTable, stripeCheckoutRequestLedgerTable } from "@workspace/db/schema";
 
 import { createApp } from "../app.js";
-import { createSession, type SessionData, BOOTSTRAP_ADMIN_EMAIL } from "../lib/auth.js";
+import { createSession, type SessionData, DEV_ADMIN_EMAIL } from "../lib/auth.js";
 import { __setStripeDriverForTests } from "../lib/stripeDriver.js";
 import { __setFakeLiveModeForTests, __setFakeStripeAccountForTests, fakeStripeDriver } from "../lib/stripeFakeDriver.js";
 import { FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_PACK_PRICE_ID, FakeStripeAccount } from "../lib/stripeFakeAccount.js";
@@ -38,6 +38,7 @@ import {
 } from "../lib/testPurchasePermission.js";
 import { clearStripeEnv, setStoredMode, withEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const RUN = randomUUID().slice(0, 6);
 const PREFIX = `ttp-${RUN}-`;
@@ -88,6 +89,7 @@ async function buyer(opts: { mayTestPurchase?: boolean | null; isAdmin?: boolean
     dateOfBirth: "1990-01-01",
   });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   const sid = await createSession({ user: { id } as unknown as SessionData["user"], access_token: "t" }, id);
   return { id, sid };
 }
@@ -298,22 +300,16 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
     assert.equal(read.body.user.passwordHash, undefined, "the password hash stays out of the response");
   });
 
-  it("admins are allowed by default by all three grants, and an explicit off refuses them", async () => {
+  it("admins are allowed by default by the tick, and an explicit off refuses them; the id list grants nothing (Q38: 1)", async () => {
     useAccount(false);
     const route = ROUTES[1];
     const column = await buyer({ isAdmin: true });
     assertAdmitted(await start(route, column.sid), "is_admin column");
-    const envAdmin = await buyer();
-    const restore = withEnv({ ADMIN_USER_IDS: envAdmin.id });
+    const envOnly = await buyer();
+    const restore = withEnv({ ADMIN_USER_IDS: envOnly.id });
     try {
-      assertAdmitted(await start(route, envAdmin.sid), "ADMIN_USER_IDS");
+      assertRefused(await start(route, envOnly.sid), "ADMIN_USER_IDS alone");
     } finally { restore(); }
-    // The bootstrap email may already belong to a row in this database; only create it when free.
-    const [taken] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, BOOTSTRAP_ADMIN_EMAIL));
-    if (!taken) {
-      const bootstrap = await buyer({ email: BOOTSTRAP_ADMIN_EMAIL });
-      assertAdmitted(await start(route, bootstrap.sid), "bootstrap email");
-    }
     const off = await buyer({ isAdmin: true, mayTestPurchase: false });
     assertRefused(await start(route, off.sid), "an admin turned off");
   });
@@ -326,8 +322,7 @@ describe("effectiveMayTestPurchase (Issue #1604)", () => {
   it("null follows real-admin status; an explicit choice wins", () => {
     assert.equal(effectiveMayTestPurchase(row({})), false);
     assert.equal(effectiveMayTestPurchase(row({ isAdmin: true })), true);
-    assert.equal(effectiveMayTestPurchase(row({ email: BOOTSTRAP_ADMIN_EMAIL.toUpperCase() })), true);
-    assert.equal(effectiveMayTestPurchase(row({ email: BOOTSTRAP_ADMIN_EMAIL, emailVerifiedAt: null })), false);
+    assert.equal(effectiveMayTestPurchase(row({ email: DEV_ADMIN_EMAIL })), false, "the former bootstrap address grants nothing");
     assert.equal(effectiveMayTestPurchase(row({ isAdmin: true, mayTestPurchase: false })), false);
     assert.equal(effectiveMayTestPurchase(row({ mayTestPurchase: true })), true);
   });

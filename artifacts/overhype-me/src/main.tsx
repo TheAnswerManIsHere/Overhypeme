@@ -7,6 +7,7 @@ import { devPreviewKey, DEV_PREVIEW_HEADER } from "./lib/devPreviewUnlock";
 // Telemetry must start before App renders so error monitoring can capture render errors.
 import { startTelemetry } from "./lib/telemetry";
 import { inspectForReadOnly } from "./lib/readOnlyNotice";
+import { inspectForInviteRefusal } from "./lib/inviteOnly";
 import { readBearerToken } from "./lib/bearerToken";
 import { readSupportCredential, SUPPORT_VIEWING_HEADER } from "./lib/supportViewing";
 import { inspectForSupportRefusal } from "./lib/supportViewingState";
@@ -88,6 +89,9 @@ window.fetch = function (input, init) {
     // the page at once (SupportViewingBar); the caller still reads the response.
     return _originalFetch(input, init).then((response) => {
       void inspectForReadOnly(response);
+      // The invite gate (launch Phase 18): a contribution refused because the
+      // account came in without an invite shows the invite-only screen.
+      void inspectForInviteRefusal(response);
       if (support) void inspectForSupportRefusal(url, response);
       return response;
     });

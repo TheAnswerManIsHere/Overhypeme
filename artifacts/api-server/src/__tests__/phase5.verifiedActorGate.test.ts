@@ -1,7 +1,7 @@
 /**
  * The verified-actor gate (launch Phase 5, increment 3, #795; plan T1, T7).
  *
- * @purpose Proves, through the real app stack, that a signed-in account that is not yet eligible (unverified, un-onboarded, under 18, or without a current Terms acceptance) is refused every state-changing route with its state's code except the exception table's routes, that an under-age account reads every other GET route exactly as a signed-out visitor does, that the inventoried mutating GET is refused and the public hero read keeps its read without its write, that anonymous requests are untouched, that photo uploads need an adult date of birth to the day, and that the middleware's exception table is the one the plans wrote.
+ * @purpose Proves, through the real app stack, that a signed-in account that is not yet eligible (unverified, un-onboarded, under 18, without a current Terms acceptance, or in without an invite) is refused every state-changing route with its state's code except the exception table's routes, that an under-age account reads every other GET route exactly as a signed-out visitor does, that the inventoried mutating GET is refused and the public hero read keeps its read without its write, that anonymous requests are untouched, that photo uploads need an adult date of birth to the day, and that the middleware's exception table is the one the plans wrote.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
@@ -20,6 +20,7 @@ import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { GATE_EXCEPTIONS, MUTATING_GETS, ADULT_ONLY, REFUSAL_CODE, UNDER_AGE_READS } from "../middlewares/requireEligibleActor.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const USER_PREFIX = "t-p5gate-";
 const ROUTES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "routes");
@@ -81,16 +82,29 @@ const PLAN_EXCEPTIONS = {
     // long exclusion list. It reads; recording on the account stays refused.
     "POST /fact-views/returning-pick",
   ],
+  // Launch Phase 18, increment 1 (plan PLAN_PHASE18_SEED.md, Settled
+  // Decisions): an account in without an invite keeps the terms_unaccepted
+  // set — every write about keeping or leaving the account — and loses every
+  // write that contributes.
+  uninvited: [
+    ...RECOVERY,
+    ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS,
+    "POST /users/me/legal-acceptance",
+    "POST /users/me/deletion",
+    "POST /stripe/portal",
+    "POST /stripe/subscription/cancel",
+    "POST /fact-views/returning-pick",
+  ],
 };
 
-type State = "unverified" | "unonboarded" | "underage" | "terms_unaccepted" | "eligible";
+type State = "unverified" | "unonboarded" | "underage" | "terms_unaccepted" | "uninvited" | "eligible";
 
 /** An adult's birth date, so an onboarded test account is never under 18 by accident. */
 const ADULT_DOB = "1990-01-01";
 
 async function userIn(state: State, dateOfBirth: string | null = ADULT_DOB): Promise<string> {
   const id = `${USER_PREFIX}${randomUUID()}`;
-  const onboarded = state === "eligible" || state === "terms_unaccepted";
+  const onboarded = state === "eligible" || state === "terms_unaccepted" || state === "uninvited";
   await db.insert(usersTable).values({
     id,
     email: `${id}@test.local`,
@@ -100,7 +114,8 @@ async function userIn(state: State, dateOfBirth: string | null = ADULT_DOB): Pro
     ageRefusedAt: state === "underage" ? new Date() : null,
     dateOfBirth: onboarded ? dateOfBirth : null,
   });
-  if (state === "eligible") await acceptCurrentLegal(id);
+  if (state === "eligible" || state === "uninvited") await acceptCurrentLegal(id);
+  if (state === "eligible") await joinBySeedInvite(id);
   return id;
 }
 
@@ -157,7 +172,7 @@ describe("the gate's exception table is the plan's", () => {
   });
 });
 
-for (const state of ["unverified", "unonboarded", "underage", "terms_unaccepted"] as const) {
+for (const state of ["unverified", "unonboarded", "underage", "terms_unaccepted", "uninvited"] as const) {
   describe(`a signed-in ${state} account`, () => {
     let userId = "";
     let sid = "";

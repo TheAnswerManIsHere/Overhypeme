@@ -9,10 +9,10 @@ import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 
-export const BOOTSTRAP_ADMIN_EMAIL = "overhypeme+admin@gmail.com";
+export const DEV_ADMIN_EMAIL = "overhypeme+admin@gmail.com";
 
 export async function seedBootstrapAdmin(): Promise<() => Promise<void>> {
-  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, BOOTSTRAP_ADMIN_EMAIL)).limit(1);
+  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, DEV_ADMIN_EMAIL)).limit(1);
   if (existing) {
     const { isActive, isAdmin } = existing;
     await db.update(usersTable).set({ isActive: true, isAdmin: true }).where(eq(usersTable.id, existing.id));
@@ -20,9 +20,9 @@ export async function seedBootstrapAdmin(): Promise<() => Promise<void>> {
       await db.update(usersTable).set({ isActive, isAdmin }).where(eq(usersTable.id, existing.id));
     };
   }
-  await db.insert(usersTable).values({ id: `t_devadmin_${randomUUID()}`, email: BOOTSTRAP_ADMIN_EMAIL, isActive: true, isAdmin: true });
+  await db.insert(usersTable).values({ id: `t_devadmin_${randomUUID()}`, email: DEV_ADMIN_EMAIL, isActive: true, isAdmin: true });
   return async () => {
-    await db.delete(usersTable).where(eq(usersTable.email, BOOTSTRAP_ADMIN_EMAIL));
+    await db.delete(usersTable).where(eq(usersTable.email, DEV_ADMIN_EMAIL));
   };
 }
 

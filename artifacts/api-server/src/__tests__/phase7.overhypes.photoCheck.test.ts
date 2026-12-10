@@ -48,6 +48,7 @@ import { __resetPauseCacheForTest, __setPauseReaderForTest, type AiPauseState } 
 import { listUploadsPage } from "../lib/myContent.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 import { solidJpeg } from "./helpers/photoBackground.js";
 import usersRouter from "../routes/users.js";
 
@@ -106,6 +107,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
       id, email: `${id}@test.local`, emailVerifiedAt: now, onboardingCompletedAt: now, dateOfBirth: "1990-05-05",
     });
     await acceptCurrentLegal(id);
+    await joinBySeedInvite(id);
     return id;
   }
 

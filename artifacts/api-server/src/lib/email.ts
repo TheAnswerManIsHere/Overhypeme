@@ -1411,6 +1411,11 @@ export function buildSeedInviteEmail(
     "and the memes that go with them. We're opening it to a small group first,",
     "and we'd like you in it.",
     "",
+    "While you're in, we're asking three things:",
+    "- submit at least three facts,",
+    "- make and share at least one meme,",
+    "- and tell us about anything that seems odd.",
+    "",
     "Accept your invite:",
     inviteUrl,
     "",
@@ -1425,7 +1430,13 @@ export function buildSeedInviteEmail(
   const body = `
 <h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">You&#39;re<br/>Invited.</h1>
 <p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Overhype.me is a community-built collection of impossible facts about real people, and the memes that go with&nbsp;them.</p>
-<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">We&#39;re opening it to a small group first, and we&#39;d like you in&nbsp;it.</p>
+<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">We&#39;re opening it to a small group first, and we&#39;d like you in&nbsp;it.</p>
+<p style="margin:0 0 6px;font-size:15px;color:#aaaaaa;line-height:1.75;">While you&#39;re in, we&#39;re asking three&nbsp;things:</p>
+<ul style="margin:0 0 32px;padding-left:20px;font-size:15px;color:#aaaaaa;line-height:1.75;">
+<li>submit at least three facts,</li>
+<li>make and share at least one meme,</li>
+<li>and tell us about anything that seems&nbsp;odd.</li>
+</ul>
 ${ctaButton(safeUrl, "Accept My Invite")}
 ${linkFallback(safeUrl)}
 ${divider()}

@@ -4,6 +4,7 @@
  */
 import type { Request, Response, NextFunction } from "express";
 import { SUSPENDED_MESSAGE, type Eligibility } from "../lib/eligibility";
+import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE } from "../lib/seedParticipation";
 
 /**
  * The code a refusal carries for each state that cannot act. Order of
@@ -17,6 +18,7 @@ export const REFUSAL_CODE: Readonly<Record<Exclude<Eligibility, "eligible">, str
   unverified: "EMAIL_VERIFICATION_REQUIRED",
   unonboarded: "ONBOARDING_REQUIRED",
   terms_unaccepted: "TERMS_ACCEPTANCE_REQUIRED",
+  uninvited: INVITE_REQUIRED_CODE,
 };
 
 /** What an under-age account is told at every door (launch Phase 14, increment 4). */
@@ -29,6 +31,7 @@ const REFUSAL_MESSAGE: Readonly<Record<Exclude<Eligibility, "eligible">, string>
   unverified: "Verify your email address to continue.",
   unonboarded: "Finish setting up your account to continue.",
   terms_unaccepted: "Agree to the Terms and acknowledge the Privacy Policy to continue.",
+  uninvited: INVITE_ONLY_MESSAGE,
 };
 
 /** A route as `METHOD /path`, the path as mounted under `/api`, `:param` for a segment. */
@@ -90,6 +93,24 @@ const UNSUBSCRIBE: readonly RouteKey[] = ["POST /email/unsubscribe", "POST /emai
 const SUPPORT_ACCESS: readonly RouteKey[] = ["POST /support-access/allow", "POST /support-access/stop", "POST /support-viewing/confirm", "POST /support-viewing/exit"];
 
 /**
+ * The writes about keeping or leaving an account: what an account that has
+ * not accepted the current Terms, or came in without an invite, still makes.
+ * Accepting a Terms version keeps the account; cancelling a membership is a
+ * way out, not an act on the site (David, Q25: 1); the returning-visitor pick
+ * (Issue #1616, increment 3; PR #1652, round 2) is a public read sent as a
+ * POST for its long exclusion list.
+ */
+const KEEP_OR_LEAVE: readonly RouteKey[] = [
+  ...RECOVERY,
+  ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS,
+  "POST /users/me/legal-acceptance",
+  "POST /users/me/deletion",
+  "POST /stripe/portal",
+  "POST /stripe/subscription/cancel",
+  "POST /fact-views/returning-pick",
+];
+
+/**
  * State → the routes that state may still write through. One exported table,
  * so a change to it is a visible decision; the gate test holds its own copy
  * written from the plan and diffs the two (plan T1).
@@ -118,20 +139,11 @@ export const GATE_EXCEPTIONS: Readonly<Record<Exclude<Eligibility, "eligible">, 
   // vouches for (PR #1178 round 1).
   underage: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS, "POST /users/me/deletion", "POST /callback/apple"],
   // Reads everything; writes only to accept, to leave, to ask for help, or to
-  // stop paying: a member need not agree to a new version to cancel a
-  // membership the Terms say can be cancelled at any time (David, Q25: 1).
-  terms_unaccepted: [
-    ...RECOVERY,
-    ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS,
-    "POST /users/me/legal-acceptance",
-    "POST /users/me/deletion",
-    "POST /stripe/portal",
-    "POST /stripe/subscription/cancel",
-    // Issue #1616, increment 3 (PR #1652, round 2): which fact the
-    // returning-visitor strip offers, a public read sent as a POST for its
-    // long exclusion list. It reads; recording on the account stays refused.
-    "POST /fact-views/returning-pick",
-  ],
+  // stop paying.
+  terms_unaccepted: KEEP_OR_LEAVE,
+  // Launch Phase 18, increment 1: an account that came in without an invite
+  // keeps the same writes and loses everything that contributes.
+  uninvited: KEEP_OR_LEAVE,
 };
 
 /**

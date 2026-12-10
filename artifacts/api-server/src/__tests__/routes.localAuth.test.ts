@@ -11,6 +11,7 @@
  * rate-limit rows so back-to-back validation runs start from a clean state.
  */
 
+import { inviteCookie } from "./helpers/seedInvite.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
@@ -34,7 +35,7 @@ import localAuthRouter from "../routes/localAuth.js";
 import authRouter from "../routes/auth.js";
 import { createApp } from "../app.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
-import { createSession, type SessionData, BOOTSTRAP_ADMIN_EMAIL } from "../lib/auth.js";
+import { createSession, type SessionData, DEV_ADMIN_EMAIL } from "../lib/auth.js";
 
 
 const USER_PREFIX = "t_routes_la_";
@@ -57,6 +58,18 @@ function makeApp(): Express {
     next();
   });
   app.use(express.json());
+  // The invite cookie a sign-up consumes (launch Phase 18), read by the test's
+  // own few-line reader of the Cookie header, as phase13.invites.test.ts does:
+  // a bare app with cookieParser() trips CodeQL's missing-CSRF rule
+  // (.agents/memory/codeql-test-file-triggers.md).
+  app.use((req, _res, next) => {
+    const header = req.headers.cookie ?? "";
+    req.cookies = Object.fromEntries(header.split(/;\s*/).filter(Boolean).map((pair) => {
+      const at = pair.indexOf("=");
+      return [pair.slice(0, at), decodeURIComponent(pair.slice(at + 1))];
+    }));
+    next();
+  });
   app.use(authMiddleware);
   app.use(localAuthRouter);
   return app;
@@ -227,6 +240,7 @@ describe("POST /auth/register — success", () => {
     const email = uniqueEmail();
     const res = await request(makeApp())
       .post("/auth/register")
+      .set("Cookie", await inviteCookie())
       .send({
         email,
         password: "supersecret",
@@ -260,6 +274,7 @@ describe("sign-up return destination (Issue #1203)", () => {
   async function register(returnTo: unknown): Promise<string> {
     const email = uniqueEmail();
     const res = await request(makeApp()).post("/auth/register")
+      .set("Cookie", await inviteCookie())
       .send({ email, password: "supersecret", displayName: "Alex", firstName: "Alex", lastName: "Franklin", returnTo });
     assert.equal(res.status, 201, res.text);
     const [row] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email));
@@ -714,7 +729,7 @@ describe("GET /auth/verify-email", () => {
   // adminLockout.integration.test.ts against the shared guard, which this
   // route now calls rather than duplicating.
   it("promotes pendingEmail across the bootstrap boundary when the admin is independently is_admin", async () => {
-    const { id } = await createUserWithPassword({ email: BOOTSTRAP_ADMIN_EMAIL });
+    const { id } = await createUserWithPassword({ email: DEV_ADMIN_EMAIL });
     await db.update(usersTable).set({ isAdmin: true }).where(eq(usersTable.id, id));
     const newEmail = uniqueEmail();
     const rawToken = randomUUID().replace(/-/g, "");

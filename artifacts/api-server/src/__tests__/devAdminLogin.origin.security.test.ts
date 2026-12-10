@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 
 import { createApp } from "../app.js";
-import { BOOTSTRAP_ADMIN_EMAIL as ADMIN_EMAIL, seedBootstrapAdmin, sessionIdFromResponse } from "./helpers/devAdminFixture.js";
+import { DEV_ADMIN_EMAIL as ADMIN_EMAIL, seedBootstrapAdmin, sessionIdFromResponse } from "./helpers/devAdminFixture.js";
 
 const ALLOWED = "https://app.example.com";
 const EVIL = "https://evil.example.com";

@@ -21,6 +21,7 @@ import { createSession, type SessionData } from "../lib/auth.js";
 import { READ_ONLY_ROUTES } from "../middlewares/readOnlyGate.js";
 import { MUTATING_GETS } from "../middlewares/requireEligibleActor.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 import {
   READ_ONLY_CODE,
@@ -81,6 +82,7 @@ async function member(isAdmin = false): Promise<string> {
     dateOfBirth: "1990-01-01", // adult: photo uploads reach the read-only gate
   });
   await acceptCurrentLegal(id);
+  await joinBySeedInvite(id);
   return id;
 }
 

@@ -2,9 +2,9 @@
  * @purpose Seed invites (launch Phase 13, increment 4; plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md): an admin sends one emailed, single-use invite per address (Q8: 1); following the link records it opened and keeps its token in an HTTP-only cookie; the account creation that follows consumes it once, inside the same transaction as the account (Q11: 1, whoever holds the link); resend replaces the token, revoke ends it, and the retention-windows job expires stale invites and clears addresses.
  * @subsystem accounts-auth
  *
- * Until launch Phase 18 a sign-up without an invite still succeeds: the
- * consume result is recorded and not enforced. Phase 18 reads the same result
- * to refuse.
+ * Since launch Phase 18 a sign-up without a working invite is refused:
+ * `admitBySeedInvite` throws `InviteRequiredError` inside the account's
+ * transaction, so the account rolls back with it and nothing is kept.
  */
 import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
@@ -18,6 +18,7 @@ import { randomToken, sha256Hex } from "./signInIdentities";
 import { getSiteBaseUrl } from "./siteUrl";
 import { isEmailShape } from "./validators/emailShape";
 import { logger } from "./logger";
+import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE } from "./seedParticipation";
 
 type Executor = DbTransaction | typeof db;
 
@@ -217,8 +218,8 @@ export type ConsumeResult = "consumed" | "none" | "invalid";
  * invite usable and an invite is never consumed without an account. The
  * UPDATE is the whole check, so two sign-ups racing on one token cannot both
  * consume it. `none` means no token was carried; `invalid` a token that is
- * unknown, used, revoked or expired. Neither refuses the sign-up until
- * launch Phase 18.
+ * unknown, used, revoked or expired. A sign-up goes through
+ * `admitBySeedInvite`, which refuses both.
  */
 export async function consumeSeedInvite(tx: DbTransaction, rawToken: unknown, userId: string): Promise<ConsumeResult> {
   if (rawToken == null || rawToken === "") return "none";
@@ -235,6 +236,32 @@ export async function consumeSeedInvite(tx: DbTransaction, rawToken: unknown, us
   const result: ConsumeResult = row ? "consumed" : "invalid";
   logger.info({ userId, inviteId: row?.id ?? null, result }, "[invites] sign-up carried an invite");
   return result;
+}
+
+/** A sign-up carried no working invite (launch Phase 18): thrown inside the account's transaction so it rolls back. */
+export class InviteRequiredError extends Error {
+  constructor() {
+    super("A sign-up needs a working invite");
+    this.name = "InviteRequiredError";
+  }
+}
+
+/**
+ * The admission decision every account-creating journey makes, inside the
+ * account's own transaction: the invite this browser followed is consumed for
+ * the new account, or the sign-up is refused. Throwing aborts the
+ * transaction, so the account, its session and the invite's state roll back
+ * together, and the invite stays usable.
+ */
+export async function admitBySeedInvite(tx: DbTransaction, rawToken: unknown, userId: string): Promise<void> {
+  if ((await consumeSeedInvite(tx, rawToken, userId)) !== "consumed") throw new InviteRequiredError();
+}
+
+/** Answers a sign-up refused for want of an invite, and says whether it did: the route returns when it did. */
+export function respondToInviteRefusal(err: unknown, res: Pick<import("express").Response, "status">): boolean {
+  if (!(err instanceof InviteRequiredError)) return false;
+  res.status(403).json({ error: INVITE_ONLY_MESSAGE, code: INVITE_REQUIRED_CODE });
+  return true;
 }
 
 interface InviteListRow {
