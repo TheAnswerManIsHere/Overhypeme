@@ -416,13 +416,15 @@ deliberately excludes them and points here instead.
     `lib/healthTransitions.ts`, table `health_transitions`, migration 0227):
     every evaluation of that verdict hands it over, unawaited; a change of the
     verdict, or of which parts failed while it is not healthy, is appended
-    under one advisory lock shared by all servers (an empty record reads as
+    under one advisory lock shared by all servers, and no decision, "no
+    change" included, is taken outside it (an empty record reads as
     healthy). Admin → Operations lists the last 30 days under *Health
     changes*; the `retention-windows` job deletes older rows. When the write
     fails, the diagnosis goes to Sentry with no database write
     (`reportOperationalDiagnosis` in `lib/operationalAlerts.ts`, tag
     `operational_diagnosis`, which the phone rule does not ring on), once per
-    change per server, and the page says so with a link. The record never
+    incident per server (any comparison that reaches the database again
+    re-arms it), and the page says so with a link. The record never
     changes, delays or blocks the verdict.
 - **The post-publish structure check** (launch Phase 18, increment 2;
   `lib/productionStructureCheck.ts`, run as

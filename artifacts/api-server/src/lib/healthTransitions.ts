@@ -15,13 +15,18 @@
  *
  * Autoscaled servers share one record: the latest row is read and the change
  * appended under one advisory lock, so two servers that see the same change
- * write it once. An empty record reads as healthy.
+ * write it once, and no decision is taken outside that lock (PR #1809 round 1:
+ * an unlocked "unchanged" read could pass a recovery while an earlier failure
+ * was still being written). An empty record reads as healthy.
  *
  * Three rules hold: the record never changes the verdict, never delays its
  * answer (callers do not wait), and never throws. When the write fails, the
  * diagnosis goes through the database-independent reporting path
- * (`reportOperationalDiagnosis`), once per change per server, and this server
- * remembers it so the Operations page can say so and point to Sentry.
+ * (`reportOperationalDiagnosis`), once per incident per server: repeats of
+ * the same change during one outage are sent once, and any comparison that
+ * reaches the database again re-arms it. This server also remembers the last
+ * change it could not store, so the Operations page can say so and point to
+ * Sentry; that note outlives the outage, the suppression does not.
  */
 import { desc, gte, sql } from "drizzle-orm";
 import { db as defaultDb } from "@workspace/db";
@@ -103,23 +108,22 @@ export function healthRetentionCutoff(now: Date = new Date()): Date {
   return new Date(now.getTime() - HEALTH_TRANSITION_RETENTION_DAYS * 24 * 60 * 60_000);
 }
 
+/** The last change this server could not store, if any, held for the Operations page. */
+let unstored: UnstoredTransition | null = null;
 /**
- * The last change this server could not store, if any, held for the
- * Operations page; its signature makes a database outage report each change
- * to Sentry once per server.
+ * The change last sent to Sentry during the current outage, so repeats of it
+ * are sent once. Cleared by any comparison that reaches the database.
  */
-let unstored: (UnstoredTransition & { signature: string }) | null = null;
+let reportedSignature: string | null = null;
 
 export function lastUnstoredTransition(now: Date = new Date()): UnstoredTransition | null {
-  if (!unstored || new Date(unstored.at) < healthRetentionCutoff(now)) return null;
-  const { signature: _signature, ...change } = unstored;
-  return change;
+  return unstored && new Date(unstored.at) >= healthRetentionCutoff(now) ? unstored : null;
 }
 
 export type RecordOutcome = "recorded" | "unchanged" | "unstored";
 
 export interface RecordDeps {
-  db: Pick<typeof defaultDb, "select" | "transaction">;
+  db: Pick<typeof defaultDb, "transaction">;
   report: typeof reportOperationalDiagnosis;
 }
 const realDeps: RecordDeps = { db: defaultDb, report: reportOperationalDiagnosis };
@@ -127,6 +131,7 @@ let deps: RecordDeps = realDeps;
 export function __setHealthTransitionDepsForTest(next: Partial<RecordDeps> | null): void {
   deps = next ? { ...realDeps, ...next } : realDeps;
   unstored = null;
+  reportedSignature = null;
 }
 
 async function latestSignature(q: Pick<typeof defaultDb, "select">): Promise<string> {
@@ -140,17 +145,15 @@ async function latestSignature(q: Pick<typeof defaultDb, "select">): Promise<str
 
 /**
  * Append the verdict if it differs from the latest stored one. Never throws.
- * On a failed read or write, reports the diagnosis to Sentry (once per change
- * on this server) and remembers it for the Operations page.
+ * On a failed read or write, reports the diagnosis to Sentry (once per
+ * incident on this server) and remembers it for the Operations page.
  */
 export async function recordHealthTransition(h: HealthReading): Promise<RecordOutcome> {
   const summary = summarizeHealth(h);
   const signature = healthSignature(summary);
   try {
-    // Nearly every evaluation changes nothing: one plain read settles that,
-    // with no transaction or lock. A difference is re-checked under the lock,
-    // which decides between servers that saw the same change.
-    if ((await latestSignature(deps.db)) === signature) return "unchanged";
+    // Every decision, "unchanged" included, is taken under the lock: a read
+    // outside it can miss a write another evaluation is about to commit.
     const wrote = await deps.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.healthTransitions})`);
       if ((await latestSignature(tx)) === signature) return false;
@@ -159,11 +162,13 @@ export async function recordHealthTransition(h: HealthReading): Promise<RecordOu
       await tx.insert(healthTransitionsTable).values({ verdict: summary.verdict, failedParts: summary.failedParts });
       return true;
     });
+    reportedSignature = null; // the database answered: the next outage is a new incident
     return wrote ? "recorded" : "unchanged";
   } catch (err) {
     logger.error({ err, verdict: summary.verdict }, "[healthTransitions] a health change could not be stored");
-    if (unstored?.signature !== signature) {
-      unstored = { at: h.checkedAt.toISOString(), verdict: summary.verdict, failedParts: summary.failedParts, signature };
+    if (reportedSignature !== signature) {
+      reportedSignature = signature;
+      unstored = { at: h.checkedAt.toISOString(), verdict: summary.verdict, failedParts: summary.failedParts };
       try {
         deps.report("health_transition_unstored", "A health change could not be stored in the health record", {
           at: unstored.at,
