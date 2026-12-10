@@ -6,7 +6,7 @@ import { db, usersTable, sessionsTable, emailVerificationTokensTable, passwordRe
 import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable, healthTransitionsTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, lt, ne } from "drizzle-orm";
 import { adminMemberView } from "./adminMemberView";
-import { HEALTH_TRANSITION_RETENTION_DAYS } from "./healthTransitions";
+import { healthRetentionCutoff } from "./healthTransitions";
 
 /**
  * The admin data export of one member. The member goes out through the
@@ -123,8 +123,7 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     .returning({ id: handleHistoryTable.id });
 
   // The health-transition record, 30 days (launch Phase 18, increment 2).
-  const healthCutoff = new Date(now.getTime() - HEALTH_TRANSITION_RETENTION_DAYS * 24 * 60 * 60 * 1000);
-  const oldHealth = await db.delete(healthTransitionsTable).where(lt(healthTransitionsTable.recordedAt, healthCutoff)).returning({ id: healthTransitionsTable.id });
+  const oldHealth = await db.delete(healthTransitionsTable).where(lt(healthTransitionsTable.recordedAt, healthRetentionCutoff(now))).returning({ id: healthTransitionsTable.id });
 
   // Resolved payment-check items, 90 days after resolution (launch Phase 10, increment 4).
   const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/state");

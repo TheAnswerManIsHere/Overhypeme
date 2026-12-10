@@ -192,6 +192,24 @@ async function withinLimit(req: Request, endpoint: string, limit: number): Promi
 router.get("/admin/operations", requireAdmin, bounded(), async (req: Request, res: Response): Promise<void> => {
   if (!(await withinLimit(req, "admin.operations.read", 60))) { res.status(429).json({ error: "Too many requests" }); return; }
 
+  // The health-transition record (launch Phase 18, increment 2), read beside
+  // the rest: each change of the verdict in the last 30 days, and any change
+  // this server could not store, whose diagnosis went to Sentry instead.
+  const unstored = lastUnstoredTransition();
+  const sentryLink = unstored ? HEALTH_DIAGNOSIS_SEARCH : null;
+  const healthRecordP: Promise<HealthRecordReading> = recentHealthTransitions().then(
+    (rows): HealthRecordReading => ({
+      status: "ok",
+      transitions: rows.map((r) => ({ at: r.recordedAt.toISOString(), verdict: r.verdict, failedParts: r.failedParts })),
+      unstored,
+      sentryLink,
+    }),
+    (err: unknown): HealthRecordReading => {
+      logger.error({ err }, "[operations] the health record could not be read");
+      return { status: "unavailable", unstored, sentryLink };
+    },
+  );
+
   // Each part is read independently: one failing must not hide another.
   const [lanesResult, incidents, alerts] = await Promise.all([
     laneHealth().then(
@@ -221,22 +239,7 @@ router.get("/admin/operations", requireAdmin, bounded(), async (req: Request, re
   const someoneElse: { status: "ok"; state: SomeoneElseSwitchState } | { status: "unavailable" } = await someoneElseSwitchState()
     .then((state) => ({ status: "ok" as const, state }))
     .catch((err: unknown) => { logger.warn({ err }, "[operations] the Someone Else switch could not be read"); return { status: "unavailable" as const }; });
-  // The health-transition record (launch Phase 18, increment 2): each change
-  // of the verdict in the last 30 days, and any change this server could not
-  // store, whose diagnosis went to Sentry instead.
-  const unstored = lastUnstoredTransition();
-  const sentryLink = unstored ? HEALTH_DIAGNOSIS_SEARCH : null;
-  const healthRecord: HealthRecordReading = await recentHealthTransitions()
-    .then((rows): HealthRecordReading => ({
-      status: "ok",
-      transitions: rows.map((r) => ({ at: r.recordedAt.toISOString(), verdict: r.verdict, failedParts: r.failedParts })),
-      unstored,
-      sentryLink,
-    }))
-    .catch((err: unknown): HealthRecordReading => {
-      logger.error({ err }, "[operations] the health record could not be read");
-      return { status: "unavailable", unstored, sentryLink };
-    });
+  const healthRecord = await healthRecordP;
   res.json({ checkedAt: new Date().toISOString(), lanes: lanesResult, incidents, alerts, readOnly, someoneElse, healthRecord });
 });
 

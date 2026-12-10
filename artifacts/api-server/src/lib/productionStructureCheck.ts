@@ -22,10 +22,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type pg from "pg";
 
 import { ncmecAuditBoundaryStatus } from "@workspace/db";
+import { getMigrationsFolder, type JournalEntry } from "@workspace/db/migrate";
 
 import { databaseUrl } from "./devRebuild.js";
 import { connect, defaultMigrate, structure } from "./productionAdopt.js";
@@ -63,10 +63,8 @@ const q = (s: string) => `"${s.replaceAll('"', '""')}"`;
 
 /** The journal's tags by their `when`, which the runner stores as a ledger row's `created_at`. */
 function journalTags(): Map<string, string> {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const journal = path.resolve(here, "../../../../lib/db/migrations/meta/_journal.json");
   try {
-    const j = JSON.parse(fs.readFileSync(journal, "utf8")) as { entries: Array<{ when: number; tag: string }> };
+    const j = JSON.parse(fs.readFileSync(path.join(getMigrationsFolder(), "meta", "_journal.json"), "utf8")) as { entries: JournalEntry[] };
     return new Map(j.entries.map((e) => [String(e.when), e.tag]));
   } catch {
     return new Map();
@@ -79,9 +77,28 @@ async function ledger(c: pg.ClientBase): Promise<Array<{ hash: string; createdAt
   return (await c.query<{ hash: string; createdAt: string }>(`SELECT hash, created_at::text AS "createdAt" FROM ${LEDGER}`)).rows;
 }
 
-function onlyIn(a: string[], b: string[]): string[] {
-  const sb = new Set(b);
-  return a.filter((l) => !sb.has(l));
+/** The items of `a` whose key is not among `b`'s. */
+function onlyIn<T>(a: readonly T[], b: readonly T[], key: (t: T) => string = String): T[] {
+  const kb = new Set(b.map(key));
+  return a.filter((t) => !kb.has(key(t)));
+}
+
+/** The NCMEC ledger guard as `c` sees it; a failure is reported, never thrown. */
+async function readAuditBoundary(c: pg.ClientBase): Promise<StructureCheckReport["auditBoundary"]> {
+  try {
+    // The status query takes a pool; a client's `query` is the same call.
+    const b = await ncmecAuditBoundaryStatus(c as unknown as pg.Pool);
+    return {
+      status: "ok",
+      triggersEnabled: b.triggersEnabled,
+      guardFunctionIntact: b.guardFunctionIntact,
+      tableOwner: b.tableOwner,
+      connectedAs: b.applicationRole,
+      boundaryEnforced: b.boundaryEnforced,
+    };
+  } catch (err) {
+    return { status: "unreadable", error: String((err as Error)?.message ?? err).slice(0, 300) };
+  }
 }
 
 export async function checkProductionStructure(opts: StructureCheckOptions): Promise<StructureCheckReport> {
@@ -107,31 +124,18 @@ export async function checkProductionStructure(opts: StructureCheckOptions): Pro
       try {
         p = await structure(prod);
         prodLedger = await ledger(prod);
-        try {
-          // The status query takes a pool; a client's `query` is the same call.
-          const b = await ncmecAuditBoundaryStatus(prod as unknown as pg.Pool);
-          auditBoundary = {
-            status: "ok",
-            triggersEnabled: b.triggersEnabled,
-            guardFunctionIntact: b.guardFunctionIntact,
-            tableOwner: b.tableOwner,
-            connectedAs: b.applicationRole,
-            boundaryEnforced: b.boundaryEnforced,
-          };
-        } catch (err) {
-          auditBoundary = { status: "unreadable", error: String((err as Error)?.message ?? err).slice(0, 300) };
-          // A failed statement aborts the transaction; the reads above are already taken.
-        }
+        // Last: a failed statement aborts the transaction, and the reads above are already taken.
+        auditBoundary = await readAuditBoundary(prod);
       } finally {
         await prod.query("ROLLBACK").catch(() => {});
       }
 
       const tags = journalTags();
       const name = (e: { hash: string; createdAt: string }) => tags.get(e.createdAt) ?? `unknown migration (created_at ${e.createdAt}, hash ${e.hash.slice(0, 12)})`;
-      const prodHashes = (prodLedger ?? []).map((e) => e.hash);
-      const refHashes = refLedger.map((e) => e.hash);
-      const ledgerOnlyProd = (prodLedger ?? []).filter((e) => onlyIn([e.hash], refHashes).length > 0).map(name).sort();
-      const ledgerOnlyRef = refLedger.filter((e) => onlyIn([e.hash], prodHashes).length > 0).map(name).sort();
+      const prodRows = prodLedger ?? [];
+      const byHash = (e: { hash: string }) => e.hash;
+      const ledgerOnlyProd = onlyIn(prodRows, refLedger, byHash).map(name).sort();
+      const ledgerOnlyRef = onlyIn(refLedger, prodRows, byHash).map(name).sort();
       if (prodLedger === null) ledgerOnlyRef.unshift("production has no migration ledger");
 
       const onlyInProduction = onlyIn(p.lines, r.lines);

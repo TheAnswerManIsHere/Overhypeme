@@ -98,21 +98,28 @@ export interface UnstoredTransition {
   failedParts: HealthTransitionPart[];
 }
 
-/** The last change this server could not store, if any; held for the Operations page. */
-let unstored: UnstoredTransition | null = null;
-/** The signature last sent to Sentry, so a database outage reports each change once per server. */
-let lastReportedSignature: string | null = null;
+/** The oldest time still kept and listed: 30 days before `now`. The retention-windows job deletes before it. */
+export function healthRetentionCutoff(now: Date = new Date()): Date {
+  return new Date(now.getTime() - HEALTH_TRANSITION_RETENTION_DAYS * 24 * 60 * 60_000);
+}
+
+/**
+ * The last change this server could not store, if any, held for the
+ * Operations page; its signature makes a database outage report each change
+ * to Sentry once per server.
+ */
+let unstored: (UnstoredTransition & { signature: string }) | null = null;
 
 export function lastUnstoredTransition(now: Date = new Date()): UnstoredTransition | null {
-  if (!unstored) return null;
-  const ageMs = now.getTime() - new Date(unstored.at).getTime();
-  return ageMs <= HEALTH_TRANSITION_RETENTION_DAYS * 24 * 60 * 60_000 ? unstored : null;
+  if (!unstored || new Date(unstored.at) < healthRetentionCutoff(now)) return null;
+  const { signature: _signature, ...change } = unstored;
+  return change;
 }
 
 export type RecordOutcome = "recorded" | "unchanged" | "unstored";
 
 export interface RecordDeps {
-  db: Pick<typeof defaultDb, "transaction">;
+  db: Pick<typeof defaultDb, "select" | "transaction">;
   report: typeof reportOperationalDiagnosis;
 }
 const realDeps: RecordDeps = { db: defaultDb, report: reportOperationalDiagnosis };
@@ -120,7 +127,15 @@ let deps: RecordDeps = realDeps;
 export function __setHealthTransitionDepsForTest(next: Partial<RecordDeps> | null): void {
   deps = next ? { ...realDeps, ...next } : realDeps;
   unstored = null;
-  lastReportedSignature = null;
+}
+
+async function latestSignature(q: Pick<typeof defaultDb, "select">): Promise<string> {
+  const [latest] = await q
+    .select({ verdict: healthTransitionsTable.verdict, failedParts: healthTransitionsTable.failedParts })
+    .from(healthTransitionsTable)
+    .orderBy(desc(healthTransitionsTable.id))
+    .limit(1);
+  return healthSignature(latest ?? HEALTHY);
 }
 
 /**
@@ -132,26 +147,23 @@ export async function recordHealthTransition(h: HealthReading): Promise<RecordOu
   const summary = summarizeHealth(h);
   const signature = healthSignature(summary);
   try {
+    // Nearly every evaluation changes nothing: one plain read settles that,
+    // with no transaction or lock. A difference is re-checked under the lock,
+    // which decides between servers that saw the same change.
+    if ((await latestSignature(deps.db)) === signature) return "unchanged";
     const wrote = await deps.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.healthTransitions})`);
-      const [latest] = await tx
-        .select({ verdict: healthTransitionsTable.verdict, failedParts: healthTransitionsTable.failedParts })
-        .from(healthTransitionsTable)
-        .orderBy(desc(healthTransitionsTable.id))
-        .limit(1);
-      if (healthSignature(latest ?? HEALTHY) === signature) return false;
+      if ((await latestSignature(tx)) === signature) return false;
       // Stamped by the database at insert, under the lock, so rows from servers
       // whose clocks differ still read in the order they were written.
       await tx.insert(healthTransitionsTable).values({ verdict: summary.verdict, failedParts: summary.failedParts });
       return true;
     });
-    lastReportedSignature = null;
     return wrote ? "recorded" : "unchanged";
   } catch (err) {
     logger.error({ err, verdict: summary.verdict }, "[healthTransitions] a health change could not be stored");
-    if (lastReportedSignature !== signature) {
-      lastReportedSignature = signature;
-      unstored = { at: h.checkedAt.toISOString(), verdict: summary.verdict, failedParts: summary.failedParts };
+    if (unstored?.signature !== signature) {
+      unstored = { at: h.checkedAt.toISOString(), verdict: summary.verdict, failedParts: summary.failedParts, signature };
       try {
         deps.report("health_transition_unstored", "A health change could not be stored in the health record", {
           at: unstored.at,
@@ -160,7 +172,7 @@ export async function recordHealthTransition(h: HealthReading): Promise<RecordOu
           error: String((err as Error)?.message ?? err).slice(0, 300),
         });
       } catch {
-        // The reporter never throws; this guards the guarantee, not a known path.
+        // Keeps "never throws" for any reporter, not only the real one, which never does.
       }
     }
     return "unstored";
@@ -172,11 +184,10 @@ export async function recentHealthTransitions(
   dbInstance: Pick<typeof defaultDb, "select"> = defaultDb,
   now: Date = new Date(),
 ) {
-  const since = new Date(now.getTime() - HEALTH_TRANSITION_RETENTION_DAYS * 24 * 60 * 60_000);
   return dbInstance
     .select()
     .from(healthTransitionsTable)
-    .where(gte(healthTransitionsTable.recordedAt, since))
+    .where(gte(healthTransitionsTable.recordedAt, healthRetentionCutoff(now)))
     .orderBy(desc(healthTransitionsTable.recordedAt), desc(healthTransitionsTable.id))
     .limit(500);
 }
