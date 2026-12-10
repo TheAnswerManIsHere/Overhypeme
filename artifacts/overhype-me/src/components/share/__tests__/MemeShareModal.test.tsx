@@ -188,7 +188,7 @@ describe("MemeShareModal — email goes through the invite route", () => {
     await renderOpen();
     fireEvent.change(screen.getByLabelText(/their email address/i), { target: { value: "pat@example.com" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /send invite/i }));
+      fireEvent.click(screen.getByRole("button", { name: /send meme/i }));
     });
     await waitFor(() => expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "email" }]));
     const [, init] = fetchSpy.mock.calls.find(([u]) => u === "/api/share/invite")!;
@@ -200,7 +200,7 @@ describe("MemeShareModal — email goes through the invite route", () => {
     await renderOpen();
     fireEvent.change(screen.getByLabelText(/their email address/i), { target: { value: "pat@example.com" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /send invite/i }));
+      fireEvent.click(screen.getByRole("button", { name: /send meme/i }));
     });
     await waitFor(() => expect(toastSpy).toHaveBeenCalled());
     expect(intentBodies()).toEqual([]);

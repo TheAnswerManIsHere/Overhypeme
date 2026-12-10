@@ -15,6 +15,7 @@ import { HighlightedFactText } from "../HighlightedFactText";
 import { FactActionCluster } from "../FactActionCluster";
 import { FactComments } from "../FactComments";
 import type { HeroPicture } from "./heroPictures";
+import { PictureLightbox } from "./PictureLightbox";
 import { useShortScreen } from "@/hooks/use-mobile";
 
 /** The action row's padding and borders around the cluster (py-2.5, its border-t, the card's border). */
@@ -32,8 +33,12 @@ function Placeholder() {
   );
 }
 
-export function HeroFactCard({ fact, showRank, picture, upright = false }: {
+export function HeroFactCard({ fact, showRank, picture, upright = false, pictureOpensFull = false, onCommentClick }: {
   fact: FactSummary;
+  /** In place of opening the card's short comment list: the fact page goes to its full comments section (Issue #1731, version 4). */
+  onCommentClick?: () => void;
+  /** On the fact's own page: a tap on the picture opens it large in a modal, not the page itself, and the card leaves its two make buttons to the page's own (Issue #1731, version 4). */
+  pictureOpensFull?: boolean;
   showRank: boolean;
   /** The upright-phone layout whatever the viewport (the list's free mode, whose column sets --upright-h for the heights). */
   upright?: boolean;
@@ -80,7 +85,12 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
   // The picture opens the fact's page too. The fact's text is the same link
   // and carries its name, so this one is left out of the tab order and the
   // accessibility tree rather than read out twice.
-  const pictureLink = (children: React.ReactNode) => (
+  const [fullOpen, setFullOpen] = useState(false);
+  const pictureLink = (children: React.ReactNode) => pictureOpensFull && src ? (
+    <button type="button" onClick={() => setFullOpen(true)} aria-label="See the picture large" className="block w-full h-full cursor-zoom-in" data-testid="hero-picture-full">
+      {children}
+    </button>
+  ) : (
     <Link href={`/facts/${fact.id}`} tabIndex={-1} aria-hidden="true" className="block w-full h-full" data-testid="hero-picture-link">
       {children}
     </Link>
@@ -91,11 +101,20 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
       {rank != null && (
         <span className="self-start mb-2 px-2 h-7 md:h-9 min-w-[2rem] md:min-w-[2.5rem] rounded-md bg-primary text-primary-foreground md:bg-primary/15 md:text-primary md:ring-1 md:ring-primary font-display font-bold text-base md:text-xl flex items-center justify-center">#{rank}</span>
       )}
+      {pictureOpensFull ? (
+        // On the fact's own page the fact is the page's heading, and links nowhere (Issue #1731, version 4).
+        <div className="block flex-1 min-h-0 overflow-y-auto no-scrollbar">
+          <h1 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
+            {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
+          </h1>
+        </div>
+      ) : (
       <Link href={`/facts/${fact.id}`} className="block flex-1 min-h-0 overflow-y-auto no-scrollbar">
         <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
           {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
         </h3>
       </Link>
+      )}
       {fact.hashtags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
           {/* Three on a phone; every one from tablet width up, as the desktop card showed. */}
@@ -163,7 +182,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
       )}
       <div className="border-t border-border/50 px-3.5 py-2.5">
         <div ref={actionsRef}>
-          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={() => expansion.toggle(fact.id)} size="sm" showMakeMeme commentAriaExpanded={expanded} />
+          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={onCommentClick ?? (() => expansion.toggle(fact.id))} size="sm" showMakeMeme={!pictureOpensFull} commentAriaExpanded={expanded} />
         </div>
         <AnimatePresence>
           {expanded && (
@@ -179,6 +198,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false }: {
           )}
         </AnimatePresence>
       </div>
+      {pictureOpensFull && picture && <PictureLightbox picture={picture} open={fullOpen} onOpenChange={setFullOpen} />}
     </div>
   );
 }
