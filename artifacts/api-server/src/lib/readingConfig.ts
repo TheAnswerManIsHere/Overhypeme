@@ -43,7 +43,7 @@ export async function getReadingSystem(): Promise<string> {
 export const READING_PROMPT_DEF = {
   key: READING_CONFIG_KEYS.system,
   value: READING_SYSTEM_DEFAULT,
-  label: "Reading — System Prompt",
+  label: "Analysis — System Prompt",
   description:
-    "LLM system prompt for the moderation Reading step: researches the fact's references with web search, then drafts the humor note the moderator approves.",
+    "LLM system prompt for the moderation Analysis step: researches the fact's references with web search, then drafts the humor note the moderator approves.",
 };

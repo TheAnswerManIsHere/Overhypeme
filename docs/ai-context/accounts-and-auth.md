@@ -34,7 +34,12 @@ it resolves the sign-in by the provider's permanent subject, not by email
 
 1. A connected `user_sign_in_identities` row names the account, whatever the email.
 2. A disconnected row is never reattached.
-3. An unseen identity attaches by the verified-email rule (S7/S20).
+3. An unseen identity attaches by the verified-email rule (S7/S20). When the
+   account's address was never verified, the attach ends every other way in
+   the account's holder made, in the same transaction: the password, other
+   identities (marked disconnected), the provider flags and every session
+   (`endUnprovenWaysIn`, Issue #1714). Anyone can sign up with any address, so
+   nothing made before the address's owner proved it survives their proof.
 4. Anything else creates nothing. It waits on the "Already have an account?"
    step (`/sign-in/connect`, a `pending_sign_in_identities` row bound to the
    browser), where "Create a new account" or "Sign in and connect it" completes
@@ -288,8 +293,70 @@ an email change — reads and clears it in one transaction and returns it as
 account to `/onboard?returnTo=<page>&verified=1`, or to the profile default as
 before. Because the page lives on the account, not the link, any registration
 link — first, resent, after an expired one, or the "Check your email" screen's
-`ifNoneOut` send — returns there, in any browser. Roll back by restoring the
-code and keeping the column.
+`ifNoneOut` send — returns there, in any browser the account is signed in
+on. Roll back by restoring the code and keeping the column.
+
+**A new address is verified only for the person who made the account**
+(Issue #1714; David, Q1: 1 and Q2: 2). Anyone can sign up with any address, so
+following the link proves the inbox, not that the follower made the account's
+password. A registration link whose address is not yet verified verifies only
+for a request signed in to that account, or one that gives the account's
+password with the token (`POST /auth/verify-email {token, password}`, under the
+password sign-in's own per-IP and per-address limits, the hash re-checked under
+the account's row lock). Anyone else gets `401 PASSWORD_TO_VERIFY` with
+`hasPassword`: nothing is verified, no session is minted, the link stays
+unused. `VerifyEmail.tsx` shows a password field ("One Last Step"), or, for an
+account with no password, asks them to sign in and open the link again. The
+address's owner who did not make the account gets in with Google or Apple
+(resolution step 3, which ends the sign-up's ways in) or a password reset,
+which ends every session and, on an address never verified, every identity the
+holder connected too; signed in, their own link then verifies. A link to an
+address already verified another way needs no session. An email-change link is unchanged.
+
+**Asking for an email change proves it is the owner** (Issue #1717, part 1;
+David, Q9: 1, 2026-12-08). `PATCH /users/me` with `email` is limited per
+account (`users.email-change`, 5 an hour, every attempt counted, wrong
+passwords included, before any proof is checked), then needs one of two
+proofs: the account's password typed in the same body (`401 REAUTH_FAILED`
+when wrong), or a sign-in on this session in the last 10 minutes by any
+method, Google and Apple included (or a password confirmed on it in that
+time). Without either it answers `401 REAUTH_REQUIRED` with `hasPassword` and
+the account's `providers`. A password account takes the recent sign-in too
+(David, UAT T1 of PR #1741, 2026-12-09: a member who signs in with Google or
+Apple "may or may not have a password"), reversing the first version's
+password-only rule for such accounts. An accepted request sends the link to
+the new address and `email_change_requested` to the address the account has
+now (`buildEmailChangeRequestedEmail`), so an owner whose signed-in browser
+someone else holds hears of it before the link is opened. **The member never
+has to know when they last signed in** (David, UAT of PR #1748, 2026-12-09):
+`GET /users/me/email-change` answers `confirmedUntil` (this session's sign-in
+or password confirmation plus 10 minutes, or null), `hasPassword` and
+`providers`. The Profile email card reads it on Send link: still confirmed
+(with 30 seconds to spare) sends at once; otherwise **a *Sign in again*
+dialog opens over the page** (David, 2026-12-09: "pop open a sign-in again
+dialog for re-authentication … make it simple for the user"), offering the
+account's own methods: Continue with Google / Apple for its connected
+providers and, on a password account, its password; signing in sends the
+link. Google and Apple open in a popup window (`/api/login/<provider>?popup=1`),
+so the member never leaves the profile page; only a browser that blocks the
+popup takes the full-page route. Either way the typed address is kept, with
+the account that typed it, in this tab's `sessionStorage`, the sign-in
+returns to the page with `?emailChange=confirm`, and the card sends the
+change on its own, **only when the account on the page is that account**
+(PR #1758 round 1: the sign-in signs in whichever account the chosen identity
+reaches). A different account, or a record naming no account, sends nothing
+and is told so. An account with no way to sign in again (no password, no
+provider — a seeded or admin-made account) gets one plain line, *Add a
+password or connect Google or Apple below to change your email*, and no
+dialog (David, Q10: 1, 2026-12-09). No code is emailed to confirm a change:
+the emailed-code step of PR #1768 was reverted on David's word ("No emailing
+codes, no hurdles"). A server `REAUTH_REQUIRED` always reopens the dialog, so
+the server stays the judge.
+Part 2 of the issue (the
+register and sign-in answers that tell whether an address has an account)
+is still open on it.
+
+**A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in (and the link's password) re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`). Registration's first session commits in the same transaction as its account (round 4), so the owner's attach can never see an account whose session is still to come; and a correct password given with the link refunds its per-IP hit, as the password sign-in does (Q5, Issue #1043).
 
 Token: raw 32-byte random value, only its SHA-256 hash stored
 (`emailVerificationTokensTable`, `lib/db/src/schema/auth.ts:72-84`), a fixed
@@ -876,9 +943,14 @@ that grants console access lives in the grid. See
 **`isAdmin` is granted three ways**, all checked in `authMiddleware.ts:122`:
 a manually-set `usersTable.isAdmin` flag (via `PATCH /admin/users/:id`); an
 env-var allowlist, `ADMIN_USER_IDS` (`auth.ts:27-30`); and one hardcoded
-bootstrap email, `BOOTSTRAP_ADMIN_EMAIL` (`auth.ts:19-22`), which
+bootstrap email, `BOOTSTRAP_ADMIN_EMAIL` (`auth.ts`), which
 guarantees at least one account can always reach the admin panel to grant
-access to others.
+access to others. **The bootstrap address grants admin only once the
+account's email is verified** (`isBootstrapAdmin`; Issue #1711): the address
+is a fixed string readable in this public repository, and anyone can register
+an address they do not own, so an unverified holder is not an admin by any
+check, request, row or SQL. Launch Phase 18 (`PLAN_PHASE18_SEED.md`, Q38: 1)
+removes this grant and `ADMIN_USER_IDS` from production altogether.
 
 All three are honoured together by `artifacts/api-server/src/lib/adminIdentity.ts`, which is the single
 definition used anywhere the question is asked outside a request — the

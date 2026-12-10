@@ -3,10 +3,13 @@ import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 
 /**
- * The reaction row (launch Phase 6, increment 4; migration 0199): one row per
- * person per item, holding one of six reactions, on a fact, a meme, an
- * Overhype or a comment. Switching replaces the row; clearing deletes it.
- * Each target stores the counts derived from these rows (lib/reactions.ts).
+ * The reaction row (launch Phase 6, increment 4; migration 0199; several per
+ * person since 0223, Issue #1625, whose single reaction_type 0225 dropped):
+ * one row per person per item, on a fact, a meme, an Overhype or a comment,
+ * holding the set of reactions that person chose. Any of the five counted reactions may be held together; 👎 is held
+ * alone (a CHECK). A row whose set empties is deleted. Each target stores the
+ * counts derived from these rows (lib/reactions.ts): an emoji's count is the
+ * rows holding it, and a person is the row.
  */
 export const reactionsTable = pgTable(
   "reactions",
@@ -17,7 +20,7 @@ export const reactionsTable = pgTable(
     userId: varchar("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
     targetType: varchar("target_type", { length: 16 }).notNull(),
     targetId: integer("target_id").notNull(),
-    reactionType: varchar("reaction_type", { length: 16 }).notNull(),
+    reactionTypes: varchar("reaction_types", { length: 16 }).array().notNull().default(sql`'{}'::varchar(16)[]`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -25,6 +28,8 @@ export const reactionsTable = pgTable(
     index("IDX_reactions_target").on(t.targetType, t.targetId),
     index("IDX_reactions_user").on(t.userId),
     check("reactions_target_type_check", sql`${t.targetType} IN ('fact','meme','overhype','comment')`),
+    check("reactions_types_vocabulary_check", sql`${t.reactionTypes} <@ ARRAY['like', 'fire', 'laugh', 'love', 'mindblown', 'dislike']::varchar(16)[]`),
+    check("reactions_types_dislike_exclusive_check", sql`NOT ('dislike' = ANY (${t.reactionTypes})) OR ${t.reactionTypes} <@ ARRAY['dislike']::varchar(16)[]`),
   ],
 );
 

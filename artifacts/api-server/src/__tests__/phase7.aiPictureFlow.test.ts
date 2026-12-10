@@ -24,7 +24,7 @@ import request from "supertest";
 
 import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable, factGagDescriptionsTable } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
-import { imagePromptAttemptsTable, asyncJobsTable, userGenerationCostsTable, adminConfigTable } from "@workspace/db/schema";
+import { imagePromptAttemptsTable, asyncJobsTable, userGenerationCostsTable } from "@workspace/db/schema";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment, type VisualPromptStrategyOverride } from "@workspace/api-zod";
 
 import { requestMemberPicture } from "../lib/memberPictures/command.js";
@@ -45,7 +45,7 @@ import {
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { AiPausedError } from "../lib/costLedger/pause.js";
 import { withCast } from "./helpers/gagCast.js";
-import { giveExampleSet, insertExampleRender } from "./helpers/gagExampleSets.js";
+import { giveExampleSet, insertExampleRender, givePlacement } from "./helpers/gagExampleSets.js";
 import { approveGagRender } from "../lib/gags/gagStore.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
@@ -97,8 +97,6 @@ const descriptionOf = async (factId: number) => (await availableGags(factId)).ma
 before(async () => {
   photos.setUp();
   process.env["FAL_AI_API_KEY"] ??= "test-fal-key";
-  await db.insert(adminConfigTable).values({ key: "budget_per_credit_ceiling_usd", value: "0.30", dataType: "float", label: "t", description: "t" })
-    .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: "0.30" } });
   adminId = `t-apf-admin-${RUN}`;
   userIds.push(adminId);
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
@@ -416,7 +414,9 @@ describe("coverage at publication", () => {
     const { factId, gagId, content: A } = await liveFact(`{NAME} throws the grenade ${randomUUID()}.`);
     // Picks through the real approval path, which copies the published content into the draft.
     for (const kind of ["male", "female", "pet"] as const) {
-      await approveGagRender(factId, gagId, await insertExampleRender(factId, gagId, A, kind), { adminId, reviewId: null });
+      const attemptId = await insertExampleRender(factId, gagId, A, kind);
+      if (kind === "male") await givePlacement(attemptId);
+      await approveGagRender(factId, gagId, attemptId, { adminId, reviewId: null });
     }
     const gag = (await db.select().from(factGagsTable).where(eq(factGagsTable.id, gagId)))[0]!;
     assert.notEqual(gag.pendingContent, null, "the picks opened a draft");

@@ -10,18 +10,18 @@ import { db, pool } from "@workspace/db";
 import { adminConfigTable } from "@workspace/db/schema";
 import { bustConfigCache, getConfigString } from "../lib/adminConfig.js";
 
-const KEY = "upload_rate_limit_registered_per_day";
+const KEY = "stripe_check_removal_brake";
 
 describe("the settings cache", () => {
   // The sharded runner clones structure only, so the lever's row is seeded here.
   before(async () => {
-    await db.insert(adminConfigTable).values({ key: KEY, value: "20", label: KEY })
-      .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: "20" } });
+    await db.insert(adminConfigTable).values({ key: KEY, value: "5", label: KEY })
+      .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: "5" } });
     bustConfigCache();
   });
 
   after(async () => {
-    await db.update(adminConfigTable).set({ value: "20" }).where(eq(adminConfigTable.key, KEY));
+    await db.update(adminConfigTable).set({ value: "5" }).where(eq(adminConfigTable.key, KEY));
     bustConfigCache();
   });
 
@@ -44,7 +44,7 @@ describe("the settings cache", () => {
   });
 
   it("never stores a load that began before a save: the next read sees the saved value", async () => {
-    await db.update(adminConfigTable).set({ value: "20" }).where(eq(adminConfigTable.key, KEY));
+    await db.update(adminConfigTable).set({ value: "5" }).where(eq(adminConfigTable.key, KEY));
     bustConfigCache();
     // A reader's load reads the old rows, then is held until after a save
     // lands and busts — the stale-fill race, made deterministic.
@@ -72,7 +72,7 @@ describe("the settings cache", () => {
       release();
     }
     assert.ok(held, "the load was held across the save");
-    assert.equal(await racing, "20", "the racing reader saw the rows it read");
+    assert.equal(await racing, "5", "the racing reader saw the rows it read");
     assert.equal(await getConfigString(KEY, "x"), "21", "the older load was not stored");
   });
 

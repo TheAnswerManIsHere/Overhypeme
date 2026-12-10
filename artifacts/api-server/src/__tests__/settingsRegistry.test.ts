@@ -11,9 +11,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   MOVED_SETTINGS,
+  MOVED_SETTINGS_0224,
   RETIRED_SETTING_KEYS,
   RUNNING_STATE_KEYS,
   SETTINGS_LEVERS,
+  type SettingsLever,
   classifySettingKey,
   leverFor,
   validateLeverValue,
@@ -56,8 +58,9 @@ describe("migration 0222's lists are the registry's", () => {
     assert.deepEqual(literals(between("INSERT INTO _retired (key)", ";\n")), [...RETIRED_SETTING_KEYS]);
   });
 
-  it("keeps exactly the levers and the running state", () => {
+  it("keeps exactly the levers of its day (now the levers and 0224's moved keys) and the running state", () => {
     assert.deepEqual(literals(between("INSERT INTO _kept (key)", ";\n")), [
+      ...Object.keys(MOVED_SETTINGS_0224),
       ...SETTINGS_LEVERS.map((l) => l.key),
       ...RUNNING_STATE_KEYS,
     ]);
@@ -81,7 +84,7 @@ describe("every production key is classified, and the moved ones equal productio
   });
 
   it("holds every moved key at the value production stored (before equals after)", () => {
-    for (const [key, codeValue] of Object.entries(MOVED_SETTINGS)) {
+    for (const [key, codeValue] of Object.entries({ ...MOVED_SETTINGS, ...MOVED_SETTINGS_0224 })) {
       assert.equal(codeValue, PRODUCTION_CONFIG[key], key);
     }
   });
@@ -92,34 +95,40 @@ describe("every production key is classified, and the moved ones equal productio
     }
   });
 
-  it("lists the five incident levers, the Stripe check's brake among them (Phase 10 Q5: 1)", () => {
-    assert.deepEqual(SETTINGS_LEVERS.map((l) => l.key), [
-      "upload_rate_limit_registered_per_day",
-      "upload_rate_limit_legendary_per_day",
-      "budget_per_credit_ceiling_usd",
-      "stripe_check_removal_brake",
-      "stripe_live_mode",
-    ]);
+  it("lists the two incident levers, both set on Billing: the Stripe check's brake (Phase 10 Q5: 1) and Stripe live mode (Issue #1707)", () => {
+    assert.deepEqual(SETTINGS_LEVERS.map((l) => l.key), ["stripe_check_removal_brake", "stripe_live_mode"]);
+  });
+
+  it("classifies the Configuration page's three former levers as moved into code (Issue #1707)", () => {
+    for (const key of Object.keys(MOVED_SETTINGS_0224)) {
+      assert.equal(classifySettingKey(key), "moved", key);
+      assert.equal(leverFor(key), undefined, `${key} is no longer a lever`);
+    }
   });
 });
 
 describe("a lever's value is validated the way its reader parses it", () => {
-  const cap = leverFor("upload_rate_limit_registered_per_day")!;
-  const ceiling = leverFor("budget_per_credit_ceiling_usd")!;
+  // An integer and a float lever with the bounds the upload cap and the spend
+  // ceiling carried, so both numeric forms stay covered now that the only
+  // numeric lever left is the brake (Issue #1707).
+  const cap: SettingsLever = { key: "integer_example", dataType: "integer", min: 1, max: 1000, fallback: "20", label: "", description: "" };
+  const ceiling: SettingsLever = { key: "float_example", dataType: "float", min: 0, max: 100, fallback: "0.30", label: "", description: "" };
   const live = leverFor("stripe_live_mode")!;
+  const brake = leverFor("stripe_check_removal_brake")!;
 
   it("accepts canonical values inside the bounds", () => {
     assert.deepEqual(validateLeverValue(cap, "1000"), { ok: true, value: "1000" });
     assert.deepEqual(validateLeverValue(cap, 1), { ok: true, value: "1" });
     assert.deepEqual(validateLeverValue(ceiling, "0.5"), { ok: true, value: "0.5" });
     assert.deepEqual(validateLeverValue(live, "true"), { ok: true, value: "true" });
+    assert.deepEqual(validateLeverValue(brake, "0"), { ok: true, value: "0" });
   });
 
   it("refuses out-of-bounds, non-canonical, oversized and missing values", () => {
     for (const [lever, raw] of [
       [cap, "0"], [cap, "1001"], [cap, "1e3"], [cap, "2.5"], [cap, " "], [cap, undefined], [cap, null], [cap, {}],
       [cap, "9".repeat(40)], [ceiling, "-0.1"], [ceiling, "100.01"], [ceiling, "NaN"], [ceiling, "Infinity"],
-      [live, "yes"], [live, "1"],
+      [live, "yes"], [live, "1"], [brake, "-1"], [brake, "1001"], [brake, "2.5"],
     ] as const) {
       assert.equal(validateLeverValue(lever, raw).ok, false, `${lever.key} refuses ${JSON.stringify(raw)}`);
     }

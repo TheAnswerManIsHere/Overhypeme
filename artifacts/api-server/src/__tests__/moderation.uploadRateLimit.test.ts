@@ -5,8 +5,8 @@
  *
  * The test asserts:
  *   - The 24h window is honored (count grows monotonically, never expires).
- *   - The free-tier and legendary-tier limits come from admin_config and
- *     are applied per the user's membershipTier.
+ *   - The free-tier and legendary-tier limits come from code (CODE_SETTINGS;
+ *     Issue #1707) and are applied per the user's membershipTier.
  *   - Real admins are exempt (limit = MAX_SAFE_INTEGER).
  */
 import { describe, it, before, after } from "node:test";
@@ -18,6 +18,7 @@ import { eq, like, sql } from "drizzle-orm";
 
 import { checkUploadRateLimit, getDailyUploadLimit } from "../lib/moderation/uploadRateLimit.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
+import { CODE_SETTINGS } from "../lib/codeSettings.js";
 
 const TEST_USER_PREFIX = "tmurl-";
 
@@ -51,43 +52,27 @@ describe("moderation/uploadRateLimit", () => {
   });
 
   describe("checkUploadRateLimit", () => {
-    it("counts attempts and rejects past the configured limit", async () => {
-      // Force a tiny limit via admin_config so the test runs in milliseconds.
-      // Use INSERT … ON CONFLICT DO UPDATE so the row is created if admin_config is empty
-      // (e.g. in the isolated test schema which has no seed data).
+    it("counts attempts and rejects past the limit in code", async () => {
+      // The cap lives in code (Issue #1707), and a stored row no longer
+      // changes it: one planted at 2 is ignored.
       await db
         .insert(adminConfigTable)
-        .values({
-          key: "upload_rate_limit_registered_per_day",
-          value: "2",
-          label: "Upload rate limit (registered/day)",
-        })
-        .onConflictDoUpdate({
-          target: adminConfigTable.key,
-          set: { value: "2" },
-        });
+        .values({ key: "upload_rate_limit_registered_per_day", value: "2", label: "Upload rate limit (registered/day)" })
+        .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: "2" } });
       bustConfigCache();
-      const userId = `${TEST_USER_PREFIX}${Date.now()}-${Math.random()}`;
-      const r1 = await checkUploadRateLimit({ userId, membershipTier: "registered", isAdmin: false });
-      const r2 = await checkUploadRateLimit({ userId, membershipTier: "registered", isAdmin: false });
-      const r3 = await checkUploadRateLimit({ userId, membershipTier: "registered", isAdmin: false });
-      assert.equal(r1.allowed, true);
-      assert.equal(r2.allowed, true);
-      assert.equal(r3.allowed, false);
-      assert.equal(r1.limit, 2);
-      // Restore the original value so subsequent test files see the seed.
-      await db
-        .insert(adminConfigTable)
-        .values({
-          key: "upload_rate_limit_registered_per_day",
-          value: "20",
-          label: "Upload rate limit (registered/day)",
-        })
-        .onConflictDoUpdate({
-          target: adminConfigTable.key,
-          set: { value: "20" },
-        });
-      bustConfigCache();
+      try {
+        const userId = `${TEST_USER_PREFIX}${Date.now()}-${Math.random()}`;
+        const results = [];
+        for (let i = 0; i <= CODE_SETTINGS.uploadDailyLimitFree; i++) {
+          results.push(await checkUploadRateLimit({ userId, membershipTier: "registered", isAdmin: false }));
+        }
+        assert.equal(results[0]!.limit, CODE_SETTINGS.uploadDailyLimitFree);
+        assert.ok(results.slice(0, -1).every((r) => r.allowed), "every upload up to the cap is allowed");
+        assert.equal(results.at(-1)!.allowed, false, "the one past the cap is refused");
+      } finally {
+        await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "upload_rate_limit_registered_per_day"));
+        bustConfigCache();
+      }
     });
   });
 });

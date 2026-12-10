@@ -2,6 +2,7 @@
  * @purpose The member sheet's Billing tab on Admin → Users (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 2): a member's billing in full, their payment history, credit purchases and check items paged, and the re-check of this one member against Stripe, started as a job and read back with its status.
  * @subsystem payments
  */
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
@@ -88,7 +89,7 @@ router.post("/admin/users/:id/stripe-recheck", requireAdmin, bounded({ params: u
   const adminId = req.user!.id;
   try {
     const limit = await checkSharedRateLimit(
-      { endpoint: "admin.member.stripe-recheck", ip: req.ip ?? null, userId: adminId },
+      { endpoint: "admin.member.stripe-recheck", ip: ipFromRequest(req), userId: adminId },
       { limit: 20, windowMs: 60_000 },
     );
     if (!limit.allowed) { res.status(429).json({ error: "Too many re-checks at once. Wait a minute and try again." }); return; }

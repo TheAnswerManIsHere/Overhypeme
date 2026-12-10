@@ -3,7 +3,10 @@
  * @subsystem public-site
  */
 import { ArrowRight } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { usePersonName } from "@/hooks/use-person-name";
+import { useAuth } from "@workspace/replit-auth-web";
+import { requestIdentity } from "@/hooks/use-identity-gate";
 import { MAKE_YOUR_OWN_LABEL, MAKE_YOUR_OWN_SUBLINE } from "@/lib/loop-journey";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
@@ -33,8 +36,30 @@ export function MakeYourOwnButton({ href, testId = "make-your-own" }: { href: st
       </button>
     );
   }
+  return <MakeLink href={href} testId={testId} />;
+}
+
+/**
+ * A visitor with no name is asked for it first, then goes on to the same
+ * destination, Create account included (welcome-screen prototype, Issue #1731:
+ * every "make" button asks a nameless visitor the same way).
+ */
+function MakeLink({ href, testId }: { href: string; testId: string }) {
+  const { name } = usePersonName();
+  const { user } = useAuth();
+  const [, setLocation] = useLocation();
   return (
-    <Link href={href} className={`${BASE} hover:brightness-110`} data-testid={testId}>
+    <Link
+      href={href}
+      className={`${BASE} hover:brightness-110`}
+      data-testid={testId}
+      onClick={(e) => {
+        if (user || name.trim()) return;
+        e.preventDefault();
+        // The same welcome panel as every other ask (Issue #1731, version 2), then on to the same place.
+        requestIdentity(() => setLocation(href));
+      }}
+    >
       <Words waiting={false} />
     </Link>
   );

@@ -240,9 +240,11 @@ await db.insert(t.memesTable).values(meme("StockSlug001", { imageSource: { type:
 const [quarantined] = await db.insert(t.memesTable).values(meme("QuarantSlug1", { status: "quarantined", quarantineReason: S.quarantineReason })).returning({ id: t.memesTable.id });
 await db.insert(t.quarantinedMemesTable).values({ memeId: quarantined!.id, userId, evidenceObjectPath: S.quarantineEvidence, source: "arachnid" });
 await db.insert(t.ncmecReportsTable).values({ matchSource: "arachnid", evidenceUri: S.ncmecEvidence, userId });
+// As the current schema holds them: a set (0223). The committed fixture's older
+// single reaction_type is the loader's other path (load.ts).
 await db.insert(t.reactionsTable).values([
-  { userId, targetType: "meme", targetId: legacyMeme!.id, reactionType: "love" },
-  { userId, targetType: "meme", targetId: quarantined!.id, reactionType: "love" },
+  { userId, targetType: "meme", targetId: legacyMeme!.id, reactionTypes: ["love"] },
+  { userId, targetType: "meme", targetId: quarantined!.id, reactionTypes: ["love"] },
 ]);
 
 await db.insert(t.commentsTable).values({ factId: activeFact!.id, authorId: userId, text: S.comment, status: "rejected", flagReason: S.flagReason });

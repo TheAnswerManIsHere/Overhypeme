@@ -2,9 +2,8 @@
  * The Facts page on a phone (Issue #1616, increment 3; plan
  * docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md, Testing Plan, "Compact cards" and
  * "Strip eligibility"):
- *   - the hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md):
- *     the first fact is the hero, picture on the right, the rest compact
- *     with a slim line (rank on a ranked tab, reaction total);
+ *   - the hero cards (Issue #1673, plans PLAN_FACTS_HERO_CARD.md and PLAN_FACTS_HERO_HARDENING.md):
+ *     every fact a hero card, in the server's order, rank on a ranked tab;
  *   - at desktop width the full cards show, as before;
  *   - the returning-visitor strip shows for a named visitor whose previous
  *     visit is a week or more old, once per session, never excluding less
@@ -18,29 +17,17 @@ import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { FactExpansionProvider, useFactExpansion } from "@/contexts/fact-expansion-context";
 import { recordDisplay, recordToBrowser, resetSeenFactsForTest } from "@/lib/seenFacts";
+import { SHORT_QUERY } from "@/hooks/use-mobile";
 import Home from "./Home";
 
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-// The full card, reduced to what these tests read: its text links to the fact
-// page, and a comment draft kept where the real card keeps it.
-vi.mock("@/components/facts/FactCard", () => ({
-  FactCard: ({ fact }: { fact: { id: number; text: string } }) => {
-    const exp = useFactExpansion();
-    return (
-      <div data-testid="fact-card">
-        <a href={`/facts/${fact.id}`}>{fact.text}</a>
-        <textarea aria-label={`draft ${fact.id}`} defaultValue={exp.getDraft(fact.id)} onChange={(e) => exp.setDraft(fact.id, e.target.value)} />
-      </div>
-    );
-  },
-}));
 // The hero card, reduced to what these tests read: which fact it is, its
-// picture side, and a comment draft kept where the real card keeps it.
-vi.mock("@/components/facts/hero-prototype/HeroFactCard", () => ({
-  HeroFactCard: ({ fact, side, showRank }: { fact: { id: number; text: string; rank?: number }; side: string; showRank: boolean }) => {
+// rank, and a comment draft kept where the real card keeps it.
+vi.mock("@/components/facts/hero/HeroFactCard", () => ({
+  HeroFactCard: ({ fact, showRank }: { fact: { id: number; text: string; rank?: number }; showRank: boolean }) => {
     const exp = useFactExpansion();
     return (
-      <div data-testid="hero-fact-card" data-fact-id={fact.id} data-picture-side={side}>
+      <div data-testid="hero-fact-card" data-fact-id={fact.id}>
         <a href={`/facts/${fact.id}`}>{fact.text}</a>{showRank && fact.rank != null && <span>#{fact.rank}</span>}
         <textarea aria-label={`draft ${fact.id}`} defaultValue={exp.getDraft(fact.id)} onChange={(e) => exp.setDraft(fact.id, e.target.value)} />
       </div>
@@ -49,7 +36,7 @@ vi.mock("@/components/facts/hero-prototype/HeroFactCard", () => ({
 }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 let visitorName = "Chuck";
-vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: visitorName, pronouns: "he/him" }) }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ welcomeScreen: "hide" }), useRenderIdentity: () => ({ name: visitorName, pronouns: "he/him" }) }));
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 const DAY = 86_400_000;
@@ -59,8 +46,9 @@ let pickFact: { id: number; text: string } | null = null;
 /** When set, each pick waits for the test to release it, answering with the fact the release names. */
 let pickGate: ((answer: (fact: { id: number; text: string } | null) => void) => void) | null = null;
 
+/** A portrait phone (`phone`) or a desktop; never a short screen, which is the browser test's. */
 function setPhone(phone: boolean) {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: phone, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === SHORT_QUERY ? false : phone, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
 }
 
 function renderAt(path: string, total = 8) {
@@ -93,11 +81,8 @@ function renderAt(path: string, total = 8) {
   );
 }
 
-const compact = () => screen.queryAllByTestId("hero-compact-card");
-const hero = () => screen.getByTestId("hero-fact-card");
-const heroId = () => Number(hero().getAttribute("data-fact-id"));
-/** Every card on the list, hero and compact. */
-const listed = () => [...screen.queryAllByTestId("hero-fact-card"), ...compact()];
+/** Every card on the list. */
+const listed = () => screen.queryAllByTestId("hero-fact-card");
 
 beforeEach(() => {
   localStorage.clear();
@@ -110,20 +95,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the hero list on a phone (Issue #1673)", () => {
-  // Layout-driven behaviour (the pinned hero, the blur, a crossing or a tap
-  // replacing the hero) is the browser test's: e2e/factsPhone.spec.ts.
-  it("draws the first fact as the hero, picture on the right, and the rest compact, with the rank and reaction total", async () => {
+  // The swipe and the snap are the browser test's: e2e/factsPhone.spec.ts.
+  it("draws every fact as a hero card, in the server's order, with its rank", async () => {
     setPhone(true);
     renderAt("/goat");
     await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryAllByTestId("fact-card")).toHaveLength(0);
-    expect(heroId()).toBe(8);
-    expect(hero().getAttribute("data-picture-side")).toBe("right");
-    expect(compact().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([7, 6, 5, 4, 3, 2, 1]);
-    const first = compact()[0]!;
-    expect(first.textContent).toContain("fact 7");
-    expect(first.textContent).toContain("#21");
-    expect(first.querySelector('[aria-label="14 reactions"]')).not.toBeNull();
+    expect(listed().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(listed()[1]!.textContent).toContain("#21");
     expect(screen.getByRole("link", { name: "fact 8" }).getAttribute("href")).toBe("/facts/8");
   });
 
@@ -131,14 +110,17 @@ describe("the hero list on a phone (Issue #1673)", () => {
     setPhone(true);
     renderAt("/fresh");
     await waitFor(() => expect(listed()).toHaveLength(8));
-    expect(compact()[0]!.textContent).not.toContain("#");
+    expect(listed()[0]!.textContent).not.toContain("#");
   });
 
-  it("are full cards at desktop width", async () => {
+  it("are hero cards at desktop width too, in the server's order (Issue #1738, Q1: 1)", async () => {
     setPhone(false);
     renderAt("/goat");
-    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(8));
-    expect(screen.queryAllByTestId("hero-fact-card")).toHaveLength(0);
+    await waitFor(() => expect(listed()).toHaveLength(8));
+    expect(screen.queryAllByTestId("fact-card")).toHaveLength(0);
+    expect(listed().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+    // Trending Topics under the grid is gone; the rail at the top stays.
+    expect(screen.queryByText("Trending Topics")).toBeNull();
   });
 });
 

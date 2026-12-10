@@ -52,6 +52,9 @@ const RECOVERY: readonly RouteKey[] = [
   "POST /auth/forgot-password",
   "POST /auth/reset-password",
   "POST /auth/resend-verification",
+  // The verification link with the account's password, from a browser not
+  // signed in to it (Issue #1714, David Q2: 2).
+  "POST /auth/verify-email",
   "POST /auth/logout",
   "POST /callback/apple",
   "POST /auth/dev-admin-login",

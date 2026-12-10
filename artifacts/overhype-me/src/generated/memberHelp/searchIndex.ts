@@ -26,7 +26,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "what-does-the-number-on-a-fact-mean",
     "sectionTitle": "What does the number on a fact mean?",
-    "text": "What does the number on a fact mean? On Hot Now and G.O.A.T , the number is the fact's place among all facts on that tab. It stays the same when you filter, so a fact marked 7 is the seventh hottest (or greatest) of them all, even if it's the first one you see. Facts that are exactly level share a number. On G.O.A.T it's the same rank the fact's own page shows."
+    "text": "What does the number on a fact mean? On Hot Now and G.O.A.T , the number is the fact's place among all facts on that tab. It stays the same when you filter, so a fact marked 7 is the seventh hottest (or greatest) of them all, even if it's the first one you see. No two facts share a number: when facts are exactly level, the one added first comes first. On G.O.A.T it's the same number the fact's own page shows."
   },
   {
     "doc": "home",
@@ -158,7 +158,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-reactions-work",
     "sectionTitle": "How do reactions work?",
-    "text": "How do reactions work? Tap an emoji to react. You get one reaction per fact, meme or comment, and tapping a different one switches it. Your own reaction is marked. The small thumbs-down, Not for me , is never added to the visible counts. You need to be signed in to react."
+    "text": "How do reactions work? Tap an emoji to react, and tap it again to take it back. You can pick as many of the five as you feel about a fact, meme or comment; each count shows how many people chose that emoji. Your own reactions are marked. The small thumbs-down, Not for me , stands alone: choosing it clears your other reactions on that item, and choosing any of the others clears it. It is never added to the visible counts. You need to be signed in to react."
   },
   {
     "doc": "facts",

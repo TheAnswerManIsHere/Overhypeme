@@ -22,7 +22,7 @@ The Facts page opens on **Hot Now** once enough facts are hot, and on **G.O.A.T*
 
 ## What does the number on a fact mean?
 
-On **Hot Now** and **G.O.A.T**, the number is the fact's place among all facts on that tab. It stays the same when you filter, so a fact marked 7 is the seventh hottest (or greatest) of them all, even if it's the first one you see. Facts that are exactly level share a number. On **G.O.A.T** it's the same rank the fact's own page shows.
+On **Hot Now** and **G.O.A.T**, the number is the fact's place among all facts on that tab. It stays the same when you filter, so a fact marked 7 is the seventh hottest (or greatest) of them all, even if it's the first one you see. No two facts share a number: when facts are exactly level, the one added first comes first. On **G.O.A.T** it's the same number the fact's own page shows.
 
 ## How do I see facts about one topic?
 

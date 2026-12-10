@@ -8,6 +8,7 @@ import { Flame } from "lucide-react";
 import type { OverhypeExample } from "@workspace/api-client-react";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
+import { MaskedExampleImage } from "@/components/facts/example-mask/MaskedExample";
 
 /**
  * Launch Phase 7, increment 3, "Examples in public" (plan
@@ -56,10 +57,13 @@ export function FactExamples({
             className="rounded-[16px] border border-white/10 bg-card p-3"
             data-testid="fact-example"
           >
-            <img
+            {/* The face cut-out a moderator placed (Issue #1733). The frame carries the rounding, so the cut-out is clipped with the picture. */}
+            <MaskedExampleImage
               src={ex.imageUrl}
+              faceMask={ex.faceMask}
               alt={ex.description ? "" : "An example of this fact drawn"}
-              className="block h-auto w-full rounded-[10px]"
+              className="block h-auto w-full"
+              wrapperClassName="overflow-hidden rounded-[10px]"
               loading="lazy"
               draggable={false}
               data-testid="fact-example-image"

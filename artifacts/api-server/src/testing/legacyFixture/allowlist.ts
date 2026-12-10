@@ -447,8 +447,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       bakedAt: "null",
       aspectRatio: "keep",
       renderedFactText: "rendered:meme",
-      // 0199: derived from the reaction rows, by 0199's replay at load.
-      reactionTotal: "drop", reactionCounts: "drop",
+      // 0199, 0223: derived from the reaction rows, by their replay at load.
+      reactionTotal: "drop", reactionPeople: "drop", reactionCounts: "drop",
       status: "keep",
       quarantineReason: "drop",
       nsfwClassifierScore: "keep",
@@ -516,7 +516,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   }),
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep",
-    flagReason: "prose", reactionTotal: "drop", reactionCounts: "drop", authorDeletedAt: "keep", createdAt: "keep",
+    flagReason: "prose", reactionTotal: "drop", reactionPeople: "drop", reactionCounts: "drop", authorDeletedAt: "keep", createdAt: "keep",
     // 0197: how a comment became visible, why it waits, the screen's suggestion;
     // the fixture predates them (its approvals are unattributed).
     approval: "drop", approvedBy: "map-user", approvedAt: "drop", holdReason: "drop",
@@ -524,7 +524,10 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   }),
   include(
     s.reactionsTable,
-    { id: "keep", userId: "map-user", targetType: "keep", targetId: "keep", reactionType: "keep", createdAt: "keep" },
+    // The set (0223) travels as it is. The committed fixture predates it and
+    // carries the single reaction_type instead, which the loader takes through
+    // an era column and converts by replaying 0199, 0223 and 0225 (load.ts).
+    { id: "keep", userId: "map-user", targetType: "keep", targetId: "keep", reactionTypes: "keep", createdAt: "keep" },
     {
       rowFilter:
         "(t.target_type <> 'meme' OR EXISTS (SELECT 1 FROM public.memes m WHERE m.id = t.target_id AND m.status <> 'quarantined' AND m.artifact_type <> 'video'))",
@@ -640,6 +643,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.creditLedgerTable, "payment-obligation", "credits are payment records (launch Phase 7, migration 0172), and the fixture predates them; a fresh account's free credit comes from the trigger"),
   exclude(s.creditPurchasesTable, "payment-obligation", "a credit pack's Stripe purchase (launch Phase 7, migration 0184): a payment record, and the fixture predates it"),
   exclude(s.rateLimitCountersTable, "runtime-state", "IP-keyed abuse counters"),
+  exclude(s.exampleFaceMasksTable, "not-catalogue", "a prototype's face cut-out placements on example pictures (Issue #1733, migration 0226); the fixture predates them"),
   exclude(s.transientRendersTable, "runtime-state", "IP-hash-keyed abuse log"),
   exclude(s.searchHistoryTable, "telemetry", "free-text search queries"),
   exclude(s.shareIntentsTable, "telemetry", "per-visitor share events"),

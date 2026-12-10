@@ -15,7 +15,7 @@
  *
  * 401/403 coverage is in routes.admin.auth.test.ts.
  */
-import { giveReviewedDescription } from "./helpers/gagExampleSets.js";
+import { giveReviewedDescription, givePlacement } from "./helpers/gagExampleSets.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -68,6 +68,8 @@ async function render(factId: number, gagId: number, content: VisualPromptStrate
     generatedImageObjectPath: `/objects/ai-bg-v2/${factId}/${randomUUID()}.png`,
     error: null,
   }).returning({ id: imagePromptAttemptsTable.id });
+  // A finished male render gets the face cut-out a moderator places on it (Issue #1733: the go-live rule asks for one).
+  if (kind === "male") await givePlacement(row!.id);
   return row!.id;
 }
 

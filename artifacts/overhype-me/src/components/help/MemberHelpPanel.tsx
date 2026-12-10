@@ -13,7 +13,7 @@ import type { MemberHelpTarget } from "./MemberHelpContext";
 const ROUTER_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 /** Wide enough that a usable page remains beside the panel. */
-const SIDE_BY_SIDE = "(min-width: 1024px)";
+const SIDE_BY_SIDE = "(min-width: 1024px) and (min-height: 501px)"; // lg, as index.css defines it (Issue #1738)
 
 function useSideBySide(): boolean {
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia?.(SIDE_BY_SIDE).matches === true);

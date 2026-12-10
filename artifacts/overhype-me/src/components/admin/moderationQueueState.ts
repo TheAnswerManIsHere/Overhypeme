@@ -1,5 +1,6 @@
 import {
   REVIEW_WORKFLOW_STAGE_DISPLAY,
+  isPreparingStage,
   type ReviewWorkflowStage,
   type RenderReviewState,
 } from "@workspace/api-zod";
@@ -51,10 +52,10 @@ export function deriveModerationQueueState(review: {
       return { label: "Needs triage", spinner: false, actionStep: "triage", tone: "neutral" };
     case "reading": {
       const rs = review.readingStatus;
-      if (rs === "pending") return { label: "Reading the fact…", spinner: true, actionStep: "reading", tone: "working" };
-      if (rs === "ok") return { label: "Ready to check the reading", spinner: false, actionStep: "reading", tone: "ready" };
-      if (rs === "failed") return { label: "The reading failed", spinner: false, actionStep: "reading", tone: "attention" };
-      return { label: "Reading not written yet", spinner: false, actionStep: "reading", tone: "attention" };
+      if (rs === "pending") return { label: "Analyzing the fact…", spinner: true, actionStep: "reading", tone: "working" };
+      if (rs === "ok") return { label: "Ready to check the analysis", spinner: false, actionStep: "reading", tone: "ready" };
+      if (rs === "failed") return { label: "The analysis failed", spinner: false, actionStep: "reading", tone: "attention" };
+      return { label: "Analysis not written yet", spinner: false, actionStep: "reading", tone: "attention" };
     }
     case "gags": {
       const cs = review.visualConceptStatus;
@@ -97,5 +98,33 @@ export function stageToWizardStep(stage: ReviewWorkflowStage): WizardStep | null
       return "concept";
     default:
       return null;
+  }
+}
+
+/**
+ * Whether the review modal's step header may open a step, for a review at
+ * `stage`. A step opens only when it has a screen at this stage — the same
+ * rule the Back and Continue buttons follow: Triage always; Reading at every
+ * stage past triage (Issue #1764: past its first pass it shows the approved
+ * note and can run the reading again); Gags and renders at the gags and
+ * test_renders stages; Approved Renders only at
+ * test_renders, and not while a gag has unsaved edits (approval uses what is
+ * saved). Terminal stages open nothing.
+ */
+export function canOpenWizardStep(
+  target: WizardStep,
+  stage: ReviewWorkflowStage,
+  opts: { gagsUnsaved: boolean },
+): boolean {
+  if (stageToWizardStep(stage) === null) return false;
+  switch (target) {
+    case "triage":
+      return true;
+    case "reading":
+      return isPreparingStage(stage);
+    case "concept":
+      return stage === "gags" || stage === "test_renders";
+    case "render":
+      return stage === "test_renders" && !opts.gagsUnsaved;
   }
 }

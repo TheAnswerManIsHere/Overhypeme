@@ -14,6 +14,8 @@ const ACCOUNT = { class: "account" } as const;
 export const EMAIL_KINDS = {
   email_verification: ACCOUNT,
   email_change_verification: ACCOUNT,
+  /** Issue #1717: the account's current address is told a change was requested. */
+  email_change_requested: ACCOUNT,
   password_reset: ACCOUNT,
   review_result: ACCOUNT,
   billing_payment_action: ACCOUNT,

@@ -1,0 +1,25 @@
+-- Several reactions per person per item, the contract step (Issue #1625,
+-- increment 2 of docs/plans/PLAN_REACTIONS_MULTI.md, approved by David
+-- 2026-12-07). 0223 moved each person's reaction into the set reaction_types
+-- and left the single reaction_type nullable, unread and unwritten. This file
+-- drops it.
+--
+-- Contract, pre-seed. The release published before this one (one carrying 0223, booted on
+-- production by 2026-12-08: its migration ledger holds 0223) reads and writes only
+-- the set, but its Drizzle declaration still names reaction_type, so its
+-- full-row selects name the column. Until Seed the migration policy lets a
+-- contract ship with the code that stops using it
+-- (docs/engineering/migrations-and-backfills.md, *When it binds*): during this
+-- publish, an instance of the previous release still serving reactions can
+-- fail a request until it is replaced. No data is read from the column.
+--
+-- Row states: every row since 0223 holds its reaction in the set; the column
+-- holds either the value 0223 converted from or null (a row written since).
+-- Neither is read by anything. On a database where Replit's publish has
+-- already dropped the column, this is a no-op.
+--
+-- Rollback (by hand; the runner has no down step): add the column back
+-- nullable, then set reaction_type to the set's first element, as 0223's own
+-- rollback describes. A person holding several reactions keeps one.
+
+ALTER TABLE "reactions" DROP COLUMN IF EXISTS "reaction_type";

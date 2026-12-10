@@ -457,7 +457,8 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       api.begin();
       await page.goto(path, { waitUntil: "domcontentloaded" });
       if (path === "/") {
-        await expect(page.getByTestId("fact-tabs").first(), "PR425 R1: / should render the real feed for a logged-out visitor").toBeVisible({ timeout: 20_000 });
+        // A first-time visitor meets the welcome screen, with the live #1 fact (Issue #1731).
+        await expect(page.getByTestId("welcome-screen").first(), "PR425 R1: / should render the welcome screen for a first-time logged-out visitor").toBeVisible({ timeout: 20_000 });
         await expect(page.getByPlaceholder("Enter your password"), "PR425 R1: / should not put a sign-in wall in front of a logged-out visitor").toHaveCount(0);
       }
       await expect
@@ -711,41 +712,35 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
     ).toBeVisible();
   });
 
-  // PR293 step 4, R1 and R2, and PR425 R7 for Configuration, as launch Phase 13,
-  // increment 6 left it: the page lists only the incident levers; one is edited
-  // and saved through the page, read back after a reload, and set back.
-  test("Configuration lists exactly the incident levers, and saving one persists its value", async ({ page, context }) => {
+  // PR293 step 4, R1 and R2, and PR425 R7, as Issue #1707 left them: the
+  // Configuration page is gone and its address opens Billing; the levers are
+  // the payment check's brake and Stripe live mode; the brake is edited under
+  // the check on Billing, saved, read back after a reload, and set back.
+  test("the payment check's brake is set on Billing, and the old Configuration address opens Billing", async ({ page, context }) => {
     expect((await context.request.post("/api/auth/dev-admin-login")).ok()).toBe(true);
     const rowsRes = await context.request.get("/api/admin/config");
     expect(rowsRes.ok()).toBe(true);
     const rows = (await rowsRes.json()) as { key: string; value: string }[];
-    expect(rows.map((r) => r.key), "the server lists the five levers").toEqual([
-      "upload_rate_limit_registered_per_day",
-      "upload_rate_limit_legendary_per_day",
-      "budget_per_credit_ceiling_usd",
-      "stripe_check_removal_brake",
-      "stripe_live_mode",
-    ]);
+    expect(rows.map((r) => r.key), "the server lists the two levers").toEqual(["stripe_check_removal_brake", "stripe_live_mode"]);
 
-    await expectAdminScreen(page, "/admin/config");
-    await expect(page.getByText("The settings you may need to change quickly when something goes wrong."), "PR293 R1: /admin/config loads normally").toBeVisible();
-    await expect(page.getByText("Loading the settings…"), "PR293 R1: ...past its loading state").toHaveCount(0);
-    const shown = await page.locator("code").allInnerTexts();
-    expect(rows.map((r) => r.key).filter((k) => k !== "stripe_live_mode" && !shown.includes(k)), "PR293 R1: every lever is on the page").toEqual([]);
-    await expect(page.getByRole("link", { name: /Switch it on the Billing page/ }), "Stripe live mode points to Billing").toBeVisible();
+    await page.goto("/admin/config", { waitUntil: "domcontentloaded" });
+    await expect(page, "the Configuration address opens Billing").toHaveURL(/\/admin\/billing$/);
+    await expectAdminScreen(page, "/admin/billing");
+    await expect(page.getByRole("link", { name: "Configuration" }), "the menu has no Configuration entry").toHaveCount(0);
 
-    const key = "upload_rate_limit_registered_per_day";
-    const card = page.locator("div.bg-card.rounded-lg.p-5").filter({ has: page.locator("code", { hasText: new RegExp(`^${key}$`) }) });
+    const key = "stripe_check_removal_brake";
+    const card = page.getByTestId("stripe-check-brake-setting");
+    await expect(card.getByRole("heading", { name: "Payment check: members one run may remove" }), "PR293 R1: the brake is on Billing").toBeVisible();
     const original = rows.find((r) => r.key === key)!.value;
     const next = String(Number(original) === 1000 ? 999 : Number(original) + 1);
     try {
       await card.locator("input").first().fill(next);
       const saved = page.waitForResponse((r) => r.url().endsWith(`/api/admin/config/${key}`) && r.request().method() === "PATCH");
       await card.getByRole("button", { name: "Save" }).first().click();
-      expect((await saved).status(), "PR293 R2: saving a lever should succeed").toBe(200);
+      expect((await saved).status(), "PR293 R2: saving the brake should succeed").toBe(200);
       await expect(card.getByRole("button", { name: "Saved" }), "PR293 R2: it should show Saved").toBeVisible();
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(card.locator("input").first(), "PR293 step 4: the saved value survives a reload").toHaveValue(next);
+      await expect(page.getByTestId("stripe-check-brake-setting").locator("input").first(), "PR293 step 4: the saved value survives a reload").toHaveValue(next);
     } finally {
       const res = await context.request.patch(`/api/admin/config/${key}`, {
         headers: { "X-CSRF-Token": await csrfToken(page) },

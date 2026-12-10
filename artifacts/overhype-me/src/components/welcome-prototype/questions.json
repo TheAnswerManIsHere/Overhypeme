@@ -1,0 +1,15 @@
+{
+  "feature": "Welcome screen: a first-time visitor's landing (Issue #1731)",
+  "plan": "docs/plans/PLAN_WELCOME_SCREEN.md",
+  "answeredIn": "session chat",
+  "questions": [
+    { "id": "clear", "type": "scale", "min": 1, "max": 5, "text": "Within a few seconds, is it clear what Overhype.me is?" },
+    { "id": "rewrite", "type": "choice", "options": ["yes, that's the moment", "it's fine", "distracting", "I didn't notice it"], "text": "Does watching the three facts rewrite as you type sell the idea?" },
+    { "id": "amount", "type": "choice", "options": ["right", "show fewer", "show more"], "text": "One picture fact and two text facts: the right amount?" },
+    { "id": "pronouns", "type": "choice", "options": ["yes", "picked wrong but easy to fix", "hard to fix"], "text": "Did the pronouns pick themselves correctly for the names you tried, and was changing them easy?" },
+    { "id": "same", "type": "choice", "options": ["yes", "phone is worse", "desktop is worse"], "text": "Does it feel like the same experience on your phone and your desktop?" },
+    { "id": "your-name", "type": "choice", "options": ["yes", "confusing", "annoying"], "text": "After \"Just look around\", does the site reading \"Your Name\" feel right?" },
+    { "id": "prompt", "type": "choice", "options": ["right", "too quiet", "too pushy"], "text": "Arriving on a shared fact, meme or Overhype: is the small \"make it about you\" prompt the right weight?" },
+    { "id": "else", "type": "text", "text": "Anything else?" }
+  ]
+}

@@ -92,7 +92,7 @@ async function searchResultRows(page: Page): Promise<ResultRow[]> {
 /** The menu in its groups' order (Review, People, Money, System, Reference; launch Phase 13, increment 1), Help last. */
 const KEPT_SIDEBAR = [
   "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Invites", "Billing", "Costs", "Refunds & Disputes",
-  "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Configuration",
+  "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features",
 ];
 
 test.describe("Admin · Help", () => {

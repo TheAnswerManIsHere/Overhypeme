@@ -271,7 +271,7 @@ describe("routes", () => {
     const fact = await createFact();
     const c = await postComment({ factId: fact, authorId: member, text: "bye", isAdmin: false });
     await approveComment(c.id, admin);
-    await db.insert(reactionsTable).values({ userId: other, targetType: "comment", targetId: c.id, reactionType: "love" });
+    await db.insert(reactionsTable).values({ userId: other, targetType: "comment", targetId: c.id, reactionTypes: ["love"] });
     const app = makeApp();
 
     const denied = await request(app).delete(`/comments/${c.id}`).set("Authorization", `Bearer ${await bearer(other)}`);

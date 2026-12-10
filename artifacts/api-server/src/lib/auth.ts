@@ -67,6 +67,17 @@ export function isAdminByEmail(email: string | null | undefined): boolean {
   return !!email && email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
 }
 
+/**
+ * The bootstrap GRANT: the address, and only once it is verified. The address
+ * is a fixed string anyone can read, and anyone can register an address they
+ * do not own, so an unverified holder is not an admin (Issue #1711).
+ * `isAdminByEmail` stays the bare address match, for the email-change boundary
+ * guard, which asks whether an address crosses the line, not who holds it.
+ */
+export function isBootstrapAdmin(email: string | null | undefined, emailVerifiedAt: Date | string | null | undefined): boolean {
+  return emailVerifiedAt != null && isAdminByEmail(email);
+}
+
 // ── Google ────────────────────────────────────────────────────────────────────
 
 let googleConfig: client.Configuration | null = null;
@@ -190,6 +201,17 @@ export class SuspendedAccountError extends Error {
 }
 
 /**
+ * The credential a sign-in accepted stopped being the account's before its
+ * session could be made (Issue #1714): answered as a failed sign-in.
+ */
+export class StaleSignInCredentialError extends Error {
+  constructor() {
+    super("The sign-in's credential changed before its session was made");
+    this.name = "StaleSignInCredentialError";
+  }
+}
+
+/**
  * The session every sign-in door mints (password, Google/Apple, the
  * verification link): the account's suspension is read under a share lock on
  * its row and the session inserted in the same transaction. Suspension takes
@@ -197,8 +219,21 @@ export class SuspendedAccountError extends Error {
  * serialize: a suspension that commits first refuses this sign-in, and one
  * that commits after it revokes the session minted here. Throws
  * `SuspendedAccountError` when the account is suspended.
+ *
+ * `stillAuthorized`, when given, re-checks the credential the door accepted
+ * before it took this lock, under it: the stored password hash it compared, or
+ * the identity resolution named. A change that ends that credential (a
+ * password reset, an unproven sign-up's ways in ending when the address's
+ * owner proves it, Issue #1714) takes the row FOR UPDATE, so it serializes the
+ * same way: committed first, this sign-in is refused with
+ * `StaleSignInCredentialError`; committed after, it revokes the session.
  */
-export async function createSignInSession(data: SessionData, userId: string, outerTx?: DbTransaction): Promise<string> {
+export async function createSignInSession(
+  data: SessionData,
+  userId: string,
+  outerTx?: DbTransaction,
+  stillAuthorized?: (tx: DbTransaction) => Promise<boolean>,
+): Promise<string> {
   // Inside a caller's transaction (completing a pending Google or Apple
   // identity, Issue #846) the share lock is taken there, so the account write,
   // the identity and the session commit or roll back together, and a lock the
@@ -207,6 +242,7 @@ export async function createSignInSession(data: SessionData, userId: string, out
     const [row] = await tx.select({ suspendedAt: usersTable.suspendedAt })
       .from(usersTable).where(eq(usersTable.id, userId)).for("share");
     if (row?.suspendedAt) throw new SuspendedAccountError();
+    if (stillAuthorized && !(await stillAuthorized(tx))) throw new StaleSignInCredentialError();
     return createSession(data, userId, tx);
   };
   return outerTx ? run(outerTx) : db.transaction(run);

@@ -17,7 +17,7 @@ See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step.
 
 ## How do reactions work?
 
-Tap an emoji to react. You get one reaction per fact, meme or comment, and tapping a different one switches it. Your own reaction is marked. The small thumbs-down, **Not for me**, is never added to the visible counts.
+Tap an emoji to react, and tap it again to take it back. You can pick as many of the five as you feel about a fact, meme or comment; each count shows how many people chose that emoji. Your own reactions are marked. The small thumbs-down, **Not for me**, stands alone: choosing it clears your other reactions on that item, and choosing any of the others clears it. It is never added to the visible counts.
 
 You need to be signed in to react.
 

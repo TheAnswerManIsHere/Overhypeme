@@ -30,7 +30,7 @@ import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable, credit
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import {
   imagePromptAttemptsTable, asyncJobsTable, userAiImagesTable, imageProvenanceTable,
-  imageGenerationRequestsTable, userGenerationCostsTable, adminConfigTable, quarantinedMemesTable, memesTable,
+  imageGenerationRequestsTable, userGenerationCostsTable, quarantinedMemesTable, memesTable,
 } from "@workspace/db/schema";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
@@ -215,8 +215,6 @@ before(async () => {
   photos.setUp();
   png = await sharp({ create: { width: 32, height: 18, channels: 3, background: "#456" } }).png().toBuffer();
   process.env["FAL_AI_API_KEY"] ??= "test-fal-key";
-  await db.insert(adminConfigTable).values({ key: "budget_per_credit_ceiling_usd", value: "0.30", dataType: "float", label: "t", description: "t" })
-    .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: "0.30" } });
 });
 
 beforeEach(() => {

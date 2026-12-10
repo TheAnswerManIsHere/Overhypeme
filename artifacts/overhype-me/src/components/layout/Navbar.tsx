@@ -24,7 +24,7 @@ let _logoTapCount = 0;
 let _logoTapTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Flame mark SVG matching the design
-function FlameMark({ className = "" }: { className?: string }) {
+export function FlameMark({ className = "" }: { className?: string }) {
   return (
     <svg width="14" height="17" viewBox="0 0 16 20" fill="none" className={className}>
       <path d="M8 1c1 4 5 5 5 10s-2.5 8-5 8-5-3-5-8c0-4 2-5 3-7 0 2 1 3 2 3z" fill="currentColor" />
@@ -122,7 +122,7 @@ export function Navbar() {
   return (
     <>
       {/* ── MOBILE top bar ───────────────────────────────────────────── */}
-      <header ref={mobileHeaderRef} className="md:hidden sticky top-0 z-50 w-full bg-background/95 backdrop-blur border-b border-border">
+      <header ref={mobileHeaderRef} data-phone-header className="md:hidden sticky top-0 z-50 w-full bg-background/95 backdrop-blur border-b border-border">
         <div className="flex items-center h-14 px-4 gap-2">
           {/* Left: wordmark — touch handler for reliable triple-tap on mobile */}
           <button

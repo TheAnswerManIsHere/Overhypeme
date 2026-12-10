@@ -153,7 +153,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
             : o.factText
         }
         byline={o.ownerName ? <>Overhyped by <CreatorName name={o.ownerName} handle={o.ownerHandle} className="font-bold text-primary" testId="overhype-creator" /> · {made}</> : made}
-        reactions={<ReactionRow targetType="overhype" targetId={o.id} initialCounts={o.reactionCounts} initialViewerReaction={o.viewerReaction} size="md" />}
+        reactions={<ReactionRow targetType="overhype" targetId={o.id} initialCounts={o.reactionCounts} initialViewerReactions={o.viewerReactions} size="md" />}
         actions={
           <ItemActionsPanel
             prefix="overhype"

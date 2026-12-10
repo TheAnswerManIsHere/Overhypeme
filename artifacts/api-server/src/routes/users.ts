@@ -6,7 +6,7 @@ import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { copyProviderPictureIn, offerPictureFetcher, offerWaits, providerPictureCheck } from "../lib/providerPicture";
-import { takeProviderPicture } from "../lib/auth";
+import { FRESH_SIGN_IN_MS, takeProviderPicture } from "../lib/auth";
 import {
   checkConfirmationVersion,
   confirmedPhotoPaths,
@@ -20,15 +20,18 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import {
   factsTable, hashtagsTable, factHashtagsTable,
-  reactionsTable, COUNTED_REACTIONS, searchHistoryTable, usersTable, emailVerificationTokensTable,
+  reactionsTable, searchHistoryTable, usersTable, emailVerificationTokensTable,
   userGenerationCostsTable, uploadImageMetadataTable,
 } from "@workspace/db/schema";
-import { getViewerReactions, reactionFields } from "../lib/reactions";
+import { getViewerReactions, holdsCounted, reactionFields } from "../lib/reactions";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
 import crypto from "crypto";
-import { sendEmail, buildEmailChangeVerificationEmail } from "../lib/email";
+import { sendEmail, buildEmailChangeVerificationEmail, buildEmailChangeRequestedEmail } from "../lib/email";
+import bcrypt from "bcryptjs";
+import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
+import { hasConnectProof } from "../lib/signInIdentities";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { ObjectNotFoundError } from "../lib/objectStorage";
 import { isRetryableMediaError } from "../lib/mediaBackup/preserve";
@@ -49,6 +52,55 @@ import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 
 const router: IRouter = Router();
+
+/** Per account: email change requests (Issue #1717). Each sends a message to an address the requester chose. */
+const EMAIL_CHANGE_RATE = { limit: 5, windowMs: 60 * 60 * 1000 };
+
+/**
+ * A sign-in on this session in the last 10 minutes, by any method, or a
+ * password confirmed on it in that time: the email change's proof when no
+ * password is typed (Issue #1717). `hasConnectProof(session, false)` is the
+ * any-method sign-in reading; a password confirmation also counts.
+ */
+function hasRecentSignIn(session: Request["authSession"]): boolean {
+  if (hasConnectProof(session, false)) return true;
+  const at = session?.passwordConfirmedAt;
+  return typeof at === "number" && Date.now() - at <= FRESH_SIGN_IN_MS;
+}
+
+/**
+ * Until when this session's recent sign-in (or password confirmation)
+ * confirms an email change, or null when it no longer does: the same reading
+ * as `hasRecentSignIn`, as a time the Profile card can act on without the
+ * member having to know when they last signed in.
+ */
+function emailChangeConfirmedUntil(session: Request["authSession"], now: number = Date.now()): number | null {
+  const times = [session?.signedInAt, session?.passwordConfirmedAt].filter((t): t is number => typeof t === "number");
+  if (times.length === 0) return null;
+  const until = Math.max(...times) + FRESH_SIGN_IN_MS;
+  return until > now ? until : null;
+}
+
+// GET /users/me/email-change — what the Profile card needs before it sends a
+// change (Issue #1717): whether this session's sign-in still confirms one, and
+// until when, and the account's other ways to confirm (its password, its
+// linked Google and Apple). Reads only this session and the account's row.
+router.get("/users/me/email-change", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const [account] = await db
+    .select({ passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.user.id))
+    .limit(1);
+  if (!account) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const until = emailChangeConfirmedUntil(req.authSession);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    confirmedUntil: until === null ? null : new Date(until).toISOString(),
+    hasPassword: !!account.passwordHash,
+    providers: [account.googleLinked ? "google" : null, account.appleLinked ? "apple" : null].filter(Boolean),
+  });
+});
 
 /**
  * A profile photo's ACL change failed, so nothing was saved. A retryable media
@@ -122,7 +174,7 @@ router.get("/users/me", async (req: Request, res: Response) => {
     .where(and(
       eq(reactionsTable.userId, userId),
       eq(reactionsTable.targetType, "fact"),
-      inArray(reactionsTable.reactionType, [...COUNTED_REACTIONS]),
+      holdsCounted(),
     ));
   const likedIds = likedRatings.map((r) => r.factId);
   const likedFacts = likedIds.length ? await db.select().from(factsTable).where(and(inArray(factsTable.id, likedIds), factPublic())).limit(50) : [];
@@ -240,12 +292,14 @@ router.patch("/users/me", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const userId = req.user.id;
 
-  const { displayName, firstName, lastName, pronouns, email, profileImageUrl } = req.body as {
+  const { displayName, firstName, lastName, pronouns, email, password, profileImageUrl } = req.body as {
     displayName?: string;
     firstName?: string;
     lastName?: string;
     pronouns?: string;
     email?: string;
+    /** Asked only with `email`, for an account that has a password (Issue #1717). */
+    password?: unknown;
     profileImageUrl?: unknown;
   };
 
@@ -299,6 +353,8 @@ router.patch("/users/me", async (req: Request, res: Response) => {
   // nsfwModeEnabled is withdrawn (launch Phase 5, S13): ignored if sent.
 
   let emailVerificationPending = false;
+  /** The address the account had when a change was requested, told about it (Issue #1717). */
+  let oldAddress: string | null = null;
 
   if (email !== undefined) {
     if (typeof email !== "string" || !email.includes("@")) {
@@ -306,6 +362,48 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       return;
     }
     const emailNormalized = email.trim().toLowerCase();
+
+    // Issue #1717: a change request is limited per account, and asks for
+    // proof it is the owner: the account's password, or a sign-in on this
+    // session in the last 10 minutes by any method — a member who signs in
+    // with Google or Apple may not know whether the account has a password
+    // (David, UAT T1 of PR #1741). Without both,
+    // a member could mail any stranger without end, and whoever held a
+    // signed-in browser could move the account to their own address and reset
+    // the password from there. Counted before the password is checked, so the
+    // limit also bounds guesses made here.
+    const limit = await checkSharedRateLimit({ endpoint: "users.email-change", userId }, EMAIL_CHANGE_RATE);
+    if (!limit.allowed) {
+      res.setHeader("Retry-After", String(Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000))));
+      res.status(429).json({ error: "Too many email change requests. Please try again later." });
+      return;
+    }
+    const [account] = await db
+      .select({ email: usersTable.email, passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (!account) { res.status(401).json({ error: "Unauthorized" }); return; }
+    const providers = [account.googleLinked ? "google" : null, account.appleLinked ? "apple" : null].filter(Boolean);
+    const typedPassword = typeof password === "string" && password.length > 0 ? password : null;
+    if (typedPassword !== null && account.passwordHash) {
+      if (!(await bcrypt.compare(typedPassword, account.passwordHash))) {
+        res.status(401).json({ error: "That password is not right.", code: "REAUTH_FAILED", hasPassword: true, providers });
+        return;
+      }
+    } else if (!hasRecentSignIn(req.authSession)) {
+      res.status(401).json({
+        error: account.passwordHash
+          ? (providers.length > 0
+            ? "Enter your password, or sign in again, to change your email."
+            : "Enter your password to change your email.")
+          : "Sign in again to confirm it's you, then change your email.",
+        code: "REAUTH_REQUIRED",
+        hasPassword: !!account.passwordHash,
+        providers,
+      });
+      return;
+    }
 
     // Check uniqueness against confirmed emails (not pending)
     const [existing] = await db
@@ -317,6 +415,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       res.status(409).json({ error: "Email is already in use" });
       return;
     }
+    oldAddress = account.email && account.email !== emailNormalized ? account.email : null;
 
     // Store as pendingEmail and send verification
     updates.pendingEmail = emailNormalized;
@@ -339,6 +438,15 @@ router.patch("/users/me", async (req: Request, res: Response) => {
     });
 
     emailVerificationPending = true;
+  }
+
+  if (emailVerificationPending && oldAddress) {
+    // The address the account has now is told, so an owner whose signed-in
+    // browser someone else is using hears of it before the link is opened.
+    const notice = buildEmailChangeRequestedEmail(updates.pendingEmail as string, `${getSiteBaseUrl()}/profile`);
+    sendEmail({ to: oldAddress, kind: "email_change_requested", ...notice }).catch((err) => {
+      logger.error({ err }, "[users] Failed to send the email change notice to the current address");
+    });
   }
 
   if (Object.keys(updates).length > 0) {

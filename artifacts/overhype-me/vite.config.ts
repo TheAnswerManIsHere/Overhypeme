@@ -1,10 +1,10 @@
-import { execSync } from "node:child_process";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
+import { showInDevOverlay } from "./build/devOverlayFilter";
 
 // Single source of truth for the Sentry release name. Used by both the source-map
 // upload plugin (below) AND injected into the client bundle as
@@ -16,13 +16,6 @@ const sentryRelease =
   "dev";
 // Inject into Vite's env so import.meta.env.VITE_SENTRY_RELEASE picks it up at build time.
 process.env.VITE_SENTRY_RELEASE = sentryRelease;
-// The Facts hero-card prototype shows the build it is (Issue #1673): the
-// commit the dev server or the build started from.
-if (!process.env.VITE_BUILD_SHA) {
-  try {
-    process.env.VITE_BUILD_SHA = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-  } catch { /* no git: the page says "dev" */ }
-}
 
 // PORT and BASE_PATH are only required for the dev server, not during `vite build`.
 const isBuild = process.argv.includes("build");
@@ -73,7 +66,8 @@ export default defineConfig({
     standalonePages(),
     react(),
     tailwindcss(),
-    runtimeErrorOverlay(),
+    // Shows the app's own errors only; see build/devOverlayFilter.ts.
+    runtimeErrorOverlay({ filter: showInDevOverlay }),
     // Upload source maps to Sentry on production builds. Skipped automatically
     // when SENTRY_AUTH_TOKEN is missing (e.g. local dev or contributor builds).
     // Must be the LAST plugin so it runs after the build has emitted assets.
@@ -197,6 +191,19 @@ export default defineConfig({
       // but pre-bundling is the more targeted fix).
       "recharts",
       "lucide-react",
+      // Many-file ESM packages on every page's first load. Left on-demand,
+      // each is served one module per file — over a thousand requests on the
+      // home page together — and a cold cache (a private window) has to fetch
+      // them all before the first render; iOS Safari stalls on a white screen
+      // until reloaded (e2e/devColdLoad.spec.ts holds the budget). "zod" and
+      // "zod/v4" are pre-bundled together so they share one instance, and
+      // lib/zodConfig's jitless setting reaches both.
+      "date-fns",
+      "framer-motion",
+      "@sentry/react",
+      "zod",
+      "zod/v4",
+      "@tanstack/react-query",
     ],
   },
   server: {

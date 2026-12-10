@@ -19,6 +19,7 @@ import { expect, test, type Browser, type Page, type Route } from "@playwright/t
 import { NO_REACTIONS, factDetail, memeDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
+import { clickFinishSetUp } from "./helpers/finishSetUp";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } from "./helpers/testAccounts";
 
 const FACT_ID = 6301;
@@ -111,9 +112,7 @@ async function registerConfirmOnboard(page: Page, email: string, name: string, p
   await page.getByLabel("Day", { exact: true }).fill("15");
   await page.getByLabel("Year", { exact: true }).fill("1990");
   await page.getByTestId("onboard-legal-agree").check();
-  const finish = page.getByRole("button", { name: "Finish set-up" });
-  await expect(finish).toBeEnabled({ timeout: 30_000 });
-  await finish.click();
+  await clickFinishSetUp(page);
   await page.getByRole("button", { name: "Skip for now" }).click();
 }
 
@@ -195,7 +194,10 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
     // Content first (identity flow): the meme, with no name asked.
     await expect(page.getByTestId("identity-name-input")).toHaveCount(0);
     await page.getByTestId("make-your-own").filter({ visible: true }).click();
-    await registerConfirmOnboard(page, `loop-meme+${Date.now()}@example.test`, "Robin");
+    // A nameless visitor is asked for the name first, then goes on to Create account (Issue #1731).
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-name-input").fill("Robin");
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-save").click();
+    await registerConfirmOnboard(page, `loop-meme+${Date.now()}@example.test`, "Robin", "Robin");
     await expectBuilderOnFact(page);
     expect((await currentUser(page))?.["displayName"]).toBe("Robin");
     await page.context().close();
@@ -208,7 +210,10 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
     await expect(page.getByTestId("overhype-image")).toBeVisible();
     await expect(page.getByTestId("identity-name-input")).toHaveCount(0);
     await page.getByTestId("make-your-own").click();
-    await registerConfirmOnboard(page, `loop-overhype+${Date.now()}@example.test`, "Jordan");
+    // A nameless visitor is asked for the name first, then goes on to Create account (Issue #1731).
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-name-input").fill("Jordan");
+    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-save").click();
+    await registerConfirmOnboard(page, `loop-overhype+${Date.now()}@example.test`, "Jordan", "Jordan");
     await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`), { timeout: 30_000 });
     await expect(page.getByTestId("ai-picture-who")).toBeVisible();
     await page.context().close();

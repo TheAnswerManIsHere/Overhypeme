@@ -24,6 +24,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /auth/dev-admin-login": { allowed: true, why: "signing in (dev admin)", beforeLookup: true },
   "POST /auth/forgot-password": { allowed: true, why: "recovering a sign-in, so an admin can reach the switch", beforeLookup: true },
   "POST /auth/reset-password": { allowed: true, why: "recovering a sign-in, so an admin can reach the switch", beforeLookup: true },
+  "POST /auth/verify-email": { allowed: true, why: "verifying an address with its link, as the link's GET does (Issue #1714)" },
   // Behind real admin privilege, checked in the handler.
   "POST /auth/toggle-admin-mode": { allowed: true, why: "admin only", beforeLookup: true },
   "POST /ai/tokenize-enrichment": { allowed: true, why: "admin only (requireAdmin)" },

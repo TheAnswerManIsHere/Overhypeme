@@ -1,6 +1,6 @@
 # Deferred Engineering Work
 
-Last maintenance pass: 2026-12-05 — the `/maintenance` run updates this line
+Last maintenance pass: 2026-12-07 — the `/maintenance` run updates this line
 every pass (it is the durable window boundary the batched documentation
 harvest reads).
 
@@ -517,8 +517,19 @@ re-gather it when the work is scheduled.
     Build, Test, Frontend Test and E2E Smoke, so the overrides failure of
     #1376 did not recur on it. It is held, not merged: see *Dependabot #1503
     held* below.
+  - **Sixth pass, 2026-12-07.** `pnpm audit --prod` on `main` (`7baca83`)
+    reports critical 0, high 0, moderate 14, low 1, unchanged from the fifth
+    pass, so no sweep. The hand bump the fifth pass committed to shipped as
+    PR #1712 (`vitest`, `@vitest/mocker` and `@vitest/coverage-v8` to 4.1.12,
+    `fast-xml-parser` to 5.12.1), replacing #1503. The full audit, dev
+    dependencies included, now shows critical 1 and high 3, all published
+    2026-12-01 to 12-04 and all dev-only: `cross-spawn` 7.0.6 under `c8`
+    (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, each
+    exploitable only on Windows) and `ws` 8.21.0 under `wrangler`'s
+    `miniflare` (GHSA-37g9-w4hg-h9qr, a local dev server). They are outside
+    this entry's production rule and are left to Dependabot.
 
-- **Dependabot #1503 held: its `vitest` 4.1.11 is still vulnerable, and it splits the coverage provider (2026-12-05 `/maintenance`).**
+- **~~Dependabot #1503 held: its `vitest` 4.1.11 is still vulnerable, and it splits the coverage provider (2026-12-05 `/maintenance`).~~ — SHIPPED, PR #1712 (2026-12-07 `/maintenance`); #1503 closed as superseded.**
   - **What.** Replace the grouped bump #1503 with one that takes
     `fast-xml-parser` to 5.12.1 and `vitest`, `@vitest/mocker` and
     `@vitest/coverage-v8` together to 4.1.12.
@@ -1129,6 +1140,14 @@ re-gather it when the work is scheduled.
     unopened. 139 more PRs merged in this pass's window (2026-11-30 06:34 →
     2026-12-05), about 120 of them product features and fixes. Nothing was
     harvested; the Seed pass still starts its window on 2026-10-12.
+  - **Checked 2026-12-07 `/maintenance`: not fired.** Seed's phase, #1705,
+    has an approved plan and is in coding, waiting for the freeze, but the
+    launch has not reached Seed: the invite gate that opens it is not yet
+    enforced (`artifacts/api-server/src/lib/seedInvites.ts`: "Until launch
+    Phase 18 a sign-up without an invite still succeeds"). 39 more PRs merged
+    in this pass's window (2026-12-05 20:40 → 2026-12-07 23:00), 28 of them in
+    the standard review loop. Nothing was harvested; the Seed pass still starts its window
+    on 2026-10-12.
 
 ---
 

@@ -9,6 +9,10 @@
  * review-wide render grid, its scenario checkboxes and the "How the AI read
  * this fact" panel stay gone.
  *
+ * Approved Renders' face cut-out (Issue #1733; plan
+ * PLAN_EXAMPLE_MASK_HARDENING.md): a gag whose hero render has no cut-out
+ * locks Approve for production, and Save in the editor there unlocks it.
+ *
  * The review and its gags are stubbed: what the server does with the approval
  * (the per-gag gate, the hashtags) is tested against the real database in the
  * api-server suites.
@@ -49,7 +53,7 @@ function gag(id: number, slot: number): GagView {
   };
 }
 
-async function stubReview(page: Page, stage: "gags" | "test_renders" = "test_renders", draftReady: FactGagsView["draftReady"] = { ok: true, reason: null }): Promise<{ approvals: () => unknown[]; view: FactGagsView; state: { stage: string } }> {
+async function stubReview(page: Page, stage: "gags" | "test_renders" = "test_renders", draftReady: FactGagsView["draftReady"] = { ok: true, reason: null }, reading?: () => unknown): Promise<{ approvals: () => unknown[]; view: FactGagsView; state: { stage: string } }> {
   const approvals: unknown[] = [];
   // The stage the review reads at: a test moves it as the server would.
   const state = { stage: stage as string };
@@ -68,7 +72,7 @@ async function stubReview(page: Page, stage: "gags" | "test_renders" = "test_ren
     route.fulfill({ json: { reviews: [row], total: 1, page: 1, limit: 20 } }));
   await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}(\\?.*)?$`), (route: Route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { ...row, workflowStage: state.stage, stagingFact: { ...row.stagingFact, enrichment: classification }, visualConcepts: { status: "ok", candidates: [], current: true, generatedAt: CREATED } } })
+      ? route.fulfill({ json: { ...row, workflowStage: state.stage, stagingFact: { ...row.stagingFact, enrichment: classification }, visualConcepts: { status: "ok", candidates: [], current: true, generatedAt: CREATED }, ...(reading ? { reading: reading() } : {}) } })
       : route.continue());
   await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}/approve-for-production$`), (route: Route) => {
     approvals.push(route.request().postDataJSON());
@@ -186,6 +190,29 @@ test.describe("Admin · moderation · Gags and renders", () => {
     await expect(go).toBeEnabled();
   });
 
+  test("tapping a step in the review's header opens that step; a step with no screen at this stage is not a button", async ({ page }) => {
+    await stubReview(page);
+    await page.goto("/admin/moderation");
+    await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
+
+    await page.getByTestId("step-tab-render").click();
+    await expect(page.getByTestId("approved-gag")).toHaveCount(2);
+    await page.getByTestId("step-tab-triage").click();
+    await expect(page.getByTestId("continue-approved-renders")).toHaveCount(0);
+    await expect(page.getByTestId("continue-reading"), "Triage continues to Reading, the next step").toBeVisible();
+    await page.getByTestId("step-tab-concept").click();
+    await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
+
+    // Reading stays reachable past its stage (Issue #1764); the current step is not a button.
+    await expect(page.getByTestId("step-tab-reading")).toHaveRole("button");
+    await expect(page.getByTestId("step-tab-concept")).toHaveAttribute("aria-current", "step");
+
+    // Unsaved gag edits keep Approved Renders shut, as they do its Continue button.
+    await page.getByTestId("gag-card").first().getByTestId("visual-concept-textarea").fill("{NAME} outlifts two forklifts.");
+    await expect(page.getByTestId("step-tab-render")).not.toHaveRole("button");
+  });
+
   // Issue #1304 (plan PLAN_RENDER_HISTORY.md D3 and D6): the approved render is
   // locked beside the working one, and each gag's history opens to its renders,
   // pages, and deletes an old one after a confirmation naming it.
@@ -271,5 +298,152 @@ test.describe("Admin · moderation · Gags and renders", () => {
     await expect(page.getByTestId("gags-step-hint")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Advanced Options/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Reject", exact: true }), "Reject is on the Gags step too").toBeVisible();
+  });
+
+  test("Approved Renders: a hero render without its face cut-out locks Approve, and Save there unlocks it (Issue #1733)", async ({ page }) => {
+    const reason = "Gag 1 needs its face cut-out placed on the male render.";
+    const server = await stubReview(page, "test_renders", { ok: false, reason });
+    const hero = { attemptId: 11, imageUrl: "/api/admin/e2e-pictures/11.svg" };
+    server.view.gags[0]!.pendingExamples.male = hero;
+    server.view.gags[0]!.roles.male.approvedNext = hero;
+    await page.route(/\/api\/admin\/e2e-pictures\/\d+\.svg$/, (route: Route) => route.fulfill({ status: 200, contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"><rect width="800" height="1200" fill="#3a6"/></svg>' }));
+    const saves: unknown[] = [];
+    await page.route(/\/api\/admin\/example-face-masks\/11$/, (route: Route) => {
+      if (route.request().method() === "PUT") {
+        saves.push(route.request().postDataJSON());
+        server.view.draftReady = { ok: true, reason: null };
+        return route.fulfill({ json: { faceMask: route.request().postDataJSON() } });
+      }
+      return route.fulfill({ json: { faceMask: null } });
+    });
+
+    await page.goto("/admin/moderation");
+    await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    await page.getByTestId("continue-approved-renders").click();
+    const approve = page.getByTestId("approve-for-production");
+    await expect(approve).toBeDisabled();
+    await expect(page.getByText(`Approve is locked: ${reason}`)).toBeVisible();
+
+    const editor = page.getByTestId("face-mask-editor");
+    await expect(editor).toHaveAttribute("data-attempt-id", "11");
+    await expect(editor.getByTestId("face-mask-status")).toContainText("cannot go live until one is saved");
+    await editor.getByTestId("face-mask-save").click();
+    await expect.poll(() => saves.length, { message: "the placement is saved" }).toBe(1);
+    await expect(approve, "Save reloads the readiness and unlocks Approve").toBeEnabled();
+    await expect(page.getByText(/Approve is locked/)).toHaveCount(0);
+  });
+});
+
+/**
+ * Reading past its first pass (Issue #1764): reachable from the header and the
+ * Back and Continue buttons at both later stages; it shows the approved note
+ * and the AI's own draft; a re-run updates live, also after leaving Reading and
+ * coming back; finishing adopts nothing; "Use this note" sends the shown text
+ * with its reading and the approved note follows; the review never moves.
+ */
+test.describe("Admin · moderation · Reading past its first pass", () => {
+  test.beforeEach(async ({ context, page }) => {
+    const login = await context.request.post("/api/auth/dev-admin-login");
+    expect(login.ok(), `dev-admin-login should be 200, got ${login.status()}`).toBe(true);
+    await page.setViewportSize(DESKTOP);
+  });
+
+  const FIRST_DRAFT = "Normally people watch sharks; here the sharks hold a week for Alex.";
+  const NEW_DRAFT = "The forklift is the one that feels outclassed.";
+  const research = { references: [{ phrase: "forklift", meaning: "A warehouse lifting truck.", pictureImplication: "Alex beside a real forklift.", sources: [] }] };
+  const run = (id: number, status: "ok" | "pending", draftNote: string | null) => ({
+    id, status, research: status === "ok" ? research : null, draftNote, error: null, createdAt: CREATED, completedAt: status === "ok" ? CREATED : null,
+  });
+
+  /** A stateful reading: run 77 approved (edited); a retry starts run 78, which lands after two polls. */
+  async function stubReading(page: Page, stage: "gags" | "test_renders", useStatus = 200) {
+    const saves: Array<{ text: string; readingId?: number }> = [];
+    let retries = 0;
+    let polls = 0;
+    let approved = { text: "The forklift loses, and knows it.", readingId: 77, approvedBy: "a1", approvedAt: CREATED };
+    const reading = () => {
+      if (retries === 0) return { latest: run(77, "ok", FIRST_DRAFT), approved, lastOk: run(77, "ok", FIRST_DRAFT) };
+      const done = ++polls > 2;
+      return {
+        latest: done ? run(78, "ok", NEW_DRAFT) : run(78, "pending", null),
+        approved,
+        lastOk: done ? run(78, "ok", NEW_DRAFT) : run(77, "ok", FIRST_DRAFT),
+      };
+    };
+    const server = await stubReview(page, stage, { ok: true, reason: null }, reading);
+    await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}/reading/retry$`), (route: Route) => {
+      retries++;
+      return route.fulfill({ status: 202, json: { success: true, readingId: 78 } });
+    });
+    await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}/humor-note$`), (route: Route) => {
+      const body = route.request().postDataJSON() as { text: string; readingId?: number };
+      saves.push(body);
+      if (useStatus !== 200) {
+        return route.fulfill({ status: useStatus, json: { error: "A newer reading replaced the one on your screen. Check it, then use the note you want.", code: "READING_REPLACED" } });
+      }
+      approved = { ...approved, text: body.text, readingId: body.readingId ?? approved.readingId };
+      return route.fulfill({ json: { humorNote: { text: body.text, readingId: body.readingId, approvedBy: "a1", approvedAt: CREATED }, ideasRewritten: true } });
+    });
+    return { ...server, saves: () => saves };
+  }
+
+  for (const stage of ["gags", "test_renders"] as const) {
+    test(`at ${stage}: Reading is a step like the others, a re-run lands live, and Use this note adopts it`, async ({ page }) => {
+      const server = await stubReading(page, stage);
+      await page.goto("/admin/moderation");
+      await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+      await expect(page.getByTestId("workbench-phase")).toBeVisible();
+
+      // The header opens Reading; it shows the approved note and the AI's own draft, and no first-pass Approve.
+      await page.getByTestId("step-tab-reading").click();
+      await expect(page.getByTestId("reading-approved-note")).toContainText("The forklift loses, and knows it.");
+      await expect(page.getByTestId("reading-original-draft")).toContainText(FIRST_DRAFT);
+      await expect(page.getByTestId("reading-research")).toContainText("A warehouse lifting truck.");
+      await expect(page.getByTestId("approve-reading")).toHaveCount(0);
+
+      // Back and Continue walk the steps in order.
+      await page.getByTestId("continue-gags").click();
+      await expect(page.getByTestId("workbench-phase")).toBeVisible();
+      await page.getByTestId("back-to-reading").click();
+      await expect(page.getByTestId("reading-revisit")).toBeVisible();
+      await page.getByTestId("back-to-triage").click();
+      await page.getByTestId("continue-reading").click();
+      await expect(page.getByTestId("reading-revisit")).toBeVisible();
+
+      // Run it again: the approved note stays, Continue stays available.
+      await page.getByTestId("reading-run-again").click();
+      await expect(page.getByTestId("reading-pending")).toBeVisible();
+      await expect(page.getByTestId("reading-approved-note")).toBeVisible();
+      await expect(page.getByTestId("continue-gags")).toBeEnabled();
+
+      // Leave Reading and come back: the finished reading is there without a refresh, and nothing was adopted.
+      await page.getByTestId("continue-gags").click();
+      await page.getByTestId("step-tab-reading").click();
+      await expect(page.getByTestId("reading-new-note")).toHaveValue(NEW_DRAFT, { timeout: 15_000 });
+      await expect(page.getByTestId("reading-approved-note")).toContainText("The forklift loses, and knows it.");
+      expect(server.saves(), "finishing a re-run adopts nothing").toEqual([]);
+
+      await page.getByTestId("reading-new-note").fill("The forklift asks Alex for a spot.");
+      await page.getByTestId("use-reading-note").click();
+      await expect.poll(() => server.saves()).toEqual([{ text: "The forklift asks Alex for a spot.", readingId: 78 }]);
+      await expect(page.getByTestId("reading-approved-note")).toContainText("The forklift asks Alex for a spot.");
+      await expect(page.getByTestId("reading-new-draft"), "the adopted reading is the note's source now").toHaveCount(0);
+      expect(server.state.stage, "the review never moved").toBe(stage);
+      await expect(page.getByTestId("step-tab-reading")).toHaveAttribute("aria-current", "step");
+    });
+  }
+
+  test("Use this note shows the server's refusal of a replaced reading", async ({ page }) => {
+    const server = await stubReading(page, "test_renders", 409);
+    await page.goto("/admin/moderation");
+    await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    await page.getByTestId("step-tab-reading").click();
+    await page.getByTestId("reading-run-again").click();
+    await expect(page.getByTestId("reading-new-note")).toHaveValue(NEW_DRAFT, { timeout: 15_000 });
+    await page.getByTestId("use-reading-note").click();
+    await expect(page.getByTestId("reading-use-error")).toContainText("A newer reading replaced the one on your screen");
+    await expect(page.getByTestId("reading-approved-note")).toContainText("The forklift loses, and knows it.");
+    expect(server.saves()).toHaveLength(1);
   });
 });

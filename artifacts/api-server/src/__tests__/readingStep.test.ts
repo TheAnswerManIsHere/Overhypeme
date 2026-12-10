@@ -171,12 +171,103 @@ describe("Try again", () => {
     assert.deepEqual(actions, [{ action: "reading_requested", factId, detail: { readingId: run.id, after: "failed" } }]);
   });
 
-  it("is refused anywhere but Reading (REVIEW_MOVED)", async () => {
-    const { reviewId } = await accepted();
-    await db.update(pendingReviewsTable).set({ workflowStage: "gags" }).where(eq(pendingReviewsTable.id, reviewId));
+  it("is refused on a resolved review (REVIEW_MOVED)", async () => {
+    const { reviewId, readingId } = await accepted();
+    await readingJobHandler.onAbandon!({ payload: { readingId }, lastError: "x" } as never);
+    await db.update(pendingReviewsTable).set({ status: "rejected", workflowStage: "rejected" }).where(eq(pendingReviewsTable.id, reviewId));
     const res = await request(app).post(url(reviewId, "reading/retry")).send({});
     assert.equal(res.status, 409);
     assert.equal(res.body.code, "REVIEW_MOVED");
+  });
+});
+
+/**
+ * Reading past its first pass (Issue #1764): the reading can be run again at
+ * gags and test_renders without moving the review or touching the ideas, and
+ * "Use this note" adopts a newer reading through the humor-note save, recording
+ * it as the note's source.
+ */
+describe("Reading past its first pass", () => {
+  /** A review whose note was approved from its first run, then moved to `stage`. */
+  async function past(stage: "gags" | "test_renders") {
+    const { reviewId, factId, readingId } = await accepted();
+    await runReadingJob({ readingId }, { read: read() });
+    const ok = await request(app).post(url(reviewId, "approve-reading")).send({ text: "The sharks are the audience.", readingId });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    await db.update(pendingReviewsTable).set({ workflowStage: stage }).where(eq(pendingReviewsTable.id, reviewId));
+    return { reviewId, factId, readingId, ideasBefore: (await ideaJobs(reviewId)).length };
+  }
+
+  for (const stage of ["gags", "test_renders"] as const) {
+    it(`at ${stage}: a re-run starts, stores its result, moves nothing and queues no ideas`, async () => {
+      const { reviewId, factId, readingId, ideasBefore } = await past(stage);
+      const res = await request(app).post(url(reviewId, "reading/retry")).send({});
+      assert.equal(res.status, 202, JSON.stringify(res.body));
+      const busy = await request(app).post(url(reviewId, "reading/retry")).send({});
+      assert.equal(busy.status, 409, "refused while the re-run is in flight");
+      assert.equal(busy.body.code, "READING_PENDING");
+
+      // While it runs, the detail keeps the last finished reading beside it.
+      const mid = await request(app).get(`/api/admin/reviews/${reviewId}`);
+      assert.equal(mid.body.reading.latest.status, "pending");
+      assert.equal(mid.body.reading.lastOk.id, readingId);
+      assert.equal(mid.body.reading.lastOk.draftNote, RESULT.humorNote);
+
+      await runReadingJob({ readingId: res.body.readingId }, { read: read({ ...RESULT, humorNote: "Sharks plan their week around Alex." }) });
+      assert.equal((await latestReading(factId))!.status, "ok");
+      assert.equal((await reviewRow(reviewId)).workflowStage, stage, "the re-run never moves the review");
+      assert.equal((await ideaJobs(reviewId)).length, ideasBefore, "a finished re-run past Reading queues no ideas");
+      const f = await factRow(factId);
+      assert.equal(f.humorNote, "The sharks are the audience.", "nothing is adopted until Use this note");
+      assert.equal(f.humorNoteReadingId, readingId);
+
+      const after = await request(app).get(`/api/admin/reviews/${reviewId}`);
+      assert.equal(after.body.reading.latest.id, res.body.readingId);
+      assert.equal(after.body.reading.lastOk.id, res.body.readingId, "the latest stands in when it is ok");
+    });
+  }
+
+  it("Use this note adopts the latest finished reading: text, source, ideas; the review stays", async () => {
+    const { reviewId, factId, ideasBefore } = await past("test_renders");
+    const retry = await request(app).post(url(reviewId, "reading/retry")).send({});
+    await runReadingJob({ readingId: retry.body.readingId }, { read: read({ ...RESULT, humorNote: "Sharks plan their week around Alex." }) });
+    const res = await request(app).put(url(reviewId, "humor-note")).send({ text: "Sharks plan around Alex.", readingId: retry.body.readingId });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.humorNote.readingId, retry.body.readingId);
+    assert.equal(res.body.ideasRewritten, true);
+    const f = await factRow(factId);
+    assert.equal(f.humorNote, "Sharks plan around Alex.");
+    assert.equal(f.humorNoteReadingId, retry.body.readingId);
+    assert.equal((await reviewRow(reviewId)).workflowStage, "test_renders");
+    assert.equal((await ideaJobs(reviewId)).length, ideasBefore + 1, "a changed note writes fresh ideas");
+    const [action] = await db.select({ detail: adminActionsTable.detail }).from(adminActionsTable)
+      .where(and(eq(adminActionsTable.reviewId, reviewId), eq(adminActionsTable.action, "humor_note_save")));
+    assert.deepEqual(action!.detail, { text: "Sharks plan around Alex.", readingId: retry.body.readingId });
+  });
+
+  it("Use this note refuses a reading that is not the latest, or not finished, and changes nothing", async () => {
+    const { reviewId, factId, readingId } = await past("gags");
+    const retry = await request(app).post(url(reviewId, "reading/retry")).send({});
+    const pending = await request(app).put(url(reviewId, "humor-note")).send({ text: "Too soon.", readingId: retry.body.readingId });
+    assert.equal(pending.status, 409);
+    assert.equal(pending.body.code, "READING_NOT_READY");
+    const stale = await request(app).put(url(reviewId, "humor-note")).send({ text: "Old reading.", readingId });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.code, "READING_REPLACED");
+    const f = await factRow(factId);
+    assert.equal(f.humorNote, "The sharks are the audience.");
+    assert.equal(f.humorNoteReadingId, readingId);
+  });
+
+  it("the Edit link's save (no reading) keeps the note's source", async () => {
+    const { reviewId, factId, readingId } = await past("gags");
+    const retry = await request(app).post(url(reviewId, "reading/retry")).send({});
+    await runReadingJob({ readingId: retry.body.readingId }, { read: read() });
+    const res = await request(app).put(url(reviewId, "humor-note")).send({ text: "Edited by hand." });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const f = await factRow(factId);
+    assert.equal(f.humorNote, "Edited by hand.");
+    assert.equal(f.humorNoteReadingId, readingId, "the source is the reading the note was approved from");
   });
 });
 

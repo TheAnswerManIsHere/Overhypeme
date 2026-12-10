@@ -1,3 +1,4 @@
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { buildFactSummaries } from "../lib/factSummaries";
 import { publicHandleOf } from "../lib/contentVisibility";
@@ -13,7 +14,7 @@ import {
   pendingReviewsTable,
 } from "@workspace/db/schema";
 import { getViewerReactions, reactionFields } from "../lib/reactions";
-import { isRanked, openingTab, ranksOf, tabCatalogue, tabOrder } from "../lib/factTabs";
+import { isRanked, numbered, openingTab, publicFactWithRank, tabCatalogue, tabOrder, type FactSort, type RankedSort } from "../lib/factTabs";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
@@ -24,10 +25,11 @@ import { eq, sql, desc, asc, ilike, and, inArray } from "drizzle-orm";
 import {
   ListFactsQueryParams, GetFactParams,
   ListCommentsParams, ListCommentsQueryParams, AddCommentParams, AddCommentBody,
+  GetFactHeroPicturesQueryParams,
 } from "@workspace/api-zod";
 import { factMatches } from "../lib/textMatch";
 import { heroPictures } from "../lib/heroPictures";
-import { z } from "zod";
+import { loadFaceMasks } from "../lib/exampleFaceMasks";
 
 const router: IRouter = Router();
 
@@ -80,19 +82,21 @@ router.get("/facts", async (req: Request, res: Response) => {
 
   // The Facts page's tabs (Issue #1616): Hot Now (`trending`), G.O.A.T
   // (`top`), Freshly Minted (`newest`) and Discover, each ordered by
-  // lib/factTabs.ts.
-  const order = tabOrder(sort, seed);
+  // lib/factTabs.ts. Hot Now and G.O.A.T read their page and each fact's number
+  // in the unfiltered catalogue in one statement, ordered by that number, so the
+  // numbers never depend on this response and describe one state (Issue #1646).
+  const n = isRanked(sort) ? numbered(sort) : null;
   const [[{ count }], rows] = await Promise.all([
     db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where),
-    db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset),
+    n
+      ? db.select({ fact: factsTable, rank: n.rank }).from(factsTable).innerJoin(n, eq(n.id, factsTable.id))
+        .where(where).orderBy(asc(n.rank)).limit(limit).offset(offset)
+      : db.select({ fact: factsTable }).from(factsTable).where(where)
+        .orderBy(...tabOrder(sort as Exclude<FactSort, RankedSort>, seed)).limit(limit).offset(offset),
   ]);
-  // Hot Now and G.O.A.T carry each fact's rank in the unfiltered catalogue,
-  // never its place in this response.
-  const [summaries, ranks] = await Promise.all([
-    buildFactSummaries(rows, req.user?.id),
-    isRanked(sort) ? ranksOf(sort, rows.map((r) => r.id)) : null,
-  ]);
-  res.json({ facts: ranks ? summaries.map((s) => ({ ...s, rank: ranks.get(s.id) })) : summaries, total: count });
+  const ranks = new Map(rows.map((r) => [r.fact.id, "rank" in r ? Number(r.rank) : undefined]));
+  const summaries = await buildFactSummaries(rows.map((r) => r.fact), req.user?.id);
+  res.json({ facts: n ? summaries.map((s) => ({ ...s, rank: ranks.get(s.id) })) : summaries, total: count });
 });
 
 // GET /facts/opening-tab — where the bare Facts address goes: Hot Now once
@@ -101,14 +105,15 @@ router.get("/facts/opening-tab", async (_req: Request, res: Response) => {
   res.json(await openingTab());
 });
 
-// GET /facts/:factId
-// The Facts page hero card's pictures (Issue #1673, prototype): for the facts
-// on screen, the member's own Overhype of themselves, else the gag example.
-// Registered before `/facts/:factId`, which would read the path as an id.
-const heroPicturesQuery = z.object({ ids: z.string().regex(/^\d+(,\d+){0,49}$/) });
+// GET /facts/:factId — below the fixed /facts/* paths.
+
+// GET /facts/hero-pictures — the picture each fact's phone card shows (Issue
+// #1673; plan PLAN_FACTS_HERO_HARDENING.md): the member's own Overhype of
+// themselves, else the gag example, else none, with its shape. Registered
+// before `/facts/:factId`, which would read the path as an id.
 router.get("/facts/hero-pictures", async (req: Request, res: Response) => {
-  const q = heroPicturesQuery.safeParse(req.query);
-  if (!q.success) { res.status(400).json({ error: "ids: up to 50 fact ids, comma-separated" }); return; }
+  const q = GetFactHeroPicturesQueryParams.safeParse(req.query);
+  if (!q.success) { res.status(400).json({ error: "ids: one to fifty fact ids, comma-separated" }); return; }
   const ids = [...new Set(q.data.ids.split(",").map(Number))];
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ pictures: await heroPictures(ids, req.user?.id ?? null) });
@@ -117,9 +122,10 @@ router.get("/facts/hero-pictures", async (req: Request, res: Response) => {
 router.get("/facts/:factId", async (req: Request, res: Response) => {
   const parsed = GetFactParams.safeParse(req.params);
   if (!parsed.success) { res.status(400).json({ error: "Invalid params" }); return; }
-  const [fact] = await db.select().from(factsTable).where(and(eq(factsTable.id, parsed.data.factId), factPublic())).limit(1);
-  if (!fact) { res.status(404).json({ error: "Fact not found" }); return; }
-  const [{ rank }] = await db.select({ rank: sql<number>`(count(*) + 1)::int` }).from(factsTable).where(and(sql`${factsTable.wilsonScore} > ${fact.wilsonScore}`, factPublic()));
+  // The public fact and its G.O.A.T number, read together (Issue #1646).
+  const found = await publicFactWithRank(parsed.data.factId);
+  if (!found) { res.status(404).json({ error: "Fact not found" }); return; }
+  const { fact, rank } = found;
   const [summary] = await buildFactSummaries([fact], req.user?.id);
 
   // Whether "Overhype me" leads anywhere: the same offered-gag rule the
@@ -140,8 +146,10 @@ router.get("/facts/:factId", async (req: Request, res: Response) => {
   // What each offered gag looks like, shown to anyone on the fact page (Launch
   // Phase 7, increment 3). Only the male example: the one every gag has, and
   // the one the Overhype page shows (plan PLAN_PHASE7_OVERHYPES.md §3, §6).
+  // Each carries where a moderator placed its face cut-out (Issue #1733).
+  const faceMasks = await loadFaceMasks(offered.flatMap((g) => g.examples.male == null ? [] : [g.examples.male]));
   const overhypeExamples = offered.flatMap((g) => g.examples.male == null ? []
-    : [{ gagId: g.gagId, description: g.description, imageUrl: exampleImagePath(g.examples.male) }]);
+    : [{ gagId: g.gagId, description: g.description, imageUrl: exampleImagePath(g.examples.male), faceMask: faceMasks.get(g.examples.male) ?? null }]);
   res.json({ ...summary, rank, links, canOverhype: offered.length > 0, overhypeExamples });
 });
 
@@ -253,7 +261,7 @@ router.post("/facts/:factId/share", async (req: AuthenticatedRequest, res: Respo
   const rateLimit = await checkSharedRateLimit(
     {
       endpoint: "facts.share",
-      ip: req.ip ?? null,
+      ip: ipFromRequest(req),
       userId: req.user?.id ?? null,
     },
     { limit: 30, windowMs: 60_000 },
@@ -304,7 +312,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
 
   const orderBy = sort === "new"
     ? [desc(commentsTable.createdAt)]
-    : [desc(commentsTable.reactionTotal), desc(commentsTable.createdAt)];
+    : [desc(commentsTable.reactionPeople), desc(commentsTable.createdAt)];
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
 
   // The viewer's own comments still waiting for review are shown to them, and

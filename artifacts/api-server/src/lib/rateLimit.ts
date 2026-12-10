@@ -157,7 +157,7 @@ export const FACT_SUBMIT_PENDING_CAP = parsePositiveInt(process.env.FACT_SUBMIT_
 function rateLimitScope(req: Request): { ip: string; userId?: string } {
   const sid = getSessionId(req);
   return {
-    ip: req.ip ?? "unknown",
+    ip: ipFromRequest(req),
     userId: sid,
   };
 }

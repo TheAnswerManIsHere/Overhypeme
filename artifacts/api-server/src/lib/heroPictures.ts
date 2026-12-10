@@ -1,21 +1,30 @@
 /**
- * @purpose The Facts page hero card's picture (Issue #1673, prototype phase; plan docs/plans/PLAN_FACTS_HERO_CARD.md §2): for each fact on screen, the signed-in member's newest finished, live Overhype of that fact that shows THEM (Q17: 1 — never one of a friend or a pet), else the fact's gag example, else nothing (the page draws a placeholder, Q18). Chosen from stored records with no recent-pictures cap, so a newer picture of someone else never hides an older one of the member (Astra, C2). An older picture with no recorded subject counts only when it was drawn as a person (C3).
+ * @purpose The picture each fact's card shows on the phone Facts page (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md): the signed-in member's newest finished, live Overhype of that fact that shows THEM (Q17: 1 — never one of a friend or a pet), else the first offered gag's approved male example (the one the fact page shows first), else nothing (the page draws a placeholder, Q18) — with the picture's shape, which decides whether the card puts it on the right or under the fact. Chosen from stored records with no recent-pictures cap, so a newer picture of someone else never hides an older one of the member. An older picture with no recorded subject counts only when it was drawn as a person.
  * @subsystem public-site
  */
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, imagePromptAttemptsTable, userAiImagesTable } from "@workspace/db";
-import { availableGags, exampleImagePath } from "./gags/resolver";
+import { exampleImagePath, offeredExamplePictures } from "./gags/resolver";
 import { liveContent } from "./contentVisibility";
 import { rowRestricted } from "./reports/restrictions";
+import { shapeOf, type OverhypeShape } from "./overhypes";
+import { loadFaceMasks } from "./exampleFaceMasks";
+import type { StoredExampleFaceMask } from "@workspace/db";
 
-export type HeroPicture = { factId: number; imageUrl: string | null; source: "own" | "example" | null };
+export type HeroPicture =
+  | { factId: number; imageUrl: string; source: "own"; shape: OverhypeShape; faceMask: null }
+  | { factId: number; imageUrl: string; source: "example"; shape: OverhypeShape; faceMask: StoredExampleFaceMask | null }
+  | { factId: number; imageUrl: null; source: null; shape: null; faceMask: null };
+
+/** A picture's address and its shape. */
+type Picture = { imageUrl: string; shape: OverhypeShape };
 
 /** The member's own picture of themselves per fact, newest first; at most one per fact. */
-export async function ownHeroPictures(userId: string, factIds: number[]): Promise<Map<number, string>> {
+export async function ownHeroPictures(userId: string, factIds: number[]): Promise<Map<number, Picture>> {
   if (factIds.length === 0) return new Map();
   const a = imagePromptAttemptsTable;
   const rows = await db
-    .select({ factId: a.factId, attemptId: a.id, storagePath: userAiImagesTable.storagePath, isLive: liveContent(userAiImagesTable), restricted: rowRestricted("overhype") })
+    .select({ factId: a.factId, renderControls: a.renderControls, storagePath: userAiImagesTable.storagePath, isLive: liveContent(userAiImagesTable), restricted: rowRestricted("overhype") })
     .from(a)
     .innerJoin(userAiImagesTable, eq(userAiImagesTable.attemptId, a.id))
     .where(and(
@@ -28,28 +37,25 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
       ),
     ))
     .orderBy(desc(a.id));
-  const out = new Map<number, string>();
+  const out = new Map<number, Picture>();
   for (const r of rows) {
     if (r.factId == null || out.has(r.factId) || !r.isLive || r.restricted) continue;
-    out.set(r.factId, `/api/memes/ai-user/image?storagePath=${encodeURIComponent(r.storagePath)}`);
+    out.set(r.factId, { imageUrl: `/api/memes/ai-user/image?storagePath=${encodeURIComponent(r.storagePath)}`, shape: shapeOf(r.renderControls) });
   }
   return out;
 }
 
-/** The fact's first offered gag's male example (the one the fact page shows first), or null. */
-async function examplePicture(factId: number): Promise<string | null> {
-  const gags = await availableGags(factId);
-  const male = gags.find((g) => g.examples.male != null)?.examples.male;
-  return male == null ? null : exampleImagePath(male);
-}
-
+/** One picture per listed fact, in the order given; the example read is one batch for every fact without its own picture. */
 export async function heroPictures(factIds: number[], userId: string | null): Promise<HeroPicture[]> {
-  const own = userId ? await ownHeroPictures(userId, factIds) : new Map<number, string>();
-  // PROTOTYPE (LEDGER.md): one gag read per fact without its own picture.
-  return Promise.all(factIds.map(async (factId): Promise<HeroPicture> => {
+  const own = userId ? await ownHeroPictures(userId, factIds) : new Map<number, Picture>();
+  const examples = await offeredExamplePictures(factIds.filter((id) => !own.has(id)));
+  // Where a moderator placed the face cut-out on each example (Issue #1733).
+  const masks = await loadFaceMasks([...examples.values()].map((e) => e.attemptId));
+  return factIds.map((factId): HeroPicture => {
     const mine = own.get(factId);
-    if (mine) return { factId, imageUrl: mine, source: "own" };
-    const example = await examplePicture(factId);
-    return example ? { factId, imageUrl: example, source: "example" } : { factId, imageUrl: null, source: null };
-  }));
+    if (mine) return { factId, imageUrl: mine.imageUrl, source: "own", shape: mine.shape, faceMask: null };
+    const example = examples.get(factId);
+    if (example) return { factId, imageUrl: exampleImagePath(example.attemptId), source: "example", shape: shapeOf(example.renderControls), faceMask: masks.get(example.attemptId) ?? null };
+    return { factId, imageUrl: null, source: null, shape: null, faceMask: null };
+  });
 }

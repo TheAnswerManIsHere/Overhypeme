@@ -111,7 +111,7 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
           targetType="fact"
           targetId={fact.id}
           initialCounts={fact.reactionCounts}
-          initialViewerReaction={fact.viewerReaction}
+          initialViewerReactions={fact.viewerReactions}
           stopPropagation
           size={size === "sm" ? "sm" : "md"}
         />

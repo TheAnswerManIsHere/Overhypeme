@@ -30,7 +30,7 @@
 import { type Request } from "express";
 import { usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { BOOTSTRAP_ADMIN_EMAIL, isAdminByEmail } from "./auth";
+import { BOOTSTRAP_ADMIN_EMAIL, isBootstrapAdmin } from "./auth";
 import { userLeaving } from "./contentVisibility";
 
 /** The ids in ADMIN_USER_IDS, read at call time so tests can vary the env. */
@@ -61,10 +61,12 @@ export function isRealAdminSql(): SQL {
     clauses.push(inArray(usersTable.id, ids));
   }
 
-  // Case-insensitive, matching `isAdminByEmail`'s `toLowerCase()` comparison.
+  // Case-insensitive, matching `isAdminByEmail`'s `toLowerCase()` comparison;
+  // verified only, matching `isBootstrapAdmin` (Issue #1711).
   clauses.push(
     and(
       isNotNull(usersTable.email),
+      isNotNull(usersTable.emailVerifiedAt),
       sql`lower(${usersTable.email}) = lower(${BOOTSTRAP_ADMIN_EMAIL})`,
     )!,
   );
@@ -96,8 +98,9 @@ export function isRealAdminRow(row: {
   id: string;
   email: string | null;
   isAdmin: boolean | null;
+  emailVerifiedAt: Date | string | null;
 }): boolean {
-  return !!(row.isAdmin || adminUserIds().includes(row.id) || isAdminByEmail(row.email));
+  return !!(row.isAdmin || adminUserIds().includes(row.id) || isBootstrapAdmin(row.email, row.emailVerifiedAt));
 }
 
 /**

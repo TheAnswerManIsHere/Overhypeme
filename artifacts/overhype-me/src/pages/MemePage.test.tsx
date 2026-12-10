@@ -5,7 +5,8 @@
  * @subsystem public-site
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { identityRequestForTest } from "@/hooks/use-identity-gate";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -41,7 +42,7 @@ const meme = {
   createdById: "creator-9",
   reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
   reactionTotal: 0,
-  viewerReaction: null,
+  viewerReactions: [],
   originalWidth: 1080,
   originalHeight: 1080,
   createdAt: "2026-11-20T12:00:00.000Z",
@@ -98,6 +99,12 @@ describe("MemePage — Make your own (#851; launch Phase 6, increment 3)", () =>
     const location = renderAt("/m/abc");
     const [button] = await screen.findAllByTestId("make-your-own");
     fireEvent.click(button);
+    // A nameless visitor is asked for the name first, then goes on (Issue #1731).
+    expect(location.history.at(-1)).toBe("/m/abc");
+    // The welcome panel takes the name (mounted at route level, not here); once saved, the visitor goes on.
+    const request = identityRequestForTest();
+    expect(request).not.toBeNull();
+    act(() => request!.then!());
     expect(location.history.at(-1)).toBe(`/signup?from=${encodeURIComponent("/facts/42/meme")}`);
   });
 });

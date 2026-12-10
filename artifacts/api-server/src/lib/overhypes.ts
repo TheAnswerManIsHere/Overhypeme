@@ -59,7 +59,8 @@ export interface OverhypeRecord {
   someone: boolean;
 }
 
-function shapeOf(renderControls: unknown): OverhypeShape {
+/** A picture's shape, from the attempt's stored aspect: portrait unless it says landscape or square. */
+export function shapeOf(renderControls: unknown): OverhypeShape {
   const a = (renderControls as { aspectRatio?: unknown } | null)?.aspectRatio;
   return a === "landscape" || a === "square" || a === "portrait" ? a : "portrait";
 }

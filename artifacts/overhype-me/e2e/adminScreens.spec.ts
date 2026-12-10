@@ -26,7 +26,7 @@ const DESKTOP = { width: 1280, height: 900 };
 /** The menu in its groups' order (Review, People, Money, System, Reference; launch Phase 13, increment 1). */
 const SIDEBAR = [
   "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Invites", "Billing", "Costs", "Refunds & Disputes",
-  "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Configuration", "Help",
+  "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Help",
 ];
 /** Each entry's text: its label, then the count it carries when it has one. */
 const SIDEBAR_TEXT = SIDEBAR.map((label) => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\d*$`));
@@ -171,14 +171,6 @@ test.describe("Admin described screens", () => {
         await expect(page.getByRole("textbox")).toHaveCount(0);
       },
     },
-    {
-      path: "/admin/config",
-      title: "Configuration",
-      nav: "Configuration",
-      content: async (page) => {
-        await expect(page.getByText("The settings you may need to change quickly when something goes wrong.")).toBeVisible();
-      },
-    },
   ];
   for (const { path, title, nav, content } of PAGES) {
     test(`${title} (${path}) shows the admin sidebar, its header and its content`, async ({ page }) => {
@@ -285,7 +277,7 @@ test.describe("Admin described screens", () => {
     await row.click();
 
     const sheet = page.getByTestId("fact-sheet");
-    await expect(sheet.getByRole("tab")).toHaveText(["Overview", "Reading and taxonomy", "Gags", "Renders", "History"]);
+    await expect(sheet.getByRole("tab")).toHaveText(["Overview", "Analysis and taxonomy", "Gags", "Renders", "History"]);
     for (const g of ["identity", "scoring", "usage", "pictures", "hashtags"]) {
       await expect(sheet.getByTestId(`sheet-group-${g}`), `group ${g}`).toBeVisible();
     }

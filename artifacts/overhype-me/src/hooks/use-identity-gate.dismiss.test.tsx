@@ -1,5 +1,5 @@
 /**
- * @purpose Proves the name sheet's close (#1557) at the gate: a closed tab renders with the fallback identity (David Franklin, he/him) only for the halves nobody supplied, account first when signed in; the fallback is never written to the browser copy and never makes the identity complete; a waiting in-page action runs exactly once on the close; saving a name afterwards replaces the fallback and lets a builder start; the close lasts the tab's session storage and sign-out's forget clears it.
+ * @purpose Proves the name sheet's close (#1557) at the gate: a closed tab renders with the fallback identity (Your Name, he/him) only for the halves nobody supplied, account first when signed in; the fallback is never written to the browser copy and never makes the identity complete; a waiting in-page action runs exactly once on the close; saving a name afterwards replaces the fallback and lets a builder start; the close lasts the tab's session storage and sign-out's forget clears it.
  * @subsystem public-site
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -75,12 +75,12 @@ beforeEach(() => {
 describe("renderIdentityFor", () => {
   const empty = { name: "", pronouns: "he/him", pronounsSupplied: false };
 
-  it("is the browser copy, unchanged, until the tab is dismissed", () => {
-    expect(renderIdentityFor(false, "signedOut", null, empty)).toEqual({ name: "", pronouns: "he/him", isFallback: false });
+  it("is the browser copy, unchanged, until the tab is dismissed; a nameless visitor reads Your Name (Issue #1731)", () => {
+    expect(renderIdentityFor(false, "signedOut", null, empty)).toEqual({ name: "Your Name", pronouns: "he/him", isFallback: true });
   });
 
   it("fills both halves with the fallback for a dismissed visitor with nothing", () => {
-    expect(renderIdentityFor(true, "signedOut", null, empty)).toEqual({ name: "David Franklin", pronouns: "he/him", isFallback: true });
+    expect(renderIdentityFor(true, "signedOut", null, empty)).toEqual({ name: "Your Name", pronouns: "he/him", isFallback: true });
   });
 
   it("keeps a typed name and falls back only for the pronouns nobody picked", () => {
@@ -90,7 +90,7 @@ describe("renderIdentityFor", () => {
 
   it("keeps an account's own pronouns when the account has no name, which the browser mirror does not copy", () => {
     expect(renderIdentityFor(true, "signedIn", { displayName: null, pronouns: "she/her" }, empty))
-      .toEqual({ name: "David Franklin", pronouns: "she/her", isFallback: true });
+      .toEqual({ name: "Your Name", pronouns: "she/her", isFallback: true });
   });
 
   it("knows the fallback by where it came from: a chosen David Franklin is not a fallback", () => {
@@ -107,7 +107,7 @@ describe("closing the sheet", () => {
     expect(result.current.gate.shouldAsk).toBe(false);
     expect(result.current.gate.contentReady).toBe(true);
     expect(result.current.gate.builderReady).toBe(false);
-    expect(result.current.shown).toEqual({ name: "David Franklin", pronouns: "he/him", isFallback: true });
+    expect(result.current.shown).toEqual({ name: "Your Name", pronouns: "he/him", isFallback: true });
     expect(result.current.person.name).toBe("");
     expect(localStorage.getItem("fact_db_name")).toBeNull();
     expect(sessionStorage.getItem("identity_sheet_dismissed")).toBe("1");
@@ -152,6 +152,7 @@ describe("closing the sheet", () => {
     act(() => clearIdentityDismissal());
     expect(sessionStorage.getItem("identity_sheet_dismissed")).toBeNull();
     expect(result.current.gate.shouldAsk).toBe(true);
-    expect(result.current.shown.isFallback).toBe(false);
+    // A nameless visitor still reads "Your Name" (Issue #1731); what the clear restores is the ask.
+    expect(result.current.shown.name).toBe("Your Name");
   });
 });

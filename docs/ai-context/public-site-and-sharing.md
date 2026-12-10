@@ -30,14 +30,21 @@ at its own address, all reading `GET /facts` with a different `sort`:
   zero (`HOT_NOW_OPENING_THRESHOLD`, counted by `factHot()`, the predicate Hot
   Now lists with), else `/goat`; a failed answer opens `/goat`. A named tab
   is never moved, and a filter never moves the visitor.
-- **Rank is the fact's** (`artifacts/api-server/src/lib/factTabs.ts`, `ranksOf`): on Hot Now and
-  G.O.A.T each returned fact carries `rank`, SQL `rank()` over the tab's key
-  across the **unfiltered** public catalogue — one plus the number of facts
-  strictly ahead, ties sharing — so a filter or a page never changes it. The
-  key is Wilson on G.O.A.T (equal to the fact page's rank, which counts
-  Wilson strictly greater) and decayed heat then Wilson on Hot Now; the id
-  only keeps paging stable. Unrated facts share the last-place number and
-  show it (Q11: 2). Decayed heat orders the same at any moment, since every
+- **Rank is the fact's** (`artifacts/api-server/src/lib/factTabs.ts`, `numbered`): on Hot Now and
+  G.O.A.T each returned fact carries `rank`, SQL `row_number()` over the
+  tab's complete order across the **unfiltered** public catalogue, so a
+  filter or a page never changes it and **no two facts share a number**
+  (Issue #1646, Q13: 2). The order is the tab's key — Wilson on G.O.A.T,
+  decayed heat then Wilson on Hot Now — then the **older fact first**
+  (`created_at`, Freshly Minted's time), then the lower id (Q21: 1). An
+  unfiltered list orders by the same number, so it counts 1, 2, 3 … with no
+  gap or repeat; only a filter makes the numbers skip. Unrated facts (Wilson
+  0, 👎-only ones too) number on at the bottom of G.O.A.T (Q22: 1, replacing
+  Q11: 2). A list page and its numbers are one statement, so one response
+  describes one state; a list left open while facts move can skip a number
+  after "Load more" until refreshed (accepted, Q24: 1). The fact page reads
+  the public fact with its G.O.A.T number in one statement and shows the
+  badge (Q23: 1). Decayed heat orders the same at any moment, since every
   fact decays by the same factor between two reads.
 - **Discover's order** is `md5(id || ':' || seed)`, then id: a pure function
   of fact and seed, so one seed pages through every matching fact exactly
@@ -62,13 +69,22 @@ at its own address, all reading `GET /facts` with a different `sort`:
   the seen list (below): the browser's `overhype_hero_seen` key and a
   member's `user_fact_preferences.last_seen_as_hero_at`; nothing writes
   either now.
-- **On a phone** (below 768px, `hooks/use-is-phone.ts`; increment 3, Q9: 1)
-  each fact is a `components/facts/CompactFactCard.tsx`: the text and one
-  slim line (rank on a ranked tab, reaction total, "More"). A tap expands it
-  in place to the full `FactCard` with a Collapse control below; the page
-  keeps one open (`openId`). Comment panels and drafts live in
-  `FactExpansionProvider`, above the page, so collapsing never loses a
-  draft. Desktop shows full cards. No other screen shows the compact card.
+- **On a phone** (below 768px, `hooks/use-is-phone.ts`) every fact is a
+  hero-size card (`components/facts/hero/`; Issue #1673, plan
+  `PLAN_FACTS_HERO_HARDENING.md`), about half the screen: the fact in the
+  visitor's name, its rank and hashtags, its picture, and the action row full
+  width at the foot; the next card peeks below. The picture is chosen on the
+  server (`GET /api/facts/hero-pictures`, `artifacts/api-server/src/lib/heroPictures.ts`): the
+  member's own newest finished, live Overhype of themselves, else the first
+  offered gag's approved male example (`offeredExamplePictures`, the rule of
+  `availableGags`), else a placeholder. A portrait or square picture runs down
+  the right; a landscape one runs whole under the fact, the card about three
+  fifths of the screen. The list snaps one card per swipe with no momentum
+  (`HeroFactList`): above the first card and below the last scrolling is free,
+  so pull-to-refresh works at the top; reduced motion places a card instead
+  of gliding it. Comment panels and drafts live in `FactExpansionProvider`,
+  above the page. Desktop shows full cards. The compact expand-in-place card
+  it replaced is gone.
 - **The phone top bar is one row.** The name row under it is gone on every
   screen (increment 3). Signed out with a name, `NameTag compact` in the top
   bar opens the same name-and-pronouns editor; signed in, the avatar opens
@@ -77,7 +93,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
 - **The seen list** (increment 3, Q10: 2; `artifacts/overhype-me/src/lib/seenFacts.ts`,
   `artifacts/api-server/src/lib/factViews.ts`). A fact is seen once at least
   half its text is in the viewport (`hooks/use-record-display.ts`, an
-  IntersectionObserver on the text of every `FactCard`, compact card and the
+  IntersectionObserver on the text of every `FactCard`, hero card and the
   strip); fetched, mounted below the fold or revealed by reduced motion does
   not count. `SeenRecorder` (mounted in `App.tsx`) points recording at the
   right history once sign-in settles, and again whenever the account's

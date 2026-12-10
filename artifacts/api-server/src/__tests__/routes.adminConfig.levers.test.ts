@@ -1,7 +1,8 @@
 /**
- * The short settings page (launch Phase 13, increment 6; plan
+ * The incident levers (launch Phase 13, increment 6; plan
  * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, *Settings into code and the
- * hardening*): `GET /admin/config` lists exactly the incident levers with their
+ * hardening*; since Issue #1707 the Stripe check's brake and Stripe live mode,
+ * both set on Billing): `GET /admin/config` lists exactly the levers with their
  * bounds in code; `PATCH /admin/config/:key` writes only a lever, inside its
  * bounds, and refuses everything that moved into code, every running-state
  * switch and the entitlement grid.
@@ -16,7 +17,7 @@ import { adminConfigTable, usersTable } from "@workspace/db/schema";
 import { eq, inArray, like } from "drizzle-orm";
 import adminRouter from "../routes/admin.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
-import { MOVED_SETTINGS, RETIRED_SETTING_KEYS, RUNNING_STATE_KEYS, SETTINGS_LEVERS } from "../lib/settingsRegistry.js";
+import { MOVED_SETTINGS, MOVED_SETTINGS_0224, RETIRED_SETTING_KEYS, RUNNING_STATE_KEYS, SETTINGS_LEVERS } from "../lib/settingsRegistry.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 
 const USER_PREFIX = "tlever-";
@@ -56,35 +57,33 @@ describe("GET /admin/config", () => {
   });
 
   it("shows a lever whose row is absent at the value its reader falls back to", async () => {
-    await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "upload_rate_limit_registered_per_day"));
+    await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "stripe_check_removal_brake"));
     bustConfigCache();
     const res = await request(app).get("/api/admin/config");
-    const row = res.body.find((r: { key: string }) => r.key === "upload_rate_limit_registered_per_day");
-    assert.equal(row.value, "20");
+    const row = res.body.find((r: { key: string }) => r.key === "stripe_check_removal_brake");
+    assert.equal(row.value, "5");
   });
 });
 
 describe("PATCH /admin/config/:key", () => {
   it("writes a lever inside its bounds, creating the row when it is absent", async () => {
-    await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "upload_rate_limit_legendary_per_day"));
-    const res = await request(app).patch("/api/admin/config/upload_rate_limit_legendary_per_day").send({ value: "150" });
+    await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "stripe_check_removal_brake"));
+    const res = await request(app).patch("/api/admin/config/stripe_check_removal_brake").send({ value: "12" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(await stored("upload_rate_limit_legendary_per_day"), "150");
+    assert.equal(await stored("stripe_check_removal_brake"), "12");
   });
 
   it("refuses an out-of-bounds or non-canonical lever value with 400 and writes nothing", async () => {
-    await request(app).patch("/api/admin/config/upload_rate_limit_registered_per_day").send({ value: "20" });
-    for (const value of ["0", "1001", "1e3", "2.5", "", "x".repeat(200)]) {
-      const res = await request(app).patch("/api/admin/config/upload_rate_limit_registered_per_day").send({ value });
+    await request(app).patch("/api/admin/config/stripe_check_removal_brake").send({ value: "5" });
+    for (const value of ["-1", "1001", "1e3", "2.5", "", "x".repeat(200)]) {
+      const res = await request(app).patch("/api/admin/config/stripe_check_removal_brake").send({ value });
       assert.equal(res.status, 400, `${JSON.stringify(value)} is refused`);
     }
-    const res = await request(app).patch("/api/admin/config/budget_per_credit_ceiling_usd").send({ value: "100.5" });
-    assert.equal(res.status, 400);
-    assert.equal(await stored("upload_rate_limit_registered_per_day"), "20");
+    assert.equal(await stored("stripe_check_removal_brake"), "5");
   });
 
   it("refuses every setting that moved into code or was retired, with 403", async () => {
-    for (const key of [...Object.keys(MOVED_SETTINGS), ...RETIRED_SETTING_KEYS]) {
+    for (const key of [...Object.keys(MOVED_SETTINGS), ...Object.keys(MOVED_SETTINGS_0224), ...RETIRED_SETTING_KEYS]) {
       const res = await request(app).patch(`/api/admin/config/${encodeURIComponent(key)}`).send({ value: "1" });
       assert.equal(res.status, 403, key);
     }

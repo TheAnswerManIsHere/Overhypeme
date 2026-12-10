@@ -12,8 +12,7 @@ import { describe, it, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import express, { type Express } from "express";
-import cookieParser from "cookie-parser";
+import type { Express } from "express";
 import request from "supertest";
 import bcrypt from "bcryptjs";
 
@@ -21,7 +20,7 @@ import { db } from "@workspace/db";
 import { usersTable, sessionsTable, userSignInIdentitiesTable, pendingSignInIdentitiesTable } from "@workspace/db/schema";
 import { and, eq, isNull, like } from "drizzle-orm";
 
-import authRouter, {
+import {
   OAUTH_BINDING_COOKIE,
   PENDING_IDENTITY_COOKIE,
   TEST_OAUTH_BINDING,
@@ -29,7 +28,7 @@ import authRouter, {
   _setAuthCodeGrantForTest,
   _resetAuthCodeGrantForTest,
 } from "../routes/auth.js";
-import localAuthRouter from "../routes/localAuth.js";
+import { createApp } from "../app.js";
 import {
   _setClientDiscoveryForTest,
   _resetClientDiscoveryForTest,
@@ -37,9 +36,6 @@ import {
   createSession,
   type SessionData,
 } from "../lib/auth.js";
-import { authMiddleware } from "../middlewares/authMiddleware.js";
-import { requireEligibleActor } from "../middlewares/requireEligibleActor.js";
-import { readOnlyGate } from "../middlewares/readOnlyGate.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { connectIdentity, disconnectSignInMethod } from "../lib/signInIdentities.js";
 
@@ -49,14 +45,13 @@ const PREFIX = "t-linked-";
 const PASSWORD = "correct horse battery staple";
 const BINDING = `${OAUTH_BINDING_COOKIE}=${TEST_OAUTH_BINDING}`;
 
+// The real app, Origin check and double-submit CSRF included: a bare
+// cookie-parsing test app trips CodeQL's missing-CSRF rule
+// (.agents/memory/codeql-test-file-triggers.md). These requests carry a
+// Bearer token or no session cookie, so the CSRF pair is never asked for.
+let app: Express | undefined;
 function makeApp(): Express {
-  const app = express();
-  app.use(express.json());
-  app.use(cookieParser());
-  app.use(authMiddleware);
-  app.use(requireEligibleActor);
-  app.use(readOnlyGate);
-  app.use("/api", authRouter, localAuthRouter);
+  app ??= createApp();
   return app;
 }
 

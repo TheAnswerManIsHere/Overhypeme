@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "r
 import { useAuth } from "@workspace/replit-auth-web";
 import { useLocation } from "wouter";
 import { LANDING_LOCATION, usePersonName } from "@/hooks/use-person-name";
-import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, type IdentityAuthState, type IdentityDecisionInput } from "@/lib/identity";
+import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, welcomeScreenState, type IdentityAuthState, type IdentityDecisionInput, type WelcomeScreenState } from "@/lib/identity";
 import { DEFAULT_PRONOUNS } from "@/lib/pronouns";
 
 export interface IdentityGate {
@@ -33,6 +33,8 @@ export interface IdentityGate {
    * it; signed out, the browser's.
    */
   builderSeed: { name: string; pronouns: string };
+  /** Whether the welcome screen replaces the Facts page now (Issue #1731). */
+  welcomeScreen: WelcomeScreenState;
 }
 
 /** A builder's starting identity: the account's own fields when signed in, else the browser's. */
@@ -85,6 +87,37 @@ function subscribeDismissed(listener: () => void) {
 const getDismissed = () => dismissed;
 function useIdentityDismissed(): boolean {
   return useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
+}
+
+/**
+ * An explicit ask for the visitor's name (Issue #1731, version 2): "Make it
+ * about you" and a nameless "Make your own" open the same welcome panel the
+ * identity decision opens, whatever the decision says, and `then` runs once the
+ * name is saved. Closing it drops the request and changes nothing else.
+ */
+export interface IdentityRequest { then?: () => void }
+let identityRequest: IdentityRequest | null = null;
+const requestListeners = new Set<() => void>();
+function setIdentityRequest(next: IdentityRequest | null) {
+  identityRequest = next;
+  requestListeners.forEach((l) => l());
+}
+export function requestIdentity(then?: () => void) {
+  setIdentityRequest({ then });
+}
+/** Test seam: the explicit ask now open, if any. */
+export function identityRequestForTest(): IdentityRequest | null {
+  return identityRequest;
+}
+export function clearIdentityRequest() {
+  setIdentityRequest(null);
+}
+export function useIdentityRequest(): IdentityRequest | null {
+  return useSyncExternalStore(
+    (l) => { requestListeners.add(l); return () => requestListeners.delete(l); },
+    () => identityRequest,
+    () => identityRequest,
+  );
 }
 
 /** The sheet's close (×, Escape): this tab browses with the fallback identity until a name is chosen. */
@@ -144,6 +177,7 @@ export function takePendingActionForTest(): (() => void) | null {
 /** Test seam: forget any pending action, the landing lapse and the snapshot. */
 export function resetIdentityGateForTest() {
   pendingAction = null;
+  identityRequest = null;
   landingLapsed = false;
   askSnapshot = null;
   pendingListeners.forEach((l) => l());
@@ -198,6 +232,12 @@ export function useIdentityGate(): IdentityGate {
     builderReady: state.builderReady,
     contentReady: canShowPersonalizedContent(state.decision),
     builderSeed: state.builderSeed,
+    welcomeScreen: welcomeScreenState({
+      auth: state.auth,
+      hasName: state.decision.completeness.hasName,
+      dismissed: state.decision.dismissed,
+      location: state.location,
+    }),
   };
 }
 
@@ -311,7 +351,12 @@ export function renderIdentityFor(
   account: { displayName?: string | null; pronouns?: string | null } | null,
   browser: { name: string; pronouns: string; pronounsSupplied: boolean },
 ): RenderIdentity {
-  if (!dismissedTab) return { name: browser.name, pronouns: browser.pronouns, isFallback: false };
+  if (!dismissedTab) {
+    // A nameless visitor reads "Your Name" (Issue #1731): a shared fact now
+    // shows before a name is asked for.
+    if (!browser.name.trim()) return { name: FALLBACK_NAME, pronouns: browser.pronouns, isFallback: true };
+    return { name: browser.name, pronouns: browser.pronouns, isFallback: false };
+  }
   const signedIn = auth === "signedIn";
   const name = (signedIn ? account?.displayName?.trim() : "") || browser.name.trim();
   const pronouns = (signedIn ? account?.pronouns?.trim() : "") || (browser.pronounsSupplied ? browser.pronouns.trim() : "");

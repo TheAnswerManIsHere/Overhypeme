@@ -147,6 +147,56 @@ describe("C4: login/register throttling", () => {
   });
 });
 
+// Issue #1715: the API also answers on Replit's own address with no Cloudflare
+// in front, where a caller writes CF-Connecting-IP themselves. A request whose
+// connecting peer (the right-hand X-Forwarded-For entry the platform appends)
+// is not a Cloudflare address is counted by that peer, whatever the header says.
+describe("Issue #1715: per-address limits hold around Cloudflare", () => {
+  const AROUND = "192.0.2.77"; // a non-Cloudflare peer (TEST-NET-1)
+  const CLOUDFLARE_PEER = "173.245.48.5"; // inside Cloudflare's 173.245.48.0/20
+
+  it("wrong sign-ins with a new CF-Connecting-IP each time still fill the per-address limit", async () => {
+    const app = plainApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 13; i++) {
+      const res = await request(app)
+        .post("/auth/local-login")
+        .set("X-Forwarded-For", `${AROUND}, 34.117.33.233, 35.191.4.4`)
+        .set("CF-Connecting-IP", `198.51.100.${100 + i}`)
+        .send({ email: `${PREFIX}around${i}@nope.test`, password: "long-enough-pw" });
+      statuses.push(res.status);
+    }
+    assert.deepEqual(statuses.slice(0, 10), Array(10).fill(401), statuses.join(","));
+    assert.deepEqual(statuses.slice(10), [429, 429, 429], statuses.join(","));
+  });
+
+  it("a caller's own X-Forwarded-For entries to the left of the platform's are not read either", async () => {
+    const app = plainApp();
+    let throttled = false;
+    for (let i = 0; i < 13; i++) {
+      const res = await request(app)
+        .post("/auth/register")
+        .set("X-Forwarded-For", `198.51.100.${150 + i}, ${CLOUDFLARE_PEER}, 192.0.2.78`)
+        .set("CF-Connecting-IP", `198.51.100.${150 + i}`)
+        .send({ email: `${PREFIX}aroundreg${i}@nope.test`, password: "long-enough-pw", displayName: "Alex", firstName: "Alex", lastName: "Franklin" });
+      if (res.status === 429) { throttled = true; break; }
+    }
+    assert.ok(throttled, "sign-ups around Cloudflare must hit the per-address limit");
+  });
+
+  it("through Cloudflare, visitors sharing Cloudflare's address are still counted apart", async () => {
+    const app = plainApp();
+    for (let i = 0; i < 13; i++) {
+      const res = await request(app)
+        .post("/auth/local-login")
+        .set("X-Forwarded-For", `10.1.2.3, ${CLOUDFLARE_PEER}, 34.111.179.208, 35.191.4.4, 10.0.0.9`)
+        .set("CF-Connecting-IP", `198.51.100.${200 + i}`)
+        .send({ email: `${PREFIX}viacf${i}@nope.test`, password: "long-enough-pw" });
+      assert.equal(res.status, 401, `visitor ${i + 1} through Cloudflare is not throttled by the others`);
+    }
+  });
+});
+
 describe("C8: password reset invalidates every session", () => {
   it("deletes both userId-column sessions and legacy jsonb-only sessions", async () => {
     const app = plainApp();

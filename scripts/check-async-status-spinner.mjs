@@ -119,7 +119,7 @@ const ALLOWLIST = [
   },
   {
     file: "artifacts/overhype-me/src/components/admin/moderationQueueState.ts",
-    text: "label: \"Reading the fact…\", spinner: true",
+    text: "label: \"Analyzing the fact…\", spinner: true",
     why: "Carries spinner: true; moderation.tsx draws a Loader2 for every state that sets it.",
   },
   {

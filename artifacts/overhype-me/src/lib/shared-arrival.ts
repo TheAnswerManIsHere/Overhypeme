@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 
-import { isLandingExceptionPath } from "@/lib/identity";
+import { isSharedItemPath } from "@/lib/identity";
 
 const STORAGE_KEY = "overhype.sharedArrival";
 
@@ -26,7 +26,7 @@ let thisLoadArrived = false;
  * marks the tab; anything else leaves an earlier mark in place.
  */
 export function recordSharedArrival(landingPath: string, personalisedLink: boolean, storage: TabStorage | null = tabStorage()): void {
-  if (!personalisedLink && !isLandingExceptionPath(landingPath)) return;
+  if (!personalisedLink && !isSharedItemPath(landingPath)) return;
   thisLoadArrived = true;
   try {
     storage?.setItem(STORAGE_KEY, "1");

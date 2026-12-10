@@ -1,10 +1,11 @@
 /**
- * @purpose The Library's Liked tab (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §2): the facts the member reacted to with a counted reaction, newest reaction first, a page at a time, optionally narrowed by the shared filter rule over each fact's words and tags. Only facts anyone may read are listed (`factPublic`), as before; the filter only narrows.
+ * @purpose The Library's Liked tab (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §2): the facts the member reacted to with a counted reaction, once each (a person's reactions to an item are one row, Issue #1625), newest reaction first (adding another emotion keeps the row and its place), a page at a time, optionally narrowed by the shared filter rule over each fact's words and tags. Only facts anyone may read are listed (`factPublic`), as before; the filter only narrows.
  * @subsystem public-site
  */
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { db, factsTable } from "@workspace/db";
-import { COUNTED_REACTIONS, reactionsTable } from "@workspace/db/schema";
+import { reactionsTable } from "@workspace/db/schema";
+import { holdsCounted } from "./reactions";
 import { factPublic } from "./reports/restrictions";
 import { COUNT, factMatches, matchCount } from "./textMatch";
 import { parseIdCursor } from "./myContent";
@@ -26,7 +27,7 @@ export async function listLikedPage(
   const scope = and(
     eq(r.userId, userId),
     eq(r.targetType, "fact"),
-    inArray(r.reactionType, [...COUNTED_REACTIONS]),
+    holdsCounted(),
     factPublic(),
     filter,
   );

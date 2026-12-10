@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReactionCounts } from "./reactionCounts";
-import type { ViewerReaction } from "./viewerReaction";
+import type { ViewerReactions } from "./viewerReactions";
 
 export interface FactSummary {
   id: number;
@@ -14,7 +14,7 @@ export interface FactSummary {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
   commentCount: number;
   /** @minimum 0 */
   shareCount: number;
@@ -30,10 +30,11 @@ export interface FactSummary {
   submittedByHandle?: string | null;
   createdAt: Date;
   /**
-   * The fact's real rank, never its position in a response: one plus the number of public
-   * facts strictly ahead of it, so equal facts share a number. On a fact's own page, by
-   * Wilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed
-   * heat, then Wilson), counted over the unfiltered catalogue; absent on other orders.
+   * The fact's real rank, never its position in a response: its place in the tab's
+   * complete order over the unfiltered public catalogue, so no two facts share a number.
+   * Equal keys go older first (created_at), then lower id. On a fact's own page, its
+   * G.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`
+   * (by decayed heat, then Wilson); absent on other orders.
    * @minimum 1
    */
   rank?: number;

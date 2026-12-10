@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 
 import express, { type Express } from "express";
+import bcrypt from "bcryptjs";
 import request from "supertest";
 
 import { db } from "@workspace/db";
@@ -31,12 +32,14 @@ import {
   userAiImagesTable,
   userGenerationCostsTable,
   asyncJobsTable,
+  rateLimitCountersTable,
 } from "@workspace/db/schema";
-import { eq, like, sql, and } from "drizzle-orm";
+import { eq, like, sql, and, inArray } from "drizzle-orm";
 
 import usersRouter from "../routes/users.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
+import { isEnabled } from "../lib/email.js";
 
 
 const USER_PREFIX = "t_routes_um_";
@@ -360,6 +363,196 @@ describe("PATCH /users/me — success", () => {
     assert.equal(tokens.length, 1);
     assert.equal(tokens[0].pendingEmail, newEmail);
     assert.ok(tokens[0].expiresAt > new Date());
+  });
+});
+
+// Issue #1717: an email change asks the password (or, for an account without
+// one, a sign-in this recent), is limited per account, and tells the address
+// the account has now.
+describe("PATCH /users/me — an email change proves it is the owner", () => {
+  const PASSWORD = "right-password-x";
+
+  /** A password account whose session signed in `signedInAgoMs` ago (11 minutes by default: not recent). */
+  async function passwordUser(signedInAgoMs = 11 * 60 * 1000, linked = false): Promise<{ userId: string; sid: string; oldEmail: string }> {
+    const userId = await createTestUser();
+    await db.update(usersTable).set({ passwordHash: await bcrypt.hash(PASSWORD, 4), googleLinked: linked }).where(eq(usersTable.id, userId));
+    const sid = await createSession({
+      user: { id: userId } as unknown as SessionData["user"],
+      access_token: "test-token",
+      signedInAt: Date.now() - signedInAgoMs,
+    } as SessionData, userId);
+    return { userId, sid, oldEmail: `${userId}@test.local` };
+  }
+
+  async function providerUser(signedInAgoMs: number): Promise<{ userId: string; sid: string }> {
+    const userId = await createTestUser();
+    await db.update(usersTable).set({ googleLinked: true }).where(eq(usersTable.id, userId));
+    const sid = await createSession({
+      user: { id: userId } as unknown as SessionData["user"],
+      access_token: "test-token",
+      signedInAt: Date.now() - signedInAgoMs,
+    } as SessionData, userId);
+    return { userId, sid };
+  }
+
+  function patch(sid: string, body: Record<string, unknown>) {
+    return request(makeApp()).patch("/users/me").set("authorization", `Bearer ${sid}`).send(body);
+  }
+
+  async function nothingChanged(userId: string) {
+    const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
+    assert.equal(row.pendingEmail, null, "no pending address is stored");
+    const tokens = await db.select().from(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.userId, userId));
+    assert.equal(tokens.length, 0, "no link is issued");
+  }
+
+  /** Runs the request with a non-test key so its sends reach the outbox, then reads what was queued (Resend itself is stubbed). */
+  async function queuedFor(addresses: string[], run: () => Promise<unknown>): Promise<Record<string, string[]>> {
+    const prior = process.env["RESEND_API_KEY_DEV"];
+    process.env["RESEND_API_KEY_DEV"] = "re_producer_check";
+    try {
+      await run();
+      // The route sends after answering; give the enqueue a moment.
+      const deadline = Date.now() + 3000;
+      let rows: (typeof asyncJobsTable.$inferSelect)[] = [];
+      while (Date.now() < deadline) {
+        rows = await db.select().from(asyncJobsTable).where(and(
+          eq(asyncJobsTable.queue, "email"),
+          inArray(sql`${asyncJobsTable.payload}->>'to'`, addresses),
+        ));
+        if (rows.length >= addresses.length) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const out: Record<string, string[]> = {};
+      for (const r of rows) {
+        const payload = r.payload as { to: string; kind: string };
+        (out[payload.to] ??= []).push(payload.kind);
+      }
+      return out;
+    } finally {
+      if (prior === undefined) delete process.env["RESEND_API_KEY_DEV"]; else process.env["RESEND_API_KEY_DEV"] = prior;
+    }
+  }
+
+  before(() => assert.equal(isEnabled(), true, "an email transport must exist (RESEND_API_KEY is set above) for the sends to be read"));
+
+  after(async () => {
+    await db.delete(rateLimitCountersTable).where(sql`${rateLimitCountersTable.keyRaw} LIKE ${`%${USER_PREFIX}%`}`);
+  });
+
+  it("a password account with no password and no recent sign-in is refused, offered both ways, and nothing is sent or stored", async () => {
+    const { userId, sid } = await passwordUser(11 * 60 * 1000, true);
+    const res = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+    assert.equal(res.status, 401);
+    assert.equal(res.body.code, "REAUTH_REQUIRED");
+    assert.equal(res.body.hasPassword, true);
+    assert.deepEqual(res.body.providers, ["google"]);
+    await nothingChanged(userId);
+  });
+
+  // UAT T1 of PR #1741 (David): a member who signs in with Google or Apple
+  // may not know the account's password, so a recent sign-in is proof too.
+  it("a password account that signed in in the last 10 minutes needs no password", async () => {
+    const { sid } = await passwordUser(60 * 1000, true);
+    const res = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.emailVerificationPending, true);
+  });
+
+  it("a wrong password is refused even on a recent sign-in", async () => {
+    const { userId, sid } = await passwordUser(60 * 1000);
+    const res = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local`, password: "wrong-password-x" });
+    assert.equal(res.status, 401);
+    assert.equal(res.body.code, "REAUTH_FAILED");
+    await nothingChanged(userId);
+  });
+
+  it("a wrong password is refused, and nothing is sent or stored", async () => {
+    const { userId, sid } = await passwordUser();
+    const res = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local`, password: "wrong-password-x" });
+    assert.equal(res.status, 401);
+    assert.equal(res.body.code, "REAUTH_FAILED");
+    await nothingChanged(userId);
+  });
+
+  it("the right password sends the link to the new address and a notice to the current one", async () => {
+    const { userId, sid, oldEmail } = await passwordUser();
+    const newEmail = `${USER_PREFIX}new-${randomUUID()}@test.local`;
+    let status = 0;
+    const queued = await queuedFor([newEmail, oldEmail], async () => {
+      status = (await patch(sid, { email: newEmail, password: PASSWORD })).status;
+    });
+    assert.equal(status, 200);
+    assert.deepEqual(queued[newEmail], ["email_change_verification"]);
+    assert.deepEqual(queued[oldEmail], ["email_change_requested"]);
+    const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
+    assert.equal(row.pendingEmail, newEmail);
+  });
+
+  it("an account without a password needs a sign-in in the last 10 minutes, and is told which", async () => {
+    const stale = await providerUser(11 * 60 * 1000);
+    const refused = await patch(stale.sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+    assert.equal(refused.status, 401);
+    assert.equal(refused.body.code, "REAUTH_REQUIRED");
+    assert.deepEqual(refused.body.providers, ["google"]);
+    await nothingChanged(stale.userId);
+
+    const fresh = await providerUser(60 * 1000);
+    const accepted = await patch(fresh.sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.body.emailVerificationPending, true);
+  });
+
+  it("change requests are limited per account, wrong passwords included", async () => {
+    const { userId, sid } = await passwordUser();
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await patch(sid, { email: `${USER_PREFIX}l${i}-${randomUUID()}@test.local`, password: "wrong-password-x" })).status);
+    statuses.push((await patch(sid, { email: `${USER_PREFIX}l4-${randomUUID()}@test.local`, password: PASSWORD })).status);
+    const over = await patch(sid, { email: `${USER_PREFIX}l5-${randomUUID()}@test.local`, password: PASSWORD });
+    assert.deepEqual(statuses, [401, 401, 401, 401, 200]);
+    assert.equal(over.status, 429);
+    assert.ok(Number(over.headers["retry-after"]) > 0);
+    const tokens = await db.select().from(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.userId, userId));
+    assert.equal(tokens.length, 1, "only the one accepted request issued a link");
+  });
+
+  // UAT of PR #1748 (David): the card must know whether a fresh sign-in is
+  // needed, not ask the member to guess.
+  it("GET /users/me/email-change says until when this session's sign-in confirms a change, and the other ways", async () => {
+    const fresh = await passwordUser(60 * 1000, true);
+    const a = await request(makeApp()).get("/users/me/email-change").set("authorization", `Bearer ${fresh.sid}`);
+    assert.equal(a.status, 200);
+    assert.equal(a.body.hasPassword, true);
+    assert.deepEqual(a.body.providers, ["google"]);
+    const until = new Date(a.body.confirmedUntil).getTime();
+    assert.ok(until > Date.now() + 8 * 60 * 1000 && until <= Date.now() + 9 * 60 * 1000 + 5000, `confirmedUntil ${a.body.confirmedUntil}`);
+    assert.equal(a.headers["cache-control"], "no-store");
+
+    const stale = await passwordUser(11 * 60 * 1000);
+    const b = await request(makeApp()).get("/users/me/email-change").set("authorization", `Bearer ${stale.sid}`);
+    assert.equal(b.status, 200);
+    assert.equal(b.body.confirmedUntil, null);
+    assert.deepEqual(b.body.providers, []);
+
+    const signedOut = await request(makeApp()).get("/users/me/email-change");
+    assert.equal(signedOut.status, 401);
+  });
+
+  it("what GET /users/me/email-change says is what the change accepts", async () => {
+    for (const ago of [60 * 1000, 11 * 60 * 1000]) {
+      const { sid } = await passwordUser(ago);
+      const read = await request(makeApp()).get("/users/me/email-change").set("authorization", `Bearer ${sid}`);
+      const change = await patch(sid, { email: `${USER_PREFIX}x-${randomUUID()}@test.local` });
+      assert.equal(change.status === 200, read.body.confirmedUntil !== null, `signed in ${ago} ms ago`);
+    }
+  });
+
+  it("the name fields still save without a password", async () => {
+    const { userId, sid } = await passwordUser();
+    const res = await patch(sid, { displayName: "Alex" });
+    assert.equal(res.status, 200);
+    const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
+    assert.equal(row.displayName, "Alex");
   });
 });
 

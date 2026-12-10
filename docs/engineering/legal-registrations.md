@@ -12,7 +12,10 @@ pages. Re-read them if a step no longer matches what you see.
 **Status (2026-12-03):** NCMEC approved the registration on 2026-12-02, and
 reports are filed automatically through its reporting service since David
 switched real filing on, 2026-12-03 01:04 UTC (Issue #1030). The copyright
-agent (part 1) is not yet filed. Both are statutory and unchanged by
+agent (part 1) was filed on 2026-12-09, registration DMCA-1089135, with the
+agent's public telephone number +1 212-712-1600; the Copyright page shows it
+from version 2026-12-10. It is due for renewal three years after
+registration. Both are statutory and unchanged by
 2026-12-03's decision that no law firm reviews anything before launch
 ([`decisions.md`](../ai-context/decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)).
 
@@ -26,7 +29,7 @@ designated an agent to receive notifications of claimed infringement
 described in paragraph (3), by making available through its service,
 including on its website in a location accessible to the public, and by
 providing to the Copyright Office, substantially the following
-information". The Copyright page says the filing has "not yet been filed".
+information".
 
 **Where:** <https://dmca.copyright.gov/osp/login.html>, the "Login/Register"
 link on <https://www.copyright.gov/dmca-directory/>: "Click below to sign in to

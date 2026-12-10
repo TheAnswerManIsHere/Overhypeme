@@ -6,7 +6,7 @@ import { HiddenForReviewCard } from "@/components/library/HiddenForReviewCard";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
-import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
+import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout/Layout";
 import { FactCard } from "@/components/facts/FactCard";
 import { Button } from "@/components/ui/Button";
@@ -164,7 +164,7 @@ interface MyMemeItem {
   uploadFileSizeBytes: number | null;
   reactionCounts: ReactionCounts;
   reactionTotal: number;
-  viewerReaction: ViewerReaction;
+  viewerReactions: ViewerReactions;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
 }
@@ -676,13 +676,12 @@ export default function Library() {
                            ) : undefined}
                           footer={<AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />}
                         />
-                        <div className="px-1 flex items-center justify-between gap-2">
+                        <div className="px-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                           <ReactionRow
-                            compact
                             targetType="meme"
                             targetId={meme.id}
                             initialCounts={meme.reactionCounts}
-                            initialViewerReaction={meme.viewerReaction}
+                            initialViewerReactions={meme.viewerReactions}
                             stopPropagation
                           />
                           <span className="text-[11px] text-muted-foreground text-right" data-testid="library-meme-meta">

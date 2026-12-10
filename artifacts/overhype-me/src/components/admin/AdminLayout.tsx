@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   ShieldOff,
   ChevronRight,
-  Settings,
   Bot,
   PanelLeftClose,
   PanelLeftOpen,
@@ -81,7 +80,6 @@ export const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
     { href: "/admin/eval", label: "Eval", icon: FlaskConical, badge: false },
     { href: "/admin/ai", label: "AI Settings", icon: Bot, badge: false },
     { href: "/admin/features", label: "Features", icon: ToggleLeft, badge: false },
-    { href: "/admin/config", label: "Configuration", icon: Settings, badge: false },
     { href: "/admin/help", label: "Help", icon: BookOpen, badge: false },
   ] },
 ];

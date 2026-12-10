@@ -5,7 +5,7 @@ import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
-import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
+import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { FactComments } from "@/components/facts/FactComments";
 import { FactExamples } from "@/components/facts/FactExamples";
@@ -19,6 +19,7 @@ import { ImageCard } from "@/components/ui/ImageCard";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
 import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
+import { MakeItAboutYou } from "@/components/welcome-prototype/MakeItAboutYou";
 
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
@@ -51,7 +52,7 @@ type MemeItem = {
   uploadFileSizeBytes: number | null;
   reactionCounts: ReactionCounts;
   reactionTotal: number;
-  viewerReaction: ViewerReaction;
+  viewerReactions: ViewerReactions;
 };
 
 const MEME_ASPECT_CLASS: Record<string, string> = {
@@ -299,13 +300,15 @@ export default function FactDetail() {
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
 
         {/* Main Fact Card — same FactCard primitive used on the Facts
-            page, with size="detail" for h1/larger padding/no Link wrap.
+            page, with size="detail" for h1/larger padding/no Link wrap, and
+            its G.O.A.T rank badge (Issue #1646, Q23: 1).
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
         <div className="mb-4">
           <FactCard
             fact={fact}
             size="detail"
+            showRank
             onCommentClick={() => {
               setBelowFoldMounted(true);
               requestAnimationFrame(() => {
@@ -315,6 +318,8 @@ export default function FactDetail() {
               });
             }}
           />
+          {/* A shared fact shows first; a visitor whose name is not their own yet can make it about them (Issue #1731). */}
+          <MakeItAboutYou className="mt-3" />
           {/* Who submitted it, linked to their creator page (launch Phase 6, increment 5). */}
           <div className="mt-2 flex items-center gap-4">
             {fact.submittedBy && (
@@ -474,11 +479,10 @@ export default function FactDetail() {
                       />
                       <div className="w-full flex items-center px-1 py-1">
                         <ReactionRow
-                          compact
                           targetType="meme"
                           targetId={meme.id}
                           initialCounts={meme.reactionCounts}
-                          initialViewerReaction={meme.viewerReaction}
+                          initialViewerReactions={meme.viewerReactions}
                           stopPropagation
                         />
                       </div>

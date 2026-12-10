@@ -7,7 +7,7 @@ export const DEFERRED_TO_2B: Record<string, string> = {
   "search": "#1609 rethinks search (a filter on the Facts page, a global search in the top nav)",
   "overhype-builder": "#1521 increment 4 adds the Someone Else path's unavailable state and the reported-photo refusal",
   // Admin
-  "admin-config": "#1507 increment 6 shrinks the settings page to three levers",
+  "admin-config": "#1707 removed the settings page; the address now opens Billing, deferred with admin-billing",
   "admin-features": "#1507 increment 6 makes Features read-only",
   "admin-ai": "#1507 increment 6 and #1607 change AI Settings",
   "admin-moderation": "#1607 removes the AI triage card; #1594 adds Previous and Next (moderationKeyboard.spec.ts covers its shortcuts meanwhile)",

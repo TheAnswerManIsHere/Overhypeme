@@ -5,6 +5,7 @@
  * API specification for Overhype.me
  * OpenAPI spec version: 0.1.0
  */
+import type { ExampleFaceMask } from "./exampleFaceMask";
 
 export interface OverhypeExample {
   gagId: number;
@@ -15,4 +16,6 @@ export interface OverhypeExample {
   description: string | null;
   /** The public, cacheable address of the gag's approved male example. */
   imageUrl: string;
+  /** Where a moderator placed the "your face here" cut-out on this example (Issue */
+  faceMask?: ExampleFaceMask | null;
 }

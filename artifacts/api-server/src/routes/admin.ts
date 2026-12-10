@@ -1,3 +1,4 @@
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
 import { z } from "zod";
@@ -314,6 +315,7 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
         const willBeAdmin = isRealAdminRow({
           id: current.id,
           email: updates.email as string | null,
+          emailVerifiedAt: current.emailVerifiedAt,
           isAdmin: nextIsAdmin,
         });
         emailCrossesBootstrap = wasAdmin && !willBeAdmin;
@@ -574,7 +576,7 @@ router.get("/admin/users/:id/membership", requireAdmin, bounded({
 router.get("/admin/membership/grace-sweep", requireAdmin, bounded(), async (req: Request, res: Response) => {
   try {
     const rateLimit = await checkSharedRateLimit(
-      { endpoint: "admin.membership.grace-sweep", ip: req.ip ?? null, userId: req.user?.id ?? null },
+      { endpoint: "admin.membership.grace-sweep", ip: ipFromRequest(req), userId: req.user?.id ?? null },
       { limit: 60, windowMs: 60_000 },
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
@@ -1399,10 +1401,11 @@ router.get("/config/public", async (_req: Request, res: Response) => {
 });
 
 /**
- * The settings page: exactly the incident levers, from the code registry
- * (lib/settingsRegistry.ts), each with its bounds in code and its stored value
- * (or the value its reader falls back to when the row is absent). Everything
- * else either lives in code or is running state with its own screen.
+ * The incident levers Billing shows and writes (the Stripe check's brake and
+ * Stripe live mode), from the code registry (lib/settingsRegistry.ts), each
+ * with its bounds in code and its stored value (or the value its reader falls
+ * back to when the row is absent). Everything else either lives in code or is
+ * running state with its own screen; there is no settings page (Issue #1707).
  */
 router.get("/admin/config", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
@@ -2248,7 +2251,7 @@ router.get("/admin/queue-health", requireAdmin, bounded(), async (req: Request, 
     // user) comfortably covers one client's steady polling plus several open
     // tabs.
     const rateLimit = await checkSharedRateLimit(
-      { endpoint: "admin.queue-health", ip: req.ip ?? null, userId: req.user?.id ?? null },
+      { endpoint: "admin.queue-health", ip: ipFromRequest(req), userId: req.user?.id ?? null },
       { limit: 60, windowMs: 60_000 },
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
@@ -2307,7 +2310,7 @@ router.get("/admin/queue-health/jobs", requireAdmin, bounded({
     // rate-limit family so a runaway client can't dump the table via repeated
     // paginated requests either.
     const rateLimit = await checkSharedRateLimit(
-      { endpoint: "admin.queue-health.jobs", ip: req.ip ?? null, userId: req.user?.id ?? null },
+      { endpoint: "admin.queue-health.jobs", ip: ipFromRequest(req), userId: req.user?.id ?? null },
       { limit: 60, windowMs: 60_000 },
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }

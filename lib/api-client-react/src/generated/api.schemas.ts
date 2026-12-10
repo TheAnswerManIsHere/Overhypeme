@@ -166,14 +166,11 @@ export interface ReactionCounts {
 }
 
 /**
- * The caller's own reaction, or null.
- * @nullable
+ * 👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.
  */
-export type ViewerReaction =
-  | (typeof ViewerReaction)[keyof typeof ViewerReaction]
-  | null;
+export type ReactionType = (typeof ReactionType)[keyof typeof ReactionType];
 
-export const ViewerReaction = {
+export const ReactionType = {
   like: "like",
   fire: "fire",
   laugh: "laugh",
@@ -182,13 +179,18 @@ export const ViewerReaction = {
   dislike: "dislike",
 } as const;
 
+/**
+ * The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.
+ */
+export type ViewerReactions = ReactionType[];
+
 export interface FactSummary {
   id: number;
   text: string;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
   commentCount: number;
   /** @minimum 0 */
   shareCount: number;
@@ -204,10 +206,11 @@ export interface FactSummary {
   submittedByHandle?: string | null;
   createdAt: string;
   /**
-   * The fact's real rank, never its position in a response: one plus the number of public
-   * facts strictly ahead of it, so equal facts share a number. On a fact's own page, by
-   * Wilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed
-   * heat, then Wilson), counted over the unfiltered catalogue; absent on other orders.
+   * The fact's real rank, never its position in a response: its place in the tab's
+   * complete order over the unfiltered public catalogue, so no two facts share a number.
+   * Equal keys go older first (created_at), then lower id. On a fact's own page, its
+   * G.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`
+   * (by decayed heat, then Wilson); absent on other orders.
    * @minimum 1
    */
   rank?: number;
@@ -226,6 +229,47 @@ export interface ExternalLink {
   createdAt: string;
 }
 
+export interface ExampleFaceMaskBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * @nullable
+ */
+export type ExampleFaceMaskBend = {
+  x: number;
+  y: number;
+} | null;
+
+/**
+ * A face cut-out placement, every value a fraction of the picture (0..1).
+ */
+export interface ExampleFaceMask {
+  oval: ExampleFaceMaskBox;
+  label: ExampleFaceMaskBox | null;
+  /** @nullable */
+  bend: ExampleFaceMaskBend;
+  /**
+   * The oval's turn in degrees, clockwise about its centre; absent or null for upright.
+   * @nullable
+   */
+  rotation?: number | null;
+  /**
+   * Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.
+   * @nullable
+   */
+  tip?: number | null;
+  /**
+   * The label's one colour as six-digit hex; absent for white.
+   * @maxLength 7
+   * @pattern ^#[0-9a-fA-F]{6}$
+   */
+  labelColor?: string;
+}
+
 export interface OverhypeExample {
   gagId: number;
   /**
@@ -235,6 +279,8 @@ export interface OverhypeExample {
   description: string | null;
   /** The public, cacheable address of the gag's approved male example. */
   imageUrl: string;
+  /** Where a moderator placed the "your face here" cut-out on this example (Issue */
+  faceMask?: ExampleFaceMask | null;
 }
 
 export type FactDetail = FactSummary & {
@@ -302,6 +348,50 @@ export interface FactsOpeningTabResponse {
 }
 
 /**
+ * @nullable
+ */
+export type FactHeroPictureSource =
+  | (typeof FactHeroPictureSource)[keyof typeof FactHeroPictureSource]
+  | null;
+
+export const FactHeroPictureSource = {
+  own: "own",
+  example: "example",
+} as const;
+
+/**
+ * @nullable
+ */
+export type FactHeroPictureShape =
+  | (typeof FactHeroPictureShape)[keyof typeof FactHeroPictureShape]
+  | null;
+
+export const FactHeroPictureShape = {
+  portrait: "portrait",
+  square: "square",
+  landscape: "landscape",
+} as const;
+
+export interface FactHeroPicture {
+  factId: number;
+  /**
+   * An API path to the picture; null when the fact has none.
+   * @nullable
+   */
+  imageUrl: string | null;
+  /** @nullable */
+  source: FactHeroPictureSource;
+  /** @nullable */
+  shape: FactHeroPictureShape;
+  /** For a gag example, where a moderator placed the "your face here" cut-out (Issue */
+  faceMask?: ExampleFaceMask | null;
+}
+
+export interface FactHeroPicturesResponse {
+  pictures: FactHeroPicture[];
+}
+
+/**
  * On the create response only.
  */
 export type CommentStatus = (typeof CommentStatus)[keyof typeof CommentStatus];
@@ -344,7 +434,7 @@ export interface Comment {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
   /** On the create response only. */
   status?: CommentStatus;
   /** The viewer's own comment, waiting for review (shown only to its author). */
@@ -366,50 +456,17 @@ export const ReactionTargetType = {
   comment: "comment",
 } as const;
 
-/**
- * 👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.
- */
-export type ReactionType = (typeof ReactionType)[keyof typeof ReactionType];
-
-export const ReactionType = {
-  like: "like",
-  fire: "fire",
-  laugh: "laugh",
-  love: "love",
-  mindblown: "mindblown",
-  dislike: "dislike",
-} as const;
-
-/**
- * The reaction to hold, or null to clear it.
- * @nullable
- */
-export type SetReactionRequestReaction =
-  | (typeof SetReactionRequestReaction)[keyof typeof SetReactionRequestReaction]
-  | null;
-
-export const SetReactionRequestReaction = {
-  like: "like",
-  fire: "fire",
-  laugh: "laugh",
-  love: "love",
-  mindblown: "mindblown",
-  dislike: "dislike",
-} as const;
-
 export interface SetReactionRequest {
-  /**
-   * The reaction to hold, or null to clear it.
-   * @nullable
-   */
-  reaction: SetReactionRequestReaction;
+  reaction: ReactionType;
+  /** Turn the reaction on or off. Turning on 👎 removes the five; turning on any of the five removes 👎. Repeating a request changes nothing. */
+  on: boolean;
 }
 
 export interface ReactionState {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
 }
 
 export interface CommentListResponse {
@@ -591,6 +648,8 @@ export interface UpdateProfileRequest {
    */
   pronouns?: string;
   email?: string;
+  /** The account's password, asked only with `email` and only for an account that has one (Issue */
+  password?: string;
 }
 
 export interface UpdateProfileResponse {
@@ -682,7 +741,7 @@ export interface MemeRecord {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
 }
 
 export interface MemeDetail {
@@ -703,7 +762,7 @@ export interface MemeDetail {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
 }
 
 export interface MemeListResponse {
@@ -765,6 +824,14 @@ export const ListFactsSort = {
   trending: "trending",
   discover: "discover",
 } as const;
+
+export type GetFactHeroPicturesParams = {
+  /**
+   * One to fifty fact ids, comma-separated.
+   * @pattern ^[0-9]+(,[0-9]+){0,49}$
+   */
+  ids: string;
+};
 
 export type ListRelatedFactsParams = {
   /**

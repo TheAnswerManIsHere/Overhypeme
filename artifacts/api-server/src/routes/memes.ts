@@ -280,7 +280,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   }
 
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
-  const viewerReaction = (await getViewerReactions(viewerId, "meme", [meme.id])).get(meme.id);
+  const viewerSet = (await getViewerReactions(viewerId, "meme", [meme.id])).get(meme.id);
 
   res.json({
     id: meme.id,
@@ -299,7 +299,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     originalHeight: meme.originalHeight ?? null,
     uploadFileSizeBytes: meme.uploadFileSizeBytes ?? null,
     noIndex,
-    ...reactionFields(meme.reactionCounts, viewerReaction),
+    ...reactionFields(meme.reactionCounts, viewerSet),
     isNsfw: meme.isNsfw ?? false,
     imageTransform: meme.imageTransform ?? null,
     imageSource: meme.imageSource ?? null,
@@ -347,7 +347,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
   const maxMemes = CODE_SETTINGS.maxMemesPerFact;
   const orderBy = sort === "new"
     ? [desc(memesTable.createdAt)]
-    : [desc(memesTable.reactionTotal), desc(memesTable.createdAt)];
+    : [desc(memesTable.reactionPeople), desc(memesTable.createdAt)];
   const memes = await db
     .select()
     .from(memesTable)

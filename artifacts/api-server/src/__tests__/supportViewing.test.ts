@@ -207,7 +207,9 @@ describe("the permission", () => {
     }
     // The bootstrap address: checked through the lib (the address is unique, so one row at most can hold it).
     const { isAdministrator } = await import("../lib/supportViewing.js");
-    assert.equal(isAdministrator({ id: "x", email: "OverhypeMe+admin@gmail.com", isAdmin: false }), true);
+    assert.equal(isAdministrator({ id: "x", email: "OverhypeMe+admin@gmail.com", emailVerifiedAt: new Date(), isAdmin: false }), true);
+    // Unverified, the address grants nothing (Issue #1711).
+    assert.equal(isAdministrator({ id: "x", email: "OverhypeMe+admin@gmail.com", emailVerifiedAt: null, isAdmin: false }), false);
     const leaving = await account();
     await db.insert(accountDeletionRequestsTable).values({ userId: leaving, requestedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000), requestedBy: "self" } as never);
     assert.equal((await request(app).post(`/api/admin/users/${leaving}/support-access`).set(bearer(adminSid))).status, 409);

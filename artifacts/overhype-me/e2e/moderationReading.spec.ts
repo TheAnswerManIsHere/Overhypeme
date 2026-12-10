@@ -92,7 +92,7 @@ test.describe("Admin · moderation · the Reading step", () => {
 
     const steps = page.getByTestId("moderation-step-indicator");
     await expect(steps).toContainText("Triage");
-    await expect(steps).toContainText("Reading");
+    await expect(steps).toContainText("Analysis");
     await expect(steps).toContainText("Gags");
     await expect(steps).toContainText("Gags and renders");
     await expect(steps).toContainText("Approved Renders");

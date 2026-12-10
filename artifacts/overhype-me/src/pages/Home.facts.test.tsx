@@ -16,13 +16,16 @@ import { memoryLocation } from "wouter/memory-location";
 import Home from "./Home";
 
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("@/components/facts/FactCard", () => ({
-  FactCard: ({ fact, showRank }: { fact: { id: number; rank?: number }; showRank?: boolean }) => (
-    <div data-testid="fact-card" data-rank={showRank ? String(fact.rank) : ""}>{fact.id}</div>
+// The list, reduced to one element per fact: these tests read which facts,
+// in what order, with what rank (the cards are Home.phone.test.tsx's and the
+// browser test's).
+vi.mock("@/components/facts/hero/HeroFactList", () => ({
+  HeroFactList: ({ facts, ranked }: { facts: { id: number; rank?: number }[]; ranked: boolean }) => (
+    <>{facts.map((fact) => <div key={fact.id} data-testid="fact-card" data-rank={ranked ? String(fact.rank) : ""}>{fact.id}</div>)}</>
   ),
 }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
-vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Chuck", pronouns: "he/him" }) }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ welcomeScreen: "hide" }), useRenderIdentity: () => ({ name: "Chuck", pronouns: "he/him" }) }));
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 

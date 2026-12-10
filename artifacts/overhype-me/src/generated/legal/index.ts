@@ -22,7 +22,7 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
   {
     "slug": "copyright",
     "title": "Copyright Policy",
-    "version": "2026-12-03",
+    "version": "2026-12-10",
     "summary": "How to report copyright infringement on Overhype.me, how to respond to a report, and our repeat-infringer policy."
   },
   {
@@ -37,6 +37,6 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
 export const LEGAL_VERSIONS: Record<string, string> = {
   "terms": "2026-12-05",
   "privacy": "2026-12-05.4",
-  "copyright": "2026-12-03",
+  "copyright": "2026-12-10",
   "guidelines": "2026-12-05"
 };

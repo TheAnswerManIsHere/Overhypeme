@@ -91,9 +91,9 @@ async function plant(): Promise<{ bystander: number; userId: string }> {
     VALUES (${v1}, 'classic', '/x.png', ${("r" + randomUUID().replace(/-/g, "")).slice(0, 16)}) RETURNING id`);
   await db.execute(sql`INSERT INTO share_intents (meme_id, user_id, platform) VALUES (${meme.id}, ${userId}, 'twitter')`);
   const comment = await one<{ id: number }>(sql`INSERT INTO comments (fact_id, author_id, text) VALUES (${v2}, ${userId}, 'hi') RETURNING id`);
-  await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_type) VALUES
-    (${userId}, 'fact', ${v1}, 'up'), (${userId}, 'meme', ${meme.id}, 'heart'), (${userId}, 'comment', ${comment.id}, 'heart'),
-    (${userId}, 'fact', ${bystander}, 'up')`);
+  await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_types) VALUES
+    (${userId}, 'fact', ${v1}, '{like}'), (${userId}, 'meme', ${meme.id}, '{love}'), (${userId}, 'comment', ${comment.id}, '{love}'),
+    (${userId}, 'fact', ${bystander}, '{like}')`);
   const review = await one<{ id: number }>(sql`
     INSERT INTO pending_reviews (submitted_text, submitted_by_id, status, workflow_stage, staging_fact_id, approved_fact_id)
     VALUES (${P + "review"}, ${userId}, 'approved', 'approved', ${v1}, ${v1}) RETURNING id`);

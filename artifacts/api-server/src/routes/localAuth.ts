@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db, usersTable, passwordResetTokensTable, emailVerificationTokensTable } from "@workspace/db";
 import { eq, and, or, sql, isNull, gt, getTableColumns } from "drizzle-orm";
-import { createSession, createSignInSession, SuspendedAccountError, updateSession, deleteSession, getSessionId, revokeUserSessions, destroyParkedSessions, type SessionData } from "../lib/auth";
+import { createSession, createSignInSession, SuspendedAccountError, StaleSignInCredentialError, updateSession, deleteSession, getSessionId, revokeUserSessions, destroyParkedSessions, type SessionData, type DbTransaction } from "../lib/auth";
 import { isDevAdminLoginEnabled } from "../lib/devAdminLogin";
 import { previewKeyAdmits, refuseDevPreview } from "../middlewares/devPreviewGate";
 import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
@@ -29,6 +29,7 @@ import {
 } from "../lib/adminLockoutGuard";
 import { isRealAdminRow } from "../lib/adminIdentity";
 import { SUSPENDED_MESSAGE } from "../lib/eligibility";
+import { endUnprovenWaysIn } from "../lib/signInIdentities";
 
 const router: IRouter = Router();
 
@@ -194,23 +195,27 @@ router.post("/auth/register", async (req: Request, res: Response) => {
       })
       .returning();
     await consumeSeedInvite(tx, inviteTokenFrom(req), user!.id);
-    return user!;
+    // The session commits with the account (Issue #1714, PR #1722 round 4):
+    // made after it, the account would already be visible to its address's
+    // owner signing in with Google or Apple, whose clean-up could end the
+    // sign-up's ways in before this session existed to be ended.
+    const sessionData: SessionData = {
+      user: {
+        id: user!.id,
+        email: user!.email,
+        profileImageUrl: user!.profileImageUrl,
+        membershipTier: effectiveTierForRow(user!),
+      },
+      access_token: "",
+      isAdmin: user!.isAdmin || isAdminById(user!.id),
+    };
+    const sid = await createSignInSession(sessionData, user!.id, tx);
+    return { user: user!, sid };
+  }).then(({ user, sid }) => {
+    clearInviteCookie(res);
+    setSessionCookie(res, sid);
+    return user;
   });
-  clearInviteCookie(res);
-
-  const sessionData: SessionData = {
-    user: {
-      id: user.id,
-      email: user.email,
-      profileImageUrl: user.profileImageUrl,
-      membershipTier: effectiveTierForRow(user),
-    },
-    access_token: "",
-    isAdmin: user.isAdmin || isAdminById(user.id),
-  };
-
-  const sid = await createSession(sessionData, user.id);
-  setSessionCookie(res, sid);
 
   // Fire verification email asynchronously — don't block registration
   if (emailNormalized) {
@@ -333,13 +338,24 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
   // timestamp back with the session.
   let sid: string;
   try {
+    // The hash compared above was read with no lock: under the row lock, it
+    // must still be the account's, or a reset or an unproven sign-up's
+    // clean-up landed in between and this password no longer signs in (#1714).
+    const comparedHash = user.passwordHash;
     sid = await db.transaction(async (tx) => {
       await tx.update(usersTable).set({ lastPasswordSignInAt: new Date(), updatedAt: sql`${usersTable.updatedAt}` }).where(eq(usersTable.id, user.id));
-      return createSignInSession(sessionData, user.id, tx);
+      return createSignInSession(sessionData, user.id, tx, async (locked) => {
+        const [current] = await locked.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, user.id));
+        return current?.passwordHash === comparedHash;
+      });
     });
   } catch (err) {
     if (err instanceof SuspendedAccountError) {
       res.status(403).json({ error: SUSPENDED_MESSAGE, code: "ACCOUNT_SUSPENDED" });
+      return;
+    }
+    if (err instanceof StaleSignInCredentialError) {
+      res.status(401).json({ error: "Invalid email or password" });
       return;
     }
     throw err;
@@ -470,6 +486,12 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
       ))
       .returning({ userId: passwordResetTokensTable.userId });
     if (!claimed) return null;
+    // An address never verified: the reset link's holder proves the inbox, and
+    // whoever set the account up never did, so an identity they connected ends
+    // with their password and sessions (Issue #1714).
+    const [owner] = await tx.select({ emailVerifiedAt: usersTable.emailVerifiedAt }).from(usersTable)
+      .where(eq(usersTable.id, claimed.userId)).for("update");
+    if (owner && !owner.emailVerifiedAt) await endUnprovenWaysIn(tx, claimed.userId);
     await tx.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, claimed.userId));
     await revokeUserSessions(tx, claimed.userId);
     return claimed.userId;
@@ -482,21 +504,44 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
 });
 
 /** The verification link's session, refused if a suspension landed while the link was being followed. */
-async function mintVerifiedSession(data: SessionData, userId: string, res: Response): Promise<string | null> {
+async function mintVerifiedSession(
+  data: SessionData,
+  userId: string,
+  res: Response,
+  stillAuthorized?: (tx: DbTransaction) => Promise<boolean>,
+): Promise<string | null> {
   try {
-    const sid = await createSignInSession(data, userId);
+    const sid = await createSignInSession(data, userId, undefined, stillAuthorized);
     setSessionCookie(res, sid);
     return sid;
   } catch (err) {
+    if (err instanceof StaleSignInCredentialError) {
+      res.status(401).json({ error: "That password isn't right. Use the one you chose when you signed up.", code: "PASSWORD_TO_VERIFY", hasPassword: true });
+      return null;
+    }
     if (!(err instanceof SuspendedAccountError)) throw err;
     res.status(403).json({ error: SUSPENDED_MESSAGE, code: "ACCOUNT_SUSPENDED" });
     return null;
   }
 }
 
-router.get("/auth/verify-email", async (req: Request, res: Response) => {
-  const { token } = req.query as { token?: string };
+router.get("/auth/verify-email", (req: Request, res: Response) =>
+  verifyEmail(req, res, (req.query as { token?: unknown }).token, undefined));
 
+// The verification link's page, followed where nobody is signed in to the
+// account, sends the account's password with the token (Issue #1714, David
+// Q2: 2): the inbox and the password together prove the person who made the
+// account, in one step.
+router.post("/auth/verify-email", (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as { token?: unknown; password?: unknown };
+  if (typeof body.password !== "string" || body.password.length === 0 || body.password.length > 128) {
+    res.status(400).json({ error: "Enter your password." });
+    return;
+  }
+  return verifyEmail(req, res, body.token, body.password);
+});
+
+async function verifyEmail(req: Request, res: Response, token: unknown, password: string | undefined): Promise<void> {
   if (!token || typeof token !== "string") {
     res.status(400).json({ error: "Invalid or missing token" });
     return;
@@ -534,6 +579,8 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
   }
 
   let signupReturnTo: string | null = null;
+  let viaPassword = false;
+  let provenHash: string | null = null;
   if (record.pendingEmail) {
     // Email change verification — promote pendingEmail to email. This is a
     // SECOND path (besides PATCH /admin/users/:id) that can cross the
@@ -553,7 +600,7 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
         await acquireAdminPopulationLock(tx);
 
         const [current] = await tx
-          .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin })
+          .select({ id: usersTable.id, email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt, isAdmin: usersTable.isAdmin })
           .from(usersTable)
           .where(eq(usersTable.id, record.userId))
           .limit(1);
@@ -562,7 +609,7 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
           !!current &&
           crossesBootstrapBoundary(current.email, pendingEmail) &&
           isRealAdminRow(current) &&
-          !isRealAdminRow({ id: current.id, email: pendingEmail, isAdmin: current.isAdmin });
+          !isRealAdminRow({ id: current.id, email: pendingEmail, emailVerifiedAt: new Date(), isAdmin: current.isAdmin });
 
         if (removesAdminAccess) {
           await assertAdminPopulationSurvives(tx, record.userId);
@@ -586,18 +633,79 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
     // New account email verification. The page they signed up from is read
     // and cleared in the same transaction (Issue #1203): it is handed back
     // once, and an email change never reads it.
-    signupReturnTo = await db.transaction(async (tx) => {
+    //
+    // Issue #1714: anyone can sign up with any address, so the link proves
+    // only the inbox, not that its holder made the account's password. An
+    // address not yet verified is verified only for the account's holder who
+    // also holds the inbox: someone signed in to the account on this browser,
+    // or someone who gives the account's password with the link (David, Q2: 2).
+    // Anyone else verifies nothing and the link stays unused. The address's
+    // owner who did not make the account gets in with Google or Apple, or by
+    // resetting the password, which ends every session.
+    const signedInHere = req.isAuthenticated() && req.user.id === record.userId;
+    const [account] = await db
+      .select({ email: usersTable.email, passwordHash: usersTable.passwordHash, emailVerifiedAt: usersTable.emailVerifiedAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, record.userId))
+      .limit(1);
+    let comparedHash: string | null = null;
+    if (!signedInHere && account && !account.emailVerifiedAt && password !== undefined) {
+      // The password sign-in's own limits: per IP, and per address.
+      const ipLimit = await checkSharedRateLimit(
+        { endpoint: "auth.local-login", ip: ipFromRequest(req) },
+        { limit: LOGIN_IP_MAX, windowMs: LOGIN_IP_WINDOW_MS },
+      );
+      const addressLimit = account.email
+        ? await checkSharedRateLimit(signInAddressScope(account.email), { limit: LOGIN_EMAIL_MAX, windowMs: LOGIN_EMAIL_WINDOW_MS })
+        : { allowed: true };
+      if (!ipLimit.allowed || !addressLimit.allowed) {
+        res.status(429).json({ error: GENERIC_THROTTLE_MESSAGE });
+        return;
+      }
+      if (account.passwordHash && (await bcrypt.compare(password, account.passwordHash))) {
+        comparedHash = account.passwordHash;
+        // A right password is not a failed sign-in: its per-IP hit is given
+        // back, as the password sign-in does (Q5, Issue #1043). The refund is
+        // bookkeeping; if it cannot be saved, the hit simply counts.
+        try {
+          await refundSharedRateLimit({ endpoint: "auth.local-login", ip: ipFromRequest(req) }, ipLimit.resetAt);
+        } catch (err) {
+          logger.warn({ err }, "[localAuth] verification's per-IP refund could not be saved; continuing");
+        }
+      }
+    }
+    const verified = await db.transaction(async (tx) => {
       const [row] = await tx
-        .select({ signupReturnTo: usersTable.signupReturnTo })
+        .select({ signupReturnTo: usersTable.signupReturnTo, emailVerifiedAt: usersTable.emailVerifiedAt, passwordHash: usersTable.passwordHash })
         .from(usersTable)
         .where(eq(usersTable.id, record.userId))
         .for("update");
+      // The password was compared before this lock: it proves the holder only
+      // while it is still the account's (PR #1722 round 1).
+      const passwordProven = comparedHash !== null && row?.passwordHash === comparedHash;
+      if (row && !row.emailVerifiedAt && !signedInHere && !passwordProven) return null;
       await tx
         .update(usersTable)
-        .set({ emailVerifiedAt: new Date(), signupReturnTo: null })
+        .set({ emailVerifiedAt: row?.emailVerifiedAt ?? new Date(), signupReturnTo: null })
         .where(eq(usersTable.id, record.userId));
-      return getSafeSignupReturnTo(row?.signupReturnTo);
+      return { returnTo: getSafeSignupReturnTo(row?.signupReturnTo), passwordProven };
     });
+    if (!verified) {
+      const hasPassword = !!account?.passwordHash;
+      res.status(401).json({
+        error: password !== undefined
+          ? "That password isn't right. Use the one you chose when you signed up."
+          : hasPassword
+            ? "Enter the password you chose when you signed up to finish verifying."
+            : "Sign in to your account on this device, then open the link in your email again.",
+        code: "PASSWORD_TO_VERIFY",
+        hasPassword,
+      });
+      return;
+    }
+    signupReturnTo = verified.returnTo;
+    viaPassword = verified.passwordProven;
+    if (viaPassword) provenHash = comparedHash;
   }
 
   await db
@@ -622,6 +730,8 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
       },
       access_token: "",
       isAdmin: verifiedUser.isAdmin || isAdminById(verifiedUser.id),
+      // The password given with the link is a password sign-in (Issue #846's proof).
+      ...(viaPassword ? { signInMethod: "password" as const } : {}),
     };
 
     if (record.pendingEmail) {
@@ -635,14 +745,18 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
         if (!sid) return;
       }
     } else {
-      // New account: create a fresh session so the user is immediately logged in
-      const sid = await mintVerifiedSession(sessionData, verifiedUser.id, res);
+      // New account: create a fresh session so the user is immediately logged
+      // in; one proven by its password only while that password still stands.
+      const sid = await mintVerifiedSession(sessionData, verifiedUser.id, res, provenHash === null ? undefined : async (tx) => {
+        const [current] = await tx.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, verifiedUser.id));
+        return current?.passwordHash === provenHash;
+      });
       if (!sid) return;
     }
   }
 
   res.status(200).json({ success: true, message: "Email verified successfully!", returnTo: signupReturnTo });
-});
+}
 
 router.get("/auth/email-status", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {

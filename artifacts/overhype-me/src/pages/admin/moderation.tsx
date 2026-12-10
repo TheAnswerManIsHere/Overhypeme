@@ -13,6 +13,7 @@ import {
 import {
   type FactEnrichment,
   REVIEW_WORKFLOW_STAGE_DISPLAY,
+  isPreparingStage,
   type ReviewWorkflowStage,
   type RenderReviewState,
   type VisualConceptsResponse,
@@ -28,6 +29,7 @@ import {
 import {
   deriveModerationQueueState,
   stageToWizardStep,
+  canOpenWizardStep,
   type WizardStep,
 } from "@/components/admin/moderationQueueState";
 import { ReadingStep } from "@/components/admin/ReadingStep";
@@ -115,7 +117,7 @@ interface ReviewsResponse {
 
 /** The pending stages the queue can be narrowed to. */
 export type ModerationStageFilter = "triage" | "reading" | "gags" | "test_renders";
-const STAGE_FILTER_LABELS: Record<ModerationStageFilter, string> = { triage: "Triage", reading: "Reading", gags: "Gags", test_renders: "Test Renders" };
+const STAGE_FILTER_LABELS: Record<ModerationStageFilter, string> = { triage: "Triage", reading: "Analysis", gags: "Gags", test_renders: "Test Renders" };
 /** The queue's batch views (launch Phase 13, increment 2), opened by `?view=`. */
 export type ModerationBatchView = "renders" | "publish";
 export function batchViewFromSearch(search: string): ModerationBatchView | null {
@@ -257,27 +259,40 @@ interface ReviewDetail extends Review {
 /** Four-step wizard for a non-terminal review (WizardStep from the shared helper). */
 const WIZARD_STEPS: { id: WizardStep; label: string }[] = [
   { id: "triage", label: "Triage" },
-  { id: "reading", label: "Reading" },
+  { id: "reading", label: "Analysis" },
   { id: "concept", label: "Gags and renders" },
   { id: "render", label: "Approved Renders" },
 ];
 
-/** SubmitFact-style two-step indicator (numbered steps + connector). */
-function StepIndicator({ step }: { step: WizardStep }) {
+/**
+ * The four-step header (numbered steps + connector). A step that has a screen
+ * at the review's stage is a button that opens it (`canOpen`); the rest are
+ * labels. It follows the same rule as the Back and Continue buttons.
+ */
+function StepIndicator({
+  step,
+  canOpen,
+  onSelect,
+}: {
+  step: WizardStep;
+  canOpen: (target: WizardStep) => boolean;
+  onSelect: (target: WizardStep) => void;
+}) {
   const stepIndex = WIZARD_STEPS.findIndex((s) => s.id === step);
   return (
     <div className="flex items-center justify-center" data-testid="moderation-step-indicator">
-      {WIZARD_STEPS.map((s, i) => (
-        <div key={s.id} className="flex items-center">
-          <div
-            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide transition-all ${
-              step === s.id
-                ? "bg-primary text-primary-foreground"
-                : stepIndex > i
-                  ? "text-green-500"
-                  : "text-muted-foreground"
-            }`}
-          >
+      {WIZARD_STEPS.map((s, i) => {
+        const current = step === s.id;
+        const clickable = !current && canOpen(s.id);
+        const className = `flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide transition-all ${
+          current
+            ? "bg-primary text-primary-foreground"
+            : stepIndex > i
+              ? "text-green-500"
+              : "text-muted-foreground"
+        } ${clickable ? "cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" : ""}`;
+        const content = (
+          <>
             {stepIndex > i ? (
               <CheckCheck className="w-4 h-4" />
             ) : (
@@ -286,12 +301,26 @@ function StepIndicator({ step }: { step: WizardStep }) {
               </span>
             )}
             {s.label}
+          </>
+        );
+        return (
+          <div key={s.id} className="flex items-center">
+            {clickable ? (
+              <button type="button" className={className} onClick={() => onSelect(s.id)}
+                data-testid={`step-tab-${s.id}`}>
+                {content}
+              </button>
+            ) : (
+              <div className={className} aria-current={current ? "step" : undefined} data-testid={`step-tab-${s.id}`}>
+                {content}
+              </div>
+            )}
+            {i < WIZARD_STEPS.length - 1 && (
+              <div className={`w-10 h-px mx-1 ${stepIndex > i ? "bg-green-500/40" : "bg-border"}`} />
+            )}
           </div>
-          {i < WIZARD_STEPS.length - 1 && (
-            <div className={`w-10 h-px mx-1 ${stepIndex > i ? "bg-green-500/40" : "bg-border"}`} />
-          )}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -358,6 +387,8 @@ function ReviewModal({
   const isReading = stage === "reading";
   const isConceptReview = stage === "gags";
   const isProductionReview = stage === "test_renders";
+  /** Past triage and unresolved: the stages Reading has a screen at. */
+  const isPreparing = isPreparingStage(stage);
   const isResolved = review.status !== "pending";
   // Reject past triage asks first: it deletes the submission's gags and emails
   // the submitter, and cannot be undone.
@@ -457,8 +488,9 @@ function ReviewModal({
   useEffect(() => { void loadDetail(); }, [loadDetail]);
 
   // Live reading polling (rule 8): while the reading run is in flight, poll
-  // ~1.2s with NO timeout so the Reading step updates until it is terminal.
-  const readingPending = isReading && detail?.reading?.latest?.status === "pending";
+  // ~1.2s with NO timeout so the Reading step updates until it is terminal —
+  // at any stage past triage, since a reading can be run again later (#1764).
+  const readingPending = isPreparing && detail?.reading?.latest?.status === "pending";
   useEffect(() => {
     if (!readingPending) return;
     const h = setInterval(() => { void loadDetail(); }, 1200);
@@ -511,15 +543,19 @@ function ReviewModal({
 
   // PUT the humor note (confirm or correction). Returns an error message, or
   // null when saved; the panel shows "Saving…" and keeps the text on failure.
-  const onSaveHumorNote = useCallback(async (text: string): Promise<string | null> => {
+  // With `readingId` it is Reading's "Use this note" (Issue #1764): it adopts
+  // that reading and records it as the note's source; the review stays put.
+  const onSaveHumorNote = useCallback(async (text: string, readingId?: number): Promise<string | null> => {
     try {
       const r = await fetch(`/api/admin/reviews/${review.id}/humor-note`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(readingId === undefined ? { text } : { text, readingId }),
       });
       if (!r.ok) {
+        // A refused adoption means the reading on screen is out of date.
+        if (readingId !== undefined) void loadDetail();
         const d = (await r.json().catch(() => ({}))) as { error?: string };
         return d.error ?? `Could not save the humor note (${r.status}).`;
       }
@@ -663,7 +699,7 @@ function ReviewModal({
     }
   }, [review.id, applyTransition, loadDetail]);
 
-  // The Reading step's "Try again" / "Write the reading".
+  // The Reading step's "Try again" / "Analyze the fact" / "Run the analysis again".
   const onRetryReading = useCallback(async (): Promise<void> => {
     setError("");
     try {
@@ -673,10 +709,10 @@ function ReviewModal({
       });
       if (!r.ok) {
         const d = (await r.json().catch(() => ({}))) as { error?: string };
-        setError(d.error ?? `Could not start the reading (${r.status}).`);
+        setError(d.error ?? `Could not start the analysis (${r.status}).`);
       }
     } catch {
-      setError("Network error — could not start the reading.");
+      setError("Network error — could not start the analysis.");
     } finally {
       void loadDetail();
       onRendersEnqueued();
@@ -867,7 +903,10 @@ function ReviewModal({
 
         <div ref={modalBodyRef} className="p-6 space-y-6 overflow-y-auto">
           {/* Step indicator — only for the non-terminal wizard. */}
-          {!isResolved && <StepIndicator step={step} />}
+          {!isResolved && (
+            <StepIndicator step={step} onSelect={setStep}
+              canOpen={(target) => !loading && canOpenWizardStep(target, stage, { gagsUnsaved })} />
+          )}
 
           {/* Submitter + fact + duplicate context: Triage step, and always when resolved. */}
           {(isResolved || step === "triage") && SubmitterContext}
@@ -878,13 +917,15 @@ function ReviewModal({
           )}
 
           {/* ── READING: the draft humor note and the research beneath it ── */}
-          {!isResolved && step === "reading" && isReading && (
+          {!isResolved && step === "reading" && isPreparing && (
             <div className="space-y-4">
               {SubmittedFactCard}
               <ReadingStep
                 reading={detail?.reading}
+                stage={stage}
                 disabled={loading}
                 onApprove={onApproveReading}
+                onUseNote={onSaveHumorNote}
                 onRetry={onRetryReading}
               />
             </div>
@@ -994,11 +1035,11 @@ function ReviewModal({
             )}
 
             {/* A later step reachable from Triage: a "next" affordance. */}
-            {!isResolved && step === "triage" && (isReading || isConceptReview || isProductionReview) && (
+            {!isResolved && step === "triage" && isPreparing && (
               <div className="flex flex-wrap gap-3">
-                <Button onClick={() => setStep(isReading ? "reading" : "concept")} disabled={loading}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
-                  {isReading ? "Continue to Reading" : "Continue to Gags and renders"} <ChevronRight className="w-4 h-4" />
+                <Button onClick={() => setStep("reading")} disabled={loading}
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-reading">
+                  Continue to Analysis <ChevronRight className="w-4 h-4" />
                 </Button>
                 <Button variant="outline" onClick={onReject} isLoading={loading}
                   className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
@@ -1008,14 +1049,22 @@ function ReviewModal({
               </div>
             )}
 
-            {/* Reading: approving the note is in the step body; here, reject. */}
-            {!isResolved && step === "reading" && isReading && (
+            {/* Reading: on the first pass approving the note is in the step body;
+                past it, Continue goes forward whatever a re-run is doing. */}
+            {!isResolved && step === "reading" && isPreparing && (
               <div className="space-y-3">
                 {DecisionInputs}
                 <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2">
+                  <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2"
+                    data-testid="back-to-triage">
                     <ChevronLeft className="w-4 h-4" /> Back to Triage
                   </Button>
+                  {!isReading && (
+                    <Button onClick={() => setStep("concept")} disabled={loading}
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-gags">
+                      Continue to Gags and renders <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  )}
                   <Button variant="outline" onClick={onReject} isLoading={loading}
                     className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
                     <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
@@ -1030,8 +1079,9 @@ function ReviewModal({
               <div className="space-y-3">
                 {DecisionInputs}
                 <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2">
-                    <ChevronLeft className="w-4 h-4" /> Back to Triage
+                  <Button variant="outline" onClick={() => setStep("reading")} disabled={loading} className="gap-2"
+                    data-testid="back-to-reading">
+                    <ChevronLeft className="w-4 h-4" /> Back to Analysis
                   </Button>
                   {isProductionReview && (
                     <Button onClick={() => setStep("render")} disabled={loading || gagsUnsaved}
@@ -1359,7 +1409,7 @@ function FactReviewsPanel() {
                   {r.stagingFact && (r.workflowStage === "reading" || r.workflowStage === "gags" || r.workflowStage === "test_renders") && (
                     <div className="flex flex-wrap gap-2 mt-2">
                       {r.workflowStage === "reading" && (
-                        <PrepStepPill icon={Wand2} label="Reading" status={r.readingStatus ?? null} attentionWhenNull />
+                        <PrepStepPill icon={Wand2} label="Analysis" status={r.readingStatus ?? null} attentionWhenNull />
                       )}
                       {/* Gags: Gag ideas are the required gate. A null status
                           reads as "not generated", never a spinner. */}
