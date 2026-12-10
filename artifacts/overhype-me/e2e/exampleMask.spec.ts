@@ -69,16 +69,25 @@ test.describe("The face cut-out on example pictures (Issue #1733)", () => {
     });
   }
 
-  test("the fact page's hero card draws it, and its picture opens full size in a new tab (Issue #1731, version 4)", async ({ page }) => {
+  test("the fact page's hero card draws it, and its picture opens large in a modal that keeps the cut-out, closed by its X or Close (Issue #1731, version 4)", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await stubPictures(page, "portrait");
     await page.goto(`/facts/${EXAMPLE}`);
     const hero = card(page, EXAMPLE);
     await hero.scrollIntoViewIfNeeded();
     await expectDrawn(hero);
-    const full = hero.getByTestId("hero-picture-full");
-    await expect(full).toHaveAttribute("href", "/api/member-pictures/examples/1/image");
-    await expect(full).toHaveAttribute("target", "_blank");
     await expect(page.getByTestId("fact-examples"), "no separate examples block").toHaveCount(0);
+
+    await hero.getByTestId("hero-picture-full").click();
+    const box = page.getByTestId("picture-lightbox");
+    await expect(box).toBeVisible();
+    await expectDrawn(box);
+    await box.getByTestId("picture-lightbox-close").click();
+    await expect(box).toHaveCount(0);
+    expect(page.url(), "the modal keeps the visitor on the page").toContain(`/facts/${EXAMPLE}`);
+
+    await hero.getByTestId("hero-picture-full").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click(); // the X
+    await expect(box).toHaveCount(0);
   });
 });

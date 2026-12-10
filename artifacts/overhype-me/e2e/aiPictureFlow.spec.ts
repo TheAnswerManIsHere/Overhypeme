@@ -188,7 +188,7 @@ test("a signed-out visitor's Overhype me goes straight to Create account (Issue 
   await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
 });
 
-test("a signed-out visitor sees the fact page's hero card with its picture, no separate examples block, and the picture opens full size in a new tab (Issue #1731, version 4)", async ({ page }) => {
+test("a signed-out visitor sees the fact page's hero card with its picture, no separate examples block, and the picture opens large in a modal (Issue #1731, version 4)", async ({ page }) => {
   await seedIdentity(page);
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true, overhypeExamples: [
     { gagId: 9, description: "{NAME} lifts the forklift with one hand.", imageUrl: "/api/member-pictures/examples/41/image" },
@@ -200,9 +200,10 @@ test("a signed-out visitor sees the fact page's hero card with its picture, no s
   await page.goto(`/facts/${FACT_ID}`);
   const hero = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${FACT_ID}"]`);
   await expect(hero).toBeVisible();
-  const full = hero.getByTestId("hero-picture-full");
-  await expect(full).toHaveAttribute("href", "/api/member-pictures/examples/41/image");
-  await expect(full).toHaveAttribute("target", "_blank");
+  await hero.getByTestId("hero-picture-full").click();
+  await expect(page.getByTestId("picture-lightbox")).toBeVisible();
+  await page.getByTestId("picture-lightbox-close").click();
+  await expect(page.getByTestId("picture-lightbox")).toHaveCount(0);
   await expect(page.getByTestId("fact-examples")).toHaveCount(0);
   await expect(page.getByTestId("fact-make-meme")).toBeVisible();
 });
