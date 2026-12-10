@@ -1,6 +1,6 @@
 # Launch Phase 18 — Seed
 
-Workstream: Issue #1705 (sub-issue of #628). Draft v3, 2026-12-07.
+Workstream: Issue #1705 (sub-issue of #628). Draft v3, approved 2026-12-07; amendment 1 (order only), 2026-12-10.
 
 ## Summary for David
 
@@ -61,7 +61,7 @@ David's answers (2026-12-07):
 
 - **Every scope item is in this phase** (the scope gate, 2026-12-07): enforced gate; the invite email's ask; the production census; the readiness page; the afternoon; the two carried checks; the admin-override ruling; running Seed to 50.
 - **Never:** CSV seeding; a fact of David's counting toward the 50; a waived "must" row; real payments during Seed.
-- **Order, as agreed:** planning now; the build waits for the freeze. Increments 1–3 merge after the freeze, each under the Phase 15 freeze rule's delta security review (`PLAN_PHASE15_SECURITY_HARDENING.md`, the freeze rule); increment 1, being accounts and sign-in, also gets the specialist review. Then Block B's fixes, the final publish, the census, the afternoon on that build, the go/no-go, wave one.
+- **Order (amended 2026-12-10, David, Q6: 2; Issue #1705's comment of that date):** increments 1–3 are built and merged now, before the freeze, as ordinary production-phase PRs; increment 1, being accounts and sign-in, also gets the specialist review. Because they merge before the freeze, they are code already in the frozen head, so Phase 15 Block B's `/security-review` on that head covers them and the freeze rule's delta security review does not apply to them. Then the freeze, Block B's fixes, the final publish, the census, the afternoon on that build, the go/no-go, wave one. Increments 4–6 are unchanged and still follow the freeze. (Replaces v3's "the build waits for the freeze; increments 1–3 merge after it, each under the freeze rule's delta security review".)
 - **Participation follows the joined account**, `seed_invites.joined_user_id`. It never follows the invited address, a cookie, a membership or a test-purchase allowance. A really-admin account (`isRealAdminRow`, `lib/adminIdentity.ts`) is exempt.
 - **"Uninvited" is one more eligibility state**, derived at read time in `eligibilityOf` like every other state. It is not a stored flag, and not a second gate. The verified-actor gate already refuses every state-changing request from a non-eligible account except its exception table, so the new state inherits the inventory of writing routes and GETs that write, and the precedence rule, with no new route list.
 - **Its place in the precedence is last**, after `terms_unaccepted`. An uninvited account that is also unverified is told to verify first, because the fix for "uninvited" is not in the account's hands. Onboarding needs no exception: an account not yet set up is `unonboarded`, which precedes it.
@@ -194,10 +194,10 @@ Runner commands per `docs/tests/TESTING.md`.
 
 ## Implementation Steps
 
-1. The freeze lands (Phases 6–14, 16, 17 done); Phase 15 Block B begins on the frozen head.
-2. Increment 1 (one PR; Opus; specialist review and the freeze rule's delta security review). If Q38 is option 1, the production lookup first.
-3. Increment 2 (one PR).
-4. Increment 3 (one PR).
+1. Increment 1 (one PR; Opus; specialist review). Under Q38: 1, the read-only production lookup that David's account holds the admin tick, before it merges.
+2. Increment 2 (one PR).
+3. Increment 3 (one PR).
+4. The freeze lands (Phases 6–14, 16, 17 done, and increments 1–3 merged); Phase 15 Block B begins on the frozen head, its `/security-review` covering increments 1–3.
 5. Block B's fixes; the final publish (David).
 6. Census one, with David's removals; the readiness page compiled.
 7. The afternoon; census two; the go/no-go.
