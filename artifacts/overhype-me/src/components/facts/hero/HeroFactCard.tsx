@@ -32,8 +32,10 @@ function Placeholder() {
   );
 }
 
-export function HeroFactCard({ fact, showRank, picture, upright = false, pictureOpensFull = false }: {
+export function HeroFactCard({ fact, showRank, picture, upright = false, pictureOpensFull = false, onCommentClick }: {
   fact: FactSummary;
+  /** In place of opening the card's short comment list: the fact page goes to its full comments section (Issue #1731, version 4). */
+  onCommentClick?: () => void;
   /** On the fact's own page: a tap on the picture opens it full size in a new tab, not the page itself, and the card leaves its two make buttons to the page's own (Issue #1731, version 4). */
   pictureOpensFull?: boolean;
   showRank: boolean;
@@ -178,7 +180,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
       )}
       <div className="border-t border-border/50 px-3.5 py-2.5">
         <div ref={actionsRef}>
-          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={() => expansion.toggle(fact.id)} size="sm" showMakeMeme={!pictureOpensFull} commentAriaExpanded={expanded} />
+          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={onCommentClick ?? (() => expansion.toggle(fact.id))} size="sm" showMakeMeme={!pictureOpensFull} commentAriaExpanded={expanded} />
         </div>
         <AnimatePresence>
           {expanded && (

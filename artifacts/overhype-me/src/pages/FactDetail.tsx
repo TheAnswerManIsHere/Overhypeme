@@ -324,7 +324,20 @@ export default function FactDetail() {
           {/* The list's hero card, its picture the fact's hero Overhype (the
               member's own, else the gag's example), which opens full size in
               a new tab (Issue #1731, version 4, replacing "See it drawn"). */}
-          <HeroFactCard fact={fact} showRank picture={heroPictures.get(fact.id)} pictureOpensFull />
+          <HeroFactCard
+            fact={fact}
+            showRank
+            picture={heroPictures.get(fact.id)}
+            pictureOpensFull
+            onCommentClick={() => {
+              setBelowFoldMounted(true);
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  document.getElementById("comments")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+                });
+              });
+            }}
+          />
           {/* A shared fact shows first; a visitor whose name is not their own yet can make it about them (Issue #1731). */}
           <MakeItAboutYou className="mt-3" />
           {/* Who submitted it, linked to their creator page (launch Phase 6, increment 5). */}
