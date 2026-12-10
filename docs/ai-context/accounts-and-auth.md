@@ -111,7 +111,7 @@ the server enforces it:
   holds no `legal_acceptances` row at the current version of both the Terms
   and the Privacy page (§ Terms and Privacy acceptance), `uninvited` while
   no seed invite names the account as `joined_user_id` and it holds no admin
-  tick (`invitedExpr`, `lib/seedParticipation.ts`; launch Phase 18 — last,
+  tick (`invitedExpr`, `artifacts/api-server/src/lib/seedParticipation.ts`; launch Phase 18 — last,
   because its fix is not in the account's hands), else `eligible`.
   `authMiddleware` puts it on `req.user.eligibility`, with `is18Plus`
   derived from `date_of_birth` at read time, never stored.
@@ -274,7 +274,7 @@ unsubscribe, support access, legal acceptance, deletion, the Stripe portal
 and cancel), and is refused every contribution with `INVITE_REQUIRED`; the web
 app answers that refusal, for a signed-in account, with a toast saying the
 site is invite-only for now and linking to support
-(`components/account/InviteOnlyNotice.tsx`, fed by `lib/inviteOnly.ts` in the
+(`artifacts/overhype-me/src/components/account/InviteOnlyNotice.tsx`, fed by `artifacts/overhype-me/src/lib/inviteOnly.ts` in the
 global fetch wrapper), which leaves the page as it was and traps nothing. The gate is code, not a
 setting: Phase 20 (Full US) removes it in a pull request.
 
@@ -966,7 +966,7 @@ database, on the database by whoever operates it. Until launch Phase 18 there
 were two more — an env allowlist, `ADMIN_USER_IDS`, and a hardcoded bootstrap
 address — and David's Q38: 1 (`PLAN_PHASE18_SEED.md`) removed both: a server
 setting or an address can no longer make an account an admin. The address
-survives only as `DEV_ADMIN_EMAIL` (`lib/auth.ts`), the dev-admin account the
+survives only as `DEV_ADMIN_EMAIL` (`artifacts/api-server/src/lib/auth.ts`), the dev-admin account the
 seed scripts create with the tick set and the dev-admin login (refused in
 production) signs into; it grants nothing. An email change therefore never
 removes admin standing, so the last-admin guard watches demotion, suspension,
