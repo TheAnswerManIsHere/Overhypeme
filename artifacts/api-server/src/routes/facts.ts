@@ -1,3 +1,4 @@
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { buildFactSummaries } from "../lib/factSummaries";
 import { publicHandleOf } from "../lib/contentVisibility";
@@ -260,7 +261,7 @@ router.post("/facts/:factId/share", async (req: AuthenticatedRequest, res: Respo
   const rateLimit = await checkSharedRateLimit(
     {
       endpoint: "facts.share",
-      ip: req.ip ?? null,
+      ip: ipFromRequest(req),
       userId: req.user?.id ?? null,
     },
     { limit: 30, windowMs: 60_000 },

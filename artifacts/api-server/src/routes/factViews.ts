@@ -2,6 +2,7 @@
  * @purpose The seen list's routes (Issue #1616, increment 3; Q10: 2): an eligible member records the facts shown to them, the client reads whether the account keeps a seen list and its last recorded display, and anyone asks which fact the returning-visitor strip offers.
  * @subsystem public-site
  */
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { RecordFactViewsBody, GetReturningFactPickBody } from "@workspace/api-zod";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -25,7 +26,7 @@ router.post("/fact-views", async (req: AuthenticatedRequest, res: Response) => {
   if (!userId) { res.status(403).json({ error: "Forbidden" }); return; }
   const parsed = RecordFactViewsBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Invalid body" }); return; }
-  const limit = await checkSharedRateLimit({ endpoint: "fact-views.record", ip: req.ip ?? null, userId }, { limit: 60, windowMs: 60_000 });
+  const limit = await checkSharedRateLimit({ endpoint: "fact-views.record", ip: ipFromRequest(req), userId }, { limit: 60, windowMs: 60_000 });
   if (!limit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
   res.json({ recorded: await recordFactViews(userId, parsed.data.factIds) });
 });
@@ -45,7 +46,7 @@ router.post("/fact-views/returning-pick", async (req: Request, res: Response) =>
   const parsed = GetReturningFactPickBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Invalid body" }); return; }
   const userId = recordingMemberId(req);
-  const limit = await checkSharedRateLimit({ endpoint: "fact-views.pick", ip: req.ip ?? null, userId }, { limit: 30, windowMs: 60_000 });
+  const limit = await checkSharedRateLimit({ endpoint: "fact-views.pick", ip: ipFromRequest(req), userId }, { limit: 30, windowMs: 60_000 });
   if (!limit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
   const pick = await returningPick(userId, parsed.data.exclude);
   if (!pick) { res.json({ fact: null }); return; }

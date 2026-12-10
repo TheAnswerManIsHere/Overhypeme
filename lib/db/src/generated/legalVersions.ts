@@ -5,7 +5,7 @@
 export const CURRENT_LEGAL_VERSIONS = {
   "terms": "2026-12-05",
   "privacy": "2026-12-05.4",
-  "copyright": "2026-12-03",
+  "copyright": "2026-12-10",
   "guidelines": "2026-12-05"
 } as const;
 
@@ -40,7 +40,8 @@ export const ACCEPTED_LEGAL_VERSIONS: Readonly<Record<keyof typeof CURRENT_LEGAL
   ],
   "copyright": [
     "2026-11-18",
-    "2026-12-03"
+    "2026-12-03",
+    "2026-12-10"
   ],
   "guidelines": [
     "2026-11-24",

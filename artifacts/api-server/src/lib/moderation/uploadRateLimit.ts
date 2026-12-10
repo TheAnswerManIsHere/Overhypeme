@@ -14,6 +14,7 @@
  */
 
 import type { Request } from "express";
+import { ipFromRequest } from "../transientRenderLog";
 import { checkSharedRateLimit, type RateLimitResult } from "../sharedRateLimiter";
 import { CODE_SETTINGS } from "../codeSettings";
 
@@ -54,5 +55,5 @@ export function getRateLimitScopeFromRequest(req: Request, userId: string): {
   ip: string;
   userId: string;
 } {
-  return { ip: (req.ip ?? "unknown"), userId };
+  return { ip: ipFromRequest(req), userId };
 }

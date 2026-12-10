@@ -1,6 +1,6 @@
 ---
 title: Copyright Policy
-version: 2026-12-03
+version: 2026-12-10
 editorial: true
 summary: How to report copyright infringement on Overhype.me, how to respond to a report, and our repeat-infringer policy.
 ---
@@ -13,9 +13,10 @@ Send notices of claimed infringement to our designated agent:
 
 - **Availeron Consulting, Inc.**, attention: Copyright Agent
 - 745 5th Ave., Suite 500, New York, NY 10151, United States
+- Telephone: +1 212-712-1600
 - Email: copyright@overhype.me
 
-Our agent's designation with the U.S. Copyright Office's DMCA Designated Agent Directory, which will also list a telephone number, has not yet been filed. Until it is, send notices to the address above.
+Our agent is registered in the U.S. Copyright Office's DMCA Designated Agent Directory.
 
 ## Reporting infringement
 

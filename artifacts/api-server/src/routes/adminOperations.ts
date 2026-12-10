@@ -12,6 +12,7 @@
  * server: an incident raised while the database was failing still appears.
  * When Sentry cannot be read the list says "unavailable", never "none".
  */
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireAdmin } from "./admin";
 import { z } from "zod";
@@ -166,7 +167,7 @@ export function __setOperationsLimiterForTest(fn: typeof checkSharedRateLimit | 
 async function withinLimit(req: Request, endpoint: string, limit: number): Promise<boolean> {
   try {
     const result = await limiter(
-      { endpoint, ip: req.ip ?? null, userId: req.user?.id ?? null },
+      { endpoint, ip: ipFromRequest(req), userId: req.user?.id ?? null },
       { limit, windowMs: 60_000 },
     );
     return result.allowed;
