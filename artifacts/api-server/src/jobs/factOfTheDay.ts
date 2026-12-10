@@ -13,6 +13,7 @@ import { lastTaskCompletion, RETRY_AFTER_FAILURE_MS, writeTaskCompletion } from 
 import type { TaskStep } from "../lib/taskScheduler";
 import { backfillListChoices, issueMemberListToken } from "../lib/emailChoices";
 import { listUnsubscribeParts } from "../lib/emailLinks";
+import { factOfTheDayPictureUrl, publicOwnPictureSlugs } from "../lib/factOfTheDayPicture";
 
 /** The links a Fact of the Day email's footer carries (launch Phase 12): why it came, preferences, unsubscribe. */
 export interface ListFooterLinks {
@@ -42,15 +43,28 @@ function secondaryButton(href: string, label: string): string {
 </table>`;
 }
 
+/** The day's picture (Issue #1817): full width of the content column, opening the fact's page. The plain-text part carries none. */
+function pictureBlock(pictureUrl: string, factPageUrl: string, factText: string): string {
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;">
+  <tr>
+    <td align="center">
+      <a href="${factPageUrl}" target="_blank" style="display:block;text-decoration:none;"><img src="${escapeHtml(pictureUrl)}" width="520" alt="${escapeHtml(factText)}" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:12px;background:#1f1f22;color:#888888;font-family:'Inter',-apple-system,sans-serif;font-size:13px;" /></a>
+    </td>
+  </tr>
+</table>`;
+}
+
 /**
  * The Fact of the Day email. `factText` is the fact already rendered with the
  * member's name and pronouns, as plain text: it is escaped here before it goes
- * into the HTML (fact text is community-written).
+ * into the HTML (fact text is community-written). `pictureUrl` is the day's
+ * picture address for this member (lib/factOfTheDayPicture.ts).
  */
 export function buildFactOfTheDayEmail(
   factText: string,
   factId: number,
   links: ListFooterLinks,
+  pictureUrl: string,
 ): { subject: string; text: string; html: string } {
   const { sendToFriendUrl, makeAboutSomeoneUrl } = factOfTheDayLinks(getSiteBaseUrl(), factId);
 
@@ -74,6 +88,7 @@ export function buildFactOfTheDayEmail(
   const body = `
 <h1 style="margin:0 0 6px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">Today's Fact.</h1>
 <p style="margin:0 0 28px;font-size:13px;color:#888888;text-transform:uppercase;letter-spacing:2px;font-family:'Inter',-apple-system,sans-serif;">Hand-picked from the database of greatness</p>
+${pictureBlock(pictureUrl, `${getSiteBaseUrl().replace(/\/+$/, "")}/facts/${factId}`, factText)}
 <table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 32px;">
   <tr>
     <td style="border-left:4px solid ${BRAND_ORANGE};padding:16px 20px;background:#1f1f22;border-radius:10px;">
@@ -163,6 +178,8 @@ export async function queueFactOfTheDay(
   let skipped = 0;
   const site = getSiteBaseUrl();
   const canonical = renderCanonical(fact.text);
+  // Each recipient's own public picture of the fact, read once for the batch (Issue #1817).
+  const ownSlugs = await publicOwnPictureSlugs(tx, fact.id, recipients.map((r) => r.id));
   for (const user of recipients) {
     if (!user.email) { skipped++; continue; }
     // The member's unsubscribe credential for this address, and the links and
@@ -175,7 +192,7 @@ export async function queueFactOfTheDay(
     const { subject, text, html } = buildFactOfTheDayEmail(factFor(fact, user, canonical), fact.id, {
       preferencesUrl: unsub.preferencesUrl,
       unsubscribeUrl: unsub.pageUrl,
-    });
+    }, factOfTheDayPictureUrl(site, fact.id, ownSlugs.get(user.id) ?? null));
     await sendEmail(
       { to: user.email, kind: "fact_of_the_day", memberId: user.id, headers: unsub.headers, subject, text, html },
       tx,

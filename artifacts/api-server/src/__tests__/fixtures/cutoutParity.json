@@ -1,0 +1,16 @@
+[
+  {
+    "name": "portrait-scaled",
+    "natural": { "w": 1600, "h": 2400 },
+    "maxWidth": 1200,
+    "ground": "#6b8fb3",
+    "mask": { "oval": { "x": 0.38, "y": 0.12, "w": 0.24, "h": 0.24 }, "label": { "x": 0.3, "y": 0.62, "w": 0.4, "h": 0.08 }, "bend": null, "rotation": 12, "tip": null }
+  },
+  {
+    "name": "landscape-placed",
+    "natural": { "w": 1200, "h": 700 },
+    "maxWidth": 1200,
+    "ground": "#8a6b4f",
+    "mask": { "oval": { "x": 0.55, "y": 0.1, "w": 0.18, "h": 0.4 }, "label": null, "bend": { "x": 0.3, "y": 0.5 }, "rotation": -8, "tip": 200, "labelColor": "#ff6600" }
+  }
+]

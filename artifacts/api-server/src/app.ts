@@ -87,6 +87,7 @@ function isCookieSessionRequest(req: Request): boolean {
 const PUBLIC_ASSET_PATH_PATTERNS: RegExp[] = [
   /^\/api\/og\//,                  // OG shell endpoint (consumed by crawlers)
   /^\/api\/memes\/[^/]+\/image$/,  // meme image endpoint (the actual og:image)
+  /^\/api\/facts\/\d+\/email-picture$/, // the Fact of the Day email's picture (mail apps' image proxies)
 ];
 
 function isPublicAssetRequest(req: Request): boolean {
