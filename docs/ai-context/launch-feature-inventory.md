@@ -114,14 +114,14 @@ routes, delete, git keeps it) · **your call**.
 | B16 | Email change with verification | Pending email until verified | code only | ship, verify |
 | B17 | Pronouns on the account | User-set pronouns personalise the site; **OAuth accounts silently default to he/him** | doc | **fix for launch**: default to they/them or ask, never assume he/him. *Done in launch Phase 5 (#795): the column has no default and onboarding asks every sign-in method — [`accounts-and-auth.md`](./accounts-and-auth.md#account-creation).* |
 | B18 | Generated avatar styles | Pick a DiceBear style | code | ship *Removed 2026-11-23 (David, Q11: "deprecate the whole avatar system"; Issue #849). A member with no photo shows their initial. See [*A member's picture*](accounts-and-auth.md#a-members-picture).* |
-| B19 | Custom photo avatar | Upload a photo avatar; Legendary upsell per direction | PR425 UAT steps 1–3 (manual) | ship, verify (needs a Legendary test account) *Superseded 2026-11-23 (David, Q1: "a member's own photo is their avatar, for everyone"): the uploaded photo is every member's picture, no upsell; Issue #849. See [*A member's picture*](accounts-and-auth.md#a-members-picture).* |
+| B19 | Custom photo avatar | Upload a photo avatar; Legendary upsell per direction | PR425 UAT steps 1–3 retired 2026-12-10 (Issue #562, Q13: the avatar system is removed) | ship, verify (needs a Legendary test account) *Superseded 2026-11-23 (David, Q1: "a member's own photo is their avatar, for everyone"): the uploaded photo is every member's picture, no upsell; Issue #849. See [*A member's picture*](accounts-and-auth.md#a-members-picture).* |
 | B20 | Notification preferences | Admin alert opt-ins | code | ship (admin-only) |
 | B21 | Search history | see A13 | | decided: keep + surface |
 | B22 | My uploads / AI images management | List and delete own images | code only | ship, verify |
 | B23 | Spend view | The user's own generation spend | code only | ship, verify it's meaningful to a user, else hide |
 | B24 | Self-service account deletion | **Does not exist**; admin-only | doc | your call: "email us to delete" in the privacy policy + admin flow for launch (recommended), self-service `next`. *Done in launch Phase 5 (#795): self-service deletion with re-authentication and a cooling-off — [`accounts-and-auth.md`](./accounts-and-auth.md#account-deletion).* |
 | B25 | Sessions | No sliding expiry, unlimited concurrent, no "my sessions" UI | doc | ship as-is for launch |
-| B26 | Admin "view as user"; dev admin login | Operator tools | PR425, PR221 UATs | ship (ops) for "view as user"; **dev admin login cut** (David, 2026-10-14), then kept through Phase 4 for a Phase 15 redesign as a safe easy admin entry (David, 2026-10-21; [`decisions.md`](./decisions.md#2026-10-21--the-dev-admin-login-backdoor-stays-through-phase-4-phase-15-redesigns-it)) |
+| B26 | Admin "view as user"; dev admin login | Operator tools | PR425 UAT accepted 2026-12-10 (Issue #562); PR221 UAT parked on Phase 15 | ship (ops) for "view as user"; **dev admin login cut** (David, 2026-10-14), then kept through Phase 4 for a Phase 15 redesign as a safe easy admin entry (David, 2026-10-21; [`decisions.md`](./decisions.md#2026-10-21--the-dev-admin-login-backdoor-stays-through-phase-4-phase-15-redesigns-it)) |
 
 ### Decisions — Journey B (David, 2026-10-05)
 
@@ -137,7 +137,7 @@ routes, delete, git keeps it) · **your call**.
 
 | # | Feature | What it does | Evidence | Recommendation |
 |---|---|---|---|---|
-| C1 | Submit a fact | Registered user submits; lands in triage | PR242 UAT | ship (core); now behind verified email (B11) |
+| C1 | Submit a fact | Registered user submits; lands in triage | PR242 UAT accepted 2026-12-10 (Issue #562) | ship (core); now behind verified email (B11) |
 | C2 | AI tokenise | Plain text → `{NAME}`/pronoun template | doc | ship, verify (and confirm which tiers it's gated to) |
 | C3 | Duplicate check while typing | Embedding-based warning | doc | ship, verify |
 | C4 | AI hashtag suggestions | Pre-fill | doc | ship |
@@ -199,7 +199,7 @@ routes, delete, git keeps it) · **your call**.
 | D10 | Scene-prompt regenerate/view routes (code only) | check moderator-only; hide from users if exposed |
 | D11 | Delete AI image | ship |
 | D12 | AI storage cap | ship (spend phase). *Deleted 2026-10-22 with PuLID (Phase 4, removal 3; ledger [`docs/retired/README.md`](../retired/README.md))* |
-| D13 | Caption + split caption | ship; PR398 UAT = David's eyes |
+| D13 | Caption + split caption | ship; PR398 UAT accepted 2026-12-10 (Issue #562) |
 | D14 | Speech/thought bubbles | moderator-only, as roadmap; no end-user exposure at launch |
 | D15 | Aspect ratio toggle | ship, verify |
 | D16 | Advanced options / style presets | ship, verify. *The wizard's AI style presets were deleted 2026-10-22 with PuLID (Phase 4, removal 3)* |
@@ -254,7 +254,7 @@ Video is cut from launch (scope gate) and PuLID is retired (D17). Items: builder
 | F2 | Pricing page — Monthly / Annual / Lifetime cards from live Stripe prices; fixed 3 slots | depends on plan decision; monthly-only collapses it to one card |
 | F3 | Checkout + confirm | ship; money-rehearsal phase |
 | F4 | Membership product allowlist (`overhype_membership` tag) | ship; proven at every grant surface (security-model C6) |
-| F5 | Subscription panel (plan, renewal, "records haven't caught up") | ship; PR600/PR602 UATs to run |
+| F5 | Subscription panel (plan, renewal, "records haven't caught up") | ship; PR602 UAT accepted 2026-12-10, PR600's waits on Issue #1807's payment tests (Issue #562) |
 | F6 | Switch monthly ↔ annual | cut if monthly-only |
 | F7 | Cancel / reactivate | ship, verify |
 | F8 | Stripe customer portal | ship, verify (default Stripe config) |
@@ -269,7 +269,7 @@ Video is cut from launch (scope gate) and PuLID is retired (D17). Items: builder
 | F17 | Tester role (`is_tester`) | **doc only** — no column, no code; decide: implement or delete from docs |
 | F18 | Admin comp (grant/revoke lifetime) | ship, verify |
 | F19 | Test-mode entitlement leak (`livemode` column, #454) | **must-do before go-live**; David's backfill call; *done 2026-11-23 (#454), and credits follow the mode since launch Phase 10, increment 2 (`membership-entitlements.md`, *Credits*)* |
-| F20 | Stripe account boot guard | ship (PR577 UAT) |
+| F20 | Stripe account boot guard | ship (PR577 UAT accepted for Seed 2026-12-10; its live-mode flip is owed at Full launch (US), Phase 20) |
 | F21 | Legendary feature set at launch | define: face-in-scene AI memes, private memes, custom avatar (+ video later); Fact of the Day is now free *Custom avatar left the Legendary set 2026-11-23 (Q1, Issue #849). See [*A member's picture*](accounts-and-auth.md#a-members-picture).* |
 | F22 | Upgrade messaging (D24) | written after F21 |
 
