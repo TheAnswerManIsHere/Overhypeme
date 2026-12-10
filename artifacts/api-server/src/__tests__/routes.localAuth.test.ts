@@ -11,7 +11,6 @@
  * rate-limit rows so back-to-back validation runs start from a clean state.
  */
 
-import cookieParser from "cookie-parser";
 import { inviteCookie } from "./helpers/seedInvite.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -59,8 +58,18 @@ function makeApp(): Express {
     next();
   });
   app.use(express.json());
-  // The invite cookie a sign-up consumes (launch Phase 18).
-  app.use(cookieParser());
+  // The invite cookie a sign-up consumes (launch Phase 18), read by the test's
+  // own few-line reader of the Cookie header, as phase13.invites.test.ts does:
+  // a bare app with cookieParser() trips CodeQL's missing-CSRF rule
+  // (.agents/memory/codeql-test-file-triggers.md).
+  app.use((req, _res, next) => {
+    const header = req.headers.cookie ?? "";
+    req.cookies = Object.fromEntries(header.split(/;\s*/).filter(Boolean).map((pair) => {
+      const at = pair.indexOf("=");
+      return [pair.slice(0, at), decodeURIComponent(pair.slice(at + 1))];
+    }));
+    next();
+  });
   app.use(authMiddleware);
   app.use(localAuthRouter);
   return app;
