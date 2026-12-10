@@ -97,11 +97,20 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
       {rank != null && (
         <span className="self-start mb-2 px-2 h-7 md:h-9 min-w-[2rem] md:min-w-[2.5rem] rounded-md bg-primary text-primary-foreground md:bg-primary/15 md:text-primary md:ring-1 md:ring-primary font-display font-bold text-base md:text-xl flex items-center justify-center">#{rank}</span>
       )}
+      {pictureOpensFull ? (
+        // On the fact's own page the fact is the page's heading, and links nowhere (Issue #1731, version 4).
+        <div className="block flex-1 min-h-0 overflow-y-auto no-scrollbar">
+          <h1 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
+            {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
+          </h1>
+        </div>
+      ) : (
       <Link href={`/facts/${fact.id}`} className="block flex-1 min-h-0 overflow-y-auto no-scrollbar">
         <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
           {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
         </h3>
       </Link>
+      )}
       {fact.hashtags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
           {/* Three on a phone; every one from tablet width up, as the desktop card showed. */}
