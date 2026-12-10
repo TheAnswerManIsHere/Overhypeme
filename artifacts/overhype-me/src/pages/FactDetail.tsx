@@ -88,18 +88,21 @@ export default function FactDetail() {
   const shareOnArrival = search.get("share") === "1";
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
+
+  const { data: fact, isLoading: factLoading, error: factError } = useGetFact(factId, {
+    query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId }
+  });
   // Asking to make a meme or an Overhype while signed out goes straight to
   // Create account, which says why and returns here (Issue #1731, version 3).
   const searchString = useSearch();
   useEffect(() => {
     if (authLoading || isAuthenticated) return;
     if (!(isMemeRoute || isPictureRoute || isOldPictureRoute)) return;
+    // A fact with nothing to draw yet keeps its own answer on the Overhype page
+    // (it offers a meme instead, Q26: 1), so that waits for the fact.
+    if (!isMemeRoute && (factLoading || fact?.canOverhype === false)) return;
     setLocation(signupHrefFrom(`${location}${searchString ? `?${searchString}` : ""}`), { replace: true });
-  }, [authLoading, isAuthenticated, isMemeRoute, isPictureRoute, isOldPictureRoute, location, searchString, setLocation]);
-
-  const { data: fact, isLoading: factLoading, error: factError } = useGetFact(factId, {
-    query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId }
-  });
+  }, [authLoading, isAuthenticated, isMemeRoute, isPictureRoute, isOldPictureRoute, location, searchString, setLocation, factLoading, fact?.canOverhype]);
 
   const [galleryTab, setGalleryTab] = useState<"community" | "mine">("community");
   const [memeSort, setMemeSort] = useState<MemeSort>("top");
@@ -225,7 +228,8 @@ export default function FactDetail() {
     askBefore(() => setShareOpen(true));
   }, [shareOnArrival, contentReady, factId, askBefore]);
 
-  const showPictureFlow = isPictureRoute && builderReady;
+  // Signed out, only a fact with nothing to draw yet stays here, to offer a meme instead; it needs no name (Issue #1731, version 3).
+  const showPictureFlow = isPictureRoute && (builderReady || (!authLoading && !isAuthenticated && fact?.canOverhype === false));
   const closePictureFlow = () => setLocation(`/facts/${factId}`);
   useEffect(() => {
     if (isOldPictureRoute) setLocation(overhypePagePath(factId, { gagId: pictureGag ?? undefined }), { replace: true });

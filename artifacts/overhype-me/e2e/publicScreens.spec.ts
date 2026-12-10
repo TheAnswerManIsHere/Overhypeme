@@ -293,32 +293,17 @@ test.describe("Public described screens", () => {
     await expect(page.getByRole("button", { name: /^mine/i })).toHaveCount(0);
   });
 
-  // PR402 step 10 — logged out, the builder's image step shows no visibility control.
-  test("logged out, /facts/:id/meme opens the builder and its image step shows no visibility control", async ({ page }) => {
-    await stubPublicFacts(page, { facts: [factDetail({ id: 39, text: "{NAME} out-ran the weekend." })] });
-    await seedIdentity(page);
-    await openImageStep(page, 39);
-    await expect(page.getByText("Sign up or sign in to make a meme with your photo")).toBeVisible();
-    await expect(page.getByTestId("meme-visibility")).toHaveCount(0);
-    await expect(page.getByRole("group", { name: /visibility/i })).toHaveCount(0);
-  });
-
-  // Issue #880 — signed out, the photo step invites both a returning member and
-  // a newcomer, and its one button goes to /login carrying the way back,
-  // query string included.
-  test("logged out, the image step invites sign-in or sign-up and returns to the builder", async ({ page }) => {
+  // Issue #1731, version 3 (replacing PR402 step 10 and #880's guest photo panel):
+  // signed out, a builder's address goes straight to Create account, carrying
+  // the way back, query string included, and says what the account is for.
+  test("logged out, /facts/:id/meme goes straight to Create account, which says why and returns to the builder", async ({ page }) => {
     await stubPublicFacts(page, { facts: [factDetail({ id: 40, text: "{NAME} out-ran the weekend." })] });
     await seedIdentity(page);
-    await openImageStep(page, 40, "?ref=e2e");
-    await expect(page.getByText("Sign up or sign in to make a meme with your photo")).toBeVisible();
-    await expect(page.getByText("Already have an account? Just sign in. New here? Sign up first.")).toBeVisible();
-    await expect(page.getByText("Sign up to create a meme using your photo")).toHaveCount(0);
-    const action = page.getByTestId("guest-photo-signup");
-    await expect(action).toBeVisible();
-    await action.click();
-    // Issue #1541: the guest photo panel opens sign-up on Create account.
+    await page.goto("/facts/40/meme?ref=e2e");
     await page.waitForURL((url) => url.pathname === "/signup");
     expect(new URL(page.url()).searchParams.get("from")).toBe("/facts/40/meme?ref=e2e");
+    await expect(page.getByText("To make your own meme, you'll need to create an account first.")).toBeVisible();
+    await expect(page.getByTestId("meme-visibility")).toHaveCount(0);
   });
 
   // PR402 step 7 — a plain registered account sees the control, Private dimmed with the LEGEND badge.

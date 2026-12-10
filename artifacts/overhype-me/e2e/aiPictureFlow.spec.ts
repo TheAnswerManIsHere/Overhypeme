@@ -160,7 +160,7 @@ test("a visitor sees a public Overhype and its share options, nothing of the own
   await expect(page.getByTestId("overhype-image")).toHaveCount(0);
 });
 
-test("a signed-out visitor's Overhype me reaches the sign-up panel; every fact's page shows Overhype me and Make a meme, its card has no small Make a meme, and a fact with nothing to draw offers a meme instead (#1350)", async ({ page }) => {
+test("a signed-out visitor's Overhype me goes straight to Create account (Issue #1731, version 3); every fact's page shows Overhype me and Make a meme, its card has no small Make a meme, and a fact with nothing to draw offers a meme instead (#1350)", async ({ page }) => {
   await seedIdentity(page);
   await stubPublicFacts(page, { facts: [
     factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true }),
@@ -177,13 +177,15 @@ test("a signed-out visitor's Overhype me reaches the sign-up panel; every fact's
   await expect(page.getByTestId("ai-picture-not-ready")).toContainText("visuals aren't ready yet");
   await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);
   await page.getByTestId("ai-picture-not-ready-make-meme").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID + 1}/meme$`));
+
+  // The meme builder, signed out, is Create account (Issue #1731, version 3).
+  await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === `/facts/${FACT_ID + 1}/meme`);
 
   await page.goto(`/facts/${FACT_ID}`);
   await expect(page.getByTestId("fact-card-make-meme")).toHaveCount(0);
   await page.getByTestId("fact-overhype-me").click();
-  await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
-  await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);
+  await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === `/facts/${FACT_ID}/overhype`);
+  await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
 });
 
 test("a signed-out visitor sees each gag's example on the fact page, read in their name, with no way to use one as a background, and its link opens the Overhype page on that gag (launch Phase 7, increment 3)", async ({ page }) => {
@@ -211,8 +213,8 @@ test("a signed-out visitor sees each gag's example on the fact page, read in the
   await expect(block.getByTestId("fact-example").getByRole("button")).toHaveCount(0);
   await expect(block.getByTestId("fact-example-make")).toHaveText([/sign up for a free one/i, /sign up for a free one/i]);
   await block.getByTestId("fact-example-make").nth(1).click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype\\?gag=10$`));
-  await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
+  // Signed out, the Overhype page on that gag is Create account, returning there (Issue #1731, version 3).
+  await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === `/facts/${FACT_ID}/overhype?gag=10`);
 
   // A fact with no examples shows no block.
   await page.goto(`/facts/${FACT_ID + 1}`);
@@ -368,15 +370,15 @@ for (const signedIn of [false, true]) {
     await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
     await stubOverhypes(page);
     await page.goto(`/facts/${FACT_ID}/overhype?who=someone&${TAGS}`);
-    await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
+    if (signedIn) await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
     if (signedIn) {
       await expect(page.getByTestId("ai-picture-who-someone")).toHaveAttribute("aria-checked", "true");
       await expect(page.getByText("What name and pronoun should we use?")).toBeVisible();
     } else {
-      // Signed out, the page asks them to sign up, as "Overhype me" does, and
-      // signing in brings them back here, on Someone Else.
-      await expect(page.getByTestId("guest-photo-signup")).toHaveText("Sign up or sign in");
-      await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);
+      // Signed out, it is Create account, as "Overhype me" is, and signing up
+      // brings them back here, on Someone Else (Issue #1731, version 3).
+      await page.waitForURL((u) => u.pathname === "/signup" && (u.searchParams.get("from") ?? "").startsWith(`/facts/${FACT_ID}/overhype?who=someone`));
+      await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
     }
   });
 }
