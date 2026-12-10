@@ -9,7 +9,7 @@
  * at the column's foot. Geometry and reachability are checked here; whether it
  * feels right is David's UAT.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
@@ -37,7 +37,24 @@ async function box(locator: Locator) {
   return b!;
 }
 
+type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
 test.describe("Meme builder on wide screens (Issue #850)", () => {
+  // A builder is for members: signed out, it opens Create account (Issue
+  // #1731, version 3). One form sign-in for the file, its session reused by
+  // every test: an account may sign in 30 times in 15 minutes
+  // (`api-server/src/routes/localAuth.ts`, LOGIN_EMAIL_MAX), and the shard's
+  // other specs sign in as these accounts too.
+  let session: Session;
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, storageState } = testInfo.project.use;
+    const context = await browser.newContext({ baseURL, storageState });
+    await signInThroughForm(await context.newPage(), PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    session = await context.storageState();
+    await context.close();
+  });
+  test.use({ storageState: async ({}, use) => { await use(session); } });
+
   for (const vp of WIDE_VIEWPORTS) {
     test(`${vp.name} (${vp.width}x${vp.height}): preview beside the controls, filling its area for every ratio`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -83,7 +100,6 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
   ]) {
     test(`${vp.name} (${vp.width}x${vp.height}): the controls scroll on their own, and Make my meme stays in view with Advanced options open and Private chosen`, async ({ page }) => {
       await page.setViewportSize(vp);
-      await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await openBuilder(page, vp.factId);
       await expect(page.locator('[data-layout="wide"]')).toBeVisible();
 
@@ -252,7 +268,8 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     await openBuilder(page, 855);
     await page.getByTestId("advanced-options-trigger").click();
 
-    const photoPanel = await page.getByText("Sign up or sign in to make a meme with your photo").elementHandle();
+    // The member's photo picker (a builder is for members, Issue #1731, version 3).
+    const photoPanel = await page.locator('[data-testid^="picker-tab-"]').first().elementHandle();
     const optionsTrigger = await page.getByTestId("advanced-options-trigger").elementHandle();
     const controlsScroll = await page.getByTestId("builder-controls-scroll").elementHandle();
     expect(photoPanel && optionsTrigger && controlsScroll).toBeTruthy();

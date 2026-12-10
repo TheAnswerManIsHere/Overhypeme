@@ -58,8 +58,10 @@ router.post(
  * Server-side upload for meme background images. The client always sends a
  * JPEG (Content-Type: image/jpeg) that has already been pre-processed
  * (oriented, capped at the client max dimension, and compressed to fit under
- * MAX_UPLOAD_SIZE_MB). The bytes are stored verbatim — no resize, no
- * recompress — so every available pixel survives.
+ * MAX_UPLOAD_SIZE_MB). The picture data is stored as sent — no resize, no
+ * recompress — so every available pixel survives; only the embedded data
+ * (location, camera details, comments) is cut out, keeping the orientation
+ * tag (#1744).
  *
  * Delegates the full validation + moderation + storage pipeline to
  * processAndStoreUserUpload.

@@ -20,6 +20,8 @@ import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
 import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
 import { MakeItAboutYou } from "@/components/welcome-prototype/MakeItAboutYou";
+import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
+import { signupHrefFrom } from "@/lib/safe-return-to";
 
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
@@ -84,12 +86,23 @@ export default function FactDetail() {
   // friend" opens this page's share dialog (?share=1).
   const pictureWho = search.get("who") === "someone" ? "someone" : "me";
   const shareOnArrival = search.get("share") === "1";
-  const [, setLocation] = useLocation();
-  const { isAuthenticated, user, role, entitlements } = useAuth();
+  const [location, setLocation] = useLocation();
+  const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
 
   const { data: fact, isLoading: factLoading, error: factError } = useGetFact(factId, {
     query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId }
   });
+  // Asking to make a meme or an Overhype while signed out goes straight to
+  // Create account, which says why and returns here (Issue #1731, version 3).
+  const searchString = useSearch();
+  useEffect(() => {
+    if (authLoading || isAuthenticated) return;
+    if (!(isMemeRoute || isPictureRoute || isOldPictureRoute)) return;
+    // A fact with nothing to draw yet keeps its own answer on the Overhype page
+    // (it offers a meme instead, Q26: 1), so that waits for the fact.
+    if (!isMemeRoute && (factLoading || fact?.canOverhype === false)) return;
+    setLocation(signupHrefFrom(`${location}${searchString ? `?${searchString}` : ""}`), { replace: true });
+  }, [authLoading, isAuthenticated, isMemeRoute, isPictureRoute, isOldPictureRoute, location, searchString, setLocation, factLoading, fact?.canOverhype]);
 
   const [galleryTab, setGalleryTab] = useState<"community" | "mine">("community");
   const [memeSort, setMemeSort] = useState<MemeSort>("top");
@@ -215,7 +228,8 @@ export default function FactDetail() {
     askBefore(() => setShareOpen(true));
   }, [shareOnArrival, contentReady, factId, askBefore]);
 
-  const showPictureFlow = isPictureRoute && builderReady;
+  // Signed out, only a fact with nothing to draw yet stays here, to offer a meme instead; it needs no name (Issue #1731, version 3).
+  const showPictureFlow = isPictureRoute && (builderReady || (!authLoading && !isAuthenticated && fact?.canOverhype === false));
   const closePictureFlow = () => setLocation(`/facts/${factId}`);
   useEffect(() => {
     if (isOldPictureRoute) setLocation(overhypePagePath(factId, { gagId: pictureGag ?? undefined }), { replace: true });
@@ -361,6 +375,9 @@ export default function FactDetail() {
           </Button>
           </PausedWhenReadOnly>
         </div>
+        {!authLoading && !isAuthenticated && (
+          <p className="-mt-4 mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
+        )}
 
         {/* Each offered gag's example, to anyone (Launch Phase 7, increment 3). */}
         <FactExamples

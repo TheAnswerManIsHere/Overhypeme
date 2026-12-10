@@ -54,7 +54,7 @@ export function CaptionWhoControl({
             aria-checked={who === w}
             tabIndex={rovingTabIndex(who === w)}
             onClick={() => onWho(w)}
-            className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
+            className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w ? "border-primary bg-primary text-background" : "border-white/20"}`}
             data-testid={`caption-who-${w}`}
           >
             {w === "me" ? "Me" : "Someone Else"}

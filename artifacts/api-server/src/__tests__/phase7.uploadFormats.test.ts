@@ -21,6 +21,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation.js";
 import { logger } from "../lib/logger.js";
 import { reserveHeicSlot } from "../lib/heicToJpeg.js";
+import { stripJpegEmbeddedData } from "../lib/jpegEmbeddedData.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 
@@ -131,10 +132,13 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     assert.equal(res.status, 200, JSON.stringify(res.body));
   });
 
-  it("a JPEG is still stored byte for byte as it was sent", async () => {
+  it("a JPEG keeps its picture data as it was sent, with only its embedded data cut out (#1744)", async () => {
     const res = await upload("image/jpeg", FACE_JPEG);
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.ok((await stored(res.body.objectPath)).equals(FACE_JPEG));
+    const bytes = await stored(res.body.objectPath);
+    assert.ok(bytes.equals(stripJpegEmbeddedData(FACE_JPEG)), "nothing but the embedded data is removed");
+    const [sent, kept] = await Promise.all([FACE_JPEG, bytes].map((b) => sharp(b).raw().toBuffer()));
+    assert.ok(kept!.equals(sent!), "every pixel survives");
   });
 
   it("a file whose bytes are not what its type claims is refused, and nothing of it is kept", async () => {

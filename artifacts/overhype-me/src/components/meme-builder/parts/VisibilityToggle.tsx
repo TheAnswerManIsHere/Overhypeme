@@ -71,7 +71,7 @@ export function VisibilityToggle({
       "flex flex-1 items-center justify-center gap-1.5 rounded-sm px-3 py-1.5",
       "font-display text-xs font-bold uppercase tracking-wider transition-colors",
       selected
-        ? "bg-primary text-primary-foreground"
+        ? "bg-primary text-background"
         : "text-muted-foreground hover:text-foreground",
     ].join(" ");
 
