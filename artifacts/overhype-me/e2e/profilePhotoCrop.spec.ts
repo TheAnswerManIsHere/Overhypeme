@@ -469,6 +469,55 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     expect(captured.profileSets).toBe(0);
   });
 
+  // The confirmation dialog's code failing to load while the crop dialog is open (PR #1819):
+  // the fallback above it answers the pointer and the keyboard, and the framed photo stays.
+  test("Profile: the confirmation's code failing to load over the crop dialog — Cancel and Try again work by pointer and keyboard", async ({ page }) => {
+    await openProfile(page);
+    const captured = await stubPhotoSave(page);
+    let blocked = true;
+    await page.route(/\/src\/components\/PhotoConfirmationDialog\.tsx/, (route) => (blocked ? route.abort() : route.fallback()));
+    await pickProfile(page, "photo.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg"));
+    const crop = page.getByTestId("profile-photo-crop-dialog");
+    await page.getByTestId("photo-crop-confirm").click();
+
+    const fallback = page.getByTestId("photo-confirmation-load-failed");
+    await expect(fallback).toBeVisible();
+    // Focus is inside it, and Tab and Shift+Tab stay inside it.
+    await expect(fallback.locator(":focus")).toHaveCount(1);
+    for (const key of ["Tab", "Tab", "Shift+Tab", "Tab", "Tab"]) {
+      await page.keyboard.press(key);
+      await expect(fallback.locator(":focus")).toHaveCount(1);
+    }
+    // Escape is Cancel: nothing is sent, and the crop dialog keeps the photo, ready to confirm again.
+    await page.keyboard.press("Escape");
+    await expect(fallback).toHaveCount(0);
+    await expect(crop).toBeVisible();
+    await expect(page.getByTestId("photo-crop-confirm")).toBeEnabled();
+    expect(captured.uploads).toHaveLength(0);
+
+    // A real pointer press on Cancel.
+    await page.getByTestId("photo-crop-confirm").click();
+    await expect(fallback).toBeVisible();
+    await page.getByTestId("photo-confirmation-load-cancel").click();
+    await expect(fallback).toHaveCount(0);
+    await expect(crop).toBeVisible();
+    expect(captured.uploads).toHaveLength(0);
+
+    // Enter on the focused Try again, while the code still fails, keeps the fallback.
+    await page.getByTestId("photo-crop-confirm").click();
+    await expect(fallback).toBeVisible();
+    await page.getByTestId("photo-confirmation-load-retry").focus();
+    await page.keyboard.press("Enter");
+    await expect(fallback).toBeVisible();
+
+    // The code loads again: a real pointer press on Try again brings the confirmation, and Confirm sends one upload.
+    blocked = false;
+    await page.getByTestId("photo-confirmation-load-retry").click();
+    await confirmPhoto(page);
+    await expect.poll(() => captured.uploads.length).toBe(1);
+    await expect(crop).toHaveCount(0);
+  });
+
   test("Profile: a failed profile-image save keeps the editor open with its error", async ({ page }) => {
     await openProfile(page);
     const captured = await stubPhotoSave(page, { setStatus: 500 });

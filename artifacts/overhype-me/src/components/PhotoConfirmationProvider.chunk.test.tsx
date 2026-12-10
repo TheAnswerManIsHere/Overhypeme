@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { PhotoConfirmationProvider } from "./PhotoConfirmationProvider";
+import { FocusedDialog } from "./FocusedDialog";
 import { Component, type ReactNode } from "react";
 
 
@@ -33,9 +34,49 @@ class Boundary extends Component<{ children: ReactNode }, { crashed: boolean }> 
 
 describe("PhotoConfirmationProvider: the dialog's code failing to load", () => {
   const realFetch = window.fetch;
-  afterEach(() => { window.fetch = realFetch; globalThis.fetch = realFetch; chunk.failuresLeft = 0; });
+  afterEach(() => { window.fetch = realFetch; globalThis.fetch = realFetch; chunk.failuresLeft = 0; vi.restoreAllMocks(); });
 
-  // One test, because a module that has loaded once stays loaded for the file.
+  // First in the file: the dialog's code never loads here, and once a later test has
+  // loaded it, it stays loaded for the file.
+  it("over one of the app's own windows, the fallback holds the keyboard: focus moves in, Tab stays in, Escape answers Cancel and leaves the window open", async () => {
+    chunk.failuresLeft = 99;
+    // jsdom lays nothing out; the focus helpers count only elements with a box.
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    const base = vi.fn(async (_input: RequestInfo | URL) => new Response("{}", { status: 200 }));
+    window.fetch = base as typeof fetch;
+    const windowEscape = vi.fn();
+    render(
+      <PhotoConfirmationProvider>
+        <FocusedDialog onEscape={windowEscape} aria-label="The meme builder">
+          <button type="button">Back</button>
+          <button type="button">Use this photo</button>
+        </FocusedDialog>
+      </PhotoConfirmationProvider>,
+    );
+    const upload = window.fetch("/api/storage/upload-meme", { method: "POST", body: "bytes" });
+    const fallback = await screen.findByTestId("photo-confirmation-load-failed");
+    const cancel = screen.getByTestId("photo-confirmation-load-cancel");
+    const retry = screen.getByTestId("photo-confirmation-load-retry");
+    expect(document.activeElement).toBe(cancel);
+
+    const key = (k: string, shiftKey = false) =>
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true }));
+    key("Tab", true);
+    expect(document.activeElement).toBe(retry);
+    key("Tab");
+    expect(document.activeElement).toBe(cancel);
+    expect(fallback.contains(document.activeElement)).toBe(true);
+
+    key("Escape");
+    expect((await upload).status).toBe(409);
+    expect(windowEscape).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("photo-confirmation-load-failed")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "The meme builder" })).toBeTruthy();
+    // Only the wording was asked for; the photo was never sent.
+    expect(base.mock.calls.map(([u]) => String(u))).toEqual(["/api/photo-confirmation"]);
+  });
+
+  // One test for the rest, because a module that has loaded once stays loaded for the file.
   it("keeps the page: Cancel answers the upload as cancelled and sends nothing; a later question loads afresh; Try again loads it and Confirm sends the upload", async () => {
     chunk.failuresLeft = 2;
     const sent: string[] = [];
