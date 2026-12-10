@@ -1,9 +1,11 @@
 /**
- * Captures for the face cut-out hardened for production (Issue #1733; plan
- * docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md, Testing Plan, UAT): the drawn
+ * Captures for the face cut-out's label (Issue #1780; plan
+ * docs/plans/PLAN_EXAMPLE_MASK_LABEL.md, Testing Plan, UAT): the drawn
  * cut-out on a placed example in each place the public sees it, the hero card
  * portrait and landscape on a phone, on a short screen (a phone held
- * sideways), and the fact page's examples, for the visitor "Raena". Claude
+ * sideways), and the fact page's examples, for a visitor with a long name, so
+ * the label shows "YOUR FACE HERE" at full size; and a black label on a white
+ * picture, its outline light. Claude
  * reads each shot against the UAT step's Expect (label, colours, arrow,
  * alignment with the picture) at run time; this spec proves the shots can be
  * produced, each only once the overlay reports it is drawn.
@@ -14,11 +16,12 @@ import { EXAMPLE, FACTS, PLACEMENT, stubPictures } from "../helpers/exampleMaskS
 import { seedIdentity } from "../helpers/identity";
 import { saveShot } from "./captureKit";
 
-const DOC = "ISSUE1733_EXAMPLE_MASK_HARDENING_UAT";
+const DOC = "ISSUE1780_EXAMPLE_MASK_LABEL_UAT";
+const LONG_NAME = "Bartholomew Montgomery-Fitzgerald";
 
-async function shoot(target: Locator, name: string, shows: string) {
+async function shoot(target: Locator, name: string, shows: string, step = "T1") {
   await expect(target.getByTestId("masked-example")).toHaveAttribute("data-mask-state", "drawn");
-  saveShot(name, await target.screenshot(), { doc: DOC, step: "T1", shows });
+  saveShot(name, await target.screenshot(), { doc: DOC, step, shows });
 }
 
 async function heroCard(page: Page): Promise<Locator> {
@@ -28,16 +31,16 @@ async function heroCard(page: Page): Promise<Locator> {
   return card;
 }
 
-test.describe("Captures: the face cut-out on example pictures (Issue #1733)", () => {
+test.describe("Captures: the face cut-out's label on example pictures (Issue #1780)", () => {
   test.beforeEach(async ({ page }) => {
-    await seedIdentity(page, "Raena", "she/her");
+    await seedIdentity(page, LONG_NAME, "he/him");
   });
 
   test("the hero card, portrait on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubPublicFacts(page, { facts: FACTS });
     await stubPictures(page, "portrait");
-    await shoot(await heroCard(page), "cutout-hero-portrait-phone", "The hero card on a 390×844 phone: a portrait example on the right with RAENA'S FACE HERE and its arrow into the oval over the face.");
+    await shoot(await heroCard(page), "cutout-hero-portrait-phone", "The hero card on a 390×844 phone: a portrait example on the right with YOUR FACE HERE in white with a dark outline, at full size whatever the long name, and its orange arrow into the oval over the face.");
   });
 
   test("the hero card, landscape on a phone", async ({ page }) => {
@@ -64,5 +67,12 @@ test.describe("Captures: the face cut-out on example pictures (Issue #1733)", ()
     const examples = page.getByTestId("fact-example").first();
     await examples.scrollIntoViewIfNeeded();
     await shoot(examples, "cutout-fact-page", "The fact page's first example on a 390×844 phone, with the cut-out on it and its rounded corners.");
+  });
+
+  test("a black label on a white picture", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubPictures(page, "portrait", { ground: "#ffffff", placement: { ...PLACEMENT, labelColor: "#000000" } });
+    await shoot(await heroCard(page), "cutout-black-label-white-picture", "The hero card on a 390×844 phone over a white picture: YOUR FACE HERE in black with a light outline, readable on the white; the arrow still orange with its dark outline.", "T2");
   });
 });

@@ -321,6 +321,11 @@ export const GetFactHeroPicturesQueryParams = zod.object({
     .describe("One to fifty fact ids, comma-separated."),
 });
 
+export const getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorMax = 7;
+
+export const getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorRegExp =
+  new RegExp("^#[0-9a-fA-F]{6}$");
+
 export const GetFactHeroPicturesResponse = zod.object({
   pictures: zod.array(
     zod.object({
@@ -376,6 +381,18 @@ export const GetFactHeroPicturesResponse = zod.object({
                 .nullish()
                 .describe(
                   "Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.",
+                ),
+              labelColor: zod
+                .string()
+                .max(
+                  getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorMax,
+                )
+                .regex(
+                  getFactHeroPicturesResponsePicturesItemFaceMaskOneLabelColorRegExp,
+                )
+                .optional()
+                .describe(
+                  "The label's one colour as six-digit hex; absent for white.",
                 ),
             })
             .describe(
@@ -538,6 +555,11 @@ export const getFactResponseOneReactionTotalMin = 0;
 
 export const getFactResponseOneShareCountMin = 0;
 
+export const getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorMax = 7;
+
+export const getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorRegExp =
+  new RegExp("^#[0-9a-fA-F]{6}$");
+
 export const GetFactResponse = zod
   .object({
     id: zod.int(),
@@ -657,6 +679,18 @@ export const GetFactResponse = zod
                       .nullish()
                       .describe(
                         "Where round the oval the arrow's head lands, in degrees in the oval's own frame (0 its right, -90 its top); absent or null to meet the rim on the bend's side.",
+                      ),
+                    labelColor: zod
+                      .string()
+                      .max(
+                        getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorMax,
+                      )
+                      .regex(
+                        getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorRegExp,
+                      )
+                      .optional()
+                      .describe(
+                        "The label's one colour as six-digit hex; absent for white.",
                       ),
                   })
                   .describe(

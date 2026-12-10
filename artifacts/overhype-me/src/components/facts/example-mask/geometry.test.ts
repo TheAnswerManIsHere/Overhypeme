@@ -1,10 +1,9 @@
 /**
- * The face cut-out's geometry (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md, the ci lane): a placement maps to the right pixels at any picture size, the arrow ends on the oval's rim and passes through its handle, the label says the supplied name or "your", and the editor's boxes move, resize from a fixed corner and stay inside the picture.
+ * The face cut-out's geometry (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md, the ci lane): a placement maps to the right pixels at any picture size, the arrow ends on the oval's rim and passes through its handle, the label says "YOUR FACE HERE", and the editor's boxes move, resize from a fixed corner and stay inside the picture.
  */
 import { describe, expect, it } from "vitest";
-import { arrowPath, boxToPixels, defaultLabelBox, ellipseAngleOf, ellipseRimAt, ellipseRimToward, fitInside, labelParts, labelText, maskForRegion, maskToPixels, quadAt, visibleRegion } from "./geometry";
+import { arrowPath, boxToPixels, defaultLabelBox, ellipseAngleOf, ellipseRimAt, ellipseRimToward, fitInside, LABEL_TEXT, maskForRegion, maskToPixels, quadAt, visibleRegion } from "./geometry";
 import { dragLimit, EDGE_SLACK, furthestInside, gripInside, movedBox, movedOval, ovalOverflow, resizedBox, resizedOval, resizeStep, rotationFor, turnStep } from "./FaceMaskEditor";
-import { suppliedNameFor } from "@/hooks/use-identity-gate";
 
 const mask = { oval: { x: 0.4, y: 0.2, w: 0.2, h: 0.3 }, label: { x: 0.1, y: 0.7, w: 0.5, h: 0.1 }, bend: { x: 0.3, y: 0.55 } };
 
@@ -52,19 +51,8 @@ describe("the arrow", () => {
 });
 
 describe("the label's words", () => {
-  it("says your face for a visitor who supplied no name, and their name when they did", () => {
-    expect(labelText(null)).toBe("YOUR FACE HERE");
-    expect(labelText("  ")).toBe("YOUR FACE HERE");
-    expect(labelText("Sam")).toBe("SAM'S FACE HERE");
-    expect(labelText("Chris")).toBe("CHRIS' FACE HERE");
-  });
-
-  it("never uses the fallback name for a visitor who skipped the name prompt", () => {
-    expect(suppliedNameFor(true, "signedOut", null, "")).toBeNull();
-    expect(suppliedNameFor(false, "signedOut", null, "")).toBeNull();
-    expect(suppliedNameFor(true, "signedOut", null, "Sam")).toBe("Sam");
-    expect(suppliedNameFor(true, "signedIn", { displayName: "Alex" }, "Sam")).toBe("Alex");
-    expect(suppliedNameFor(true, "signedIn", { displayName: "" }, "")).toBeNull();
+  it("are the same for every visitor (Issue #1780)", () => {
+    expect(LABEL_TEXT).toBe("YOUR FACE HERE");
   });
 });
 
@@ -119,7 +107,7 @@ describe("a cropped frame keeps the label in view (the phone card)", () => {
   });
 });
 
-describe("version 2: the turned oval, the arrow's tip and the two-colour label", () => {
+describe("version 2: the turned oval, the arrow's tip", () => {
   const onTurnedRim = (o: { x: number; y: number; w: number; h: number }, p: { x: number; y: number }, deg: number) => {
     const cx = o.x + o.w / 2, cy = o.y + o.h / 2, a = (deg * Math.PI) / 180;
     const lx = (p.x - cx) * Math.cos(a) + (p.y - cy) * Math.sin(a), ly = -(p.x - cx) * Math.sin(a) + (p.y - cy) * Math.cos(a);
@@ -151,12 +139,6 @@ describe("version 2: the turned oval, the arrow's tip and the two-colour label",
     const before = maskToPixels(mask, 1000, 1000).arrow;
     const after = maskToPixels({ ...mask, rotation: null, tip: null }, 1000, 1000).arrow;
     expect(after).toEqual(before);
-  });
-
-  it("splits the label so the subject word can be orange", () => {
-    expect(labelParts("YOUR FACE HERE")).toEqual({ subject: "YOUR", rest: " FACE HERE" });
-    expect(labelParts("SAM'S FACE HERE")).toEqual({ subject: "SAM'S", rest: " FACE HERE" });
-    expect(labelParts("ODD")).toEqual({ subject: "", rest: "ODD" });
   });
 
   it("resizes a turned oval from a corner, keeping the opposite corner put", () => {

@@ -116,7 +116,7 @@ export function WelcomePanel(props: {
 
       <section className="mt-5" aria-label="The number one fact" data-testid="welcome-hero">
         {picture?.imageUrl
-          ? <HeroFact picture={{ ...picture, imageUrl: picture.imageUrl }} suppliedName={typed || null} maxHeight={pictureMaxH}>{lead ? fact(lead.text) : null}</HeroFact>
+          ? <HeroFact picture={{ ...picture, imageUrl: picture.imageUrl }} maxHeight={pictureMaxH}>{lead ? fact(lead.text) : null}</HeroFact>
           : (
             <>
               <div className="aspect-[16/10] max-h-[300px] w-full rounded-[20px] bg-gradient-to-br from-primary/40 via-card to-background" aria-hidden />
@@ -207,7 +207,7 @@ const SHAPE_RATIO: Record<string, number> = { landscape: 16 / 9, square: 1, port
  * the fact beside it, as the phone fact cards do; a wide one runs the full width
  * above the fact. A gag example carries the name label over the face.
  */
-function HeroFact({ picture, suppliedName, maxHeight, children }: { picture: HeroPicture & { imageUrl: string }; suppliedName: string | null; maxHeight: string; children: ReactNode }) {
+function HeroFact({ picture, maxHeight, children }: { picture: HeroPicture & { imageUrl: string }; maxHeight: string; children: ReactNode }) {
   const [loadedRatio, setLoadedRatio] = useState<number | null>(null);
   const ratio = loadedRatio ?? (picture.shape ? SHAPE_RATIO[picture.shape] : undefined) ?? 9 / 16;
   const wide = ratio > 1.05;
@@ -224,7 +224,7 @@ function HeroFact({ picture, suppliedName, maxHeight, children }: { picture: Her
       data-picture-side={wide ? "top" : "right"}
     >
       {picture.source === "example"
-        ? <MaskedExampleImage src={picture.imageUrl} faceMask={picture.faceMask} suppliedName={suppliedName} alt="" onLoad={onLoad} className="h-full w-full object-contain" wrapperClassName={frameClass} fit="contain" />
+        ? <MaskedExampleImage src={picture.imageUrl} faceMask={picture.faceMask} alt="" onLoad={onLoad} className="h-full w-full object-contain" wrapperClassName={frameClass} fit="contain" />
         : <div className={frameClass}><img src={picture.imageUrl} alt="" onLoad={onLoad} className="h-full w-full object-contain" /></div>}
     </div>
   );

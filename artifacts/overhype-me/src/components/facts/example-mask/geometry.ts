@@ -1,5 +1,5 @@
 /**
- * @purpose The face cut-out's geometry (Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md): a placement relative to the picture turned into pixels, the label's text, and the curved arrow's path from the label to the oval's rim with its middle handle.
+ * @purpose The face cut-out's geometry (Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md): a placement relative to the picture turned into pixels, the label's box, and the curved arrow's path from the label to the oval's rim with its middle handle.
  * @subsystem public-site
  */
 import type { ExampleFaceMask } from "@workspace/api-client-react";
@@ -22,19 +22,11 @@ export function defaultLabelBox(oval: Box): Box {
   return { x, y, w, h };
 }
 
-/** The label's words, upper case: the visitor's own name when they supplied one, else "your". */
-/** The label in its two colours: the subject word ("YOUR", "SAM'S") drawn orange, then the rest. */
-export function labelParts(text: string): { subject: string; rest: string } {
-  const i = text.lastIndexOf(" FACE HERE");
-  return i > 0 ? { subject: text.slice(0, i), rest: text.slice(i) } : { subject: "", rest: text };
-}
-
-export function labelText(suppliedName: string | null): string {
-  const name = suppliedName?.trim();
-  if (!name) return "YOUR FACE HERE";
-  const possessive = /s$/i.test(name) ? `${name}'` : `${name}'s`;
-  return `${possessive} face here`.toUpperCase();
-}
+/**
+ * The label's words, the same for every visitor (Issue #1780): the fact text
+ * carries the name, and a name on the label shrank it on a list card.
+ */
+export const LABEL_TEXT = "YOUR FACE HERE";
 
 /** Degrees to radians. */
 const rad = (deg: number | null | undefined) => ((deg ?? 0) * Math.PI) / 180;

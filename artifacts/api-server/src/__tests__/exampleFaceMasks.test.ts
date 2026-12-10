@@ -1,5 +1,5 @@
 /**
- * @purpose An example picture's face cut-out placement (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md): only an admin saves, reads or clears it; only a gag example takes one; a bad shape is refused; it belongs to the picture, so publishing a draft example keeps it and a newly drawn picture starts without one; it reaches both public reads, the hero pictures and the fact page's examples; a stored placement is checked when read, a bad one left out (that example only) and never rewritten, version 1 and 2 ones passing unchanged; the admin routes take every attempt id up to Number.MAX_SAFE_INTEGER; and a fact cannot go live (Publish changes, Reactivate, the moderation readiness) while a gag's hero render has no placement, a Clear racing the check waiting for it.
+ * @purpose An example picture's face cut-out placement (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md): only an admin saves, reads or clears it; only a gag example takes one; a bad shape is refused; it belongs to the picture, so publishing a draft example keeps it and a newly drawn picture starts without one; it reaches both public reads, the hero pictures and the fact page's examples; the label colour (Issue #1780) is kept as given, refused when not #rrggbb, and a stored bad one left out; a stored placement is checked when read, a bad one left out (that example only) and never rewritten, version 1 and 2 ones passing unchanged; the admin routes take every attempt id up to Number.MAX_SAFE_INTEGER; and a fact cannot go live (Publish changes, Reactivate, the moderation readiness) while a gag's hero render has no placement, a Clear racing the check waiting for it.
  * @subsystem public-site
  */
 import { describe, it, before, after } from "node:test";
@@ -281,5 +281,42 @@ describe("the cut-out hardened for production (Issue #1733)", () => {
     });
     assert.equal(await clearing!, true);
     assert.equal(cleared, true);
+  });
+});
+
+describe("the label's colour (Issue #1780)", () => {
+  before(cleanup);
+  after(cleanup);
+
+  it("is kept as given through the save, the admin read and both public reads; a bad one is refused, and a stored bad one left out", async () => {
+    const { factId, gagId } = await gagFact();
+    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved", db, { placement: false });
+    const admin = buildTestApp({ kind: "authenticated", userId: await user(true) }, exampleFaceMasksRouter);
+    const coloured = { ...MASK, rotation: 10, tip: null, labelColor: "#1a237e" };
+    const put = await request(admin).put(path(ids.male)).send(coloured);
+    assert.equal(put.status, 200, JSON.stringify(put.body));
+    assert.deepEqual((await request(admin).get(path(ids.male))).body, { faceMask: coloured });
+
+    const visitor = buildTestApp({ kind: "unauthenticated" }, factsRouter);
+    const hero = await request(visitor).get(`/api/facts/hero-pictures?ids=${factId}`);
+    assert.equal(hero.status, 200, JSON.stringify(hero.body));
+    const pictures = (hero.body.pictures ?? hero.body) as { faceMask: unknown }[];
+    assert.deepEqual(pictures.map((p) => p.faceMask), [coloured]);
+    const detail = await request(visitor).get(`/api/facts/${factId}`);
+    assert.equal(detail.status, 200, JSON.stringify(detail.body).slice(0, 300));
+    assert.deepEqual(detail.body.overhypeExamples.map((e: { faceMask: unknown }) => e.faceMask), [coloured]);
+
+    for (const labelColor of ["red", "#fff", "#1a237", "#1a237e0", "1a237e", 123, null]) {
+      const res = await request(admin).put(path(ids.male)).send({ ...MASK, labelColor });
+      assert.equal(res.status, 400, `${JSON.stringify(labelColor)} → ${res.status}`);
+    }
+    assert.deepEqual((await request(admin).get(path(ids.male))).body, { faceMask: coloured }, "a refused save changes nothing");
+
+    // A bad colour put straight into the database is left out on read, and the row is not rewritten.
+    const bad = { ...MASK, labelColor: "javascript:alert(1)" };
+    await db.update(exampleFaceMasksTable).set({ mask: bad as never }).where(eq(exampleFaceMasksTable.attemptId, ids.male));
+    assert.equal((await loadFaceMasks([ids.male])).has(ids.male), false);
+    const [row] = await db.select().from(exampleFaceMasksTable).where(eq(exampleFaceMasksTable.attemptId, ids.male));
+    assert.deepEqual(row?.mask, bad);
   });
 });

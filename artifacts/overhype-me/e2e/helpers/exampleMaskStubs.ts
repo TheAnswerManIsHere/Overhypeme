@@ -2,7 +2,7 @@
  * The public answers the face cut-out's browser tests and captures stub
  * (Issue #1733): four facts, the first with the member's own picture, the
  * second with a placed gag example, and a plain picture standing in for a
- * render.
+ * render (on a white ground, for a black label, when asked: Issue #1780).
  */
 import type { Page } from "@playwright/test";
 import { factDetail, json } from "./apiStubs";
@@ -21,19 +21,19 @@ export const PLACEMENT = {
 };
 
 /** A plain picture of the given size, standing in for a render. */
-function picture(w: number, h: number): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#3a6"/><circle cx="${w / 2}" cy="${h / 4}" r="${Math.min(w, h) / 8}" fill="#fc9"/></svg>`;
+function picture(w: number, h: number, ground = "#3a6"): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${ground}"/><circle cx="${w / 2}" cy="${h / 4}" r="${Math.min(w, h) / 8}" fill="#fc9"/></svg>`;
 }
 
-export async function stubPictures(page: Page, shape: "portrait" | "landscape") {
+export async function stubPictures(page: Page, shape: "portrait" | "landscape", { ground, placement = PLACEMENT }: { ground?: string; placement?: typeof PLACEMENT & { labelColor?: string } } = {}) {
   await page.route(/\/api\/facts\/hero-pictures\?/, (route) => {
     const ids = (new URL(route.request().url()).searchParams.get("ids") ?? "").split(",").map(Number);
     return json(route, { pictures: ids.map((factId) => (
       factId === OWN ? { factId, imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: "portrait", faceMask: PLACEMENT }
-        : factId === EXAMPLE ? { factId, imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape, faceMask: PLACEMENT }
+        : factId === EXAMPLE ? { factId, imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape, faceMask: placement }
           : { factId, imageUrl: null, source: null, shape: null, faceMask: null })) });
   });
   const [w, h] = shape === "landscape" ? [1200, 700] : [800, 1200];
   await page.route(/\/api\/(memes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) =>
-    route.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(w, h) }));
+    route.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(w, h, ground) }));
 }

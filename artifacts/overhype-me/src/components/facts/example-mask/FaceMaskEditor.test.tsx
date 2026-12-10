@@ -1,8 +1,8 @@
 /**
- * The moderator's face cut-out editor (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md): a saved placement past the picture's edge loads exactly as saved; a handle drawn moved in from the edge does not jump when it is first dragged; a save or a clear tells the page so it re-reads whether the fact may go live.
+ * The moderator's face cut-out editor (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md): a saved placement past the picture's edge loads exactly as saved; a handle drawn moved in from the edge does not jump when it is first dragged; a save or a clear tells the page so it re-reads whether the fact may go live; the label's colour (Issue #1780) is a change of its own, sent with the save and shown again on reopen, while a placement with no colour opens with nothing to save.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FaceMaskEditor } from "./FaceMaskEditor";
 
 const FRAME = { width: 400, height: 600 };
@@ -10,9 +10,13 @@ const FRAME = { width: 400, height: 600 };
 const saved = { oval: { x: 0.8, y: 0.3, w: 0.2, h: 0.3 }, label: { x: 0.1, y: 0.8, w: 0.5, h: 0.08 }, bend: null, rotation: 45, tip: null };
 
 let fetchMock: ReturnType<typeof vi.fn>;
+/** What the server holds: the GET answers it, a PUT replaces it. */
+let stored: unknown;
 beforeEach(() => {
+  stored = saved;
   fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-    const body = init?.method === "PUT" ? JSON.parse(String(init.body)) : init?.method === "DELETE" ? null : saved;
+    if (init?.method === "PUT") stored = JSON.parse(String(init.body));
+    const body = init?.method === "DELETE" ? null : stored;
     return { ok: true, status: 200, json: async () => ({ faceMask: body }) } as Response;
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -72,5 +76,38 @@ describe("the editor, hardened", () => {
     await act(async () => { fireEvent.click(screen.getByTestId("face-mask-clear")); await new Promise((r) => setTimeout(r, 0)); });
     expect(onSaved).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("face-mask-status").textContent).toContain("before it next goes live");
+  });
+});
+
+describe("the label's colour (Issue #1780)", () => {
+  const save = async () => act(async () => { fireEvent.click(screen.getByTestId("face-mask-save")); await new Promise((r) => setTimeout(r, 0)); });
+  const puts = () => fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "PUT").map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+
+  it("opens a placement saved with no colour as white, with nothing to save", async () => {
+    await mount();
+    expect(screen.getByTestId("face-mask-color-white").getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByTestId("face-mask-color-input") as HTMLInputElement).value).toBe("#ffffff");
+    expect((screen.getByTestId("face-mask-save") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("counts a colour-only change, sends it with the save, and shows it again on reopen", async () => {
+    await mount();
+    fireEvent.click(screen.getByTestId("face-mask-color-black"));
+    expect((screen.getByTestId("face-mask-save") as HTMLButtonElement).disabled).toBe(false);
+    await save();
+    expect(puts()).toEqual([{ ...saved, labelColor: "#000000" }]);
+    cleanup();
+    await mount();
+    expect(screen.getByTestId("face-mask-color-black").getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByTestId("face-mask-save") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("takes any colour from the picker, and picking white again leaves nothing to save", async () => {
+    await mount();
+    fireEvent.change(screen.getByTestId("face-mask-color-input"), { target: { value: "#3366cc" } });
+    expect((screen.getByTestId("face-mask-color-input") as HTMLInputElement).value).toBe("#3366cc");
+    expect((screen.getByTestId("face-mask-save") as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByTestId("face-mask-color-white"));
+    expect((screen.getByTestId("face-mask-save") as HTMLButtonElement).disabled).toBe(true);
   });
 });

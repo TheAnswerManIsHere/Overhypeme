@@ -1,12 +1,12 @@
 /**
- * @purpose The admin's face cut-out placement on one male gag example (Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md): an oval in a free bounding box (drag the middle to move, a corner to resize, no fixed aspect ratio, a knob on a stalk to turn it), the "{Subj} face here" label in its own box, and the cartoon arrow bent by its middle handle with its tip swung round the oval's rim, every handle finger-sized, previewed as the public will see it, then saved or cleared. New edits keep the turned oval inside the picture and every handle's touch target on screen; a saved placement is shown as saved.
+ * @purpose The admin's face cut-out placement on one male gag example (Issue #1733; plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md): an oval in a free bounding box (drag the middle to move, a corner to resize, no fixed aspect ratio, a knob on a stalk to turn it), the "YOUR FACE HERE" label in its own box, in one colour picked from swatches or a colour picker (Issue #1780), and the cartoon arrow bent by its middle handle with its tip swung round the oval's rim, every handle finger-sized, previewed as the public will see it, then saved or cleared. New edits keep the turned oval inside the picture and every handle's touch target on screen; a saved placement is shown as saved.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { ExampleFaceMask } from "@workspace/api-client-react";
 import { Loader2, RotateCw } from "lucide-react";
-import { drawCutout, LABEL_FONT_FAMILY } from "./drawCutout";
-import { defaultLabelBox, ellipseAngleOf, labelText, maskToPixels, type Box, type Pt } from "./geometry";
+import { DEFAULT_LABEL_COLOR, drawCutout, LABEL_FONT_FAMILY, labelColorOf, ORANGE } from "./drawCutout";
+import { defaultLabelBox, ellipseAngleOf, maskToPixels, type Box, type Pt } from "./geometry";
 
 type Corner = "nw" | "ne" | "sw" | "se";
 /** A drag in progress; `grab` is the handle's true place minus the pointer's at the press, so a handle drawn moved in from the edge does not jump. */
@@ -205,7 +205,14 @@ function Grip({ at, onDown, testId, cursor, title, children }: { at: Pt; onDown:
 const SQUARE = "h-[22px] w-[22px] rounded-[3px] border-2 border-black bg-white shadow";
 const DOT = "h-[22px] w-[22px] rounded-full border-2 border-black shadow";
 
-/** The editor itself: picture, live preview, the handles, Save and Clear. */
+/** The label colour's one-tap choices: white (the default), black for a light picture, and the brand orange. */
+const LABEL_SWATCHES = [
+  { name: "white", color: DEFAULT_LABEL_COLOR },
+  { name: "black", color: "#000000" },
+  { name: "orange", color: ORANGE },
+] as const;
+
+/** The editor itself: picture, live preview, the handles, the label colour, Save and Clear. */
 export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
   attemptId: number;
   imageUrl: string;
@@ -259,7 +266,7 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
     const ctx = c.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(i, 0, 0);
-    drawCutout(ctx, mask, c.width, c.height, labelText(null));
+    drawCutout(ctx, mask, c.width, c.height);
   }, [mask, size]);
 
   const at = useCallback((e: { clientX: number; clientY: number }): Pt => {
@@ -342,7 +349,14 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
   }
 
   const full = (m: ExampleFaceMask | null | undefined): ExampleFaceMask | null =>
-    m ? { oval: m.oval, label: m.label ?? defaultLabelBox(m.oval), bend: m.bend ?? null, rotation: m.rotation ?? null, tip: m.tip ?? null } : null;
+    m ? { oval: m.oval, label: m.label ?? defaultLabelBox(m.oval), bend: m.bend ?? null, rotation: m.rotation ?? null, tip: m.tip ?? null, ...(m.labelColor ? { labelColor: m.labelColor } : {}) } : null;
+  const labelColor = labelColorOf(mask);
+  // White is the default, so picking it leaves the colour out: absent and white are one value, and an old placement opens with nothing to save.
+  const pickColor = (c: string) => setMask((m) => {
+    const { labelColor: _old, ...rest } = m;
+    const color = c.toLowerCase();
+    return color === DEFAULT_LABEL_COLOR ? rest : { ...rest, labelColor: color };
+  });
 
   async function save() {
     setBusy(true);
@@ -443,6 +457,17 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
           className="px-3 py-1.5 text-sm border border-border rounded-sm hover:bg-muted disabled:opacity-40">
           Reset arrow
         </button>
+        <span className="inline-flex items-center gap-1.5" role="group" aria-label="Label colour" data-testid="face-mask-color">
+          <span className="text-xs text-muted-foreground">Label colour</span>
+          {LABEL_SWATCHES.map((s) => (
+            <button key={s.color} type="button" onClick={() => pickColor(s.color)} disabled={!size} title={s.name} aria-label={`Label colour ${s.name}`}
+              aria-pressed={labelColor === s.color} data-testid={`face-mask-color-${s.name}`}
+              className={`h-8 w-8 rounded-full border-2 disabled:opacity-40 ${labelColor === s.color ? "border-primary ring-2 ring-primary/60" : "border-border"}`}
+              style={{ backgroundColor: s.color }} />
+          ))}
+          <input type="color" value={labelColor} onChange={(e) => pickColor(e.target.value)} disabled={!size} aria-label="Any label colour"
+            data-testid="face-mask-color-input" className="h-8 w-10 cursor-pointer rounded-sm border border-border bg-transparent p-0.5 disabled:opacity-40" />
+        </span>
         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" data-testid="face-mask-status">
           {status ?? (saved === undefined ? <><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…</> : saved ? "Placed." : "No placement yet: the fact cannot go live until one is saved.")}
         </span>

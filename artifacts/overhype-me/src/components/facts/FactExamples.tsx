@@ -28,7 +28,6 @@ export function FactExamples({
   signedIn,
   name,
   pronouns,
-  suppliedName = null,
 }: {
   factId: number;
   examples: OverhypeExample[];
@@ -36,8 +35,6 @@ export function FactExamples({
   /** The visitor's name and pronouns, which each description is read in. */
   name: string;
   pronouns?: string;
-  /** The name the visitor supplied, for the face cut-out's label (Issue #1733); null says "your". */
-  suppliedName?: string | null;
 }) {
   if (examples.length === 0) return null;
   const several = examples.length > 1;
@@ -64,7 +61,6 @@ export function FactExamples({
             <MaskedExampleImage
               src={ex.imageUrl}
               faceMask={ex.faceMask}
-              suppliedName={suppliedName}
               alt={ex.description ? "" : "An example of this fact drawn"}
               className="block h-auto w-full"
               wrapperClassName="overflow-hidden rounded-[10px]"

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
 import type { ExampleFaceMask } from "@workspace/api-client-react";
 import { Sentry } from "@/lib/sentry";
 import { drawCutout, LABEL_FONT_FAMILY } from "./drawCutout";
-import { labelText, maskForRegion, visibleRegion, type Box } from "./geometry";
+import { maskForRegion, visibleRegion, type Box } from "./geometry";
 
 /** How the picture fills its frame: whole (`contain`, also a frame sized to the picture) or cropped to fill it (`cover`). */
 export type Fit = "contain" | "cover";
@@ -37,7 +37,7 @@ export function overlayFrame(naturalW: number, naturalH: number, boxW: number, b
  * picture's own pixels, so every stroke is what the editor shows. A cropping
  * frame draws the placement with its label and bend kept in view.
  */
-export function paintOverlay(ctx: CanvasRenderingContext2D, mask: ExampleFaceMask, natural: { w: number; h: number }, box: { w: number; h: number }, fit: Fit, text: string, dpr = 1): void {
+export function paintOverlay(ctx: CanvasRenderingContext2D, mask: ExampleFaceMask, natural: { w: number; h: number }, box: { w: number; h: number }, fit: Fit, dpr = 1): void {
   const f = overlayFrame(natural.w, natural.h, box.w, box.h, fit);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, box.w * dpr, box.h * dpr);
@@ -48,7 +48,7 @@ export function paintOverlay(ctx: CanvasRenderingContext2D, mask: ExampleFaceMas
   ctx.clip();
   ctx.setTransform(dpr * f.scale, 0, 0, dpr * f.scale, dpr * f.dx, dpr * f.dy);
   const shown = fit === "cover" ? maskForRegion(mask, visibleRegion(natural.w, natural.h, box.w / box.h)) : mask;
-  drawCutout(ctx, shown, natural.w, natural.h, text);
+  drawCutout(ctx, shown, natural.w, natural.h);
   ctx.restore();
 }
 
@@ -85,17 +85,14 @@ type Phase = "preparing" | "drawn" | "fallback";
  * or when it cannot be drawn, the plain picture. Only frames within a screen's
  * distance of the viewport hold a drawn overlay.
  */
-export function MaskedExampleImage({ src, faceMask, suppliedName, wrapperClassName, fit = "contain", ...img }: {
+export function MaskedExampleImage({ src, faceMask, wrapperClassName, fit = "contain", ...img }: {
   src: string;
   faceMask: ExampleFaceMask | null | undefined;
-  /** The name the visitor supplied (`useSuppliedName`), or null: the label then says "your". */
-  suppliedName: string | null;
   /** The frame's classes; rounding given here clips the picture and the overlay alike. */
   wrapperClassName?: string;
   /** How the picture fills the frame (its `object-fit`). */
   fit?: Fit;
 } & Omit<ImgHTMLAttributes<HTMLImageElement>, "src">) {
-  const text = labelText(suppliedName);
   const frame = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -164,14 +161,14 @@ export function MaskedExampleImage({ src, faceMask, suppliedName, wrapperClassNa
     const ctx = c.getContext("2d");
     if (!ctx) { report("no-canvas", src); setPhase("fallback"); return; }
     try {
-      paintOverlay(ctx, faceMask, { w: i.naturalWidth, h: i.naturalHeight }, size, fit, text, dpr);
+      paintOverlay(ctx, faceMask, { w: i.naturalWidth, h: i.naturalHeight }, size, fit, dpr);
       setPhase("drawn");
     } catch (err) {
       c.width = 0; c.height = 0;
       report("draw-error", src, err);
       setPhase("fallback");
     }
-  }, [placed, near, font, loaded, size, faceMask, fit, text, src]);
+  }, [placed, near, font, loaded, size, faceMask, fit, src]);
 
   const preparing = placed && phase === "preparing";
   return (
