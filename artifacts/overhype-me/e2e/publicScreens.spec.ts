@@ -306,8 +306,8 @@ test.describe("Public described screens", () => {
     await expect(page.getByTestId("meme-visibility")).toHaveCount(0);
   });
 
-  // PR402 step 7 — a plain registered account sees the control, Private dimmed with the LEGEND badge.
-  test("a plain registered account sees the visibility control with Private dimmed and the LEGEND badge", async ({ page }) => {
+  // PR402 step 7 — a plain registered account sees the control, Private dimmed with the LEGENDARY badge.
+  test("a plain registered account sees the visibility control with Private dimmed and the LEGENDARY badge", async ({ page }) => {
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await stubPublicFacts(page, { facts: [factDetail({ id: 561, text: "{NAME} out-ran the weekend." })] });
     await openImageStep(page, 561);
@@ -321,7 +321,7 @@ test.describe("Public described screens", () => {
     await expect(priv).toHaveAttribute("aria-disabled", "true");
     await expect(priv).toHaveCSS("opacity", "0.6");
     await expect(pub).toHaveCSS("opacity", "1");
-    await expect(priv.getByText("LEGEND", { exact: true })).toBeVisible();
+    await expect(priv.getByText("LEGENDARY", { exact: true })).toBeVisible();
   });
 
   // Launch Phase 4, removal 7: the unreachable standalone hashtags page and
