@@ -412,6 +412,27 @@ deliberately excludes them and points here instead.
     and 503 when any part cannot be judged. States and counts
     only; the verdict is cached 20 s. The admin Operations page shows the
     same verdict with its detail.
+  - **The health-transition record** (launch Phase 18, increment 2;
+    `lib/healthTransitions.ts`, table `health_transitions`, migration 0227):
+    every evaluation of that verdict hands it over, unawaited; a change of the
+    verdict, or of which parts failed while it is not healthy, is appended
+    under one advisory lock shared by all servers (an empty record reads as
+    healthy). Admin → Operations lists the last 30 days under *Health
+    changes*; the `retention-windows` job deletes older rows. When the write
+    fails, the diagnosis goes to Sentry with no database write
+    (`reportOperationalDiagnosis` in `lib/operationalAlerts.ts`, tag
+    `operational_diagnosis`, which the phone rule does not ring on), once per
+    change per server, and the page says so with a link. The record never
+    changes, delays or blocks the verdict.
+- **The post-publish structure check** (launch Phase 18, increment 2;
+  `lib/productionStructureCheck.ts`, run as
+  `scripts/production-structure-check.ts` through the Replit connector after
+  every production publish): production read in a read-only transaction and
+  compared, by `structure()` from `lib/productionAdopt.ts`, with a reference
+  the migration runner builds in a scratch database on dev's server; the
+  migration ledger compared by journal tag; the audit boundary's state as
+  context. The list it sits in:
+  [`deploy-and-rollback.md`, *After a publish*](../engineering/deploy-and-rollback.md#after-a-publish-what-to-check).
 - **Two derived display states**, because raw `async_jobs.status` collapses
   distinctions the async-UI contract ([`async-ui-status.md`](./async-ui-status.md))
   requires as first-class:

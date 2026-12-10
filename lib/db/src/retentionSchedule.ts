@@ -291,6 +291,11 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
 
+  // ── Operations (launch Phase 18, increment 2) ─────────────────────────────
+  // Each change of the operational-health verdict and which parts failed;
+  // Admin → Operations lists the last 30 days.
+  health_transitions: { personal: null, rules: [{ kind: "job", job: "retention-windows", window: "30 days" }] },
+
   // ── Someone Else's permission (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md) ──
   someone_permission_events: {
     personal: "an account id, the picture it ticked for, which tick and its wording version; never the photo, a name or an email",

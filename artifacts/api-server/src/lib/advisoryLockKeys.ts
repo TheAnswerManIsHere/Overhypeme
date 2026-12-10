@@ -22,4 +22,6 @@ export const ADVISORY_LOCK_KEYS = {
   costLedgerUpkeep: 1_101_427_001,
   /** Heat (lib/heat.ts): shared by every credit and admin removal, exclusive while a weight or the half-life is saved and every fact recomputed. */
   heat: 1_101_427_002,
+  /** The health-transition record (lib/healthTransitions.ts): read the latest row and append the change, one evaluation at a time across servers. */
+  healthTransitions: 1_101_427_003,
 } as const;

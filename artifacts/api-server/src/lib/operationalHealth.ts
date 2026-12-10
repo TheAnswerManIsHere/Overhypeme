@@ -21,6 +21,7 @@ import { taskHealth, type TaskHealth } from "./recurringTasks";
 import type { StripeApi } from "./stripeApi";
 import { logger } from "./logger";
 import { eventObjectIds } from "./stripeEventObjects";
+import { recordHealthTransition } from "./healthTransitions";
 
 const MINUTE = 60_000;
 
@@ -335,12 +336,22 @@ export async function evaluateOperationalHealth(): Promise<OperationalHealth> {
 const VERDICT_CACHE_MS = 20_000;
 let cached: { at: number; health: OperationalHealth } | null = null;
 let inFlight: Promise<OperationalHealth> | null = null;
+let lastRecording: Promise<unknown> = Promise.resolve();
+
+/** Test seam: resolves once the last evaluation's health-transition write has settled. */
+export function __lastHealthRecordingForTest(): Promise<unknown> {
+  return lastRecording;
+}
 
 export async function operationalHealthCached(): Promise<OperationalHealth> {
   if (cached && Date.now() - cached.at < VERDICT_CACHE_MS) return cached.health;
   inFlight ??= evaluateOperationalHealth()
     .then((health) => {
       cached = { at: Date.now(), health };
+      // The health-transition record (launch Phase 18, increment 2): every
+      // evaluation hands its verdict over, unawaited, so the record can never
+      // delay or change the answer. It never throws.
+      lastRecording = recordHealthTransition(health);
       return health;
     })
     .finally(() => { inFlight = null; });

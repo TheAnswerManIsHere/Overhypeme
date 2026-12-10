@@ -113,3 +113,28 @@ export function reportOperationalAlert(
     logger.error({ err, source }, "[operationalAlerts] could not report an operational alert");
   }
 }
+
+/**
+ * Report a diagnosis that must survive the database, without paging David
+ * (launch Phase 18, increment 2: a health change the health-transition record
+ * could not store). The same capture and the same two rules as an alert — no
+ * database write, never throws — but no `alert_source` tag, so the phone rule
+ * does not fire: the failure it describes is already the verdict's, and the
+ * uptime check rings for that. One Sentry issue per `kind`.
+ */
+export function reportOperationalDiagnosis(
+  kind: string,
+  title: string,
+  detail: Record<string, string | number | boolean | null> = {},
+): void {
+  try {
+    capture(title, {
+      level: "warning",
+      fingerprint: ["operational-diagnosis", kind],
+      tags: { operational_diagnosis: kind },
+      extra: detail,
+    });
+  } catch (err) {
+    logger.error({ err, kind }, "[operationalAlerts] could not report an operational diagnosis");
+  }
+}

@@ -3,9 +3,10 @@
  * @subsystem accounts-auth
  */
 import { db, usersTable, sessionsTable, emailVerificationTokensTable, passwordResetTokensTable } from "@workspace/db";
-import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable, healthTransitionsTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, lt, ne } from "drizzle-orm";
 import { adminMemberView } from "./adminMemberView";
+import { HEALTH_TRANSITION_RETENTION_DAYS } from "./healthTransitions";
 
 /**
  * The admin data export of one member. The member goes out through the
@@ -40,6 +41,8 @@ export interface RetentionWindowResult {
   invitesExpired: number;
   /** Seed invite addresses cleared: 30 days after expiry or revocation, or once the joined account is gone (0209). */
   inviteAddressesCleared: number;
+  /** Health-transition rows older than 30 days (0227; launch Phase 18, increment 2). */
+  oldHealthTransitionsDeleted: number;
 }
 
 /**
@@ -119,6 +122,10 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     .where(and(lt(handleHistoryTable.heldUntil, now), ne(handleHistoryTable.kind, "admin")))
     .returning({ id: handleHistoryTable.id });
 
+  // The health-transition record, 30 days (launch Phase 18, increment 2).
+  const healthCutoff = new Date(now.getTime() - HEALTH_TRANSITION_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const oldHealth = await db.delete(healthTransitionsTable).where(lt(healthTransitionsTable.recordedAt, healthCutoff)).returning({ id: healthTransitionsTable.id });
+
   // Resolved payment-check items, 90 days after resolution (launch Phase 10, increment 4).
   const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/state");
   const oldStripeCheckItems = await purgeResolvedStripeCheckItems(now);
@@ -141,5 +148,6 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     releasedHandlesDeleted: releasedHandles.length,
     invitesExpired: invites.invitesExpired,
     inviteAddressesCleared: invites.inviteAddressesCleared,
+    oldHealthTransitionsDeleted: oldHealth.length,
   };
 }

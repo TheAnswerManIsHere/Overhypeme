@@ -2,7 +2,7 @@
  * @purpose The admin Operations page's API: the live state of each alert source, recent incidents read from Sentry, and a test alert.
  * @subsystem operations
  *
- *   GET  /admin/operations             — live state + recent incidents
+ *   GET  /admin/operations             — live state + recent incidents + the health-transition record
  *   POST /admin/operations/test-alert  — sends a real alert through the whole route
  *   POST /admin/operations/drill       — starts the "job stopped or wedged" drill
  *   POST /admin/operations/crash-drill — ends this server process on purpose (Q30: 1)
@@ -19,6 +19,7 @@ import { z } from "zod";
 import { bounded } from "../lib/adminInputBounds";
 import { laneHealth } from "../lib/queueHealth";
 import { operationalHealthCached, type OperationalHealth } from "../lib/operationalHealth";
+import { lastUnstoredTransition, recentHealthTransitions, type UnstoredTransition } from "../lib/healthTransitions";
 import { DRILL_ALERT_WHEN_HELD_MS, DRILL_HOLD_MS, startOperationsDrill } from "../lib/operationsDrill";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { alertLabel, alertRouteConnected, alertSourceForTitle, reportOperationalAlert, type AlertSource } from "../lib/operationalAlerts";
@@ -50,6 +51,17 @@ export type IncidentList =
 const SENTRY_ORG = process.env["SENTRY_ORG_SLUG"] ?? "overhypeme";
 const SENTRY_API_BASE = process.env["SENTRY_API_BASE"] ?? "https://sentry.io";
 const INCIDENT_LIMIT = 20;
+/** Where the diagnoses of unstored health changes are (lib/healthTransitions.ts reports them under this tag). */
+const HEALTH_DIAGNOSIS_SEARCH = `${SENTRY_API_BASE}/organizations/${encodeURIComponent(SENTRY_ORG)}/issues/?query=${encodeURIComponent("operational_diagnosis:health_transition_unstored")}`;
+
+type HealthRecordReading =
+  | {
+      status: "ok";
+      transitions: Array<{ at: string; verdict: string; failedParts: unknown }>;
+      unstored: UnstoredTransition | null;
+      sentryLink: string | null;
+    }
+  | { status: "unavailable"; unstored: UnstoredTransition | null; sentryLink: string | null };
 const SENTRY_TIMEOUT_MS = 5_000;
 
 interface SentryIssue {
@@ -209,7 +221,23 @@ router.get("/admin/operations", requireAdmin, bounded(), async (req: Request, re
   const someoneElse: { status: "ok"; state: SomeoneElseSwitchState } | { status: "unavailable" } = await someoneElseSwitchState()
     .then((state) => ({ status: "ok" as const, state }))
     .catch((err: unknown) => { logger.warn({ err }, "[operations] the Someone Else switch could not be read"); return { status: "unavailable" as const }; });
-  res.json({ checkedAt: new Date().toISOString(), lanes: lanesResult, incidents, alerts, readOnly, someoneElse });
+  // The health-transition record (launch Phase 18, increment 2): each change
+  // of the verdict in the last 30 days, and any change this server could not
+  // store, whose diagnosis went to Sentry instead.
+  const unstored = lastUnstoredTransition();
+  const sentryLink = unstored ? HEALTH_DIAGNOSIS_SEARCH : null;
+  const healthRecord: HealthRecordReading = await recentHealthTransitions()
+    .then((rows): HealthRecordReading => ({
+      status: "ok",
+      transitions: rows.map((r) => ({ at: r.recordedAt.toISOString(), verdict: r.verdict, failedParts: r.failedParts })),
+      unstored,
+      sentryLink,
+    }))
+    .catch((err: unknown): HealthRecordReading => {
+      logger.error({ err }, "[operations] the health record could not be read");
+      return { status: "unavailable", unstored, sentryLink };
+    });
+  res.json({ checkedAt: new Date().toISOString(), lanes: lanesResult, incidents, alerts, readOnly, someoneElse, healthRecord });
 });
 
 /**
