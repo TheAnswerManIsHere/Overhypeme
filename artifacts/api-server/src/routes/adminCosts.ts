@@ -19,6 +19,7 @@
  * validated with explicit bounds and logged in `cost_ledger_changes`. The read is rate-limited: it calls fal,
  * OpenAI and Stripe, and nothing it does needs repeating within a minute.
  */
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireAdmin } from "./admin";
 import { buildCostsReport, parsePeriod } from "../lib/costLedger/report";
@@ -74,7 +75,7 @@ export function __setCostsLimiterForTest(fn: typeof checkSharedRateLimit | null)
 
 router.post("/admin/costs/read-now", requireAdmin, bounded(), async (req: Request, res: Response) => {
   try {
-    const limit = await limiter({ endpoint: "admin.costs.read-now", ip: req.ip ?? null, userId: req.user?.id ?? null }, { limit: 2, windowMs: 60_000 });
+    const limit = await limiter({ endpoint: "admin.costs.read-now", ip: ipFromRequest(req), userId: req.user?.id ?? null }, { limit: 2, windowMs: 60_000 });
     if (!limit.allowed) {
       res.status(429).json({ error: "The bills were just read. Try again in a minute." });
       return;

@@ -24,6 +24,7 @@
  *   - {fact_text}  — the meme's frozen rendered fact text
  *   - {permalink}  — the absolute https URL of the meme detail page
  */
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
@@ -68,7 +69,7 @@ function takeBucket(key: string): boolean {
  * sees is still decided by the privacy rule.
  */
 function rateKeyFor(req: Request): string {
-  return req.isAuthenticated() ? `share-copy:${req.user.id}` : `share-copy:ip:${req.ip ?? "unknown"}`;
+  return req.isAuthenticated() ? `share-copy:${req.user.id}` : `share-copy:ip:${ipFromRequest(req)}`;
 }
 export function __resetShareCopyRateLimitForTests(): void {
   buckets.clear();
