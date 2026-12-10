@@ -244,7 +244,7 @@ export function pipelineColumns(p: { stages: Record<"triage" | "reading" | "gags
   const oldest = (c: CountRow) => (c.oldest ? `oldest ${ago(c.oldest, now).replace(" ago", "")}` : "none waiting");
   return [
     { key: "triage", label: "Needs first pass", count: p.stages.triage.count, sub: oldest(p.stages.triage), tone: "yours", href: "/admin/moderation?stage=triage" },
-    { key: "reading", label: "Reading", count: p.stages.reading.count, sub: oldest(p.stages.reading), tone: "yours", href: "/admin/moderation?stage=reading" },
+    { key: "reading", label: "Analysis", count: p.stages.reading.count, sub: oldest(p.stages.reading), tone: "yours", href: "/admin/moderation?stage=reading" },
     { key: "gags", label: "Gags", count: p.stages.gags.count, sub: oldest(p.stages.gags), tone: "yours", href: "/admin/moderation?stage=gags" },
     { key: "test_renders", label: "Test renders", count: p.stages.test_renders.count, sub: oldest(p.stages.test_renders), tone: "yours", href: "/admin/moderation?stage=test_renders" },
     { key: "stuck", label: "Stuck", count: stuck.status !== "ok" ? "?" : stuck.data.capped ? `${stuck.data.count}+` : stuck.data.count, sub: stuck.status !== "ok" ? "couldn't check" : stuck.data.capped ? `at least ${stuck.data.count} · partly checked` : "needs you", tone: "bad", href: "/admin/moderation" },

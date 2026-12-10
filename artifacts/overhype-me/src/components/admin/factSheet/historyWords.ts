@@ -277,7 +277,7 @@ const FIELD_LABEL: Record<string, string> = {
   outcome: "Outcome", hashtags: "Hashtags", added: "Added", removed: "Removed", kinds: "Pictures",
   redraw: "Redraw", stage: "Step", gagsDiscarded: "Gags discarded", published: "Gags published",
   reverted: "Gags put back", edited: "Edited", withDraft: "With a draft", noteChanged: "After the Humor Note changed",
-  referenceIdentityType: "Picture", lookStyleId: "Look", readingId: "Reading", attemptId: "Picture id",
+  referenceIdentityType: "Picture", lookStyleId: "Look", readingId: "Analysis", attemptId: "Picture id",
   changed: "Changed", after: "After", factId: "Fact", kind: "Picture", drawnAt: "Drawn",
   purgedFactId: "Fact purged", rendersPurged: "Renders purged", filesPurged: "Picture files removed",
   purgeSkipped: "Not purged because",

@@ -14,6 +14,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { resendVerification } from "@/lib/resendVerification";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
+import { PROFILE_SECTIONS } from "@/lib/profileLanding";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
@@ -102,12 +103,14 @@ const OTHER_ACCOUNT_NOTE =
 
 /**
  * A fresh provider sign-in comes back to this page, marked so the card
- * finishes the change. In a popup the sign-in's last page moves this page
+ * finishes the change, at the Account section so the member lands on this
+ * card rather than the top of the page (UAT T1 of PR #1770; the landing is
+ * `useProfileSectionLanding`, Issue #1531). In a popup the sign-in's last page moves this page
  * there and closes itself (`finishJourney`, `routes/auth.ts`); without one the
  * whole page makes the trip.
  */
 function providerReauthUrl(provider: Provider, popup: boolean): string {
-  const returnTo = encodeURIComponent(`${window.location.pathname}?${RETURN_PARAM}=confirm`);
+  const returnTo = encodeURIComponent(`${window.location.pathname}?${RETURN_PARAM}=confirm#${PROFILE_SECTIONS.account}`);
   return `${BASE_URL}api/login/${provider}?returnTo=${returnTo}${popup ? "&popup=1" : ""}`;
 }
 
