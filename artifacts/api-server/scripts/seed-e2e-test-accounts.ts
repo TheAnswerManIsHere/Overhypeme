@@ -59,7 +59,8 @@ const { authorizeAdminGrant } = await import("../src/lib/entitlementVerification
 const { applyAdminGrant } = await import("../src/lib/membershipSources");
 const { recordLegalAcceptance } = await import("../src/lib/legalAcceptance");
 const { seedInvitesTable } = await import("@workspace/db/schema");
-const { createHash, randomUUID } = await import("node:crypto");
+const { randomUUID } = await import("node:crypto");
+const { sha256Hex } = await import("../src/lib/signInIdentities");
 
 const passwordHash = await bcrypt.hash(definitions.password, Number(process.env.BCRYPT_SALT_ROUNDS ?? 10));
 
@@ -116,7 +117,6 @@ for (const id of [freeId, paidId, admin.id]) {
 // Launch Phase 18: every account joins by invite. Each seeded journey account
 // holds a joined invite, as one that signed up through an invite does; the
 // admin needs none. Re-running adds nothing for an account that holds one.
-const sha256Hex = (value: string) => createHash("sha256").update(value).digest("hex");
 for (const id of [freeId, paidId]) {
   const [held] = await db.select({ id: seedInvitesTable.id }).from(seedInvitesTable).where(eq(seedInvitesTable.joinedUserId, id)).limit(1);
   if (held) continue;

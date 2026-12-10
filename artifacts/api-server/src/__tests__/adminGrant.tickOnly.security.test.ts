@@ -3,7 +3,7 @@
  * admin grant. An account holding the formerly coded bootstrap address, even
  * verified, and an account named in `ADMIN_USER_IDS` are not admins by any of
  * the checks: the request answer (`loadRequestUserRow` + `requestUserOf`), the
- * row answer (`isRealAdminRow`, and support viewing's `isAdministrator`), and
+ * row answer (`isRealAdminRow`, which support viewing also asks), and
  * the SQL answer (`isRealAdminSql`) the admin-population counts read. A ticked
  * account is an admin by every one.
  */
@@ -16,7 +16,6 @@ import { and, eq, like } from "drizzle-orm";
 
 import { DEV_ADMIN_EMAIL } from "../lib/auth.js";
 import { isRealAdminRow, isRealAdminSql } from "../lib/adminIdentity.js";
-import { isAdministrator } from "../lib/supportViewing.js";
 import { loadRequestUserRow, requestUserOf } from "../lib/authUser.js";
 
 const PREFIX = "tadmintick-";
@@ -27,7 +26,7 @@ async function account(values: { email?: string; isAdmin?: boolean }): Promise<s
   return id;
 }
 
-async function isAdminEverywhere(id: string): Promise<{ request: boolean; row: boolean; support: boolean; sql: boolean }> {
+async function isAdminEverywhere(id: string): Promise<{ request: boolean; row: boolean; sql: boolean }> {
   const loaded = await loadRequestUserRow(id);
   assert.ok(loaded, "the account loads");
   const [row] = await db.select().from(usersTable).where(eq(usersTable.id, id));
@@ -35,13 +34,12 @@ async function isAdminEverywhere(id: string): Promise<{ request: boolean; row: b
   return {
     request: !!requestUserOf(loaded, {}).isRealAdmin,
     row: isRealAdminRow(row!),
-    support: isAdministrator(row!),
     sql: !!counted,
   };
 }
 
-const NONE = { request: false, row: false, support: false, sql: false };
-const ALL = { request: true, row: true, support: true, sql: true };
+const NONE = { request: false, row: false, sql: false };
+const ALL = { request: true, row: true, sql: true };
 
 describe("the admin tick is the one admin grant (Q38: 1)", () => {
   after(async () => { await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)); });

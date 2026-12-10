@@ -198,11 +198,11 @@ describe("the permission", () => {
     const byFlag = await account({ isAdmin: true });
     assert.equal((await request(app).post(`/api/admin/users/${byFlag}/support-access`).set(bearer(adminSid))).status, 409);
     // The id list and the coded address grant nothing since launch Phase 18.
-    const { isAdministrator } = await import("../lib/supportViewing.js");
+    const { isRealAdminRow } = await import("../lib/adminIdentity.js");
     const prior = process.env["ADMIN_USER_IDS"];
     process.env["ADMIN_USER_IDS"] = "x";
     try {
-      assert.equal(isAdministrator({ isAdmin: false }), false);
+      assert.equal(isRealAdminRow({ isAdmin: false }), false);
     } finally {
       if (prior === undefined) delete process.env["ADMIN_USER_IDS"]; else process.env["ADMIN_USER_IDS"] = prior;
     }

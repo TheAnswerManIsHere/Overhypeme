@@ -18,6 +18,7 @@ import { randomToken, sha256Hex } from "./signInIdentities";
 import { getSiteBaseUrl } from "./siteUrl";
 import { isEmailShape } from "./validators/emailShape";
 import { logger } from "./logger";
+import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE } from "./seedParticipation";
 
 type Executor = DbTransaction | typeof db;
 
@@ -254,6 +255,13 @@ export class InviteRequiredError extends Error {
  */
 export async function admitBySeedInvite(tx: DbTransaction, rawToken: unknown, userId: string): Promise<void> {
   if ((await consumeSeedInvite(tx, rawToken, userId)) !== "consumed") throw new InviteRequiredError();
+}
+
+/** Answers a sign-up refused for want of an invite, and says whether it did: the route returns when it did. */
+export function respondToInviteRefusal(err: unknown, res: Pick<import("express").Response, "status">): boolean {
+  if (!(err instanceof InviteRequiredError)) return false;
+  res.status(403).json({ error: INVITE_ONLY_MESSAGE, code: INVITE_REQUIRED_CODE });
+  return true;
 }
 
 interface InviteListRow {

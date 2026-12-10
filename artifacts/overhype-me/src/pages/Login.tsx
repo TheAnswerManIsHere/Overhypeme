@@ -40,10 +40,13 @@ function LastUsedBadge({ method, last, onPrimary = false }: { method: LastSignIn
  * screen carries. Suspension ends every session, so the sign-in page is where
  * a suspended member actually hears it.
  */
-function SuspendedSupportLink() {
+const SuspendedSupportLink = () => <AccountSupportLink lead="Think this is a mistake?" label="Contact support" testId="login-suspended-support" />;
+
+/** The support link a refusal on this page carries (a suspension, or joining without an invite). */
+function AccountSupportLink({ lead, label, testId }: { lead?: string; label: string; testId: string }) {
   return (
     <p className="mt-1 font-normal">
-      Think this is a mistake? <Link href="/support?category=account" className="underline hover:text-primary" data-testid="login-suspended-support">Contact support</Link>.
+      {lead && `${lead} `}<Link href="/support?category=account" className="underline hover:text-primary" data-testid={testId}>{label}</Link>.
     </p>
   );
 }
@@ -74,14 +77,6 @@ function useInviteHeld(active: boolean): boolean | null {
     return () => { live = false; };
   }, [active]);
   return held;
-}
-
-function InviteRequiredSupportLink() {
-  return (
-    <p className="mt-1 font-normal">
-      <Link href="/support?category=account" className="underline hover:text-primary" data-testid="login-invite-support">Ask us on the support page</Link>.
-    </p>
-  );
 }
 
 function getResetSuccess(): boolean {
@@ -501,7 +496,7 @@ export default function Login() {
               <div className="bg-destructive/10 text-destructive border border-destructive/20 rounded-sm px-4 py-3 text-sm font-medium">
                 {error}
                 {errorCode === "ACCOUNT_SUSPENDED" && <SuspendedSupportLink />}
-                {errorCode === INVITE_REQUIRED_CODE && <InviteRequiredSupportLink />}
+                {errorCode === INVITE_REQUIRED_CODE && <AccountSupportLink label="Ask us on the support page" testId="login-invite-support" />}
               </div>
             )}
 

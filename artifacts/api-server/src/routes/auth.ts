@@ -2,8 +2,7 @@
  * @purpose OAuth and session routes: Google and Apple login, provider linking and the two callbacks, logout, GET /auth/user with the resolved entitlements, the entitlement-version probe, and the admin-mode toggle.
  * @subsystem accounts-auth
  */
-import { admitBySeedInvite, clearInviteCookie, InviteRequiredError, inviteTokenFrom } from "../lib/seedInvites";
-import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE } from "../lib/seedParticipation";
+import { admitBySeedInvite, clearInviteCookie, inviteTokenFrom, respondToInviteRefusal } from "../lib/seedInvites";
 import { isRealAdminRequest } from "../lib/adminIdentity";
 import {
   getGridRevision,
@@ -930,10 +929,7 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
     });
   } catch (err) {
     // Lost a race: the identity was connected elsewhere, or the email taken, after our reads. Nothing was written.
-    if (err instanceof InviteRequiredError) {
-      res.status(403).json({ error: INVITE_ONLY_MESSAGE, code: INVITE_REQUIRED_CODE });
-      return;
-    }
+    if (respondToInviteRefusal(err, res)) return;
     if (err instanceof IdentityTakenError) {
       res.status(409).json({ error: "That account was just connected to another Overhype.me account.", code: "CONNECTED_ELSEWHERE" });
       return;

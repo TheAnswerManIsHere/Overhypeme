@@ -58,7 +58,7 @@ import {
   assertNotSelfDemotion,
   respondToGuardError,
 } from "../lib/adminLockoutGuard";
-import { isReachableAdminSql, isRealAdminRow, isRealAdminSql } from "../lib/adminIdentity";
+import { isReachableAdminSql, isRealAdminSql } from "../lib/adminIdentity";
 import { effectiveMayTestPurchase } from "../lib/testPurchasePermission";
 import { adminMemberColumns, adminMemberView, loadAdminMember } from "../lib/adminMemberView";
 import { memberChanges, recordMemberAction } from "../lib/memberAudit";
@@ -246,11 +246,9 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
   }
 
   // ── Lockout guards ──────────────────────────────────────────────────────
-  // Two edits here can remove an admin's console access: clearing isAdmin,
-  // and an email change, because authMiddleware derives real-admin status
-  // partly FROM the email — so changing the last bootstrap-email-only admin's
-  // address removes their access without touching isAdmin. (Suspension and
-  // deletion, the other two, have their own routes under the same guard.)
+  // One edit here can remove an admin's console access: clearing isAdmin, the
+  // only grant since launch Phase 18 (Q38: 1). (Suspension and deletion, the
+  // other two, have their own routes under the same guard.)
   const demoting = updates.isAdmin === false;
 
   // Self-demotion doesn't need the population lock or a DB read — `demoting`
@@ -276,7 +274,7 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
   try {
     [updated] = await db.transaction(async (tx) => {
     // The lock FIRST — before reading anything the removal decision depends
-    // on. Round 4 of PR #425's review found the email-crossing check reading
+    // on. Round 4 of PR #425's review found a removal check reading
     // the target's email/isAdmin before this transaction even opened: a
     // concurrent admin-mutating transaction could change that row between the
     // read and the lock, so the DECISION of whether to guard at all could be
@@ -284,13 +282,6 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
     // just the count afterward, which the lock already protected.
     await acquireAdminPopulationLock(tx);
 
-    // A crossing alone isn't enough: if the target is ALSO a real admin via
-    // `is_admin` (or the env allowlist) before AND after this update, losing
-    // the bootstrap-email grant removes nothing — they're still reachable
-    // through the other mechanism. Round 2 of PR #425's review caught this:
-    // the boundary-crossing check alone would reject changing a genuinely
-    // multi-mechanism admin's email as `last_admin` even though nothing is
-    // actually being removed.
     // The row as it stands, locked, for the audit record's before values
     // (PLAN_ADMIN_USERS_SUPPORT.md).
     const [current] = await tx
@@ -301,18 +292,13 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
     if (!current) return [undefined];
     const previousMayTestPurchase = effectiveMayTestPurchase(current);
 
-    let previousEmail: string | null = null;
-    if (updates.email !== undefined) previousEmail = current.email ?? null;
-
-    // Only the admin tick grants admin standing (launch Phase 18, Q38: 1), so
-    // demotion is the one edit here that removes it; an address change does not.
-    const removesAdminAccess = demoting;
+    const previousEmail = updates.email !== undefined ? (current.email ?? null) : null;
 
     // The lock, the count, and the write are ONE transaction. Splitting them
     // leaves the race the guard exists to close: at READ COMMITTED two
     // transactions removing DIFFERENT admin rows both read a count of two and
     // both commit, because the rows they write don't overlap.
-    if (removesAdminAccess) {
+    if (demoting) {
       await assertAdminPopulationSurvives(tx, id);
     }
 
@@ -323,7 +309,7 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
       .returning();
     // Ceasing to be an administrator destroys any of their sessions parked in
     // a support viewing, in this transaction (PR #1671 round 1).
-    if (row && removesAdminAccess) await destroyParkedSessions(tx, id, "operator_not_admin");
+    if (row && demoting) await destroyParkedSessions(tx, id, "operator_not_admin");
     if (row && updates.mayTestPurchase !== undefined) {
       logger.info(
         { adminId: req.user?.id, userId: id, before: previousMayTestPurchase, after: effectiveMayTestPurchase(row) },

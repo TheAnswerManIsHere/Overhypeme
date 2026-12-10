@@ -18,8 +18,7 @@ import { queuePasswordResetEmail, sendVerificationEmail } from "../lib/accountEm
 import { LOGIN_EMAIL_MAX, LOGIN_EMAIL_WINDOW_MS, signInAddressScope } from "../lib/signInThrottle";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { logger } from "../lib/logger";
-import { admitBySeedInvite, clearInviteCookie, InviteRequiredError, inviteTokenFrom } from "../lib/seedInvites";
-import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE } from "../lib/seedParticipation";
+import { admitBySeedInvite, clearInviteCookie, inviteTokenFrom, respondToInviteRefusal } from "../lib/seedInvites";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
 import { effectiveTierForRow } from "../lib/membershipState";
 import { SUSPENDED_MESSAGE } from "../lib/eligibility";
@@ -210,10 +209,7 @@ router.post("/auth/register", async (req: Request, res: Response) => {
       return { user: user!, sid };
     });
   } catch (err) {
-    if (err instanceof InviteRequiredError) {
-      res.status(403).json({ error: INVITE_ONLY_MESSAGE, code: INVITE_REQUIRED_CODE });
-      return;
-    }
+    if (respondToInviteRefusal(err, res)) return;
     throw err;
   }
   clearInviteCookie(res);
