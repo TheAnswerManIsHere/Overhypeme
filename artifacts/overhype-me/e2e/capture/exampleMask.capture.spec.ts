@@ -57,16 +57,16 @@ test.describe("Captures: the face cut-out's label on example pictures (Issue #17
     await shoot(await heroCard(page), "cutout-hero-short", "The hero card on an 844×390 screen (a phone held sideways): the example beside the text, cropped to its frame, the cut-out's label and arrow kept in view.");
   });
 
-  test("the fact page's examples", async ({ page }) => {
+  test("the fact page's hero card", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubPublicFacts(page, { facts: [factDetail({ id: EXAMPLE, text: "{NAME} cut-out fact on its own page.", overhypeExamples: [
       { gagId: 1, description: null, imageUrl: "/api/member-pictures/examples/1/image", faceMask: PLACEMENT },
     ] })] });
     await stubPictures(page, "portrait");
     await page.goto(`/facts/${EXAMPLE}`);
-    const examples = page.getByTestId("fact-example").first();
-    await examples.scrollIntoViewIfNeeded();
-    await shoot(examples, "cutout-fact-page", "The fact page's first example on a 390×844 phone, with the cut-out on it and its rounded corners.");
+    const hero = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${EXAMPLE}"]`);
+    await hero.scrollIntoViewIfNeeded();
+    await shoot(hero, "cutout-fact-page", "The fact page's hero card on a 390×844 phone, the example beside the fact with the cut-out on it (Issue #1731, version 4).");
   });
 
   test("a black label on a white picture", async ({ page }) => {

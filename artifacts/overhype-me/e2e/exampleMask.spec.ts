@@ -69,15 +69,16 @@ test.describe("The face cut-out on example pictures (Issue #1733)", () => {
     });
   }
 
-  test("the fact page's examples draw it", async ({ page }) => {
+  test("the fact page's hero card draws it, and its picture opens full size in a new tab (Issue #1731, version 4)", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await stubPublicFacts(page, { facts: [factDetail({ id: EXAMPLE, text: "{NAME} cut-out fact on its own page.", overhypeExamples: [
-      { gagId: 1, description: null, imageUrl: "/api/member-pictures/examples/1/image", faceMask: PLACEMENT },
-    ] })] });
     await stubPictures(page, "portrait");
     await page.goto(`/facts/${EXAMPLE}`);
-    const examples = page.getByTestId("fact-examples");
-    await examples.scrollIntoViewIfNeeded();
-    await expectDrawn(examples);
+    const hero = card(page, EXAMPLE);
+    await hero.scrollIntoViewIfNeeded();
+    await expectDrawn(hero);
+    const full = hero.getByTestId("hero-picture-full");
+    await expect(full).toHaveAttribute("href", "/api/member-pictures/examples/1/image");
+    await expect(full).toHaveAttribute("target", "_blank");
+    await expect(page.getByTestId("fact-examples"), "no separate examples block").toHaveCount(0);
   });
 });
