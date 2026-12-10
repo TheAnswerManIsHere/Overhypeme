@@ -416,7 +416,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "how-do-i-create-an-account",
     "sectionTitle": "How do I create an account?",
-    "text": "How do I create an account? On the sign-in page, choose Create account . Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . We then send a link to verify your email. Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
+    "text": "How do I create an account? Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose Create account on the sign-in page. Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . We then send a link to verify your email. Without an invite, Create account shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the support page . Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
   },
   {
     "doc": "signing-in",
@@ -428,7 +428,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "why-am-i-asked-already-have-an-account",
     "sectionTitle": "Why am I asked \"Already have an account?\"",
-    "text": "Why am I asked \"Already have an account?\" You signed in with Google or Apple, but no Overhype.me account uses it yet. Choose Sign in and connect it if you already have an account, so both ways sign you in to it. Choose Create a new account only if you're new. If this screen says the sign-in expired, just start again from the sign-in page ."
+    "text": "Why am I asked \"Already have an account?\" You signed in with Google or Apple, but no Overhype.me account uses it yet. Choose Sign in and connect it if you already have an account, so both ways sign you in to it. Choose Create a new account only if you're new; it's offered once you've opened your invite link on this device. If this screen says the sign-in expired, just start again from the sign-in page ."
   },
   {
     "doc": "signing-in",
