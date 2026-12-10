@@ -1201,7 +1201,7 @@ test.describe("The Facts page on a phone held sideways: turn your phone upright 
   test("the message stands in the list's place, with the slim row's controls working above it", async ({ page }, info) => {
     await page.goto("/goat");
     await expect(page.getByText("Hold your phone vertically for the best Overhype.me viewing experience")).toBeVisible();
-    await expect(page.getByRole("button", { name: "I'm stubborn. I want to view them horizontally!" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "I'm stubborn. I want to view it horizontally!" })).toBeVisible();
     await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
     await expect(page.getByTestId("facts-slim-row")).toBeVisible();
     await page.screenshot({ path: info.outputPath("rotate-message.png") });
@@ -1214,7 +1214,7 @@ test.describe("The Facts page on a phone held sideways: turn your phone upright 
 
   test("\"Show them anyway\" gives upright-size cards that scroll freely, never snapping, with nothing drawn over the fact", async ({ page }, info) => {
     await page.goto("/goat");
-    await page.getByRole("button", { name: "I'm stubborn. I want to view them horizontally!" }).click();
+    await page.getByRole("button", { name: "I'm stubborn. I want to view it horizontally!" }).click();
     const cards = page.getByTestId("hero-fact-card");
     await expect(cards.first()).toBeVisible();
     // Upright-size: the portrait card's body is 44% of the phone's upright height (844), not of the sideways screen.
@@ -1245,7 +1245,7 @@ test.describe("The Facts page on a phone held sideways: turn your phone upright 
 
   test("the choice holds through turning upright and back, and through a reload; upright is the snapping list as before", async ({ page }) => {
     await page.goto("/goat");
-    await page.getByRole("button", { name: "I'm stubborn. I want to view them horizontally!" }).click();
+    await page.getByRole("button", { name: "I'm stubborn. I want to view it horizontally!" }).click();
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     await page.setViewportSize(PHONE);
     await expect(page.getByTestId("rotate-message")).toHaveCount(0);

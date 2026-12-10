@@ -191,6 +191,19 @@ export default defineConfig({
       // but pre-bundling is the more targeted fix).
       "recharts",
       "lucide-react",
+      // Many-file ESM packages on every page's first load. Left on-demand,
+      // each is served one module per file — over a thousand requests on the
+      // home page together — and a cold cache (a private window) has to fetch
+      // them all before the first render; iOS Safari stalls on a white screen
+      // until reloaded (e2e/devColdLoad.spec.ts holds the budget). "zod" and
+      // "zod/v4" are pre-bundled together so they share one instance, and
+      // lib/zodConfig's jitless setting reaches both.
+      "date-fns",
+      "framer-motion",
+      "@sentry/react",
+      "zod",
+      "zod/v4",
+      "@tanstack/react-query",
     ],
   },
   server: {

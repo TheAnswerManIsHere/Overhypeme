@@ -1,5 +1,5 @@
 /**
- * @purpose What the Facts page shows in the list's place on a phone held sideways (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md, Q6: 1): "Hold your phone vertically for the best Overhype.me viewing experience", with an icon of a phone turning from sideways (dotted) to upright (solid), and "I'm stubborn. I want to view them horizontally!" beneath it (David's words, UAT of PR #1766, T1) — the way past it, which WCAG 2.1 SC 1.3.4 (Orientation) asks for. A button, since it changes the page rather than going anywhere. No animation.
+ * @purpose What the Facts page shows in the list's place on a phone held sideways (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md, Q6: 1): "Hold your phone vertically for the best Overhype.me viewing experience", with an icon of a phone turning from sideways (dotted) to upright (solid), and "I'm stubborn. I want to view it horizontally!" beneath it (David's words, UAT of PR #1766, T1; "it" for "them" 2026-12-10, so it reads on the welcome screen too) — the way past it, which WCAG 2.1 SC 1.3.4 (Orientation) asks for. A button, since it changes the page rather than going anywhere. No animation.
  * @subsystem public-site
  */
 /** A phone turning from sideways (dotted outline) to upright (solid), an arrow between them. */
@@ -28,7 +28,7 @@ export function RotateMessage({ onShowAnyway }: { onShowAnyway: () => void }) {
         className="text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground"
         data-testid="rotate-show-anyway"
       >
-        I&apos;m stubborn. I want to view them horizontally!
+        I&apos;m stubborn. I want to view it horizontally!
       </button>
     </div>
   );
