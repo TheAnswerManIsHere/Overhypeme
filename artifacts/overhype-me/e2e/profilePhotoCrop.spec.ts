@@ -471,7 +471,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
 
   // The confirmation dialog's code failing to load while the crop dialog is open (PR #1819):
   // the fallback above it answers the pointer and the keyboard, and the framed photo stays.
-  test("Profile: the confirmation's code failing to load over the crop dialog — Cancel and Try again work by pointer and keyboard", async ({ page }) => {
+  test("Profile: the confirmation's code failing to load over the crop dialog — Cancel, Try again and Reload page work by pointer and keyboard", async ({ page }) => {
     await openProfile(page);
     const captured = await stubPhotoSave(page);
     let blocked = true;
@@ -510,9 +510,17 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await page.keyboard.press("Enter");
     await expect(fallback).toBeVisible();
 
-    // The code loads again: a real pointer press on Try again brings the confirmation, and Confirm sends one upload.
+    // The code loads again. Whether Try again can fetch it on the same page depends on the browser
+    // (some keep the failed load: the jsdom test covers Try again succeeding), so the way out every
+    // browser has is Reload page: the page reloads, the photo is chosen again, and Confirm sends one upload.
     blocked = false;
-    await page.getByTestId("photo-confirmation-load-retry").click();
+    await expect(page.getByTestId("photo-confirmation-load-reload")).toBeVisible();
+    await Promise.all([page.waitForEvent("load"), page.getByTestId("photo-confirmation-load-reload").click()]);
+    await expect(fallback).toHaveCount(0);
+    expect(captured.uploads).toHaveLength(0);
+    await expect(page.locator('input[type="file"][accept="image/jpeg,image/png,image/webp,image/gif"]')).toBeAttached();
+    await pickProfile(page, "photo.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg"));
+    await page.getByTestId("photo-crop-confirm").click();
     await confirmPhoto(page);
     await expect.poll(() => captured.uploads.length).toBe(1);
     await expect(crop).toHaveCount(0);
