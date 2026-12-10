@@ -45,6 +45,16 @@ function pictureData(jpeg: Buffer): Buffer {
   return jpeg.subarray(pos, eoi + 2);
 }
 
+/** A JFIF APP0 header: version 1.01, no units, 1 × 1 density, the given thumbnail size. */
+function jfifHeader(thumbWidth: number, thumbHeight: number): Buffer {
+  return Buffer.concat([Buffer.from("JFIF\0", "latin1"), Buffer.from([1, 1, 0, 0, 1, 0, 1, thumbWidth, thumbHeight])]);
+}
+
+/** True when the encoder wrote no JFIF segment of its own. */
+function sharpHasNoJfif(jpeg: Buffer): boolean {
+  return !headerMarkers(jpeg).includes(0xe0);
+}
+
 const raw = async (jpeg: Buffer) => (await sharp(jpeg).raw().toBuffer({ resolveWithObject: true }));
 const MARKERS = ["secret-marker", "PhoneMaker", "xmp-marker", "comment-marker", "trailer-marker", "MPF"];
 const leaks = (bytes: Buffer) => MARKERS.filter((m) => bytes.includes(Buffer.from(m, "latin1")));
@@ -115,10 +125,35 @@ describe("#1744: cutting a JPEG's embedded data out keeps its picture exactly", 
     assert.ok(stripJpegEmbeddedData(plain).equals(plain));
   });
 
-  it("the JFIF and Adobe segments a decoder reads are kept", async () => {
+  it("the JFIF and Adobe segments a decoder reads are kept, as they are", async () => {
     const plain = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#654321" } }).jpeg().toBuffer();
     const adobe = withSegment(plain, 0xee, Buffer.from([0x41, 0x64, 0x6f, 0x62, 0x65, 0, 100, 0, 0, 0, 0, 1]));
-    assert.deepEqual(headerMarkers(stripJpegEmbeddedData(adobe)), headerMarkers(adobe));
+    const both = withSegment(adobe, 0xe0, jfifHeader(0, 0));
+    assert.equal(sharpHasNoJfif(plain), true, "the fixture's only JFIF segment is the one inserted here");
+    const out = stripJpegEmbeddedData(both);
+    assert.ok(out.equals(both), "a JFIF header with no thumbnail and an Adobe segment come back byte for byte");
+  });
+
+  it("a JFIF header's thumbnail picture is cut out, and its header kept with no thumbnail (Codex, PR #1800)", async () => {
+    const plain = await sharp({ create: { width: 48, height: 32, channels: 3, background: "#2266aa" } }).jpeg().toBuffer();
+    // A 3 × 2 RGB thumbnail whose pixels spell a marker.
+    const thumb = Buffer.from("secret-marker-xxx", "latin1").subarray(0, 18);
+    const withThumb = withSegment(plain, 0xe0, Buffer.concat([jfifHeader(3, 2), thumb]));
+    assert.ok(withThumb.includes(Buffer.from("secret-marker", "latin1")), "the fixture carries the thumbnail");
+    assert.ok((await sharp(withThumb).metadata()).width, "the fixture decodes");
+
+    const out = stripJpegEmbeddedData(withThumb);
+    assert.equal(out.includes(Buffer.from("secret-marker", "latin1")), false, "no thumbnail byte survives");
+    assert.ok(out.equals(withSegment(plain, 0xe0, jfifHeader(0, 0))), "only the header is kept, its thumbnail size set to 0");
+    assert.ok(pictureData(out).equals(pictureData(withThumb)), "the picture data is byte for byte as sent");
+    assert.ok((await raw(out)).data.equals((await raw(withThumb)).data), "the decoded pixels are identical");
+    assert.ok(stripJpegEmbeddedData(out).equals(out), "cutting twice changes nothing more");
+  });
+
+  it("a JFIF segment too short for its header is kept as it is, not refused", async () => {
+    const plain = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#112233" } }).jpeg().toBuffer();
+    const short = withSegment(plain, 0xe0, Buffer.from("JFIF\0\x01", "latin1"));
+    assert.ok(stripJpegEmbeddedData(short).equals(short));
   });
 
   it("bytes that are not a walkable JPEG are refused", () => {

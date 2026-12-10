@@ -1,5 +1,5 @@
 /**
- * @purpose Removes a JPEG's embedded data without touching its picture (#1744): the camera's EXIF (a phone photo's location among it), XMP, IPTC, comments, extra embedded pictures and anything after the end of the image are cut out, the compressed picture data is copied byte for byte, and only the orientation tag is kept, rewritten on its own, so the photo still shows the right way up.
+ * @purpose Removes a JPEG's embedded data without touching its picture (#1744): the camera's EXIF (a phone photo's location among it), XMP, IPTC, comments, extra embedded pictures and anything after the end of the image are cut out (a JFIF header's thumbnail too), the compressed picture data is copied byte for byte, and only the orientation tag is kept, rewritten on its own, so the photo still shows the right way up.
  * @subsystem security
  */
 
@@ -30,16 +30,17 @@ const ADOBE_ID = Buffer.from("Adobe", "latin1");
  * Returns the bytes unchanged in content when there was nothing to remove.
  */
 export function stripJpegEmbeddedData(input: Buffer): Buffer {
-  if (input.length < 4 || input[0] !== 0xff || input[1] !== SOI) throw new JpegStructureError("no start of image");
+  const size = input.byteLength;
+  if (size < 4 || input[0] !== 0xff || input[1] !== SOI) throw new JpegStructureError("no start of image");
   const out: Buffer[] = [Buffer.from([0xff, SOI])];
   let pos = 2;
   let sawScan = false;
 
-  while (pos < input.length) {
+  while (pos < size) {
     if (input[pos] !== 0xff) throw new JpegStructureError(`expected a marker at ${pos}`);
     // Any number of 0xFF fill bytes may precede a marker.
-    while (pos < input.length && input[pos] === 0xff) pos++;
-    if (pos >= input.length) break;
+    while (pos < size && input[pos] === 0xff) pos++;
+    if (pos >= size) break;
     const marker = input[pos]!;
     pos++;
 
@@ -56,9 +57,9 @@ export function stripJpegEmbeddedData(input: Buffer): Buffer {
       continue;
     }
 
-    if (pos + 2 > input.length) throw new JpegStructureError("truncated segment length");
+    if (pos + 2 > size) throw new JpegStructureError("truncated segment length");
     const length = input.readUInt16BE(pos);
-    if (length < 2 || pos + length > input.length) throw new JpegStructureError(`bad segment length at ${pos}`);
+    if (length < 2 || pos + length > size) throw new JpegStructureError(`bad segment length at ${pos}`);
     const segmentStart = pos - 2;
     const payload = input.subarray(pos + 2, pos + length);
     pos += length;
@@ -69,8 +70,8 @@ export function stripJpegEmbeddedData(input: Buffer): Buffer {
       // The compressed picture data runs until a marker that is not a
       // stuffed 0xFF00 or a restart marker; it is copied as it is.
       const dataStart = pos;
-      while (pos < input.length) {
-        if (input[pos] === 0xff && pos + 1 < input.length) {
+      while (pos < size) {
+        if (input[pos] === 0xff && pos + 1 < size) {
           const next = input[pos + 1]!;
           if (next !== 0x00 && !(next >= 0xd0 && next <= 0xd7) && next !== 0xff) break;
           if (next === 0xff) { pos++; continue; }
@@ -88,7 +89,7 @@ export function stripJpegEmbeddedData(input: Buffer): Buffer {
       out.push(input.subarray(segmentStart, pos));
       continue;
     }
-    if (marker === APP0 && startsWith(payload, JFIF_ID)) out.push(input.subarray(segmentStart, pos));
+    if (marker === APP0 && startsWith(payload, JFIF_ID)) out.push(jfifWithoutThumbnail(input.subarray(segmentStart, pos)));
     else if (marker === APP2 && startsWith(payload, ICC_ID)) out.push(input.subarray(segmentStart, pos));
     else if (marker === APP14 && startsWith(payload, ADOBE_ID)) out.push(input.subarray(segmentStart, pos));
     else if (marker === APP1 && startsWith(payload, EXIF_ID)) {
@@ -102,6 +103,23 @@ export function stripJpegEmbeddedData(input: Buffer): Buffer {
   // as it goes: nothing after the last scan is embedded data.
   if (!sawScan) throw new JpegStructureError("no picture data");
   return Buffer.concat(out);
+}
+
+/**
+ * A JFIF segment holds a small thumbnail picture after its fixed header
+ * (Codex, PR #1800): only the header is kept, with the thumbnail's width and
+ * height set to 0. A segment with no thumbnail, or one too short to hold the
+ * header, comes back as it is.
+ */
+function jfifWithoutThumbnail(segment: Buffer): Buffer {
+  // FF E0, the length, then "JFIF\0", version (2), units (1), density (2 + 2), thumbnail width and height (1 + 1).
+  const HEADER = 4 + 14;
+  if (segment.byteLength <= HEADER) return segment;
+  const kept = Buffer.from(segment.subarray(0, HEADER));
+  kept.writeUInt16BE(HEADER - 2, 2);
+  kept[HEADER - 2] = 0;
+  kept[HEADER - 1] = 0;
+  return kept;
 }
 
 function startsWith(buf: Buffer, prefix: Buffer): boolean {
