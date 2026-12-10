@@ -339,6 +339,18 @@ describe("GagsPanel", () => {
     expect(screen.queryByTestId("gag-render-rest")).toBeNull();
   });
 
+  it("places the face cut-out on Renders, not on Gags (David, 2026-12-10)", async () => {
+    stubFetch(view([gag({ id: 1, slot: 1, approvedExamples: { male: ex(1), female: null, pet: null }, renders: { ...NONE, male: card("i2i_male_default") } })]));
+    const gags = render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
+    await screen.findByTestId("gag-example-words");
+    expect(screen.queryByTestId("face-mask-details")).toBeNull();
+    gags.unmount();
+    render(<GagsPanel factId={5} reviewId={null} rendersEnabled subjectNames={[]} />);
+    const details = await screen.findByTestId("face-mask-details");
+    expect(details.getAttribute("data-role")).toBe("live");
+    expect(within(screen.getByTestId("gag-card")).getByTestId("face-mask-details")).toBe(details);
+  });
+
   it("names a gag by its place in the list, the same on Gags and Renders, with no count beside the heading (#1669)", async () => {
     // The fact's only gag sits in slot 2: it is the first gag, so Gag 1, never "Visual gag 2" or "1 of 3".
     stubFetch(view([gag({ id: 9, slot: 2, ordinal: 1, isDefault: true })]));
