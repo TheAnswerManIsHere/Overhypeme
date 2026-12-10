@@ -259,13 +259,15 @@ test.describe("Identity flow, Phase 1", () => {
     });
   }
 
-  test("a cold visitor arriving at a builder route is asked first; the builder then starts with the saved name", async ({ page }) => {
+  test("a signed-out visitor arriving at a builder route goes straight to Create account, which says why (Issue #1731, version 3)", async ({ page }) => {
     await stubPublicFacts(page, { facts: [factDetail({ id: 561, text: "{NAME} out-ran the weekend." })] });
     await page.goto("/facts/561/meme");
-    await expect(sheet(page)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Make my meme" })).toHaveCount(0);
-    await saveIdentity(page, "Raena");
-    await expect(page.getByText(/Raena out-ran the weekend/i).filter({ visible: true }).first()).toBeVisible();
+    await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === "/facts/561/meme");
+    await expect(page.getByText("To make your own meme, you'll need to create an account first.")).toBeVisible();
+    await expectNoSheet(page);
+    await page.goto("/facts/561/overhype");
+    await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === "/facts/561/overhype");
+    await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
   });
 
   test("a name with no pronoun suggestion picks he/him, and a pick of the visitor's own wins (David, 2026-12-08)", async ({ page }) => {
@@ -484,23 +486,22 @@ test.describe("The name sheet can be closed (#1557)", () => {
     await expect(sheet(fresh)).toBeVisible();
   });
 
-  test("making a meme asks again, and closing there returns to the fact (Q16, Q18)", async ({ page }) => {
+  test("after a close, Make a meme and Overhype me go straight to Create account with the reason (Issue #1731, version 3)", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await stubPublicFacts(page, { facts: [factDetail({ id: 703, text: "{NAME} juggles thunder." })] });
     await page.goto("/search");
     await sheet(page).getByTestId("identity-close").click();
     await page.goto("/facts/703");
     await expectNoSheet(page);
+    await expect(page.getByTestId("fact-sign-up-line")).toHaveText("Free to sign up. Your first Overhype is on us.");
     await page.getByRole("button", { name: /make a meme/i }).filter({ visible: true }).first().click();
-    await expect(sheet(page)).toBeVisible();
-    await sheet(page).getByTestId("identity-close").click();
+    await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === "/facts/703/meme");
+    await expect(page.getByText("To make your own meme, you'll need to create an account first.")).toBeVisible();
+    await page.goBack();
     await page.waitForURL((u) => u.pathname === "/facts/703");
-    await expectNoSheet(page);
-    // Arriving at a builder's address directly asks too, and closing cancels it the same way.
-    await page.goto("/facts/703/overhype");
-    await expect(sheet(page)).toBeVisible();
-    await sheet(page).getByTestId("identity-close").click();
-    await page.waitForURL((u) => u.pathname === "/facts/703");
+    await page.getByTestId("fact-overhype-me").click();
+    await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === "/facts/703/overhype");
+    await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
     await expectNoSheet(page);
   });
 

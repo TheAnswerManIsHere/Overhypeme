@@ -704,13 +704,6 @@
       "entry": "meme-builder",
       "state": "default",
       "rule": "color-contrast",
-      "element": "button[data-testid=\"guest-photo-signup\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "meme-builder",
-      "state": "default",
-      "rule": "color-contrast",
       "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
       "deadline": "full-us"
     },
@@ -733,20 +726,6 @@
       "state": "default",
       "rule": "color-contrast",
       "element": "span \"OVERHYPE ME\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "meme-builder",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "span \"SIGN IN\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "meme-builder",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "span \"Sign up or sign in\"",
       "deadline": "full-us"
     },
     {
@@ -831,13 +810,6 @@
       "state": "default",
       "rule": "color-contrast",
       "element": "button[data-testid=\"ai-picture-who-me\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "overhype-builder",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "button[data-testid=\"meme-visibility-public\"]",
       "deadline": "full-us"
     },
     {

@@ -21,6 +21,7 @@ import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { lastSignInMethod, type LastSignInMethod } from "@/lib/lastSignIn";
 import { ProviderIcon } from "@/components/auth/ProviderIcon";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { signupReasonFor } from "@/lib/makeSignup";
 
 /** Marks the method this device last signed in with (Issue #846; device-only, David 2026-11-01). */
 function LastUsedBadge({ method, last, onPrimary = false }: { method: LastSignInMethod; last: LastSignInMethod | null; onPrimary?: boolean }) {
@@ -346,9 +347,10 @@ export default function Login() {
               {mode === "login" ? "SIGN IN" : "CREATE ACCOUNT"}
             </h1>
             <p className="text-muted-foreground mt-2">
-              {mode === "login"
-                ? "Sign in to vote, comment, and submit facts"
-                : "Join the community and personalize every fact"}
+              {signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup")
+                ?? (mode === "login"
+                  ? "Sign in to vote, comment, and submit facts"
+                  : "Join the community and personalize every fact")}
             </p>
           </div>
 

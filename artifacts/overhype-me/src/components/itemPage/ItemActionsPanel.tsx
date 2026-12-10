@@ -7,7 +7,7 @@ import { Link } from "wouter";
 import { Download, Globe, Share2, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { MakeItAboutYou } from "@/components/welcome-prototype/MakeItAboutYou";
+import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
 import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
@@ -70,7 +70,7 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
     primary = actions.signUpLine ? (
       <div className="space-y-3 rounded-[16px] border border-primary/40 bg-card p-4" data-testid={`${prefix}-sign-up`}>
         {make}
-        <p className="text-center text-sm leading-snug text-muted-foreground">Free to sign up. Your first Overhype is on us.</p>
+        <p className="text-center text-sm leading-snug text-muted-foreground">{FREE_SIGN_UP_LINE}</p>
       </div>
     ) : make;
   }
@@ -97,8 +97,6 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
 
   return (
     <div className="space-y-3">
-      {/* Shared content shows first; the visitor can make it about them (Issue #1731). */}
-      {!actions.makerExtras && <MakeItAboutYou className="w-full justify-center" />}
       {primary}
       {next}
       {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} {...maker} />}

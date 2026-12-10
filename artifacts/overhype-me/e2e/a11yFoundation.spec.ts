@@ -92,6 +92,8 @@ test.describe("Keyboard foundation", () => {
 
   test("a window that opens on itself keeps Shift+Tab inside it", async ({ page }) => {
     await publicPages(page);
+    // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
+    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await stubPublicFacts(page, { facts: [factDetail({ id: 702, text: "{NAME} out-ran the weekend." })] });
     await page.goto("/facts/702/meme");
     const builder = page.getByRole("dialog", { name: "Meme builder" });
