@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
-import { PhotoConfirmationProvider } from "./PhotoConfirmationProvider";
+import { PhotoConfirmationProvider, pageReload } from "./PhotoConfirmationProvider";
 import { FocusedDialog } from "./FocusedDialog";
 import { Component, type ReactNode } from "react";
 
@@ -45,6 +45,7 @@ describe("PhotoConfirmationProvider: the dialog's code failing to load", () => {
     const base = vi.fn(async (_input: RequestInfo | URL) => new Response("{}", { status: 200 }));
     window.fetch = base as typeof fetch;
     const windowEscape = vi.fn();
+    const reload = vi.spyOn(pageReload, "now").mockImplementation(() => {});
     render(
       <PhotoConfirmationProvider>
         <FocusedDialog onEscape={windowEscape} aria-label="The meme builder">
@@ -72,8 +73,30 @@ describe("PhotoConfirmationProvider: the dialog's code failing to load", () => {
     expect(windowEscape).not.toHaveBeenCalled();
     expect(screen.queryByTestId("photo-confirmation-load-failed")).toBeNull();
     expect(screen.getByRole("dialog", { name: "The meme builder" })).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
     // Only the wording was asked for; the photo was never sent.
     expect(base.mock.calls.map(([u]) => String(u))).toEqual(["/api/photo-confirmation"]);
+  });
+
+  // Also before any test that loads the dialog: here its code never loads.
+  it("when Try again cannot succeed, the way out is on the message: Reload page, said to cost an unsaved photo, pressed by the member and never automatic", async () => {
+    chunk.failuresLeft = 99;
+    const base = vi.fn(async (_input: RequestInfo | URL) => new Response("{}", { status: 200 }));
+    window.fetch = base as typeof fetch;
+    const reload = vi.spyOn(pageReload, "now").mockImplementation(() => {});
+    render(<Boundary><PhotoConfirmationProvider><p>the member's page</p></PhotoConfirmationProvider></Boundary>);
+
+    void window.fetch("/api/storage/upload-avatar", { method: "POST", body: "bytes" });
+    expect((await screen.findByTestId("photo-confirmation-load-reload-note")).textContent).toMatch(/Reload the page\. A photo you haven.t saved yet will need choosing again\./);
+    // Try again fails again: the message, and its way out, are still there, and nothing has reloaded.
+    fireEvent.click(screen.getByTestId("photo-confirmation-load-retry"));
+    expect(await screen.findByTestId("photo-confirmation-load-reload")).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("photo-confirmation-load-reload"));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(base.mock.calls.some(([u]) => String(u).includes("/api/storage/upload-avatar"))).toBe(false);
+    expect(screen.queryByText("SOMETHING BROKE")).toBeNull();
   });
 
   // One test for the rest, because a module that has loaded once stays loaded for the file.

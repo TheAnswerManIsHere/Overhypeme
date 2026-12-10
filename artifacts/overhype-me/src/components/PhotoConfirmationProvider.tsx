@@ -75,6 +75,12 @@ function useDialogCode(open: boolean): { load: DialogLoad; retry: () => void } {
 }
 
 /**
+ * Reloads the page, only when the member presses Reload page. A seam so tests
+ * can see the press without reloading jsdom.
+ */
+export const pageReload = { now: (): void => { window.location.reload(); } };
+
+/**
  * Shown when the dialog's code could not be loaded: plain elements only, since
  * the app's dialog and button components are in the code that failed. A
  * question can open over a window that is already modal (Profile's crop
@@ -83,6 +89,11 @@ function useDialogCode(open: boolean): { load: DialogLoad; retry: () => void } {
  * set back on, since an open Radix dialog sets the body's to none and this
  * would inherit it. Escape is taken before that window's own handler sees it,
  * which would otherwise swallow it, and answers Cancel.
+ *
+ * Try again cannot always succeed: some browsers (Safari among them) remember
+ * a failed download for the life of the page, and after a release the old file
+ * is gone. So the way out that always works is on the message too, a reload
+ * the member presses, with what it costs said plainly — never automatic.
  */
 function DialogLoadFailed({ title, cancelLabel, onCancel, onRetry }: { title: string; cancelLabel: string; onCancel: () => void; onRetry: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -122,10 +133,17 @@ function DialogLoadFailed({ title, cancelLabel, onCancel, onRetry }: { title: st
         className="rounded-sm border-2 border-border bg-card p-6 shadow-lg">
         <h2 id="photo-confirmation-load-failed-title" className="font-display text-lg font-bold uppercase tracking-tight text-foreground">{title}</h2>
         <p role="alert" className="mt-3 text-sm text-muted-foreground">This step could not be loaded. Check your connection and try again.</p>
-        <div className="mt-6 flex justify-end gap-2">
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="photo-confirmation-load-reload-note">
+          Still not loading? Reload the page. A photo you haven&apos;t saved yet will need choosing again.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => cancelRef.current()} data-testid="photo-confirmation-load-cancel"
             className="h-9 rounded-sm border-2 border-border px-4 text-sm font-bold uppercase tracking-wide text-foreground hover:border-primary">
             {cancelLabel}
+          </button>
+          <button type="button" onClick={() => pageReload.now()} data-testid="photo-confirmation-load-reload"
+            className="h-9 rounded-sm border-2 border-border px-4 text-sm font-bold uppercase tracking-wide text-foreground hover:border-primary">
+            Reload page
           </button>
           <button type="button" onClick={onRetry} data-testid="photo-confirmation-load-retry"
             className="h-9 rounded-sm border-2 border-primary bg-primary px-4 text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-orange-600">
