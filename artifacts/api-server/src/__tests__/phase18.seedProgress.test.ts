@@ -10,7 +10,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { inArray, like } from "drizzle-orm";
+import { inArray, like, sql } from "drizzle-orm";
 
 import { db } from "@workspace/db";
 import {
@@ -155,6 +155,22 @@ describe("the Seed progress report", () => {
       assert.deepEqual(report.notYet.find((f) => f.factId === counted)?.missing, ["meme"]);
     } finally {
       await db.update(memesTable).set({ deletedAt: null }).where(inArray(memesTable.factId, [counted]));
+    }
+  });
+
+  it("a meme whose maker's account is being deleted does not count, and cancelling the deletion restores it (PR #1810 round 1)", async () => {
+    await db.execute(sql`
+      INSERT INTO account_deletion_requests (user_id, requested_at, purge_after, requested_by, stage)
+      VALUES (${member}, now(), now() + interval '14 days', 'self', 'accepted')`);
+    try {
+      const leaving = await seedProgress(roster);
+      assert.equal(leaving.counted, 0);
+      assert.deepEqual(leaving.notYet.find((f) => f.factId === counted)?.missing, ["meme"]);
+      await db.execute(sql`UPDATE account_deletion_requests SET cancelled_at = now() WHERE user_id = ${member}`);
+      const kept = await seedProgress(roster);
+      assert.deepEqual(kept.facts.map((f) => f.factId), [counted]);
+    } finally {
+      await db.execute(sql`DELETE FROM account_deletion_requests WHERE user_id = ${member}`);
     }
   });
 

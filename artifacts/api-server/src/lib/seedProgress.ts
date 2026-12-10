@@ -19,14 +19,17 @@
  *    a fact of David's never counts);
  *  - it has at least one offered gag, and every offered gag (not removed, with
  *    an approved version) has its male example approved;
- *  - it has at least one meme that is not deleted (a meme row exists only once
- *    its picture is made).
+ *  - it has at least one live meme: not deleted, and its maker's account not
+ *    being deleted (`liveContent`; a meme row exists only once its picture is
+ *    made).
  *
  * A roster account's fact that does not count yet is listed with what it
  * still lacks, so the weekly read says what stands between it and the 50.
  */
 import { sql } from "drizzle-orm";
 import { db as defaultDb } from "@workspace/db";
+import { memesTable } from "@workspace/db/schema";
+import { liveContent } from "./contentVisibility";
 
 /** Seed ends here (Q37: 1). */
 export const SEED_TARGET = 50;
@@ -81,7 +84,10 @@ export async function seedProgress(
                               WHERE g.fact_id = f.id AND g.removed_at IS NULL AND g.approved_content IS NOT NULL
                                 AND NOT EXISTS (SELECT 1 FROM fact_gag_examples e
                                                 WHERE e.gag_id = g.id AND e.subject_kind = 'male' AND e.stage = 'approved'))) AS gag_examples_ok,
-             EXISTS (SELECT 1 FROM memes m WHERE m.fact_id = f.id AND m.deleted_at IS NULL) AS has_meme
+             -- A live meme, by the one live rule (lib/contentVisibility.ts, Phase 5 S2): not
+             -- deleted, and its maker's account not being deleted. It spells the table's
+             -- own name, so the subquery takes no alias.
+             EXISTS (SELECT 1 FROM memes WHERE memes.fact_id = f.id AND ${liveContent(memesTable)}) AS has_meme
       FROM seed_invites si
       JOIN users u ON u.id = si.joined_user_id
       JOIN facts f ON f.submitted_by_id = u.id
