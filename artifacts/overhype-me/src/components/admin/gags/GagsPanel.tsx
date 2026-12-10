@@ -687,7 +687,7 @@ function GagCard({
         {`${exampleWords(picks)}.`}
       </p>
 
-      <OfficialExamples gag={gag} factLive={factLive} onReload={onReload} />
+      <OfficialExamples gag={gag} factLive={factLive} />
 
       <GagEditor value={draft} onChange={setDraft} disabled={locked} fieldErrors={s.fieldErrors} cast={castReading} />
 
@@ -962,7 +962,7 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
  * of a gag's renders shows here: drafts, working renders and history are the
  * Renders view's.
  */
-function OfficialExamples({ gag, factLive, onReload }: { gag: GagView; factLive: boolean; onReload?: () => void }) {
+function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }) {
   return (
     <div className="space-y-2">
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="gag-approved-examples">
@@ -991,10 +991,6 @@ function OfficialExamples({ gag, factLive, onReload }: { gag: GagView; factLive:
         );
       })}
     </div>
-    {/* Where the public's face cut-out goes on each male example (Issue #1733); a save re-reads whether the fact may go live. */}
-    {officialOf(gag.roles.male).map(({ role, example }) => example.imageUrl && (
-      <FaceMaskDisclosure key={role} role={role} title={`Face cut-out — male, ${roleWords(role, factLive).toLowerCase()}`} attemptId={example.attemptId} imageUrl={example.imageUrl} onSaved={onReload} />
-    ))}
     </div>
   );
 }
@@ -1116,6 +1112,10 @@ function GagRendersCard({
           />
         ))}
       </div>
+      {/* Where the public's face cut-out goes on each male example (Issue #1733), on Renders beside the pictures (David, 2026-12-10); a save re-reads whether the fact may go live. */}
+      {officialOf(gag.roles.male).map(({ role, example }) => example.imageUrl && (
+        <FaceMaskDisclosure key={role} role={role} title={`Face cut-out — male, ${roleWords(role, factLive).toLowerCase()}`} attemptId={example.attemptId} imageUrl={example.imageUrl} onSaved={onReload} />
+      ))}
       {s.error && (
         <p className="text-xs text-destructive flex items-start gap-1.5 break-words" data-testid="gag-error"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>
       )}
