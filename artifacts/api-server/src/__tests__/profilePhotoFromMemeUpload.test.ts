@@ -20,6 +20,7 @@ import storageRouter from "../routes/storage.js";
 import usersRouter from "../routes/users.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation.js";
+import { ARACHNID_BASE_URL } from "../lib/moderation/arachnid.js";
 import { logger } from "../lib/logger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -95,5 +96,55 @@ describe("#1744: a meme upload made the profile photo serves nothing embedded", 
 
     const served = String(made.body.profileImageUrl).replace(/^\/api\/storage/, "");
     assert.equal(await carriesEmbedded(await stored(served)), false, "the public profile photo carries nothing embedded");
+  });
+
+  it("the meme photo itself is stored with every pixel as sent and its orientation kept, and is not marked converted", async () => {
+    const phone = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#558833" } })
+      .jpeg().withExif(PHONE_EXIF).withMetadata({ orientation: 6 }).toBuffer();
+    const up = await request(app()).post("/api/storage/upload-meme")
+      .set("Content-Type", "image/jpeg").set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version).send(phone);
+    assert.equal(up.status, 200, JSON.stringify(up.body));
+    const bytes = await stored(up.body.objectPath);
+    assert.equal(bytes.includes(Buffer.from("secret-marker")) || bytes.includes(Buffer.from("PhoneMaker")), false);
+    const meta = await sharp(bytes).metadata();
+    assert.equal(meta.orientation, 6, "the photo still shows the right way up");
+    const [sent, kept] = await Promise.all([phone, bytes].map((b) => sharp(b).raw().toBuffer()));
+    assert.ok(kept!.equals(sent!), "every pixel survives");
+    const [rec] = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, up.body.objectPath));
+    assert.equal(rec?.fileSizeBytes, bytes.length, "the recorded size is the stored file's");
+    assert.deepEqual([rec?.width, rec?.height], [800, 600]);
+    const [prov] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, up.body.objectPath));
+    assert.notEqual((prov?.snapshot as Record<string, unknown> | null)?.["convertedToJpeg"], true, "a JPEG is not converted");
+  });
+
+  it("the known-file scan sees the photo exactly as it was sent, and only the cut-down copy is stored", async () => {
+    const phone = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#884466" } }).jpeg().withExif(PHONE_EXIF).toBuffer();
+    const scanned: Buffer[] = [];
+    process.env.ARACHNID_SHIELD_USERNAME = "test";
+    process.env.ARACHNID_SHIELD_PASSWORD = "test";
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith(ARACHNID_BASE_URL)) {
+        scanned.push(Buffer.from(init!.body as Uint8Array));
+        return new Response(JSON.stringify({ sha1_base32: "AA", sha256_hex: "ab", classification: "no-known-match", match_type: null, size_bytes: 4 }), {
+          status: 200, headers: { "Content-Type": "application/json" },
+        });
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+    let up: request.Response;
+    try {
+      up = await request(app()).post("/api/storage/upload-meme")
+        .set("Content-Type", "image/jpeg").set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version).send(phone);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.ARACHNID_SHIELD_USERNAME;
+      delete process.env.ARACHNID_SHIELD_PASSWORD;
+    }
+    assert.equal(up.status, 200, JSON.stringify(up.body));
+    assert.equal(scanned.length, 1, "the known-file scan ran once");
+    assert.ok(scanned[0]!.equals(phone), "it saw the bytes as sent");
+    assert.equal(await carriesEmbedded(await stored(up.body.objectPath)), false, "what is stored carries nothing embedded");
   });
 });

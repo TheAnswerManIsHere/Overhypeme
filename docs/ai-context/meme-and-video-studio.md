@@ -132,8 +132,12 @@ thread (`artifacts/api-server/src/lib/heicToJpeg.ts`), because `sharp`'s prebuil
 decoder; and the resulting JPEG goes through the same JPEG check, size limit
 and moderation scans as an uploaded one. The browser still converts to JPEG
 first where it can, as an optimisation, and sends a PNG or HEIC it cannot
-read as it is. A JPEG's bytes are stored verbatim, no server-side
-resize/recompress; a row lands in
+read as it is. A JPEG's picture data is stored as sent, no server-side
+resize/recompress, but its embedded data is cut out first
+(`artifacts/api-server/src/lib/jpegEmbeddedData.ts`, #1744): EXIF (a phone's
+location among it), XMP, IPTC, comments, extra embedded pictures and anything
+after the end of the image go, the colour profile and the orientation tag
+stay, and the moderation scans still see the JPEG as it arrived; a row lands in
 `upload_image_metadata` (schema `lib/db/src/schema/memes.ts:81-119`,
 tracking width/height/size/Arachnid scan/`isProfile`/`transform`).
 
