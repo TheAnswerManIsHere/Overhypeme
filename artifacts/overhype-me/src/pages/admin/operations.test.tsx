@@ -162,6 +162,38 @@ describe("Operations page", () => {
     expect((await screen.findByTestId("operations-alerts-unavailable")).textContent).toContain("not a healthy reading");
   });
 
+  it("runs the spend-recording drill only after asking, and says whether the alert fired and re-armed (launch Phase 18, increment 3)", async () => {
+    const posts: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/spend-drill")) {
+        posts.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify({ failures: [], rang: true, rearmed: true, rings: false }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [LANE] }, incidents: { status: "ok", incidents: [] } }), { status: 200 });
+    }));
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    render(<AdminOperations />);
+    fireEvent.click(await screen.findByTestId("operations-spend-drill"));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(posts, "declining runs nothing").toEqual([]);
+    fireEvent.click(screen.getByTestId("operations-spend-drill"));
+    const result = await screen.findByTestId("operations-spend-drill-result");
+    expect(posts).toEqual([{ confirm: "spend" }]);
+    expect(result.textContent).toContain("The alert fired on the third failure and the success re-armed it");
+    expect(result.textContent).toContain("the phone will not ring");
+  });
+
+  it("calls a drill whose alert did not fire a fault, never a pass", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/spend-drill")) return new Response(JSON.stringify({ failures: [], rang: false, rearmed: false, rings: false }), { status: 200 });
+      return new Response(JSON.stringify({ checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [LANE] }, incidents: { status: "ok", incidents: [] } }), { status: 200 });
+    }));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<AdminOperations />);
+    fireEvent.click(await screen.findByTestId("operations-spend-drill"));
+    expect((await screen.findByTestId("operations-spend-drill-result")).textContent).toContain("That is a fault in the check, not a pass.");
+  });
+
   it("starts the drill and says when it will read as stuck", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).includes("/drill")) return new Response(JSON.stringify({ started: true, alreadyRunning: false, jobId: 1, holdMinutes: 10, alertAfterMinutes: 2 }), { status: 200 });
