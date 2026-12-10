@@ -57,7 +57,7 @@ async function phonePhoto(opts: { progressive?: boolean; orientation?: number } 
     .withXmp(XMP)
     .withIccProfile("srgb");
   if (opts.orientation) image = image.withMetadata({ orientation: opts.orientation });
-  let jpeg = await image.toBuffer();
+  let jpeg: Buffer = await image.toBuffer();
   jpeg = withSegment(jpeg, 0xfe, Buffer.from("comment-marker", "latin1"));
   jpeg = withSegment(jpeg, 0xed, Buffer.from("Photoshop 3.0\0secret-marker IPTC", "latin1"));
   jpeg = withSegment(jpeg, 0xe2, Buffer.from("MPF\0MM\0*secret-marker", "latin1"));
