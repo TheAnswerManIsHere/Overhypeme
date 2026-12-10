@@ -69,15 +69,25 @@ test.describe("The face cut-out on example pictures (Issue #1733)", () => {
     });
   }
 
-  test("the fact page's examples draw it", async ({ page }) => {
+  test("the fact page's hero card draws it, and its picture opens large in a modal that keeps the cut-out, closed by its X or Close (Issue #1731, version 4)", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await stubPublicFacts(page, { facts: [factDetail({ id: EXAMPLE, text: "{NAME} cut-out fact on its own page.", overhypeExamples: [
-      { gagId: 1, description: null, imageUrl: "/api/member-pictures/examples/1/image", faceMask: PLACEMENT },
-    ] })] });
     await stubPictures(page, "portrait");
     await page.goto(`/facts/${EXAMPLE}`);
-    const examples = page.getByTestId("fact-examples");
-    await examples.scrollIntoViewIfNeeded();
-    await expectDrawn(examples);
+    const hero = card(page, EXAMPLE);
+    await hero.scrollIntoViewIfNeeded();
+    await expectDrawn(hero);
+    await expect(page.getByTestId("fact-examples"), "no separate examples block").toHaveCount(0);
+
+    await hero.getByTestId("hero-picture-full").click();
+    const box = page.getByTestId("picture-lightbox");
+    await expect(box).toBeVisible();
+    await expectDrawn(box);
+    await box.getByTestId("picture-lightbox-close").click();
+    await expect(box).toHaveCount(0);
+    expect(page.url(), "the modal keeps the visitor on the page").toContain(`/facts/${EXAMPLE}`);
+
+    await hero.getByTestId("hero-picture-full").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click(); // the X
+    await expect(box).toHaveCount(0);
   });
 });

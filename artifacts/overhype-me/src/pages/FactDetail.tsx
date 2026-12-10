@@ -8,7 +8,8 @@ import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFact
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { FactComments } from "@/components/facts/FactComments";
-import { FactExamples } from "@/components/facts/FactExamples";
+import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
+import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
@@ -92,6 +93,7 @@ export default function FactDetail() {
   const { data: fact, isLoading: factLoading, error: factError } = useGetFact(factId, {
     query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId }
   });
+  const heroPictures = useHeroPictures(factId ? [factId] : []);
   // Asking to make a meme or an Overhype while signed out goes straight to
   // Create account, which says why and returns here (Issue #1731, version 3).
   const searchString = useSearch();
@@ -313,16 +315,20 @@ export default function FactDetail() {
       )}
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
 
-        {/* Main Fact Card — same FactCard primitive used on the Facts
+        {/* Main Fact Card (Issue #1731, version 4: the list's hero card, below); formerly the FactCard primitive used on the Facts
             page, with size="detail" for h1/larger padding/no Link wrap, and
             its G.O.A.T rank badge (Issue #1646, Q23: 1).
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
         <div className="mb-4">
-          <FactCard
+          {/* The list's hero card, its picture the fact's hero Overhype (the
+              member's own, else the gag's example), which opens full size in
+              a new tab (Issue #1731, version 4, replacing "See it drawn"). */}
+          <HeroFactCard
             fact={fact}
-            size="detail"
             showRank
+            picture={heroPictures.get(fact.id)}
+            pictureOpensFull
             onCommentClick={() => {
               setBelowFoldMounted(true);
               requestAnimationFrame(() => {
@@ -379,14 +385,6 @@ export default function FactDetail() {
           <p className="-mt-4 mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
         )}
 
-        {/* Each offered gag's example, to anyone (Launch Phase 7, increment 3). */}
-        <FactExamples
-          factId={factId}
-          examples={fact.overhypeExamples ?? []}
-          signedIn={isAuthenticated}
-          name={name}
-          pronouns={pronouns}
-        />
 
         {/* Ad slot — hidden for premium users */}
         <AdSlot slot={import.meta.env.VITE_ADSENSE_SLOT_FACT_FOOTER ?? "1234567890"} format="horizontal" className="mb-8" />

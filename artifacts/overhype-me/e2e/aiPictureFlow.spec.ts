@@ -188,38 +188,24 @@ test("a signed-out visitor's Overhype me goes straight to Create account (Issue 
   await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
 });
 
-test("a signed-out visitor sees each gag's example on the fact page, read in their name, with no way to use one as a background, and its link opens the Overhype page on that gag (launch Phase 7, increment 3)", async ({ page }) => {
+test("a signed-out visitor sees the fact page's hero card with its picture, no separate examples block, and the picture opens large in a modal (Issue #1731, version 4)", async ({ page }) => {
   await seedIdentity(page);
-  await stubPublicFacts(page, { facts: [
-    factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true, overhypeExamples: [
-      { gagId: 9, description: "{NAME} lifts the forklift with one hand.", imageUrl: "/api/member-pictures/examples/41/image" },
-      { gagId: 10, description: null, imageUrl: "/api/member-pictures/examples/42/image" },
-    ] }),
-    factDetail({ id: FACT_ID + 1, text: "{NAME} has nothing to draw yet.", canOverhype: false, overhypeExamples: [] }),
-  ] });
-  const served: string[] = [];
-  await page.route(/\/api\/member-pictures\/examples\/\d+\/image/, (r) => { served.push(new URL(r.request().url()).pathname); return r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }); });
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true, overhypeExamples: [
+    { gagId: 9, description: "{NAME} lifts the forklift with one hand.", imageUrl: "/api/member-pictures/examples/41/image" },
+  ] })] });
+  await page.route(/\/api\/facts\/hero-pictures\?/, (r) => r.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ pictures: [{ factId: FACT_ID, imageUrl: "/api/member-pictures/examples/41/image", source: "example", shape: "portrait", faceMask: null }] }) }));
+  await page.route(/\/api\/member-pictures\/examples\/\d+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
 
   await page.goto(`/facts/${FACT_ID}`);
-  const block = page.getByTestId("fact-examples");
-  await expect(block).toBeVisible();
-  await expect(block.getByTestId("fact-example")).toHaveCount(2);
-  await expect(block.getByTestId("fact-examples-invite")).toContainText("sign up free");
-  await expect(block.getByTestId("fact-example-description").first()).toContainText("lifts the forklift with one hand");
-  await expect(block.getByTestId("fact-example-description").first()).not.toContainText("{NAME}");
-  await expect.poll(() => served.sort()).toEqual(["/api/member-pictures/examples/41/image", "/api/member-pictures/examples/42/image"]);
-  // An example is never a background: no "use this", only the link to make your own.
-  // (Counted inside each example: the face cut-out prototype's switch below them is not an example's control, Issue #1733.)
-  await expect(block.getByTestId("fact-example").getByRole("button")).toHaveCount(0);
-  await expect(block.getByTestId("fact-example-make")).toHaveText([/sign up for a free one/i, /sign up for a free one/i]);
-  await block.getByTestId("fact-example-make").nth(1).click();
-  // Signed out, the Overhype page on that gag is Create account, returning there (Issue #1731, version 3).
-  await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === `/facts/${FACT_ID}/overhype?gag=10`);
-
-  // A fact with no examples shows no block.
-  await page.goto(`/facts/${FACT_ID + 1}`);
-  await expect(page.getByTestId("fact-make-meme")).toBeVisible();
+  const hero = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${FACT_ID}"]`);
+  await expect(hero).toBeVisible();
+  await hero.getByTestId("hero-picture-full").click();
+  await expect(page.getByTestId("picture-lightbox")).toBeVisible();
+  await page.getByTestId("picture-lightbox-close").click();
+  await expect(page.getByTestId("picture-lightbox")).toHaveCount(0);
   await expect(page.getByTestId("fact-examples")).toHaveCount(0);
+  await expect(page.getByTestId("fact-make-meme")).toBeVisible();
 });
 
 test("Fact Visual Interpretations show each example image whole, whatever its shape (#1351)", async ({ page }) => {
