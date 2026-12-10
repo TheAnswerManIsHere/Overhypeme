@@ -13,3 +13,5 @@ Issue #1731. Prototype phase, `main` regime (`docs/ai-context/overlay-declaratio
 - The pronoun chips carry no pressed state for screen readers (the shared `PronounEditor`, unchanged).
 - The #1 picture (2026-12-09): its frame takes the loaded picture's own ratio, guessed from the shape until it loads; the fact's lettering is fitted by measuring in a layout effect, steps of 1 px down to 18 px, then broken.
 - Sideways (2026-12-10): the Facts page's message and its one tab-lifetime "view them horizontally" choice, shared with the Facts page; seen anyway, the picture keeps an upright phone's height cap, read from the screen once per render.
+- Version 3: a signed-out builder route redirects from the fact page (`FactDetail.tsx`) to Create account, so a make button navigates there first and is replaced; the fact page may flash its loading state. The meme builder's guest photo panel (`GuestPhotoSignupPanel.tsx`) is now unreachable and is left in place.
+- Version 3: returning from Create account by Back lands on the fact page after its landing exception has lapsed, so a nameless visitor is asked there (the existing identity-flow rule, unchanged).

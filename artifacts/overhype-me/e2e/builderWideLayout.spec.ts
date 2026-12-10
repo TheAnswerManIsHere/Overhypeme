@@ -12,7 +12,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
-import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
 const WIDE_VIEWPORTS = [
   { name: "iPad landscape", width: 1180, height: 820 },
@@ -26,6 +26,9 @@ const RATIOS = ["landscape", "square", "portrait"] as const;
 const FACT_TEXT = "{NAME} out-ran the weekend.";
 
 async function openBuilder(page: Page, factId: number): Promise<void> {
+  // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
+  const me = await page.request.get("/api/auth/user").then((r) => r.json()).catch(() => null) as { user?: unknown } | null;
+  if (!me?.user) await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
   await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: FACT_TEXT })] });
   await page.goto(`/facts/${factId}/meme`);
   await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
@@ -252,7 +255,8 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     await openBuilder(page, 855);
     await page.getByTestId("advanced-options-trigger").click();
 
-    const photoPanel = await page.getByText("Sign up or sign in to make a meme with your photo").elementHandle();
+    // The member's photo picker (a builder is for members, Issue #1731, version 3).
+    const photoPanel = await page.locator('[data-testid^="picker-tab-"]').first().elementHandle();
     const optionsTrigger = await page.getByTestId("advanced-options-trigger").elementHandle();
     const controlsScroll = await page.getByTestId("builder-controls-scroll").elementHandle();
     expect(photoPanel && optionsTrigger && controlsScroll).toBeTruthy();

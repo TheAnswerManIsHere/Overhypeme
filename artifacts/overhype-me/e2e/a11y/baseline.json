@@ -816,13 +816,6 @@
       "entry": "overhype-builder",
       "state": "default",
       "rule": "color-contrast",
-      "element": "button[data-testid=\"meme-visibility-public\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "overhype-builder",
-      "state": "default",
-      "rule": "color-contrast",
       "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
       "deadline": "full-us"
     },
