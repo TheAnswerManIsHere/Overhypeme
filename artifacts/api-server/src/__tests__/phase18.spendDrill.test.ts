@@ -64,7 +64,7 @@ describe("the spend-recording drill", () => {
     const before = await costRows();
     const fetched: string[] = [];
     const realFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: RequestInfo | URL) => { fetched.push(String(input)); throw new Error("no network in the drill"); }) as typeof fetch;
+    globalThis.fetch = (async (input: string | URL | Request) => { fetched.push(String(input)); throw new Error("no network in the drill"); }) as typeof fetch;
     try {
       await runSpendRecordingDrill();
       await flushCostWrites();

@@ -308,6 +308,14 @@ function AlertParts({ verdict }: { verdict: AlertVerdict }) {
   );
 }
 
+/** What the spend-recording drill's answer means, in words: a drill that did not ring is a fault, never a pass. */
+function spendDrillMessage({ rang, rearmed, rings }: { rang: boolean; rearmed: boolean; rings: boolean }): string {
+  if (!rang) return "The alert did not fire on the third failure. That is a fault in the check, not a pass.";
+  const phone = rings ? "Watch for the phone." : "This is not the live site, so the phone will not ring.";
+  if (!rearmed) return `The alert fired on the third failure, but the success did not re-arm it. ${phone}`;
+  return `The alert fired on the third failure and the success re-armed it. ${phone}`;
+}
+
 function formatTime(iso: string | null): string {
   if (!iso) return "never";
   const d = new Date(iso);
@@ -629,9 +637,7 @@ export default function AdminOperations() {
           </Button>
           {spend.status === "done" && (
             <p className={spend.rang && spend.rearmed ? "mt-2 text-sm" : "mt-2 text-sm text-destructive"} data-testid="operations-spend-drill-result">
-              {!spend.rang
-                ? "The alert did not fire on the third failure. That is a fault in the check, not a pass."
-                : `The alert fired on the third failure${spend.rearmed ? " and the success re-armed it" : ", but the success did not re-arm it"}. ${spend.rings ? "Watch for the phone." : "This is not the live site, so the phone will not ring."}`}
+              {spendDrillMessage(spend)}
             </p>
           )}
           {spend.status === "failed" && (

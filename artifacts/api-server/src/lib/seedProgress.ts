@@ -49,8 +49,7 @@ type Row = {
   invite_id: number;
   is_active: boolean;
   is_admin: boolean;
-  has_offered_gag: boolean;
-  every_male_example: boolean;
+  gag_examples_ok: boolean;
   has_meme: boolean;
 };
 
@@ -71,15 +70,17 @@ export async function seedProgress(
 ): Promise<SeedProgressReport> {
   const ids = [...new Set(roster)].sort((a, b) => a - b);
   const rows = ids.length === 0 ? [] : await dbInstance.transaction(async (tx) => {
-    await tx.execute(sql`SET TRANSACTION READ ONLY`);
+    await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`);
     const result = await tx.execute<Row>(sql`
       SELECT f.id AS fact_id, u.id AS submitter_id, si.id AS invite_id, f.is_active, u.is_admin,
-             EXISTS (SELECT 1 FROM fact_gags g
-                     WHERE g.fact_id = f.id AND g.removed_at IS NULL AND g.approved_content IS NOT NULL) AS has_offered_gag,
-             NOT EXISTS (SELECT 1 FROM fact_gags g
-                         WHERE g.fact_id = f.id AND g.removed_at IS NULL AND g.approved_content IS NOT NULL
-                           AND NOT EXISTS (SELECT 1 FROM fact_gag_examples e
-                                           WHERE e.gag_id = g.id AND e.subject_kind = 'male' AND e.stage = 'approved')) AS every_male_example,
+             -- An offered gag is a published one (lib/factAttention.ts reads the same predicate):
+             -- at least one, and each with its male example approved.
+             (EXISTS (SELECT 1 FROM fact_gags g
+                      WHERE g.fact_id = f.id AND g.removed_at IS NULL AND g.approved_content IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM fact_gags g
+                              WHERE g.fact_id = f.id AND g.removed_at IS NULL AND g.approved_content IS NOT NULL
+                                AND NOT EXISTS (SELECT 1 FROM fact_gag_examples e
+                                                WHERE e.gag_id = g.id AND e.subject_kind = 'male' AND e.stage = 'approved'))) AS gag_examples_ok,
              EXISTS (SELECT 1 FROM memes m WHERE m.fact_id = f.id AND m.deleted_at IS NULL) AS has_meme
       FROM seed_invites si
       JOIN users u ON u.id = si.joined_user_id
@@ -96,7 +97,7 @@ export async function seedProgress(
     const missing: MissingPart[] = [];
     if (r.is_admin) missing.push("submitter_is_admin");
     if (!r.is_active) missing.push("not_approved");
-    if (!r.has_offered_gag || !r.every_male_example) missing.push("gag_example");
+    if (!r.gag_examples_ok) missing.push("gag_example");
     if (!r.has_meme) missing.push("meme");
     const entry = { factId: Number(r.fact_id), submitterId: r.submitter_id, inviteId: Number(r.invite_id) };
     if (missing.length === 0) facts.push(entry);

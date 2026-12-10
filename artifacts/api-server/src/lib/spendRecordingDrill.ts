@@ -44,34 +44,32 @@ class DrillWriteFailure extends Error {
 
 type Db = Pick<typeof defaultDb, "transaction">;
 
-/** One of the drill's own writes: a transaction that writes no row, and throws (rolling back) when it is meant to fail. */
-async function drillWrite(dbInstance: Db, n: number, fail: boolean): Promise<void> {
-  await dbInstance.transaction(async (tx) => {
-    await tx.execute(sql`SELECT 1`);
-    if (fail) throw new DrillWriteFailure(n);
-  });
+/**
+ * One of the drill's own writes: a transaction that writes no row, and throws
+ * (rolling back) when it is meant to fail. Resolves to whether it succeeded.
+ */
+async function attempt(dbInstance: Db, n: number, fail: boolean): Promise<boolean> {
+  try {
+    await dbInstance.transaction(async (tx) => {
+      await tx.execute(sql`SELECT 1`);
+      if (fail) throw new DrillWriteFailure(n);
+    });
+    return true;
+  } catch {
+    // The planned failures, or the database itself failing on the success:
+    // either is recorded as what it is.
+    return false;
+  }
 }
 
 export async function runSpendRecordingDrill(dbInstance: Db = defaultDb): Promise<SpendDrillResult> {
   resetCostStream("drill", "drill");
   const failures: SpendDrillResult["failures"] = [];
   for (let n = 1; n <= SPEND_DRILL_FAILURES; n++) {
-    let ok = true;
-    try {
-      await drillWrite(dbInstance, n, true);
-    } catch {
-      ok = false;
-    }
-    failures.push({ write: n, rang: noteWriteResult("drill", "drill", ok) });
+    failures.push({ write: n, rang: noteWriteResult("drill", "drill", await attempt(dbInstance, n, true)) });
   }
   const rang = failures.some((f) => f.rang);
-  const armedBeforeSuccess = costStreamRunArmed("drill", "drill");
-  let ok = true;
-  try {
-    await drillWrite(dbInstance, SPEND_DRILL_FAILURES + 1, false);
-  } catch {
-    ok = false; // the database itself failed: recorded as what it is, and nothing re-arms
-  }
-  noteWriteResult("drill", "drill", ok);
-  return { failures, rang, rearmed: !armedBeforeSuccess && costStreamRunArmed("drill", "drill") };
+  noteWriteResult("drill", "drill", await attempt(dbInstance, SPEND_DRILL_FAILURES + 1, false));
+  // The stream was started afresh and its run rang, so it reads armed again only if the success ended the run.
+  return { failures, rang, rearmed: rang && costStreamRunArmed("drill", "drill") };
 }
