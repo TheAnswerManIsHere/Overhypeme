@@ -6,6 +6,7 @@
  *   POST /admin/operations/test-alert  — sends a real alert through the whole route
  *   POST /admin/operations/drill       — starts the "job stopped or wedged" drill
  *   POST /admin/operations/crash-drill — ends this server process on purpose (Q30: 1)
+ *   POST /admin/operations/spend-drill — the spend-recording drill (launch Phase 18, increment 3)
  *
  * Launch Phase 16 (Issue #1029; plan design A, "the in-app half"). Sentry is
  * the only incident store, so the incident list is read from Sentry by the
@@ -20,6 +21,7 @@ import { bounded } from "../lib/adminInputBounds";
 import { laneHealth } from "../lib/queueHealth";
 import { operationalHealthCached, type OperationalHealth } from "../lib/operationalHealth";
 import { DRILL_ALERT_WHEN_HELD_MS, DRILL_HOLD_MS, startOperationsDrill } from "../lib/operationsDrill";
+import { runSpendRecordingDrill } from "../lib/spendRecordingDrill";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { alertLabel, alertRouteConnected, alertSourceForTitle, reportOperationalAlert, type AlertSource } from "../lib/operationalAlerts";
 import { isProductionEnv } from "../lib/env";
@@ -315,6 +317,29 @@ router.post("/admin/operations/crash-drill", requireAdmin, bounded({ body: z.str
   logger.warn({ adminId: req.user?.id ?? null, delayMs: CRASH_DRILL_DELAY_MS }, "[operations] crash drill requested: this process will exit");
   res.json({ crashing: true, delayMs: CRASH_DRILL_DELAY_MS, rings: isProductionEnv() });
   scheduleCrash(new Error(CRASH_DRILL_MESSAGE));
+});
+
+/**
+ * The spend-recording drill (launch Phase 18, increment 3; lib/spendRecordingDrill.ts):
+ * three failed writes then one success, through the real detector, on this
+ * server. Admin only, an explicit confirm and a rate limit, like the crash
+ * drill. The answer says whether the alert fired; on the live site it rings
+ * David's phone, and the push's arrival is the run sheet's to record.
+ */
+router.post("/admin/operations/spend-drill", requireAdmin, bounded({ body: z.strictObject({ confirm: z.string().max(20).optional() }) }), async (req: Request, res: Response): Promise<void> => {
+  if (!(await withinLimit(req, "admin.operations.spend-drill", 3))) { res.status(429).json({ error: "Too many requests" }); return; }
+  if ((req.body as { confirm?: unknown } | undefined)?.confirm !== "spend") {
+    res.status(400).json({ error: "Send { confirm: \"spend\" } to run the spend-recording drill." });
+    return;
+  }
+  try {
+    const result = await runSpendRecordingDrill();
+    logger.warn({ adminId: req.user?.id ?? null, ...result }, "[operations] spend-recording drill run");
+    res.json({ ...result, rings: isProductionEnv() && result.rang });
+  } catch (err) {
+    logger.error({ err }, "[operations] the spend-recording drill could not run");
+    res.status(503).json({ error: "The drill could not run. Nothing was recorded; try again." });
+  }
 });
 
 export default router;

@@ -45,6 +45,7 @@ const ROUTES: Array<{ method: "get" | "post" | "put"; path: string }> = [
   { method: "put", path: "/admin/operations/someone-else" },
   { method: "post", path: "/admin/operations/test-alert" },
   { method: "post", path: "/admin/operations/crash-drill" },
+  { method: "post", path: "/admin/operations/spend-drill" },
 ];
 
 describe("/admin/operations", () => {
