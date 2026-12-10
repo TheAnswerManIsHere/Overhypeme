@@ -1,3 +1,4 @@
+import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
 import { z } from "zod";
@@ -575,7 +576,7 @@ router.get("/admin/users/:id/membership", requireAdmin, bounded({
 router.get("/admin/membership/grace-sweep", requireAdmin, bounded(), async (req: Request, res: Response) => {
   try {
     const rateLimit = await checkSharedRateLimit(
-      { endpoint: "admin.membership.grace-sweep", ip: req.ip ?? null, userId: req.user?.id ?? null },
+      { endpoint: "admin.membership.grace-sweep", ip: ipFromRequest(req), userId: req.user?.id ?? null },
       { limit: 60, windowMs: 60_000 },
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
@@ -2250,7 +2251,7 @@ router.get("/admin/queue-health", requireAdmin, bounded(), async (req: Request, 
     // user) comfortably covers one client's steady polling plus several open
     // tabs.
     const rateLimit = await checkSharedRateLimit(
-      { endpoint: "admin.queue-health", ip: req.ip ?? null, userId: req.user?.id ?? null },
+      { endpoint: "admin.queue-health", ip: ipFromRequest(req), userId: req.user?.id ?? null },
       { limit: 60, windowMs: 60_000 },
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
@@ -2309,7 +2310,7 @@ router.get("/admin/queue-health/jobs", requireAdmin, bounded({
     // rate-limit family so a runaway client can't dump the table via repeated
     // paginated requests either.
     const rateLimit = await checkSharedRateLimit(
-      { endpoint: "admin.queue-health.jobs", ip: req.ip ?? null, userId: req.user?.id ?? null },
+      { endpoint: "admin.queue-health.jobs", ip: ipFromRequest(req), userId: req.user?.id ?? null },
       { limit: 60, windowMs: 60_000 },
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }

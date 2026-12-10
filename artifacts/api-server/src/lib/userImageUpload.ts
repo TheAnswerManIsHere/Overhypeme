@@ -2,6 +2,7 @@
  * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG, while an avatar, opened at the type check like a meme, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes (an avatar's on the bytes as sent), and the stored bytes are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
  * @subsystem studio
  */
+import { ipFromRequest } from "./transientRenderLog";
 import { randomUUID } from "crypto";
 import { type Request, type Response } from "express";
 import sharp from "sharp";
@@ -306,7 +307,7 @@ async function admitByDailyAllowance(req: Request, res: Response): Promise<boole
     userId: user.id,
     membershipTier: user.membershipTier ?? null,
     isAdmin: !!user.isRealAdmin,
-    ip: req.ip ?? null,
+    ip: ipFromRequest(req),
   });
   if (rl.allowed) return true;
   const retryAfter = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
@@ -349,7 +350,7 @@ async function runLayer1Moderation(
         reportToNcmec: true,
         contentOrigin: "user_upload",
         ncmecMetadata: {
-          ip: req.ip ?? null,
+          ip: ipFromRequest(req),
           userAgent: req.headers["user-agent"] ?? null,
           route: req.originalUrl,
         },
