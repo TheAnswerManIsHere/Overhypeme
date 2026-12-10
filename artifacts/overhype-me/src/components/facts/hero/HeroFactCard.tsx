@@ -16,7 +16,7 @@ import { FactActionCluster } from "../FactActionCluster";
 import { FactComments } from "../FactComments";
 import type { HeroPicture } from "./heroPictures";
 import { PictureLightbox } from "./PictureLightbox";
-import { useShortScreen } from "@/hooks/use-mobile";
+import { useIsMobile, useShortScreen } from "@/hooks/use-mobile";
 
 /** The action row's padding and borders around the cluster (py-2.5, its border-t, the card's border). */
 const ACTION_ROW_CHROME_PX = 23;
@@ -54,6 +54,9 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   const src = picture?.imageUrl ?? null;
   const wide = src != null && picture?.shape === "landscape";
   const short = useShortScreen() && !upright;
+  // From tablet width up a portrait or square picture is shown whole, the
+  // card's full height, never cropped top and bottom (David, 2026-12-10).
+  const portraitFit = !useIsMobile() && !upright ? "contain" : "cover";
 
   // A comment counts the moment it is posted, and stops counting if it fails;
   // once the server's count includes it, the local one is dropped.
@@ -175,8 +178,8 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" />
-                : <img src={src} alt="" className="w-full h-full object-cover" />)}
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className={cn("w-full h-full", portraitFit === "contain" ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={portraitFit} />
+                : <img src={src} alt="" className={cn("w-full h-full", portraitFit === "contain" ? "object-contain" : "object-cover")} />)}
           </div>
         </div>
       )}

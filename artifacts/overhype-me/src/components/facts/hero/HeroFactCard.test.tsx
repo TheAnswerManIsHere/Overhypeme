@@ -3,13 +3,14 @@ import { render, screen } from "@testing-library/react";
 import { HeroFactCard } from "./HeroFactCard";
 
 let short = false;
+let mobile = true;
 vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Sam", pronouns: "she/her", isFallback: false }) }));
 vi.mock("@/hooks/use-record-display", () => ({ useRecordDisplay: () => undefined }));
 vi.mock("@/contexts/fact-expansion-context", () => ({ useFactExpansion: () => ({ isExpanded: () => false, toggle: () => undefined, collapse: () => undefined, getDraft: () => "", setDraft: () => undefined }) }));
 vi.mock("../FactActionCluster", () => ({ FactActionCluster: () => null }));
 vi.mock("../FactComments", () => ({ FactComments: () => null }));
 vi.mock("../example-mask/MaskedExample", () => ({ MaskedExampleImage: () => <span data-testid="masked" /> }));
-vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short }));
+vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short, useIsMobile: () => mobile }));
 
 const fact = { id: 42, text: "{NAME} wins.", hashtags: [], rank: 1, commentCount: 0 } as never;
 const picture = (source: "own" | "example", shape: "portrait" | "landscape") =>
@@ -41,5 +42,18 @@ describe("the hero card's picture opens the fact's page", () => {
     const textLink = screen.getAllByRole("link").find((a) => a.getAttribute("href") === "/facts/42")!;
     expect(textLink.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector("[class*='row-reverse']")).toBeNull();
+  });
+});
+
+describe("a portrait picture's fit", () => {
+  it.each([
+    ["tablet and up: whole, the card's full height", false, "object-contain"],
+    ["a phone: fills the column", true, "object-cover"],
+  ])("%s", (_label, isMobile, fit) => {
+    short = false;
+    mobile = isMobile;
+    render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "portrait")} />);
+    expect(screen.getByTestId("hero-picture").querySelector("img")!.className).toContain(fit);
+    mobile = true;
   });
 });
