@@ -2,9 +2,10 @@
  * @purpose The photo confirmation the member gives before a photo is uploaded or a stored one is first reused (launch Phase 14, increment 5): installs the confirming `fetch` (lib/photoConfirmationFetch.ts) for the whole app, and shows the one dialog it asks through — the wording the server serves at GET /api/photo-confirmation, a link to the Privacy page, and an explicit Confirm.
  * @subsystem accounts-auth
  */
-import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 
 import { withPhotoConfirmation, type PhotoConfirmationKind } from "@/lib/photoConfirmationFetch";
+import type { PhotoConfirmationDialogProps } from "./PhotoConfirmationDialog";
 
 interface Wording {
   version: string;
@@ -39,7 +40,61 @@ export function usePhotoConfirmation(): AskPhotoConfirmationWithTitle {
   return ask;
 }
 
-const PhotoConfirmationDialog = lazy(() => import("./PhotoConfirmationDialog"));
+type DialogLoad =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "ready"; Dialog: ComponentType<PhotoConfirmationDialogProps> };
+
+/**
+ * The dialog's code, loaded the first time a question opens. Not React.lazy:
+ * a failed load there throws to the app's error boundary, so a dev-server
+ * restart or a deploy mid-session turned a photo upload into "Something broke"
+ * (2026-12-10). Not the routes' lazyWithRetry either: that reloads the page,
+ * which loses the photo the member has just framed. A failed load shows the
+ * question's own fallback instead; each Try again is a fresh import.
+ */
+function useDialogCode(open: boolean): { load: DialogLoad; retry: () => void } {
+  const [load, setLoad] = useState<DialogLoad>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!open || load.kind === "ready") return;
+    let cancelled = false;
+    setLoad({ kind: "loading" });
+    import("./PhotoConfirmationDialog").then(
+      (m) => { if (!cancelled) setLoad({ kind: "ready", Dialog: m.default }); },
+      () => { if (!cancelled) setLoad({ kind: "failed" }); },
+    );
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads on open or retry only
+  }, [open, attempt]);
+  return { load, retry: () => setAttempt((n) => n + 1) };
+}
+
+/**
+ * Shown when the dialog's code could not be loaded: plain elements only, since
+ * the app's dialog and button components are in the code that failed.
+ */
+function DialogLoadFailed({ title, cancelLabel, onCancel, onRetry }: { title: string; cancelLabel: string; onCancel: () => void; onRetry: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4" data-testid="photo-confirmation-load-failed">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="photo-confirmation-load-failed-title"
+        className="w-full max-w-lg rounded-sm border-2 border-border bg-card p-6 shadow-lg">
+        <h2 id="photo-confirmation-load-failed-title" className="font-display text-lg font-bold uppercase tracking-tight text-foreground">{title}</h2>
+        <p role="alert" className="mt-3 text-sm text-muted-foreground">This step could not be loaded. Check your connection and try again.</p>
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" onClick={onCancel} data-testid="photo-confirmation-load-cancel"
+            className="h-9 rounded-sm border-2 border-border px-4 text-sm font-bold uppercase tracking-wide text-foreground hover:border-primary">
+            {cancelLabel}
+          </button>
+          <button type="button" onClick={onRetry} data-testid="photo-confirmation-load-retry"
+            className="h-9 rounded-sm border-2 border-primary bg-primary px-4 text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-orange-600">
+            Try again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const TITLES: Record<PhotoConfirmationKind, string> = {
   photo: "Confirm your photo",
@@ -53,6 +108,7 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
   /** The open question first, then those waiting their turn. */
   const queueRef = useRef<OpenAsk[]>([]);
   const baseFetch = useRef<typeof fetch | null>(null);
+  const { load, retry } = useDialogCode(ask !== null);
 
   const loadWording = useCallback(async (): Promise<void> => {
     setFailed(false);
@@ -110,20 +166,25 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
           page set off React's "state update on a component that hasn't mounted
           yet" warning on the admin moderation screen on a cold load (measured
           with the route-load smoke suite). */}
-      {ask ? (
-        <Suspense fallback={null}>
-          <PhotoConfirmationDialog
-            title={ask.title ?? TITLES[ask.kind]}
-            cancelLabel={ask.buttons?.cancel}
-            confirmLabel={ask.buttons?.confirm}
-            text={text}
-            failed={failed}
-            ready={!!wording}
-            onCancel={() => finish(null)}
-            onRetry={() => void loadWording()}
-            onConfirm={() => wording && finish(wording.version)}
-          />
-        </Suspense>
+      {ask && load.kind === "ready" ? (
+        <load.Dialog
+          title={ask.title ?? TITLES[ask.kind]}
+          cancelLabel={ask.buttons?.cancel}
+          confirmLabel={ask.buttons?.confirm}
+          text={text}
+          failed={failed}
+          ready={!!wording}
+          onCancel={() => finish(null)}
+          onRetry={() => void loadWording()}
+          onConfirm={() => wording && finish(wording.version)}
+        />
+      ) : ask && load.kind === "failed" ? (
+        <DialogLoadFailed
+          title={ask.title ?? TITLES[ask.kind]}
+          cancelLabel={ask.buttons?.cancel ?? "Cancel"}
+          onCancel={() => finish(null)}
+          onRetry={retry}
+        />
       ) : null}
     </AskContext.Provider>
   );
