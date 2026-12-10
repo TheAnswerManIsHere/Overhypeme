@@ -11,7 +11,7 @@
  * top or bottom edge, none drawn over another — and a slider's ends are
  * where its block stops moving.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
@@ -59,11 +59,25 @@ async function setSlider(page: Page, index: number, end: "Home" | "End"): Promis
 
 const valueOf = async (page: Page, index: number) => Number(await page.getByRole("slider").nth(index).getAttribute("aria-valuenow"));
 
+type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
 test.describe("Meme builder caption position sliders (Issue #1260)", () => {
+  // A builder is for members: signed out, it opens Create account (Issue
+  // #1731, version 3). One sign-in for the file, its session reused: an
+  // account may sign in 30 times in 15 minutes, and the shard's other specs
+  // sign in as this account too.
+  let session: Session;
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, storageState } = testInfo.project.use;
+    const context = await browser.newContext({ baseURL, storageState });
+    await signInThroughForm(await context.newPage(), FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    session = await context.storageState();
+    await context.close();
+  });
+  test.use({ storageState: async ({}, use) => { await use(session); } });
+
   test("wherever the sliders are put, every caption line is whole and separate, in every ratio and font size", async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
-    // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
-    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await seedIdentity(page, "David Franklin", "he/him");
     await stubPublicFacts(page, { facts: [factDetail({ id: 1260, text: FACT_TEXT })] });
     await page.goto("/facts/1260/meme");
@@ -110,8 +124,6 @@ test.describe("Meme builder caption position sliders (Issue #1260)", () => {
 
   test("moving a slider moves its block from the first step, and the other block stays where it is", async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
-    // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
-    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await seedIdentity(page, "David Franklin", "he/him");
     await stubPublicFacts(page, { facts: [factDetail({ id: 1261, text: FACT_TEXT })] });
     await page.goto("/facts/1261/meme");

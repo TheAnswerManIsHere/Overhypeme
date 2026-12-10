@@ -9,10 +9,10 @@
  * at the column's foot. Geometry and reachability are checked here; whether it
  * feels right is David's UAT.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
-import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
 const WIDE_VIEWPORTS = [
   { name: "iPad landscape", width: 1180, height: 820 },
@@ -26,9 +26,6 @@ const RATIOS = ["landscape", "square", "portrait"] as const;
 const FACT_TEXT = "{NAME} out-ran the weekend.";
 
 async function openBuilder(page: Page, factId: number): Promise<void> {
-  // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
-  const me = await page.request.get("/api/auth/user").then((r) => r.json()).catch(() => null) as { user?: unknown } | null;
-  if (!me?.user) await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
   await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: FACT_TEXT })] });
   await page.goto(`/facts/${factId}/meme`);
   await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
@@ -40,7 +37,24 @@ async function box(locator: Locator) {
   return b!;
 }
 
+type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
 test.describe("Meme builder on wide screens (Issue #850)", () => {
+  // A builder is for members: signed out, it opens Create account (Issue
+  // #1731, version 3). One form sign-in for the file, its session reused by
+  // every test: an account may sign in 30 times in 15 minutes
+  // (`api-server/src/routes/localAuth.ts`, LOGIN_EMAIL_MAX), and the shard's
+  // other specs sign in as these accounts too.
+  let session: Session;
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const { baseURL, storageState } = testInfo.project.use;
+    const context = await browser.newContext({ baseURL, storageState });
+    await signInThroughForm(await context.newPage(), PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    session = await context.storageState();
+    await context.close();
+  });
+  test.use({ storageState: async ({}, use) => { await use(session); } });
+
   for (const vp of WIDE_VIEWPORTS) {
     test(`${vp.name} (${vp.width}x${vp.height}): preview beside the controls, filling its area for every ratio`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -86,7 +100,6 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
   ]) {
     test(`${vp.name} (${vp.width}x${vp.height}): the controls scroll on their own, and Make my meme stays in view with Advanced options open and Private chosen`, async ({ page }) => {
       await page.setViewportSize(vp);
-      await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await openBuilder(page, vp.factId);
       await expect(page.locator('[data-layout="wide"]')).toBeVisible();
 
