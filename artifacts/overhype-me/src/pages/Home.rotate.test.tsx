@@ -56,7 +56,7 @@ describe("a phone held sideways (Issue #1738)", () => {
   it("shows the message in the list's place, with no list, no strip and the tabs still there", async () => {
     renderAt();
     expect(await screen.findByText("Hold your phone vertically for the best Overhype.me viewing experience")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "I'm stubborn. I want to view them horizontally!" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "I'm stubborn. I want to view it horizontally!" })).toBeTruthy();
     expect(screen.queryByTestId("hero-fact-list")).toBeNull();
     expect(screen.queryByTestId("returning-strip-mounted")).toBeNull();
     expect(screen.getByTestId("fact-tabs")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("a phone held sideways (Issue #1738)", () => {
 
   it("\"Show them anyway\" keeps the choice for the tab and shows the list in free mode", async () => {
     renderAt();
-    fireEvent.click(await screen.findByRole("button", { name: "I'm stubborn. I want to view them horizontally!" }));
+    fireEvent.click(await screen.findByRole("button", { name: "I'm stubborn. I want to view it horizontally!" }));
     expect(sessionStorage.getItem(SHOW_SIDEWAYS_KEY)).toBe("1");
     expect((await screen.findByTestId("hero-fact-list")).dataset.free).toBe("yes");
     expect(screen.queryByTestId("rotate-message")).toBeNull();
