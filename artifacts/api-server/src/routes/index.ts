@@ -53,6 +53,7 @@ import adminSomeoneElseRouter from "./adminSomeoneElse";
 import copyrightRouter from "./copyright";
 import lookStylesRouter from "./lookStyles";
 import memberPicturesRouter from "./memberPictures";
+import factOfTheDayPictureRouter from "./factOfTheDayPicture";
 import memberCreditsRouter from "./memberCredits";
 
 const router: IRouter = Router();
@@ -63,6 +64,7 @@ router.use(localAuthRouter);
 router.use(onboardingRouter);
 router.use(handlesRouter);
 router.use(legalAcceptanceRouter);
+router.use(factOfTheDayPictureRouter);
 router.use(factsRouter);
 router.use(factViewsRouter);
 router.use(reactionsRouter);

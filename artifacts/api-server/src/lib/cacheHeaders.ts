@@ -22,6 +22,11 @@ export const CACHE = {
   // A gag's public example (routes/memberPictures.ts): served only while the
   // gag is offered, so five minutes bounds how long a withdrawn one lingers.
   GAG_EXAMPLE: "public, max-age=300, s-maxage=300",
+  // The Fact of the Day email's picture (routes/factOfTheDayPicture.ts): what
+  // it serves is decided on every request, so a picture made private or an
+  // example withdrawn lingers at most five minutes (David, 2026-11-30, Q1: 2
+  // of PLAN_EDGE_CACHE_PHASE_TWO.md).
+  FOTD_PICTURE: "public, max-age=300, s-maxage=300",
   PRIVATE_OBJECT: "private, max-age=3600",
 } as const;
 
