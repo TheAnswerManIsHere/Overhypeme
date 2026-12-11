@@ -11,7 +11,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { uploadUserImage } from "@/lib/image-upload";
-import { CHECKING_PHOTO_LABEL, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
+import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 
@@ -158,6 +158,8 @@ export function useProfilePhoto(): ProfilePhoto {
   // A picked (non-GIF) photo being framed in the crop dialog; nothing uploads until it is confirmed.
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropError, setCropError] = useState("");
+  // The framed photo was refused by the photo check: the editor offers a different photo instead (#1836).
+  const [cropRefused, setCropRefused] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /** The picture changed: the profile, the picker and the Library all re-read it, so a Profile badge never lingers. */
@@ -233,18 +235,32 @@ export function useProfilePhoto(): ProfilePhoto {
       return;
     }
     setCropError("");
+    setCropRefused(false);
     setCropFile(file);
   }
 
   /** The framed square from the crop editor (which has already refused it if a pause began while framing), saved. */
   async function handleCropConfirm(cropped: File) {
     setCropError("");
+    setCropRefused(false);
     try {
       await uploadAndSetPhoto(cropped);
       setCropFile(null);
     } catch (err: unknown) {
       setCropError(messageOf(err, "Photo upload failed."));
+      setCropRefused(err instanceof ProfilePhotoRefusedError);
     }
+  }
+
+  /**
+   * "Upload a different photo" after a refusal (#1836): back to choosing a file. The
+   * refusal stays on the card, so a member who closes the file chooser still sees why.
+   */
+  function chooseAnotherAfterRefusal() {
+    setError(cropError);
+    setCropFile(null);
+    setCropRefused(false);
+    fileInputRef.current?.click();
   }
 
   async function pick(objectPath: string): Promise<void> {
@@ -311,6 +327,8 @@ export function useProfilePhoto(): ProfilePhoto {
               busy={uploading}
               busyLabel={checking ? CHECKING_PHOTO_LABEL : undefined}
               error={cropError}
+              refused={cropRefused}
+              onChooseAnother={chooseAnotherAfterRefusal}
               cancelLabel="Cancel"
             />
           )}

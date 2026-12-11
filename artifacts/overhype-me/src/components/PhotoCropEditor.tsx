@@ -1,5 +1,5 @@
 /**
- * @purpose The profile-photo zoom-and-crop editor shared by onboarding's photo step and Profile's "Change photo": shows the picked photo in a square stage under a round frame, lets the member drag (mouse, one finger, arrow keys) and zoom (pinch, wheel, slider, +/-) it, and on "Use this photo" hands the parent exactly the framed square as a JPEG of at most 1024 px; the preview and the saved file are drawn from the same still snapshot by the same crop calculation; while the site is paused the confirm is grayed out, and a pause that began while framing refuses it; uploading stays the parent's.
+ * @purpose The profile-photo zoom-and-crop editor shared by onboarding's photo step and Profile's "Change photo": shows the picked photo in a square stage under a round frame, lets the member drag (mouse, one finger, arrow keys) and zoom (pinch, wheel, slider, +/-) it, and on "Use this photo" hands the parent exactly the framed square as a JPEG of at most 1024 px; the preview and the saved file are drawn from the same still snapshot by the same crop calculation; while the site is paused the confirm is grayed out, and a pause that began while framing refuses it; once the parent says the photo was refused, the main button becomes "Upload a different photo" and hands back to the parent's upload step (#1836); uploading stays the parent's.
  * @subsystem studio
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,6 +48,13 @@ export interface PhotoCropEditorProps {
   /** The parent's upload or save error, shown under the editor. */
   error?: string;
   cancelLabel?: string;
+  /**
+   * The photo check refused this photo (#1836): confirming it again gets the same
+   * refusal, so the main button reads "Upload a different photo" and calls
+   * `onChooseAnother` — the parent's way back to choosing a file.
+   */
+  refused?: boolean;
+  onChooseAnother?: () => void;
 }
 
 export function PhotoCropEditor({
@@ -59,6 +66,8 @@ export function PhotoCropEditor({
   busyLabel = "Uploading…",
   error,
   cancelLabel = "Pick a different one",
+  refused = false,
+  onChooseAnother,
 }: PhotoCropEditorProps) {
   const [snapshot, setSnapshot] = useState<HTMLCanvasElement | null>(null);
   const [view, setView] = useState<CropView | null>(null);
@@ -211,7 +220,11 @@ export function PhotoCropEditor({
     }
   }
 
-  const confirmButton = (
+  const confirmButton = refused && onChooseAnother ? (
+    <Button type="button" onClick={onChooseAnother} disabled={busy} className="w-full gap-2" data-testid="photo-crop-choose-another">
+      Upload a different photo
+    </Button>
+  ) : (
     <Button type="button" onClick={confirm} disabled={locked} className="w-full gap-2" data-testid="photo-crop-confirm">
       {busy || encoding ? (
         <>
