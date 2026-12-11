@@ -767,7 +767,25 @@ outright (`docs/ai-context/decisions.md`).
   `e2e-shard` job), each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
-The last three are gated by the classifier and report success when skipped.
+- **`Rendering (<engine>)` and `Rendering gallery`** — advisory, never
+  required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`). Eight key
+  pages at five screen sizes (iPhone- and Android-sized phones, iPad-sized
+  tablet, laptop, desktop) in Playwright's Chromium, WebKit and Firefox, in
+  ordinary and long content, each cell checked by the layout rules in
+  `artifacts/overhype-me/e2e/rendering/rules.ts` (no sideways scroll, no
+  overlapping controls, no clipped key element, no cut-off text, every key
+  control reachable) and photographed. `rules.render.ts` holds the fault
+  fixtures that prove each rule still catches what it should. The suite has
+  its own config, `playwright.rendering.config.ts`, and its files are
+  `*.render.ts`, so no existing command picks it up; locally it is
+  `pnpm --filter @workspace/overhype-me run e2e:rendering --project 'chromium-*'`
+  against a running stack (this container has only Chromium). The gallery
+  job merges every engine's cells into one page, the `rendering-gallery`
+  artifact, and a table in the run's summary. WebKit here is an engine check
+  on Linux, not Safari on a real iPhone or Mac.
+
+The classified jobs are gated by the classifier and report success when
+skipped.
 
 For frontend, package/workspace-script, Vite/build-config, or build-time
 environment-variable changes, reproduce the Build gate locally/sandbox-side with

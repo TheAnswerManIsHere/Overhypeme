@@ -26,7 +26,8 @@
     "e2e:billing": "playwright test adminBillingSync",
     "e2e:capture": "playwright test capture/",
     "e2e:csp": "playwright test enforcedWebCsp routeLoadSmoke adminScreens publicScreens aiPictureFlow identityFlow builderWideLayout adminBillingSync",
-    "e2e:csp-auth": "playwright test authJourney oauthJourney analyticsOutbound"
+    "e2e:csp-auth": "playwright test authJourney oauthJourney analyticsOutbound",
+    "e2e:rendering": "playwright test -c playwright.rendering.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",
