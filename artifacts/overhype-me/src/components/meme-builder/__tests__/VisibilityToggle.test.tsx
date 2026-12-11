@@ -65,7 +65,7 @@ describe("VisibilityToggle", () => {
 
     const privateBtn = screen.getByTestId("meme-visibility-private");
     expect(privateBtn.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("LEGEND")).toBeTruthy();
+    expect(screen.getByText("LEGENDARY")).toBeTruthy();
 
     fireEvent.click(privateBtn);
     expect(onRequestUpgrade).toHaveBeenCalledTimes(1);

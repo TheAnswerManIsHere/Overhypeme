@@ -43,7 +43,7 @@ interface Props {
  * Admin → Features now genuinely unlocks this pill, which the old tier-only
  * lock could never do.
  * Locked affordances follow
- * the wizard's established language (dimmed pill + typeset LEGEND badge, no
+ * the wizard's established language (dimmed pill + typeset LEGENDARY badge, no
  * emoji) rather than being hidden, so the entitlement is discoverable.
  *
  * The helper line renders only for the private choice: it keeps the control a
