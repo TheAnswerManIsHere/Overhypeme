@@ -114,6 +114,11 @@ async function open(page: Page, p: RenderPage, state: State, engine: string): Pr
   }), undefined, { timeout: 10_000 }).catch(() => { /* measured as it stands; the screenshot shows it */ });
 }
 
+// A request the page fires as it closes (a view ping, say) can still be in
+// WebKit's cookie route when the test ends; it no longer matters, so it is
+// dropped rather than reported as the cell's failure.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 for (const p of PAGES) {
   for (const state of p.states) {
     test(`${p.id} — ${state}`, async ({ page }, info) => {
