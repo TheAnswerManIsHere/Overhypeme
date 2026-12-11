@@ -42,6 +42,13 @@ export interface CellResult {
   screenshot: string | null;
   /** The whole document, scrolled; misleading where the page is a fixed full-screen sheet. */
   fullPage: string | null;
+  /**
+   * How far the page was scrolled once it was ready, before any rule ran, and
+   * when its first view was photographed: a first view that is not at the top
+   * says which of the page and the checks moved it.
+   */
+  scrolledAtReady?: number;
+  scrolledAtShot?: number;
 }
 
 /**
@@ -135,6 +142,7 @@ for (const p of PAGES) {
       const firstLine = (err: unknown) => (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 300);
       const shoot = async () => {
         const errors: string[] = [];
+        result.scrolledAtShot = await page.evaluate(() => Math.round(window.scrollY)).catch(() => undefined);
         try {
           await page.screenshot({ path: path.join(dir, `${base}.png`), animations: "disabled", timeout: 30_000 });
           result.screenshot = `${engine}/${size}/${base}.png`;
@@ -152,6 +160,7 @@ for (const p of PAGES) {
 
       try {
         await open(page, p, state, engine);
+        result.scrolledAtReady = await page.evaluate(() => Math.round(window.scrollY));
       } catch (err) {
         result.status = "not-reached";
         result.reason = (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 400);
