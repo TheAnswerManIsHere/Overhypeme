@@ -565,3 +565,54 @@ describe("SubscriptionPanel billing actions", () => {
     }
   }
 });
+
+/**
+ * Issue #1820: a member whose subscription Stripe no longer has sees the
+ * server's sentence inside the dialog they opened, which stays open. Before,
+ * the error sat in the panel's banner, behind the dialog.
+ */
+describe("SubscriptionPanel when Stripe does not have the subscription", () => {
+  const MISSING = "We couldn't find this subscription at our payment provider. Contact support and we'll sort it out.";
+  const SUB = { subscription: MIRRORED_MONTHLY_SUB, appSubscription: ACTIVE_MONTHLY_APP_SUB, membershipTier: "legendary", isLifetime: false };
+
+  function fetchWith(action: Record<string, { status: number; body: unknown }>) {
+    return vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      const hit = Object.entries(action).find(([path]) => url.includes(path));
+      if (hit) return Promise.resolve({ ok: hit[1].status < 400, status: hit[1].status, json: () => Promise.resolve(hit[1].body) } as Response);
+      return mockFetch(SUB)(input);
+    });
+  }
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("shows the sentence inside the open Cancel dialog, which stays open", async () => {
+    vi.stubGlobal("fetch", fetchWith({ "/api/stripe/subscription/cancel": { status: 409, body: { error: MISSING, code: "missing_at_provider" } } }));
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Cancel Subscription/i }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: /Yes, Cancel/i }));
+    await waitFor(() => expect(dialog.textContent).toContain(MISSING));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+  });
+
+  it("shows the sentence inside the Switch dialog when the preview finds the subscription missing", async () => {
+    vi.stubGlobal("fetch", fetchWith({ "/api/stripe/subscription/switch-preview": { status: 409, body: { error: MISSING, code: "missing_at_provider" } } }));
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Switch to Annual/i }));
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain(MISSING));
+  });
+
+  it("shows the sentence inside the Switch dialog when the switch itself finds it missing", async () => {
+    vi.stubGlobal("fetch", fetchWith({
+      "/api/stripe/subscription/switch-preview": { status: 200, body: { amountDue: 1000, currency: "usd", lines: [] } },
+      "/api/stripe/subscription/switch-plan": { status: 409, body: { error: MISSING, code: "missing_at_provider" } },
+    }));
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Switch to Annual/i }));
+    const confirm = await screen.findByRole("button", { name: /Confirm Switch/i });
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain(MISSING));
+  });
+});

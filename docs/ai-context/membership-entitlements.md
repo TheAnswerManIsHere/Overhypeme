@@ -494,6 +494,46 @@ Stripe dispute
 status the SDK might someday add gets `isRecognisedDisputeStatus` guarding it
 rather than silently matching nothing.
 
+### An admin ending
+
+A Stripe-backed source can name an object the active Stripe account does not
+have (an earlier account or sandbox, or a deleted object). The daily check
+reports it as an `unverifiable` item; **End this record** on the member's
+Billing tab settles it (Issue #1820; `decisions.md`, 2026-12-11). The ending is
+four columns on the source (`admin_ended_at`, `admin_ended_by_admin_id`,
+`admin_ended_by_admin_label`, `admin_ended_reason`; migration 0227), all or
+none, on Stripe-backed rows only, and **set-once** under the same trigger as
+`dispute_loss_revoked_at`: no refresh can clear or change it, and Stripe later
+having the object again does not revive it (Q4: 1). `qualifySource` checks it
+first (reason `admin_ended`), so every reader of qualification agrees.
+
+The server alone decides eligibility (`lib/stripeCheck/endRecord.ts`): the item
+must be open, `unverifiable`, of the active account and mode, and name exactly
+one source of its member; that exact object is then retrieved again, and only
+Stripe's "no such object" lets the ending proceed. One transaction takes the
+member's user row, the source row, then the object's check lock, sets the
+ending only while unset (a retry answers "already ended"), writes one
+`member_membership_record_ended` History entry (no `membership_history` row),
+recomputes the tier and resolves the open items the ending supersedes
+(`unverifiable`, `unreadable`, `access_kept`, `access_missing`,
+`record_differs` about that object). No email is sent (Q2: 1).
+
+An ended source stays in the check's local records, so Stripe → ours still
+recognises its subscription or checkout, but the check compares nothing about
+its access and does not look up the invoices of an ended subscription Stripe
+did not list, so the run still completes. Recording findings takes the same
+per-object lock (`endedRecords.ts`) and drops a superseded-kind finding about
+an ended object, so a run that read the source before the ending cannot
+reopen its item. Findings of other kinds (two billable subscriptions, disputes,
+credits) are unaffected: the ending governs access only and cancels nothing at
+Stripe.
+
+A member pressing Cancel, Reactivate or Switch plan on a subscription Stripe
+confirms it does not have gets 409 `missing_at_provider` with "We couldn't find
+this subscription at our payment provider. Contact support and we'll sort it
+out.", shown inside the open dialog; any other Stripe failure gets the route's
+generic "try again" message rather than "No active subscription found".
+
 ## Reader inventory
 
 Enumerated by searching the *column*, not the middleware — an earlier revision
@@ -766,6 +806,8 @@ lanes, started daily by the `stripe_check` recurring task or by **Check now**:
   measured in a rolled-back pass, not predicted from the finding.
 - **Stripe's "no such object"** for something our records name is an
   `unverifiable` item for a person, and the run still completes (PR #1568).
+  For a membership subscription or lifetime payment, that person settles it
+  with **End this record** (*An admin ending*, above; Issue #1820).
 - **An item stays open until a complete run reads its object and finds
   nothing wrong.** One push per newly found item, none for re-observing.
 - **It answers to the health check.** While any item is open, or the check

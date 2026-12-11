@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import type Stripe from "stripe";
-import type { StripeApi } from "../lib/stripeApi.js";
+import { isStripeResourceMissing, type StripeApi } from "../lib/stripeApi.js";
 import { z } from "zod";
 import {
   getUncachableStripeClient,
@@ -739,7 +739,27 @@ router.post("/stripe/portal", async (req: Request, res: Response) => {
 type MutationTarget =
   | { kind: "subscription"; subscription: Stripe.Subscription }
   | { kind: "none" }
-  | { kind: "target_changed" };
+  | { kind: "target_changed" }
+  /** Stripe confirmed it does not have the subscription our record names (Issue #1820). */
+  | { kind: "missing_at_provider" };
+
+/** What a member is told when Stripe confirms it does not have their subscription (Issue #1820), exactly. */
+export const MISSING_AT_PROVIDER_MESSAGE =
+  "We couldn't find this subscription at our payment provider. Contact support and we'll sort it out.";
+
+/**
+ * The answer for a target a route cannot act on, or false when it can. Nothing
+ * at Stripe or here has been changed when any of these is sent.
+ */
+function respondUnactionable(res: Response, target: MutationTarget): target is Exclude<MutationTarget, { kind: "subscription" }> {
+  if (target.kind === "target_changed") { respondTargetChanged(res); return true; }
+  if (target.kind === "missing_at_provider") {
+    res.status(409).json({ error: MISSING_AT_PROVIDER_MESSAGE, code: "missing_at_provider" });
+    return true;
+  }
+  if (target.kind === "none") { res.status(400).json({ error: "No active subscription found" }); return true; }
+  return false;
+}
 
 /**
  * The Stripe subscription a mutation route may act on — the SAME one the panel
@@ -764,8 +784,9 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   const selected = await selectMembershipSubscription(userId);
   if (!selected.qualifies || !selected.source?.providerRef) return { kind: "none" };
 
-  const live = await retrieveSubscription(stripe, userId, selected.source.providerRef);
-  if (!live) return { kind: "none" };
+  const retrieved = await retrieveSubscription(stripe, userId, selected.source.providerRef);
+  if (retrieved === "missing") return { kind: "missing_at_provider" };
+  const live = retrieved;
 
   // The question is whether the LIVE subscription still qualifies — not whether
   // Stripe would technically accept an update on it.
@@ -797,7 +818,8 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   if (reselected.source.providerRef !== live.id) return { kind: "target_changed" };
 
   const fresh = await retrieveSubscription(stripe, userId, reselected.source.providerRef);
-  return fresh && QUALIFIABLE_SUBSCRIPTION_STATUSES.has(fresh.status)
+  if (fresh === "missing") return { kind: "missing_at_provider" };
+  return QUALIFIABLE_SUBSCRIPTION_STATUSES.has(fresh.status)
     ? { kind: "subscription", subscription: fresh }
     : { kind: "none" };
 }
@@ -812,15 +834,22 @@ function respondTargetChanged(res: Response): void {
   });
 }
 
-async function retrieveSubscription(stripe: StripeApi, userId: string, subscriptionId: string) {
+/**
+ * The subscription, or "missing" when Stripe confirms it does not have it
+ * (`resource_missing`). Any other failure is thrown to the route's payment
+ * error handling, so a temporary outage reads as "try again" rather than as
+ * "you have no subscription" (Issue #1820).
+ */
+async function retrieveSubscription(stripe: StripeApi, userId: string, subscriptionId: string): Promise<Stripe.Subscription | "missing"> {
   try {
     return await stripe.subscriptions.retrieve(subscriptionId);
   } catch (error) {
+    if (!isStripeResourceMissing(error)) throw error;
     logger.warn(
       { err: error, userId, subscriptionId },
-      "the qualifying subscription source could not be retrieved from Stripe",
+      "the qualifying subscription source is not at Stripe",
     );
-    return null;
+    return "missing";
   }
 }
 
@@ -844,14 +873,7 @@ router.post("/stripe/subscription/cancel", async (req: Request, res: Response) =
     // list happens to return first — otherwise the button and the card can
     // disagree about which subscription they mean.
     const target = await getMutationTarget(stripe, userId);
-    if (target.kind === "target_changed") {
-      respondTargetChanged(res);
-      return;
-    }
-    if (target.kind === "none") {
-      res.status(400).json({ error: "No active subscription found" });
-      return;
-    }
+    if (respondUnactionable(res, target)) return;
     const sub = target.subscription;
 
     const updated = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
@@ -899,14 +921,7 @@ router.post("/stripe/subscription/reactivate", async (req: Request, res: Respons
     // list happens to return first — otherwise the button and the card can
     // disagree about which subscription they mean.
     const target = await getMutationTarget(stripe, userId);
-    if (target.kind === "target_changed") {
-      respondTargetChanged(res);
-      return;
-    }
-    if (target.kind === "none") {
-      res.status(400).json({ error: "No active subscription found" });
-      return;
-    }
+    if (respondUnactionable(res, target)) return;
     const sub = target.subscription;
 
     if (!sub.cancel_at_period_end) {
@@ -967,14 +982,7 @@ router.get("/stripe/subscription/switch-preview", async (req: Request, res: Resp
     }
 
     const target = await getMutationTarget(stripe, req.user.id);
-    if (target.kind === "target_changed") {
-      respondTargetChanged(res);
-      return;
-    }
-    if (target.kind === "none") {
-      res.status(400).json({ error: "No active subscription found" });
-      return;
-    }
+    if (respondUnactionable(res, target)) return;
     const sub = target.subscription;
 
     const currentItem = sub.items.data[0];
@@ -1056,14 +1064,7 @@ router.post("/stripe/subscription/switch-plan", async (req: Request, res: Respon
     }
 
     const target = await getMutationTarget(stripe, req.user.id);
-    if (target.kind === "target_changed") {
-      respondTargetChanged(res);
-      return;
-    }
-    if (target.kind === "none") {
-      res.status(400).json({ error: "No active subscription found" });
-      return;
-    }
+    if (respondUnactionable(res, target)) return;
     const sub = target.subscription;
 
     const currentItem = sub.items.data[0];

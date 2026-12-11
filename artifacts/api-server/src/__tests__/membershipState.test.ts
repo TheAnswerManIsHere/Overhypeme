@@ -39,6 +39,7 @@ function source(over: Partial<EntitlementSourceSnapshot> = {}): EntitlementSourc
     lifecycleStatus: "active",
     graceExpiresAt: null,
     disputeLossRevokedAt: null,
+    adminEndedAt: null,
     hasOpenDispute: false,
     ...over,
   };
@@ -88,6 +89,17 @@ describe("qualifySource — the four-term conjunction", () => {
     );
     assert.equal(result.qualifies, false);
     assert.equal(result.reason, "dispute_loss");
+  });
+
+  it("an administrative ending disqualifies both Stripe source types first, whatever else holds (Issue #1820)", () => {
+    for (const s of [source({ lifecycleStatus: "active" }), lifetime(), source({ isMembershipProduct: false })]) {
+      const result = qualifySource({ ...s, adminEndedAt: at(-DAY) }, NOW);
+      assert.equal(result.qualifies, false);
+      assert.equal(result.reason, "admin_ended");
+    }
+    // Another qualifying source still carries the tier.
+    const derived = deriveEffectiveMembership([source({ adminEndedAt: at(-DAY) }), lifetime()], NOW);
+    assert.equal(derived.tier, "legendary");
   });
 
   it("ranks the terms so the first failure is the reported reason", () => {
