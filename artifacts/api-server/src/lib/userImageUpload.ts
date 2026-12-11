@@ -721,12 +721,11 @@ export async function processAndStoreUserUpload(
     await persistUploadMetadata(sha256, objectPath, probed, req.user.id, layer1.arachnid, layer2.isNsfw, options.purpose);
     // Every photo the picker can offer gets its subject check now, in the
     // background: the upload never waits for the check (plan PLAN_PHASE7_OVERHYPES.md §1).
-    // A profile photo waits for the check's admission and queueing (database
-    // writes, never the paid call), so a choice of it that follows at once
+    // It waits only for the check's admission and queueing (database writes,
+    // never the paid call), so choosing the photo as the profile photo at once
     // finds the check pending, not yet unasked (plan PLAN_PROFILE_PHOTO_CHECK.md).
     // requestSubjectCheck never throws.
-    if (options.variant === "avatar") await requestSubjectCheck(objectPath, req.user.id);
-    else void requestSubjectCheck(objectPath, req.user.id);
+    await requestSubjectCheck(objectPath, req.user.id);
 
     return { objectPath, ...probed };
   } catch (err) {

@@ -736,7 +736,7 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   person or pet is set, an unusable verdict is refused (422 `photo_unusable`,
   its own wording, saying the photo stays in the Library when `justUploaded`),
   and no verdict in time — pending, failed, never checked — is accepted
-  (David's Q2: 1). It only reads, so it never causes a paid call: an avatar
+  (David's Q2: 1). It only reads, so it never causes a paid call: every
   upload awaits its check's admission before it answers, so the check is
   already pending when the photo is chosen. The photo already the profile photo
   is a no-op, and Google's copy calls `makeProfilePhoto` directly, outside the

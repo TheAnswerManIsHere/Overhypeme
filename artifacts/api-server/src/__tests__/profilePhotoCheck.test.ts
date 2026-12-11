@@ -28,7 +28,7 @@ import storageRouter from "../routes/storage.js";
 import usersRouter from "../routes/users.js";
 import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation.js";
 import { readSubjectCheck, PHOTO_SUBJECT_CHECK_QUEUE } from "../lib/photoSubjectCheck.js";
-import { __setProfileCheckWaitForTest, profilePhotoRefusal } from "../lib/profilePhotoCheck.js";
+import { profilePhotoRefusal } from "../lib/profilePhotoCheck.js";
 import { __setTier3ForTest } from "../lib/sourceImageAnalysis/index.js";
 import { logger } from "../lib/logger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
@@ -92,7 +92,9 @@ describe("choosing a profile photo applies the Overhype photo check (PLAN_PROFIL
     await acceptCurrentLegal(memberId);
   });
 
-  afterEach(() => { __setProfileCheckWaitForTest(null); });
+  const runnerWait = process.env["PROFILE_PHOTO_CHECK_WAIT_MS"];
+  const setWait = (ms: number) => { process.env["PROFILE_PHOTO_CHECK_WAIT_MS"] = String(ms); };
+  afterEach(() => { if (runnerWait === undefined) delete process.env["PROFILE_PHOTO_CHECK_WAIT_MS"]; else process.env["PROFILE_PHOTO_CHECK_WAIT_MS"] = runnerWait; });
 
   after(async () => {
     __setTier3ForTest(null);
@@ -156,7 +158,7 @@ describe("choosing a profile photo applies the Overhype photo check (PLAN_PROFIL
   });
 
   it("a pending check is waited for, and its verdict is honoured either way", async () => {
-    __setProfileCheckWaitForTest(10_000);
+    setWait(10_000);
     for (const [analysis, status] of [[PET, 200], [NOBODY, 422]] as const) {
       const path = await photoWith("pending", null);
       setTimeout(() => {
@@ -169,7 +171,7 @@ describe("choosing a profile photo applies the Overhype photo check (PLAN_PROFIL
   });
 
   it("a check still pending at the bound is accepted", async () => {
-    __setProfileCheckWaitForTest(600);
+    setWait(600);
     const started = Date.now();
     const res = await choose(await photoWith("pending", null), true);
     assert.equal(res.status, 200, JSON.stringify(res.body));

@@ -8,18 +8,13 @@ import { readSubjectCheckWithAnalysis, type AnalysisVerdictFields, type StoredSu
  * The longest choosing a profile photo waits for its check. The check runs on
  * the fast job lane (a 2 s tick) and takes a few seconds; past this the photo
  * is accepted without a verdict, as when the check cannot run (Q2: 1).
- * `PROFILE_PHOTO_CHECK_WAIT_MS` overrides it: the API test runner sets 0,
- * because no job worker runs there to finish a check.
+ * `PROFILE_PHOTO_CHECK_WAIT_MS` overrides it, read per request: the API test
+ * runners set 0, because no job worker runs there to finish a check.
  */
 export const PROFILE_PHOTO_CHECK_WAIT_MS = 30_000;
 const POLL_MS = 500;
 
-let waitOverrideForTest: number | null = null;
-/** Tests: the wait, in ms, or null to go back to the environment's. */
-export function __setProfileCheckWaitForTest(ms: number | null): void { waitOverrideForTest = ms; }
-
 function waitMs(): number {
-  if (waitOverrideForTest != null) return waitOverrideForTest;
   const raw = process.env["PROFILE_PHOTO_CHECK_WAIT_MS"];
   const n = raw == null || raw === "" ? NaN : Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : PROFILE_PHOTO_CHECK_WAIT_MS;
