@@ -521,10 +521,14 @@ recomputes the tier and resolves the open items the ending supersedes
 An ended source stays in the check's local records, so Stripe → ours still
 recognises its subscription or checkout, but the check compares nothing about
 its access and does not look up the invoices of an ended subscription Stripe
-did not list, so the run still completes. Recording findings takes the same
-per-object lock (`artifacts/api-server/src/lib/stripeCheck/endedRecords.ts`) and drops a superseded-kind finding about
-an ended object, so a run that read the source before the ending cannot
-reopen its item. Findings of other kinds (two billable subscriptions, disputes,
+did not list, so the run still completes. Its disputes are still reconciled
+when Stripe has its payment again (an open dispute holds the member's
+deletion whatever the access); while Stripe does not, the ended lifetime
+payment produces no finding. Recording findings takes the same per-object
+lock (`artifacts/api-server/src/lib/stripeCheck/endedRecords.ts`), in the same order as the ending — the member
+rows it will reference first (`FOR KEY SHARE`), then the object locks — and
+drops a superseded-kind finding about an ended object, so a run that read the
+source before the ending cannot reopen its item. Findings of other kinds (two billable subscriptions, disputes,
 credits) are unaffected: the ending governs access only and cancels nothing at
 Stripe.
 

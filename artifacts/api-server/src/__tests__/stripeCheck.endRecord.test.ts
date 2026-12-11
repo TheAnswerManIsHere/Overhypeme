@@ -33,6 +33,7 @@ import { db, usersTable } from "@workspace/db";
 import {
   activityFeedTable,
   adminActionsTable,
+  entitlementSourceDisputesTable,
   asyncJobsTable,
   membershipEntitlementsTable,
   membershipHistoryTable,
@@ -272,6 +273,10 @@ describe("Issue #1820: End this record, for a membership record Stripe does not 
 
     assert.deepEqual(await endRecordAsAdmin(item!.id, actor(admin.userId), "Sandbox purchase"), { outcome: "ended" });
     assert.ok((await sourceOf(life.paymentIntent.id)).adminEndedAt);
+    // Still missing from this account: the next run completes and says nothing about it.
+    const raw = await compare();
+    assert.equal(raw.complete, true, raw.incomplete.join("; "));
+    assert.deepEqual(raw.findings.filter((f) => f.objectId === life.paymentIntent.id), []);
     assert.equal(await tierOf(m.userId), "legendary", "the subscription in this account still qualifies");
     const [entry] = await db.select().from(adminActionsTable)
       .where(and(eq(adminActionsTable.subjectMemberId, m.userId), eq(adminActionsTable.action, "member_membership_record_ended")));
@@ -444,10 +449,13 @@ describe("Issue #1820: End this record, for a membership record Stripe does not 
     await recordedP;
     let settled = false;
     const ending = endRecordAsAdmin(item.id, actor(admin.userId), "Old account").then((r) => { settled = true; return r; });
-    await new Promise((r) => setTimeout(r, 400));
-    assert.equal(settled, false, "the ending waits for the recording's lock");
-    release();
-    await recording;
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      assert.equal(settled, false, "the ending waits for the recording's lock");
+    } finally {
+      release();
+      await recording;
+    }
     assert.deepEqual(await ending, { outcome: "ended" });
     assert.equal((await itemFor(sub.subscription.id))!.status, "resolved");
 
@@ -470,12 +478,124 @@ describe("Issue #1820: End this record, for a membership record Stripe does not 
     let done = false;
     const stale2 = [{ ...stale[0]!, objectId: life, relatedIds: [life] }];
     const recording2 = db.transaction((tx) => recordFindings(tx, acct(), false, stale2, new Set(), new Date())).then(() => { done = true; });
-    await new Promise((r) => setTimeout(r, 400));
-    assert.equal(done, false, "the recording waits for the ending's lock");
-    release2();
-    await endingTx;
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      assert.equal(done, false, "the recording waits for the ending's lock");
+    } finally {
+      release2();
+      await endingTx;
+    }
     await recording2;
     assert.equal((await itemFor(life))!.status, "resolved", "the stale finding did not reopen the item");
+  });
+
+  it("an ended lifetime payment's disputes are still reconciled once its account is back; it still grants nothing", async () => {
+    const old = useAccount();
+    const m = await member();
+    const admin = await member({ admin: true });
+    const life = old.buyOnce(m.customer, m.userId, "lifetime");
+    await deliver(...life.events);
+    const opened = old.openDispute(life.paymentIntent.id);
+    await deliver(...opened.events); // our record: an open dispute, holding the member's deletion
+    useAccount();
+    await check();
+    const item = await itemFor(life.paymentIntent.id);
+    assert.deepEqual(await endRecordAsAdmin(item!.id, actor(admin.userId), "Old account"), { outcome: "ended" });
+    old.closeDispute(opened.dispute.id, "won"); // withheld: the closure is missed
+    reconnect(old);
+    const raw = await compare();
+    assert.equal(raw.complete, true, raw.incomplete.join("; "));
+    assert.deepEqual(raw.findings.filter((f) => f.objectId === opened.dispute.id).map((f) => f.kind), ["dispute_differs"], JSON.stringify(raw.findings));
+    assert.deepEqual(raw.findings.filter((f) => f.objectId === life.paymentIntent.id), [], "nothing about the ended payment's access");
+    __setStripeCheckDepsForTest({ repairs: true });
+    const run = await check();
+    assert.equal(run.complete, true, run.incomplete.join("; "));
+    const [d] = await db.select().from(entitlementSourceDisputesTable).where(eq(entitlementSourceDisputesTable.stripeDisputeId, opened.dispute.id));
+    assert.equal(d?.isTerminal, true, "the missed closure is put right, so it no longer holds deletion");
+    assert.equal(await tierOf(m.userId), "registered", "ended stays ended (Q4: 1)");
+  });
+
+  it("an ended lifetime payment Stripe fails to return makes the run incomplete but records nothing about it", async () => {
+    const { m, admin } = await (async () => {
+      const old = useAccount();
+      const m = await member();
+      const admin = await member({ admin: true });
+      const life = old.buyOnce(m.customer, m.userId, "lifetime");
+      await deliver(...life.events);
+      useAccount();
+      await check();
+      const item = await itemFor(life.paymentIntent.id);
+      assert.deepEqual(await endRecordAsAdmin(item!.id, actor(admin.userId), "Old account"), { outcome: "ended" });
+      return { m, admin, life };
+    })();
+    void m; void admin;
+    account.failNextReads("payment_intent", 1);
+    const raw = await compare();
+    assert.equal(raw.complete, false);
+    assert.deepEqual(raw.findings.filter((f) => f.userId === m.userId), []);
+  });
+
+  it("recording a new item while the real ending runs completes both, whichever waits", async () => {
+    const { m, admin, sub, item } = await missingSubscription();
+    // A brand-new item about the ended-to-be object (the insert's foreign key reaches the member row).
+    const fresh = [{ objectId: sub.subscription.id, kind: "unreadable" as const, action: "reread" as const, userId: m.userId, sentence: "Stripe could not be read.", relatedIds: [sub.subscription.id] }];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let recorded!: () => void;
+    const recordedP = new Promise<void>((r) => { recorded = r; });
+    const recording = db.transaction(async (tx) => {
+      await recordFindings(tx, acct(), false, fresh, new Set(), new Date());
+      recorded();
+      await gate;
+    });
+    await recordedP;
+    let settled = false;
+    const ending = endRecordAsAdmin(item.id, actor(admin.userId), "Old account").then((r) => { settled = true; return r; });
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      assert.equal(settled, false, "the ending waits for the recording, at the member row");
+    } finally {
+      release();
+      await recording;
+    }
+    assert.deepEqual(await ending, { outcome: "ended" });
+    assert.equal((await itemFor(sub.subscription.id, "unreadable"))!.status, "resolved");
+    // And after it: a new superseded item is dropped; an independent billing item about the member is still recorded.
+    await db.transaction((tx) => recordFindings(tx, acct(), false, [
+      { ...fresh[0]!, kind: "access_kept", action: "repair", sentence: "stale" },
+      { objectId: `${sub.subscription.id}_other`, kind: "two_billable_subscriptions", action: "another_action", userId: m.userId, sentence: "two", relatedIds: [] },
+    ], new Set(), new Date()));
+    assert.equal(await itemFor(sub.subscription.id, "access_kept"), undefined);
+    assert.equal((await itemFor(`${sub.subscription.id}_other`, "two_billable_subscriptions"))?.status, "open");
+  });
+
+  it("recording holds the member rows it will reference before it takes any object lock", async () => {
+    const { m, sub, admin } = await missingSubscription();
+    await endRecordAsAdmin((await itemFor(sub.subscription.id))!.id, actor(admin.userId), "Old account");
+    // A stale finding about the ended record: dropped, so nothing is inserted and no foreign key is checked.
+    const stale = [{ objectId: sub.subscription.id, kind: "unverifiable" as const, action: "another_action" as const, userId: m.userId, sentence: "stale", relatedIds: [] }];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let recorded!: () => void;
+    const recordedP = new Promise<void>((r) => { recorded = r; });
+    const recording = db.transaction(async (tx) => {
+      await recordFindings(tx, acct(), false, stale, new Set(), new Date(), [admin.userId]);
+      recorded();
+      await gate;
+    });
+    await recordedP;
+    try {
+      for (const id of [m.userId, admin.userId]) {
+        await assert.rejects(
+          db.transaction((tx) => tx.execute(sql`SELECT id FROM users WHERE id = ${id} FOR UPDATE NOWAIT`)),
+          (err: unknown) => /could not obtain lock/.test(String((err as { cause?: { message?: string } }).cause?.message ?? err)),
+          `the recording holds ${id}'s row`,
+        );
+      }
+    } finally {
+      release();
+      await recording;
+    }
   });
 
   /** A lifetime record naming a payment the active account does not have, with its open item. */

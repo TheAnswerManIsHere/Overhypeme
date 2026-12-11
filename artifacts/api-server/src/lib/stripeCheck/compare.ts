@@ -367,6 +367,22 @@ async function checkSubscriptionSource(run: Run, stripe: StripeApi, row: SourceR
   }
 }
 
+/**
+ * Whether Stripe has an ended lifetime record's payment (Issue #1820). Absent
+ * is the settled state and records nothing; a failed read makes the run
+ * incomplete, as any read we could not finish does, but records no finding:
+ * the ending already answered what our record says about the payment.
+ */
+async function endedPaymentIsPresent(run: Run, stripe: StripeApi, pi: string): Promise<boolean> {
+  try {
+    await stripe.paymentIntents.retrieve(pi);
+    return true;
+  } catch (err) {
+    if (!isStripeResourceMissing(err)) run.incomplete.push(`ended lifetime payment ${pi}: Stripe did not answer`);
+    return false;
+  }
+}
+
 /** False when the payment was not read (absent from this Stripe account, or unreadable), so its disputes are not listed. */
 async function checkLifetimeSource(run: Run, stripe: StripeApi, row: SourceRow, held: boolean): Promise<boolean> {
   const pi = row.providerRef!;
@@ -718,9 +734,18 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
     run.checkStop();
     // An admin ended this record because Stripe did not have its object
     // (Issue #1820): its entitlement is settled and permanent, so nothing
-    // about it is compared. It stays in `local`, so Stripe → ours still
-    // recognises its subscription or its checkout as recorded.
-    if (row.adminEndedAt !== null) continue;
+    // about its access is compared. It stays in `local`, so Stripe → ours
+    // still recognises its subscription or its checkout as recorded.
+    if (row.adminEndedAt !== null) {
+      // Its disputes are another matter: an open one holds the member's
+      // deletion whatever the access. A lifetime payment's are read only
+      // here, so if Stripe has the payment again they are reconciled as ever;
+      // while Stripe still does not, there is nothing to read and nothing to say.
+      if (row.sourceType === "stripe_lifetime_payment" && await endedPaymentIsPresent(run, stripe, row.providerRef!)) {
+        await checkDisputesOn(run, stripe, row.providerRef!, row.userId, local.disputes);
+      }
+      continue;
+    }
     if (row.sourceType === "stripe_subscription") await checkSubscriptionSource(run, stripe, row, local.held.has(row.id));
     else {
       if (await checkLifetimeSource(run, stripe, row, local.held.has(row.id))) await checkDisputesOn(run, stripe, row.providerRef!, row.userId, local.disputes);

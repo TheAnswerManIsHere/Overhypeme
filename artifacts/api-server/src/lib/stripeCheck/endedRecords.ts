@@ -10,9 +10,10 @@
  *
  *  - the ending takes the object's lock, sets the ending, and resolves the
  *    open items of the superseded kinds about the object;
- *  - recording takes every object's lock its findings name (in key order, so
- *    two recorders cannot deadlock), re-reads which of them are ended under
- *    the lock, and drops a superseded-kind finding about an ended object.
+ *  - recording takes the member rows it will reference first, then every
+ *    object's lock its findings name (in key order, so two recorders cannot
+ *    deadlock) — the ending's own order — re-reads which of them are ended
+ *    under the lock, and drops a superseded-kind finding about an ended object.
  *
  * Whichever commits first, no superseded-kind item about an ended record is
  * open afterwards. Findings of other kinds (two billable subscriptions, a

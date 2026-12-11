@@ -111,9 +111,11 @@ interface ConfirmDialogProps {
   pausesWhenReadOnly?: boolean;
   /** Why the action failed, shown inside the dialog, which stays open (the panel's banner sits behind it). */
   error?: string | null;
+  /** False while what the confirmation depends on has not loaded (a plan switch's cost preview): confirming is disabled. */
+  ready?: boolean;
 }
 
-function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, loading, onConfirm, onCancel, pausesWhenReadOnly = false, error = null }: ConfirmDialogProps) {
+function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, loading, onConfirm, onCancel, pausesWhenReadOnly = false, error = null, ready = true }: ConfirmDialogProps) {
   const titleId = useId();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -132,7 +134,7 @@ function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, l
               variant="outline"
               size="sm"
               onClick={onConfirm}
-              disabled={loading}
+              disabled={loading || !ready}
               className={isDestructive ? "border-destructive text-destructive hover:bg-destructive/10" : "border-primary text-primary hover:bg-primary/10"}
             >
               {loading ? <BusyLabel>Processing...</BusyLabel> : confirmLabel}
@@ -412,7 +414,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   }
 
   async function handleSwitchPlan() {
-    if (!targetAnnualPriceId) return;
+    if (!targetAnnualPriceId || !prorationPreview) return;
     setSwitchLoading(true);
     setError(null);
     setDialogError(null);
@@ -753,6 +755,9 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           confirmLabel="Confirm Switch"
           pausesWhenReadOnly
           loading={switchLoading || previewLoading}
+          // The switch is confirmed only once its cost has been shown (Issue #1820 review):
+          // a failed preview leaves the dialog open with its error and nothing to confirm.
+          ready={prorationPreview !== null}
           onConfirm={handleSwitchPlan}
           onCancel={() => { setShowSwitchDialog(false); setProrationPreview(null); setDialogError(null); }}
           error={dialogError}

@@ -603,6 +603,18 @@ describe("SubscriptionPanel when Stripe does not have the subscription", () => {
     await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain(MISSING));
   });
 
+  it("after a failed preview, Confirm Switch stays disabled and no switch is sent", async () => {
+    const fetchMock = fetchWith({ "/api/stripe/subscription/switch-preview": { status: 502, body: { error: "Unable to preview subscription change. Please try again." } } });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Switch to Annual/i }));
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain("Unable to preview subscription change"));
+    const confirm = screen.getByRole("button", { name: /Confirm Switch/i }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/api/stripe/subscription/switch-plan"))).toBe(false);
+  });
+
   it("shows the sentence inside the Switch dialog when the switch itself finds it missing", async () => {
     vi.stubGlobal("fetch", fetchWith({
       "/api/stripe/subscription/switch-preview": { status: 200, body: { amountDue: 1000, currency: "usd", lines: [] } },
