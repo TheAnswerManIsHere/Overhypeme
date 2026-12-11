@@ -11,6 +11,7 @@ export const MEMBER_TIP_IDS = [
   "getting-started#what-is-my-handle",
   "making-memes#what-is-the-watermark",
   "making-memes#who-can-see-my-meme",
+  "overhypes#who-can-see-my-overhype",
   "overhypes#why-do-i-have-to-tick-a-permission-box",
   "submitting-facts#what-does-preview-check"
 ] as const;

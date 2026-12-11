@@ -264,6 +264,12 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "overhypes",
+    "section": "who-can-see-my-overhype",
+    "sectionTitle": "Who can see my Overhype?",
+    "text": "Who can see my Overhype? New Overhypes are public, so anyone with the link can see them and they can appear on your public page. Private Overhypes are only for you: their link won't open for anyone else. Making Overhypes private is a Legendary feature. You can change who can see an Overhype later from its page."
+  },
+  {
+    "doc": "overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
     "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete . Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."

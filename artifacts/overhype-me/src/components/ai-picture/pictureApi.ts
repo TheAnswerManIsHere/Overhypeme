@@ -9,6 +9,7 @@
 import type { AspectRatio } from "@/components/meme-builder/types";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
+import type { VisibilityCopy } from "@/components/meme-builder/copy";
 
 export interface GagOption {
   gagId: number;
@@ -180,7 +181,8 @@ export function requestPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck
 export const OVERHYPE_VISIBILITY_COPY = {
   groupLabel: "Who can see this Overhype",
   privateHelper: "Only you. The link won't open for anyone else.",
-};
+  subject: "overhype",
+} satisfies VisibilityCopy;
 
 /** The Overhype page for a fact (`/facts/:id/overhype`), optionally starting on a gag, or on "Someone else" (`?who=someone`). */
 export function overhypePagePath(factId: string | number, opts: { gagId?: number; who?: "someone" } = {}): string {
