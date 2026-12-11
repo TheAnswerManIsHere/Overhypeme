@@ -1,4 +1,4 @@
-import { BRAND_ORANGE } from "@workspace/api-zod";
+import { BRAND_ORANGE, renderTemplateSegments, resolveIdentityForms } from "@workspace/api-zod";
 import { factPublicRaw } from "../lib/reports/restrictions";
 import { db } from "@workspace/db";
 import { emailListChoicesTable, factOfTheDaySendsTable, usersTable } from "@workspace/db/schema";
@@ -43,12 +43,36 @@ function secondaryButton(href: string, label: string): string {
 </table>`;
 }
 
-/** The day's picture (Issue #1817): full width of the content column, opening the fact's page. The plain-text part carries none. */
-function pictureBlock(pictureUrl: string, factPageUrl: string, factText: string): string {
-  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;">
+/** One run of a rendered fact; `isName` marks the member's name, drawn in the brand colour as the site does. */
+export type FactRun = { text: string; isName: boolean };
+
+/** The site's fact card (`HeroFactCard`, its full-width layout), in email-safe inline styles: the site's card and secondary colours, its orange border at 30%. */
+const CARD_BG = "#1d1b1e"; // --card: hsl(280 5% 11%)
+const CARD_BORDER = "rgba(255,102,0,0.3)"; // border-primary/30
+const PICTURE_BG = "#242428"; // --secondary: hsl(240 5% 15%)
+const FACT_FOREGROUND = "#fafafa"; // --foreground: hsl(0 0% 98%)
+
+/**
+ * The fact and the day's picture as one card, the fact above (Issue #1833;
+ * David, 2026-12-11): the fact set as the site sets it, Oswald bold, upper
+ * case, tight, in straight quotes, the member's name in orange; the picture
+ * below at the card's full width, opening the fact's page (Issue #1817). The
+ * plain-text part carries no picture.
+ */
+function factCard(runs: readonly FactRun[], pictureUrl: string, factPageUrl: string): string {
+  const plain = runs.map((r) => r.text).join("");
+  const fact = runs
+    .map((r) => (r.isName ? `<span style="color:${BRAND_ORANGE};">${escapeHtml(r.text)}</span>` : escapeHtml(r.text)))
+    .join("");
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 32px;background:${CARD_BG};border:1px solid ${CARD_BORDER};border-radius:20px;border-collapse:separate;">
   <tr>
-    <td align="center">
-      <a href="${factPageUrl}" target="_blank" style="display:block;text-decoration:none;"><img src="${escapeHtml(pictureUrl)}" width="520" alt="${escapeHtml(factText)}" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:12px;background:#1f1f22;color:#888888;font-family:'Inter',-apple-system,sans-serif;font-size:13px;" /></a>
+    <td style="padding:14px 14px 16px;">
+      <h2 style="margin:0;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:22px;font-weight:700;line-height:1.05;letter-spacing:-0.5px;text-transform:uppercase;color:${FACT_FOREGROUND};mso-font-alt:'Arial Narrow';mso-line-height-rule:exactly;">&quot;${fact}&quot;</h2>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" style="padding:0;background:${PICTURE_BG};border-radius:0 0 19px 19px;">
+      <a href="${factPageUrl}" target="_blank" style="display:block;text-decoration:none;"><img src="${escapeHtml(pictureUrl)}" width="520" alt="${escapeHtml(plain)}" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:0 0 19px 19px;background:${PICTURE_BG};color:#888888;font-family:'Inter',-apple-system,sans-serif;font-size:13px;" /></a>
     </td>
   </tr>
 </table>`;
@@ -56,16 +80,19 @@ function pictureBlock(pictureUrl: string, factPageUrl: string, factText: string)
 
 /**
  * The Fact of the Day email. `factText` is the fact already rendered with the
- * member's name and pronouns, as plain text: it is escaped here before it goes
- * into the HTML (fact text is community-written). `pictureUrl` is the day's
+ * member's name and pronouns: plain text, or the runs `factRunsFor` gives so
+ * the name is drawn in orange. It is escaped here before it goes into the HTML
+ * (fact text is community-written). `pictureUrl` is the day's
  * picture address for this member (lib/factOfTheDayPicture.ts).
  */
 export function buildFactOfTheDayEmail(
-  factText: string,
+  factTextOrRuns: string | readonly FactRun[],
   factId: number,
   links: ListFooterLinks,
   pictureUrl: string,
 ): { subject: string; text: string; html: string } {
+  const runs: readonly FactRun[] = typeof factTextOrRuns === "string" ? [{ text: factTextOrRuns, isName: false }] : factTextOrRuns;
+  const factText = runs.map((r) => r.text).join("");
   const { sendToFriendUrl, makeAboutSomeoneUrl } = factOfTheDayLinks(getSiteBaseUrl(), factId);
 
   const subject = "⚡ Your Daily Overhype.me Fact";
@@ -88,14 +115,7 @@ export function buildFactOfTheDayEmail(
   const body = `
 <h1 style="margin:0 0 6px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">Today's Fact.</h1>
 <p style="margin:0 0 28px;font-size:13px;color:#888888;text-transform:uppercase;letter-spacing:2px;font-family:'Inter',-apple-system,sans-serif;">Hand-picked from the database of greatness</p>
-${pictureBlock(pictureUrl, `${getSiteBaseUrl().replace(/\/+$/, "")}/facts/${factId}`, factText)}
-<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 32px;">
-  <tr>
-    <td style="border-left:4px solid ${BRAND_ORANGE};padding:16px 20px;background:#1f1f22;border-radius:10px;">
-      <p style="margin:0;font-size:17px;color:#dddddd;line-height:1.75;font-style:italic;font-family:'Inter',-apple-system,sans-serif;">&ldquo;${escapeHtml(factText)}&rdquo;</p>
-    </td>
-  </tr>
-</table>
+${factCard(runs, pictureUrl, `${getSiteBaseUrl().replace(/\/+$/, "")}/facts/${factId}`)}
 ${ctaButton(sendToFriendUrl, "Send this to a friend")}
 ${secondaryButton(makeAboutSomeoneUrl, "Overhype It")}
 ${divider()}
@@ -153,6 +173,13 @@ export async function pickFact(
   return row ? { id: Number(row.id), text: row.text } : null;
 }
 
+/** `factFor`'s reading in runs, the member's name marked so the email draws it in orange as the site does; a member with no name gets the canonical reading, unmarked. */
+export function factRunsFor(fact: Fact, member: Pick<Recipient, "displayName" | "pronouns">, canonical = renderCanonical(fact.text)): FactRun[] {
+  return member.displayName
+    ? renderTemplateSegments(fact.text, resolveIdentityForms(member.displayName, member.pronouns ?? null))
+    : [{ text: canonical, isName: false }];
+}
+
 /** The fact as one member reads it: their name and pronouns, or the canonical reading for a member with no name. */
 export function factFor(fact: Fact, member: Pick<Recipient, "displayName" | "pronouns">, canonical = renderCanonical(fact.text)): string {
   return member.displayName
@@ -189,7 +216,7 @@ export async function queueFactOfTheDay(
     // email would go to an address they have left, so it is not queued.
     if (!token) { skipped++; continue; }
     const unsub = listUnsubscribeParts(site, token, "fact_of_the_day");
-    const { subject, text, html } = buildFactOfTheDayEmail(factFor(fact, user, canonical), fact.id, {
+    const { subject, text, html } = buildFactOfTheDayEmail(factRunsFor(fact, user, canonical), fact.id, {
       preferencesUrl: unsub.preferencesUrl,
       unsubscribeUrl: unsub.pageUrl,
     }, factOfTheDayPictureUrl(site, fact.id, ownSlugs.get(user.id) ?? null));

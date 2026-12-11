@@ -189,13 +189,13 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
   describe("the email", () => {
     const LINKS = { preferencesUrl: "https://overhype.me/profile#email", unsubscribeUrl: "https://overhype.me/unsubscribe#t=T&topic=fact_of_the_day" };
 
-    it("puts the picture above the fact, linked to the fact's page; the plain text is as it was", () => {
+    it("puts the fact above the picture (Issue #1833), the picture linked to the fact's page; the plain text is as it was", () => {
       const url = factOfTheDayPictureUrl("https://overhype.me/", 7, "abc123");
       assert.equal(url, "https://overhype.me/api/facts/7/email-picture?overhype=abc123");
       const withPicture = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, url);
       const other = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, factOfTheDayPictureUrl("https://overhype.me", 7, null));
       assert.ok(withPicture.html.includes(`<img src="${url}"`));
-      assert.ok(withPicture.html.indexOf(url) < withPicture.html.indexOf("Raena wins."), "the picture comes before the fact");
+      assert.ok(withPicture.html.indexOf("Raena wins.") < withPicture.html.indexOf("<img src="), "the fact comes before the picture");
       assert.match(withPicture.html, /<a href="[^"]*\/facts\/7" target="_blank"[^>]*><img src=/);
       assert.equal(withPicture.text, other.text, "the plain text does not depend on the picture");
       assert.ok(!withPicture.text.includes("email-picture"), "the plain text carries no picture");

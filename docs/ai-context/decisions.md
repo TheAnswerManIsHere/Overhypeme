@@ -13,6 +13,12 @@
 
 ---
 
+### 2026-12-11 · The Fact of the Day email shows the fact above its picture, set as the site sets it (Issue #1833; overrides part of PLAN_FOTD_PICTURE)
+- **Decision:** In the Fact of the Day email the fact comes first and the day's picture follows, in one card styled like the site's fact card (`HeroFactCard`, its full-width layout): Oswald, bold, upper case, tight, in straight quotes, the member's name in orange, on the site's card colour with its orange border; the picture fills the card's lower part and still opens the fact's page. The italic grey quote in a dark box with an orange left border is gone. The plain-text part is unchanged.
+- **Why:** David, failing T7 of the UAT of PR #1823 on 2026-12-11, in his words: "Change the visual of the fact text to match the way it looks on the site. Put the fact text above the Overhype." His override of the approved plan `docs/plans/PLAN_FOTD_PICTURE.md`, which put the picture above the quote and listed the text as must-not-change. No dissent recorded: matching the site makes the email read as the product.
+- **Reference:** `artifacts/api-server/src/jobs/factOfTheDay.ts` (`factCard`, `factRunsFor`); Issue #1833; workstream #1817.
+- **Revisit if:** a mail client David reads in breaks the card (the font, the rounded corners or the orange border), or the site's fact card changes its look.
+
 ### 2026-12-10 · Every member surface is built as if it were already an installed phone app: nothing opens in a new tab (Issue #1731, version 4)
 - **Decision:** Member-facing screens keep the member inside the product. A picture, a detail or a choice opens in a modal or a sheet over the page, with a large, easy-to-find X or Close, never in a new browser tab. A step that must leave the product (an outside payment page, a link to another site) is the exception and says so. First application: a fact page's picture opens large in a modal that keeps its face cut-out, replacing the new tab version 4 first shipped.
 - **Why:** David, 2026-12-10: once launched with critical mass, Overhype.me becomes an app installed on the phone, and "the idea of multiple browser tabs doesn't translate well there so we should think about what the UX will be like as an app." A new tab also showed the bare image file, without its oval. A modal behaves the same on the web and in an app shell.
