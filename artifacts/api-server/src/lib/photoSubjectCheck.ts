@@ -184,6 +184,11 @@ export async function requestSubjectCheck(objectPath: string, userId: string): P
 
 /** A photo's stored check, read only: never asks for one. Unchecked when the photo is not this member's live photo. */
 export async function readSubjectCheck(objectPath: string, userId: string): Promise<StoredSubjectCheck> {
+  return (await readSubjectCheckWithAnalysis(objectPath, userId)).check;
+}
+
+/** The stored check with the verdict's fields it was read from, for a caller that words its own refusal (lib/profilePhotoCheck.ts). Read only. */
+export async function readSubjectCheckWithAnalysis(objectPath: string, userId: string): Promise<{ check: StoredSubjectCheck; analysis: AnalysisVerdictFields | null }> {
   const [row] = await db.select(SUBJECT_CHECK_COLUMNS).from(t).where(checkablePhoto(objectPath, userId)).limit(1);
-  return row ? storedSubjectOf(row) : { state: "unchecked" };
+  return row ? { check: storedSubjectOf(row), analysis: row.analysis } : { check: { state: "unchecked" }, analysis: null };
 }

@@ -423,7 +423,7 @@ export default function Profile() {
                     {!hasCustomPhoto && (
                       <PausedWhenReadOnly>
                         <Button onClick={photo.choose} disabled={photo.uploading} size="sm" className="gap-2">
-                          {photo.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Uploading…</> : <><Camera className="w-4 h-4" /> Add Photo</>}
+                          {photo.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> {photo.busyLabel}</> : <><Camera className="w-4 h-4" /> Add Photo</>}
                         </Button>
                       </PausedWhenReadOnly>
                     )}

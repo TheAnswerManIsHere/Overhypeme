@@ -16,6 +16,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import {
   buildFactOfTheDayEmail,
   factFor,
+  factRunsFor,
   factOfTheDayLinks,
   NO_REPEAT_DAYS,
   pickFact,
@@ -129,6 +130,24 @@ describe("the Fact of the Day email", () => {
     assert.equal(factFor(fact, { displayName: "Raena", pronouns: "she/her" }), "Raena once out-stared the sun. She blinks for no one.");
     const unnamed = factFor(fact, { displayName: null, pronouns: null });
     assert.ok(!/\{[A-Za-z_|]+\}/.test(unnamed), `no token left: ${unnamed}`);
+  });
+
+  it("sets the fact as the site's fact card does, above the picture: Oswald, bold, upper case, straight quotes, the member's name in orange (Issue #1833)", () => {
+    const fact = { id: 1, text: "{NAME_POSSESSIVE} stare once out-stared the sun. {Subj} {blinks|blink} for no one." };
+    const runs = factRunsFor(fact, { displayName: "Raena", pronouns: "she/her" });
+    assert.equal(runs.map((r) => r.text).join(""), factFor(fact, { displayName: "Raena", pronouns: "she/her" }), "the runs read exactly as the plain reading");
+    assert.deepEqual(runs.filter((r) => r.isName).map((r) => r.text), ["Raena's"], "the possessive name is one orange run");
+    const { html, text } = buildFactOfTheDayEmail(runs, 7, LINKS, PICTURE);
+    const heading = html.match(/<h2 style="([^"]*)">([\s\S]*?)<\/h2>/);
+    assert.ok(heading, "the fact is a heading");
+    for (const rule of ["font-family:'Oswald'", "font-weight:700", "text-transform:uppercase", "line-height:1.05"]) assert.ok(heading[1]!.includes(rule), rule);
+    assert.ok(!heading[1]!.includes("italic"), "no longer the italic quote");
+    assert.equal(heading[2], `&quot;<span style="color:#FF6600;">Raena&#39;s</span> stare once out-stared the sun. She blinks for no one.&quot;`);
+    assert.ok(html.indexOf("<h2") < html.indexOf(`<img src="${PICTURE}"`), "the fact is above the picture");
+    assert.ok(!html.includes("border-left:4px"), "the old quote box is gone");
+    assert.ok(text.includes(`"Raena's stare once out-stared the sun. She blinks for no one."`), "the plain text reads the fact unmarked");
+    const unnamed = factRunsFor(fact, { displayName: null, pronouns: null });
+    assert.ok(unnamed.every((r) => !r.isName), "a member with no name gets the canonical reading, with no orange name");
   });
 
   it("escapes the fact text in the HTML, so a hostile fact cannot inject markup", () => {

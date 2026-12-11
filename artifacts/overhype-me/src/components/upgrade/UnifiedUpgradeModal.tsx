@@ -26,6 +26,7 @@ import { LEGENDARY_CREDITS_PERK, LEGENDARY_PERKS } from "@/components/pricing/le
 
 export type UpgradeModalContext =
   | "private-meme"
+  | "private-overhype"
   | "detail-upsell";
 
 interface Props {
@@ -48,6 +49,7 @@ function navigateToUpgrade() {
 
 const CONTEXT_HEADLINES: Record<UpgradeModalContext, string> = {
   "private-meme": "Go Legendary to keep memes private.",
+  "private-overhype": "Go Legendary to keep Overhypes private.",
   "detail-upsell": "Go Legendary to unlock the full kit.",
 };
 

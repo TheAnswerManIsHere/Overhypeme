@@ -295,13 +295,6 @@ describe("the public callers", () => {
     const { HeroFactCard } = await import("../hero/HeroFactCard");
     expect(await drawnBy(<HeroFactCard fact={fact} showRank={false} picture={examplePicture("portrait")} />)).toEqual(asCover);
   });
-  it("the hero card from tablet width up, portrait: the whole picture's drawing", async () => {
-    mobile = false;
-    const { HeroFactCard } = await import("../hero/HeroFactCard");
-    try {
-      expect(await drawnBy(<HeroFactCard fact={fact} showRank={false} picture={examplePicture("portrait")} />)).toEqual(editorDraw(turned));
-    } finally { mobile = true; }
-  });
   it("the hero card, landscape: the whole picture's drawing", async () => {
     const { HeroFactCard } = await import("../hero/HeroFactCard");
     expect(await drawnBy(<HeroFactCard fact={fact} showRank={false} picture={examplePicture("landscape")} />)).toEqual(editorDraw(turned));

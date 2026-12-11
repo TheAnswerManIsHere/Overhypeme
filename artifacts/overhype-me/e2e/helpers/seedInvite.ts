@@ -37,3 +37,12 @@ export async function followSeededInvite(page: Page): Promise<string> {
   }
   throw new Error("Every invite in the E2E pool is used: re-run scripts/seed-e2e-test-accounts.ts on a fresh test database.");
 }
+
+/**
+ * Answers the page's invite check as held, for a spec that only needs the
+ * invited Create account form on screen (#1816) and creates no account; a
+ * spec that signs up follows a real invite with `followSeededInvite`.
+ */
+export async function stubInviteHeld(page: Page): Promise<void> {
+  await page.route(/\/api\/invite\/held$/, (r) => r.fulfill({ json: { held: true } }));
+}

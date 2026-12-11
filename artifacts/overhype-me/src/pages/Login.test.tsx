@@ -1,7 +1,7 @@
 /**
  * The sign-in page's word to a suspended account (#1099; launch Phase 16 plan, design E).
  *
- * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541).
+ * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541); and that the Create account side shows no form and no Google or Apple button until the server confirms a followed invite, the invite panel, a checking line or a retry standing in for them (#1816).
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -78,9 +78,9 @@ describe("Login — an email sign-up carries the page it started from (Issue #12
   async function registerFrom(search: string) {
     window.history.replaceState(null, "", `/signup${search}`);
     route.path = "/signup";
-    fetchMock.mockReturnValue(answer(201, { user: { id: "u1", email: "alex@example.com" } }));
+    fetchMock.mockImplementation((url: string) => (url === "/api/invite/held" ? answer(200, { held: true }) : answer(201, { user: { id: "u1", email: "alex@example.com" } })));
     render(<Login />);
-    fireEvent.change(screen.getByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
+    fireEvent.change(await screen.findByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
     fireEvent.change(screen.getByPlaceholderText("First"), { target: { value: "Alex" } });
     fireEvent.change(screen.getByPlaceholderText("Last"), { target: { value: "Franklin" } });
     fireEvent.change(screen.getByPlaceholderText("Min 8 characters"), { target: { value: "hunter2222" } });
@@ -108,12 +108,12 @@ describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
     return screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")?.textContent ?? null;
   }
 
-  it("opens /signup on Create account, its fields shown", () => {
+  it("opens /signup on Create account, its fields shown", async () => {
     route.path = "/signup";
     render(<Login />);
     expect(selected()).toBe("Create account");
     expect(screen.getByRole("heading", { name: "CREATE ACCOUNT" })).toBeTruthy();
-    expect(screen.getByPlaceholderText("Min 8 characters")).toBeTruthy();
+    expect(await screen.findByPlaceholderText("Min 8 characters")).toBeTruthy();
   });
 
   it("opens /login on Sign in", () => {
@@ -122,14 +122,14 @@ describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
     expect(screen.getByRole("heading", { name: "SIGN IN" })).toBeTruthy();
   });
 
-  it("shows both sides on both pages, and no longer hides sign-up behind a small link", () => {
+  it("shows both sides on both pages, and no longer hides sign-up behind a small link", async () => {
     for (const path of ["/login", "/signup"]) {
       route.path = path;
       const { unmount } = render(<Login />);
       expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Sign in", "Create account"]);
       expect(screen.queryByText(/Don't have an account\?/)).toBeNull();
       expect(screen.queryByText(/Already have an account\?/)).toBeNull();
-      expect(screen.getByText(/CONTINUE WITH GOOGLE/)).toBeTruthy();
+      expect(await screen.findByText(/CONTINUE WITH GOOGLE/)).toBeTruthy();
       expect(screen.getByText(/CONTINUE WITH APPLE/)).toBeTruthy();
       unmount();
     }
@@ -149,28 +149,74 @@ describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
   });
 });
 
-describe("Login — joining is by invite (launch Phase 18)", () => {
-  function onSignup(held: boolean, register?: Promise<Response>) {
+describe("Login — no account-creation controls without a followed invite (#1816)", () => {
+  function onSignup(held: boolean | "fail" | "hang", register?: Promise<Response>) {
     window.history.replaceState(null, "", "/signup");
     route.path = "/signup";
-    fetchMock.mockImplementation((url: string) => (url === "/api/invite/held" ? answer(200, { held }) : register ?? answer(500, {})));
+    fetchMock.mockImplementation((url: string) => {
+      if (url !== "/api/invite/held") return register ?? answer(500, {});
+      if (held === "hang") return new Promise<Response>(() => {});
+      if (held === "fail") return answer(500, {});
+      return answer(200, { held });
+    });
     render(<Login />);
   }
 
-  it("says so up front to a browser that has followed no invite", async () => {
+  function creationControlsShown(): boolean {
+    return Boolean(screen.queryByPlaceholderText("your@email.com") || screen.queryByText(/CONTINUE WITH GOOGLE/) || screen.queryByText(/CONTINUE WITH APPLE/));
+  }
+
+  it("shows the invite panel, bold, and no form or Google/Apple buttons, to a browser that has followed no invite", async () => {
     onSignup(false);
-    expect(await screen.findByTestId("signup-invite-only-note")).toBeTruthy();
+    const title = await screen.findByTestId("invite-only-panel-title");
+    expect(title.textContent).toMatch(/by invite for now/);
+    expect(title.className).toMatch(/font-bold/);
+    expect(screen.getByTestId("invite-only-panel").textContent).toMatch(/on this device/);
+    expect(screen.getByTestId("invite-only-panel-support").getAttribute("href")).toBe("/support?category=account");
+    expect(creationControlsShown()).toBe(false);
   });
 
-  it("shows the ordinary form to a browser holding a followed invite", async () => {
+  it("the panel's Sign in goes to the Sign in side", async () => {
+    onSignup(false);
+    fireEvent.click(await screen.findByTestId("invite-only-sign-in"));
+    expect(route.navigate).toHaveBeenCalledWith("/login", { replace: true });
+  });
+
+  it("shows no creation controls while the check is still running", async () => {
+    onSignup("hang");
+    expect(await screen.findByTestId("invite-check-checking")).toBeTruthy();
+    expect(creationControlsShown()).toBe(false);
+  });
+
+  it("a failed check shows no creation controls, and Try again brings the form back for an invited browser", async () => {
+    onSignup("fail");
+    expect(await screen.findByTestId("invite-check-failed")).toBeTruthy();
+    expect(creationControlsShown()).toBe(false);
+    fetchMock.mockImplementation(() => answer(200, { held: true }));
+    fireEvent.click(screen.getByTestId("invite-check-retry"));
+    expect(await screen.findByPlaceholderText("your@email.com")).toBeTruthy();
+    expect(screen.getByText(/CONTINUE WITH GOOGLE/)).toBeTruthy();
+  });
+
+  it("shows the ordinary form and Google/Apple buttons to a browser holding a followed invite", async () => {
     onSignup(true);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/invite/held", expect.anything()));
-    expect(screen.queryByTestId("signup-invite-only-note")).toBeNull();
+    expect(await screen.findByPlaceholderText("your@email.com")).toBeTruthy();
+    expect(screen.getByText(/CONTINUE WITH APPLE/)).toBeTruthy();
+    expect(screen.queryByTestId("invite-only-panel")).toBeNull();
   });
 
-  it("a refused sign-up shows the server's words and the way to support", async () => {
-    onSignup(false, answer(403, { error: "Overhype.me is invite-only for now.", code: "INVITE_REQUIRED" }));
-    fireEvent.change(screen.getByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
+  it("leaves the Sign in side whole, whatever the invite check would say", () => {
+    window.history.replaceState(null, "", "/login");
+    fetchMock.mockImplementation(() => answer(200, { held: false }));
+    render(<Login />);
+    expect(screen.getByPlaceholderText("your@email.com")).toBeTruthy();
+    expect(screen.getByText(/CONTINUE WITH GOOGLE/)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/invite/held", expect.anything());
+  });
+
+  it("an invited sign-up the server still refuses shows the server's words and the way to support", async () => {
+    onSignup(true, answer(403, { error: "Overhype.me is invite-only for now.", code: "INVITE_REQUIRED" }));
+    fireEvent.change(await screen.findByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
     fireEvent.change(screen.getByPlaceholderText("First"), { target: { value: "Alex" } });
     fireEvent.change(screen.getByPlaceholderText("Last"), { target: { value: "Franklin" } });
     fireEvent.change(screen.getByPlaceholderText("Min 8 characters"), { target: { value: "hunter2222" } });

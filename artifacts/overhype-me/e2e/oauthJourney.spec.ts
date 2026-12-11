@@ -76,7 +76,13 @@ async function createAtStep(page: Page): Promise<void> {
   await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: /already have an account\?/i })).toBeVisible();
   expect(await currentUser(page), "nothing is signed in, or created, before the choice").toBeNull();
+  // Without an invite the step offers no new account, only the invite panel (#1816).
+  await expect(page.getByTestId("invite-only-panel")).toBeVisible();
+  await expect(page.getByTestId("sign-in-connect-create")).toHaveCount(0);
+  await expect(page.getByTestId("sign-in-connect-existing")).toBeVisible();
+  // Following an invite and coming back offers it.
   await followSeededInvite(page);
+  await page.reload();
   await page.getByTestId("sign-in-connect-create").click();
 }
 

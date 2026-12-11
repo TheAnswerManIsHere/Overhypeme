@@ -1,9 +1,10 @@
 /**
- * @purpose Proves in a browser that an account in without an invite (launch Phase 18, increment 1; plan PLAN_PHASE18_SEED.md, *Testing Plan*, Browser) is not sent anywhere on arrival, is told the site is invite-only, with the way to ask on the support page, when the server refuses a contribution with INVITE_REQUIRED, and is not trapped: the page stays where it was and the account browses, opens deletion and signs out as before.
+ * @purpose Proves in a browser that a visitor with no followed invite gets no sign-up form and no Google or Apple button on Create account, only the invite panel, and that following an invite brings the form back (#1816); and that an account in without an invite (launch Phase 18, increment 1; plan PLAN_PHASE18_SEED.md, *Testing Plan*, Browser) is not sent anywhere on arrival, is told the site is invite-only, with the way to ask on the support page, when the server refuses a contribution with INVITE_REQUIRED, and is not trapped: the page stays where it was and the account browses, opens deletion and signs out as before.
  * @subsystem accounts-auth
  */
 import { expect, test, type Page } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } from "./helpers/testAccounts";
+import { followSeededInvite } from "./helpers/seedInvite";
 
 /** The seeded account, read by the app as one that came in without an invite. */
 async function asUninvited(page: Page): Promise<void> {
@@ -51,4 +52,26 @@ test("an uninvited account browses freely, is told it is invite-only when refuse
   await expect(page).toHaveURL(/\/account\/deletion/);
   await page.evaluate(() => fetch("/api/auth/logout", { method: "POST" }));
   await expect.poll(() => currentUser(page)).toBeNull();
+});
+
+test("Create account offers no form, and no Google or Apple, until an invite is followed (#1816)", async ({ page }) => {
+  await page.goto("/signup");
+  const panel = page.getByTestId("invite-only-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText(/by invite for now/i);
+  await expect(page.getByPlaceholder("your@email.com")).toHaveCount(0);
+  await expect(page.getByText(/continue with (google|apple)/i)).toHaveCount(0);
+
+  // Sign in is untouched, Google and Apple included.
+  await page.getByTestId("invite-only-sign-in").click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
+  await expect(page.getByText(/continue with google/i)).toBeVisible();
+
+  // Following an invite brings the form back.
+  await followSeededInvite(page);
+  await page.goto("/signup");
+  await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
+  await expect(page.getByText(/continue with apple/i)).toBeVisible();
+  await expect(panel).toHaveCount(0);
 });

@@ -41,3 +41,15 @@ describe("PhotoCropEditor guidance", () => {
     expect(text).not.toMatch(/square inside the circle/i);
   });
 });
+
+describe("PhotoCropEditor busy label (PLAN_PROFILE_PHOTO_CHECK.md)", () => {
+  const props = { file: new File(["x"], "photo.jpg", { type: "image/jpeg" }), onConfirm: vi.fn(), onCancel: vi.fn(), onDecodeError: vi.fn() };
+  it("says Uploading… while busy by default", () => {
+    render(<PhotoCropEditor {...props} busy />);
+    expect(screen.getByTestId("photo-crop-editor").textContent).toContain("Uploading…");
+  });
+  it("says what the parent asks while the photo is checked", () => {
+    render(<PhotoCropEditor {...props} busy busyLabel="Checking your photo…" />);
+    expect(screen.getByTestId("photo-crop-editor").textContent).toContain("Checking your photo…");
+  });
+});

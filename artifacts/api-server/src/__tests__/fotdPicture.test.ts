@@ -4,6 +4,8 @@
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import zlib from "node:zlib";
+import { loadImage } from "@napi-rs/canvas";
 import request from "supertest";
 import sharp from "sharp";
 
@@ -146,6 +148,29 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
       assert.ok(await isPlaceholder((await fetchPicture(factId, o.slug)).body as Buffer), "then the placeholder");
     });
 
+    it("draws the cut-out on a valid picture the canvas decoder refuses (a GPT Image PNG's C2PA manifest)", async () => {
+      // The real file's caBX chunk embeds the generator's SVG icon; the canvas decoder sees "<svg" and fails with
+      // "Invalid SVG image" though the PNG is valid (dev fact 56, 2026-12-11). The same refusal, built here.
+      const plain = await png(800, 1200, "#3366aa");
+      const manifest = Buffer.from('c2pa.icon image/svg+xml <svg width="716" height="716" xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>');
+      const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+        const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+        const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(body) >>> 0);
+        return Buffer.concat([len, body, crc]);
+      };
+      const afterIhdr = 8 + 12 + 13;
+      const signed = Buffer.concat([plain.subarray(0, afterIhdr), chunk("caBX", manifest), plain.subarray(afterIhdr)]);
+      await assert.rejects(loadImage(signed), /Invalid SVG image/, "the decoder refuses it on its own");
+      forgetDrawnCutouts();
+      const { factId } = await fact({ exampleBytes: signed });
+      const res = await fetchPicture(factId);
+      assert.equal(res.status, 200);
+      assert.ok(isJpeg(res.body as Buffer), "the cut-out, not the placeholder");
+      const meta = await sharp(res.body as Buffer).metadata();
+      assert.deepEqual([meta.width, meta.height], [800, 1200]);
+    });
+
     it("serves the placeholder when the cut-out cannot be drawn", async () => {
       forgetDrawnCutouts();
       const { factId } = await fact({ exampleBytes: Buffer.from("not a picture") });
@@ -164,13 +189,13 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
   describe("the email", () => {
     const LINKS = { preferencesUrl: "https://overhype.me/profile#email", unsubscribeUrl: "https://overhype.me/unsubscribe#t=T&topic=fact_of_the_day" };
 
-    it("puts the picture above the fact, linked to the fact's page; the plain text is as it was", () => {
+    it("puts the fact above the picture (Issue #1833), the picture linked to the fact's page; the plain text is as it was", () => {
       const url = factOfTheDayPictureUrl("https://overhype.me/", 7, "abc123");
       assert.equal(url, "https://overhype.me/api/facts/7/email-picture?overhype=abc123");
       const withPicture = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, url);
       const other = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, factOfTheDayPictureUrl("https://overhype.me", 7, null));
       assert.ok(withPicture.html.includes(`<img src="${url}"`));
-      assert.ok(withPicture.html.indexOf(url) < withPicture.html.indexOf("Raena wins."), "the picture comes before the fact");
+      assert.ok(withPicture.html.indexOf("Raena wins.") < withPicture.html.indexOf("<img src="), "the fact comes before the picture");
       assert.match(withPicture.html, /<a href="[^"]*\/facts\/7" target="_blank"[^>]*><img src=/);
       assert.equal(withPicture.text, other.text, "the plain text does not depend on the picture");
       assert.ok(!withPicture.text.includes("email-picture"), "the plain text carries no picture");

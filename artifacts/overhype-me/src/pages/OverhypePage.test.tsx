@@ -105,6 +105,15 @@ describe("an Overhype's own page", () => {
     await waitFor(() => expect(calls.find((c) => c.init?.method === "PATCH")?.init?.body).toBe(JSON.stringify({ isPublic: true })));
   });
 
+  it("a public Overhype's owner without the entitlement: Private sells keeping Overhypes private, never memes (David, 2026-12-11)", async () => {
+    renderAt("/o/rex01", () => ok({ ...owned, isPublic: true, canMakePrivate: false }));
+    fireEvent.click(await screen.findByTestId("meme-visibility-private"));
+    await screen.findByTestId("unified-upgrade-modal");
+    const headline = screen.getByRole("heading").textContent ?? "";
+    expect(headline).toMatch(/go legendary to keep overhypes private/i);
+    expect(headline).not.toMatch(/\bmemes?\b/i);
+  });
+
   // The loop's one button (launch Phase 6, increment 3; Q3: 3, Q4: 1, Q5).
   it("a signed-in visitor's Make your own opens this fact's Overhype page", async () => {
     user = { id: "stranger-2" };
