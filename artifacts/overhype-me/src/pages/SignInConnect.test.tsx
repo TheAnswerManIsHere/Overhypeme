@@ -1,7 +1,7 @@
 /**
  * The "Already have an account?" step says what each choice does (#1396).
  *
- * @purpose Proves the step tells a returning member which button adds this Google or Apple account to their existing account and a new person which one starts a new account, naming both buttons as labelled; that once a choice is made its explainer gives way to the sign-in instruction at the same size; and that the sign-in screen behind "Sign in and connect it" lists the usual ways in and says what happens once they sign in — for either provider.
+ * @purpose Proves the step tells a returning member which button adds this Google or Apple account to their existing account and a new person which one starts a new account, naming both buttons as labelled; that once a choice is made its explainer gives way to the sign-in instruction at the same size; and that the sign-in screen behind "Sign in and connect it" lists the usual ways in and says what happens once they sign in — for either provider; and that without a followed invite (#1816) only Sign in and connect it is offered, beside the invite panel, and is never held up while the invite check runs.
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -24,13 +24,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function pendingFor(provider: "google" | "apple") {
-  fetchMock.mockResolvedValue(new Response(JSON.stringify({
-    provider,
-    email: "alex@example.com",
-    expiresAt: new Date(Date.now() + 600_000).toISOString(),
-    signedIn: null,
-  }), { status: 200, headers: { "content-type": "application/json" } }));
+function json(body: unknown, status = 200): Promise<Response> {
+  return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+}
+
+/** A pending Google or Apple sign-in, and whether this browser holds a followed invite (#1816). */
+function pendingFor(provider: "google" | "apple", held: boolean | "hang" = true) {
+  fetchMock.mockImplementation((url: string) => {
+    if (url === "/api/invite/held") return held === "hang" ? new Promise<Response>(() => {}) : json({ held });
+    return json({ provider, email: "alex@example.com", expiresAt: new Date(Date.now() + 600_000).toISOString(), signedIn: null });
+  });
 }
 
 /** The text of an element, whitespace collapsed, so assertions read as the screen does. */
@@ -43,7 +46,8 @@ describe("SignInConnect — the step says what each choice does (#1396)", () => 
     it(`names both buttons and what each does, for ${name}`, async () => {
       pendingFor(provider);
       render(<SignInConnect />);
-      const step = await screen.findByTestId("sign-in-connect-explainer");
+      await screen.findByTestId("sign-in-connect-create");
+      const step = screen.getByTestId("sign-in-connect-explainer");
       expect(textOf(step)).toBe(
         `Already have an Overhype.me account? Choose Sign in and connect it to add this ${name} account to it, so either one signs you in. ` +
         `New to Overhype.me? Choose Create a new account to start a new account with this ${name} account.`,
@@ -77,6 +81,32 @@ describe("SignInConnect — the step says what each choice does (#1396)", () => 
       fireEvent.click(screen.getByRole("button", { name: "Back" }));
       await waitFor(() => expect(screen.getByTestId("sign-in-connect-explainer")).toBeTruthy());
       expect(screen.queryByTestId("sign-in-connect-choose-explainer")).toBeNull();
+    });
+  }
+});
+
+describe("SignInConnect — no new account without a followed invite (#1816)", () => {
+  for (const [provider, name] of [["google", "Google"], ["apple", "Apple"]] as const) {
+    it(`offers only Sign in and connect it, with the invite panel, for ${name}`, async () => {
+      pendingFor(provider, false);
+      render(<SignInConnect />);
+      expect(await screen.findByTestId("invite-only-panel")).toBeTruthy();
+      expect(screen.queryByTestId("sign-in-connect-create")).toBeNull();
+      expect(screen.queryByTestId("invite-only-sign-in")).toBeNull();
+      expect(textOf(screen.getByTestId("sign-in-connect-explainer"))).toBe(
+        `Already have an Overhype.me account? Choose Sign in and connect it to add this ${name} account to it, so either one signs you in.`,
+      );
+      fireEvent.click(screen.getByTestId("sign-in-connect-existing"));
+      await waitFor(() => expect(screen.getByTestId("sign-in-connect-choose")).toBeTruthy());
+    });
+
+    it(`never holds up Sign in and connect it while the invite check runs, for ${name}`, async () => {
+      pendingFor(provider, "hang");
+      render(<SignInConnect />);
+      expect(await screen.findByTestId("invite-check-checking")).toBeTruthy();
+      expect(screen.queryByTestId("sign-in-connect-create")).toBeNull();
+      fireEvent.click(screen.getByTestId("sign-in-connect-existing"));
+      await waitFor(() => expect(screen.getByTestId("sign-in-connect-choose")).toBeTruthy());
     });
   }
 });

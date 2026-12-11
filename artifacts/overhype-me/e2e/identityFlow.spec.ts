@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { factDetail, memeDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { stubInviteHeld } from "./helpers/seedInvite";
 
 const DESKTOP = { width: 1280, height: 900 };
 /** The sheet opens ~600 ms after the decision turns true; wait well past it before asserting absence. */
@@ -510,6 +511,8 @@ test.describe("The name sheet can be closed (#1557)", () => {
     await stubPublicFacts(page, { facts: [] });
     await page.goto("/search");
     await sheet(page).getByTestId("identity-close").click();
+    // The form is the invited visitor's (#1816).
+    await stubInviteHeld(page);
     await page.goto("/signup");
     await expect(page.getByPlaceholder("First").filter({ visible: true })).toHaveValue("");
   });

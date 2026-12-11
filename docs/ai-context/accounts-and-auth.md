@@ -263,9 +263,16 @@ sign-up without a working invite is refused** (`PLAN_PHASE18_SEED.md`,
 increment 1): `admitBySeedInvite` throws `InviteRequiredError` inside the
 transaction, so no account, session or invite change is kept, and the route
 answers 403 `INVITE_REQUIRED` with the invite-only message. A pending Google
-or Apple identity is left unclaimed to expire. The sign-up page asks
-`GET /invite/held` (read-only, records no open) and, for a browser holding no
-working invite, says up front that joining is by invite; the server decides.
+or Apple identity is left unclaimed to expire. Both account-creation surfaces — the sign-in
+page's Create account side and the Create a new account choice on the Google
+or Apple "Already have an account?" step (`/sign-in/connect`) — ask
+`GET /invite/held` (read-only, records no open) and show their creation
+controls (the form, the Google and Apple buttons, the create choice) only once
+it answers `held: true` (#1816, `PLAN_SEED_NO_SIGNUP_WITHOUT_INVITE.md`).
+Until then `InviteRequired` (`components/account/InviteGate.tsx`) stands in:
+a checking line, a retry after a failed check, or the invite-only panel. The
+connect step's Sign in and connect it never waits on the check. The page is
+presentation only; the server decides.
 
 **Participation follows the joined account.** An account that holds no
 joined invite and no admin tick is `uninvited` (§ Eligibility above): it reads

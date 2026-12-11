@@ -27,6 +27,7 @@ import { stubEvaluations } from "./helpers/evalStubs";
 import { stubPricingReads } from "./helpers/pricingStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken, signInThroughForm } from "./helpers/testAccounts";
+import { stubInviteHeld } from "./helpers/seedInvite";
 
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -125,8 +126,11 @@ test.describe("keyboard journeys: signed-out forms", () => {
 
   test("create account: submitting empty by keyboard shows the errors and keeps focus", async ({ page }) => {
     await visitor(page);
+    // The form is the invited visitor's (#1816).
+    await stubInviteHeld(page);
     await page.goto("/signup");
     await expect(page.getByRole("heading", { level: 1, name: /create account/i })).toBeVisible();
+    await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
     await startOfPage(page);
     await tabTo(page, page.getByRole("button", { name: /create account/i }).and(page.locator('[type="submit"]')).first());
     await page.keyboard.press("Enter");

@@ -5,6 +5,7 @@
 import { expect, type Page } from "@playwright/test";
 import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
 import { LEGAL_SLUGS } from "../../src/generated/legal/index";
+import { stubInviteHeld } from "../helpers/seedInvite";
 
 /** Who the scan is signed in as. `visitor` is signed out. */
 export type Account = "visitor" | "free" | "paid" | "admin";
@@ -248,8 +249,19 @@ const customer: ScanEntry[] = [
     }],
   },
   {
-    id: "signup", declaration: "/signup", audience: "customer", url: "/signup", account: "visitor", ready: h1(/create account/i),
-    states: [emptySubmit(/create account/i, /required|enter|please/i)],
+    // A visitor with no followed invite sees the invite panel (#1816); the
+    // validation-error state is the invited form, the invite answered first.
+    id: "signup", declaration: "/signup", audience: "customer", url: "/signup", account: "visitor",
+    ready: async (page) => { await h1(/create account/i)(page); await expect(page.getByTestId("invite-only-panel")).toBeVisible(); },
+    states: [{
+      name: "validation-error",
+      open: async (page) => {
+        await stubInviteHeld(page);
+        await page.reload();
+        await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
+        await emptySubmit(/create account/i, /required|enter|please/i).open(page);
+      },
+    }],
   },
   {
     id: "sign-in-connect", declaration: "/sign-in/connect", audience: "customer", url: "/sign-in/connect", account: "visitor",

@@ -2,7 +2,7 @@
  * @purpose Proves, with the real router rather than a mocked one, that the sign-in page's side follows its address (Issue #1541): a tab switch keeps what was typed and the `from` page, and navigating /signup → /login while the page is mounted lands on Sign in; and that Create account is still paused while the site is read-only, with Sign in still open.
  * @subsystem accounts-auth
  */
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import { navigate } from "wouter/use-browser-location";
 import { Route as WRoute, Switch as WSwitch } from "wouter";
@@ -30,17 +30,23 @@ function selected(): string | null {
   return screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")?.textContent ?? null;
 }
 
+// This browser holds a followed invite, so the Create account side shows its form (#1816).
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ held: true }), { status: 200, headers: { "content-type": "application/json" } }))));
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   readOnly.on = false;
   window.history.replaceState(null, "", "/");
 });
 
 describe("Login with the real router (Issue #1541)", () => {
-  it("a tab switch keeps the typed email and `from`, and replaces the address", () => {
+  it("a tab switch keeps the typed email and `from`, and replaces the address", async () => {
     window.history.replaceState(null, "", "/signup?from=%2Ffacts%2F7%2Fmeme");
     render(<App />);
     expect(selected()).toBe("Create account");
-    fireEvent.change(screen.getByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
+    fireEvent.change(await screen.findByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
     const lengthBefore = window.history.length;
     fireEvent.click(screen.getByRole("tab", { name: "Sign in" }));
     expect(selected()).toBe("Sign in");
@@ -57,11 +63,11 @@ describe("Login with the real router (Issue #1541)", () => {
     expect(selected()).toBe("Sign in");
   });
 
-  it("pauses Create account while the site is read-only, and leaves Sign in open", () => {
+  it("pauses Create account while the site is read-only, and leaves Sign in open", async () => {
     readOnly.on = true;
     window.history.replaceState(null, "", "/signup");
     render(<App />);
-    expect(screen.getByTestId("read-only-paused")).toBeTruthy();
+    expect(await screen.findByTestId("read-only-paused")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Sign in" }));
     expect(screen.queryByTestId("read-only-paused")).toBeNull();
   });
