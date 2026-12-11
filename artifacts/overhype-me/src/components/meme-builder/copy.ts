@@ -41,7 +41,7 @@ export const VISIBILITY_COPY = {
   public: "Public",
   private: "Private",
   privateHelper: "Only you. It stays out of the gallery and the link won't open for anyone else.",
-  lockBadge: "LEGEND",
+  lockBadge: "LEGENDARY",
 } as const;
 
 export const UPLOAD_ERROR_COPY = {

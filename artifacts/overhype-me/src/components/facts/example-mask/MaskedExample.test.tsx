@@ -16,7 +16,8 @@ vi.mock("@/contexts/fact-expansion-context", () => ({ useFactExpansion: () => ({
 vi.mock("../FactActionCluster", () => ({ FactActionCluster: () => null }));
 vi.mock("../FactComments", () => ({ FactComments: () => null }));
 let short = false;
-vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short }));
+let mobile = true;
+vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short, useIsMobile: () => mobile }));
 
 type Call = [string, ...unknown[]];
 const GRADIENT = { addColorStop: () => undefined };
@@ -293,6 +294,13 @@ describe("the public callers", () => {
   it("the hero card, portrait: the covering frame's drawing", async () => {
     const { HeroFactCard } = await import("../hero/HeroFactCard");
     expect(await drawnBy(<HeroFactCard fact={fact} showRank={false} picture={examplePicture("portrait")} />)).toEqual(asCover);
+  });
+  it("the hero card from tablet width up, portrait: the whole picture's drawing", async () => {
+    mobile = false;
+    const { HeroFactCard } = await import("../hero/HeroFactCard");
+    try {
+      expect(await drawnBy(<HeroFactCard fact={fact} showRank={false} picture={examplePicture("portrait")} />)).toEqual(editorDraw(turned));
+    } finally { mobile = true; }
   });
   it("the hero card, landscape: the whole picture's drawing", async () => {
     const { HeroFactCard } = await import("../hero/HeroFactCard");
