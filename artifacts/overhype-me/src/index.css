@@ -225,3 +225,6 @@
     transform: translateY(100%);
   }
 }
+
+/* DELIBERATE FAULT for the rendering-gallery proof (#1839); reverted in the next commit. */
+[data-testid="pricing-offers"] { min-width: 900px; }
