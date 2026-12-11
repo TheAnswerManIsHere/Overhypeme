@@ -565,6 +565,7 @@ async function readPayingMembers(win: Window, now = new Date()): Promise<{ now: 
       lifecycleStatus: membershipEntitlementsTable.lifecycleStatus,
       graceExpiresAt: membershipEntitlementsTable.graceExpiresAt,
       disputeLossRevokedAt: membershipEntitlementsTable.disputeLossRevokedAt,
+      adminEndedAt: membershipEntitlementsTable.adminEndedAt,
       hasOpenDispute: sql<boolean>`EXISTS (
         SELECT 1 FROM ${entitlementSourceDisputesTable} d
         WHERE d.source_id = ${membershipEntitlementsTable.id} AND NOT d.is_terminal

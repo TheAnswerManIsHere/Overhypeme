@@ -15,6 +15,7 @@ import { qualifySource } from "./membershipState";
 import { hasQualifyingLifetimeSource } from "./membershipSources";
 import { listCreditPurchasesAt, type CreditPurchaseRow } from "./credits/purchases";
 import { getConfigStringRaw } from "./adminConfig";
+import { endableItemIds } from "./stripeCheck/endedRecords";
 
 /** One page of a member's credit purchases or check items; the tab reaches the rest with Show more. */
 export const MEMBER_BILLING_LIST_PAGE = 25;
@@ -41,6 +42,10 @@ export interface MemberBillingSource {
   graceStartedAt: Date | null;
   graceExpiresAt: Date | null;
   disputeLossRevokedAt: Date | null;
+  /** An admin ended this record because Stripe no longer has its object (Issue #1820). */
+  adminEndedAt: Date | null;
+  adminEndedByAdminLabel: string | null;
+  adminEndedReason: string | null;
   livemode: boolean | null;
   amount: number | null;
   currency: string | null;
@@ -86,6 +91,8 @@ export interface MemberCheckItem {
   firstSeenAt: Date;
   lastVerifiedAt: Date;
   resolvedAt: Date | null;
+  /** Shows End this record (Issue #1820): a display hint; the server re-verifies at submit. */
+  endable: boolean;
 }
 
 /** A page of the member's credit purchases, newest first. */
@@ -99,7 +106,8 @@ export async function readMemberCheckItems(userId: string, offset: number, limit
   const where = eq(stripeCheckItemsTable.userId, userId);
   const [rows, [totalRow]] = await Promise.all([
     db.select({
-      id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId, kind: stripeCheckItemsTable.kind, action: stripeCheckItemsTable.action,
+      id: stripeCheckItemsTable.id, accountId: stripeCheckItemsTable.accountId, userId: stripeCheckItemsTable.userId,
+      objectId: stripeCheckItemsTable.objectId, kind: stripeCheckItemsTable.kind, action: stripeCheckItemsTable.action,
       sentence: stripeCheckItemsTable.sentence, status: stripeCheckItemsTable.status, livemode: stripeCheckItemsTable.livemode,
       firstSeenAt: stripeCheckItemsTable.firstSeenAt, lastVerifiedAt: stripeCheckItemsTable.lastVerifiedAt, resolvedAt: stripeCheckItemsTable.resolvedAt,
     }).from(stripeCheckItemsTable).where(where)
@@ -109,7 +117,9 @@ export async function readMemberCheckItems(userId: string, offset: number, limit
       .offset(offset),
     db.select({ total: count() }).from(stripeCheckItemsTable).where(where),
   ]);
-  return { rows: rows as MemberCheckItem[], total: totalRow?.total ?? 0, offset, limit };
+  const endable = await endableItemIds(rows);
+  const items = rows.map(({ accountId: _a, userId: _u, ...r }) => ({ ...r, endable: endable.has(r.id) }));
+  return { rows: items as MemberCheckItem[], total: totalRow?.total ?? 0, offset, limit };
 }
 
 /** The member's Billing tab, or undefined when there is no such member. */
@@ -137,7 +147,7 @@ export async function readMemberBilling(userId: string, asOf = new Date()): Prom
       const q = qualifySource({
         id: s.id, sourceType: s.sourceType, providerRef: s.providerRef, isMembershipProduct: s.isMembershipProduct,
         lifecycleStatus: s.lifecycleStatus, graceExpiresAt: s.graceExpiresAt, disputeLossRevokedAt: s.disputeLossRevokedAt,
-        hasOpenDispute: own.some((d) => !d.isTerminal),
+        adminEndedAt: s.adminEndedAt, hasOpenDispute: own.some((d) => !d.isTerminal),
       }, asOf);
       // The membership derivation reads only sources of the active Stripe mode (or none: an admin grant):
       // lib/membershipSources.ts, loadSourceSnapshots. A source of the other mode gives nothing, however it stands.
@@ -146,6 +156,7 @@ export async function readMemberBilling(userId: string, asOf = new Date()): Prom
         id: s.id, sourceType: s.sourceType, providerRef: s.providerRef, plan: s.plan, lifecycleStatus: s.lifecycleStatus,
         isMembershipProduct: s.isMembershipProduct, currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd,
         graceStartedAt: s.graceStartedAt, graceExpiresAt: s.graceExpiresAt, disputeLossRevokedAt: s.disputeLossRevokedAt,
+        adminEndedAt: s.adminEndedAt, adminEndedByAdminLabel: s.adminEndedByAdminLabel, adminEndedReason: s.adminEndedReason,
         livemode: s.livemode, amount: s.amount, currency: s.currency,
         grantedByAdminLabel: s.grantedByAdminLabel, grantReason: s.grantReason,
         revokedByAdminLabel: s.revokedByAdminLabel, revokedReason: s.revokedReason, revokedAt: s.revokedAt,

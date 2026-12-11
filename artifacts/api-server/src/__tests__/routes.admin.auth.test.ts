@@ -102,6 +102,7 @@ const ADMIN_AUTH_ROUTES: readonly RouteEntry[] = [
   { method: "get",    path: "/admin/stripe/check" },
   { method: "post",   path: "/admin/stripe/check/run" },
   { method: "post",   path: "/admin/stripe/check/items/:itemId/repair" },
+  { method: "post",   path: "/admin/stripe/check/items/:itemId/end-record" },
   { method: "get",    path: "/admin/stripe/history" },
   { method: "get",    path: "/admin/feature-flags" },
   { method: "patch",  path: "/admin/feature-flags" },

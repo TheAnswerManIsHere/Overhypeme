@@ -100,6 +100,10 @@ export interface MemberBillingSource {
   graceStartedAt: string | null;
   graceExpiresAt: string | null;
   disputeLossRevokedAt: string | null;
+  /** An admin ended this record because Stripe no longer has its object (Issue #1820). */
+  adminEndedAt: string | null;
+  adminEndedByAdminLabel: string | null;
+  adminEndedReason: string | null;
   livemode: boolean | null;
   amount: number | null;
   currency: string | null;
@@ -143,6 +147,25 @@ export interface MemberCheckItem {
   firstSeenAt: string;
   lastVerifiedAt: string;
   resolvedAt: string | null;
+  /** Shows End this record: a display hint; the server asks Stripe again when it is pressed. */
+  endable: boolean;
+}
+
+/** What End this record came to (Issue #1820); a refusal or failure carries the server's reason. */
+export type EndRecordResult =
+  | { outcome: "ended" | "already_ended" }
+  | { outcome: "refused" | "failed"; reason: string };
+
+/** End the record a check item names (POST /admin/stripe/check/items/:id/end-record). Throws the server's refusal in words. */
+export async function endCheckRecord(itemId: number, reason: string): Promise<EndRecordResult> {
+  const res = await fetch(`/api/admin/stripe/check/items/${itemId}/end-record`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+  if (!res.ok) throw new Error(await errorOf(res, "The record could not be ended. Nothing was changed."));
+  return (await res.json()) as EndRecordResult;
 }
 
 /** The Billing tab's read (GET /admin/users/:id/billing). */

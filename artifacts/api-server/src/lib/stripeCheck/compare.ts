@@ -9,7 +9,9 @@
  *     purchase of the active mode is re-read through the webhook's own
  *     preparers (`prepareSubscriptionRefresh`, `readLifetimeRefund`,
  *     `preparePackReconcile`) and compared with what a repair would write,
- *     whatever its state and whenever it was bought.
+ *     whatever its state and whenever it was bought — except a source an
+ *     admin ended because Stripe did not have its object (Issue #1820),
+ *     which is settled and compared no more.
  *  2. **Stripe → ours.** Every subscription of ours Stripe holds (every
  *     status) must have its local source if it has not ended, every paid
  *     invoice of it its credit grant (`prepareMembershipGrant` decides whether
@@ -43,7 +45,7 @@
  * about it is repaired or resolved by this read.
  */
 import type Stripe from "stripe";
-import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   creditPurchasesTable,
@@ -72,6 +74,7 @@ import { takebackFor, takenBack } from "../credits/reversals";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "../billableSubscriptions";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import { logger } from "../logger";
+import { modeFilter } from "./state";
 
 /**
  * The words every "this Stripe account does not have it" finding carries
@@ -273,8 +276,6 @@ class Run {
   }
 }
 
-const modeFilter = (live: boolean) =>
-  live ? eq(membershipEntitlementsTable.livemode, true) : or(eq(membershipEntitlementsTable.livemode, false), isNull(membershipEntitlementsTable.livemode));
 
 type SourceRow = {
   userId: string;
@@ -287,6 +288,8 @@ type SourceRow = {
   cancelAtPeriodEnd: boolean | null;
   id: number;
   disputeLossRevokedAt: Date | null;
+  /** Set when an admin ended this record because Stripe no longer had its object (Issue #1820). */
+  adminEndedAt: Date | null;
   graceStartedAt: Date | null;
   graceExpiresAt: Date | null;
 };
@@ -300,7 +303,7 @@ function qualifies(row: SourceRow, state: { lifecycleStatus: string; isMembershi
   return qualifySource({
     id: row.id, sourceType: row.sourceType, providerRef: row.providerRef,
     isMembershipProduct: state.isMembershipProduct, lifecycleStatus: state.lifecycleStatus,
-    graceExpiresAt: state.graceExpiresAt, disputeLossRevokedAt: row.disputeLossRevokedAt, hasOpenDispute: held,
+    graceExpiresAt: state.graceExpiresAt, disputeLossRevokedAt: row.disputeLossRevokedAt, adminEndedAt: row.adminEndedAt, hasOpenDispute: held,
   }, asOf).qualifies;
 }
 
@@ -361,6 +364,22 @@ async function checkSubscriptionSource(run: Run, stripe: StripeApi, row: SourceR
     }
   } finally {
     await releasePrepared(prepared);
+  }
+}
+
+/**
+ * Whether Stripe has an ended lifetime record's payment (Issue #1820). Absent
+ * is the settled state and records nothing; a failed read makes the run
+ * incomplete, as any read we could not finish does, but records no finding:
+ * the ending already answered what our record says about the payment.
+ */
+async function endedPaymentIsPresent(run: Run, stripe: StripeApi, pi: string): Promise<boolean> {
+  try {
+    await stripe.paymentIntents.retrieve(pi);
+    return true;
+  } catch (err) {
+    if (!isStripeResourceMissing(err)) run.incomplete.push(`ended lifetime payment ${pi}: Stripe did not answer`);
+    return false;
   }
 }
 
@@ -592,9 +611,11 @@ async function checkSubscriptionsAndInvoices(
       `This member has ${subs.length} membership subscriptions that can each bill (${subs.map((s) => s.id).join(", ")}). Cancel the extra one in Stripe's dashboard.`,
       subs.map((s) => s.id));
   }
-  // Local sources Stripe's list did not return are still read for their invoices.
+  // Local sources Stripe's list did not return are still read for their invoices
+  // — except one an admin ended: Stripe did not have it, and asking for its
+  // invoices would only fail the run on a 404 (Issue #1820).
   for (const [id, row] of local.subscriptions) {
-    if (!ours.has(id) && !run.absent.has(id)) ours.set(id, { sub: { id, metadata: {} } as unknown as Stripe.Subscription, userId: row.userId });
+    if (!ours.has(id) && !run.absent.has(id) && row.adminEndedAt === null) ours.set(id, { sub: { id, metadata: {} } as unknown as Stripe.Subscription, userId: row.userId });
   }
 
   for (const { sub, userId } of ours.values()) {
@@ -640,6 +661,7 @@ async function readLocal(live: boolean, userId?: string) {
     cancelAtPeriodEnd: membershipEntitlementsTable.cancelAtPeriodEnd,
     id: membershipEntitlementsTable.id,
     disputeLossRevokedAt: membershipEntitlementsTable.disputeLossRevokedAt,
+    adminEndedAt: membershipEntitlementsTable.adminEndedAt,
     graceStartedAt: membershipEntitlementsTable.graceStartedAt,
     graceExpiresAt: membershipEntitlementsTable.graceExpiresAt,
   }).from(membershipEntitlementsTable).where(and(
@@ -710,6 +732,20 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
   // Direction 1: ours → Stripe.
   for (const row of local.sources) {
     run.checkStop();
+    // An admin ended this record because Stripe did not have its object
+    // (Issue #1820): its entitlement is settled and permanent, so nothing
+    // about its access is compared. It stays in `local`, so Stripe → ours
+    // still recognises its subscription or its checkout as recorded.
+    if (row.adminEndedAt !== null) {
+      // Its disputes are another matter: an open one holds the member's
+      // deletion whatever the access. A lifetime payment's are read only
+      // here, so if Stripe has the payment again they are reconciled as ever;
+      // while Stripe still does not, there is nothing to read and nothing to say.
+      if (row.sourceType === "stripe_lifetime_payment" && await endedPaymentIsPresent(run, stripe, row.providerRef!)) {
+        await checkDisputesOn(run, stripe, row.providerRef!, row.userId, local.disputes);
+      }
+      continue;
+    }
     if (row.sourceType === "stripe_subscription") await checkSubscriptionSource(run, stripe, row, local.held.has(row.id));
     else {
       if (await checkLifetimeSource(run, stripe, row, local.held.has(row.id))) await checkDisputesOn(run, stripe, row.providerRef!, row.userId, local.disputes);

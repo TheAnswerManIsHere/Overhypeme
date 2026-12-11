@@ -189,6 +189,18 @@ export const membershipEntitlementsTable = pgTable(
     revokedReason: text("revoked_reason"),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     /**
+     * Administrative ending (Issue #1820, migration 0227): an admin ended this
+     * Stripe-backed source because the Stripe account confirmed it does not
+     * have the object. Set once, never cleared (trigger); an ended source
+     * grants nothing (`qualifySource`). Stripe refreshes never write these.
+     */
+    adminEndedAt: timestamp("admin_ended_at", { withTimezone: true }),
+    adminEndedByAdminId: varchar("admin_ended_by_admin_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    adminEndedByAdminLabel: text("admin_ended_by_admin_label"),
+    adminEndedReason: text("admin_ended_reason"),
+    /**
      * The ordering token — allocated from `membership_source_state_seq`, never
      * from a wall clock. Defence in depth behind the per-source lease and its
      * fence, not the fence itself.
@@ -305,6 +317,23 @@ export const membershipEntitlementsTable = pgTable(
         `(source_type = 'admin_grant' AND lifecycle_status = 'revoked')` +
           ` OR (revoked_by_admin_id IS NULL AND revoked_by_admin_label IS NULL` +
           ` AND revoked_reason IS NULL AND revoked_at IS NULL)`,
+      ),
+    ),
+    // An administrative ending says when, by whom and why, all or none.
+    check(
+      "membership_entitlements_admin_ended_provenance",
+      sql.raw(
+        `(admin_ended_at IS NULL AND admin_ended_by_admin_id IS NULL` +
+          ` AND admin_ended_by_admin_label IS NULL AND admin_ended_reason IS NULL)` +
+          ` OR (admin_ended_at IS NOT NULL AND admin_ended_by_admin_label IS NOT NULL` +
+          ` AND admin_ended_reason IS NOT NULL)`,
+      ),
+    ),
+    // Only Stripe-backed sources can be ended administratively.
+    check(
+      "membership_entitlements_admin_ended_scope",
+      sql.raw(
+        `admin_ended_at IS NULL OR source_type <> 'admin_grant'`,
       ),
     ),
   ],

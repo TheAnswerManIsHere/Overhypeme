@@ -109,22 +109,32 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** The confirmation saves something the server refuses while read-only: gray it out then (#1109). */
   pausesWhenReadOnly?: boolean;
+  /** Why the action failed, shown inside the dialog, which stays open (the panel's banner sits behind it). */
+  error?: string | null;
+  /** False while what the confirmation depends on has not loaded (a plan switch's cost preview): confirming is disabled. */
+  ready?: boolean;
 }
 
-function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, loading, onConfirm, onCancel, pausesWhenReadOnly = false }: ConfirmDialogProps) {
+function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, loading, onConfirm, onCancel, pausesWhenReadOnly = false, error = null, ready = true }: ConfirmDialogProps) {
   const titleId = useId();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <FocusedDialog aria-labelledby={titleId} onEscape={loading ? undefined : onCancel} className="bg-card border border-primary/25 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-[0_0_40px_rgba(249,115,22,0.18),inset_0_1px_0_rgba(255,255,255,0.06)]">
         <h3 id={titleId} className="font-display text-lg uppercase tracking-wide text-foreground">{title}</h3>
         <div className="text-sm text-muted-foreground space-y-2">{children}</div>
+        {error && (
+          <div role="alert" className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-sm p-3">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </div>
+        )}
         <div className="flex gap-3 pt-2">
           <PausedWhenReadOnly active={pausesWhenReadOnly}>
             <Button
               variant="outline"
               size="sm"
               onClick={onConfirm}
-              disabled={loading}
+              disabled={loading || !ready}
               className={isDestructive ? "border-destructive text-destructive hover:bg-destructive/10" : "border-primary text-primary hover:bg-primary/10"}
             >
               {loading ? <BusyLabel>Processing...</BusyLabel> : confirmLabel}
@@ -169,6 +179,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   const [prorationPreview, setProrationPreview] = useState<ProrationPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [targetAnnualPriceId, setTargetAnnualPriceId] = useState<string | null>(null);
+  // An open dialog's own failure (Issue #1820): shown inside it, not in the banner behind it.
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   // Returns what it fetched as well as storing it, so a recheck can ask whether
   // the projection has caught up rather than only redrawing with it.
@@ -288,6 +300,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   async function handleCancel() {
     setCancelLoading(true);
     setError(null);
+    setDialogError(null);
     setLocalStateWarning(null);
     try {
       const resp = await fetch("/api/stripe/subscription/cancel", {
@@ -296,7 +309,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       });
       const data = (await resp.json()) as { subscription?: unknown; error?: string; localStateStale?: boolean; targetChanged?: boolean };
       if (data.error) {
-        setError(data.error);
+        setDialogError(data.error);
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -322,7 +335,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         }
       }
     } catch {
-      setError("Network error");
+      setDialogError("Network error");
     } finally {
       setCancelLoading(false);
     }
@@ -373,6 +386,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
 
   async function openSwitchDialog() {
     setError(null);
+    setDialogError(null);
     setProrationPreview(null);
 
     // Find annual price from plans
@@ -389,24 +403,21 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         credentials: "include",
       });
       const data = (await resp.json()) as ProrationPreview & { error?: string };
-      if (data.error) {
-        setError(data.error);
-        setShowSwitchDialog(false);
-      } else {
-        setProrationPreview(data);
-      }
+      // A failure is said in the dialog the member opened, which stays open (Issue #1820).
+      if (data.error) setDialogError(data.error);
+      else setProrationPreview(data);
     } catch {
-      setError("Failed to load proration preview");
-      setShowSwitchDialog(false);
+      setDialogError("Failed to load proration preview");
     } finally {
       setPreviewLoading(false);
     }
   }
 
   async function handleSwitchPlan() {
-    if (!targetAnnualPriceId) return;
+    if (!targetAnnualPriceId || !prorationPreview) return;
     setSwitchLoading(true);
     setError(null);
+    setDialogError(null);
     setLocalStateWarning(null);
     try {
       const resp = await fetch("/api/stripe/subscription/switch-plan", {
@@ -417,7 +428,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       });
       const data = (await resp.json()) as { subscription?: unknown; error?: string; localStateStale?: boolean; targetChanged?: boolean };
       if (data.error) {
-        setError(data.error);
+        setDialogError(data.error);
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -437,7 +448,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         }
       }
     } catch {
-      setError("Network error");
+      setDialogError("Network error");
     } finally {
       setSwitchLoading(false);
     }
@@ -661,7 +672,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => { setError(null); setCancelSuccessMessage(null); setShowCancelDialog(true); }}
+                onClick={() => { setError(null); setDialogError(null); setCancelSuccessMessage(null); setShowCancelDialog(true); }}
                 className="gap-2 self-start border-destructive/40 text-destructive hover:bg-destructive/10"
               >
                 <XCircle className="w-4 h-4" />
@@ -714,7 +725,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           isDestructive={true}
           loading={cancelLoading}
           onConfirm={handleCancel}
-          onCancel={() => setShowCancelDialog(false)}
+          onCancel={() => { setShowCancelDialog(false); setDialogError(null); }}
+          error={dialogError}
         >
           {periodEnd ? (
             <>
@@ -743,8 +755,12 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           confirmLabel="Confirm Switch"
           pausesWhenReadOnly
           loading={switchLoading || previewLoading}
+          // The switch is confirmed only once its cost has been shown (Issue #1820 review):
+          // a failed preview leaves the dialog open with its error and nothing to confirm.
+          ready={prorationPreview !== null}
           onConfirm={handleSwitchPlan}
-          onCancel={() => { setShowSwitchDialog(false); setProrationPreview(null); }}
+          onCancel={() => { setShowSwitchDialog(false); setProrationPreview(null); setDialogError(null); }}
+          error={dialogError}
         >
           {previewLoading && <p><BusyLabel>Loading proration preview...</BusyLabel></p>}
           {prorationPreview && !previewLoading && (
