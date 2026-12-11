@@ -11,6 +11,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { uploadUserImage } from "@/lib/image-upload";
+import { CHECKING_PHOTO_LABEL, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 
@@ -50,6 +51,8 @@ function ProfilePhotoThumbnailPicker({
   interface UploadRow {
     objectPath: string;
     isProfile: boolean;
+    /** The photo's stored Overhype photo check; an unusable one cannot be the profile photo (plan PLAN_PROFILE_PHOTO_CHECK.md). */
+    subjectCheck?: { state: string; subject?: string; reason?: string };
   }
   interface UploadsResponse {
     uploads: UploadRow[];
@@ -85,6 +88,8 @@ function ProfilePhotoThumbnailPicker({
           const isCurrent =
             u.isProfile ||
             (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
+          // Still choosable, so choosing it shows the full refusal; the mark says why up front.
+          const unusable = !isCurrent && u.subjectCheck?.state === "checked" && u.subjectCheck.subject === "unusable";
           return (
             <button
               key={u.objectPath}
@@ -96,9 +101,15 @@ function ProfilePhotoThumbnailPicker({
                   ? "border-primary ring-1 ring-primary/40"
                   : "border-border hover:border-primary/70"
               } ${busy ? "opacity-60" : ""}`}
-              title={isCurrent ? "Current profile photo" : "Use as profile photo"}
+              title={isCurrent ? "Current profile photo" : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
+              data-unusable={unusable || undefined}
             >
-              <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+              <img src={url} alt="" loading="lazy" className={`h-full w-full object-cover ${unusable ? "opacity-40 grayscale" : ""}`} />
+              {unusable && (
+                <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-unusable">
+                  Can't use
+                </span>
+              )}
               {isCurrent && (
                 <span className="absolute inset-x-0 bottom-0 bg-primary/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-primary-foreground">
                   Profile
@@ -127,6 +138,8 @@ export interface ProfilePhoto {
   /** Opens the file picker; the identity card's Add Photo uses it too. */
   choose(): void;
   uploading: boolean;
+  /** What a busy control says: uploading, then checking the photo. */
+  busyLabel: string;
   error: string;
   /** The file input and the crop dialog; rendered once, wherever the page likes. */
   inputs: ReactElement;
@@ -139,6 +152,8 @@ export interface ProfilePhoto {
 export function useProfilePhoto(): ProfilePhoto {
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
+  // Set while the photo is being checked before it becomes the profile photo (plan PLAN_PROFILE_PHOTO_CHECK.md).
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   // A picked (non-GIF) photo being framed in the crop dialog; nothing uploads until it is confirmed.
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -155,20 +170,17 @@ export function useProfilePhoto(): ProfilePhoto {
   }
 
   /**
-   * Task #507: re-tag an existing library upload as the user's profile photo.
-   * The endpoint clears the prior tag, sets the new one, updates
-   * users.profileImageUrl atomically, and re-asserts the public ACL.
+   * Task #507: re-tag an existing library upload as the user's profile photo,
+   * once the Overhype photo check has passed it. The endpoint clears the prior
+   * tag, sets the new one, updates users.profileImageUrl atomically, and
+   * re-asserts the public ACL.
    */
-  async function setProfileImageFromUpload(objectPath: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}api/users/me/profile-image`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ objectPath }),
-    });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(data.error ?? "Could not save your photo.");
+  async function setProfileImageFromUpload(objectPath: string, justUploaded = false): Promise<void> {
+    setChecking(true);
+    try {
+      await chooseProfilePhoto(objectPath, { justUploaded });
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -180,8 +192,13 @@ export function useProfilePhoto(): ProfilePhoto {
     setUploading(true);
     try {
       const { objectPath } = await uploadUserImage(file, { kind: "avatar", preprocess: "none" });
-      await setProfileImageFromUpload(objectPath);
-      await refreshPicture();
+      try {
+        await setProfileImageFromUpload(objectPath, true);
+      } finally {
+        // Refused or not, the upload is in the Library now: the picker and the
+        // Library show it (marked, when refused) without a reload.
+        await refreshPicture();
+      }
     } finally {
       setUploading(false);
     }
@@ -239,6 +256,8 @@ export function useProfilePhoto(): ProfilePhoto {
       await refreshPicture();
     } catch (err: unknown) {
       setError(messageOf(err, "Could not change your photo."));
+      // A refusal may carry a verdict the picker had not read yet: re-read it so the thumbnail is marked.
+      await refreshPicture().catch(() => undefined);
     } finally {
       setUploading(false);
     }
@@ -290,6 +309,7 @@ export function useProfilePhoto(): ProfilePhoto {
               onCancel={() => setCropFile(null)}
               onDecodeError={() => { setCropFile(null); setError("Could not process that image. Try another one."); }}
               busy={uploading}
+              busyLabel={checking ? CHECKING_PHOTO_LABEL : undefined}
               error={cropError}
               cancelLabel="Cancel"
             />
@@ -299,7 +319,8 @@ export function useProfilePhoto(): ProfilePhoto {
     </>
   );
 
-  return { choose: () => fileInputRef.current?.click(), uploading, error, inputs, pick, remove };
+  const busyLabel = checking ? CHECKING_PHOTO_LABEL : "Saving…";
+  return { choose: () => fileInputRef.current?.click(), uploading, busyLabel, error, inputs, pick, remove };
 }
 
 /** The You group's picture card: the picture itself, change or remove it, and the uploads to pick from. */
@@ -337,7 +358,7 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
           <div className="flex items-center gap-2 flex-wrap">
             <PausedWhenReadOnly>
               <Button type="button" variant="outline" size="sm" onClick={photo.choose} disabled={photo.uploading} className="gap-2" data-testid="profile-photo-choose">
-                {photo.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</> : <><Camera className="w-4 h-4" /> {imageUrl ? "Change photo" : "Upload photo"}</>}
+                {photo.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> {photo.busyLabel}</> : <><Camera className="w-4 h-4" /> {imageUrl ? "Change photo" : "Upload photo"}</>}
               </Button>
             </PausedWhenReadOnly>
             {imageUrl && !confirmRemove && (

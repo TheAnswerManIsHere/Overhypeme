@@ -729,6 +729,19 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   transaction moves the `is_profile` marker and points the account at it, so
   the shown photo, the Profile-marked photo and the deletion-protected photo are
   one. `PATCH /users/me` refuses a picture.
+- **The Overhype photo check gates the setter** (plan
+  `docs/plans/PLAN_PROFILE_PHOTO_CHECK.md`, Issue #1826). Before
+  `makeProfilePhoto`, the endpoint reads the photo's stored subject check
+  (`artifacts/api-server/src/lib/profilePhotoCheck.ts`), waiting up to 30 s while it is pending: a
+  person or pet is set, an unusable verdict is refused (422 `photo_unusable`,
+  its own wording, saying the photo stays in the Library when `justUploaded`),
+  and no verdict in time — pending, failed, never checked — is accepted
+  (David's Q2: 1). It only reads, so it never causes a paid call: every
+  upload awaits its check's admission before it answers, so the check is
+  already pending when the photo is chosen. The photo already the profile photo
+  is a no-op, and Google's copy calls `makeProfilePhoto` directly, outside the
+  gate (Q4: 1). The API test runner sets `PROFILE_PHOTO_CHECK_WAIT_MS=0`
+  because no job worker runs there.
 - **Google's picture is offered, then copied in on Confirm.** A Google
   sign-in keeps the picture's address in its server-side session only
   (`SessionData.providerPicture`, `artifacts/api-server/src/routes/auth.ts`);

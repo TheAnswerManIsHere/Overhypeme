@@ -43,6 +43,8 @@ export interface PhotoCropEditorProps {
   onDecodeError: () => void;
   /** The parent is uploading the confirmed photo. */
   busy?: boolean;
+  /** What the busy control says; "Uploading…" unless the parent says otherwise (e.g. while the photo is checked). */
+  busyLabel?: string;
   /** The parent's upload or save error, shown under the editor. */
   error?: string;
   cancelLabel?: string;
@@ -54,6 +56,7 @@ export function PhotoCropEditor({
   onCancel,
   onDecodeError,
   busy = false,
+  busyLabel = "Uploading…",
   error,
   cancelLabel = "Pick a different one",
 }: PhotoCropEditorProps) {
@@ -212,7 +215,7 @@ export function PhotoCropEditor({
     <Button type="button" onClick={confirm} disabled={locked} className="w-full gap-2" data-testid="photo-crop-confirm">
       {busy || encoding ? (
         <>
-          <Loader2 className="w-4 h-4 animate-spin" /> {busy ? "Uploading…" : "Preparing…"}
+          <Loader2 className="w-4 h-4 animate-spin" /> {busy ? busyLabel : "Preparing…"}
         </>
       ) : (
         <>Use this photo</>

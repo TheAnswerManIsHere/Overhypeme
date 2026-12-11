@@ -16,6 +16,7 @@ import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { uploadUserImage } from "@/lib/image-upload";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
+import { CHECKING_PHOTO_LABEL, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { returnToFromSearch } from "@/lib/safe-return-to";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { usePersonName } from "@/hooks/use-person-name";
@@ -161,6 +162,8 @@ export default function Onboard() {
   const [photoSource, setPhotoSource] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState("");
   const [photoUploading, setPhotoUploading] = useState(false);
+  // The upload is done and the photo is being checked before it becomes the profile photo.
+  const [photoChecking, setPhotoChecking] = useState(false);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedDraft = useRef("");
   const loaded = useRef(false);
@@ -393,25 +396,17 @@ export default function Onboard() {
         preprocess: "none",
       });
 
-      // Task #507: re-tag the new upload as the profile photo. The endpoint
-      // clears any prior is_profile tag, sets the new one, updates
-      // users.profileImageUrl (their picture, for every member), and makes it
-      // public — all in one transaction.
-      const setRes = await fetch(`${BASE_URL}api/users/me/profile-image`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ objectPath }),
-      });
-      if (!setRes.ok) {
-        const data = (await setRes.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Could not save your photo.");
-      }
+      // Task #507: re-tag the new upload as the profile photo, once the
+      // Overhype photo check has passed it (plan PLAN_PROFILE_PHOTO_CHECK.md).
+      // A refusal keeps the editor open with the server's reason.
+      setPhotoChecking(true);
+      await chooseProfilePhoto(objectPath, { justUploaded: true });
       finish();
     } catch (err) {
       setPhotoError(err instanceof Error ? err.message : "Photo upload failed.");
     } finally {
       setPhotoUploading(false);
+      setPhotoChecking(false);
     }
   }
 
@@ -477,6 +472,7 @@ export default function Onboard() {
               onCancel={clearPhoto}
               onDecodeError={handlePhotoUndecodable}
               busy={photoUploading}
+              busyLabel={photoChecking ? CHECKING_PHOTO_LABEL : undefined}
               error={photoError}
             />
           ) : (
