@@ -32,18 +32,62 @@ export interface CellResult {
   state: State;
   engine: string;
   size: string;
-  status: "pass" | "fail" | "not-reached";
+  /** fail: a layout rule fired. no-picture: the rules passed but the first-view screenshot could not be taken. */
+  status: "pass" | "fail" | "not-reached" | "no-picture";
   violations: Violation[];
   reason?: string;
+  /** Why a screenshot is missing; the first view is required, the whole page supplementary. */
+  captureError?: string;
   /** What a person sees first, at the screen's size. */
   screenshot: string | null;
   /** The whole document, scrolled; misleading where the page is a fixed full-screen sheet. */
   fullPage: string | null;
 }
 
-async function open(page: Page, p: RenderPage, state: State): Promise<void> {
+/**
+ * Two engine limits of Playwright's Linux builds, corrected so each cell shows
+ * what that browser shows a real visitor; neither touches the page's layout.
+ *
+ * WebKit drops a cookie marked Secure when the address is plain http, which the
+ * local stack is, so a sign-in never sticks (Chromium and Firefox keep Secure
+ * cookies on localhost). Real Safari reaches the site over https and keeps them,
+ * so in WebKit the API's cookies arrive without the Secure mark.
+ *
+ * Firefox has no mobile emulation: its screen reports the test machine's
+ * landscape orientation whatever the size, so an upright phone-sized screen
+ * reads as a phone turned sideways. Its orientation is reported from the
+ * emulated screen's own shape, as a real device's is.
+ */
+async function emulateRealDevice(page: Page, engine: string): Promise<void> {
+  if (engine === "webkit") {
+    await page.route(/\/api\//, async (route) => {
+      const res = await route.fetch({ maxRedirects: 0 });
+      const headers = { ...res.headers() };
+      delete headers["set-cookie"];
+      const cookies = res.headersArray().filter((h) => h.name.toLowerCase() === "set-cookie")
+        .map((h) => h.value.replace(/;\s*Secure/gi, "").replace(/;\s*SameSite=None/gi, "; SameSite=Lax"));
+      if (cookies.length) headers["set-cookie"] = cookies.join("\n");
+      await route.fulfill({ response: res, headers });
+    });
+  }
+  if (engine === "firefox") {
+    await page.addInitScript(() => {
+      const type = screen.height >= screen.width ? "portrait-primary" : "landscape-primary";
+      try {
+        Object.defineProperty(ScreenOrientation.prototype, "type", { configurable: true, get: () => type });
+        Object.defineProperty(ScreenOrientation.prototype, "angle", { configurable: true, get: () => 0 });
+      } catch { /* no ScreenOrientation: the app reads unknown as not landscape */ }
+    });
+  }
+}
+
+/** Long enough for a slow engine, short enough to leave the test time to photograph a page that never arrived. */
+const STEP_TIMEOUT = 45_000;
+
+async function open(page: Page, p: RenderPage, state: State, engine: string): Promise<void> {
   const entry = entryFor(p.id);
   const long = state === "long" ? p.long : undefined;
+  await emulateRealDevice(page, engine);
   if (entry.firstVisit) {
     await page.context().clearCookies();
     await page.addInitScript(() => { try { localStorage.clear(); } catch { /* storage blocked */ } });
@@ -54,7 +98,7 @@ async function open(page: Page, p: RenderPage, state: State): Promise<void> {
   if (entry.account === "free" || entry.account === "paid") await signedIn(page, entry.account);
   await entry.prepare?.(page);
   await long?.prepare(page);
-  await page.goto(entry.url);
+  await page.goto(entry.url, { timeout: STEP_TIMEOUT });
   await entry.ready(page);
   await long?.after?.(page);
   await p.ready?.(page);
@@ -80,19 +124,26 @@ for (const p of PAGES) {
       const write = () => fs.writeFileSync(path.join(dir, `${base}.json`), JSON.stringify(result, null, 2));
       // A full-page capture resizes the viewport while it runs, which re-lays
       // out fixed sheets, so the rules measure first and the captures follow.
+      const firstLine = (err: unknown) => (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 300);
       const shoot = async () => {
+        const errors: string[] = [];
         try {
           await page.screenshot({ path: path.join(dir, `${base}.png`), animations: "disabled", timeout: 30_000 });
           result.screenshot = `${engine}/${size}/${base}.png`;
-        } catch { /* recorded as missing in the gallery */ }
+        } catch (err) { errors.push(`first view: ${firstLine(err)}`); }
         try {
           await page.screenshot({ path: path.join(dir, `${base}.full.png`), fullPage: true, animations: "disabled", timeout: 30_000 });
           result.fullPage = `${engine}/${size}/${base}.full.png`;
-        } catch { /* the first-view capture stands alone */ }
+        } catch (err) { errors.push(`whole page: ${firstLine(err)}`); }
+        if (errors.length) result.captureError = errors.join("; ");
+        // The first view is what the cell is judged by; without it a clean
+        // measurement is not a reviewable cell. A failed or not-reached cell
+        // keeps its status, which already fails the test.
+        if (!result.screenshot && result.status === "pass") result.status = "no-picture";
       };
 
       try {
-        await open(page, p, state);
+        await open(page, p, state, engine);
       } catch (err) {
         result.status = "not-reached";
         result.reason = (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 400);
@@ -111,6 +162,7 @@ for (const p of PAGES) {
       await shoot();
       write();
       if (result.status === "not-reached") throw new Error(result.reason);
+      if ((result.status as CellResult["status"]) === "no-picture") throw new Error(`the first-view screenshot could not be taken: ${result.captureError}`);
 
       expect(result.violations.map((v) => `${v.rule} ${RULE_TITLES[v.rule]}: ${v.element}: ${v.detail}`),
         `${p.title} (${state}), ${engine} ${size}`).toEqual([]);

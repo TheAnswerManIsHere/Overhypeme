@@ -62,6 +62,16 @@ const MUST_FAIL: Fixture[] = [
       <div style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"></div>`,
     spec: { keys: [byId("last")] }, expect: ["R5"],
   },
+  {
+    name: "a key picture taller than its fixed, clipping box",
+    body: `<div style="position:fixed;top:0;left:0;width:200px;height:100px;overflow:hidden"><canvas id="pic" width="180" height="300" style="display:block;background:#888"></canvas></div>`,
+    spec: { keys: [byId("pic", "preview", "block", true)] }, expect: ["R3"], also: ["R5"],
+  },
+  {
+    name: "a key button spilling off the side of a fixed, vertically scrolling sheet",
+    body: `<div style="position:fixed;top:0;left:0;right:0;bottom:0;overflow-y:auto"><div style="height:300vh;position:relative"><button id="spill" style="position:absolute;top:10px;left:calc(100% - 40px);width:160px">Spill</button></div></div>`,
+    spec: { keys: [byId("spill")] }, expect: ["R3"], also: ["R4", "R5"],
+  },
 ];
 
 const MUST_PASS: Fixture[] = [
@@ -69,6 +79,11 @@ const MUST_PASS: Fixture[] = [
     name: "a sideways-scrolling rail of chips",
     body: `<div style="display:flex;gap:8px;overflow-x:auto">${Array.from({ length: 20 }, (_, i) => `<button style="flex:none;width:120px">Tag ${i}</button>`).join("")}</div>`,
     spec: { keys: [] }, expect: [],
+  },
+  {
+    name: "a sideways rail of chips inside a fixed sheet, its last chip a key",
+    body: `<div style="position:fixed;left:0;right:0;bottom:0;height:120px;overflow:hidden;background:#222"><div style="display:flex;gap:8px;overflow-x:auto">${Array.from({ length: 20 }, (_, i) => `<button style="flex:none;width:120px">Tag ${i}</button>`).join("")}<button id="lastchip" style="flex:none;width:120px">Last</button></div></div>`,
+    spec: { keys: [byId("lastchip", "last chip")] }, expect: [],
   },
   {
     name: "a label truncated with an ellipsis",

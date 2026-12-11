@@ -68,6 +68,13 @@ async function stubHeroPictures(page: Page, shapeOf: (factId: number) => Shape):
 
 /** Every <img> whose address matches has finished loading at the natural size of its shape. */
 async function picturesLoaded(page: Page, match: RegExp, what: string): Promise<void> {
+  // A lazy picture below the fold loads only when scrolled near, and how near
+  // differs by engine (Firefox waits longest); ask for it now, so the cell
+  // waits on the picture arriving rather than on the engine's lazy margin.
+  await page.evaluate((src) => {
+    const re = new RegExp(src);
+    for (const i of document.images) if (re.test(i.currentSrc || i.src) && i.loading === "lazy") i.loading = "eager";
+  }, match.source);
   const read = () => page.evaluate((src) => {
     const re = new RegExp(src);
     return [...document.images].filter((i) => re.test(i.currentSrc || i.src)).map((i) => (i.complete && i.naturalWidth > 1 ? `${i.naturalWidth}x${i.naturalHeight}` : "loading"));
@@ -139,7 +146,14 @@ export const PAGES: RenderPage[] = [
     long: {
       name: "typed",
       prepare: async (page) => { await longFacts(page); await stubHeroPictures(page, () => "portrait"); },
-      after: async (page) => { await page.getByTestId("welcome-name-input").fill(LONG_NAME); },
+      // Typed until the fact shows it: a name typed before the panel has wired
+      // its field up is dropped, and a slower engine wires it up later.
+      after: async (page) => {
+        await expect(async () => {
+          await page.getByTestId("welcome-name-input").fill(LONG_NAME, { timeout: 15_000 });
+          await expect(page.getByTestId("welcome-hero-fact").first()).toContainText(LONG_NAME, { timeout: 3_000 });
+        }).toPass({ timeout: 40_000 });
+      },
       ready: async (page) => {
         await longTextShown(page, "welcome-hero-fact", "welcome");
         await picturesLoaded(page, /member-pictures\/examples/, "welcome");

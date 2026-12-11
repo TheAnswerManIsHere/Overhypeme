@@ -150,11 +150,13 @@ async function inPage({ keyAttr, pairAttr, exceptions, screenWidth }: InPageArgs
     let b = toBox(el.getBoundingClientRect());
     for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       const s = style(p);
-      if (s.position === "fixed") break;
       const pr = p.getBoundingClientRect();
       if (isClipping(s.overflowX)) b = { ...b, left: Math.max(b.left, pr.left), right: Math.min(b.right, pr.right) };
       if (isClipping(s.overflowY)) b = { ...b, top: Math.max(b.top, pr.top), bottom: Math.min(b.bottom, pr.bottom) };
       if (b.right - b.left <= 0 || b.bottom - b.top <= 0) return null;
+      // A fixed ancestor clips like any other; above it, the page's own
+      // scrolling no longer moves the element, so nothing further clips it.
+      if (s.position === "fixed") break;
     }
     return b;
   };
@@ -224,29 +226,43 @@ async function inPage({ keyAttr, pairAttr, exceptions, screenWidth }: InPageArgs
   for (const k of keys) {
     if (!isVisual(k.el)) { out.push({ rule: "R3", element: `key "${k.name}"`, detail: "key element is not drawn (no size, hidden or transparent)" }); continue; }
     if (excepted("R3", k.el)) continue;
-    const r = k.el.getBoundingClientRect();
+    // The key's box as each ancestor sees it: once a scrolling pane is passed,
+    // that axis is the pane's visible box, since scrolling brings the key into it.
+    const r = toBox(k.el.getBoundingClientRect());
     let inSidewaysPane = false;
     for (let p = k.el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
       const s = style(p);
-      if (s.position === "fixed") break;
       const pr = p.getBoundingClientRect();
       const inner = { left: pr.left + p.clientLeft, top: pr.top + p.clientTop, right: pr.left + p.clientLeft + p.clientWidth, bottom: pr.top + p.clientTop + p.clientHeight };
       for (const axis of ["x", "y"] as const) {
         const ov = axis === "x" ? s.overflowX : s.overflowY;
         if (!isClipping(ov)) continue;
-        if (isScrollable(ov)) {
+        // overflow-y:auto computes overflow-x:auto too (and the reverse), so
+        // computed style alone cannot tell a sideways rail from a vertical
+        // pane. A rail overflows further sideways than downwards; a pane that
+        // overflows further downwards is judged as clipping on x, so a key
+        // spilling off its side is caught rather than taken for a rail item.
+        const sideways = p.scrollWidth - p.clientWidth > p.scrollHeight - p.clientHeight;
+        const scrollsHere = isScrollable(ov) && (axis === "y" || sideways);
+        if (scrollsHere) {
           if (axis === "x") inSidewaysPane = true;
           // Within the pane's scrollable extent; R5 proves it is usable.
           const start = axis === "x" ? r.left - inner.left + p.scrollLeft : r.top - inner.top + p.scrollTop;
-          const end = start + (axis === "x" ? r.width : r.height);
+          const end = start + (axis === "x" ? r.right - r.left : r.bottom - r.top);
           const extent = axis === "x" ? p.scrollWidth : p.scrollHeight;
           if (start < -TOL || end > extent + TOL) out.push({ rule: "R3", element: `key "${k.name}"`, detail: `lies outside the scrollable extent of ${describe(p)} on ${axis}` });
+          const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+          if (axis === "x") { r.left = clamp(r.left, inner.left, inner.right); r.right = clamp(r.right, inner.left, inner.right); }
+          else { r.top = clamp(r.top, inner.top, inner.bottom); r.bottom = clamp(r.bottom, inner.top, inner.bottom); }
         } else {
           const lo = axis === "x" ? r.left : r.top, hi = axis === "x" ? r.right : r.bottom;
           const clo = axis === "x" ? inner.left : inner.top, chi = axis === "x" ? inner.right : inner.bottom;
           if (lo < clo - TOL || hi > chi + TOL) out.push({ rule: "R3", element: `key "${k.name}"`, detail: `is clipped on ${axis} by ${describe(p)} (element ${Math.round(lo)}–${Math.round(hi)}px, box ${Math.round(clo)}–${Math.round(chi)}px)` });
         }
       }
+      // A fixed ancestor's own bounds are checked above; nothing beyond it
+      // moves with the page, so the walk ends here.
+      if (s.position === "fixed") break;
     }
     if (!inSidewaysPane && (r.left < -TOL || r.right > vw + TOL)) {
       out.push({ rule: "R3", element: `key "${k.name}"`, detail: `runs off the screen sideways (${Math.round(r.left)}–${Math.round(r.right)}px in a ${vw}px viewport)` });
