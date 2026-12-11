@@ -1,5 +1,5 @@
 /**
- * @purpose Real-browser checks of profile-photo zoom and crop (#1215, PLAN_PHOTO_CROP.md) on onboarding's photo step and Profile's "Change photo": what the round frame shows after dragging, slider and pinch zoom is exactly what is uploaded (read off the screen and off the outgoing JPEG, independently of the crop code), for a plain photo, an EXIF-rotated phone JPEG, a transparent PNG and an animated GIF; confirming untouched saves today's centre crop; cancel and a replaced selection upload nothing; a GIF on Profile skips the editor and uploads its original bytes; a pause during framing refuses the upload; a failed upload or profile-image save leaves the editor open with its error.
+ * @purpose Real-browser checks of profile-photo zoom and crop (#1215, PLAN_PHOTO_CROP.md) on onboarding's photo step and Profile's "Change photo": what the round frame shows after dragging, slider and pinch zoom is exactly what is uploaded (read off the screen and off the outgoing JPEG, independently of the crop code), for a plain photo, an EXIF-rotated phone JPEG, a transparent PNG and an animated GIF; confirming untouched saves today's centre crop; cancel and a replaced selection upload nothing; a GIF on Profile skips the editor and uploads its original bytes; a pause during framing refuses the upload; a failed upload or profile-image save leaves the editor open with its error; a photo the check refuses turns the main button into "Upload a different photo", back to choosing a file (#1836).
  * @subsystem studio
  */
 import { passingTurnstile } from "./helpers/turnstile";
@@ -171,7 +171,7 @@ interface Captured {
 }
 
 /** Answer the avatar upload and the profile-image set ourselves, and record what was sent. */
-async function stubPhotoSave(page: Page, opts: { uploadStatus?: number; setStatus?: number } = {}): Promise<Captured> {
+async function stubPhotoSave(page: Page, opts: { uploadStatus?: number; setStatus?: number; setBody?: Record<string, unknown> } = {}): Promise<Captured> {
   const captured: Captured = { uploads: [], uploadTypes: [], profileSets: 0 };
   await page.route("**/api/storage/upload-avatar", async (route) => {
     const req: Request = route.request();
@@ -186,7 +186,7 @@ async function stubPhotoSave(page: Page, opts: { uploadStatus?: number; setStatu
   await page.route("**/api/users/me/profile-image", async (route) => {
     captured.profileSets += 1;
     if (opts.setStatus && opts.setStatus !== 200) {
-      await route.fulfill({ status: opts.setStatus, json: { error: "Could not save your photo." } });
+      await route.fulfill({ status: opts.setStatus, json: opts.setBody ?? { error: "Could not save your photo." } });
       return;
     }
     await route.fulfill({ json: { ok: true } });
@@ -536,5 +536,43 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await expect(dialog.getByText("Could not save your photo.")).toBeVisible();
     expect(captured.uploads).toHaveLength(1);
     await expect(page.locator('img[src*="e2e-crop-test"]')).toHaveCount(0);
+  });
+
+  // #1836: a refused photo is never offered again; the main button goes back to choosing a file.
+  const REFUSED = { error: "Sorry, we can't use this as your profile picture: Person's eyes are obscured by sunglasses.", code: "photo_unusable" };
+
+  test("Profile: a refused photo offers Upload a different photo, which opens the file chooser", async ({ page }) => {
+    await openProfile(page);
+    const captured = await stubPhotoSave(page, { setStatus: 422, setBody: REFUSED });
+    await pickProfile(page, "photo.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg"));
+    await page.getByTestId("photo-crop-confirm").click();
+    await confirmPhoto(page);
+    const dialog = page.getByTestId("profile-photo-crop-dialog");
+    await expect(dialog.getByText(REFUSED.error)).toBeVisible();
+    await expect(page.getByTestId("photo-crop-confirm")).toHaveCount(0);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByTestId("photo-crop-choose-another").click(),
+    ]);
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("profile-photo-error")).toHaveText(REFUSED.error);
+    expect(captured.profileSets).toBe(1);
+    // A new photo picked from that chooser opens the editor afresh, offering Use this photo.
+    await chooser.setFiles({ name: "other.jpg", mimeType: "image/jpeg", buffer: await gradientFixture(page, "image/jpeg") });
+    await expect(page.getByTestId("photo-crop-confirm")).toBeEnabled();
+  });
+
+  test("onboarding: a refused photo offers Upload a different photo, which returns to the photo step's choices", async ({ page }) => {
+    await stubPhotoSave(page, { setStatus: 422, setBody: REFUSED });
+    await openOnboardingPhotoStep(page);
+    await pickOnboarding(page, "photo.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg"));
+    await page.getByTestId("photo-crop-confirm").click();
+    await confirmPhoto(page);
+    await expect(page.getByText(REFUSED.error)).toBeVisible();
+    await expect(page.getByTestId("photo-crop-confirm")).toHaveCount(0);
+    await page.getByTestId("photo-crop-choose-another").click();
+    await expect(page.getByTestId("photo-crop-editor")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /upload/i }).first()).toBeVisible();
+    await expect(page.getByText(REFUSED.error)).toBeVisible();
   });
 });

@@ -16,7 +16,7 @@ import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { uploadUserImage } from "@/lib/image-upload";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
-import { CHECKING_PHOTO_LABEL, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
+import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { returnToFromSearch } from "@/lib/safe-return-to";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { usePersonName } from "@/hooks/use-person-name";
@@ -161,6 +161,8 @@ export default function Onboard() {
   // The photo the member picked, framed in the crop editor until they confirm it.
   const [photoSource, setPhotoSource] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState("");
+  // The framed photo was refused by the photo check: the editor offers a different photo instead (#1836).
+  const [photoRefused, setPhotoRefused] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
   // The upload is done and the photo is being checked before it becomes the profile photo.
   const [photoChecking, setPhotoChecking] = useState(false);
@@ -378,6 +380,13 @@ export default function Onboard() {
   function clearPhoto() {
     setPhotoSource(null);
     setPhotoError("");
+    setPhotoRefused(false);
+  }
+
+  /** "Upload a different photo" after a refusal (#1836): back to the photo step's choices, the reason still shown. */
+  function chooseAnotherAfterRefusal() {
+    setPhotoSource(null);
+    setPhotoRefused(false);
   }
 
   function handlePhotoUndecodable() {
@@ -387,6 +396,7 @@ export default function Onboard() {
 
   async function handleUsePhoto(cropped: File) {
     setPhotoError("");
+    setPhotoRefused(false);
     setPhotoUploading(true);
     try {
       // The crop editor already produced the framed square JPEG — send it
@@ -404,6 +414,7 @@ export default function Onboard() {
       finish();
     } catch (err) {
       setPhotoError(err instanceof Error ? err.message : "Photo upload failed.");
+      setPhotoRefused(err instanceof ProfilePhotoRefusedError);
     } finally {
       setPhotoUploading(false);
       setPhotoChecking(false);
@@ -474,6 +485,8 @@ export default function Onboard() {
               busy={photoUploading}
               busyLabel={photoChecking ? CHECKING_PHOTO_LABEL : undefined}
               error={photoError}
+              refused={photoRefused}
+              onChooseAnother={chooseAnotherAfterRefusal}
             />
           ) : (
             <>

@@ -5,7 +5,7 @@
  * say that the circle alone is what is saved.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PhotoCropEditor } from "./PhotoCropEditor";
 
 // The zoom slider measures itself; jsdom has no ResizeObserver.
@@ -51,5 +51,28 @@ describe("PhotoCropEditor busy label (PLAN_PROFILE_PHOTO_CHECK.md)", () => {
   it("says what the parent asks while the photo is checked", () => {
     render(<PhotoCropEditor {...props} busy busyLabel="Checking your photo…" />);
     expect(screen.getByTestId("photo-crop-editor").textContent).toContain("Checking your photo…");
+  });
+});
+
+describe("PhotoCropEditor after the photo check refused the photo (#1836)", () => {
+  const props = { file: new File(["x"], "photo.jpg", { type: "image/jpeg" }), onConfirm: vi.fn(), onCancel: vi.fn(), onDecodeError: vi.fn() };
+
+  it("offers a different photo instead of the same one, and hands back to the parent", () => {
+    const onChooseAnother = vi.fn();
+    const onConfirm = vi.fn();
+    render(<PhotoCropEditor {...props} onConfirm={onConfirm} refused onChooseAnother={onChooseAnother} error="Sorry, we can't use this." />);
+    const text = screen.getByTestId("photo-crop-editor").textContent ?? "";
+    expect(text).toContain("Upload a different photo");
+    expect(text).not.toContain("Use this photo");
+    expect(screen.queryByTestId("photo-crop-confirm")).toBeNull();
+    fireEvent.click(screen.getByTestId("photo-crop-choose-another"));
+    expect(onChooseAnother).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("still offers Use this photo when nothing was refused", () => {
+    render(<PhotoCropEditor {...props} error="The upload broke." onChooseAnother={vi.fn()} />);
+    expect(screen.getByTestId("photo-crop-confirm").textContent).toContain("Use this photo");
+    expect(screen.queryByTestId("photo-crop-choose-another")).toBeNull();
   });
 });
