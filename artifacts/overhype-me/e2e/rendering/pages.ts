@@ -1,5 +1,5 @@
 /**
- * @purpose The rendering checks' page list (Issue #1839, plan PLAN_CROSS_BROWSER_RENDERING.md): the eight pages, each reusing the accessibility inventory's entry for its route, account and data, plus its key elements, declared composite controls, and the state adapter that sets up its long state (a long name, long text and real-shaped pictures) with a readiness check proving that content is on screen.
+ * @purpose The rendering checks' page list (Issue #1839, plan PLAN_CROSS_BROWSER_RENDERING.md; every page since David's Q5: 3): eight hand-described pages, each reusing the accessibility inventory's entry for its route, account and data, plus its key elements, declared composite controls, and the state adapter that sets up its long state (a long name, long text and real-shaped pictures) with a readiness check proving that content is on screen; then every other entry of the accessibility inventory (which `coverage.ts` holds to every route), checked in its ordinary state with its main heading as an optional key, admin pages at laptop and desktop sizes only.
  * @subsystem public-site
  */
 import { expect, type Page } from "@playwright/test";
@@ -7,6 +7,7 @@ import { INVENTORY, type ScanEntry } from "../a11y/inventory";
 import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS } from "../helpers/apiStubs";
 import type { CompositePair, KeyElement, RuleException } from "./rules";
 import { picture, SHAPES, type Shape } from "./pictures";
+import type { Size } from "../../playwright.rendering.config";
 
 export type State = "ordinary" | "long";
 
@@ -21,6 +22,8 @@ export interface RenderPage {
   id: string;
   /** Shown in the gallery. */
   title: string;
+  /** The sizes this page is checked at; every size when absent. */
+  sizes?: Size["id"][];
   keys: KeyElement[];
   composites?: CompositePair[];
   exceptions?: RuleException[];
@@ -132,7 +135,7 @@ const IMAGE_CARD_MENU: RuleException = { rule: "R2", selector: '[aria-label="Ima
 
 const tid = (id: string) => (p: Page) => p.getByTestId(id);
 
-export const PAGES: RenderPage[] = [
+const DESCRIBED: RenderPage[] = [
   {
     id: "home-first-visit", title: "Home, first visit",
     keys: [
@@ -282,3 +285,26 @@ export const PAGES: RenderPage[] = [
     states: ["ordinary"],
   },
 ];
+
+// ── Every other page ────────────────────────────────────────────────────────
+
+/** Admin is used by the team on a computer (David, Q5: 3), so it is checked at the two computer sizes. */
+const ADMIN_SIZES: Size["id"][] = ["laptop", "desktop"];
+
+const titleOf = (id: string) => (id.charAt(0).toUpperCase() + id.slice(1)).replace(/-/g, " ");
+
+/**
+ * Every inventory entry the list above does not describe, in its ordinary
+ * state: R1, R2 and R4 hold on the whole page, and its main heading, where it
+ * has one, is held to R3 as a key block.
+ */
+const GENERATED: RenderPage[] = INVENTORY.filter((e) => !DESCRIBED.some((p) => p.id === e.id)).map((e) => ({
+  id: e.id,
+  title: e.audience === "admin" ? `Admin: ${titleOf(e.id.replace(/^admin-/, ""))}` : titleOf(e.id),
+  keys: [{ name: "main heading", kind: "block", optional: true, locate: (p) => p.getByRole("heading", { level: 1 }).first() }],
+  exceptions: [IMAGE_CARD_MENU],
+  states: ["ordinary"],
+  ...(e.audience === "admin" ? { sizes: ADMIN_SIZES } : {}),
+}));
+
+export const PAGES: RenderPage[] = [...DESCRIBED, ...GENERATED];

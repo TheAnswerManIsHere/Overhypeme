@@ -23,7 +23,7 @@ fs.mkdirSync(GALLERY_DIR, { recursive: true });
 fs.writeFileSync(path.join(GALLERY_DIR, "expected.json"), JSON.stringify({
   engines: ENGINES,
   sizes: SIZES.map((s) => ({ id: s.id, width: s.width, height: s.height, standsFor: s.standsFor, firefoxMobile: false, mobile: s.mobile, touch: s.touch })),
-  pages: PAGES.map((p) => ({ id: p.id, title: p.title, states: p.states })),
+  pages: PAGES.map((p) => ({ id: p.id, title: p.title, states: p.states, ...(p.sizes ? { sizes: p.sizes } : {}) })),
 }, null, 2));
 
 export interface CellResult {
@@ -94,7 +94,9 @@ async function open(page: Page, p: RenderPage, state: State, engine: string): Pr
   } else {
     await seedIdentity(page, long?.name === "browser" ? LONG_NAME : undefined);
   }
-  if (entry.account === "admin") throw new Error("admin pages are outside the rendering checks");
+  if (entry.account === "admin") {
+    expect((await page.context().request.post("/api/auth/dev-admin-login")).ok(), "dev admin sign-in").toBe(true);
+  }
   if (entry.account === "free" || entry.account === "paid") await signedIn(page, entry.account);
   await entry.prepare?.(page);
   await long?.prepare(page);
@@ -117,6 +119,7 @@ for (const p of PAGES) {
     test(`${p.id} — ${state}`, async ({ page }, info) => {
       const engine = String(info.project.metadata["engine"]);
       const size = String(info.project.metadata["size"]);
+      test.skip(!!p.sizes && !p.sizes.includes(size as never), `${p.title} is checked at ${p.sizes?.join(" and ")} only`);
       const dir = path.join(GALLERY_DIR, engine, size);
       fs.mkdirSync(dir, { recursive: true });
       const base = `${p.id}--${state}`;

@@ -13,6 +13,8 @@ export interface KeyElement {
   kind: "control" | "block";
   /** Must be on screen and uncovered with the page at the top (R5's first-view check). */
   firstView?: boolean;
+  /** Checked when present; its absence is no violation (a generated page's main heading). */
+  optional?: boolean;
 }
 
 /** A control deliberately drawn inside another's box (the password field's reveal button). */
@@ -64,6 +66,7 @@ async function mark(page: Page, spec: LayoutSpec): Promise<Violation[]> {
   for (const key of spec.keys) {
     const loc = key.locate(page).first();
     if (await loc.count() === 0) {
+      if (key.optional) continue;
       missing.push({ rule: "R3", element: key.name, detail: "key element is not on the page" });
       continue;
     }
