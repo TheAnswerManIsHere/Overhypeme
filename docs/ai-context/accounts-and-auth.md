@@ -732,7 +732,7 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
 - **The Overhype photo check gates the setter** (plan
   `docs/plans/PLAN_PROFILE_PHOTO_CHECK.md`, Issue #1826). Before
   `makeProfilePhoto`, the endpoint reads the photo's stored subject check
-  (`lib/profilePhotoCheck.ts`), waiting up to 30 s while it is pending: a
+  (`artifacts/api-server/src/lib/profilePhotoCheck.ts`), waiting up to 30 s while it is pending: a
   person or pet is set, an unusable verdict is refused (422 `photo_unusable`,
   its own wording, saying the photo stays in the Library when `justUploaded`),
   and no verdict in time — pending, failed, never checked — is accepted
