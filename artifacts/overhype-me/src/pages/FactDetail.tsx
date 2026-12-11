@@ -20,7 +20,6 @@ import { ImageCard } from "@/components/ui/ImageCard";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
 import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
-import { MakeItAboutYou } from "@/components/welcome-prototype/MakeItAboutYou";
 import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
 import { signupHrefFrom } from "@/lib/safe-return-to";
 
@@ -338,8 +337,6 @@ export default function FactDetail() {
               });
             }}
           />
-          {/* A shared fact shows first; a visitor whose name is not their own yet can make it about them (Issue #1731). */}
-          <MakeItAboutYou className="mt-3" />
           {/* Who submitted it, linked to their creator page (launch Phase 6, increment 5). */}
           <div className="mt-2 flex items-center gap-4">
             {fact.submittedBy && (

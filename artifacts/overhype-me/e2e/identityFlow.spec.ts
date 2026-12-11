@@ -341,15 +341,16 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await context.close();
   });
 
-  test("on a shared fact, once the visitor makes it about them, share opens the share modal at once", async ({ page }) => {
+  test("on a shared fact, once the visitor has given a name, share opens the share modal at once", async ({ page }) => {
     await stubPublicFacts(page, { facts: [factDetail({ id: 571, text: "{NAME} out-paced the rain." })] });
     await page.goto("/facts/571");
-    // It shows first, as Your Name (Issue #1731); the prompt makes it theirs.
+    // It shows first, as Your Name (Issue #1731), with no "Make it about you" prompt (version 4); an in-page ask makes it theirs.
     await expect(page.getByText(/Your Name out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
     await expectNoSheet(page);
-    await page.getByTestId("make-it-about-you").click();
-    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-name-input").fill("Raena");
-    await page.locator('[data-testid="identity-sheet"]').getByTestId("identity-save").click();
+    await expect(page.getByTestId("make-it-about-you")).toHaveCount(0);
+    await page.getByLabel("Sort memes").selectOption("new");
+    await expect(sheet(page)).toBeVisible();
+    await saveIdentity(page, "Raena");
     await expect(page.getByText(/Raena out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
     await page.getByTitle("Share").filter({ visible: true }).first().click();
     await expect(page.getByRole("dialog").filter({ hasText: /share/i }).first()).toBeVisible();

@@ -1,5 +1,5 @@
 /**
- * @purpose The one welcome panel (Issue #1731, version 2): every place the site asks a visitor for their name draws it — the front door, the ask on any other page or before an action, "Make it about you" and "Make your own". One welcome line, the live #1 G.O.A.T fact large with its hero picture, the name with pronouns that pick themselves (he/him when the name gives no clue), "Hype me", the #2 and #3 facts as text and a count, all rewriting as the visitor types, and a way out. The caller decides what saving and leaving do.
+ * @purpose The one welcome panel (Issue #1731, version 2): every place the site asks a visitor for their name draws it — the front door, the ask on any other page or before an action, and "Make your own". One welcome line, the live #1 G.O.A.T fact large with its hero picture, the name with pronouns that pick themselves (he/him when the name gives no clue), "Hype me", the #2 and #3 facts as text and a count, all rewriting as the visitor types, and a way out. The caller decides what saving and leaving do.
  * @subsystem public-site
  */
 import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
