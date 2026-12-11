@@ -29,6 +29,12 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "section": "who-can-see-my-meme",
     "title": "Who can see my meme?"
   },
+  "overhypes#who-can-see-my-overhype": {
+    "text": "New Overhypes are public, so anyone with the link can see them and they can appear on your public page. Private Overhypes are only for you: their link won't open for anyone else. Making Overhypes private is a Legendary feature.",
+    "page": "overhypes",
+    "section": "who-can-see-my-overhype",
+    "title": "Who can see my Overhype?"
+  },
   "overhypes#why-do-i-have-to-tick-a-permission-box": {
     "text": "When you Overhype someone else, you confirm they agreed to it. Read the words beside the box: they say what you're confirming for a person or for a pet's owner. Make it stays off until you tick it.",
     "page": "overhypes",

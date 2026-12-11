@@ -663,7 +663,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
         </>
       )}
-      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-meme" />
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-overhype" />
     </>
   );
 }

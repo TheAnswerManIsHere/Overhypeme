@@ -10,6 +10,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
 import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
+import type { VisibilityCopy } from "@/components/meme-builder/copy";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import type { ItemActions } from "./itemActions";
 
@@ -25,7 +26,7 @@ export interface MakerControls {
   canMakePrivate: boolean;
   onSetPublic: (next: boolean) => void;
   onRequestUpgrade: () => void;
-  visibilityCopy?: { groupLabel: string; privateHelper: string };
+  visibilityCopy?: VisibilityCopy;
   onDelete: () => void;
 }
 

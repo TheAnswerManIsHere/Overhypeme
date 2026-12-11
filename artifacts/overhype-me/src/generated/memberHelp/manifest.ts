@@ -239,6 +239,11 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
+        "id": "who-can-see-my-overhype",
+        "title": "Who can see my Overhype?",
+        "depth": 2
+      },
+      {
         "id": "what-can-i-do-on-an-overhypes-page",
         "title": "What can I do on an Overhype's page?",
         "depth": 2
