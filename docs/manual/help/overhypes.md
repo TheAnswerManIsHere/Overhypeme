@@ -43,6 +43,12 @@ Every Overhype carries a small **Made with AI** mark, which can't be removed. Le
 
 You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the credit it used is returned to you.
 
+## Who can see my Overhype?
+
+New Overhypes are public, so anyone with the link can see them and they can appear on your public page. Private Overhypes are only for you: their link won't open for anyone else. Making Overhypes private is a Legendary feature.
+
+You can change who can see an Overhype later from its page.
+
 ## What can I do on an Overhype's page?
 
 On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch and **Delete**. Deleted Overhypes go to **Recently Deleted** in your Library.

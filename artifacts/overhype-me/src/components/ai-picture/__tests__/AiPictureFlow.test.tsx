@@ -388,6 +388,20 @@ describe("the Overhype page", () => {
     expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person", consentVersion: TICK.version } });
   });
 
+  it("a locked Private sells keeping Overhypes private, never memes, and its help names Overhypes (David, 2026-12-11)", async () => {
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+    renderFlow();
+    await ready();
+    // The "?" first: the open modal hides the page from the accessibility tree.
+    expect(screen.getAllByRole("button", { name: /help: who can see your overhype/i })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /help: who can see your meme/i })).toBeNull();
+    fireEvent.click(screen.getByTestId("meme-visibility-private"));
+    await screen.findByTestId("unified-upgrade-modal");
+    const headline = screen.getByRole("heading").textContent ?? "";
+    expect(headline).toMatch(/go legendary to keep overhypes private/i);
+    expect(headline).not.toMatch(/\bmemes?\b/i);
+  });
+
   it("the watermark box is ticked and locked without the entitlement; with it, unticking sends watermark: false", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();

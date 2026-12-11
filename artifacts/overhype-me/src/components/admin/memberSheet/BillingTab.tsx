@@ -13,6 +13,7 @@ import { eventLabel, formatAmount } from "@/components/subscriptionHelpers";
 import { formatShortDate } from "@/lib/formatDate";
 import { Field, Fields, InstantSwitch, ListFooter, runSave, SaveStatus, Section, usePagedList, type SaveState, type TabProps } from "./sheetParts";
 import {
+  endCheckRecord,
   loadBilling,
   loadCheckItemsPage,
   loadMember,
@@ -54,6 +55,7 @@ const NOT_GIVING_WORDS: Record<string, string> = {
   dispute_loss: "a chargeback was lost",
   lifecycle: "ended or not active",
   grace_expired: "its grace period ran out",
+  admin_ended: "ended by an admin: Stripe does not have it",
   other_mode: "recorded in the other Stripe mode (test or live)",
 };
 
@@ -91,6 +93,11 @@ function SourceCard({ source, liveMode }: { source: MemberBillingSource; liveMod
         )}
         {source.disputeLossRevokedAt && <Field label="Chargeback lost"><span className="text-destructive">{day(source.disputeLossRevokedAt)}</span></Field>}
       </Fields>
+      {source.adminEndedAt && (
+        <p className="text-xs text-destructive" data-testid={`member-billing-source-${source.id}-ended`}>
+          Ended by {source.adminEndedByAdminLabel ?? "an admin"} on {day(source.adminEndedAt)}{source.adminEndedReason ? `: “${source.adminEndedReason}”` : ""}
+        </p>
+      )}
       {source.sourceType === "admin_grant" && (
         <div className="text-xs text-muted-foreground space-y-0.5">
           <p>Granted by {source.grantedByAdminLabel ?? "an admin"}{source.grantReason ? `: “${source.grantReason}”` : ""}</p>
@@ -406,8 +413,77 @@ function AiLimit({ member, onMember, onDirty }: TabProps) {
   );
 }
 
+/**
+ * End this record (Issue #1820), on an item saying Stripe does not have the
+ * subscription or payment our record names. Asks why; the server asks Stripe
+ * once more before anything changes, and the ending cannot be undone.
+ */
+function EndRecordControl({ item, onDirty, onEnded }: { item: MemberCheckItem; onDirty: TabProps["onDirty"]; onEnded: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const dirty = asking && reason.trim() !== "";
+  const label = `the reason for ending a record (item ${item.id})`;
+  useEffect(() => { onDirty(label, dirty); return () => onDirty(label, false); }, [dirty, label, onDirty]);
+
+  async function submit() {
+    if (!reason.trim()) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await endCheckRecord(item.id, reason.trim());
+      if ("reason" in r) {
+        setResult({ ok: false, message: r.reason });
+      } else {
+        setAsking(false);
+        setReason("");
+        setResult({ ok: true, message: r.outcome === "ended" ? "Record ended." : "This record was already ended." });
+        onEnded();
+      }
+    } catch (err) {
+      setResult({ ok: false, message: err instanceof Error ? err.message : "The record could not be ended. Nothing was changed." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-1 space-y-1.5 text-foreground">
+      {!asking && (
+        <Button size="sm" variant="outline" className="text-destructive border-destructive/40" onClick={() => { setAsking(true); setResult(null); }} data-testid={`member-check-item-${item.id}-end`}>
+          End this record
+        </Button>
+      )}
+      {asking && (
+        <div className="space-y-2" data-testid={`member-check-item-${item.id}-end-form`}>
+          <p className="text-xs text-destructive font-semibold">This stops this record giving access and can't be undone. Stripe is asked once more first.</p>
+          <label htmlFor={`member-end-record-${item.id}`} className="block text-xs text-muted-foreground">Why end it? Kept on their membership record and in History with your name.</label>
+          <Textarea id={`member-end-record-${item.id}`} value={reason} onChange={(e) => { setReason(e.target.value); setResult(null); }} rows={2} maxLength={REASON_MAX} data-testid={`member-check-item-${item.id}-end-reason`} />
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              onClick={() => void submit()}
+              disabled={!reason.trim() || busy}
+              isLoading={busy}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground border-destructive"
+              data-testid={`member-check-item-${item.id}-end-confirm`}
+            >
+              End this record
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => { setAsking(false); setReason(""); setResult(null); }} disabled={busy}>Cancel</Button>
+          </div>
+        </div>
+      )}
+      {result && (
+        <p role={result.ok ? "status" : "alert"} className={`text-xs ${result.ok ? "text-green-600 dark:text-green-400" : "text-destructive"}`} data-testid={`member-check-item-${item.id}-end-result`}>{result.message}</p>
+      )}
+    </div>
+  );
+}
+
 /** What the check against Stripe holds about the member, open first, paged. */
-function CheckItems({ member, first }: { member: AdminMember; first: Page<MemberCheckItem> }) {
+function CheckItems({ member, first, onDirty, onChanged }: { member: AdminMember; first: Page<MemberCheckItem>; onDirty: TabProps["onDirty"]; onChanged: () => void }) {
   const list = usePagedList(first, (offset) => loadCheckItemsPage(member.id, offset));
   return (
     <Section title="Check against Stripe" testId="member-billing-check-items">
@@ -419,6 +495,7 @@ function CheckItems({ member, first }: { member: AdminMember; first: Page<Member
             <li key={i.id} className={i.status === "open" ? "text-amber-600" : "text-muted-foreground"}>
               <span className="font-semibold">{i.status === "open" ? "Open" : `Resolved ${day(i.resolvedAt) ?? ""}`}</span>
               {" · "}found {day(i.firstSeenAt)}{i.livemode ? "" : " (test mode)"}: {i.sentence}
+              {i.endable && <EndRecordControl item={i} onDirty={onDirty} onEnded={onChanged} />}
             </li>
           ))}
         </ul>
@@ -519,7 +596,7 @@ export function BillingTab({ member, onMember, onDirty }: TabProps) {
 
       <RecheckSection member={member} onFinished={refreshAll} onMissedFinish={refreshMember} />
 
-      {data && <CheckItems member={member} first={data.checkItems} />}
+      {data && <CheckItems member={member} first={data.checkItems} onDirty={onDirty} onChanged={refreshAll} />}
 
       {data && <Purchases member={member} first={data.purchases} />}
 

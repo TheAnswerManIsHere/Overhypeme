@@ -6,9 +6,9 @@
  * without importing the run, which imports the health check's Stripe events
  * comparison.
  */
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { stripeCheckCoverageTable, stripeCheckItemsTable, type StripeCheckCoverageRow, type StripeCheckItemRow } from "@workspace/db/schema";
+import { membershipEntitlementsTable, stripeCheckCoverageTable, stripeCheckItemsTable, type StripeCheckCoverageRow, type StripeCheckItemRow } from "@workspace/db/schema";
 import { expectedAccountIdFor } from "../stripeAccountGuard";
 import { readStripeLiveModeStrict } from "../stripeModeRead";
 
@@ -29,6 +29,10 @@ export const itemsOf = (accountId: string, live: boolean, open = false) => and(
   eq(stripeCheckItemsTable.livemode, live),
   ...(open ? [eq(stripeCheckItemsTable.status, "open")] : []),
 );
+
+/** Membership sources of one Stripe mode: live is `livemode` true; test is false, or null (a row written before #454). */
+export const modeFilter = (live: boolean) =>
+  live ? eq(membershipEntitlementsTable.livemode, true) : or(eq(membershipEntitlementsTable.livemode, false), isNull(membershipEntitlementsTable.livemode));
 
 export async function readCoverage(accountId: string, live: boolean): Promise<StripeCheckCoverageRow | null> {
   const [row] = await db.select().from(stripeCheckCoverageTable)

@@ -50,6 +50,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   adminActionsTable,
+  usersTable,
   stripeCheckCoverageTable,
   stripeCheckItemsTable,
   type StripeCheckProgress,
@@ -68,6 +69,7 @@ import type { AdminAction } from "@workspace/api-zod";
 import { declaredAccountId, itemsOf, modeName, readCoverage } from "./state";
 import { checkAgainstStripe, type CheckOutcome, type Finding } from "./compare";
 import { isRepairable, repairFromStripe, type RepairActor, type RepairOutcome } from "./repair";
+import { endedObjectsAmong, lockCheckObjects, SUPERSEDED_BY_ENDING } from "./endedRecords";
 import { getConfigInt } from "../adminConfig";
 
 export const STRIPE_CHECK_QUEUE = "stripe_check";
@@ -163,7 +165,7 @@ export async function inFlightObjectIds(stripe: StripeApi, now: Date): Promise<S
   }
 }
 
-export type Executor = Pick<typeof db, "insert" | "update" | "select">;
+export type Executor = Pick<typeof db, "insert" | "update" | "select" | "execute">;
 
 async function writeCoverage(accountId: string, live: boolean, set: Partial<typeof stripeCheckCoverageTable.$inferInsert>, tx: Executor = db): Promise<void> {
   await tx.insert(stripeCheckCoverageTable).values({ accountId, livemode: live, ...set })
@@ -176,9 +178,31 @@ export const identity = (objectId: string, kind: string) => `${objectId}\u0000${
  * Record a run's findings on the worklist: a new item is inserted, an open
  * one re-verified, a resolved one reopened as a new episode. Which of them
  * are new is decided by `announceNew`, from `announced_at`.
+ *
+ * A finding of a kind an administrative ending supersedes, about an object
+ * whose record an admin has ended, is dropped: decided under the objects'
+ * locks, shared with the ending, so a run that read the record before it was
+ * ended cannot reopen what the ending closed (endedRecords.ts; Issue #1820).
+ *
+ * Lock order, the ending's own: user rows, then check-object locks. Every
+ * user row this transaction will reference while it holds an object lock —
+ * each finding's member, and `alsoReferences` (the run's admin, named on its
+ * History row) — is taken `FOR KEY SHARE` first, in id order. Otherwise an
+ * item's foreign-key check could wait on a member row an ending holds while
+ * that ending waits on this transaction's object lock.
  */
-export async function recordFindings(tx: Executor, accountId: string, live: boolean, findings: Finding[], explained: Set<string>, now: Date): Promise<void> {
+export async function recordFindings(tx: Executor, accountId: string, live: boolean, findings: Finding[], explained: Set<string>, now: Date, alsoReferences: string[] = []): Promise<void> {
+  const superseded = findings.filter((f) => SUPERSEDED_BY_ENDING.has(f.kind)).map((f) => f.objectId);
+  if (superseded.length > 0) {
+    const users = [...new Set([...findings.map((f) => f.userId), ...alsoReferences].filter((u): u is string => !!u))].sort();
+    if (users.length > 0) {
+      await tx.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, users)).orderBy(usersTable.id).for("key share");
+    }
+  }
+  await lockCheckObjects(tx, accountId, live, superseded);
+  const ended = await endedObjectsAmong(tx, live, superseded);
   for (const f of findings) {
+    if (ended.has(f.objectId) && SUPERSEDED_BY_ENDING.has(f.kind)) continue;
     const isExplained = f.relatedIds.some((id) => explained.has(id));
     await tx.insert(stripeCheckItemsTable).values({
       accountId, livemode: live, objectId: f.objectId, kind: f.kind, action: f.action,
@@ -442,7 +466,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   // The record, the resolutions, the announcement marks, the coverage and the
   // History row commit together, and only while this run still owns its job.
   const { summary, newItems, open } = await fencedTransaction(db, async (tx) => {
-    await recordFindings(tx, accountId, live, findings, explained, now);
+    await recordFindings(tx, accountId, live, findings, explained, now, actor.kind === "admin" ? [actor.adminId] : []);
     const resolved = outcome.complete ? await resolveVerified(tx, accountId, live, outcome.examined, stillFound, deferred, now) : 0;
     const newItems = await announceNew(tx, accountId, live, now);
     const open = await countOpen(tx, accountId, live);

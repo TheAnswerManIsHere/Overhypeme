@@ -23,7 +23,7 @@ const billing: MemberBilling = {
     {
       id: 7, sourceType: "stripe_subscription", providerRef: "sub_1", plan: "monthly", lifecycleStatus: "active", isMembershipProduct: true,
       currentPeriodEnd: "2027-01-01T00:00:00Z", cancelAtPeriodEnd: false, graceStartedAt: null, graceExpiresAt: null, disputeLossRevokedAt: null,
-      livemode: false, amount: null, currency: null, grantedByAdminLabel: null, grantReason: null, revokedByAdminLabel: null, revokedReason: null, revokedAt: null,
+      adminEndedAt: null, adminEndedByAdminLabel: null, adminEndedReason: null, livemode: false, amount: null, currency: null, grantedByAdminLabel: null, grantReason: null, revokedByAdminLabel: null, revokedReason: null, revokedAt: null,
       createdAt: "2026-12-01T00:00:00Z", givesAccess: false, notGivingReason: "access_hold",
       disputes: [{ stripeDisputeId: "dp_1", status: "needs_response", isTerminal: false, firstSeenAt: "2026-12-02T00:00:00Z", resolvedAt: null }],
     },
@@ -32,7 +32,7 @@ const billing: MemberBilling = {
     id: 3, createdAt: "2026-12-03T00:00:00Z", kind: "pack", stripePaymentIntentId: "pi_3", stripeInvoiceId: null, amountCents: 499, currency: "usd", livemode: false,
     creditsGranted: 30, creditsUnspent: 20, refundedCents: 100, disputedCents: 0, disputeOpen: true, suggestedRefundCents: 233,
   }] },
-  checkItems: { offset: 0, limit: 25, total: 1, rows: [{ id: 9, objectId: "cs_9", kind: "payment_unrecorded", action: "repair", sentence: "A credit pack was paid for and we have no record of it.", status: "open", livemode: false, firstSeenAt: "2026-12-04T00:00:00Z", lastVerifiedAt: "2026-12-04T00:00:00Z", resolvedAt: null }] },
+  checkItems: { offset: 0, limit: 25, total: 1, rows: [{ id: 9, objectId: "cs_9", kind: "payment_unrecorded", action: "repair", sentence: "A credit pack was paid for and we have no record of it.", status: "open", livemode: false, firstSeenAt: "2026-12-04T00:00:00Z", lastVerifiedAt: "2026-12-04T00:00:00Z", resolvedAt: null, endable: false }] },
 };
 
 const OLDER_PURCHASE = {
@@ -238,5 +238,79 @@ describe("memberFlags", () => {
     const flags = memberFlags({ ...member, disputeOpen: true, inGrace: true, stripeCheckOpen: true });
     expect(flags.filter((f) => f.tab === "billing").map((f) => f.label)).toEqual(["Open dispute", "Payment in grace", "Differs from Stripe"]);
     expect(memberFlags(member).some((f) => f.tab === "billing")).toBe(false);
+  });
+});
+
+describe("BillingTab, End this record (Issue #1820)", () => {
+  const missing = {
+    id: 21, objectId: "sub_gone", kind: "unverifiable", action: "another_action", status: "open" as const, livemode: false,
+    sentence: "Our record names membership subscription sub_gone, which this Stripe account does not have: it may come from an earlier Stripe account, or have been deleted.",
+    firstSeenAt: "2026-12-04T00:00:00Z", lastVerifiedAt: "2026-12-04T00:00:00Z", resolvedAt: null,
+  };
+  const withItems = (rows: MemberBilling["checkItems"]["rows"], sources = billing.sources): MemberBilling => ({ ...billing, sources, checkItems: { offset: 0, limit: 25, total: rows.length, rows } });
+
+  function serve(body: MemberBilling, end: (reads: number) => Response) {
+    const base = (fetch as unknown as { getMockImplementation: () => (u: string, i?: RequestInit) => Promise<Response> }).getMockImplementation();
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/admin/stripe/check/items/21/end-record" && init?.method === "POST") {
+        posts.push({ url, body: JSON.parse(String(init.body ?? "{}")) });
+        return end(billingReads);
+      }
+      if (url === "/api/admin/users/u-1/billing") { billingReads++; return json(body); }
+      return base(url, init);
+    }));
+  }
+
+  it("shows the button only on an item the server marks endable", async () => {
+    serve(withItems([{ ...missing, endable: true }, { ...missing, id: 22, objectId: "sub_other", endable: false }]), () => json({ outcome: "ended" }));
+    render(<BillingTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    expect(await screen.findByTestId("member-check-item-21-end")).toBeTruthy();
+    expect(screen.queryByTestId("member-check-item-22-end")).toBeNull();
+  });
+
+  it("warns, requires a reason, sends it, and reads billing again once ended", async () => {
+    serve(withItems([{ ...missing, endable: true }]), () => json({ outcome: "ended" }));
+    render(<BillingTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    fireEvent.click(await screen.findByTestId("member-check-item-21-end"));
+    const form = screen.getByTestId("member-check-item-21-end-form");
+    expect(form.textContent).toContain("This stops this record giving access and can't be undone. Stripe is asked once more first.");
+    const confirm = screen.getByTestId("member-check-item-21-end-confirm") as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByTestId("member-check-item-21-end-reason"), { target: { value: "Old Stripe account" } });
+    expect(confirm.disabled).toBe(false);
+    const before = billingReads;
+    fireEvent.click(confirm);
+    await waitFor(() => expect(billingReads).toBeGreaterThan(before));
+    expect(posts.find((p) => p.url.endsWith("/end-record"))?.body).toEqual({ reason: "Old Stripe account" });
+  });
+
+  it("shows the server's refusal and keeps the form open", async () => {
+    serve(withItems([{ ...missing, endable: true }]), () => json({ outcome: "refused", reason: "Stripe has this subscription, so the record is not ended. Use Repair from Stripe instead." }));
+    render(<BillingTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    fireEvent.click(await screen.findByTestId("member-check-item-21-end"));
+    fireEvent.change(screen.getByTestId("member-check-item-21-end-reason"), { target: { value: "x" } });
+    fireEvent.click(screen.getByTestId("member-check-item-21-end-confirm"));
+    const result = await screen.findByTestId("member-check-item-21-end-result");
+    expect(result.textContent).toContain("Stripe has this subscription");
+    expect(screen.getByTestId("member-check-item-21-end-form")).toBeTruthy();
+  });
+
+  it("says when the record was already ended", async () => {
+    serve(withItems([{ ...missing, endable: true }]), () => json({ outcome: "already_ended" }));
+    render(<BillingTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    fireEvent.click(await screen.findByTestId("member-check-item-21-end"));
+    fireEvent.change(screen.getByTestId("member-check-item-21-end-reason"), { target: { value: "x" } });
+    fireEvent.click(screen.getByTestId("member-check-item-21-end-confirm"));
+    expect((await screen.findByTestId("member-check-item-21-end-result")).textContent).toContain("already ended");
+  });
+
+  it("an ended source says who ended it, when and why, and gives no access", async () => {
+    const ended = { ...billing.sources[0]!, disputes: [], givesAccess: false, notGivingReason: "admin_ended", adminEndedAt: "2026-12-11T00:00:00Z", adminEndedByAdminLabel: "Ada", adminEndedReason: "Old Stripe account" };
+    serve(withItems([], [ended]), () => json({}));
+    render(<BillingTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    const line = await screen.findByTestId("member-billing-source-7-ended");
+    expect(line.textContent).toContain("Ended by Ada on");
+    expect(line.textContent).toContain("“Old Stripe account”");
+    expect(screen.getByTestId("member-billing-source-7-access").textContent).toContain("ended by an admin");
   });
 });

@@ -26,6 +26,12 @@ describe("UnifiedUpgradeModal", () => {
     expect(screen.getByText(/go legendary to keep memes private/i)).toBeTruthy();
   });
 
+  it("renders the private-overhype headline when context=private-overhype, naming no meme", () => {
+    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-overhype" />);
+    expect(screen.getByText(/go legendary to keep overhypes private/i)).toBeTruthy();
+    expect(screen.queryByText(/keep memes private/i)).toBeNull();
+  });
+
   it("sells only perks Legendary has: no AI-meme promise since PuLID's removal (launch Phase 4, removal 3)", () => {
     render(<UnifiedUpgradeModal open onClose={() => {}} context="detail-upsell" />);
     const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";

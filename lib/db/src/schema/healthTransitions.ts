@@ -10,7 +10,7 @@ export interface HealthTransitionPart {
 }
 
 /**
- * The health-transition record (migration 0227; launch Phase 18, increment 2,
+ * The health-transition record (migration 0228; launch Phase 18, increment 2,
  * plan docs/plans/PLAN_PHASE18_SEED.md): one row each time the overall
  * operational-health verdict changes, or the failed parts change while it
  * stays unhealthy. Appended by the evaluation that saw the change

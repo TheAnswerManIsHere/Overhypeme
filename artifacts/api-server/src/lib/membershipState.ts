@@ -84,7 +84,8 @@ export type DisqualificationReason =
   | "access_hold"
   | "dispute_loss"
   | "lifecycle"
-  | "grace_expired";
+  | "grace_expired"
+  | "admin_ended";
 
 /**
  * The minimum a source must expose for the derivation to judge it.
@@ -107,6 +108,12 @@ export interface EntitlementSourceSnapshot {
   graceExpiresAt: Date | null;
   /** Set once when a chargeback is lost. Permanent, and survives every subsequent provider refresh. */
   disputeLossRevokedAt: Date | null;
+  /**
+   * Set once when an admin ends a Stripe-backed source whose Stripe object the
+   * account confirmed it does not have (Issue #1820). Permanent: no refresh
+   * clears it, and Stripe later having the object again does not revive it.
+   */
+  adminEndedAt: Date | null;
   /** True while a non-terminal dispute row exists for this source. */
   hasOpenDispute: boolean;
 }
@@ -122,7 +129,7 @@ export interface SourceQualification {
 }
 
 /**
- * Qualification is a conjunction of four independent concepts. Each is checked,
+ * Qualification is a conjunction of independent concepts. Each is checked,
  * in order, and the first failure is the reported reason.
  *
  * Encoding only the lifecycle term — which an earlier revision of this model did
@@ -134,6 +141,13 @@ export function qualifySource(
   source: EntitlementSourceSnapshot,
   asOf: Date,
 ): SourceQualification {
+  // 0. Administrative ending — an admin settled a record whose Stripe object
+  //    no longer exists. Checked first: it is permanent and nothing about the
+  //    record's lifecycle or allowlist answer can outweigh it.
+  if (source.adminEndedAt !== null) {
+    return { qualifies: false, reason: "admin_ended", validUntil: null };
+  }
+
   // 1. Allowlist — required for BOTH Stripe source types. Admin grants qualify
   //    independently of it: they are authorized by W1b, not by a product.
   if (source.sourceType !== "admin_grant" && source.isMembershipProduct !== true) {

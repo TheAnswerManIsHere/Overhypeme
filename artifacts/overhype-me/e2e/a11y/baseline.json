@@ -1096,13 +1096,6 @@
       "entry": "signup",
       "state": "default",
       "rule": "color-contrast",
-      "element": "span \"CREATE ACCOUNT\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "signup",
-      "state": "default",
-      "rule": "color-contrast",
       "element": "span \"SIGN IN\"",
       "deadline": "full-us"
     },

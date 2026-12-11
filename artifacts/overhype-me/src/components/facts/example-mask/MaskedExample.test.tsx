@@ -16,7 +16,8 @@ vi.mock("@/contexts/fact-expansion-context", () => ({ useFactExpansion: () => ({
 vi.mock("../FactActionCluster", () => ({ FactActionCluster: () => null }));
 vi.mock("../FactComments", () => ({ FactComments: () => null }));
 let short = false;
-vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short }));
+let mobile = true;
+vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short, useIsMobile: () => mobile }));
 
 type Call = [string, ...unknown[]];
 const GRADIENT = { addColorStop: () => undefined };

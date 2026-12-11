@@ -41,7 +41,7 @@ export interface RetentionWindowResult {
   invitesExpired: number;
   /** Seed invite addresses cleared: 30 days after expiry or revocation, or once the joined account is gone (0209). */
   inviteAddressesCleared: number;
-  /** Health-transition rows older than 30 days (0227; launch Phase 18, increment 2). */
+  /** Health-transition rows older than 30 days (0228; launch Phase 18, increment 2). */
   oldHealthTransitionsDeleted: number;
 }
 

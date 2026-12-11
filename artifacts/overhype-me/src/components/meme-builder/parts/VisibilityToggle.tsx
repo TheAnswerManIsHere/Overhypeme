@@ -1,5 +1,5 @@
 import { Globe, Lock } from "lucide-react";
-import { VISIBILITY_COPY } from "../copy";
+import { VISIBILITY_COPY, type VisibilityCopy } from "../copy";
 import { HelpTip } from "@/components/help/HelpTip";
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
   onRequestUpgrade: () => void;
   className?: string;
   /** What is being shared, for the group's label and the private line: a meme unless told otherwise. */
-  copy?: { groupLabel: string; privateHelper: string };
+  copy?: VisibilityCopy;
   /**
    * `isPublic` is a saved item's audience, not a choice being made (an
    * Overhype's own page; PR #1349 round 2). A saved private item shows as
@@ -43,7 +43,7 @@ interface Props {
  * Admin → Features now genuinely unlocks this pill, which the old tier-only
  * lock could never do.
  * Locked affordances follow
- * the wizard's established language (dimmed pill + typeset LEGEND badge, no
+ * the wizard's established language (dimmed pill + typeset LEGENDARY badge, no
  * emoji) rather than being hidden, so the entitlement is discoverable.
  *
  * The helper line renders only for the private choice: it keeps the control a
@@ -113,7 +113,9 @@ export function VisibilityToggle({
           )}
         </button>
       </div>
-      <HelpTip passage="making-memes#who-can-see-my-meme" label="who can see your meme" />
+      {copy.subject === "overhype"
+        ? <HelpTip passage="overhypes#who-can-see-my-overhype" label="who can see your Overhype" />
+        : <HelpTip passage="making-memes#who-can-see-my-meme" label="who can see your meme" />}
       </div>
       {privateSelected && (
         <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">

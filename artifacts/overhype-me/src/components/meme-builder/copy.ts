@@ -41,8 +41,19 @@ export const VISIBILITY_COPY = {
   public: "Public",
   private: "Private",
   privateHelper: "Only you. It stays out of the gallery and the link won't open for anyone else.",
-  lockBadge: "LEGEND",
+  lockBadge: "LEGENDARY",
+  subject: "meme",
 } as const;
+
+/**
+ * What a visibility switch says about the thing it governs: its group label,
+ * its private line, and which help answer its "?" opens (`subject`).
+ */
+export type VisibilityCopy = {
+  groupLabel: string;
+  privateHelper: string;
+  subject: "meme" | "overhype";
+};
 
 export const UPLOAD_ERROR_COPY = {
   unconfirmed: "Confirm the photo to upload it.",

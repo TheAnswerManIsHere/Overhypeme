@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { HeroFactCard } from "./HeroFactCard";
 
 let short = false;
+let mobile = true;
 vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Sam", pronouns: "she/her", isFallback: false }) }));
 vi.mock("@/hooks/use-record-display", () => ({ useRecordDisplay: () => undefined }));
 vi.mock("@/contexts/fact-expansion-context", () => ({ useFactExpansion: () => ({ isExpanded: () => false, toggle: () => undefined, collapse: () => undefined, getDraft: () => "", setDraft: () => undefined }) }));
 vi.mock("../FactActionCluster", () => ({ FactActionCluster: () => null }));
 vi.mock("../FactComments", () => ({ FactComments: () => null }));
 vi.mock("../example-mask/MaskedExample", () => ({ MaskedExampleImage: () => <span data-testid="masked" /> }));
-vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short }));
+vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short, useIsMobile: () => mobile }));
 
 const fact = { id: 42, text: "{NAME} wins.", hashtags: [], rank: 1, commentCount: 0 } as never;
 const picture = (source: "own" | "example", shape: "portrait" | "landscape") =>
@@ -41,5 +42,36 @@ describe("the hero card's picture opens the fact's page", () => {
     const textLink = screen.getAllByRole("link").find((a) => a.getAttribute("href") === "/facts/42")!;
     expect(textLink.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector("[class*='row-reverse']")).toBeNull();
+  });
+});
+
+describe("a portrait picture's column", () => {
+  function loadAs(img: HTMLImageElement, w: number, h: number) {
+    Object.defineProperty(img, "naturalWidth", { value: w, configurable: true });
+    Object.defineProperty(img, "naturalHeight", { value: h, configurable: true });
+    fireEvent.load(img);
+  }
+  it("tablet and up: as wide as the picture is at the card's height, uncropped and with no box behind it", () => {
+    short = false;
+    mobile = false;
+    try {
+      render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "portrait")} />);
+      const col = screen.getByTestId("hero-picture");
+      expect(col.className).toContain("w-[45%]"); // the phone's share until the picture's proportions are known
+      loadAs(col.querySelector("img")!, 9, 16);
+      expect(col.style.width).toBe("calc(max(300px, calc(var(--upright-h, 100svh) * 0.44)) * 0.5625)");
+      expect(col.className).not.toContain("w-[45%]");
+      expect(col.className).not.toContain("bg-secondary");
+      expect(col.querySelector("img")!.className).toContain("object-cover");
+    } finally { mobile = true; }
+  });
+  it("a phone: the column keeps its share, the picture filling it", () => {
+    short = false;
+    mobile = true;
+    render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "portrait")} />);
+    const col = screen.getByTestId("hero-picture");
+    loadAs(col.querySelector("img")!, 9, 16);
+    expect(col.className).toContain("w-[45%]");
+    expect(col.style.width).toBe("");
   });
 });

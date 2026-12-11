@@ -413,7 +413,7 @@ deliberately excludes them and points here instead.
     only; the verdict is cached 20 s. The admin Operations page shows the
     same verdict with its detail.
   - **The health-transition record** (launch Phase 18, increment 2;
-    `lib/healthTransitions.ts`, table `health_transitions`, migration 0227):
+    `lib/healthTransitions.ts`, table `health_transitions`, migration 0228):
     every evaluation of that verdict hands it over, unawaited; a change of the
     verdict, or of which parts failed while it is not healthy, is appended
     under one advisory lock shared by all servers, and no decision, "no

@@ -16,12 +16,14 @@ import { eq, inArray, sql } from "drizzle-orm";
 import {
   buildFactOfTheDayEmail,
   factFor,
+  factRunsFor,
   factOfTheDayLinks,
   NO_REPEAT_DAYS,
   pickFact,
 } from "../jobs/factOfTheDay.js";
 
 const P = `p12fotd_${randomUUID().slice(0, 8)}`;
+const PICTURE = "https://overhype.me/api/facts/7/email-picture";
 const LINKS = { preferencesUrl: "https://overhype.me/profile#email", unsubscribeUrl: "https://overhype.me/unsubscribe#t=T&topic=fact_of_the_day" };
 
 /** Rolls back whatever `fn` did, so the picker sees a database the test shaped and nothing is left behind. */
@@ -130,9 +132,27 @@ describe("the Fact of the Day email", () => {
     assert.ok(!/\{[A-Za-z_|]+\}/.test(unnamed), `no token left: ${unnamed}`);
   });
 
+  it("sets the fact as the site's fact card does, above the picture: Oswald, bold, upper case, straight quotes, the member's name in orange (Issue #1833)", () => {
+    const fact = { id: 1, text: "{NAME_POSSESSIVE} stare once out-stared the sun. {Subj} {blinks|blink} for no one." };
+    const runs = factRunsFor(fact, { displayName: "Raena", pronouns: "she/her" });
+    assert.equal(runs.map((r) => r.text).join(""), factFor(fact, { displayName: "Raena", pronouns: "she/her" }), "the runs read exactly as the plain reading");
+    assert.deepEqual(runs.filter((r) => r.isName).map((r) => r.text), ["Raena's"], "the possessive name is one orange run");
+    const { html, text } = buildFactOfTheDayEmail(runs, 7, LINKS, PICTURE);
+    const heading = html.match(/<h2 style="([^"]*)">([\s\S]*?)<\/h2>/);
+    assert.ok(heading, "the fact is a heading");
+    for (const rule of ["font-family:'Oswald'", "font-weight:700", "text-transform:uppercase", "line-height:1.05"]) assert.ok(heading[1]!.includes(rule), rule);
+    assert.ok(!heading[1]!.includes("italic"), "no longer the italic quote");
+    assert.equal(heading[2], `&quot;<span style="color:#FF6600;">Raena&#39;s</span> stare once out-stared the sun. She blinks for no one.&quot;`);
+    assert.ok(html.indexOf("<h2") < html.indexOf(`<img src="${PICTURE}"`), "the fact is above the picture");
+    assert.ok(!html.includes("border-left:4px"), "the old quote box is gone");
+    assert.ok(text.includes(`"Raena's stare once out-stared the sun. She blinks for no one."`), "the plain text reads the fact unmarked");
+    const unnamed = factRunsFor(fact, { displayName: null, pronouns: null });
+    assert.ok(unnamed.every((r) => !r.isName), "a member with no name gets the canonical reading, with no orange name");
+  });
+
   it("escapes the fact text in the HTML, so a hostile fact cannot inject markup", () => {
     const hostile = `<script>alert(1)</script><img src=x onerror=alert(2)> & "quoted" 'single'`;
-    const { html, text } = buildFactOfTheDayEmail(hostile, 7, LINKS);
+    const { html, text } = buildFactOfTheDayEmail(hostile, 7, LINKS, PICTURE);
     assert.ok(!html.includes("<script>alert(1)</script>"));
     assert.ok(!html.includes("<img src=x"));
     assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt; &amp; &quot;quoted&quot; &#39;single&#39;"));
@@ -140,7 +160,7 @@ describe("the Fact of the Day email", () => {
   });
 
   it("carries both buttons, landing on that fact's share dialog and its Overhype page on Someone Else, plus preferences and unsubscribe", () => {
-    const { html, text } = buildFactOfTheDayEmail("Raena wins.", 7, LINKS);
+    const { html, text } = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, PICTURE);
     const links = factOfTheDayLinks("https://overhype.me", 7);
     assert.equal(links.sendToFriendUrl, "https://overhype.me/facts/7?share=1");
     assert.equal(links.makeAboutSomeoneUrl, "https://overhype.me/facts/7/overhype?who=someone");
@@ -152,7 +172,7 @@ describe("the Fact of the Day email", () => {
     }
     assert.ok(html.includes("Send this to a friend"));
     assert.ok(html.includes("Overhype It"));
-    assert.ok(!/<img[^>]+(width=["']?1["']?|height=["']?1["']?)/i.test(html), "no tracking pixel in our HTML");
+    assert.ok(!/<img[^>]+\b(width|height)=["']?1(?![\d.%])/i.test(html), "no tracking pixel in our HTML");
   });
 });
 

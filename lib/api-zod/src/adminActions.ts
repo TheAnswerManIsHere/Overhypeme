@@ -99,6 +99,10 @@ export const ADMIN_ACTION_VALUES = [
   // the repair's own transaction and naming the admin who started the
   // re-check (PLAN_ADMIN_USERS_SUPPORT.md, increment 2).
   "member_stripe_repair",
+  // An admin ended a membership record whose Stripe object this account does
+  // not have (Issue #1820), in the ending's own transaction; no
+  // membership_history row is written for it.
+  "member_membership_record_ended",
   // The Sign-in and Email and support tabs (PLAN_ADMIN_USERS_SUPPORT.md,
   // increment 3), each in the change's own transaction. An email is recorded
   // as queued, never as delivered; an email choice is switched off only.

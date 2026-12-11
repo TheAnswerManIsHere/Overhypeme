@@ -133,7 +133,17 @@ can lift a complaint (`liftSuppression`).
 - **Which fact:** the best-scored active fact not sent in the previous 30 days,
   read from `fact_of_the_day_sends` (one row per New York day). When every active
   fact was sent in that window, the least recently sent goes again (Q7: 1).
-- **The email:** the fact in the member's name and pronouns, HTML-escaped;
+- **The email:** one picture, linking to the fact page, then the fact in the
+  member's name and pronouns, HTML-escaped. The picture is
+  `/api/facts/:id/email-picture`, public, CORS-open and cached at most
+  300 s: the member's newest **public** Overhype of that fact that shows
+  them (`?overhype=<slug>`, chosen at queue time; a private one is never
+  used, and a newer private one never hides an older public one); otherwise
+  the fact's first offered gag's approved example with the face cut-out drawn
+  server-side by the site's own code (`@workspace/api-zod/faceCutout`, label
+  baseline matched to Chromium, guarded by golden images); otherwise a
+  placeholder, so a missing picture is visible rather than skipped
+  (PLAN_FOTD_PICTURE, David 2026-12-10). Then
   "Send this to a friend" (`/facts/:id?share=1`, which opens the share dialog
   once) and "Overhype It" (`/facts/:id/overhype?who=someone`); the
   footer, preferences link and unsubscribe link.

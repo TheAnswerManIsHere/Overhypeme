@@ -201,7 +201,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
         kind="overhype"
         fallbackPermalink={`${typeof window !== "undefined" ? window.location.origin : ""}/o/${o.slug}`}
       />
-      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-meme" />
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-overhype" />
     </Layout>
   );
 }

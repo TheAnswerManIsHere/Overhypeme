@@ -218,6 +218,15 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   member_unsuspended: { title: "Unsuspended" },
   member_deletion_purge_now: { title: "Deleted now by an admin" },
   member_deletion_cancelled: { title: "Deletion cancelled by an admin" },
+  // Issue #1820: an admin ended a record whose Stripe object this account does not have.
+  member_membership_record_ended: {
+    title: "Membership record ended",
+    detail: (d) => {
+      const id = str(d["objectId"]);
+      const why = str(d["reason"]);
+      return `Ended record of missing Stripe ${str(d["recordKind"]) ?? "record"}${id ? ` ${id}` : ""}${why ? ` — ${why}` : ""}`;
+    },
+  },
   member_stripe_repair: { title: "Put right from Stripe by a re-check", detail: (d) => (typeof d["sentence"] === "string" ? d["sentence"] : null) },
   member_password_reset_sent: { title: "Password-reset email queued", detail: (d) => (str(d["to"]) ? `to ${str(d["to"])}` : null) },
   member_verification_sent: { title: "Verification email queued", detail: (d) => (str(d["to"]) ? `to ${str(d["to"])}${d["pendingChange"] === true ? " (confirms their change of address)" : ""}` : null) },

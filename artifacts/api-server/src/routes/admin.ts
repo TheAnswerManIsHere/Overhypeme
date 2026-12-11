@@ -1996,21 +1996,30 @@ router.get("/admin/stripe/history", requireAdmin, bounded({
  * per admin, so the panel cannot be made into a Stripe-API hammer.
  */
 const STRIPE_REPAIR_PER_MINUTE = 20;
-const stripeRepairsByAdmin = new Map<string, number[]>();
+const stripeItemActionsByAdmin = new Map<string, number[]>();
+/**
+ * One per-admin budget for every action on a check item that asks Stripe
+ * (Repair from Stripe, End this record): false, and nothing else is done,
+ * once the admin has used it up this minute.
+ */
+function takeStripeItemSlot(adminId: string): boolean {
+  const now = Date.now();
+  const recent = (stripeItemActionsByAdmin.get(adminId) ?? []).filter((t) => now - t < 60_000);
+  if (recent.length >= STRIPE_REPAIR_PER_MINUTE) return false;
+  recent.push(now);
+  stripeItemActionsByAdmin.set(adminId, recent);
+  return true;
+}
 router.post("/admin/stripe/check/items/:itemId/repair", requireAdmin, bounded({
   params: z.strictObject({ itemId: intId }),
 }), async (req: Request, res: Response) => {
   const itemId = Number(req.params["itemId"]);
   if (!Number.isSafeInteger(itemId) || itemId <= 0) { res.status(400).json({ error: "That is not an item of the check." }); return; }
   const adminId = req.user!.id;
-  const now = Date.now();
-  const recent = (stripeRepairsByAdmin.get(adminId) ?? []).filter((t) => now - t < 60_000);
-  if (recent.length >= STRIPE_REPAIR_PER_MINUTE) {
+  if (!takeStripeItemSlot(adminId)) {
     res.status(429).json({ error: "Too many repairs in a minute. Wait a moment and try again.", code: "too_many" });
     return;
   }
-  recent.push(now);
-  stripeRepairsByAdmin.set(adminId, recent);
   try {
     const { repairItemAsAdmin } = await import("../lib/stripeCheck/run");
     const result = await repairItemAsAdmin(itemId, adminId);
@@ -2019,6 +2028,39 @@ router.post("/admin/stripe/check/items/:itemId/repair", requireAdmin, bounded({
   } catch (err) {
     logger.error({ err, itemId }, "[admin] Stripe repair failed");
     res.status(500).json({ error: "The repair could not be run" });
+  }
+});
+
+/**
+ * End this record (Issue #1820): settles an item saying Stripe does not have
+ * a membership subscription or lifetime payment our record names. The item
+ * is named by its worklist id only; the server binds it to exactly one record
+ * and asks Stripe for that object again before anything changes
+ * (lib/stripeCheck/endRecord.ts). Shares the repair's per-admin budget.
+ */
+router.post("/admin/stripe/check/items/:itemId/end-record", requireAdmin, bounded({
+  params: z.strictObject({ itemId: intId }),
+  body: z.strictObject({ reason: text(2000) }),
+}), async (req: Request, res: Response) => {
+  const itemId = Number(req.params["itemId"]);
+  if (!Number.isSafeInteger(itemId) || itemId <= 0) { res.status(400).json({ error: "That is not an item of the check." }); return; }
+  const reason = String((req.body as Record<string, unknown>)?.["reason"] ?? "").trim();
+  if (!reason) { res.status(400).json({ error: "Give a reason for ending this record.", code: "reason_required" }); return; }
+  const actor = req.user!;
+  const label = adminLabel(actor);
+  if (!label) { res.status(400).json({ error: "Your admin account has no name or email to record the ending under." }); return; }
+  if (!takeStripeItemSlot(actor.id)) {
+    res.status(429).json({ error: "Too many in a minute. Wait a moment and try again.", code: "too_many" });
+    return;
+  }
+  try {
+    const { endRecordAsAdmin } = await import("../lib/stripeCheck/endRecord");
+    const result = await endRecordAsAdmin(itemId, { adminId: actor.id, adminLabel: label }, reason);
+    if (!result) { res.status(404).json({ error: "That item is not open any more. Reload the page.", code: "not_open" }); return; }
+    res.json(result);
+  } catch (err) {
+    logger.error({ err, itemId }, "[admin] ending a membership record failed");
+    res.status(500).json({ error: "The record could not be ended" });
   }
 });
 

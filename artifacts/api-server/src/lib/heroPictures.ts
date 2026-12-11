@@ -19,6 +19,22 @@ export type HeroPicture =
 /** A picture's address and its shape. */
 type Picture = { imageUrl: string; shape: OverhypeShape };
 
+/**
+ * A member picture that shows its maker (Q17: 1): a member request whose
+ * subject is them, or an older one with no recorded subject that was drawn as
+ * a person. Never a friend or a pet. The one statement of the rule, shared by
+ * the hero card and the Fact of the Day picture (Issue #1817).
+ */
+export function showsTheirMaker(a: typeof imagePromptAttemptsTable = imagePromptAttemptsTable) {
+  return and(
+    isNotNull(a.memberRequestId),
+    or(
+      sql`${a.memberSubject}->>'kind' = 'me'`,
+      and(isNull(a.memberSubject), eq(a.subjectRenderMode, "human_identity_i2i")),
+    ),
+  );
+}
+
 /** The member's own picture of themselves per fact, newest first; at most one per fact. */
 export async function ownHeroPictures(userId: string, factIds: number[]): Promise<Map<number, Picture>> {
   if (factIds.length === 0) return new Map();
@@ -29,12 +45,8 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
     .innerJoin(userAiImagesTable, eq(userAiImagesTable.attemptId, a.id))
     .where(and(
       eq(a.userId, userId),
-      isNotNull(a.memberRequestId),
       inArray(a.factId, factIds),
-      or(
-        sql`${a.memberSubject}->>'kind' = 'me'`,
-        and(isNull(a.memberSubject), eq(a.subjectRenderMode, "human_identity_i2i")),
-      ),
+      showsTheirMaker(a),
     ))
     .orderBy(desc(a.id));
   const out = new Map<number, Picture>();

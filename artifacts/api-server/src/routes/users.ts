@@ -39,6 +39,7 @@ import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "..
 import { logger } from "../lib/logger";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { makeProfilePhoto, PhotoNotAvailableError, removeProfilePhoto } from "../lib/profilePhoto";
+import { awaitProfilePhotoCheck, profilePhotoRefusal, type ProfilePhotoCheck } from "../lib/profilePhotoCheck";
 import { liveContent, restoreWindowDays } from "../lib/contentVisibility";
 import {
   deleteAiImage, deleteUpload, listAiImagesPage, listMemesPage, listRecentlyDeleted, listUploadsPage,
@@ -551,8 +552,10 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const userId = req.user.id;
 
-  const body = req.body as { objectPath?: unknown };
+  const body = req.body as { objectPath?: unknown; justUploaded?: unknown };
   const objectPath = typeof body?.objectPath === "string" ? body.objectPath.trim() : "";
+  // Only the refusal's wording reads this: a photo uploaded in this flow was saved to the Library.
+  const justUploaded = body?.justUploaded === true;
   if (!objectPath || !objectPath.startsWith("/objects/")) {
     res.status(400).json({ error: "objectPath is required and must start with /objects/" });
     return;
@@ -562,11 +565,11 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
   // with no owner is no one's photo to take (#810), the same answer as
   // another member's; a deleted photo is not found until it is restored.
   const owner = await db.execute(sql`
-    SELECT user_id FROM upload_image_metadata
+    SELECT user_id, is_profile FROM upload_image_metadata
     WHERE object_path = ${objectPath} AND ${liveContent(uploadImageMetadataTable)}
     LIMIT 1
   `);
-  const ownerRow = owner.rows[0] as { user_id: string | null } | undefined;
+  const ownerRow = owner.rows[0] as { user_id: string | null; is_profile: boolean } | undefined;
   if (!ownerRow) {
     res.status(404).json({ error: "Upload not found" });
     return;
@@ -581,6 +584,19 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
   const unconfirmed = await unconfirmedRefusalFor(userId, objectPath);
   if (unconfirmed) { sendRefusal(res, unconfirmed); return; }
 
+  // The Overhype photo check, at the moment the photo is chosen (plan
+  // PLAN_PROFILE_PHOTO_CHECK.md): an unusable verdict is refused and changes
+  // nothing; no verdict in time is accepted (Q2: 1). Read only, so never a
+  // paid call. The photo already the profile photo is today's no-op (Q4: 1).
+  let check: ProfilePhotoCheck = { outcome: "not_checked" };
+  if (!ownerRow.is_profile) {
+    check = await awaitProfilePhotoCheck(objectPath, userId);
+    if (check.outcome === "refused") {
+      res.status(422).json({ error: profilePhotoRefusal(check.analysis, { justUploaded }), code: "photo_unusable" });
+      return;
+    }
+  }
+
   let newProfileImageUrl: string;
   try {
     newProfileImageUrl = await makeProfilePhoto(userId, objectPath);
@@ -591,7 +607,7 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
     return;
   }
 
-  res.json({ success: true, profileImageUrl: newProfileImageUrl, objectPath });
+  res.json({ success: true, profileImageUrl: newProfileImageUrl, objectPath, subjectCheck: check.outcome === "passed" ? "passed" : "not_checked" });
 });
 
 /**

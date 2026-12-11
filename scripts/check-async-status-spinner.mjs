@@ -58,6 +58,21 @@ const SPINNER =
  */
 const ALLOWLIST = [
   {
+    file: "artifacts/overhype-me/src/components/PhotoCropEditor.tsx",
+    text: "busyLabel = \"Uploading…\",",
+    why: "the prop's default; the editor renders busyLabel only beside its Loader2 (the Save button's busy branch).",
+  },
+  {
+    file: "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx",
+    text: "const busyLabel = checking ? CHECKING_PHOTO_LABEL : \"Saving…\";",
+    why: "useProfilePhoto returns the busy words; every render of photo.busyLabel (ProfilePhotoCard, Profile's Add Photo) sits beside a Loader2 in the uploading branch.",
+  },
+  {
+    file: "artifacts/overhype-me/src/lib/profilePhotoChoice.ts",
+    text: "export const CHECKING_PHOTO_LABEL = \"Checking your photo…\";",
+    why: "a shared constant; it is shown only through busyLabel, which every caller renders beside a Loader2 (PhotoCropEditor, ProfilePhotoCard, Profile).",
+  },
+  {
     file: "artifacts/overhype-me/src/components/admin/memberSheet/memberSheetView.ts",
     text: "return m.displayName ?? m.email ?? `${m.id.slice(0, 12)}…`;",
     why: "a shortened member id's ellipsis, naming a member with no name or email; no work is in flight.",
