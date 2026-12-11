@@ -174,13 +174,19 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
               is letterboxed, never cropped. */}
           <div className="h-[max(165px,calc(var(--upright-h,100svh)*0.24))] flex flex-col p-3.5" data-testid="hero-text">{text}</div>
           <div
-            className="w-full aspect-[16/9] bg-secondary"
+            className="relative w-full aspect-[16/9]"
             style={{ maxHeight: "calc(var(--hero-room, var(--upright-h, 100svh)) - max(calc(var(--upright-h, 100svh) * 0.24), 165px) - 96px)" }}
             data-testid="hero-picture"
           >
-            {pictureLink(picture?.source === "example" && src
-              ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
-              : <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />)}
+            {/* Pinned to the box's edges: Safari does not resolve a child's
+                100% height against a height capped by max-height on an
+                aspect-ratio box, and drew the picture at its full 16:9 height
+                over the action row (David, 2026-12-10). */}
+            <div className="absolute inset-0">
+              {pictureLink(picture?.source === "example" && src
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
+                : <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />)}
+            </div>
           </div>
         </>
       ) : (
