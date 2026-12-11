@@ -88,14 +88,33 @@ All of it is readable without a log. In order:
    recurring task, a stuck job or the Stripe comparison is unhealthy, or could
    not be judged.
 3. **The Operations page** (`/admin/operations`): every lane and recurring
-   task healthy, the Stripe comparison healthy, read-only mode off, and no new
-   entry under recent incidents since the publish. Recurring tasks state their
+   task healthy, the Stripe comparison healthy, read-only mode off, no new
+   entry under recent incidents since the publish, and no unexplained entry
+   under *Health changes* (each time the verdict changed, and which part
+   failed). Recurring tasks state their
    first expected run after a start, so one that has not run yet minutes after
    a publish is not a failure.
-4. **The publish's own log** (Replit → Publishing → Logs, filtered to the new
+4. **Production's structure is what the code builds** (launch Phase 18,
+   increment 2; after every production publish from Phase 18 on). The agent
+   runs, through the Replit connector, with the Repl at the published commit:
+
+   ```
+   pnpm --filter @workspace/api-server exec tsx scripts/production-structure-check.ts
+   ```
+
+   It reads production in a read-only transaction (through
+   `RESET_PRODUCTION_DATABASE_URL`), builds a reference with the migration
+   runner in a scratch database on dev's server, and compares tables, columns,
+   constraints, indexes, functions, triggers and their firing modes (the
+   child-safety ledger's guards among them), sequences, extensions and the
+   migration ledger. Exit 0 and `"verdict": "clean"` is the pass; anything
+   else names each difference, and the audit boundary's state is printed
+   beside it. **A difference is a stop until it is explained.** A ledger
+   difference first means the Repl is not at the published commit.
+5. **The publish's own log** (Replit → Publishing → Logs, filtered to the new
    deployment id): the migration lines for this release, each migration's
    notice with its counts, then `Server listening`.
-5. **The release's own behaviour, on the published site.** Each merged pull
+6. **The release's own behaviour, on the published site.** Each merged pull
    request's *Post-merge verification* section was run at its merge, in the
    Repl's workspace against the development database
    ([`test-run-contract.md`](../tests/test-run-contract.md)); that proves the
@@ -103,11 +122,11 @@ All of it is readable without a log. In order:
    from what the release changed, the read-only observations that show it
    working there (a count, a config read, one page) and reports them as
    *checked on the published site*, separately from what was checked on dev.
-6. **The phone**: no push from Pushover in the minutes after. An error the
+7. **The phone**: no push from Pushover in the minutes after. An error the
    new release throws for the first time rings as *new or returning
    production error*.
 
-A failure at steps 1 to 3 is the signal to choose a way back, below.
+A failure at steps 1 to 4 is the signal to choose a way back, below.
 
 ## Ways back
 

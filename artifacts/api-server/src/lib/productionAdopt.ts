@@ -102,7 +102,8 @@ export interface AdoptOptions {
   afterSequences?: (client: pg.ClientBase) => Promise<void>;
 }
 
-async function connect(url: string): Promise<pg.Client> {
+/** A client whose stray connection errors never crash the process (shared with the structure check). */
+export async function connect(url: string): Promise<pg.Client> {
   const c = new pg.Client({ connectionString: url });
   c.on("error", () => {});
   await c.connect();
@@ -111,7 +112,8 @@ async function connect(url: string): Promise<pg.Client> {
 
 const q = (s: string) => `"${s.replaceAll('"', '""')}"`;
 
-function defaultMigrate(url: string): void {
+/** The migration runner on a database URL: the code's build, and nothing else (shared with the structure check). */
+export function defaultMigrate(url: string): void {
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../../..");
   execFileSync("npx", ["tsx", "lib/db/src/migrate-cli.ts"], {
     cwd: repoRoot,

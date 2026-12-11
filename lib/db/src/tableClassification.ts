@@ -124,6 +124,9 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // Engine cleanup of a member's photo (0215; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
   // intent 8): each copy at the image engine, until it is deleted there.
   vendor_file_cleanups: { class: "runtime" },
+  // The health-transition record (0228; plan PLAN_PHASE18_SEED.md, increment 2):
+  // each change of the operational-health verdict, kept 30 days.
+  health_transitions: { class: "runtime" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },

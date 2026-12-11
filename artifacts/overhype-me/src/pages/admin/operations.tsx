@@ -69,6 +69,105 @@ interface OperationsPayload {
   readOnly?: ReadOnlyState;
   /** The Someone Else switch and its last change (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1). */
   someoneElse?: SomeoneElseReading;
+  /** Each change of the verdict in the last 30 days (launch Phase 18, increment 2); absent from a server before it. */
+  healthRecord?: HealthRecordReading;
+}
+
+interface HealthPart {
+  part: string;
+  state: "unhealthy" | "unjudgeable";
+  reason: string;
+}
+
+interface HealthChange {
+  at: string;
+  verdict: "healthy" | "unhealthy" | "unjudgeable";
+  failedParts: HealthPart[];
+}
+
+type HealthRecordReading =
+  | { status: "ok"; transitions: HealthChange[]; unstored: HealthChange | null; sentryLink: string | null }
+  | { status: "unavailable"; unstored: HealthChange | null; sentryLink: string | null };
+
+/** The verdict's parts, in the words the uptime-check section above uses. */
+const PART_LABEL: Record<string, string> = {
+  lanes: "Background work",
+  tasks: "Scheduled tasks",
+  jobs: "Stuck jobs",
+  payments: "Stripe events",
+  reconciliation: "Payment check",
+};
+
+const VERDICT_LABEL: Record<HealthChange["verdict"], string> = {
+  healthy: "Healthy again",
+  unhealthy: "Unhealthy",
+  unjudgeable: "Could not be judged",
+};
+
+function HealthChangeLine({ change }: { change: HealthChange }) {
+  return (
+    <>
+      {change.verdict === "healthy" ? (
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+      ) : (
+        <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+      )}
+      <span>
+        <span className="font-medium">{VERDICT_LABEL[change.verdict]}</span>
+        <span className="text-muted-foreground"> · {formatTime(change.at)}</span>
+        {change.failedParts.map((p) => (
+          <span key={p.part} className="block text-muted-foreground">
+            {PART_LABEL[p.part] ?? p.part}: {p.state === "unjudgeable" ? `could not be judged (${p.reason})` : p.reason}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The health-transition record (launch Phase 18, increment 2): every time the
+ * verdict the uptime check reads changed in the last 30 days, and which parts
+ * failed, newest first. A change this server could not store is said, with
+ * where its diagnosis went.
+ */
+function HealthRecordPanel({ reading }: { reading: HealthRecordReading | undefined }) {
+  if (!reading) return <p className="text-sm text-muted-foreground">This server does not keep the record yet.</p>;
+  return (
+    <div className="space-y-2 text-sm">
+      {reading.unstored && (
+        <p className="text-amber-600" data-testid="operations-health-unstored">
+          A change at {formatTime(reading.unstored.at)} ({VERDICT_LABEL[reading.unstored.verdict].toLowerCase()}) could not be stored here.
+          Its diagnosis was sent to Sentry instead
+          {reading.sentryLink ? (
+            <>
+              {": "}
+              <a href={reading.sentryLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline">
+                open it in Sentry <ExternalLink className="h-3 w-3" />
+              </a>
+            </>
+          ) : "."}
+        </p>
+      )}
+      {reading.status === "unavailable" ? (
+        <p className="text-destructive" data-testid="operations-health-record-unavailable">
+          The record could not be read just now. This does not mean nothing changed.
+        </p>
+      ) : reading.transitions.length === 0 ? (
+        <p className="text-muted-foreground" data-testid="operations-health-record-none">
+          No change in the last 30 days.
+        </p>
+      ) : (
+        <ul className="space-y-1" data-testid="operations-health-record">
+          {reading.transitions.map((t, i) => (
+            <li key={`${t.at}-${i}`} className="flex items-start gap-2">
+              <HealthChangeLine change={t} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 type SomeoneElseReading = { status: "ok"; state: { on: boolean; savedAt: string | null; savedBy: string | null } } | { status: "unavailable" };
@@ -510,6 +609,11 @@ export default function AdminOperations() {
               ) : (
                 <AlertParts verdict={data.alerts.health} />
               )}
+            </section>
+
+            <section>
+              <h2 className="mb-2 text-lg font-semibold">Health changes (last 30 days)</h2>
+              <HealthRecordPanel reading={data.healthRecord} />
             </section>
 
             <section>

@@ -162,6 +162,55 @@ describe("Operations page", () => {
     expect((await screen.findByTestId("operations-alerts-unavailable")).textContent).toContain("not a healthy reading");
   });
 
+  it("lists each health change with the parts that failed, newest first (launch Phase 18, increment 2)", async () => {
+    stub({
+      checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [LANE] }, incidents: { status: "ok", incidents: [] },
+      healthRecord: {
+        status: "ok",
+        unstored: null,
+        sentryLink: null,
+        transitions: [
+          { at: "2026-12-10T12:05:00Z", verdict: "healthy", failedParts: [] },
+          { at: "2026-12-10T12:00:00Z", verdict: "unhealthy", failedParts: [{ part: "lanes", state: "unhealthy", reason: "stalled: bulk" }, { part: "payments", state: "unjudgeable", reason: "stripe_unavailable" }] },
+        ],
+      },
+    });
+    render(<AdminOperations />);
+    const items = (await screen.findByTestId("operations-health-record")).querySelectorAll("li");
+    expect(items).toHaveLength(2);
+    expect(items[0]!.textContent).toContain("Healthy again");
+    expect(items[1]!.textContent).toContain("Unhealthy");
+    expect(items[1]!.textContent).toContain("Background work: stalled: bulk");
+    expect(items[1]!.textContent).toContain("Stripe events: could not be judged (stripe_unavailable)");
+    expect(screen.queryByTestId("operations-health-unstored")).toBeNull();
+  });
+
+  it("says a health change could not be stored and points to Sentry; an unreadable record is never read as no change", async () => {
+    stub({
+      checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [LANE] }, incidents: { status: "ok", incidents: [] },
+      healthRecord: {
+        status: "unavailable",
+        unstored: { at: "2026-12-10T12:00:00Z", verdict: "unjudgeable", failedParts: [] },
+        sentryLink: "https://sentry.io/organizations/overhypeme/issues/?query=operational_diagnosis%3Ahealth_transition_unstored",
+      },
+    });
+    render(<AdminOperations />);
+    const note = await screen.findByTestId("operations-health-unstored");
+    expect(note.textContent).toContain("could not be stored");
+    expect(note.querySelector("a")?.getAttribute("href")).toContain("health_transition_unstored");
+    expect(screen.getByTestId("operations-health-record-unavailable").textContent).toContain("does not mean nothing changed");
+    expect(screen.queryByTestId("operations-health-record-none")).toBeNull();
+  });
+
+  it("says when there was no health change in the last 30 days", async () => {
+    stub({
+      checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [LANE] }, incidents: { status: "ok", incidents: [] },
+      healthRecord: { status: "ok", transitions: [], unstored: null, sentryLink: null },
+    });
+    render(<AdminOperations />);
+    expect((await screen.findByTestId("operations-health-record-none")).textContent).toContain("No change in the last 30 days.");
+  });
+
   it("runs the spend-recording drill only after asking, and says whether the alert fired and re-armed (launch Phase 18, increment 3)", async () => {
     const posts: unknown[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

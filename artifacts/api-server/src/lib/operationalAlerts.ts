@@ -102,14 +102,28 @@ export function reportOperationalAlert(
   source: AlertSource,
   detail: Record<string, string | number | boolean | null> = {},
 ): void {
+  send(SOURCES[source].title, SOURCES[source].level, ["operational-alert", source], { alert_source: source }, detail);
+}
+
+type Detail = Record<string, string | number | boolean | null>;
+
+/** The one capture both reporters share: no database write, and it never throws. */
+function send(title: string, level: "error" | "warning", fingerprint: string[], tags: Record<string, string>, extra: Detail): void {
   try {
-    capture(SOURCES[source].title, {
-      level: SOURCES[source].level,
-      fingerprint: ["operational-alert", source],
-      tags: { alert_source: source },
-      extra: detail,
-    });
+    capture(title, { level, fingerprint, tags, extra });
   } catch (err) {
-    logger.error({ err, source }, "[operationalAlerts] could not report an operational alert");
+    logger.error({ err, fingerprint }, "[operationalAlerts] could not report to Sentry");
   }
+}
+
+/**
+ * Report a diagnosis that must survive the database, without paging David
+ * (launch Phase 18, increment 2: a health change the health-transition record
+ * could not store). The same capture and the same two rules as an alert — no
+ * database write, never throws — but no `alert_source` tag, so the phone rule
+ * does not fire: the failure it describes is already the verdict's, and the
+ * uptime check rings for that. One Sentry issue per `kind`.
+ */
+export function reportOperationalDiagnosis(kind: string, title: string, detail: Detail = {}): void {
+  send(title, "warning", ["operational-diagnosis", kind], { operational_diagnosis: kind }, detail);
 }
