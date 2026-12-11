@@ -333,8 +333,7 @@ export const membershipEntitlementsTable = pgTable(
     check(
       "membership_entitlements_admin_ended_scope",
       sql.raw(
-        `admin_ended_at IS NULL` +
-          ` OR source_type IN ('stripe_subscription', 'stripe_lifetime_payment')`,
+        `admin_ended_at IS NULL OR source_type <> 'admin_grant'`,
       ),
     ),
   ],

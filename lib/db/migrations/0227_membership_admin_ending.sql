@@ -53,11 +53,13 @@ DO $$ BEGIN
   END IF;
 
   -- Only Stripe-backed sources can be ended this way; a grant has its revoke.
+  -- Written as "<> 'admin_grant'" (source_type_valid allows only the three
+  -- types) because an IN list does not survive a schema dump and restore
+  -- unchanged, and production's adoption proves the restored structure equal.
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'membership_entitlements_admin_ended_scope') THEN
     ALTER TABLE "membership_entitlements"
       ADD CONSTRAINT "membership_entitlements_admin_ended_scope"
-      CHECK (admin_ended_at IS NULL
-        OR source_type IN ('stripe_subscription', 'stripe_lifetime_payment'));
+      CHECK (admin_ended_at IS NULL OR source_type <> 'admin_grant');
   END IF;
 END $$;
 
