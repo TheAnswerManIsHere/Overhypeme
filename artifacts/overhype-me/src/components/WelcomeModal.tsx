@@ -28,7 +28,7 @@ export function WelcomeModal() {
   const person = usePersonName();
   const { setName, setPronouns } = person;
   const { shouldAsk } = useIdentityGate();
-  // "Make it about you" and a nameless "Make your own" ask explicitly (Issue #1731, version 2).
+  // A nameless "Make your own" asks explicitly (Issue #1731, version 2).
   const request = useIdentityRequest();
   const wanted = shouldAsk || request !== null;
   const [location, setLocation] = useLocation();
