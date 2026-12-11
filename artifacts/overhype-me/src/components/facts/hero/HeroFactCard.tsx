@@ -22,6 +22,8 @@ import { useIsMobile, useShortScreen } from "@/hooks/use-mobile";
 const ACTION_ROW_CHROME_PX = 23;
 /** The least height a short screen's card body is given. */
 const SHORT_BODY_MIN_PX = 120;
+/** The portrait card's body height: about 44% of the upright screen, never under 300 px. */
+const HERO_BODY_H = "max(300px, calc(var(--upright-h, 100svh) * 0.44))";
 import { MaskedExampleImage } from "../example-mask/MaskedExample";
 
 /** The placeholder a fact without an example shows (Q18: every fact has one by production). */
@@ -54,9 +56,18 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   const src = picture?.imageUrl ?? null;
   const wide = src != null && picture?.shape === "landscape";
   const short = useShortScreen() && !upright;
-  // From tablet width up a portrait or square picture is shown whole, the
-  // card's full height, never cropped top and bottom (David, 2026-12-10).
-  const portraitFit = !useIsMobile() && !upright ? "contain" : "cover";
+  // From tablet width up a portrait or square picture is shown whole at the
+  // card's full height, its column as wide as the picture is at that height
+  // and the fact taking the rest: no crop and no box around it (David,
+  // 2026-12-10). The width waits for the picture's own proportions; until it
+  // loads the column keeps the phone's share.
+  const hug = !useIsMobile() && !upright;
+  const [measured, setMeasured] = useState<{ src: string; aspect: number } | null>(null);
+  const aspect = hug && src && measured?.src === src ? measured.aspect : null;
+  const onPictureLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+    if (src && w > 0 && h > 0) setMeasured({ src, aspect: w / h });
+  };
 
   // A comment counts the moment it is posted, and stops counting if it fails;
   // once the server's count includes it, the local one is dropped.
@@ -173,13 +184,17 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           </div>
         </>
       ) : (
-        <div className="flex flex-row h-[max(300px,calc(var(--upright-h,100svh)*0.44))]" data-testid="hero-body">
+        <div className="flex flex-row" style={{ height: HERO_BODY_H }} data-testid="hero-body">
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
-          <div className="w-[45%] flex-shrink-0 h-full bg-secondary" data-testid="hero-picture">
+          <div
+            className={cn("flex-shrink-0 h-full", aspect ? "max-w-[60%]" : "w-[45%] bg-secondary")}
+            style={aspect ? { width: `calc(${HERO_BODY_H} * ${aspect})` } : undefined}
+            data-testid="hero-picture"
+          >
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className={cn("w-full h-full", portraitFit === "contain" ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={portraitFit} />
-                : <img src={src} alt="" className={cn("w-full h-full", portraitFit === "contain" ? "object-contain" : "object-cover")} />)}
+                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" onLoad={onPictureLoad} />
+                : <img src={src} alt="" className="w-full h-full object-cover" onLoad={onPictureLoad} />)}
           </div>
         </div>
       )}

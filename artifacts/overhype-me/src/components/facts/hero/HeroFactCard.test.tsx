@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { HeroFactCard } from "./HeroFactCard";
 
 let short = false;
@@ -45,15 +45,33 @@ describe("the hero card's picture opens the fact's page", () => {
   });
 });
 
-describe("a portrait picture's fit", () => {
-  it.each([
-    ["tablet and up: whole, the card's full height", false, "object-contain"],
-    ["a phone: fills the column", true, "object-cover"],
-  ])("%s", (_label, isMobile, fit) => {
+describe("a portrait picture's column", () => {
+  function loadAs(img: HTMLImageElement, w: number, h: number) {
+    Object.defineProperty(img, "naturalWidth", { value: w, configurable: true });
+    Object.defineProperty(img, "naturalHeight", { value: h, configurable: true });
+    fireEvent.load(img);
+  }
+  it("tablet and up: as wide as the picture is at the card's height, uncropped and with no box behind it", () => {
     short = false;
-    mobile = isMobile;
-    render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "portrait")} />);
-    expect(screen.getByTestId("hero-picture").querySelector("img")!.className).toContain(fit);
+    mobile = false;
+    try {
+      render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "portrait")} />);
+      const col = screen.getByTestId("hero-picture");
+      expect(col.className).toContain("w-[45%]"); // the phone's share until the picture's proportions are known
+      loadAs(col.querySelector("img")!, 9, 16);
+      expect(col.style.width).toBe("calc(max(300px, calc(var(--upright-h, 100svh) * 0.44)) * 0.5625)");
+      expect(col.className).not.toContain("w-[45%]");
+      expect(col.className).not.toContain("bg-secondary");
+      expect(col.querySelector("img")!.className).toContain("object-cover");
+    } finally { mobile = true; }
+  });
+  it("a phone: the column keeps its share, the picture filling it", () => {
+    short = false;
     mobile = true;
+    render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "portrait")} />);
+    const col = screen.getByTestId("hero-picture");
+    loadAs(col.querySelector("img")!, 9, 16);
+    expect(col.className).toContain("w-[45%]");
+    expect(col.style.width).toBe("");
   });
 });
