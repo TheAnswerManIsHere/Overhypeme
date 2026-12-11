@@ -72,14 +72,16 @@ async function mark(page: Page, spec: LayoutSpec): Promise<Violation[]> {
     }
     await loc.evaluate((el, [attr, value]) => el.setAttribute(attr, value), [KEY_ATTR, JSON.stringify({ name: key.name, kind: key.kind, firstView: !!key.firstView })] as const);
   }
+  // Every match is paired with the other side's match at the same position,
+  // so one declaration covers each such control on the page (two password fields).
   for (const [i, pair] of (spec.composites ?? []).entries()) {
     for (const [side, locate] of [["outer", pair.outer], ["inner", pair.inner]] as const) {
-      const loc = locate(page).first();
-      if (await loc.count() === 0) continue;
-      await loc.evaluate((el, [attr, value]) => {
-        const prev = el.getAttribute(attr);
-        el.setAttribute(attr, prev ? `${prev} ${value}` : value);
-      }, [PAIR_ATTR, `${i}:${side}`] as const);
+      for (const [k, loc] of (await locate(page).all()).entries()) {
+        await loc.evaluate((el, [attr, value]) => {
+          const prev = el.getAttribute(attr);
+          el.setAttribute(attr, prev ? `${prev} ${value}` : value);
+        }, [PAIR_ATTR, `${i}.${k}:${side}`] as const);
+      }
     }
   }
   return missing;
@@ -218,6 +220,15 @@ async function inPage({ keyAttr, pairAttr, exceptions, screenWidth }: InPageArgs
       const w = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
       const h = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
       if (w <= 2 || h <= 2) continue;
+      // A link that wraps onto a second line has a box spanning both lines,
+      // which covers its neighbours in the sentence; what is drawn is one box
+      // per line, so the overlap must be between drawn pieces.
+      const ix = { left: Math.max(a.box.left, b.box.left), right: Math.min(a.box.right, b.box.right), top: Math.max(a.box.top, b.box.top), bottom: Math.min(a.box.bottom, b.box.bottom) };
+      const pieces = (el: Element) => [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+      const piecesMeet = pieces(a.el).some((ra) => pieces(b.el).some((rb) =>
+        Math.min(ra.right, rb.right, ix.right) - Math.max(ra.left, rb.left, ix.left) > 2
+        && Math.min(ra.bottom, rb.bottom, ix.bottom) - Math.max(ra.top, rb.top, ix.top) > 2));
+      if (!piecesMeet) continue;
       const pa = pairsOf(a.el), pb = pairsOf(b.el);
       if (pa.some((p) => pb.includes(p))) continue;
       if (excepted("R2", a.el) || excepted("R2", b.el)) continue;

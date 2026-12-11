@@ -32,6 +32,11 @@ const MUST_FAIL: Fixture[] = [
     spec: { keys: [] }, expect: ["R2"],
   },
   {
+    name: "a button drawn over the second line of a wrapping link",
+    body: `<div style="position:relative;width:220px"><p style="margin:0;line-height:20px">Read the <a href="#a">Terms of Service and everything else in them</a> now.</p><button style="position:absolute;left:0;top:22px;width:80px;height:16px">Over</button></div>`,
+    spec: { keys: [] }, expect: ["R2"],
+  },
+  {
     name: "a date field wider than its slot, over the button beside it",
     body: `<div style="display:flex;gap:8px;width:300px"><div style="width:150px;flex:none"><input type="date" style="width:240px"></div><button>Apply</button></div>`,
     spec: { keys: [] }, expect: ["R2"],
@@ -84,6 +89,16 @@ const MUST_PASS: Fixture[] = [
     name: "a sideways rail of chips inside a fixed sheet, its last chip a key",
     body: `<div style="position:fixed;left:0;right:0;bottom:0;height:120px;overflow:hidden;background:#222"><div style="display:flex;gap:8px;overflow-x:auto">${Array.from({ length: 20 }, (_, i) => `<button style="flex:none;width:120px">Tag ${i}</button>`).join("")}<button id="lastchip" style="flex:none;width:120px">Last</button></div></div>`,
     spec: { keys: [byId("lastchip", "last chip")] }, expect: [],
+  },
+  {
+    name: "links in a sentence, wrapping across lines",
+    body: `<p style="width:220px">Read the <a href="#a">Terms of Service and everything else in them</a> and the <a href="#b">Privacy Policy, all of it</a> before going on.</p>`,
+    spec: { keys: [] }, expect: [],
+  },
+  {
+    name: "two password fields, each with its reveal button inside",
+    body: `${[1, 2].map((n) => `<div style="position:relative;width:260px;margin:8px"><input type="password" placeholder="Field ${n}" style="width:100%;box-sizing:border-box;padding-right:36px"><button aria-label="Show password" style="position:absolute;right:4px;top:2px;width:24px;height:24px">o</button></div>`).join("")}`,
+    spec: { keys: [], composites: [{ name: "password reveal", outer: (p) => p.locator("div:has(> button) input"), inner: (p) => p.locator("div:has(> input) > button") }] }, expect: [],
   },
   {
     name: "a label truncated with an ellipsis",

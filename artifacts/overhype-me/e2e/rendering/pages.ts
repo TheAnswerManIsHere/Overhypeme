@@ -295,13 +295,23 @@ const titleOf = (id: string) => (id.charAt(0).toUpperCase() + id.slice(1)).repla
 
 /**
  * Every inventory entry the list above does not describe, in its ordinary
- * state: R1, R2 and R4 hold on the whole page, and its main heading, where it
- * has one, is held to R3 as a key block.
+ * state: R1, R2 and R4 hold on the whole page, and its first drawn main
+ * heading, where it has one, is held to R3 as a key block.
  */
+/** A show/hide-password button drawn inside its field, wherever a page has one. */
+const REVEAL = 'div:has(> button:is([aria-label="Show password"],[aria-label="Hide password"]))';
+const PASSWORD_REVEAL: CompositePair = {
+  name: "password reveal",
+  outer: (p) => p.locator(`${REVEAL} input`),
+  inner: (p) => p.locator(`${REVEAL} > button:is([aria-label="Show password"],[aria-label="Hide password"])`),
+};
+
 const GENERATED: RenderPage[] = INVENTORY.filter((e) => !DESCRIBED.some((p) => p.id === e.id)).map((e) => ({
   id: e.id,
   title: e.audience === "admin" ? `Admin: ${titleOf(e.id.replace(/^admin-/, ""))}` : titleOf(e.id),
-  keys: [{ name: "main heading", kind: "block", optional: true, locate: (p) => p.getByRole("heading", { level: 1 }).first() }],
+  // The first heading drawn: a page may also carry one for screen readers only (Tailwind's sr-only).
+  keys: [{ name: "main heading", kind: "block", optional: true, locate: (p) => p.locator("h1:not(.sr-only):visible").first() }],
+  composites: [PASSWORD_REVEAL],
   exceptions: [IMAGE_CARD_MENU],
   states: ["ordinary"],
   ...(e.audience === "admin" ? { sizes: ADMIN_SIZES } : {}),

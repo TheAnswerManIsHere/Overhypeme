@@ -105,7 +105,7 @@ let md = `## Rendering checks\n\nEngine checks on Linux, not real devices. ✅ p
 md += `**${totals.pass} pass, ${totals.fail} fail, ${totals["not-reached"]} not reached, ${totals["no-picture"]} no picture, ${totals.missing} missing** of ${cells.length} cells. The screenshots are in the \`rendering-gallery\` artifact: download it and open \`index.html\`.\n\n`;
 md += `| Page | ${engines.flatMap((e) => sizes.map((s) => `${e} ${s.id}`)).join(" | ")} |\n|---|${engines.flatMap(() => sizes.map(() => "---")).join("|")}|\n`;
 for (const p of pages) for (const state of p.states) {
-  md += `| ${p.title} (${state}) | ${engines.flatMap((e) => sizes.map((s) => (checkedAt(p, s) ? mark(results.get(`${e}/${s.id}/${p.id}/${state}`)) : " ")))).join(" | ")} |\n`;
+  md += `| ${p.title} (${state}) | ${engines.flatMap((e) => sizes.map((s) => (checkedAt(p, s) ? mark(results.get(`${e}/${s.id}/${p.id}/${state}`)) : " "))).join(" | ")} |\n`;
 }
 const failures = cells.filter((c) => c.result && c.result.status !== "pass");
 if (failures.length) {
