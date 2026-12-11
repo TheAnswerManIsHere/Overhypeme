@@ -45,7 +45,7 @@
  * about it is repaired or resolved by this read.
  */
 import type Stripe from "stripe";
-import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   creditPurchasesTable,
@@ -74,6 +74,7 @@ import { takebackFor, takenBack } from "../credits/reversals";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "../billableSubscriptions";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import { logger } from "../logger";
+import { modeFilter } from "./state";
 
 /**
  * The words every "this Stripe account does not have it" finding carries
@@ -275,8 +276,6 @@ class Run {
   }
 }
 
-const modeFilter = (live: boolean) =>
-  live ? eq(membershipEntitlementsTable.livemode, true) : or(eq(membershipEntitlementsTable.livemode, false), isNull(membershipEntitlementsTable.livemode));
 
 type SourceRow = {
   userId: string;

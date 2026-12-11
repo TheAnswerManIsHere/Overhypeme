@@ -784,9 +784,8 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   const selected = await selectMembershipSubscription(userId);
   if (!selected.qualifies || !selected.source?.providerRef) return { kind: "none" };
 
-  const retrieved = await retrieveSubscription(stripe, userId, selected.source.providerRef);
-  if (retrieved === "missing") return { kind: "missing_at_provider" };
-  const live = retrieved;
+  const live = await retrieveSubscription(stripe, userId, selected.source.providerRef);
+  if (live === "missing") return { kind: "missing_at_provider" };
 
   // The question is whether the LIVE subscription still qualifies — not whether
   // Stripe would technically accept an update on it.

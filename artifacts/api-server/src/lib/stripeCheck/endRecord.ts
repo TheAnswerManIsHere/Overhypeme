@@ -24,7 +24,7 @@
  */
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { membershipEntitlementsTable, stripeCheckItemsTable, usersTable, type StripeCheckKind } from "@workspace/db/schema";
+import { membershipEntitlementsTable, stripeCheckItemsTable, usersTable } from "@workspace/db/schema";
 import { isStripeResourceMissing, type StripeApi } from "../stripeApi";
 import { recordMemberAction } from "../memberAudit";
 import { recomputeMembership } from "../membershipSources";
@@ -32,8 +32,7 @@ import { readStripeLiveModeStrict } from "../stripeModeRead";
 import { logger } from "../logger";
 import { declaredAccountId, itemsOf } from "./state";
 import { stripeCheckDeps, UNDECLARED } from "./run";
-import { lockCheckObjects, SUPERSEDED_BY_ENDING } from "./endedRecords";
-import { namesAbsentObject } from "./compare";
+import { lockCheckObjects, sourcesNaming, SUPERSEDED_BY_ENDING } from "./endedRecords";
 
 export type EndRecordResult =
   | { outcome: "ended" | "already_ended" }
@@ -45,64 +44,10 @@ export interface EndRecordActor {
   adminLabel: string;
 }
 
-/** The longest reason kept; longer text is refused by the route. */
-export const END_RECORD_REASON_MAX = 2000;
-
 const KIND_WORDS = {
   stripe_subscription: "subscription",
   stripe_lifetime_payment: "lifetime payment",
 } as const;
-
-type EndableSource = {
-  id: number;
-  userId: string;
-  sourceType: keyof typeof KIND_WORDS;
-  providerRef: string;
-  adminEndedAt: Date | null;
-};
-
-const modeOf = (live: boolean) => live
-  ? sql`${membershipEntitlementsTable.livemode} IS TRUE`
-  : sql`${membershipEntitlementsTable.livemode} IS NOT TRUE`;
-
-/** The records of the member, of the mode, whose Stripe object is this one. */
-async function sourcesNaming(userId: string, objectId: string, live: boolean): Promise<EndableSource[]> {
-  const rows = await db.select({
-    id: membershipEntitlementsTable.id,
-    userId: membershipEntitlementsTable.userId,
-    sourceType: membershipEntitlementsTable.sourceType,
-    providerRef: membershipEntitlementsTable.providerRef,
-    adminEndedAt: membershipEntitlementsTable.adminEndedAt,
-  }).from(membershipEntitlementsTable).where(and(
-    eq(membershipEntitlementsTable.userId, userId),
-    eq(membershipEntitlementsTable.providerRef, objectId),
-    inArray(membershipEntitlementsTable.sourceType, ["stripe_subscription", "stripe_lifetime_payment"]),
-    modeOf(live),
-  ));
-  return rows as EndableSource[];
-}
-
-/**
- * Which items show End this record: open items of the active mode's account,
- * whose sentence says Stripe does not have the object (`namesAbsentObject`),
- * and whose object is, by the server's own binding, the record of exactly one
- * not-ended source of their member in the mode. A display flag only; the
- * fresh Stripe lookup at submit is the only authority.
- */
-export async function endableItemIds(items: { id: number; accountId: string; livemode: boolean; userId: string | null; objectId: string; kind: string; sentence: string; status: string }[]): Promise<Set<number>> {
-  const out = new Set<number>();
-  if (items.length === 0) return out;
-  const live = await readStripeLiveModeStrict();
-  const accountId = declaredAccountId(live);
-  if (!accountId) return out;
-  for (const i of items) {
-    if (i.status !== "open" || i.accountId !== accountId || i.livemode !== live || !i.userId) continue;
-    if (!namesAbsentObject(i.kind as StripeCheckKind, i.sentence)) continue;
-    const sources = await sourcesNaming(i.userId, i.objectId, live);
-    if (sources.length === 1 && sources[0]!.adminEndedAt === null) out.add(i.id);
-  }
-  return out;
-}
 
 /** End the record an item names (see the header). Null when the item does not exist in the active mode's account. */
 export async function endRecordAsAdmin(itemId: number, actor: EndRecordActor, reason: string): Promise<EndRecordResult | null> {
@@ -113,7 +58,7 @@ export async function endRecordAsAdmin(itemId: number, actor: EndRecordActor, re
     .where(and(eq(stripeCheckItemsTable.id, itemId), itemsOf(accountId, live))).limit(1);
   if (!item) return null;
   if (!item.userId) return { outcome: "refused", reason: "This item names no member, so there is no record of theirs to end." };
-  const sources = await sourcesNaming(item.userId, item.objectId, live);
+  const sources = await sourcesNaming([item.userId], [item.objectId], live);
   if (sources.length !== 1) return { outcome: "refused", reason: "This item does not name exactly one membership record of this member." };
   const source = sources[0]!;
   // A retry or a second click: the first one ended it and closed the item.

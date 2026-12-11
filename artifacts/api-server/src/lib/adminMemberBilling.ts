@@ -15,6 +15,7 @@ import { qualifySource } from "./membershipState";
 import { hasQualifyingLifetimeSource } from "./membershipSources";
 import { listCreditPurchasesAt, type CreditPurchaseRow } from "./credits/purchases";
 import { getConfigStringRaw } from "./adminConfig";
+import { endableItemIds } from "./stripeCheck/endedRecords";
 
 /** One page of a member's credit purchases or check items; the tab reaches the rest with Show more. */
 export const MEMBER_BILLING_LIST_PAGE = 25;
@@ -116,8 +117,6 @@ export async function readMemberCheckItems(userId: string, offset: number, limit
       .offset(offset),
     db.select({ total: count() }).from(stripeCheckItemsTable).where(where),
   ]);
-  // Imported at call time: the ending module reaches the check's run, which this read-only module need not load.
-  const { endableItemIds } = await import("./stripeCheck/endRecord");
   const endable = await endableItemIds(rows);
   const items = rows.map(({ accountId: _a, userId: _u, ...r }) => ({ ...r, endable: endable.has(r.id) }));
   return { rows: items as MemberCheckItem[], total: totalRow?.total ?? 0, offset, limit };

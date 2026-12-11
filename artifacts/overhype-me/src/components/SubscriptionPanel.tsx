@@ -400,19 +400,12 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       const resp = await fetch(`/api/stripe/subscription/switch-preview?targetPriceId=${encodeURIComponent(annualPriceId)}`, {
         credentials: "include",
       });
-      const data = (await resp.json()) as ProrationPreview & { error?: string; code?: string };
-      if (data.code === "missing_at_provider" && data.error) {
-        // Stripe does not have the subscription: say so in the dialog the member opened.
-        setDialogError(data.error);
-      } else if (data.error) {
-        setError(data.error);
-        setShowSwitchDialog(false);
-      } else {
-        setProrationPreview(data);
-      }
+      const data = (await resp.json()) as ProrationPreview & { error?: string };
+      // A failure is said in the dialog the member opened, which stays open (Issue #1820).
+      if (data.error) setDialogError(data.error);
+      else setProrationPreview(data);
     } catch {
-      setError("Failed to load proration preview");
-      setShowSwitchDialog(false);
+      setDialogError("Failed to load proration preview");
     } finally {
       setPreviewLoading(false);
     }
