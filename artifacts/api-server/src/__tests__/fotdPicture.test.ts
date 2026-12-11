@@ -4,6 +4,8 @@
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import zlib from "node:zlib";
+import { loadImage } from "@napi-rs/canvas";
 import request from "supertest";
 import sharp from "sharp";
 
@@ -144,6 +146,29 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
       assert.equal((await fetchPicture(factId, o.slug)).headers["content-type"], "image/jpeg", "then the cut-out");
       await db.delete(exampleFaceMasksTable).where(eq(exampleFaceMasksTable.attemptId, exampleId!));
       assert.ok(await isPlaceholder((await fetchPicture(factId, o.slug)).body as Buffer), "then the placeholder");
+    });
+
+    it("draws the cut-out on a valid picture the canvas decoder refuses (a GPT Image PNG's C2PA manifest)", async () => {
+      // The real file's caBX chunk embeds the generator's SVG icon; the canvas decoder sees "<svg" and fails with
+      // "Invalid SVG image" though the PNG is valid (dev fact 56, 2026-12-11). The same refusal, built here.
+      const plain = await png(800, 1200, "#3366aa");
+      const manifest = Buffer.from('c2pa.icon image/svg+xml <svg width="716" height="716" xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>');
+      const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+        const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+        const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(body) >>> 0);
+        return Buffer.concat([len, body, crc]);
+      };
+      const afterIhdr = 8 + 12 + 13;
+      const signed = Buffer.concat([plain.subarray(0, afterIhdr), chunk("caBX", manifest), plain.subarray(afterIhdr)]);
+      await assert.rejects(loadImage(signed), /Invalid SVG image/, "the decoder refuses it on its own");
+      forgetDrawnCutouts();
+      const { factId } = await fact({ exampleBytes: signed });
+      const res = await fetchPicture(factId);
+      assert.equal(res.status, 200);
+      assert.ok(isJpeg(res.body as Buffer), "the cut-out, not the placeholder");
+      const meta = await sharp(res.body as Buffer).metadata();
+      assert.deepEqual([meta.width, meta.height], [800, 1200]);
     });
 
     it("serves the placeholder when the cut-out cannot be drawn", async () => {

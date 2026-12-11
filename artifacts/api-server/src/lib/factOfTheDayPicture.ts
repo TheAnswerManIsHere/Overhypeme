@@ -18,6 +18,7 @@ import { offeredExamplePictures } from "./gags/resolver";
 import { loadFaceMasks } from "./exampleFaceMasks";
 import { ObjectStorageService } from "./objectStorage";
 import { logger } from "./logger";
+import { loadBackgroundImage } from "./memeGenerator";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -151,7 +152,9 @@ function outputSize(naturalW: number, naturalH: number): { w: number; h: number;
  * label's fitting depend on them).
  */
 async function drawCutoutPicture(source: Buffer, mask: CutoutMask): Promise<Buffer> {
-  return drawCutoutCanvas(await loadImage(source), mask).encode("jpeg", 85);
+  // The meme renderer's decode: a picture the canvas decoder refuses though it is a valid image
+  // (a GPT Image PNG's C2PA manifest embeds an SVG icon, which the decoder sniffs as SVG) goes through sharp.
+  return drawCutoutCanvas(await loadBackgroundImage(source), mask).encode("jpeg", 85);
 }
 
 /** The composite on a canvas, before encoding: what the parity test compares with the browser's drawing. */
