@@ -43,9 +43,9 @@ export interface CellResult {
   /** The whole document, scrolled; misleading where the page is a fixed full-screen sheet. */
   fullPage: string | null;
   /**
-   * How far the page was scrolled once it was ready, before any rule ran, and
-   * when its first view was photographed: a first view that is not at the top
-   * says which of the page and the checks moved it.
+   * How far the page was scrolled once it was ready and when its first view
+   * was photographed, both before any rule ran: a first view that is not at
+   * the top says the page moved itself on arrival.
    */
   scrolledAtReady?: number;
   scrolledAtShot?: number;
@@ -137,16 +137,22 @@ for (const p of PAGES) {
       const base = `${p.id}--${state}`;
       const result: CellResult = { page: p.id, title: p.title, state, engine, size, status: "pass", violations: [], screenshot: null, fullPage: null };
       const write = () => fs.writeFileSync(path.join(dir, `${base}.json`), JSON.stringify(result, null, 2));
-      // A full-page capture resizes the viewport while it runs, which re-lays
-      // out fixed sheets, so the rules measure first and the captures follow.
+      // The first view is photographed as soon as the page is ready, before any
+      // rule scrolls it: a page that reacts to scrolling (the hero list snaps a
+      // card into place) is otherwise photographed where the rules left it, not
+      // where a visitor lands. A full-page capture resizes the viewport while it
+      // runs, which re-lays out fixed sheets, so it waits until the rules have
+      // measured.
       const firstLine = (err: unknown) => (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 300);
-      const shoot = async () => {
-        const errors: string[] = [];
+      const errors: string[] = [];
+      const shootFirstView = async () => {
         result.scrolledAtShot = await page.evaluate(() => Math.round(window.scrollY)).catch(() => undefined);
         try {
           await page.screenshot({ path: path.join(dir, `${base}.png`), animations: "disabled", timeout: 30_000 });
           result.screenshot = `${engine}/${size}/${base}.png`;
         } catch (err) { errors.push(`first view: ${firstLine(err)}`); }
+      };
+      const shootWholePage = async () => {
         try {
           await page.screenshot({ path: path.join(dir, `${base}.full.png`), fullPage: true, animations: "disabled", timeout: 30_000 });
           result.fullPage = `${engine}/${size}/${base}.full.png`;
@@ -164,11 +170,13 @@ for (const p of PAGES) {
       } catch (err) {
         result.status = "not-reached";
         result.reason = (err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 400);
-        await shoot();
+        await shootFirstView();
+        await shootWholePage();
         write();
         throw err;
       }
 
+      await shootFirstView();
       try {
         result.violations = await checkLayout(page, { keys: p.keys, composites: p.composites, exceptions: p.exceptions });
         result.status = result.violations.length ? "fail" : "pass";
@@ -176,7 +184,7 @@ for (const p of PAGES) {
         result.status = "not-reached";
         result.reason = `the rules could not run: ${(err instanceof Error ? err.message : String(err)).split("\n")[0]!.slice(0, 300)}`;
       }
-      await shoot();
+      await shootWholePage();
       write();
       if (result.status === "not-reached") throw new Error(result.reason);
       if ((result.status as CellResult["status"]) === "no-picture") throw new Error(`the first-view screenshot could not be taken: ${result.captureError}`);
