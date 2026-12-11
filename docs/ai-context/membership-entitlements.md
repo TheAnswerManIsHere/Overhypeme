@@ -507,7 +507,7 @@ none, on Stripe-backed rows only, and **set-once** under the same trigger as
 having the object again does not revive it (Q4: 1). `qualifySource` checks it
 first (reason `admin_ended`), so every reader of qualification agrees.
 
-The server alone decides eligibility (`lib/stripeCheck/endRecord.ts`): the item
+The server alone decides eligibility (`artifacts/api-server/src/lib/stripeCheck/endRecord.ts`): the item
 must be open, `unverifiable`, of the active account and mode, and name exactly
 one source of its member; that exact object is then retrieved again, and only
 Stripe's "no such object" lets the ending proceed. One transaction takes the
@@ -522,7 +522,7 @@ An ended source stays in the check's local records, so Stripe → ours still
 recognises its subscription or checkout, but the check compares nothing about
 its access and does not look up the invoices of an ended subscription Stripe
 did not list, so the run still completes. Recording findings takes the same
-per-object lock (`endedRecords.ts`) and drops a superseded-kind finding about
+per-object lock (`artifacts/api-server/src/lib/stripeCheck/endedRecords.ts`) and drops a superseded-kind finding about
 an ended object, so a run that read the source before the ending cannot
 reopen its item. Findings of other kinds (two billable subscriptions, disputes,
 credits) are unaffected: the ending governs access only and cancels nothing at
