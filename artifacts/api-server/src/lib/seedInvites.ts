@@ -4,7 +4,9 @@
  *
  * Since launch Phase 18 a sign-up without a working invite is refused:
  * `admitBySeedInvite` throws `InviteRequiredError` inside the account's
- * transaction, so the account rolls back with it and nothing is kept.
+ * transaction, so the account rolls back with it and nothing is kept. An
+ * account registered before the gate is let in by an admin's admission
+ * (`admitExistingAccount`, issue #1828), never by a link.
  */
 import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
@@ -18,7 +20,10 @@ import { randomToken, sha256Hex } from "./signInIdentities";
 import { getSiteBaseUrl } from "./siteUrl";
 import { isEmailShape } from "./validators/emailShape";
 import { logger } from "./logger";
-import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE } from "./seedParticipation";
+import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE, invitedExpr } from "./seedParticipation";
+import { userLeaving } from "./contentVisibility";
+import { isRealAdminRow } from "./adminIdentity";
+import { recordMemberAction } from "./memberAudit";
 
 type Executor = DbTransaction | typeof db;
 
@@ -179,6 +184,81 @@ export async function revokeSeedInvite(adminId: string, id: number): Promise<Inv
   if (!existing) return NOT_FOUND;
   if (existing.status === "joined") return JOINED;
   return { ok: true }; // already revoked: the state asked for holds
+}
+
+export type AdmitOutcome = "admitted" | "invalid" | "no_account" | "ambiguous" | "admin" | "already_in" | "leaving";
+
+export interface AdmitResult {
+  address: string;
+  outcome: AdmitOutcome;
+  inviteId?: number;
+}
+
+/**
+ * Admit an account registered before the invite gate (issue #1828; plan
+ * docs/plans/PLAN_SEED_ADMIT_EXISTING.md): one joined invite naming the
+ * account, the row a real invited sign-up leaves, and one History row saying
+ * it was an admission, in one transaction. Nothing is emailed, and the row's
+ * token is random, never returned, and unusable (a joined invite is never
+ * opened or consumed).
+ *
+ * The account is found and locked in one statement, then its standing is
+ * re-read in a fresh statement: under READ COMMITTED a statement that waited
+ * on the lock may have started before the change it waited for committed (an
+ * email change, a deletion acceptance, another admission), and a later one
+ * sees it. Whether it is already in is `invitedExpr` for the account, never
+ * "is there an invite to this address". FOR NO KEY UPDATE, the rule for rows
+ * others refer to (lib/reviewLocks.ts): it serialises two admissions, an
+ * email change and the deletion engine's FOR UPDATE, and does not block a
+ * foreign-key insert naming the account.
+ */
+export async function admitExistingAccount(adminId: string, rawAddress: string): Promise<AdmitResult> {
+  const email = normalizeAddress(rawAddress);
+  if (email.length > ADDRESS_MAX || !isEmailShape(email)) return { address: rawAddress, outcome: "invalid" };
+  return db.transaction(async (tx): Promise<AdmitResult> => {
+    const matches = await tx
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(sql`lower(${usersTable.email}) = ${email}`)
+      .limit(2)
+      .for("no key update");
+    if (matches.length === 0) return { address: email, outcome: "no_account" };
+    if (matches.length > 1) {
+      logger.warn({ adminId }, "[invites] admit: an address matches more than one account");
+      return { address: email, outcome: "ambiguous" };
+    }
+    const userId = matches[0]!.id;
+    const [now] = await tx
+      .select({
+        stillMatches: sql<boolean>`lower(${usersTable.email}) IS NOT DISTINCT FROM ${email}`,
+        isAdmin: usersTable.isAdmin,
+        leaving: userLeaving(),
+        invited: invitedExpr(),
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    if (!now || !now.stillMatches) return { address: email, outcome: "no_account" };
+    if (isRealAdminRow(now)) return { address: email, outcome: "admin" };
+    if (now.leaving) return { address: email, outcome: "leaving" };
+    if (now.invited) return { address: email, outcome: "already_in" };
+    const at = new Date();
+    const [row] = await tx
+      .insert(seedInvitesTable)
+      .values({
+        email,
+        tokenHash: sha256Hex(randomToken()),
+        status: "joined",
+        sentAt: at,
+        joinedAt: at,
+        expiresAt: at,
+        joinedUserId: userId,
+        sentBy: adminId,
+        blockToken: newToken(),
+      })
+      .returning({ id: seedInvitesTable.id });
+    await recordMemberAction(tx, { memberId: userId, actorId: adminId, action: "member_admitted", detail: { inviteId: row!.id } });
+    return { address: email, outcome: "admitted", inviteId: row!.id };
+  });
 }
 
 /** What a followed link shows. Never the invited address (plan: a token never reveals it). */

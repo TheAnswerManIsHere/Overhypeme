@@ -1,5 +1,5 @@
 /**
- * @purpose The Invites screen (launch Phase 13, increment 4; Q8: 1): send one emailed, single-use invite per address, from one address or a pasted list; see every invite's state in words with its sent, opened and joined dates and the address it joined as; resend or revoke.
+ * @purpose The Invites screen (launch Phase 13, increment 4; Q8: 1): send one emailed, single-use invite per address, from one address or a pasted list; admit an account registered before the invite gate (issue #1828), which sends nothing; see every invite's state in words with its sent-or-admitted, opened and joined dates and the address it joined as; resend or revoke.
  * @subsystem admin-console
  */
 import { useCallback, useEffect, useState } from "react";
@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/Button";
 import { Loader2, RefreshCw } from "lucide-react";
 import { readError } from "@/components/admin/readError";
 import {
+  type AdmitOutcome,
   type InviteRow,
+  ADMIT_CONNECTION_LOST,
+  admitOutcomeWords,
   type SendResultRow,
   canResend,
   canRevoke,
@@ -91,6 +94,66 @@ function SendForm({ onSent }: { onSent: () => void }) {
   );
 }
 
+function AdmitForm({ onAdmitted }: { onAdmitted: () => void }) {
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+
+  const admit = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await fetch("/api/admin/invites/admit", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: address.trim() }),
+      });
+      const body = (await r.json().catch(() => null)) as { inviteId?: number; outcome?: AdmitOutcome; error?: string } | null;
+      if (r.ok) {
+        setNote({ tone: "ok", text: admitOutcomeWords("admitted", body?.inviteId ?? null) });
+        setAddress("");
+        onAdmitted();
+        return;
+      }
+      setNote({ tone: "bad", text: body?.outcome ? admitOutcomeWords(body.outcome) : body?.error ?? `Admit failed (HTTP ${r.status}).` });
+    } catch {
+      setNote({ tone: "bad", text: ADMIT_CONNECTION_LOST });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="bg-card border border-border rounded-lg p-4 sm:p-5 mb-5" data-testid="invites-admit">
+      <h2 className="font-display uppercase tracking-wide text-lg mb-1">Admit an existing account</h2>
+      <p className="text-sm text-muted-foreground mb-3">
+        For someone who made an account before invites, and should keep it. Admitting records an invite for their account so they can take part. No email is sent, and there is no undo yet.
+      </p>
+      <div className="flex flex-wrap gap-2 items-center">
+        <input
+          type="email"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          maxLength={320}
+          placeholder="name@example.com"
+          aria-label="Email address of the account to admit"
+          className="flex-1 min-w-0 rounded-md border border-border bg-background p-2 text-sm font-mono"
+          data-testid="invites-admit-address"
+        />
+        <Button variant="primary" onClick={admit} disabled={busy || address.trim() === ""} data-testid="invites-admit-button">
+          {busy ? <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Admitting…</> : "Admit"}
+        </Button>
+      </div>
+      {note && (
+        <p className={`text-sm mt-3 ${note.tone === "ok" ? "text-green-500" : "text-destructive"}`} role={note.tone === "bad" ? "alert" : "status"} data-testid="invites-admit-note">
+          {note.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function RowActions({ row, onChanged }: { row: InviteRow; onChanged: () => void }) {
   const [busy, setBusy] = useState<"resend" | "revoke" | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
@@ -162,7 +225,7 @@ export default function AdminInvites() {
     { key: "email", header: "Invited", cell: (r) => <span className="font-mono break-all">{r.email ?? "(address deleted)"}</span> },
     { key: "state", header: "State", cell: (r) => inviteStateWords(r) },
     { key: "joinedAs", header: "Joined as", cell: (r) => <span className="font-mono break-all">{r.joinedEmail ?? "—"}</span> },
-    { key: "sent", header: "Sent", cell: (r) => shortDate(r.sentAt) },
+    { key: "sent", header: "Sent or admitted", cell: (r) => shortDate(r.sentAt) },
     { key: "opened", header: "Opened", cell: (r) => shortDate(r.openedAt), mobileSecondary: true },
     { key: "joined", header: "Joined", cell: (r) => shortDate(r.joinedAt), mobileSecondary: true },
     { key: "actions", header: "", cell: (r) => <RowActions row={r} onChanged={load} />, hideOnMobile: true },
@@ -171,6 +234,7 @@ export default function AdminInvites() {
   return (
     <AdminLayout title="Invites">
       <SendForm onSent={load} />
+      <AdmitForm onAdmitted={load} />
       <section className="bg-card border border-border rounded-lg p-4 sm:p-5 mb-5" data-testid="invites-list">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <h2 className="font-display uppercase tracking-wide text-lg">Every invite</h2>

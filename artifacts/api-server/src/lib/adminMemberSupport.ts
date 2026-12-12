@@ -13,6 +13,7 @@
 import { and, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
+  adminActionsTable,
   db,
   emailVerificationTokensTable,
   passwordResetTokensTable,
@@ -88,18 +89,24 @@ const legal: Reader<{ id: number; document: string; version: string; acceptedAt:
 };
 
 interface MemberInvite {
+  id: number;
   sentAt: Date;
   sentByName: string | null;
   openedAt: Date | null;
   joinedAt: Date | null;
+  /** An admin admitted the account from Admin → Invites (issue #1828): read from its History row, since the invite row alone looks like a sign-up's. */
+  admitted: boolean;
 }
 
-/** The sign-up invite that brought them, if one did. */
+/** The invite that brought them, if one did: a sign-up's, or an admin's admission. */
 async function inviteFor(userId: string): Promise<MemberInvite | null> {
   const sender = alias(usersTable, "invite_sender");
   const [row] = await db.select({
+    id: seedInvitesTable.id,
     sentAt: seedInvitesTable.sentAt, sentByName: sql<string | null>`COALESCE(${sender.displayName}, ${sender.email})`,
     openedAt: seedInvitesTable.openedAt, joinedAt: seedInvitesTable.joinedAt,
+    admitted: sql<boolean>`EXISTS (SELECT 1 FROM ${adminActionsTable} aa WHERE aa.action = 'member_admitted'
+      AND aa.subject_member_id = ${userId} AND aa.detail->>'inviteId' = ${seedInvitesTable.id}::text)`,
   }).from(seedInvitesTable).leftJoin(sender, eq(sender.id, seedInvitesTable.sentBy))
     .where(eq(seedInvitesTable.joinedUserId, userId)).orderBy(desc(seedInvitesTable.joinedAt)).limit(1);
   return row ?? null;

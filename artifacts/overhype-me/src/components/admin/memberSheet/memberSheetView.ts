@@ -339,7 +339,7 @@ export async function startStripeCheck(id: string): Promise<MemberStripeCheckSta
 
 export interface HandleRelease { id: number; handle: string; kind: "changed" | "admin" | "purged" | string; actorName: string | null; releasedAt: string; heldUntil: string }
 export interface LegalAcceptance { id: number; document: "terms" | "privacy" | "photo" | "friend_photo" | string; version: string; acceptedAt: string; forUpload: boolean }
-export interface MemberInvite { sentAt: string; sentByName: string | null; openedAt: string | null; joinedAt: string | null }
+export interface MemberInvite { id: number; sentAt: string; sentByName: string | null; openedAt: string | null; joinedAt: string | null; admitted: boolean }
 
 /** What they answered about one email list at set-up: its `signup` record (Issue #1535). */
 export interface SignupAnswer { topic: string; subscribed: boolean; method: "ticked" | "default_checked" | "declined" | string | null; wordingVersion: string | null; at: string }

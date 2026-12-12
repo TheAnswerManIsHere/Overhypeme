@@ -1,16 +1,18 @@
 /**
- * @purpose The Seed invites API (launch Phase 13, increment 4; plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md): the admin's send, list, resend, revoke and the dashboard tile's counts, and the public step a followed link takes.
+ * @purpose The Seed invites API (launch Phase 13, increment 4; plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md): the admin's send, list, resend, revoke, admitting an account registered before the invite gate (issue #1828), and the dashboard tile's counts, and the public step a followed link takes.
  * @subsystem accounts-auth
  *
  *   GET  /admin/invites              — every invite, newest send first
  *   GET  /admin/invites/summary      — the dashboard's Seed tile
  *   POST /admin/invites              — { addresses }: one address or a pasted list, at most 50
+ *   POST /admin/invites/admit        — { address }: admit an existing, uninvited account; sends nothing
  *   POST /admin/invites/:id/resend   — a new link and a new 30 days; the old link stops working
  *   POST /admin/invites/:id/revoke   — the link stops working at once
  *   POST /invite/open                — { token }: what a followed link shows; records the open and
  *                                      keeps the token for the sign-up, never consumes it
  *
- * Every admin write is requireAdmin, bounded, rate-limited per admin, and
+ * Every admin write is requireAdmin and bounded; send and resend share a
+ * per-admin limit, admit has its own, and every write is
  * logged with the admin and the action; the row itself keeps who last sent
  * and who revoked.
  */
@@ -23,6 +25,8 @@ import { isReadOnly } from "../lib/readOnlyMode";
 import { logger } from "../lib/logger";
 import {
   SEED_INVITE_BATCH_MAX,
+  admitExistingAccount,
+  type AdmitOutcome,
   listSeedInvites,
   openSeedInvite,
   parseAddressList,
@@ -103,6 +107,49 @@ router.post("/admin/invites", requireAdmin, bounded({
   const sent = results.filter((r) => r.outcome === "sent").length;
   logger.info({ adminId, action: "invites.send", requested: addresses.length, sent }, "[invites] invites sent");
   res.json({ results });
+});
+
+/** Per admin: admissions, on their own counter so admitting never spends Send's allowance. */
+const ADMIN_ADMIT_RATE = { limit: 30, windowMs: 60 * 60 * 1000 };
+/** The longest address an admission takes (the address column's width). */
+const ADMIT_ADDRESS_MAX = 320;
+
+const ADMIT_REFUSALS: Record<Exclude<AdmitOutcome, "admitted">, { status: number; code: string; error: string }> = {
+  invalid: { status: 400, code: "INVALID_ADDRESS", error: "Not a valid email address." },
+  no_account: { status: 404, code: "NO_ACCOUNT", error: "No account uses this address. Send an invite instead." },
+  ambiguous: { status: 409, code: "AMBIGUOUS_ADDRESS", error: "More than one account uses this address. Find the right one in Admin → Users." },
+  admin: { status: 409, code: "ADMIN_ACCOUNT", error: "This is an admin account. It doesn't need an invite." },
+  already_in: { status: 409, code: "ALREADY_INVITED", error: "This account already has an invite recorded." },
+  leaving: { status: 409, code: "ACCOUNT_LEAVING", error: "This account is being deleted." },
+};
+
+/**
+ * Admit an account registered before the invite gate (issue #1828): records a
+ * joined invite naming it and a History row, and sends nothing.
+ */
+router.post("/admin/invites/admit", requireAdmin, bounded({
+  body: z.strictObject({ address: text(ADMIT_ADDRESS_MAX) }),
+}), async (req: Request, res: Response): Promise<void> => {
+  const adminId = req.user!.id;
+  const raw = (req.body as { address?: unknown } | null)?.address;
+  if (typeof raw !== "string" || raw.trim() === "") {
+    res.status(400).json({ error: "Give the account's email address.", code: "NO_ADDRESS" });
+    return;
+  }
+  const limited = await checkSharedRateLimit({ endpoint: "admin.invites.admit", userId: adminId }, ADMIN_ADMIT_RATE);
+  if (!limited.allowed) {
+    res.setHeader("Retry-After", String(Math.max(1, Math.ceil((limited.resetAt - Date.now()) / 1000))));
+    res.status(429).json({ error: "Too many admissions this hour. Try again later.", code: "RATE_LIMITED" });
+    return;
+  }
+  const result = await admitExistingAccount(adminId, raw);
+  if (result.outcome !== "admitted") {
+    const r = ADMIT_REFUSALS[result.outcome];
+    res.status(r.status).json({ error: r.error, code: r.code, outcome: result.outcome });
+    return;
+  }
+  logger.info({ adminId, action: "invites.admit", inviteId: result.inviteId }, "[invites] existing account admitted");
+  res.json({ admitted: true, inviteId: result.inviteId });
 });
 
 router.post("/admin/invites/:id/resend", requireAdmin, bounded({ params: z.strictObject({ id: text(20) }) }), async (req: Request, res: Response): Promise<void> => {

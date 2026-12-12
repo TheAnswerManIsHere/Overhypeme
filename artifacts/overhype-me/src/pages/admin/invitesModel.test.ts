@@ -3,7 +3,7 @@
  * @subsystem admin-console
  */
 import { describe, expect, it } from "vitest";
-import { canResend, canRevoke, inviteStateWords, sendOutcomeWords, sendSummary, type InviteStatus, type SendOutcome } from "./invitesModel";
+import { admitOutcomeWords, canResend, canRevoke, inviteStateWords, sendOutcomeWords, sendSummary, type InviteStatus, type SendOutcome } from "./invitesModel";
 
 const STATUSES: InviteStatus[] = ["sent", "opened", "joined", "revoked", "expired"];
 const OUTCOMES: SendOutcome[] = ["sent", "already_member", "already_invited", "invalid", "blocked", "failed"];
@@ -32,5 +32,15 @@ describe("invitesModel", () => {
   it("counts what went out", () => {
     expect(sendSummary([{ address: "a@b.co", outcome: "sent" }, { address: "x", outcome: "invalid" }])).toBe("1 of 2 addresses sent an invite.");
     expect(sendSummary([{ address: "a@b.co", outcome: "sent" }])).toBe("1 of 1 address sent an invite.");
+  });
+});
+
+describe("Admit words (issue #1828)", () => {
+  it("names the invite on success and says every refusal plainly", () => {
+    expect(admitOutcomeWords("admitted", 9)).toBe("Admitted — invite #9");
+    for (const o of ["invalid", "no_account", "ambiguous", "admin", "already_in", "leaving"] as const) {
+      expect(admitOutcomeWords(o).length).toBeGreaterThan(10);
+    }
+    expect(sendOutcomeWords("already_member")).toMatch(/use Admit below/);
   });
 });
