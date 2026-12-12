@@ -39,7 +39,8 @@ const INVITE_PAGE_PATH = "/invite";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRY_MS = SEED_INVITE_EXPIRY_DAYS * DAY_MS;
 const TOKEN_SHAPE = /^[0-9a-f]{64}$/;
-const ADDRESS_MAX = 320;
+/** The longest address an invite or an admission takes (the address column's width). */
+export const ADDRESS_MAX = 320;
 
 export function inviteUrl(token: string): string {
   return `${new URL(getSiteBaseUrl()).origin}${INVITE_PAGE_PATH}#t=${token}`;

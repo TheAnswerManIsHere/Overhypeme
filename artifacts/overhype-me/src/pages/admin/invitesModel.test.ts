@@ -3,7 +3,7 @@
  * @subsystem admin-console
  */
 import { describe, expect, it } from "vitest";
-import { admitOutcomeWords, canResend, canRevoke, inviteStateWords, sendOutcomeWords, sendSummary, type InviteStatus, type SendOutcome } from "./invitesModel";
+import { admittedWords, canResend, canRevoke, inviteStateWords, sendOutcomeWords, sendSummary, type InviteStatus, type SendOutcome } from "./invitesModel";
 
 const STATUSES: InviteStatus[] = ["sent", "opened", "joined", "revoked", "expired"];
 const OUTCOMES: SendOutcome[] = ["sent", "already_member", "already_invited", "invalid", "blocked", "failed"];
@@ -36,11 +36,8 @@ describe("invitesModel", () => {
 });
 
 describe("Admit words (issue #1828)", () => {
-  it("names the invite on success and says every refusal plainly", () => {
-    expect(admitOutcomeWords("admitted", 9)).toBe("Admitted — invite #9");
-    for (const o of ["invalid", "no_account", "ambiguous", "admin", "already_in", "leaving"] as const) {
-      expect(admitOutcomeWords(o).length).toBeGreaterThan(10);
-    }
+  it("names the invite on success, and Send points an existing member at Admit", () => {
+    expect(admittedWords(9)).toBe("Admitted — invite #9");
     expect(sendOutcomeWords("already_member")).toMatch(/use Admit below/);
   });
 });

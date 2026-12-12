@@ -24,6 +24,7 @@ import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { isReadOnly } from "../lib/readOnlyMode";
 import { logger } from "../lib/logger";
 import {
+  ADDRESS_MAX,
   SEED_INVITE_BATCH_MAX,
   admitExistingAccount,
   type AdmitOutcome,
@@ -46,13 +47,16 @@ const ADMIN_SEND_RATE = { limit: 30, windowMs: 60 * 60 * 1000 };
 /** A pasted list of 50 addresses with their separators fits well inside this. */
 const ADDRESSES_MAX_CHARS = 20_000;
 
-async function sendRateLimited(res: Response, adminId: string): Promise<boolean> {
-  const r = await checkSharedRateLimit({ endpoint: "admin.invites.send", userId: adminId }, ADMIN_SEND_RATE);
+async function rateLimited(res: Response, adminId: string, endpoint: string, rate: typeof ADMIN_SEND_RATE, error: string): Promise<boolean> {
+  const r = await checkSharedRateLimit({ endpoint, userId: adminId }, rate);
   if (r.allowed) return false;
   res.setHeader("Retry-After", String(Math.max(1, Math.ceil((r.resetAt - Date.now()) / 1000))));
-  res.status(429).json({ error: "Too many invite sends this hour. Try again later.", code: "RATE_LIMITED" });
+  res.status(429).json({ error, code: "RATE_LIMITED" });
   return true;
 }
+
+const sendRateLimited = (res: Response, adminId: string) =>
+  rateLimited(res, adminId, "admin.invites.send", ADMIN_SEND_RATE, "Too many invite sends this hour. Try again later.");
 
 function inviteId(req: Request, res: Response): number | null {
   const raw = req.params.id;
@@ -111,8 +115,6 @@ router.post("/admin/invites", requireAdmin, bounded({
 
 /** Per admin: admissions, on their own counter so admitting never spends Send's allowance. */
 const ADMIN_ADMIT_RATE = { limit: 30, windowMs: 60 * 60 * 1000 };
-/** The longest address an admission takes (the address column's width). */
-const ADMIT_ADDRESS_MAX = 320;
 
 const ADMIT_REFUSALS: Record<Exclude<AdmitOutcome, "admitted">, { status: number; code: string; error: string }> = {
   invalid: { status: 400, code: "INVALID_ADDRESS", error: "Not a valid email address." },
@@ -128,21 +130,12 @@ const ADMIT_REFUSALS: Record<Exclude<AdmitOutcome, "admitted">, { status: number
  * joined invite naming it and a History row, and sends nothing.
  */
 router.post("/admin/invites/admit", requireAdmin, bounded({
-  body: z.strictObject({ address: text(ADMIT_ADDRESS_MAX) }),
+  body: z.strictObject({ address: text(ADDRESS_MAX) }),
 }), async (req: Request, res: Response): Promise<void> => {
   const adminId = req.user!.id;
-  const raw = (req.body as { address?: unknown } | null)?.address;
-  if (typeof raw !== "string" || raw.trim() === "") {
-    res.status(400).json({ error: "Give the account's email address.", code: "NO_ADDRESS" });
-    return;
-  }
-  const limited = await checkSharedRateLimit({ endpoint: "admin.invites.admit", userId: adminId }, ADMIN_ADMIT_RATE);
-  if (!limited.allowed) {
-    res.setHeader("Retry-After", String(Math.max(1, Math.ceil((limited.resetAt - Date.now()) / 1000))));
-    res.status(429).json({ error: "Too many admissions this hour. Try again later.", code: "RATE_LIMITED" });
-    return;
-  }
-  const result = await admitExistingAccount(adminId, raw);
+  if (await rateLimited(res, adminId, "admin.invites.admit", ADMIN_ADMIT_RATE, "Too many admissions this hour. Try again later.")) return;
+  // An empty or malformed address comes back as "invalid".
+  const result = await admitExistingAccount(adminId, (req.body as { address: string }).address);
   if (result.outcome !== "admitted") {
     const r = ADMIT_REFUSALS[result.outcome];
     res.status(r.status).json({ error: r.error, code: r.code, outcome: result.outcome });

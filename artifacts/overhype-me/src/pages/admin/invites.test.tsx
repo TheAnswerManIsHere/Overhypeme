@@ -1,5 +1,5 @@
 /**
- * @purpose The Invites screen's Admit box (issue #1828; plan docs/plans/PLAN_SEED_ADMIT_EXISTING.md, *Testing Plan*): Admit posts the one address to its own endpoint, shows the invite number it answers with and re-reads the list, which then shows the joined row; each refusal reaches the screen in plain words; a lost connection never says nothing changed; the list's date column reads "Sent or admitted".
+ * @purpose The Invites screen's Admit box (issue #1828; plan docs/plans/PLAN_SEED_ADMIT_EXISTING.md, *Testing Plan*): Admit posts the one address to its own endpoint, shows the invite number it answers with and re-reads the list, which then shows the joined row; each refusal reaches the screen in the server's plain words; a lost connection never says nothing changed; the list's date column reads "Sent or admitted".
  * @subsystem admin-console
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,7 +64,7 @@ describe("Admit an existing account", () => {
     ["leaving", 409, "This account is being deleted."],
     ["invalid", 400, "Not a valid email address."],
   ])("says %s in plain words and leaves the list alone", async (outcome, status, words) => {
-    admitAnswer = () => json({ error: "server words", code: "X", outcome }, status);
+    admitAnswer = () => json({ error: words, code: "X", outcome }, status);
     const note = await admit("someone@test.local");
     expect(note.textContent).toBe(words);
     expect(note.getAttribute("role")).toBe("alert");

@@ -13,13 +13,13 @@
 import { and, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
-  adminActionsTable,
   db,
   emailVerificationTokensTable,
   passwordResetTokensTable,
   sessionsTable,
   usersTable,
 } from "@workspace/db";
+import { admittedExpr } from "./seedParticipation";
 import {
   EMAIL_LIST_TOPICS,
   emailListChoiceHistoryTable,
@@ -105,8 +105,7 @@ async function inviteFor(userId: string): Promise<MemberInvite | null> {
     id: seedInvitesTable.id,
     sentAt: seedInvitesTable.sentAt, sentByName: sql<string | null>`COALESCE(${sender.displayName}, ${sender.email})`,
     openedAt: seedInvitesTable.openedAt, joinedAt: seedInvitesTable.joinedAt,
-    admitted: sql<boolean>`EXISTS (SELECT 1 FROM ${adminActionsTable} aa WHERE aa.action = 'member_admitted'
-      AND aa.subject_member_id = ${userId} AND aa.detail->>'inviteId' = ${seedInvitesTable.id}::text)`,
+    admitted: admittedExpr(userId, seedInvitesTable.id),
   }).from(seedInvitesTable).leftJoin(sender, eq(sender.id, seedInvitesTable.sentBy))
     .where(eq(seedInvitesTable.joinedUserId, userId)).orderBy(desc(seedInvitesTable.joinedAt)).limit(1);
   return row ?? null;

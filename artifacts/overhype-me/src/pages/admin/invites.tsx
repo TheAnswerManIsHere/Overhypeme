@@ -9,10 +9,9 @@ import { Button } from "@/components/ui/Button";
 import { Loader2, RefreshCw } from "lucide-react";
 import { readError } from "@/components/admin/readError";
 import {
-  type AdmitOutcome,
   type InviteRow,
   ADMIT_CONNECTION_LOST,
-  admitOutcomeWords,
+  admittedWords,
   type SendResultRow,
   canResend,
   canRevoke,
@@ -109,14 +108,11 @@ function AdmitForm({ onAdmitted }: { onAdmitted: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ address: address.trim() }),
       });
-      const body = (await r.json().catch(() => null)) as { inviteId?: number; outcome?: AdmitOutcome; error?: string } | null;
-      if (r.ok) {
-        setNote({ tone: "ok", text: admitOutcomeWords("admitted", body?.inviteId ?? null) });
-        setAddress("");
-        onAdmitted();
-        return;
-      }
-      setNote({ tone: "bad", text: body?.outcome ? admitOutcomeWords(body.outcome) : body?.error ?? `Admit failed (HTTP ${r.status}).` });
+      if (!r.ok) { setNote({ tone: "bad", text: await readError(r) }); return; }
+      const body = (await r.json()) as { inviteId?: number };
+      setNote({ tone: "ok", text: admittedWords(body.inviteId) });
+      setAddress("");
+      onAdmitted();
     } catch {
       setNote({ tone: "bad", text: ADMIT_CONNECTION_LOST });
     } finally {

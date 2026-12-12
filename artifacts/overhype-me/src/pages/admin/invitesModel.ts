@@ -1,5 +1,5 @@
 /**
- * @purpose The Invites screen's words (launch Phase 13, increment 4): every invite state, every per-address send outcome and every Admit outcome (issue #1828) said in plain words, and which actions an invite offers.
+ * @purpose The Invites screen's words (launch Phase 13, increment 4): every invite state, every per-address send outcome and an admission's success and lost-connection lines (issue #1828) said in plain words, and which actions an invite offers.
  * @subsystem admin-console
  */
 import { formatShortDate } from "@/lib/formatDate";
@@ -69,20 +69,9 @@ export function sendSummary(results: SendResultRow[]): string {
   return `${sent} of ${results.length} ${results.length === 1 ? "address" : "addresses"} sent an invite.`;
 }
 
-/** What Admit (issue #1828) can answer: the account admitted, or why not. */
-export type AdmitOutcome = "admitted" | "invalid" | "no_account" | "ambiguous" | "admin" | "already_in" | "leaving";
-
-/** One admission's result, in words. The server sends the same words for a refusal; these are the screen's own copy. */
-export function admitOutcomeWords(outcome: AdmitOutcome, inviteId?: number | null): string {
-  switch (outcome) {
-    case "admitted": return inviteId != null ? `Admitted — invite #${inviteId}` : "Admitted";
-    case "invalid": return "Not a valid email address.";
-    case "no_account": return "No account uses this address. Send an invite instead.";
-    case "ambiguous": return "More than one account uses this address. Find the right one in Admin → Users.";
-    case "admin": return "This is an admin account. It doesn't need an invite.";
-    case "already_in": return "This account already has an invite recorded.";
-    case "leaving": return "This account is being deleted.";
-  }
+/** A successful admission (issue #1828), with the invite number to add to the Seed roster. A refusal shows the server's own words. */
+export function admittedWords(inviteId: number | null | undefined): string {
+  return inviteId != null ? `Admitted — invite #${inviteId}` : "Admitted";
 }
 
 /** A lost connection may have lost an admission's answer after it committed, so it never says nothing changed. */
