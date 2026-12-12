@@ -197,7 +197,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
       assert.equal(subject.body.uploadKey, legacy);
       const check = await request(app(id)).post("/api/member-pictures/photo-check").send({ uploadKey: legacy });
       assert.equal(check.status, 409);
-      assert.deepEqual(check.body, { error: "photo_confirmation_required", message: "Confirm this photo before using it.", uploadKey: legacy });
+      assert.deepEqual(check.body, { error: "photo_confirmation_required", message: "Confirm this photo before using it.", memberMessage: "Confirm this photo before using it.", uploadKey: legacy });
     });
 
     it("is never admitted for the background check, and the engine boundary refuses it", async () => {
