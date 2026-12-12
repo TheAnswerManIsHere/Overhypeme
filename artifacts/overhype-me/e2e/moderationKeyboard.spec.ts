@@ -21,11 +21,18 @@ const REVIEWS = [
   { id: 9712, text: "Alex once out-waited a glacier" },
 ];
 
-async function stubQueue(page: Page): Promise<{ rejects: () => Array<{ id: number; rejectionReason: string }>; accepts: () => number[] }> {
+/** A third review, for the tests that need a middle of the page (#1594). */
+const THREE = [...REVIEWS, { id: 9713, text: "Alex once taught thunder to whisper" }];
+
+/**
+ * Stubs the queue with `reviews` (two by default). `total` larger than the
+ * page advertises a second page, which navigation must never cross.
+ */
+async function stubQueue(page: Page, reviews: ReadonlyArray<{ id: number; text: string }> = REVIEWS, total = reviews.length): Promise<{ rejects: () => Array<{ id: number; rejectionReason: string }>; accepts: () => number[] }> {
   const rejects: Array<{ id: number; rejectionReason: string }> = [];
   const accepts: number[] = [];
-  const texts = new Map(REVIEWS.map((r) => [r.id, r.text]));
-  const row = (r: (typeof REVIEWS)[number]) => ({
+  const texts = new Map(reviews.map((r) => [r.id, r.text]));
+  const row = (r: { id: number; text: string }) => ({
     id: r.id, submittedText: texts.get(r.id)!, matchingFactId: null, matchingSimilarity: 0, status: "pending",
     workflowStage: "triage", stagingFactId: null, stagingFact: null,
     reason: null, adminNote: null, createdAt: "2026-12-03T00:00:00.000Z", reviewedAt: null, submitter: null, matchingFact: null,
@@ -33,8 +40,8 @@ async function stubQueue(page: Page): Promise<{ rejects: () => Array<{ id: numbe
     rendersRunning: false, renderReviewState: null, readingStatus: null,
     duplicate: { state: "distinct" },
   });
-  await page.route(/\/api\/admin\/reviews(\?.*)?$/, (route: Route) => route.fulfill({ json: { reviews: REVIEWS.map(row), total: REVIEWS.length, page: 1, limit: 20 } }));
-  for (const r of REVIEWS) {
+  await page.route(/\/api\/admin\/reviews(\?.*)?$/, (route: Route) => route.fulfill({ json: { reviews: reviews.map(row), total, page: 1, limit: reviews.length < total ? reviews.length : 20 } }));
+  for (const r of reviews) {
     await page.route(new RegExp(`/api/admin/reviews/${r.id}(\\?.*)?$`), (route: Route) => {
       if (route.request().method() !== "GET") return route.continue();
       return route.fulfill({ json: {
@@ -161,7 +168,10 @@ test.describe("Admin · moderation · keyboard review", () => {
     expect(server.rejects()).toEqual([]);
   });
 
-  test("a decision still saving never closes the next fact opened with j", async ({ page }) => {
+  for (const [how, moveOn] of [
+    ["j", (page: Page) => page.keyboard.press("j")],
+    ["the Next button (#1594)", (page: Page) => page.getByTestId("review-next").click()],
+  ] as const) test(`a decision still saving never closes the next fact opened with ${how}`, async ({ page }) => {
     const server = await stubQueue(page);
     // Hold the first fact's accept answer until the second fact is open and typed in.
     let release!: () => void;
@@ -179,7 +189,7 @@ test.describe("Admin · moderation · keyboard review", () => {
 
     await page.keyboard.press("a");
     await expect.poll(() => heldAccepts).toEqual([REVIEWS[0]!.id]);
-    await page.keyboard.press("j");
+    await moveOn(page);
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
     const note = page.getByPlaceholder(/personal message/i);
     await note.fill("Half-written note on the second fact");
@@ -190,5 +200,77 @@ test.describe("Admin · moderation · keyboard review", () => {
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
     await expect(note).toHaveValue("Half-written note on the second fact");
     expect(server.accepts(), "no decision reached the second fact").toEqual([]);
+  });
+
+  test("Previous and Next buttons move as k and j do, mixed with the keys (#1594)", async ({ page }) => {
+    await stubQueue(page, THREE);
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${THREE[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
+
+    const previous = page.getByTestId("review-previous");
+    const next = page.getByTestId("review-next");
+    // The words as they are on screen: lowercase keys in brackets, not the button style's capitals.
+    expect(await previous.innerText()).toBe("← Previous (k)");
+    expect(await next.innerText()).toBe("Next → (j)");
+    await expect(previous).toHaveAccessibleName("Previous fact (k)");
+    await expect(next).toHaveAccessibleName("Next fact (j)");
+
+    await next.click();
+    await expect(openReview(page)).toHaveText(`Review #${THREE[1]!.id}`);
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${THREE[2]!.id}`);
+    await page.getByTestId("review-previous").click();
+    await expect(openReview(page)).toHaveText(`Review #${THREE[1]!.id}`);
+    await page.keyboard.press("k");
+    await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
+  });
+
+  test("the buttons grey out at the ends of the page and never cross to the next page", async ({ page }) => {
+    // Three on this page of a longer queue: Next on the last must not reach page 2.
+    await stubQueue(page, THREE, 40);
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${THREE[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
+    await expect(page.getByTestId("review-previous")).toBeDisabled();
+    await expect(page.getByTestId("review-next")).toBeEnabled();
+
+    await page.keyboard.press("k");
+    await expect(openReview(page), "k on the first moves nothing").toHaveText(`Review #${THREE[0]!.id}`);
+    await page.getByTestId("review-next").click();
+    await page.getByTestId("review-next").click();
+    await expect(openReview(page)).toHaveText(`Review #${THREE[2]!.id}`);
+    await expect(page.getByTestId("review-next")).toBeDisabled();
+    await expect(page.getByTestId("review-previous")).toBeEnabled();
+    await page.keyboard.press("j");
+    await expect(openReview(page), "j on the last stays on this page").toHaveText(`Review #${THREE[2]!.id}`);
+  });
+
+  test("a page of one fact has both buttons greyed out", async ({ page }) => {
+    await stubQueue(page, [REVIEWS[0]!]);
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
+    await expect(page.getByTestId("review-previous")).toBeDisabled();
+    await expect(page.getByTestId("review-next")).toBeDisabled();
+  });
+
+  test("on a phone, the header keeps the buttons, the badges and Close in view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubQueue(page, THREE);
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${THREE[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
+    const dialog = page.getByRole("dialog", { name: `Review #${THREE[0]!.id}` });
+    for (const el of [dialog.getByTestId("review-previous"), dialog.getByTestId("review-next"), dialog.getByRole("button", { name: "Close" })]) {
+      await expect(el).toBeInViewport({ ratio: 1 });
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
+    await dialog.screenshot({ path: test.info().outputPath("review-header-phone.png") });
   });
 });
