@@ -264,7 +264,7 @@ describe("PATCH /users/me — validation", () => {
   it("rejects an email without an @", async () => {
     const { res } = await authedPatch({ email: "not-an-email" });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "A valid email address is required" });
+    assert.deepEqual(res.body, { error: "A valid email address is required", memberMessage: "A valid email address is required" });
   });
 
   it("refuses any picture: the picture is chosen only from your own photos (POST /users/me/profile-image)", async () => {
@@ -337,7 +337,7 @@ describe("PATCH /users/me — success", () => {
       .set("authorization", `Bearer ${sid}`)
       .send({ email: `${USER_PREFIX}taken@test.local` });
     assert.equal(res.status, 409);
-    assert.deepEqual(res.body, { error: "Email is already in use" });
+    assert.deepEqual(res.body, { error: "Email is already in use", memberMessage: "Email is already in use" });
   });
 
   it("changes the email by storing pendingEmail and creating a verification token", async () => {

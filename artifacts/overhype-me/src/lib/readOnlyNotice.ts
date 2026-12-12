@@ -3,7 +3,7 @@
  * @subsystem operations
  */
 
-import { READ_ONLY_CODE, READ_ONLY_REFUSED_TITLE, READ_ONLY_REFUSED_MESSAGE, READ_ONLY_REFUSED_FULL } from "./readOnlyCopy";
+import { READ_ONLY_CODE, READ_ONLY_REFUSED_TITLE, READ_ONLY_REFUSED_MESSAGE, READ_ONLY_REFUSED_FULL, isReadOnlyAnswer } from "./readOnlyCopy";
 
 export { READ_ONLY_CODE, READ_ONLY_REFUSED_TITLE, READ_ONLY_REFUSED_MESSAGE, READ_ONLY_REFUSED_FULL };
 
@@ -121,9 +121,7 @@ export async function inspectForReadOnly(response: Response): Promise<void> {
 export function isReadOnlyRefusal(failure: unknown, body?: unknown): boolean {
   if (!failure || typeof failure !== "object") return false;
   const f = failure as { status?: unknown; data?: unknown };
-  if (f.status !== 503) return false;
-  const payload = body !== undefined ? body : f.data;
-  return !!payload && typeof payload === "object" && (payload as { code?: unknown }).code === READ_ONLY_CODE;
+  return isReadOnlyAnswer(f.status, body !== undefined ? body : f.data);
 }
 
 /**

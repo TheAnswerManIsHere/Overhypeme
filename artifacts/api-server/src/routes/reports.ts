@@ -17,6 +17,7 @@ import { ipFromRequest } from "../lib/transientRenderLog";
 import { hashIp } from "../lib/ipSalt";
 import { submitReport } from "../lib/reports/intake";
 import { logger } from "../lib/logger";
+import { memberRefusal } from "../lib/memberRefusal";
 
 const router = Router();
 
@@ -94,14 +95,14 @@ function rateLimited(res: Response): void {
 }
 
 router.post("/reports", async (req: Request, res: Response) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Sign in to report this.", memberMessage: "Sign in to report this." }); return; }
+  if (!req.isAuthenticated()) { res.status(401).json(memberRefusal("Sign in to report this.")); return; }
   const parsed = MemberReport.safeParse(req.body ?? {});
   if (!parsed.success) {
     // An over-long description says so, not that the category is missing (Codex, PR #1517 round 8).
     const tooLong = parsed.error.issues.some((i) => i.path[0] === "details" && i.code === "too_big");
     res.status(400).json(tooLong
-      ? { error: "Shorten what you wrote to 1,000 characters or fewer.", memberMessage: "Shorten what you wrote to 1,000 characters or fewer.", field: "details" }
-      : { error: "Choose what is wrong with it.", memberMessage: "Choose what is wrong with it." });
+      ? memberRefusal("Shorten what you wrote to 1,000 characters or fewer.", { field: "details" })
+      : memberRefusal("Choose what is wrong with it."));
     return;
   }
 
@@ -131,7 +132,7 @@ router.post("/reports/legal", async (req: Request, res: Response) => {
   const parsed = LegalReport.safeParse(req.body ?? {});
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
-    res.status(400).json({ error: "Some of the form is missing or not filled in right.", memberMessage: "Some of the form is missing or not filled in right.", field: typeof field === "string" ? field : undefined });
+    res.status(400).json(memberRefusal("Some of the form is missing or not filled in right.", { field: typeof field === "string" ? field : undefined }));
     return;
   }
   const token = typeof req.body?.captchaToken === "string" ? req.body.captchaToken : "";

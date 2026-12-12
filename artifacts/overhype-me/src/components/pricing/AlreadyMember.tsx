@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 /**
  * Manage billing goes to the portal in this tab: the tab is not opened after
@@ -20,11 +20,11 @@ export function AlreadyMember() {
     setError(null);
     try {
       const resp = await fetch("/api/stripe/portal", { method: "POST", credentials: "include" });
-      const data = (await resp.json()) as { url?: string; error?: string };
+      const data = (await resp.json()) as { url?: string };
       if (data.url) { window.location.href = data.url; return; }
       setError(failureCopy(failureOf(resp.status, data), { fallback: "The billing page could not be opened. Try again." }));
     } catch (err) {
-      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
+      setError(failureCopy(err, TRY_AGAIN));
     }
     setOpening(false);
   }

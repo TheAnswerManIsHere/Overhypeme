@@ -24,7 +24,7 @@ import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { INVITE_REQUIRED_CODE } from "@/lib/inviteOnly";
 import { InviteRequired, useInviteCheck } from "@/components/account/InviteGate";
 import { signupReasonFor } from "@/lib/makeSignup";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 /** Marks the method this device last signed in with (Issue #846; device-only, David 2026-11-01). */
 function LastUsedBadge({ method, last, onPrimary = false }: { method: LastSignInMethod; last: LastSignInMethod | null; onPrimary?: boolean }) {
@@ -254,7 +254,7 @@ export default function Login() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't work. Try again." }));
+        setError(failureCopy(failureOf(res.status, data), TRY_AGAIN));
         setErrorCode(typeof data.code === "string" ? data.code : null);
         return;
       }
@@ -272,7 +272,7 @@ export default function Login() {
       if (pending?.ok) { window.location.href = "/sign-in/connect"; return; }
       window.location.href = getFromParam() ?? "/";
     } catch (err) {
-      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setLoading(false);
     }

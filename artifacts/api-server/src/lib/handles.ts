@@ -8,6 +8,7 @@ import { handleHistoryTable, type HandleReleaseKind } from "@workspace/db/schema
 import { HANDLE_SHAPE, checkHandle, handleBaseFromName, handleWithSuffix, normalizeHandle } from "@workspace/api-zod";
 import { matchesNameDenylist } from "./validators/personalName";
 import { publicPageShown } from "./contentVisibility";
+import { memberRefusal } from "./memberRefusal";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
@@ -268,4 +269,9 @@ export async function resolveHandle(raw: string, now = new Date()): Promise<Hand
     .orderBy(desc(handleHistoryTable.releasedAt))
     .limit(1);
   return owner ? { kind: "redirect", userId: owner.id, handle: owner.handle! } : { kind: "none" };
+}
+
+/** A refused handle as the member reads it: the rule's sentence, and its reason as a `HANDLE_*` code (Phase 17, increment 1). */
+export function handleRefusal(refused: { message: string; reason: string }, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return memberRefusal(refused.message, { code: `HANDLE_${refused.reason.toUpperCase()}`, field: "handle", ...extra });
 }

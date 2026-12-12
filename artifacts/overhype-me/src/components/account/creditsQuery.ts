@@ -3,7 +3,7 @@
  * @subsystem membership
  */
 import type { MemberCreditStatement } from "@workspace/api-zod";
-import { FailedRequest, failureOf } from "@/lib/failure-copy";
+import { throwFailure } from "@/lib/failure-copy";
 
 /** The query key every Credits re-read shares, so a spend or a purchase can ask for a fresh one everywhere. */
 export const MY_CREDITS_QUERY_KEY = ["my-credits"] as const;
@@ -14,10 +14,9 @@ export const CREDITS_REFRESH_MS = 30_000;
 export async function fetchCreditStatement(limit: number, filter = ""): Promise<MemberCreditStatement> {
   const q = filter.trim() ? `&q=${encodeURIComponent(filter)}` : "";
   const res = await fetch(`/api/me/credits?limit=${limit}${q}`, { credentials: "include" });
-  const body = (await res.json().catch(() => ({}))) as MemberCreditStatement;
   // Never the server's text as the error (Phase 17, increment 1): the screen words it through failureCopy.
-  if (!res.ok) throw new FailedRequest(failureOf(res.status, body));
-  return body;
+  if (!res.ok) await throwFailure(res);
+  return (await res.json()) as MemberCreditStatement;
 }
 
 /**

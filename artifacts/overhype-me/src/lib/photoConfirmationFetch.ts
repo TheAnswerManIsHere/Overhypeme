@@ -2,7 +2,7 @@
  * @purpose The browser half of a photo's confirmation (launch Phase 14, increment 5): wraps `fetch` so that every photo upload asks the member to confirm before its bytes are sent, carrying the confirmed wording version in the upload's header, and so that any new use of a stored photo the server refuses as unconfirmed (409 `photo_confirmation_required` naming the photo) asks, records the confirmation and retries once. One place for every upload and reuse site; a cancel answers the caller with the server's own refusal, so each site's existing error path shows it.
  * @subsystem accounts-auth
  */
-import { failureOf } from "@/lib/failure-copy";
+import { failureData, failureOf } from "@/lib/failure-copy";
 
 /** The kind of photo the member confirms: their own (or their pet), or someone else's for one Overhype. */
 export type PhotoConfirmationKind = "photo" | "friend_photo";
@@ -33,8 +33,7 @@ async function refusedPhoto(res: Response): Promise<string | null> {
   if (res.status !== 409) return null;
   try {
     const failure = failureOf(res.status, await res.clone().json());
-    const uploadKey = failure.data?.["uploadKey"];
-    return failure.code === "photo_confirmation_required" && typeof uploadKey === "string" ? uploadKey : null;
+    return failure.code === "photo_confirmation_required" ? failureData(failure, "uploadKey") : null;
   } catch {
     return null;
   }

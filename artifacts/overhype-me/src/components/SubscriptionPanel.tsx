@@ -11,12 +11,12 @@ import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { FocusedDialog } from "@/components/FocusedDialog";
 
 // Phase 17, increment 1: every failure here is worded by the failure-copy table, never the server's text.
 const PORTAL_FAILED = { fallback: "The billing page didn't open. Try again in a moment." };
 const ACTION_FAILED = { fallback: "That didn't go through, and nothing was changed. Try again in a moment." };
 const PREVIEW_FAILED = { fallback: "We couldn't work out the cost of switching. Close this and try again." };
-import { FocusedDialog } from "@/components/FocusedDialog";
 
 interface Subscription {
   id: string;

@@ -33,7 +33,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { HelpTip } from "@/components/help/HelpTip";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 /** Phase 17, increment 1: the tokenize step's failures, worded here, never by the server. */
 const TOKENIZE_FAILED = {
@@ -275,7 +275,7 @@ export default function SubmitFact() {
         setSubmitted(true);
         window.scrollTo({ top: 0, behavior: scrollBehavior() });
       } else {
-        const d = await r.json() as { error?: string; code?: string; matchingFactId?: number; matchingReviewId?: number; matchingFactRetired?: boolean; matchingCanonicalText?: string };
+        const d = await r.json() as { code?: string; matchingFactId?: number; matchingReviewId?: number; matchingFactRetired?: boolean; matchingCanonicalText?: string };
         if (d.code === "ONBOARDING_REQUIRED") {
           setOnboardingRequired(true);
         } else if (d.code === "IDENTICAL_FACT") {
@@ -285,7 +285,7 @@ export default function SubmitFact() {
         }
       }
     } catch (err) {
-      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setSubmitting(false);
     }

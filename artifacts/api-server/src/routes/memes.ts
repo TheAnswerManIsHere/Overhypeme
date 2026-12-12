@@ -200,8 +200,6 @@ router.post("/memes", async (req: Request, res: Response) => {
       // wire shape identical to the legacy inline handler.
       const body: Record<string, unknown> = { ...err.body };
       delete body["retryAfterSeconds"];
-      // A refusal's `message` is written for the member: the declared member-facing text (Phase 17, increment 1).
-      if (typeof body["message"] === "string") body["memberMessage"] = body["message"];
       res.status(err.status).json(body);
       return;
     }

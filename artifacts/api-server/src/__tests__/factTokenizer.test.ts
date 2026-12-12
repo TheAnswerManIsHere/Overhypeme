@@ -365,7 +365,7 @@ describe("factTokenizer — tokenizePlainTextToTemplate (core)", () => {
       callModel: modelReturning(JSON.stringify({ template: "{NAME unmatched brace text" })),
     });
     assert.ok(result.grammarError);
-    assert.match(result.grammarError!, /Unmatched opening brace/);
+    assert.match(result.grammarError!, /has no closing \}/);
     assert.equal(result.template, "{NAME unmatched brace text");
   });
 

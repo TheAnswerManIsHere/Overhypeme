@@ -12,7 +12,7 @@ import { returnToFromSearch } from "@/lib/safe-return-to";
 import { deferTermsForThisVisit } from "@/lib/setup-redirect";
 import { shownLegalVersions } from "@/lib/legal-versions";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -37,7 +37,7 @@ export default function AcceptTerms() {
         body: JSON.stringify(shownLegalVersions()),
       });
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        const data = (await res.json().catch(() => ({}))) as { code?: string };
         if (data.code === "LEGAL_VERSION_OUTDATED") setOutdated(true);
         setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't go through. Try again." }));
         return;
@@ -45,7 +45,7 @@ export default function AcceptTerms() {
       await refreshUser();
       setLocation(returnTo);
     } catch (err) {
-      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setSaving(false);
     }

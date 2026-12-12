@@ -46,7 +46,7 @@ export function EmailChoicesSection() {
         credentials: "include",
         body: JSON.stringify({ topic, subscribed }),
       });
-      const data = (await res.json().catch(() => ({}))) as { choices?: Choices; blocked?: Blocked; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { choices?: Choices; blocked?: Blocked };
       if (res.status === 409 && data.blocked) {
         // Refused: the address is blocked. The notice says why; there is nothing to retry.
         queryClient.setQueryData<EmailChoices>(EMAIL_CHOICES_QUERY_KEY, (prev) => prev && { ...prev, blocked: data.blocked ?? null });

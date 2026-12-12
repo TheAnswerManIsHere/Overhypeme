@@ -10,7 +10,7 @@ import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { accountHrefHere } from "@/lib/account-entry";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 const PENDING = "Your credits will arrive as soon as Stripe confirms the payment.";
 
@@ -97,12 +97,12 @@ export function useCheckoutStart(endpoint: "/api/stripe/credit-pack/checkout" | 
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ priceId, clientRequestId }),
       });
-      const data = (await resp.json()) as { url?: string; error?: string; code?: string };
+      const data = (await resp.json()) as { url?: string; code?: string };
       if (data.url) window.location.href = data.url;
       else if (data.code === ALREADY_A_MEMBER_CODE) setAlreadyMember(true);
       else setError(failureCopy(failureOf(resp.status, data), { fallback: "Couldn't start the checkout. Try again." }));
     } catch (err) {
-      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setLoadingPriceId(null);
     }

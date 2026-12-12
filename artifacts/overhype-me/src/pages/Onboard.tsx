@@ -27,7 +27,7 @@ import { useReadOnly } from "@/hooks/use-read-only";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { emailListCopy } from "@/lib/emailLists";
-import { PHOTO_UPLOAD_FAILED, failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, PHOTO_UPLOAD_FAILED, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -328,7 +328,7 @@ export default function Onboard() {
         }),
       });
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        const data = (await res.json().catch(() => ({}))) as { code?: string };
         if (data.code === "UNDER_AGE") {
           // Recorded on the account by the server; this browser is marked too.
           markAgeRefusedBrowser();
@@ -353,7 +353,7 @@ export default function Onboard() {
       // are open to it (plan S12).
       setStep("photo");
     } catch (err) {
-      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
+      setError(failureCopy(err, TRY_AGAIN));
       captchaRef.current?.reset();
       setCaptchaToken("");
     } finally {

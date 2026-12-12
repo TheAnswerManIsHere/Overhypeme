@@ -31,7 +31,7 @@ import { matchesAllWords } from "@workspace/api-zod";
 import { useUrlFilter } from "@/hooks/use-url-filter";
 import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { LIKED_LIST_KEY } from "@/components/library/likedKey";
-import { DELETE_REFUSALS, FailedRequest, failureCopy, failureFromResponse } from "@/lib/failure-copy";
+import { DELETE_REFUSALS, failureCopy, throwFailure } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -102,11 +102,6 @@ interface RecentlyDeleted {
   items: DeletedItem[];
   truncated: boolean;
   restoreWindowDays: number;
-}
-
-/** Recognises a failed response for the toast, which words it by code and status, never by the server's text (Phase 17, increment 1). */
-async function failure(res: Response): Promise<Error> {
-  return new FailedRequest(await failureFromResponse(res));
 }
 
 /**
@@ -300,7 +295,8 @@ export default function Library() {
       credentials: "include",
       ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
     });
-    if (!res.ok) throw await failure(res);
+    // The toast words the failure by code and status, never the server's text (Phase 17, increment 1).
+    if (!res.ok) await throwFailure(res);
     await Promise.all([...lists, "my-recently-deleted"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   }
 

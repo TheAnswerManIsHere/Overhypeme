@@ -39,6 +39,20 @@ import { can, principalFromRequest } from "../lib/featureAccess";
 import { countryOf, someoneElseAvailability } from "../lib/memberPictures/someoneElse";
 
 const router: IRouter = Router();
+
+/**
+ * A picture refusal's body. Every MemberPictureError sentence is written for the member (some name a
+ * count or the photo's problem), so it is the declared member-facing text; request_reused is a
+ * caller's bug and never shown (Phase 17, increment 1). An unconfirmed photo is named, so the page can
+ * ask and try again (launch Phase 14, increment 5).
+ */
+function pictureRefusal(err: MemberPictureError, uploadKey: unknown): Record<string, unknown> {
+  return {
+    error: err.code, message: err.message,
+    ...(err.code === "request_reused" ? {} : { memberMessage: err.message }),
+    ...(err.code === "photo_confirmation_required" ? { uploadKey } : {}),
+  };
+}
 const storage = new ObjectStorageService();
 
 const idParam = z.coerce.number().int().positive();
@@ -326,14 +340,7 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
     res.status(handle.created ? 202 : 200).json({ picture: state, credits: await creditBalance(req.user.id) });
   } catch (err) {
     if (err instanceof MemberPictureError) {
-      // An unconfirmed photo is named, so the page can ask and try again (launch Phase 14, increment 5).
-      res.status(err.status).json({
-        error: err.code, message: err.message,
-        // Every refusal's sentence is written for the member (some name a count or the photo's problem),
-        // so it is the declared member-facing text; request_reused is a caller's bug, never shown (Phase 17, increment 1).
-        ...(err.code === "request_reused" ? {} : { memberMessage: err.message }),
-        ...(err.code === "photo_confirmation_required" ? { uploadKey: body.data.uploadKey } : {}),
-      });
+
       return;
     }
     throw err;
@@ -362,14 +369,7 @@ router.post("/member-pictures/photo-check", async (req: Request, res: Response) 
     res.json({ uploadKey: body.data.uploadKey, subject });
   } catch (err) {
     if (err instanceof MemberPictureError) {
-      // An unconfirmed photo is named, so the page can ask and try again (launch Phase 14, increment 5).
-      res.status(err.status).json({
-        error: err.code, message: err.message,
-        // Every refusal's sentence is written for the member (some name a count or the photo's problem),
-        // so it is the declared member-facing text; request_reused is a caller's bug, never shown (Phase 17, increment 1).
-        ...(err.code === "request_reused" ? {} : { memberMessage: err.message }),
-        ...(err.code === "photo_confirmation_required" ? { uploadKey: body.data.uploadKey } : {}),
-      });
+      res.status(err.status).json(pictureRefusal(err, body.data.uploadKey));
       return;
     }
     throw err;

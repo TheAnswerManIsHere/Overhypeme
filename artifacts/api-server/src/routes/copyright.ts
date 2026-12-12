@@ -33,6 +33,7 @@ import {
   strikeStanding,
   submitCounterNotice,
 } from "../lib/reports/copyright";
+import { memberRefusal } from "../lib/memberRefusal";
 
 const router = Router();
 
@@ -66,7 +67,7 @@ async function limited(req: Request, res: Response): Promise<boolean> {
   return true;
 }
 
-const NOT_FOUND = { error: "This link doesn't name a notice. Use the link in your email exactly as it was sent.", memberMessage: "This link doesn't name a notice. Use the link in your email exactly as it was sent." };
+const NOT_FOUND = memberRefusal("This link doesn't name a notice. Use the link in your email exactly as it was sent.");
 
 router.post("/copyright/counter-notice/lookup", async (req: Request, res: Response) => {
   res.setHeader("Cache-Control", "private, no-store");
@@ -83,7 +84,7 @@ router.post("/copyright/counter-notice", async (req: Request, res: Response) => 
   const parsed = CounterForm.safeParse(req.body ?? {});
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
-    res.status(400).json({ error: "Some of the form is missing or not filled in right.", memberMessage: "Some of the form is missing or not filled in right.", field: typeof field === "string" ? field : undefined });
+    res.status(400).json(memberRefusal("Some of the form is missing or not filled in right.", { field: typeof field === "string" ? field : undefined }));
     return;
   }
   const b = parsed.data;

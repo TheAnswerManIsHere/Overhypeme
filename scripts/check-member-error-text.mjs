@@ -26,7 +26,7 @@
  * line by line in ALLOWLIST, never by file.
  */
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -96,12 +96,11 @@ const SKIP_DIRS = new Set(["node_modules", "__tests__", "__demo__"]);
 const SKIP_FILE = /\.(test|draft\.test|stories)\.(ts|tsx)$/;
 
 function walk(dir, out = []) {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      if (SKIP_DIRS.has(entry)) continue;
-      walk(full, out);
-    } else if (/\.(ts|tsx)$/.test(entry) && !entry.endsWith(".d.ts") && !SKIP_FILE.test(entry)) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!SKIP_DIRS.has(entry.name)) walk(full, out);
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith(".d.ts") && !SKIP_FILE.test(entry.name)) {
       out.push(full);
     }
   }
@@ -122,15 +121,23 @@ export function isExcluded(rel) {
 /** Violations in one file's source. `rel` is its repository-relative path. */
 export function scanSource(rel, raw) {
   if (isExcluded(rel)) return [];
-  const rawLines = raw.split("\n");
   const stripped = stripComments(raw);
+  const rawLines = raw.split("\n");
+  // Line starts, once per file, so each match's line is a binary search, not a re-split of the prefix.
+  const starts = [0];
+  for (let i = stripped.indexOf("\n"); i !== -1; i = stripped.indexOf("\n", i + 1)) starts.push(i + 1);
+  const lineOf = (index) => {
+    let lo = 0, hi = starts.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= index) lo = mid; else hi = mid - 1; }
+    return lo + 1;
+  };
   const allow = ALLOWLIST.filter((a) => a.file === rel);
   const out = [];
   for (const { pattern, hint } of SHAPES) {
     const re = new RegExp(pattern.source, pattern.flags);
     let m;
     while ((m = re.exec(stripped)) !== null) {
-      const line = stripped.slice(0, m.index).split("\n").length;
+      const line = lineOf(m.index);
       if (!allow.some((a) => a.pattern.test(rawLines[line - 1] ?? ""))) out.push({ file: rel, line, message: hint });
       if (re.lastIndex === m.index) re.lastIndex++;
     }

@@ -69,13 +69,13 @@ describe("validateTemplate — conjugation pairs", () => {
   it("rejects pair with empty left half (regex requires non-empty alternatives)", () => {
     const r = validateTemplate("{|are}");
     assert.equal(r.valid, false);
-    assert.match(r.error ?? "", /Unknown token "\{\|are\}"/);
+    assert.match(r.error ?? "", /"\{\|are\}" isn't a token we know/);
   });
 
   it("rejects pair with empty right half", () => {
     const r = validateTemplate("{is|}");
     assert.equal(r.valid, false);
-    assert.match(r.error ?? "", /Unknown token "\{is\|\}"/);
+    assert.match(r.error ?? "", /"\{is\|\}" isn't a token we know/);
   });
 });
 
@@ -83,31 +83,31 @@ describe("validateTemplate — error cases", () => {
   it("rejects nested braces {{NAME}}", () => {
     const r = validateTemplate("{{NAME}}");
     assert.equal(r.valid, false);
-    assert.equal(r.error, "Nested braces detected");
+    assert.equal(r.error, "A token is inside another token. Close each { } before opening the next.");
   });
 
   it("rejects unmatched opening brace", () => {
     const r = validateTemplate("hello {NAME");
     assert.equal(r.valid, false);
-    assert.equal(r.error, "Unmatched opening brace");
+    assert.equal(r.error, "A { has no closing }. Close it, or remove it.");
   });
 
   it("rejects unknown token", () => {
     const r = validateTemplate("{FOO}");
     assert.equal(r.valid, false);
-    assert.equal(r.error, 'Unknown token "{FOO}"');
+    assert.equal(r.error, '"{FOO}" isn\'t a token we know. Check its spelling against the token list.');
   });
 
   it("rejects trailing unmatched closing brace", () => {
     const r = validateTemplate("hello}");
     assert.equal(r.valid, false);
-    assert.equal(r.error, "Unmatched closing brace");
+    assert.equal(r.error, "A } has no opening {. Remove it, or add the {.");
   });
 
   it("rejects multiple closing braces with no opens", () => {
     const r = validateTemplate("}}}");
     assert.equal(r.valid, false);
-    assert.equal(r.error, "Unmatched closing brace");
+    assert.equal(r.error, "A } has no opening {. Remove it, or add the {.");
   });
 });
 
@@ -345,7 +345,7 @@ describe("validateTemplate — a pair joined to the letters after it (#1131)", (
   it("refuses a pair followed directly by a letter", () => {
     const r = validateTemplate("{Subj} {is|are}ly here");
     assert.equal(r.valid, false);
-    assert.match(r.error ?? "", /joined to the letters after it/);
+    assert.match(r.error ?? "", /runs into the letters after it/);
     assert.equal(validateTemplate("{NAME} calmly {adds|add}s it").valid, false);
   });
 
@@ -374,7 +374,7 @@ describe("applyDeterministicGrammar then validateTemplate — an unrepairable gl
       const out = applyDeterministicGrammar(raw);
       const r = validateTemplate(out);
       assert.equal(r.valid, false, `stored as "${out}"`);
-      assert.match(r.error ?? "", /joined to the letters after it/);
+      assert.match(r.error ?? "", /runs into the letters after it/);
     });
   }
 

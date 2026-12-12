@@ -12,10 +12,7 @@ import { AlertTriangle, Link2, LogIn, UserPlus } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { InviteRequired, useInviteCheck } from "@/components/account/InviteGate";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
-
-/** Phase 17, increment 1: failures are worded by the failure-copy table, never the server's text. */
-const TRY_AGAIN = { fallback: "That didn't work. Try again." };
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 

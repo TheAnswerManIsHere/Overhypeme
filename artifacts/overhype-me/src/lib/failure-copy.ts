@@ -2,7 +2,7 @@
  * @purpose The one source of the words a member reads when something fails (Phase 17, increment 1: no raw error reaches a member). A failure is recognised by what a machine can tell apart — no connection, the HTTP status class, the read-only pause, and a `code` the server sends — and the words come from this file's table or the calling surface's own plain line, never from a response body's `error`/`message` or an exception's message. The one way server text reaches a member is the error envelope's `memberMessage`, which the API specification declares member-facing and only handlers whose text is product copy by design fill in. `scripts/check-member-error-text.mjs` fails the build when member code reads `.error`/`.message` off a response or exception anywhere but here.
  * @subsystem frontend-shell
  */
-import { READ_ONLY_CODE, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyCopy";
+import { READ_ONLY_REFUSED_FULL, isReadOnlyAnswer } from "@/lib/readOnlyCopy";
 import { CREDITS } from "@/lib/creditWord";
 
 /** What can be told apart about a failure. Never carries server prose except `memberMessage`. */
@@ -32,6 +32,12 @@ export const SIGNED_OUT = "You're signed out. Sign in and try again.";
 export const TOO_MANY_TRIES = "Too many tries in a short time. Wait a minute and try again.";
 export const TOO_LARGE = "That file is too large. Choose a smaller one and try again.";
 
+/** The plain line a surface uses when it has nothing more specific to say: what happened, then the next step. */
+export const TRY_AGAIN: FailureSurface = { fallback: "That didn't work. Try again." };
+
+const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`;
+const AGREE_TO_TERMS = "Agree to the Terms and acknowledge the Privacy Policy to continue.";
+
 /**
  * Codes any member surface may meet, with one plain line each: what happened, then the next step. A
  * surface's own `codes`, and a declared member-facing server sentence, win over these. Codes keep the
@@ -50,8 +56,8 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   EMAIL_VERIFICATION_REQUIRED: "Verify your email address to continue. The link is in the email we sent you.",
   ONBOARDING_REQUIRED: "Finish setting up your account to continue.",
   ONBOARDING_RELOAD: "This page has been updated. Reload it to finish setting up. Your answers are saved.",
-  TERMS_ACCEPTANCE_REQUIRED: "Agree to the Terms and acknowledge the Privacy Policy to continue.",
-  LEGAL_ACCEPTANCE_MISSING: "Agree to the Terms and acknowledge the Privacy Policy to continue.",
+  TERMS_ACCEPTANCE_REQUIRED: AGREE_TO_TERMS,
+  LEGAL_ACCEPTANCE_MISSING: AGREE_TO_TERMS,
   LEGAL_VERSION_OUTDATED: "The Terms or the Privacy Policy changed since this page loaded. Reload to read the current version.",
   LEGAL_ACCEPTANCE_UNAVAILABLE: "This account can't accept the Terms right now. Contact support if this keeps happening.",
   INVITE_REQUIRED: "Overhype.me is invite-only for now. You can still look around, and ask us on the support page.",
@@ -71,8 +77,8 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   last_admin: "This would remove the last account that can reach the admin console.",
   self_demotion: "You can't remove your own admin access.",
   // Pictures, photos and memes.
-  AI_PAUSED: `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`,
-  ai_paused: `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`,
+  AI_PAUSED: AI_PAUSED_LINE,
+  ai_paused: AI_PAUSED_LINE,
   photo_confirmation_required: "Confirm this photo before using it.",
   photo_confirmation_outdated: "The photo confirmation changed since this page loaded. Reload and confirm it again.",
   photo_unusable: "We can't use this photo. Try a photo with one clear face or pet.",
@@ -86,6 +92,8 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   profile_photo_required: "Add a profile photo to make a meme of yourself.",
   conversion_busy: "Photo conversion is busy. Try again in a moment.",
   upload_limit_reached: "You've reached today's photo upload limit. Try again tomorrow.",
+  render_failed: "This picture couldn't be made into a meme. Try another photo or Overhype.",
+  storage_unavailable: "The meme couldn't be saved. Try again.",
   daily_cap_reached: "You've saved the most memes allowed today. Try again tomorrow.",
   private_not_allowed: "Keeping it private is a Legendary feature.",
   watermark_required: "Removing the Overhype.me watermark is a Legendary feature.",
@@ -122,7 +130,7 @@ const TOKEN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 function kindOf(status: number | null, body: Record<string, unknown> | null): Failure["kind"] {
   if (status === null) return "offline";
-  if (status === 503 && body?.["code"] === READ_ONLY_CODE) return "read_only";
+  if (isReadOnlyAnswer(status, body)) return "read_only";
   if (status === 401) return "signed_out";
   if (status === 429) return "rate_limited";
   if (status === 413) return "too_large";
@@ -163,10 +171,11 @@ export async function throwFailure(res: Response): Promise<never> {
 }
 
 /**
- * Recognises anything a member-code `catch` can hold: a FailedRequest, the generated client's ApiError
+ * Recognises anything a member-code `catch` can hold: a Failure already read, a FailedRequest, the generated client's ApiError
  * (`status` + `data`), a dropped connection (fetch's TypeError), or anything else (unknown).
  */
 export function readFailure(err: unknown): Failure {
+  if (isFailure(err)) return err;
   if (err instanceof FailedRequest) return err.failure;
   const rec = asRecord(err);
   if (rec && typeof rec["status"] === "number") return failureOf(rec["status"] as number, rec["data"]);
@@ -179,8 +188,8 @@ export function readFailure(err: unknown): Failure {
  * member-facing server text; the shared line for this code; the line for the failure's class; the
  * surface's fallback.
  */
-export function failureCopy(failureOrError: Failure | unknown, surface: FailureSurface): string {
-  const f = isFailure(failureOrError) ? failureOrError : readFailure(failureOrError);
+export function failureCopy(failureOrError: unknown, surface: FailureSurface): string {
+  const f = readFailure(failureOrError);
   const own = surface.codes;
   if (own) {
     if (f.code && own[f.code]) return own[f.code];
@@ -201,12 +210,6 @@ export function failureCopy(failureOrError: Failure | unknown, surface: FailureS
 /** The data field `key` as a string, for a fact the copy needs (a date, a handle). */
 export function failureData(f: Failure, key: string): string | null {
   return str(f.data?.[key]);
-}
-
-/** The data field `key` as a number. */
-export function failureNumber(f: Failure, key: string): number | null {
-  const v = f.data?.[key];
-  return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
 function isFailure(v: unknown): v is Failure {

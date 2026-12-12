@@ -89,7 +89,7 @@ export default function Report() {
       const res = await fetch(legal ? "/api/reports/legal" : "/api/reports", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
-      const data = (await res.json().catch(() => ({}))) as { reference?: string; error?: string; code?: string };
+      const data = (await res.json().catch(() => ({}))) as { reference?: string; code?: string };
       if (res.status === 409 && data.code === "already_reported") { setError("You've already reported this. We'll look at it."); return; }
       if (res.status === 429) { setError("Too many reports from here. Please try again later."); return; }
       if (!res.ok) { setError(failureCopy(failureOf(res.status, data), { fallback: "Your report could not be sent. Please try again." })); captchaRef.current?.reset(); setCaptchaToken(""); return; }

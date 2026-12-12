@@ -21,7 +21,7 @@ import { useCaptionLayout } from "../../captionLayout";
 import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
 import { saveFailureText } from "../util/saveErrorText";
-import { FailedRequest, failureFromResponse } from "@/lib/failure-copy";
+import { throwFailure } from "@/lib/failure-copy";
 import { buildSaveMemePayload } from "../util/saveMemePayload";
 import { captionFontOf } from "../../captionFont";
 import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
@@ -279,7 +279,7 @@ export function Step2Image({
           onRequestSignup({});
           return;
         }
-        throw new FailedRequest(await failureFromResponse(res));
+        await throwFailure(res);
       }
       const body = (await res.json()) as SaveMemeResponse;
       track("meme_made");

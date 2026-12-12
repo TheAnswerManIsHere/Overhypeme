@@ -73,7 +73,7 @@ export default function Support() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, category, message, captchaToken, hpField, formStartedAt: formStartedAt.current }),
       });
-      const data = (await res.json().catch(() => ({}))) as { acknowledged?: boolean; error?: string; code?: string; address?: string };
+      const data = (await res.json().catch(() => ({}))) as { acknowledged?: boolean; code?: string; address?: string };
       if (res.ok) {
         setOutcome({ kind: "sent", acknowledged: data.acknowledged !== false });
       } else if (res.status === 503 && data.code === "SUPPORT_UNAVAILABLE") {

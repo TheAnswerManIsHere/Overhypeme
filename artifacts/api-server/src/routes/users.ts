@@ -51,6 +51,7 @@ import { listLikedPage } from "../lib/myLiked";
 import { parseFilterParam } from "../lib/textMatch";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { CODE_SETTINGS } from "../lib/codeSettings";
+import { memberRefusal } from "../lib/memberRefusal";
 
 const router: IRouter = Router();
 
@@ -111,7 +112,7 @@ router.get("/users/me/email-change", async (req: Request, res: Response) => {
 function respondProfileImageAclFailure(res: Response, err: unknown, route: string): void {
   logger.error({ err }, `[users] Failed to set ACL on profile image (${route})`);
   if (isRetryableMediaError(err)) {
-    res.status(503).json({ error: "Your photo could not be updated right now. Please try again shortly.", memberMessage: "Your photo could not be updated right now. Please try again shortly." });
+    res.status(503).json(memberRefusal("Your photo could not be updated right now. Please try again shortly."));
   } else if (err instanceof ObjectNotFoundError) {
     res.status(400).json({ error: "Invalid profile image URL" });
   } else {
@@ -316,7 +317,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
 
   if (displayName !== undefined) {
     const result = await sanitizeAndValidatePersonalName(displayName);
-    if (!result.ok) { res.status(400).json({ error: result.error, memberMessage: result.error }); return; }
+    if (!result.ok) { res.status(400).json(memberRefusal(result.error)); return; }
     updates.displayName = result.value;
   }
 
@@ -328,7 +329,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       updates.firstName = null;
     } else {
       const result = await sanitizeAndValidatePersonalName(firstName);
-      if (!result.ok) { res.status(400).json({ error: result.error, memberMessage: result.error }); return; }
+      if (!result.ok) { res.status(400).json(memberRefusal(result.error)); return; }
       updates.firstName = result.value;
     }
   }
@@ -338,14 +339,14 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       updates.lastName = null;
     } else {
       const result = await sanitizeAndValidatePersonalName(lastName);
-      if (!result.ok) { res.status(400).json({ error: result.error, memberMessage: result.error }); return; }
+      if (!result.ok) { res.status(400).json(memberRefusal(result.error)); return; }
       updates.lastName = result.value;
     }
   }
 
   if (pronouns !== undefined) {
     const result = await sanitizeAndValidatePronouns(pronouns);
-    if (!result.ok) { res.status(400).json({ error: result.error, memberMessage: result.error }); return; }
+    if (!result.ok) { res.status(400).json(memberRefusal(result.error)); return; }
     updates.pronouns = result.value;
   }
 
@@ -357,7 +358,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
 
   if (email !== undefined) {
     if (typeof email !== "string" || !email.includes("@")) {
-      res.status(400).json({ error: "A valid email address is required", memberMessage: "A valid email address is required" });
+      res.status(400).json(memberRefusal("A valid email address is required"));
       return;
     }
     const emailNormalized = email.trim().toLowerCase();
@@ -374,7 +375,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
     const limit = await checkSharedRateLimit({ endpoint: "users.email-change", userId }, EMAIL_CHANGE_RATE);
     if (!limit.allowed) {
       res.setHeader("Retry-After", String(Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000))));
-      res.status(429).json({ error: "Too many email change requests. Please try again later.", memberMessage: "Too many email change requests. Please try again later." });
+      res.status(429).json(memberRefusal("Too many email change requests. Please try again later."));
       return;
     }
     const [account] = await db
@@ -396,13 +397,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
           ? "Enter your password, or sign in again, to change your email."
           : "Enter your password to change your email.")
         : "Sign in again to confirm it's you, then change your email.";
-      res.status(401).json({
-        error: how,
-        memberMessage: how,
-        code: "REAUTH_REQUIRED",
-        hasPassword: !!account.passwordHash,
-        providers,
-      });
+      res.status(401).json(memberRefusal(how, { code: "REAUTH_REQUIRED", hasPassword: !!account.passwordHash, providers }));
       return;
     }
 
@@ -413,7 +408,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       .where(eq(usersTable.email, emailNormalized))
       .limit(1);
     if (existing && existing.id !== userId) {
-      res.status(409).json({ error: "Email is already in use", memberMessage: "Email is already in use" });
+      res.status(409).json(memberRefusal("Email is already in use"));
       return;
     }
     oldAddress = account.email && account.email !== emailNormalized ? account.email : null;
@@ -596,7 +591,7 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
     if (check.outcome === "refused") {
       // The refusal's reason is product copy by design: the one path server text reaches a member (Phase 17, increment 1).
       const refusal = profilePhotoRefusal(check.analysis, { justUploaded });
-      res.status(422).json({ error: refusal, memberMessage: refusal, code: "photo_unusable" });
+      res.status(422).json(memberRefusal(refusal, { code: "photo_unusable" }));
       return;
     }
   }

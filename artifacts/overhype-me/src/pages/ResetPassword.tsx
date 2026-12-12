@@ -8,7 +8,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { KeyRound, Eye, EyeOff } from "lucide-react";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 function getTokenFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -52,13 +52,13 @@ export default function ResetPassword() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't work. Try again." }));
+        setError(failureCopy(failureOf(res.status, data), TRY_AGAIN));
         return;
       }
 
       setLocation("/login?reset=success");
     } catch (err) {
-      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setLoading(false);
     }

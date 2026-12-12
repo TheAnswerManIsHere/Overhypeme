@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { setNoStore } from "../lib/cacheHeaders";
 import { requireVerifiedAccount } from "../lib/verifiedAccount";
-import { claimHandle, handleAllowance, judgeHandle, reassignHandle, resolveHandle, suggestHandle } from "../lib/handles";
+import { claimHandle, handleAllowance, handleRefusal, judgeHandle, reassignHandle, resolveHandle, suggestHandle } from "../lib/handles";
 import { listCreatorFacts, listCreatorMemes, listCreatorOverhypes, loadCreatorHeader, parseCursor } from "../lib/creators";
 import { buildFactSummaries } from "../lib/factSummaries";
 import { parseFilterParam } from "../lib/textMatch";
@@ -74,9 +74,7 @@ router.put("/users/me/handle", async (req: Request, res: Response) => {
   if (!(await withinLimit(req, res, "handles:change", CHANGE_LIMIT))) return;
   const result = await claimHandle(req.user.id, req.body?.handle, { mode: "change" });
   if (!result.ok) {
-    res.status(result.reason === "limit" ? 429 : result.reason === "no_handle" ? 409 : 400).json({
-      error: result.message, memberMessage: result.message, code: `HANDLE_${result.reason.toUpperCase()}`, field: "handle", nextChangeAt: result.nextChangeAt ?? null,
-    });
+    res.status(result.reason === "limit" ? 429 : result.reason === "no_handle" ? 409 : 400).json(handleRefusal(result, { nextChangeAt: result.nextChangeAt ?? null }));
     return;
   }
   res.json({ handle: result.handle, changed: result.changed, ...(await handleAllowance(req.user.id)) });
