@@ -325,6 +325,22 @@ function StepIndicator({
   );
 }
 
+/** A request whose window was gone when it failed (#1564). */
+interface LostFailure {
+  reviewId: number;
+  text: string;
+  /** What didn't land, in the button's words. */
+  action: string;
+  message: string;
+}
+
+/** The decision buttons' words, by the route each one posts to. */
+const DECISION_LABEL: Record<string, string> = {
+  "provisional-approve": "Accept",
+  reject: "Reject",
+  "approve-for-production": "Publish",
+};
+
 /**
  * Stage-aware review modal, presented as a four-step wizard for non-terminal
  * reviews (plan PLAN_FACT_LIFECYCLE_REBUILD.md, 1D; Issue #1018, increment
@@ -353,11 +369,18 @@ function ReviewModal({
   onClose,
   onActionDone,
   onRendersEnqueued,
+  onLostFailure,
   keysSuspended = false,
 }: {
   review: Review;
   onClose: () => void;
   onActionDone: () => void;
+  /**
+   * A request this window made failed after the window was gone (David moved
+   * on with j / k, or closed it): its error has nowhere to show here, so the
+   * queue shows it instead (#1564). `action` names what didn't land.
+   */
+  onLostFailure: (failure: LostFailure) => void;
   /** Refresh the list after a test render is (re-)run so its row pill lights up. */
   onRendersEnqueued: () => void;
   /** The shortcut sheet covers the review: its keys do nothing until it closes. */
@@ -367,6 +390,19 @@ function ReviewModal({
   const [stage, setStage] = useState<ReviewWorkflowStage>(review.workflowStage);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Whether this window is still on screen. A request outlives its window when
+  // David moves on mid-save; its failure then goes to the queue (#1564).
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  /** True when the failure went to the queue, because this window is gone. */
+  const reportIfGone = useCallback((action: string, message: string): boolean => {
+    if (mountedRef.current) return false;
+    onLostFailure({ reviewId: review.id, text: review.submittedText, action, message });
+    return true;
+  }, [onLostFailure, review.id, review.submittedText]);
   const [showClosest, setShowClosest] = useState(false);
   // The submission's wording and its duplicate verdict, which a triage edit
   // replaces together (plans PLAN_THREE_GAGS.md increment 3, PLAN_DUPLICATE_VERDICT.md).
@@ -595,13 +631,15 @@ function ReviewModal({
       // A refused approval says why in words: CONCEPT_MISSING names each gag's
       // missing renders ("Gag 1 needs its male render approved.").
       const d = (await r.json().catch(() => ({}))) as { error?: string };
-      setError(d.error ?? `Request failed (${r.status})`);
+      const message = d.error ?? `Request failed (${r.status})`;
+      if (!reportIfGone(DECISION_LABEL[path] ?? path, message)) setError(message);
     } catch {
-      setError("Network error — could not reach the server.");
+      const message = "Network error — could not reach the server.";
+      if (!reportIfGone(DECISION_LABEL[path] ?? path, message)) setError(message);
     } finally {
       setLoading(false);
     }
-  }, [review.id, onActionDone, onClose]);
+  }, [review.id, onActionDone, onClose, reportIfGone]);
 
   const onProvisionalApprove = () => {
     const body: Record<string, unknown> = { adminNote: note || undefined };
@@ -693,11 +731,15 @@ function ReviewModal({
       const d = (await r.json().catch(() => ({}))) as { error?: string; workflowStage?: ReviewWorkflowStage };
       if (r.ok && d.workflowStage) { applyTransition(d.workflowStage, "concept"); return null; }
       void loadDetail();
-      return d.error ?? `Could not approve the humor note (${r.status}).`;
+      const message = d.error ?? `Could not approve the humor note (${r.status}).`;
+      reportIfGone("Approve the humor note", message);
+      return message;
     } catch {
-      return "Network error: the humor note was not approved.";
+      const message = "Network error: the humor note was not approved.";
+      reportIfGone("Approve the humor note", message);
+      return message;
     }
-  }, [review.id, applyTransition, loadDetail]);
+  }, [review.id, applyTransition, loadDetail, reportIfGone]);
 
   // The Reading step's "Try again" / "Analyze the fact" / "Run the analysis again".
   const onRetryReading = useCallback(async (): Promise<void> => {
@@ -709,15 +751,17 @@ function ReviewModal({
       });
       if (!r.ok) {
         const d = (await r.json().catch(() => ({}))) as { error?: string };
-        setError(d.error ?? `Could not start the analysis (${r.status}).`);
+        const message = d.error ?? `Could not start the analysis (${r.status}).`;
+        if (!reportIfGone("Run the analysis", message)) setError(message);
       }
     } catch {
-      setError("Network error — could not start the analysis.");
+      const message = "Network error — could not start the analysis.";
+      if (!reportIfGone("Run the analysis", message)) setError(message);
     } finally {
       void loadDetail();
       onRendersEnqueued();
     }
-  }, [review.id, loadDetail, onRendersEnqueued]);
+  }, [review.id, loadDetail, onRendersEnqueued, reportIfGone]);
 
   // The workbench's first "Save and draw" on a review at the gags stage
   // passes today's gate (approve-visual-concept: a saved scene, ideas `ok`,
@@ -739,11 +783,15 @@ function ReviewModal({
         return null;
       }
       void loadDetail();
-      return d.error ?? `Could not start testing renders (${r.status}); nothing was drawn.`;
+      const message = d.error ?? `Could not start testing renders (${r.status}); nothing was drawn.`;
+      reportIfGone("Save and draw", message);
+      return message;
     } catch {
-      return "Network error: nothing was drawn.";
+      const message = "Network error: nothing was drawn.";
+      reportIfGone("Save and draw", message);
+      return message;
     }
-  }, [review.id, applyTransition, loadDetail]);
+  }, [review.id, applyTransition, loadDetail, reportIfGone]);
 
 
   // A fact can't ship without discovery tags (the server refuses it too).
@@ -1168,6 +1216,15 @@ function FactReviewsPanel() {
   const [search, setSearch] = useState("");
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
   const [actionMsg, setActionMsg] = useState("");
+  // Decisions that failed after their window was gone (#1564). Kept until
+  // dismissed: a later reload of the list must not hide one.
+  const [lostFailures, setLostFailures] = useState<Array<LostFailure & { key: number }>>([]);
+  const lostKey = useRef(0);
+  const onLostFailure = useCallback((f: LostFailure) => {
+    lostKey.current += 1;
+    const key = lostKey.current;
+    setLostFailures((cur) => [...cur, { ...f, key }]);
+  }, []);
   // A stage named in the address (the dashboard's pipeline links, launch
   // Phase 13, increment 1) narrows the pending queue to that stage.
   const [stageFilter, setStageFilter] = useState<ModerationStageFilter | null>(() => stageFromSearch(typeof window !== "undefined" ? window.location.search : ""));
@@ -1339,6 +1396,24 @@ function FactReviewsPanel() {
         </div>
       )}
 
+      {lostFailures.map((f) => {
+        const row = data?.reviews.find((r) => r.id === f.reviewId);
+        return (
+          <div key={f.key} role="alert" data-testid="lost-failure"
+            className="p-3 rounded-sm text-sm bg-destructive/10 text-destructive flex items-start gap-3">
+            <div className="flex-1">
+              <strong>{f.action} didn't save for Review #{f.reviewId}</strong>{" "}
+              ("{f.text.length > 60 ? `${f.text.slice(0, 60)}…` : f.text}"): {f.message}
+            </div>
+            {row && (
+              <button className="underline text-xs shrink-0" onClick={() => setSelectedReview(row)}>Open it</button>
+            )}
+            <button className="underline text-xs shrink-0"
+              onClick={() => setLostFailures((cur) => cur.filter((x) => x.key !== f.key))}>Dismiss</button>
+          </div>
+        );
+      })}
+
       {error && <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-sm">{error}</div>}
 
       {loading && !data && (
@@ -1464,6 +1539,7 @@ function FactReviewsPanel() {
           onClose={() => { const closing = selectedReview.id; setSelectedReview((cur) => (cur?.id === closing ? null : cur)); }}
           onActionDone={reloadList}
           onRendersEnqueued={() => void load()}
+          onLostFailure={onLostFailure}
           keysSuspended={sheetOpen}
         />
       )}

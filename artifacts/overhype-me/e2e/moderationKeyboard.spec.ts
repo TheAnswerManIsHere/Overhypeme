@@ -191,4 +191,54 @@ test.describe("Admin · moderation · keyboard review", () => {
     await expect(note).toHaveValue("Half-written note on the second fact");
     expect(server.accepts(), "no decision reached the second fact").toEqual([]);
   });
+
+  test("a decision that fails after j moved on shows its error on the queue (#1564)", async ({ page }) => {
+    await stubQueue(page);
+    // Hold the first fact's accept until the second fact is open, then refuse it.
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    let asked = false;
+    await page.route(new RegExp(`/api/admin/reviews/${REVIEWS[0]!.id}/provisional-approve$`), async (route: Route) => {
+      asked = true;
+      await held;
+      return route.fulfill({ status: 409, json: { error: "This review was already decided." } });
+    });
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
+
+    await page.keyboard.press("a");
+    await expect.poll(() => asked).toBe(true);
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
+    await expect(page.getByTestId("lost-failure"), "nothing to report while it is still saving").toHaveCount(0);
+
+    release();
+    const lost = page.getByTestId("lost-failure");
+    await expect(lost).toContainText(`Accept didn't save for Review #${REVIEWS[0]!.id}`);
+    await expect(lost).toContainText("This review was already decided.");
+    // The second fact stays open, and its window shows no error of the first.
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
+
+    // Open it reopens the fact the decision was about; Dismiss clears the line.
+    await page.keyboard.press("Escape");
+    await lost.getByRole("button", { name: "Open it" }).click();
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
+    await page.keyboard.press("Escape");
+    await lost.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.getByTestId("lost-failure")).toHaveCount(0);
+  });
+
+  test("a decision that fails while its window is open shows the error in the window, not on the queue", async ({ page }) => {
+    await stubQueue(page);
+    await page.route(new RegExp(`/api/admin/reviews/${REVIEWS[0]!.id}/provisional-approve$`), (route: Route) =>
+      route.fulfill({ status: 409, json: { error: "This review was already decided." } }));
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await page.keyboard.press("a");
+    await expect(page.getByRole("dialog").getByText("This review was already decided.")).toBeVisible();
+    await expect(page.getByTestId("lost-failure")).toHaveCount(0);
+  });
 });
