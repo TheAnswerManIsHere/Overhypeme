@@ -28,7 +28,7 @@ or its issue), not re-proved here.
 | `/` (:308) | `pages/Home.tsx` | Inv A1 (:51), A2 (:52); the Facts page replaced the hero/feed (Inv A5 :55, A6 :56), plan `PLAN_FACTS_PAGE_FOUR_TABS.md` (Issue #1616) | `Home.tsx` header cites Issue #1616 and `PLAN_FACTS_PAGE_FOUR_TABS.md`; `public-site-and-sharing.md:19,25` |
 | `/hot`, `/goat`, `/fresh`, `/discover` (regex, :310) | `Home.tsx` | The four Facts tabs, plan `PLAN_FACTS_PAGE_FOUR_TABS.md` (Issue #1616); App.tsx:309 comment says the same | `public-site-and-sharing.md:19` (table lists `/goat`) |
 | `/search` (:311) | `Search.tsx` | Inv A12 (:62); GTL:91-92 (search with the member's history); plan `PLAN_SEARCH_AND_FILTER.md` | `Search.tsx` header cites `PLAN_SEARCH_AND_FILTER.md`; `search.ts` header cites the same plan |
-| `/facts/:id/:sub?` (:312) | `FactDetail.tsx` | Inv A9 (:59), A10, A11 | Inv:59 (video tab and gallery deleted 2026-10-22, Phase 4 removal 2) |
+| `/facts/:id/:sub?` (:312) | `FactDetail.tsx` | Inv A9 (:59), A10, A11 | Inv:59 (video tab and gallery deleted 2026-10-22, Phase 4 removal 2); the `:sub` part also opens the meme builder (`/facts/:id/meme`, Inv D20-D27 :209-216) and the Overhype builder (`/facts/:id/overhype`, `PLAN_PHASE7_OVERHYPES.md` §6), and the old `/facts/:id/picture` redirects to the latter (`FactDetail.tsx:75-81,233-236`) |
 | `/submit` (:313) | `SubmitFact.tsx` | Inv C1 (:140), C2-C4 (:141-143) | Inv:140; GTL:106-107 (Facts and community scope) |
 | `/profile` (:314) | `Profile.tsx` | Inv B15 (:113), B16 | `Profile.tsx` header cites `PLAN_PROFILE_REDESIGN.md`; `PLAN_MEMBER_CREDIT_HISTORY.md:1` (credits card, Issue #1461) |
 | `/onboard` (:315) | `Onboard.tsx` | Inv B10 (:108); GTL Phase 5 (one onboarding path) | `Onboard.tsx` header: launch Phase 5 plan S8/S22, Phase 14 inc 4, Issue #1535; `PLAN_PHASE5_ACCOUNT_IDENTITY.md:508-513` |
@@ -47,7 +47,7 @@ or its issue), not re-proved here.
 | `/login` (:355) | `Login.tsx` | Inv B1-B2 (:99-100); GTL:94 (local, Google, Apple) | `Login.tsx` header: Issue #1541; `PLAN_SIGNUP_ENTRY.md:1` ("one sign-in page with two visible sides") |
 | `/signup` (:356) | `Login.tsx` (same component) | Same as `/login` | `PLAN_SIGNUP_ENTRY.md:1`; `PLAN_SEED_NO_SIGNUP_WITHOUT_INVITE.md:1` (the invite gate on that side, #1816) |
 | `/sign-in/connect` (:357) | `SignInConnect.tsx` | Inv B5 (:103, link/unlink providers); GTL:94 (provider linking) | Header: Issue #846, `PLAN_LINKED_SIGN_IN.md:1`; `accounts-and-auth.md:44,268` |
-| `/forgot-password` (:358) | `ForgotPassword.tsx` | Inv B13 (:111) | Header: Issue #1596; `PLAN_IDENTITY_FLOW.md` (lists the page) |
+| `/forgot-password` (:358) | `ForgotPassword.tsx` | Inv B13 (:111) | Comment at `ForgotPassword.tsx:22` (Issue #1596); `PLAN_IDENTITY_FLOW.md` (lists the page) |
 | `/support` (:359) | `Support.tsx` | Contact page: Phase 16 design E (`PLAN_PHASE16_ANALYTICS_OPERATIONS.md:147-153`); published address in `decisions.md:463` | `Support.tsx` header: launch Phase 16 inc 5, plan design E; `support.ts` header, same; `PLAN_PHASE13_ADMIN_CONSOLE.md:744` (help ends with "Contact us" opening `/support`). Not in the 2026-10-05 inventory. |
 | `/report` (:360) | `Report.tsx` | GTL Phase 9 (:617-626: report button, categories, takedown); Inv C9 (:148, :158) | `Report.tsx` header: launch Phase 9 inc 2-3, Issue #1634; `PLAN_PHASE9_COMMUNITY_TAKEDOWN.md:43` |
 | `/copyright/counter-notice` (:361) | `CounterNotice.tsx` | GTL:625-626 (DMCA notice and counter-notice flow); `PLAN_PHASE9_COMMUNITY_TAKEDOWN.md:12` | `CounterNotice.tsx` header: launch Phase 9 inc 3; `copyright.ts` header, same |
@@ -61,7 +61,15 @@ or its issue), not re-proved here.
 | `/wear` (removed) | none | **Removed.** Inv A22 (:72); `retired/README.md:24` (Merch and Zazzle) | Same |
 | `/video/:id` (removed) | none | **Removed.** Inv A17 (:67); `retired/README.md:22` (Video) | Same |
 
-**Not in the Switch:** the unsubscribe page is the static file `artifacts/overhype-me/public/unsubscribe.html`, backed by `POST /api/email/unsubscribe*`. Scope source is `PLAN_1471_UNSUBSCRIBE_PAGE.md:1` (Issue #1471) and `emailUnsubscribe.ts` (Phase 12 inc 1); G5 (Inv :291).
+**Served outside the Switch** by the production web server (`artifacts/overhype-me/server/serve.mjs:75-92`, handled at `:266-284`), each a standalone file in `artifacts/overhype-me/public/`:
+
+| Address | File | In scope because | Evidence pointer |
+|---|---|---|---|
+| `/unsubscribe` | `unsubscribe.html` | G5 (Inv :291); launch Phase 12 increment 1 | `PLAN_1471_UNSUBSCRIBE_PAGE.md:1` (Issue #1471); backed by `POST /api/email/unsubscribe*` |
+| `/stop-invites` | `stop-invites.html` | Launch Phase 12, increment 4 (bounces, complaints and the invite block) | The file's header: `PLAN_PHASE12_EMAIL_AND_LIST.md` |
+| `/support-access/allow`, `/support-access/stop` | `support-access.html` (one file, both addresses) | A member's Allow and Stop links for support viewing | `serve.mjs:89`: `PLAN_ADMIN_USERS_SUPPORT.md`, increment 5 |
+| `/unavailable` | `unavailable.html` | The country rule at the US launch (GTL:22-23, S9); launch Phase 14 | The file's header: Issue #1124 |
+| `/__health` | none (answers `ok`) | The platform's start-up health check; Inv K9 (:377) | `serve.mjs:75-76` |
 
 ## 2. Admin screens (`/admin/*`, `App.tsx:321-345`)
 
@@ -80,7 +88,7 @@ or its issue), not re-proved here.
 | `/admin/eval/results` (:330) | `admin/comparisonResults.tsx` | Same | Header: `PLAN_PHASE8_ENGINE_EVALUATION.md`; `PLAN_EVAL_PAGE.md:66`; `visual-pipeline.md:217` |
 | `/admin/eval` (:331) | `admin/evalDashboard.tsx` | Inv Eval row (:324, "keep, admin-only") and K3 (:371) | Header: `PLAN_EVAL_PAGE.md:1` (Phase 8 rebuild); `admin-console.md:33` |
 | `/admin/comments` (:332) | **Redirect** to `/admin/moderation` (`AdminModerationRedirect`, App.tsx:98-102) | Inv dead-files row (:326): "the `/admin/comments` redirect stays" | `admin-console.md:41-45`; `retired/README.md:27` |
-| `/admin/reviews` (:333) | **Redirect** to `/admin/moderation` (same component) | An old address kept as a redirect, like `/admin/comments`: the fact review queue it once served is the Moderation screen (its API is still `/api/admin/reviews/...`, `moderation-workflow.md`). No document recorded it before this one; kept as an alias on Claude's recommendation (2026-12-12), since a redirect to an in-scope screen exposes nothing new | App.tsx:333; `e2e/a11y/inventory.ts:338` |
+| `/admin/reviews` (:333) | **Redirect** to `/admin/moderation` (same component) | The Moderation screen's scope: Inv Moderation row (:313) and Journey I (:338-340). An old address of the fact review queue, which is Moderation (its API is still `/api/admin/reviews/...`, `moderation-workflow.md`); kept as an alias like `/admin/comments` | App.tsx:333; `e2e/a11y/inventory.ts:338` |
 | `/admin/config` (:335) | **Redirect** to `/admin/billing` (`replace`) | The Configuration page was removed 2026-12-07 (Issue #1707, Q1: 1); its one remaining lever moved to Billing | `decisions.md:96-99`; `admin/StripeCheckBrake.tsx` header: Issue #1707. |
 | `/admin/trace` (:336) | `admin/trace.tsx` | Scope agreed by David 2026-11-10 (Issue #905) in `PLAN_IMAGE_TRACING.md:1`. Not in the 2026-10-05 inventory. | `visual-pipeline.md:389`; `adminProvenance.ts` header cites the plan |
 | `/admin/ai` (:337) | `admin/aiSettings.tsx` | Read-only AI Settings: `decisions.md` 2026-11-14 (heading at :653 and :662); Inv Engines row (:319) | `PLAN_AI_SETTINGS_IN_CODE.md:1`; `admin-console.md:34`; `adminAiSettings.ts` |
@@ -99,7 +107,8 @@ Doc gap: `admin-console.md:26-39` has no table rows for `/admin/safety`, `/admin
 
 **Mounted outside `routes/index.ts`**, in `app.ts`:
 - `GET /api/healthz` (:248)
-- `POST /api/csp-report` (`artifacts/api-server/src/lib/cspReport.ts`, :269)
+- `POST /api/csp-report/:source`, the sources `web` and `api` (`artifacts/api-server/src/lib/cspReport.ts:211-212`, mounted at `app.ts:269`): row 5's CSP reports, launch Phase 15 increment 3
+- `POST /api/stripe/webhook` (`app.ts:204-205`, registered before the JSON parser): Inv F14 (:266)
 - `POST /api/email/unsubscribe*` (`emailUnsubscribeRouter`, :277)
 - `/api/support-access/*` (`supportAccessLinkRouter`, :283)
 - The Resend webhook (`routes/emailWebhook.ts`, :289)
@@ -127,7 +136,7 @@ Doc gap: `admin-console.md:26-39` has no table rows for `/admin/safety`, `/admin
 | `/reactions` | `reactions.ts` | GTL:88 (reactions) | Header: Issue #1625; `PLAN_REACTIONS_MULTI.md:1` |
 | `/hashtags` | `hashtags.ts` | Inv A7 (:57) (the standalone page was cut, Inv A8 :58) | Inv:57-58 |
 | `/search` | `search.ts` | Inv A12 (:62) | Header: `PLAN_SEARCH_AND_FILTER.md` |
-| `/ai/*` (tokenise, duplicate check, hashtags, pronouns) | `ai.ts` | Inv C2-C4 (:141-143), A3 (:53) | Header silent; Inv rows cited |
+| `/ai/check-duplicate`, `/ai/tokenize-fact`, `/ai/suggest-hashtags`, `/ai/tokenize-enrichment` (admin) | `ai.ts` | Inv C2-C4 (:141-143), A3 (:53); the pronoun suggestion is gone (`PLAN_PHASE6_THE_LOOP.md:96`) | Header silent; registrations at `ai.ts:377,393,490,547` |
 | `/memes`, `/facts/...` | `memes.ts` | Inv D20-D27 (:209-216) | Header silent; Inv rows cited |
 | `/overhypes` | `overhypes.ts` | `PLAN_PHASE7_OVERHYPES.md:1` (Issue #1345) | Header: that plan |
 | `/member-pictures`, `/facts/...` | `memberPictures.ts` | GTL Phase 7 (:556); `PLAN_PHOTO_IS_YOUR_PICTURE.md:1` | Header: launch Phase 7 inc 2 |
@@ -141,8 +150,10 @@ Doc gap: `admin-console.md:26-39` has no table rows for `/admin/safety`, `/admin
 | `/admin/reviews`, `/activity-feed`, `/facts/...` (moderation pipeline) | `reviews.ts` | Journey I (Inv :338-340); `moderation-workflow.md` | Header silent; `moderation-workflow.md:85-196` |
 | `/admin/gags*`, gag fold, example masks, look styles | `gags.ts`, `gagFold.ts`, `exampleFaceMasks.ts`, `lookStyles.ts` | Up to three gags per fact; gag direct render; example mask | Headers: `PLAN_THREE_GAGS.md`, `PLAN_GAG_DIRECT_RENDER.md`, Issue #1733, launch Phase 4 removal 2 |
 | `/admin/*` core (facts, users, config, etc.) | `admin.ts` | Inv Journey H (:306-336) | Header silent; Inv rows cited |
+| `/config/public` (no admin guard) | `admin.ts:1364` | The public settings the site reads, like `GET /api/config` (both from `getPublicConfig`, `lib/adminConfig.ts:217`) | `admin.ts:1364` |
+| `/look-styles` (public, read-only) | `lookStyles.ts:17` | The look catalogue the Eval page and the runtime prompt preview read: Inv K3 (:371), Journey I (:340) | The file's header |
 | `/admin/dashboard` | `adminDashboard.ts` | GTL:733 | Header: `PLAN_PHASE13_ADMIN_CONSOLE.md` |
-| `/admin/credits` | `adminCredits.ts` | GTL Phase 7 | Header: `PLAN_PHASE7_IMAGE_OFFERING.md` §1 |
+| `/admin/users/:id/credits` | `adminCredits.ts` | GTL Phase 7 | Header: `PLAN_PHASE7_IMAGE_OFFERING.md` §1 |
 | `/admin` member billing, member support | `adminMemberBilling.ts`, `adminMemberSupport.ts` | Users as support desk | Headers: `PLAN_ADMIN_USERS_SUPPORT.md` |
 | `/admin` Someone-Else abuse flag | `adminSomeoneElse.ts` | Friend-photo protections | Header: `PLAN_FRIEND_PHOTO_PROTECTIONS.md` inc 4 |
 | `/admin/costs` | `adminCosts.ts` | GTL Phase 11 | Header: `PLAN_PHASE11_SPEND_CONTROLS.md` |
@@ -158,5 +169,5 @@ Doc gap: `admin-console.md:26-39` has no table rows for `/admin/safety`, `/admin
 | `/admin/invites`, `/invite` | `seedInvites.ts` | Inv :327 (Invites); `PLAN_PHASE18_SEED.md:9` | Header: launch Phase 13 inc 4 |
 | `/support` | `support.ts` | `PLAN_PHASE16_ANALYTICS_OPERATIONS.md:147-153` (design E) | Header: launch Phase 16 inc 5 |
 | `/support-viewing`, `/support-access` | `supportAccess.ts` | Admin "view as user" (Inv B26 :124); support desk plan | Header: `PLAN_ADMIN_USERS_SUPPORT.md`; `PLAN_SUPPORT_VIEWING_ENDED_LOCK.md:1` |
-| `/csp-report` | `artifacts/api-server/src/lib/cspReport.ts` | Row 5's CSP report-only period (`launch-definition.md:300`) | `app.ts:269` |
+| `/csp-report/:source` (`web`, `api`) | `artifacts/api-server/src/lib/cspReport.ts` | Row 5's CSP report-only period (`launch-definition.md:300`) | `app.ts:269` |
 | `GET /api/config` | `app.ts:405` | Public config and read-only notice (GTL:163-164, read-only mode) | `app.ts:405-415` |

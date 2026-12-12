@@ -162,10 +162,10 @@ testing-harness controls removed); Facts; Users with suspension; Moderation
 (pipeline intact, **UI/UX rebuilt** once the core functionality is locked,
 with keyboard review and batch render approval; the AI-assisted triage
 suggestion was removed on 2026-12-05, Issue #1607); Billing;
-Refunds & Disputes; Config (Zazzle keys and Debug mode removed); AI Settings,
+Refunds & Disputes; Config, since removed (2026-12-07, Issue #1707: its one lever is on Billing, the rest is code); AI Settings,
 read-only (the Engines page went on 2026-11-14: every engine and AI setting is in
-code, per [decisions.md, 2026-11-14](./decisions.md#2026-11-14--the-stored-ai-settings-and-the-engines-table-are-deleted-a-read-only-page-shows-the-values)); Taxonomy Health;
-Features; Email Queue; Queue Health; the Eval page, where engines and prompt wordings are evaluated (admin-only); Help,
+code, per [decisions.md, 2026-11-14](./decisions.md#2026-11-14--the-stored-ai-settings-and-the-engines-table-are-deleted-a-read-only-page-shows-the-values)); Taxonomy Health, since cut ([`docs/retired/README.md`](../retired/README.md));
+Features, read-only; Email Queue; Queue Health; the Eval page, where engines and prompt wordings are evaluated (admin-only); Help,
 plus a **user-facing help/guide derived from the same Manual source** on every
 user page; and four new screens: **Reports/takedown queue, Invites, a
 Read-only mode switch, Safety**.
