@@ -1,5 +1,5 @@
 /**
- * @purpose The rendering checks' gallery (Issue #1839, plan PLAN_CROSS_BROWSER_RENDERING.md): reads every cell's result from a gallery directory (all engines merged), and writes one self-contained index.html — every page by engine by size, each labelled pass, fail, not reached or no picture, the violations under a failure, and every expected cell that never reported — plus a Markdown pass/fail table for the CI job summary.
+ * @purpose The rendering checks' gallery (Issue #1839, plan PLAN_CROSS_BROWSER_RENDERING.md): reads every cell's result from a gallery directory (all engines merged), and writes one self-contained index.html — every page by engine by size, each labelled pass, fail, not reached or no picture (a page that names its sizes, such as admin, only at those), the violations under a failure, and every expected cell that never reported — plus a Markdown pass/fail table for the CI job summary.
  * @subsystem public-site
  *
  * Usage: node e2e/rendering/gallery.mjs <gallery dir> [summary.md]
@@ -35,7 +35,10 @@ const sizes = expected?.sizes ?? [...new Set([...results.values()].map((r) => r.
 const pages = expected?.pages ?? [];
 
 const cells = [];
+/** A page that names its sizes is checked at those only (admin: laptop and desktop). */
+const checkedAt = (p, size) => !p.sizes || p.sizes.includes(size.id);
 for (const p of pages) for (const state of p.states) for (const engine of engines) for (const size of sizes) {
+  if (!checkedAt(p, size)) continue;
   cells.push({ page: p, state, engine, size, result: results.get(`${engine}/${size.id}/${p.id}/${state}`) ?? null });
 }
 const missing = cells.filter((c) => !c.result);
@@ -78,6 +81,7 @@ for (const p of pages) for (const state of p.states) {
   for (const engine of engines) {
     html += `<div><b>${esc(ENGINE_LABEL[engine] ?? engine)}</b></div><div class="grid">`;
     for (const size of sizes) {
+      if (!checkedAt(p, size)) { html += `<div class="cell"><small>${esc(size.id)} — not checked at this size</small></div>`; continue; }
       const r = results.get(`${engine}/${size.id}/${p.id}/${state}`);
       html += `<div class="cell"><div>${badge(r)} <small>${esc(size.id)}${size.width ? ` ${size.width}×${size.height}` : ""}${size.standsFor ? ` — ${esc(size.standsFor)}` : ""}</small></div>`;
       const shot = r?.screenshot ?? r?.fullPage;
@@ -97,11 +101,11 @@ fs.writeFileSync(path.join(dir, "index.html"), html);
 
 // The job summary: one row per page and state, one column per engine and size.
 const mark = (r) => (!r ? "—" : r.status === "pass" ? "✅" : r.status === "fail" ? `❌ ${r.violations.length}` : r.status === "no-picture" ? "📷" : "⚠️");
-let md = `## Rendering checks\n\nEngine checks on Linux, not real devices. ✅ pass · ❌ fail (violations) · ⚠️ not reached · 📷 no picture · — missing\n\n`;
+let md = `## Rendering checks\n\nEngine checks on Linux, not real devices. ✅ pass · ❌ fail (violations) · ⚠️ not reached · 📷 no picture · — missing · blank: not checked at that size (admin: laptop and desktop only)\n\n`;
 md += `**${totals.pass} pass, ${totals.fail} fail, ${totals["not-reached"]} not reached, ${totals["no-picture"]} no picture, ${totals.missing} missing** of ${cells.length} cells. The screenshots are in the \`rendering-gallery\` artifact: download it and open \`index.html\`.\n\n`;
 md += `| Page | ${engines.flatMap((e) => sizes.map((s) => `${e} ${s.id}`)).join(" | ")} |\n|---|${engines.flatMap(() => sizes.map(() => "---")).join("|")}|\n`;
 for (const p of pages) for (const state of p.states) {
-  md += `| ${p.title} (${state}) | ${engines.flatMap((e) => sizes.map((s) => mark(results.get(`${e}/${s.id}/${p.id}/${state}`)))).join(" | ")} |\n`;
+  md += `| ${p.title} (${state}) | ${engines.flatMap((e) => sizes.map((s) => (checkedAt(p, s) ? mark(results.get(`${e}/${s.id}/${p.id}/${state}`)) : " "))).join(" | ")} |\n`;
 }
 const failures = cells.filter((c) => c.result && c.result.status !== "pass");
 if (failures.length) {

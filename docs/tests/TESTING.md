@@ -768,10 +768,15 @@ outright (`docs/ai-context/decisions.md`).
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
 - **`Rendering (<engine>)` and `Rendering gallery`** — advisory, never
-  required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`). Eight key
-  pages at five screen sizes (iPhone- and Android-sized phones, iPad-sized
-  tablet, laptop, desktop) in Playwright's Chromium, WebKit and Firefox, in
-  ordinary and long content, each cell checked by the layout rules in
+  required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`). Every page
+  in the accessibility inventory (`e2e/a11y/inventory.ts`, which `coverage.ts`
+  holds to every route, so a new route is checked here too) at five screen
+  sizes (iPhone- and Android-sized phones, iPad-sized tablet, laptop,
+  desktop) in Playwright's Chromium, WebKit and Firefox; admin pages at the
+  laptop and desktop sizes only. Eight key pages, described by hand in
+  `e2e/rendering/pages.ts`, also run with long content and named key
+  elements; the rest are checked in their ordinary state with the main
+  heading as their key element. Each cell is checked by the layout rules in
   `artifacts/overhype-me/e2e/rendering/rules.ts` (no sideways scroll, no
   overlapping controls, no clipped key element, no cut-off text, every key
   control reachable) and photographed. `rules.render.ts` holds the fault
