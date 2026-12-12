@@ -340,7 +340,7 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
     res.status(handle.created ? 202 : 200).json({ picture: state, credits: await creditBalance(req.user.id) });
   } catch (err) {
     if (err instanceof MemberPictureError) {
-
+      res.status(err.status).json(pictureRefusal(err, body.data.uploadKey));
       return;
     }
     throw err;
