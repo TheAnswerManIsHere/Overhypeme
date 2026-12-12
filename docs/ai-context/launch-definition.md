@@ -298,7 +298,7 @@ outstanding and never becomes an earlier stage's pass.
 
 | # | Criterion | Seed | Soft | Full (US) | Full (Global) | Payment mode |
 |---|---|---|---|---|---|---|
-| 1 | Scope approved; every route and admin screen in it or removed | must | — | — | — | — |
+| 1 | Scope approved; every route and admin screen in it or removed (the record: [`launch-route-scope.md`](./launch-route-scope.md)) | must | — | — | — | — |
 | 2 | Production database built from code alone; backup **and media** restore rehearsed with recovery time recorded | must | — | re-verified | — | — |
 | 3 | Stripe membership lifecycle (monthly and annual) and credit-pack purchase, and every adverse event (failed payment, cancel, refund, dispute, duplicate/out-of-order webhook, interrupted processing) proven **in test mode** with the automatic daily check against Stripe demonstrated (it replaced the reconciliation runbook: `membership-entitlements.md`, *The daily check against Stripe*; decisions.md, 2026-12-03); retained test purchases shown unable to grant live benefits after the mode switch; live account, price, credentials, webhook and boot guard verified on the deployed site; genuine live payments observed under the launch watch; `livemode` recorded; unused CI Stripe secrets removed | test-mode proof complete; test purchases limited to accounts an admin allows (#1604) | live configuration verified before the first payment; genuine payments watched (real cards only, Q15) | re-verified; genuine payments watched | per-region configuration | per column |
 | 4 | Paid AI calls are recorded and compared with the providers' bills, within the limits accepted in Q4 and Q6; the tripwire and the stop exercised on the deployed site | must | — | re-verified live | — | — |
