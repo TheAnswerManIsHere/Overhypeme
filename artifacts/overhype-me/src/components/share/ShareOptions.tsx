@@ -22,10 +22,7 @@ import { IconFacebook, IconLinkedIn, IconTelegram, IconWhatsApp, IconX } from ".
 import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
 
 /** Phase 17, increment 1: the invite's failures, worded here, never by the server's text. */
-const SHARE_EMAIL_FAILED = {
-  fallback: "The email didn't send. Check the address and try again.",
-  codes: { "status:403": "Complete the check that you're a person, then send it again." },
-};
+const SHARE_EMAIL_FAILED = { fallback: "The email didn't send. Check the address and try again." };
 
 export interface ShareOptionsProps {
   /** What is shared, for the record; null shares a page that is no item (the site itself). */
@@ -102,9 +99,11 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
       ta.style.opacity = "0";
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand("copy");
+      // A copy the browser refuses answers false: said, never counted as shared (Astra, PR #1846 round 1).
+      const copied = document.execCommand("copy");
       document.body.removeChild(ta);
-      done();
+      if (copied) done();
+      else failed();
     } catch {
       failed();
     }

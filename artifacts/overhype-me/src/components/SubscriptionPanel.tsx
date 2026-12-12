@@ -15,7 +15,18 @@ import { FocusedDialog } from "@/components/FocusedDialog";
 
 // Phase 17, increment 1: every failure here is worded by the failure-copy table, never the server's text.
 const PORTAL_FAILED = { fallback: "The billing page didn't open. Try again in a moment." };
-const ACTION_FAILED = { fallback: "That didn't go through, and nothing was changed. Try again in a moment." };
+/**
+ * A billing change whose outcome is unknown: Stripe can apply it and the answer still be lost (a
+ * timeout, a dropped connection), so the words never claim whether it happened (Codex, PR #1846 round 1).
+ */
+const ACTION_UNCONFIRMED = "We couldn't confirm your change. Wait a moment, refresh this page and check your membership before you try again. Contact support if you're unsure.";
+const ACTION_FAILED = { fallback: ACTION_UNCONFIRMED };
+
+/** A refused billing action's words: a coded refusal (made before any change) keeps its own line; anything else is unconfirmed. */
+function actionFailure(status: number, data: unknown): string {
+  const failure = failureOf(status, data);
+  return failure.code || failure.memberMessage || status < 500 ? failureCopy(failure, ACTION_FAILED) : ACTION_UNCONFIRMED;
+}
 const PREVIEW_FAILED = { fallback: "We couldn't work out the cost of switching. Close this and try again." };
 
 interface Subscription {
@@ -315,7 +326,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       });
       const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
       if (!resp.ok) {
-        setDialogError(failureCopy(failureOf(resp.status, data), ACTION_FAILED));
+        setDialogError(actionFailure(resp.status, data));
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -340,8 +351,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           handleLocalStateStale((d) => d.appSubscription?.cancelAtPeriodEnd === true);
         }
       }
-    } catch (err) {
-      setDialogError(failureCopy(err, ACTION_FAILED));
+    } catch {
+      setDialogError(ACTION_UNCONFIRMED);
     } finally {
       setCancelLoading(false);
     }
@@ -359,7 +370,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       });
       const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
       if (!resp.ok) {
-        setError(failureCopy(failureOf(resp.status, data), ACTION_FAILED));
+        setError(actionFailure(resp.status, data));
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -383,8 +394,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           handleLocalStateStale((d) => d.appSubscription?.cancelAtPeriodEnd === false);
         }
       }
-    } catch (err) {
-      setError(failureCopy(err, ACTION_FAILED));
+    } catch {
+      setError(ACTION_UNCONFIRMED);
     } finally {
       setReactivateLoading(false);
     }
@@ -434,7 +445,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       });
       const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
       if (!resp.ok) {
-        setDialogError(failureCopy(failureOf(resp.status, data), ACTION_FAILED));
+        setDialogError(actionFailure(resp.status, data));
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -453,8 +464,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           delays.forEach((ms) => setTimeout(() => void fetchSubData(), ms));
         }
       }
-    } catch (err) {
-      setDialogError(failureCopy(err, ACTION_FAILED));
+    } catch {
+      setDialogError(ACTION_UNCONFIRMED);
     } finally {
       setSwitchLoading(false);
     }

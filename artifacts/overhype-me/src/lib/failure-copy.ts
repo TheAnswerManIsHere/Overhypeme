@@ -25,6 +25,11 @@ export interface FailureSurface {
   fallback: string;
   /** Lines for the codes (or statuses, as "status:409") this surface tells apart. Checked before the shared table. */
   codes?: Readonly<Record<string, string>>;
+  /**
+   * Lines for the form fields this surface has, keyed by the answer's `field` data: a refusal that names
+   * the field to correct says which one, in the form's own words. Never the field's key or validator text.
+   */
+  fields?: Readonly<Record<string, string>>;
 }
 
 export const NO_CONNECTION = "You're offline, or the connection dropped. Check your connection and try again.";
@@ -184,12 +189,14 @@ export function readFailure(err: unknown): Failure {
 }
 
 /**
- * The words for a failure on a surface. Order: the surface's line for this code or status; the declared
+ * The words for a failure on a surface. Order: the surface's line for the field the answer names; its line for this code or status; the declared
  * member-facing server text; the shared line for this code; the line for the failure's class; the
  * surface's fallback.
  */
 export function failureCopy(failureOrError: unknown, surface: FailureSurface): string {
   const f = readFailure(failureOrError);
+  const field = failureData(f, "field");
+  if (field && surface.fields?.[field]) return surface.fields[field];
   const own = surface.codes;
   if (own) {
     if (f.code && own[f.code]) return own[f.code];

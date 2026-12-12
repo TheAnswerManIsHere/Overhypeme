@@ -61,6 +61,13 @@ describe("no raw error reaches a member", () => {
     expect(failureCopy(apiError(422, { error: RAW, code: "photo_unusable" }), SURFACE)).toBe("We can't use this photo. Try a photo with one clear face or pet.");
   });
 
+  it("a refusal naming a field gets the surface's own line for that field, never the key (PR #1846 round 1)", () => {
+    const surface = { ...SURFACE, fields: { phone: "Check your telephone number." } };
+    expect(failureCopy(apiError(400, { error: RAW, memberMessage: "Some of the form is missing.", field: "phone" }), surface)).toBe("Check your telephone number.");
+    expect(failureCopy(apiError(400, { error: RAW, memberMessage: "Some of the form is missing.", field: "unknownKey" }), surface)).toBe("Some of the form is missing.");
+    expect(failureCopy(apiError(400, { error: RAW, field: "unknownKey" }), surface)).not.toContain("unknownKey");
+  });
+
   it("anything else a catch can hold gets the surface's line", () => {
     expect(failureCopy(new Error(RAW), SURFACE)).toBe(SURFACE.fallback);
     expect(failureCopy(RAW, SURFACE)).toBe(SURFACE.fallback);

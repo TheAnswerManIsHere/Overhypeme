@@ -346,6 +346,21 @@ describe("MemeShareModal — Copy Link button", () => {
     await waitFor(() => expect(toastSpy).toHaveBeenCalled());
     expect(intentBodies()).toEqual([]);
   });
+
+  it("without the Clipboard API, a copy the browser refuses says so and records nothing (PR #1846 round 1)", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true, writable: true });
+    const exec = vi.fn(() => false);
+    Object.defineProperty(document, "execCommand", { value: exec, configurable: true, writable: true });
+    mockFetch(() => ({}));
+    await renderOpen();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("share-modal-copy-link"));
+    });
+    expect(exec).toHaveBeenCalledWith("copy");
+    await waitFor(() => expect(toastSpy).toHaveBeenCalled());
+    expect((toastSpy.mock.calls[0]?.[0] as { title?: string }).title).toMatch(/Couldn't copy/);
+    expect(intentBodies()).toEqual([]);
+  });
 });
 
 describe("MemeShareModal — fire-and-forget intent logging", () => {
