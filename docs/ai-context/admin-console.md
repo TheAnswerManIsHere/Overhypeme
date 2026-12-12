@@ -32,8 +32,8 @@ Mounted routes, from `App.tsx` and `AdminLayout.tsx`'s `NAV_GROUPS` (grouped Rev
 | `/admin/moderation` | `moderation.tsx` | Fact review queue (covered elsewhere) **plus** an embedded comment-review panel — see *Dead and misleading surfaces*. |
 | `/admin/eval` | `evalDashboard.tsx` | Eval: two tabs, Evaluate Models and Evaluate Prompts, each a wizard (facts, engines or wordings, photo types, looks, description, one Generate Images) and a list of evaluations to judge blind, finish and read (plan `PLAN_EVAL_PAGE.md`). |
 | `/admin/ai` | `aiSettings.tsx` | AI Settings, read-only: each AI step's model, its parameters as sent ("not sent" where the model takes none) and every system prompt, all from code ([decisions.md](./decisions.md#2026-11-14--the-stored-ai-settings-and-the-engines-table-are-deleted-a-read-only-page-shows-the-values)). No controls. |
-| `/admin/config` | `config.tsx` | The generic `admin_config` key/value editor — see *Config surfaces*. |
-| `/admin/features` | `features.tsx` | The tier × feature-flag permission matrix — see *Config surfaces*. |
+| `/admin/config` | — | A redirect to Billing: the Configuration page is removed ([decisions.md](./decisions.md#2026-12-07--the-configuration-page-is-removed-the-payment-checks-brake-moves-to-billing-the-other-levers-into-code-issue-1707-q1-1), Issue #1707). |
+| `/admin/features` | `features.tsx` | The tier × feature-flag permission matrix, read-only: the grid is code (`ENTITLEMENT_GRID`, `featureAccess.ts`) and the old edit route refuses every write (launch Phase 13, increment 6) — see *Config surfaces*. |
 | `/admin/email-queue` | `emailQueue.tsx` | Outbound transactional-email outbox: pending/failed rows, retry, requeue. |
 | `/admin/queue-health` | `queueHealth.tsx` | Background job-queue infra dashboard: per-queue/lane status counts, oldest-pending age, per-item drill-in. |
 | `/admin/help`, `/admin/help/:chapter` | `help.tsx` | The [Overhype.me Manual](../manual/README.md), rendered in-console — see *The in-app Manual* below. A `NAV_ITEMS` entry ("Help"), and also reached from the `?` control on each screen. |
@@ -120,23 +120,18 @@ documented in `accounts-and-auth.md`.
 
 ## Config surfaces
 
-Two distinct pages, not one:
+One page, and the address of a removed one:
 
-- **`/admin/config`** — the generic `admin_config` key/value editor,
-  grouped into cards: Budget (per-tier AI spend), Limits (image/meme/
-  gallery caps), Email (sender, retry, retention), plus a generic
-  catch-all. It shows no AI setting: engines, models, parameters and system
-  prompts live in code, and the read-only `/admin/ai` page shows them (David,
-  2026-11-14, per [decisions.md, 2026-11-14](./decisions.md#2026-11-14--the-stored-ai-settings-and-the-engines-table-are-deleted-a-read-only-page-shows-the-values); the Engines page and the nested AI-settings
-  group were removed that day, and the AI gallery display limit went with the
-  legacy studio's gallery in launch Phase 4, removal 11; ledger
-  [`docs/retired/README.md`](../retired/README.md)). Each key has one value; the Debug mode toggle and its
-  second value set were removed in launch Phase 4
-  ([`docs/retired/debug-mode.md`](../retired/debug-mode.md)).
+- **`/admin/config`** — removed 2026-12-07 (Issue #1707,
+  [decisions.md](./decisions.md#2026-12-07--the-configuration-page-is-removed-the-payment-checks-brake-moves-to-billing-the-other-levers-into-code-issue-1707-q1-1));
+  the address now opens Billing. Its one remaining lever, the payment check's
+  removal brake, is set on Billing under the check it governs; the upload caps
+  and the AI spend allowed per credit are code (`CODE_SETTINGS`). AI settings
+  were already code, shown read-only on `/admin/ai` (decisions.md, 2026-11-14).
 - **`/admin/features`** — the tier × feature-flag matrix
   (`unregistered/registered/legendary/admin` × feature keys), read by
-  `artifacts/api-server/src/lib/featureAccess.ts`, which is the only module
-  permitted to touch the grid tables.
+  `artifacts/api-server/src/lib/featureAccess.ts`, whose `ENTITLEMENT_GRID` is
+  the grid itself, in code; the page shows it and nothing writes it.
 
   **The Admin column is live.** It used to be decorative: the grid is keyed by
   tier, an admin's stored tier is `registered`, and no code path ever passed
@@ -165,15 +160,15 @@ Two distinct pages, not one:
   code* moves the grid itself into code, leaving no runtime writer to guard
   ([2026-11-30 `decisions.md` entry](./decisions.md#2026-11-30--plan-1b-the-permission-grids-database-write-boundary-is-retired-launch-phase-13-moves-the-grid-into-code-issue-405)).
 
-**A subtle, currently-live "looks editable but isn't" gap:** five seeded
-NCMEC-related `admin_config` keys (CyberTipline filing config) reject
-writes with a 403 (`isNcmecReservedConfigKey`, gated because
-`submitNcmecReport()` is still a stub with no live filing worker — see
-`architecture-map.md`), but they render through the exact same generic
-config card as everything else, with nothing in the UI distinguishing
-them from the three adjacent, genuinely-editable keys in the same
-conceptual group. There's no dedicated safety/legal config page — these
-keys are only reachable via the generic `/admin/config` list.
+**NCMEC filing settings live on the Safety screen**, not a settings card:
+the settings route refuses the NCMEC keys and names Safety as their owner
+(`routes/admin.ts:1479-1481`), Safety sets the filing switches
+(`routes/adminSafety.ts:191`), and a report is filed by the automated worker
+or by hand from Safety (`lib/moderation/ncmec.ts:1-7`).
+
+**Every routed admin screen, with what puts it in launch scope**, is
+[`launch-route-scope.md`](./launch-route-scope.md); this page describes the
+screens, that one accounts for them.
 
 ## User management (beyond accounts-and-auth.md)
 
@@ -339,7 +334,8 @@ and every other page's fields aren't covered by it.
 - `artifacts/overhype-me/src/pages/admin/*.tsx` — one file per page
   (see inventory above).
 - `artifacts/overhype-me/src/pages/admin/_configShared.tsx` — the
-  shared hook/context behind `config.tsx`.
+  shared settings hook, now used by Billing's payment-check brake
+  (`StripeCheckBrake.tsx`).
 - `artifacts/api-server/src/routes/admin.ts` — the backend surface
   behind nearly every page above.
 - `artifacts/api-server/src/__tests__/routes.admin.auth.test.ts` — a

@@ -62,8 +62,10 @@ docs/                this documentation
 - **Admin** (`src/pages/admin/`, wrapped in `components/admin/AdminLayout.tsx`):
   Dashboard, Facts, Users, Moderation, Eval, Billing, Refunds & Disputes,
   Trace an image, Email Queue, Queue Health, Features,
-  AI Settings (read-only), Configuration, Help — the full, routed inventory is
-  [`admin-console.md`](./admin-console.md). `/admin/comments` redirects to
+  AI Settings (read-only), Reports, Safety, Invites, Operations, Costs, Help
+  — the screens are described in [`admin-console.md`](./admin-console.md) and every route is
+  accounted for in [`launch-route-scope.md`](./launch-route-scope.md); `/admin/config` redirects
+  to Billing (the Configuration page went on 2026-12-07, Issue #1707). `/admin/comments` redirects to
   Moderation (its orphaned page file went in launch Phase 4, removal 7). Shared: `FactTaxonomyPanel.tsx` (the
   read-only stored taxonomy, with Re-run), `fieldDocs/`, `GagFoldPanel.tsx`
   (async-status reference, [`overlay-declarations.md`](./overlay-declarations.md)).

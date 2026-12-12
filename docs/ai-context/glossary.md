@@ -1047,7 +1047,8 @@ and a person holding 👎 as down. Search does **not** factor reactions in. Repl
 What is hot **now**, as a property of a fact: the sum of its credited events
 — a verified member's first reaction (not 👎), first share, and first meme or
 Overhype made of it — each weighted (1, 3, 5) and halving every 90 days, the
-four set on the admin Configuration page's Heat card. An event on a meme or
+four set in code (`HEAT_CONFIG`, `heat.ts`; moved off the removed Configuration
+page by migration 0222). An event on a meme or
 an Overhype credits its fact; a comment reaction credits nothing; each person
 earns a fact credit once per item and kind. The [Facts page](#facts-page)'s
 Hot Now tab (`sort=trending`) lists only facts whose stored heat is above zero,
@@ -1353,14 +1354,9 @@ which only holds submissions awaiting a decision. Also where
 
 ### Tier permissions grid
 
-The admin screen mapping features against membership tiers, so "can a free user
-do X" is one clear answer — **for the features actually wired to read this
-grid.** Not every tier gate is: some are hard-coded straight into route
-middleware (`requireLegendary`, `requireRole`), so an admin editing the grid's
-cell doesn't change what that route enforces, and at least one
-grid entry (`meme_upload_photo`) is currently read by no route at all. Kept
-deliberately separate from the general settings editor, which answers a
-different question.
+The admin screen showing features against membership tiers, so "can a free user
+do X" is one clear answer. Read-only: the grid is code (`ENTITLEMENT_GRID` in
+`featureAccess.ts`, launch Phase 13), and the page edits nothing.
 → [admin-console](./admin-console.md)
 
 ### Admin Field Reference
