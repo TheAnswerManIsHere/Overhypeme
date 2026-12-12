@@ -135,10 +135,12 @@ export function FactComments({
   const [heldReason, setHeldReason] = useState<HoldReason | null>(null);
   const submitted = heldReason !== null;
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  // The comment whose delete is waiting for the member's in-app confirmation (no native box: Phase 17, increment 1).
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
 
   // A member deletes their own comment, for everyone, after confirming.
   const removeOwnComment = (commentId: number) => {
-    if (!window.confirm("Delete your comment? It will be removed for everyone, and this can't be undone.")) return;
+    setConfirmingId(null);
     setDeletingId(commentId);
     deleteComment.mutate(
       { id: commentId },
@@ -341,14 +343,30 @@ export function FactComments({
 
   function renderDelete(commentId: number, size: "sm" | "md") {
     const busy = deletingId === commentId;
+    const text = size === "sm" ? "text-[10px]" : "text-xs";
+    if (confirmingId === commentId && !busy) {
+      return (
+        <span role="group" aria-label="Confirm deleting your comment" className={`inline-flex flex-wrap items-center gap-2 ${text}`} data-testid={`comment-delete-confirm-${commentId}`}>
+          <span className="text-foreground">Delete for everyone? This can't be undone.</span>
+          <PausedWhenReadOnly>
+            <button type="button" onClick={() => removeOwnComment(commentId)} className="font-bold text-destructive hover:underline" data-testid={`comment-delete-yes-${commentId}`}>
+              Delete
+            </button>
+          </PausedWhenReadOnly>
+          <button type="button" onClick={() => setConfirmingId(null)} className="text-muted-foreground hover:underline" autoFocus>
+            Cancel
+          </button>
+        </span>
+      );
+    }
     return (
       <PausedWhenReadOnly>
         <button
           type="button"
-          onClick={() => removeOwnComment(commentId)}
+          onClick={() => setConfirmingId(commentId)}
           disabled={busy}
           aria-label="Delete your comment"
-          className={`inline-flex items-center gap-1 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50 ${size === "sm" ? "text-[10px]" : "text-xs"}`}
+          className={`inline-flex items-center gap-1 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50 ${text}`}
         >
           {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
           {busy ? "Deleting…" : "Delete"}

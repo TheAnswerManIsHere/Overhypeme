@@ -107,14 +107,18 @@ describe("own comments", () => {
     expect(screen.getAllByRole("button", { name: "Delete your comment" })).toHaveLength(2);
   });
 
-  it("deletes only after confirming", () => {
+  it("deletes only after the in-app confirmation, never a native box (Phase 17, increment 1)", () => {
     listed = [{ ...base, id: 2, text: "mine live", authorId: "me" }];
     render(<FactComments fact={fact} variant="detail" />);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi.spyOn(window, "confirm");
     fireEvent.click(screen.getByRole("button", { name: "Delete your comment" }));
     expect(deleteMutate).not.toHaveBeenCalled();
+    expect(screen.getByText("Delete for everyone? This can't be undone.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(deleteMutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Delete your comment" }));
+    fireEvent.click(screen.getByTestId("comment-delete-yes-2"));
     expect(deleteMutate).toHaveBeenCalledWith({ id: 2 }, expect.anything());
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm).not.toHaveBeenCalled();
   });
 });

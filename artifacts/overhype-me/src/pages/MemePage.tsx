@@ -23,7 +23,7 @@ import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
-import { downloadPicture } from "@/lib/download";
+import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
 import { formatShortDate } from "@/lib/formatDate";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
@@ -284,7 +284,7 @@ export default function MemePage() {
                 "Change who can see it, or delete it, below.",
                 <>It's kept in <Link href="/library?tab=memes" className="underline">Library → My Memes</Link>.</>,
               ],
-              onDownload: () => askBefore(() => downloadPicture(meme.imageUrl, `overhype-${slug}.jpg`)),
+              onDownload: () => askBefore(() => { void downloadPicture(meme.imageUrl, `overhype-${slug}.jpg`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); }),
               isPublic: meme.isPublic,
               canMakePrivate: can("meme_private_visibility"),
               onSetPublic: (next) => { void handleSetPublic(next); },

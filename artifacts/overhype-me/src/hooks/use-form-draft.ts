@@ -146,11 +146,12 @@ export function useFormDraft<T>(opts: UseFormDraftOptions<T>): UseFormDraftResul
       setError(null);
       onSaved?.();
       return true;
-    } catch (e) {
+    } catch {
       // A stale (superseded) save must not flip a newer-saved form into error.
       if (seq !== seqRef.current) return false;
       setStatus("error");
-      setError(e instanceof Error ? e.message : "Save failed");
+      // Never the storage exception's own text (Phase 17, increment 1).
+      setError("Your draft couldn't be saved on this device.");
       return false;
     }
   }, []);

@@ -191,6 +191,8 @@ export default function Login() {
   // Creation controls wait for the server to say this browser holds a working invite (#1816).
   const invite = useInviteCheck(mode === "register");
   const [registeredEmail, setRegisteredEmail] = useState("");
+  // What the resend button answered, shown in the page (no native box: Phase 17, increment 1).
+  const [resendNote, setResendNote] = useState<string | null>(null);
   const resetSuccess = getResetSuccess();
   const authError = getAuthError();
   const authErrorSuspended = new URLSearchParams(window.location.search).get("error") === "account_suspended";
@@ -316,12 +318,13 @@ export default function Login() {
               <button
                 className="text-xs text-muted-foreground hover:text-foreground underline transition-colors"
                 onClick={async () => {
-                  alert((await resendVerification()).message);
+                  setResendNote((await resendVerification()).message);
                 }}
               >
                 Didn't receive it? Resend verification email
               </button>
               </PausedWhenReadOnly>
+              {resendNote && <p className="mt-3 text-sm text-foreground" role="status" data-testid="login-resend-note">{resendNote}</p>}
             </div>
           </div>
         </div>
