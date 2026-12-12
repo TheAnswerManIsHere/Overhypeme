@@ -14,6 +14,7 @@ import { isCustomPronouns, parseCustom } from "@/lib/pronouns";
 import { trackPersonaliseOnce } from "@/lib/analytics";
 import { containTab, returnFocus } from "@/lib/dialogFocus";
 import { ASK_IDS, WelcomePanel } from "@/components/welcome-prototype/WelcomePanel";
+import { failureCopy } from "@/lib/failure-copy";
 
 /** Pronouns are saved only once the visitor can see them: a suggestion shown, or their own pick. Never the fallback. */
 function canSave(draftPronouns: string): boolean {
@@ -214,8 +215,7 @@ export function WelcomeModal() {
       trackPersonaliseOnce();
       finish();
     } catch (err: unknown) {
-      const e = err as { data?: { error?: string }; response?: { data?: { error?: string } }; message?: string };
-      setSaveError(e?.data?.error ?? e?.response?.data?.error ?? "That didn't save. Try again.");
+      setSaveError(failureCopy(err, { fallback: "That didn't save. Try again." }));
     } finally {
       setSaving(false);
     }

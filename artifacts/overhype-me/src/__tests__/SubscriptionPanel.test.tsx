@@ -608,7 +608,7 @@ describe("SubscriptionPanel when Stripe does not have the subscription", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: /Switch to Annual/i }));
-    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain("Unable to preview subscription change"));
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain("We couldn't work out the cost of switching"));
     const confirm = screen.getByRole("button", { name: /Confirm Switch/i }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(confirm);

@@ -10,6 +10,12 @@ import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
+
+// Phase 17, increment 1: every failure here is worded by the failure-copy table, never the server's text.
+const PORTAL_FAILED = { fallback: "The billing page didn't open. Try again in a moment." };
+const ACTION_FAILED = { fallback: "That didn't go through, and nothing was changed. Try again in a moment." };
+const PREVIEW_FAILED = { fallback: "We couldn't work out the cost of switching. Close this and try again." };
 import { FocusedDialog } from "@/components/FocusedDialog";
 
 interface Subscription {
@@ -284,15 +290,15 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         method: "POST",
         credentials: "include",
       });
-      const data = (await resp.json()) as { url?: string; error?: string };
-      if (data.url) {
+      const data = (await resp.json().catch(() => null)) as { url?: string } | null;
+      if (resp.ok && data?.url) {
         // Stays "Opening..." while the page leaves.
         window.location.href = data.url;
         return;
       }
-      setError(data.error ?? "Failed to open portal");
-    } catch {
-      setError("Network error");
+      setError(failureCopy(failureOf(resp.status, data), PORTAL_FAILED));
+    } catch (err) {
+      setError(failureCopy(err, PORTAL_FAILED));
     }
     setPortalLoading(false);
   }
@@ -307,9 +313,9 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         method: "POST",
         credentials: "include",
       });
-      const data = (await resp.json()) as { subscription?: unknown; error?: string; localStateStale?: boolean; targetChanged?: boolean };
-      if (data.error) {
-        setDialogError(data.error);
+      const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
+      if (!resp.ok) {
+        setDialogError(failureCopy(failureOf(resp.status, data), ACTION_FAILED));
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -334,8 +340,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           handleLocalStateStale((d) => d.appSubscription?.cancelAtPeriodEnd === true);
         }
       }
-    } catch {
-      setDialogError("Network error");
+    } catch (err) {
+      setDialogError(failureCopy(err, ACTION_FAILED));
     } finally {
       setCancelLoading(false);
     }
@@ -351,9 +357,9 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         method: "POST",
         credentials: "include",
       });
-      const data = (await resp.json()) as { subscription?: unknown; error?: string; localStateStale?: boolean; targetChanged?: boolean };
-      if (data.error) {
-        setError(data.error);
+      const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
+      if (!resp.ok) {
+        setError(failureCopy(failureOf(resp.status, data), ACTION_FAILED));
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -377,8 +383,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           handleLocalStateStale((d) => d.appSubscription?.cancelAtPeriodEnd === false);
         }
       }
-    } catch {
-      setError("Network error");
+    } catch (err) {
+      setError(failureCopy(err, ACTION_FAILED));
     } finally {
       setReactivateLoading(false);
     }
@@ -392,7 +398,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
     // Find annual price from plans
     const annualPriceId = findAnnualPriceId(plans, price?.id);
     if (!annualPriceId) {
-      setError("Annual plan not available");
+      setError("The annual plan isn't available right now. Try again later.");
       return;
     }
     setTargetAnnualPriceId(annualPriceId);
@@ -402,12 +408,12 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       const resp = await fetch(`/api/stripe/subscription/switch-preview?targetPriceId=${encodeURIComponent(annualPriceId)}`, {
         credentials: "include",
       });
-      const data = (await resp.json()) as ProrationPreview & { error?: string };
+      const data = (await resp.json().catch(() => null)) as ProrationPreview | null;
       // A failure is said in the dialog the member opened, which stays open (Issue #1820).
-      if (data.error) setDialogError(data.error);
+      if (!resp.ok || !data) setDialogError(failureCopy(failureOf(resp.status, data), PREVIEW_FAILED));
       else setProrationPreview(data);
-    } catch {
-      setDialogError("Failed to load proration preview");
+    } catch (err) {
+      setDialogError(failureCopy(err, PREVIEW_FAILED));
     } finally {
       setPreviewLoading(false);
     }
@@ -426,9 +432,9 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetPriceId: targetAnnualPriceId }),
       });
-      const data = (await resp.json()) as { subscription?: unknown; error?: string; localStateStale?: boolean; targetChanged?: boolean };
-      if (data.error) {
-        setDialogError(data.error);
+      const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
+      if (!resp.ok) {
+        setDialogError(failureCopy(failureOf(resp.status, data), ACTION_FAILED));
         // The server refused because the subscription it would have acted on is
         // not the one we were showing — it has already repaired its own state,
         // so refetching makes the panel truthful and a second click deliberate.
@@ -447,8 +453,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           delays.forEach((ms) => setTimeout(() => void fetchSubData(), ms));
         }
       }
-    } catch {
-      setDialogError("Network error");
+    } catch (err) {
+      setDialogError(failureCopy(err, ACTION_FAILED));
     } finally {
       setSwitchLoading(false);
     }

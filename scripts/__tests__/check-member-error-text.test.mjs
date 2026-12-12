@@ -12,6 +12,8 @@ test("a body's error or message read for display is refused, in every habitual s
   assert.deepEqual(lines('return e?.data?.error ?? "x";'), [1]);
   assert.deepEqual(lines('toast({ description: err.error });'), [1]);
   assert.deepEqual(lines('setMsg(json.detail);'), [1]);
+  assert.deepEqual(lines('const { message, error } = body as { message?: unknown };'), [1]);
+  assert.deepEqual(lines('const { error } = await data;'), [1]);
 });
 
 test("an exception's message is refused, cast or not", () => {

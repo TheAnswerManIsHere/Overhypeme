@@ -3,6 +3,7 @@
  * @subsystem accounts-auth
  */
 import type { FactSummary, ReactionCounts } from "@workspace/api-client-react";
+import { FailedRequest, failureOf, throwFailure } from "@/lib/failure-copy";
 
 export interface Creator {
   handle: string;
@@ -58,8 +59,7 @@ export type HandleCheck =
 
 export async function checkHandleAvailability(handle: string, signal?: AbortSignal): Promise<HandleCheck> {
   const res = await fetch(`/api/handles/check?handle=${encodeURIComponent(handle)}`, { credentials: "include", signal });
-  if (res.status === 429) throw new Error("Too many tries. Wait a few minutes and try again.");
-  if (!res.ok) throw new Error("We couldn't check that handle.");
+  if (!res.ok) await throwFailure(res);
   return (await res.json()) as HandleCheck;
 }
 
@@ -77,16 +77,18 @@ export async function fetchMyHandle(): Promise<MyHandle> {
   return (await res.json()) as MyHandle;
 }
 
-export class HandleChangeError extends Error {
-  constructor(message: string, readonly nextChangeAt: string | null) { super(message); }
-}
+/** A refused handle change: recognised for failureCopy, never carrying the server's own error text (Phase 17, increment 1). */
+export class HandleChangeError extends FailedRequest {}
+
+/** The words for a refused handle change; a refusal's reason arrives as the member-facing text. */
+export const HANDLE_CHANGE_FAILED = { fallback: "We couldn't change your handle. Try again." };
 
 export async function changeMyHandle(handle: string): Promise<MyHandle> {
   const res = await fetch("/api/users/me/handle", {
     method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ handle }),
   });
-  const body = (await res.json().catch(() => null)) as (MyHandle & { error?: string; nextChangeAt?: string | null }) | null;
-  if (!res.ok) throw new HandleChangeError(body?.error ?? "We couldn't change your handle.", body?.nextChangeAt ?? null);
+  const body = (await res.json().catch(() => null)) as MyHandle | null;
+  if (!res.ok) throw new HandleChangeError(failureOf(res.status, body));
   return body!;
 }
 

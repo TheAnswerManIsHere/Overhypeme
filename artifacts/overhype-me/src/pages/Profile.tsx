@@ -127,6 +127,7 @@ export default function Profile() {
         read_only: "Connecting sign-in methods is paused for a short while. Please try again shortly.",
         user_not_found: "Account not found. Please try again.",
         account_suspended: "This account is suspended.",
+        provider_unavailable: "That sign-in method isn't available right now. Try again later.",
       };
       setLinkError(messages[linkErr] ?? "Failed to link sign-in method. Please try again.");
       clearReturnParams();
@@ -234,14 +235,12 @@ export default function Profile() {
           // that needs an operator. The server's message is client-safe and
           // carries no account identifiers.
           if (res.status === 503) {
-            const body = (await res.json().catch(() => null)) as
-              | { code?: string; error?: string }
-              | null;
+            const body = (await res.json().catch(() => null)) as { code?: string } | null;
             if (body?.code === STRIPE_UNVERIFIED_CODE) {
               // The confirm-path message, not the general one: this branch only ever
               // runs after Stripe redirected the customer back from a completed
               // session, so the fallback must not claim no charge was made either.
-              setCheckoutUnverifiedReason(body.error ?? STRIPE_UNVERIFIED_CONFIRM_MESSAGE);
+              setCheckoutUnverifiedReason(STRIPE_UNVERIFIED_CONFIRM_MESSAGE);
               setCheckoutPolling(false);
               Sentry.addBreadcrumb({
                 category: "stripe",

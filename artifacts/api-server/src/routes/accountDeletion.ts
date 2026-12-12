@@ -88,6 +88,7 @@ router.post("/users/me/deletion", async (req: Request, res: Response) => {
     if (Date.now() - signedInAt > FRESH_SIGN_IN_MS) {
       res.status(401).json({
         error: "Sign in again to confirm it's you, then delete your account.",
+        memberMessage: "Sign in again to confirm it's you, then delete your account.",
         code: "REAUTH_REQUIRED",
         providers: [user.googleLinked ? "google" : null, user.appleLinked ? "apple" : null].filter(Boolean),
       });
@@ -115,7 +116,7 @@ router.post("/users/me/deletion/cancel", async (req: Request, res: Response) => 
     res.status(409).json({ error: "This account is already being deleted and can no longer be kept.", code: "DELETION_IN_PROGRESS" });
     return;
   }
-  res.status(404).json({ error: "This account has no deletion pending." });
+  res.status(404).json({ error: "This account has no deletion pending.", memberMessage: "This account has no deletion pending." });
 });
 
 // ── The admin deletion panel (plan, Admin/User UX Impact) ─────────────

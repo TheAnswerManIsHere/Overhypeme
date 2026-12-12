@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /**
  * Manage billing goes to the portal in this tab: the tab is not opened after
@@ -21,9 +22,9 @@ export function AlreadyMember() {
       const resp = await fetch("/api/stripe/portal", { method: "POST", credentials: "include" });
       const data = (await resp.json()) as { url?: string; error?: string };
       if (data.url) { window.location.href = data.url; return; }
-      setError(data.error ?? "The billing page could not be opened. Try again.");
-    } catch {
-      setError("Network error — please try again");
+      setError(failureCopy(failureOf(resp.status, data), { fallback: "The billing page could not be opened. Try again." }));
+    } catch (err) {
+      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
     }
     setOpening(false);
   }

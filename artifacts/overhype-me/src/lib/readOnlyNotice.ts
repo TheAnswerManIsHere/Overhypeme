@@ -3,8 +3,9 @@
  * @subsystem operations
  */
 
-/** The code the server's read-only gate answers with (api-server `lib/readOnlyMode.ts`). */
-export const READ_ONLY_CODE = "READ_ONLY_MODE";
+import { READ_ONLY_CODE, READ_ONLY_REFUSED_TITLE, READ_ONLY_REFUSED_MESSAGE, READ_ONLY_REFUSED_FULL } from "./readOnlyCopy";
+
+export { READ_ONLY_CODE, READ_ONLY_REFUSED_TITLE, READ_ONLY_REFUSED_MESSAGE, READ_ONLY_REFUSED_FULL };
 
 /**
  * The maintenance sentence (David, Issue #1107): the site-wide banner, and the
@@ -17,15 +18,6 @@ export const READ_ONLY_EXPLANATION =
 export const READ_ONLY_ADMIN_WARNING =
   "The site is paused for the public. Admin changes still save. If you're about to restore the database or run a repair, stop: changes made now can be lost or collide.";
 
-/** The title of the toast shown when an action is refused (David, #1109 Q32). */
-export const READ_ONLY_REFUSED_TITLE = "Overhype.me is undergoing maintenance";
-
-/** The text under that title (David, #1109 Q32). */
-export const READ_ONLY_REFUSED_MESSAGE =
-  "Real men get pedicures. We can't process any data until we're done waiting for our toes to dry. Try again in a few minutes.";
-
-/** Title and text as one message, for a form that shows an error without a title. */
-export const READ_ONLY_REFUSED_FULL = `${READ_ONLY_REFUSED_TITLE}. ${READ_ONLY_REFUSED_MESSAGE}`;
 
 type Listener = (on: boolean) => void;
 

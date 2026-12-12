@@ -2,7 +2,8 @@
  * @purpose The one source of the words a member reads when something fails (Phase 17, increment 1: no raw error reaches a member). A failure is recognised by what a machine can tell apart — no connection, the HTTP status class, the read-only pause, and a `code` the server sends — and the words come from this file's table or the calling surface's own plain line, never from a response body's `error`/`message` or an exception's message. The one way server text reaches a member is the error envelope's `memberMessage`, which the API specification declares member-facing and only handlers whose text is product copy by design fill in. `scripts/check-member-error-text.mjs` fails the build when member code reads `.error`/`.message` off a response or exception anywhere but here.
  * @subsystem frontend-shell
  */
-import { isReadOnlyRefusal, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
+import { READ_ONLY_CODE, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyCopy";
+import { CREDITS } from "@/lib/creditWord";
 
 /** What can be told apart about a failure. Never carries server prose except `memberMessage`. */
 export interface Failure {
@@ -32,14 +33,80 @@ export const TOO_MANY_TRIES = "Too many tries in a short time. Wait a minute and
 export const TOO_LARGE = "That file is too large. Choose a smaller one and try again.";
 
 /**
- * Codes any member surface may meet, with one plain line each. A surface's own `codes` win over these.
- * Codes keep the casing they have on the server today (plan: no rename sweep).
+ * Codes any member surface may meet, with one plain line each: what happened, then the next step. A
+ * surface's own `codes`, and a declared member-facing server sentence, win over these. Codes keep the
+ * casing they have on the server today (plan: no rename sweep).
  */
 const SHARED_CODES: Readonly<Record<string, string>> = {
+  // The server's own failures and limits.
+  INTERNAL: "Something went wrong on our side. Try again in a moment.",
   RATE_LIMITED: TOO_MANY_TRIES,
   CAPTCHA_FAILED: "The check that you're a person didn't pass. Try it again.",
+  // Who may act (the verified-actor gate).
+  ACCOUNT_SUSPENDED: "This account is suspended.",
+  UNDER_AGE: "Overhype.me is for adults. You can sign out or delete this account.",
+  DELETION_PENDING: "This account is scheduled for deletion. Keep it from your account page to continue.",
+  DELETION_IN_PROGRESS: "This account is already being deleted and can no longer be kept.",
+  EMAIL_VERIFICATION_REQUIRED: "Verify your email address to continue. The link is in the email we sent you.",
+  ONBOARDING_REQUIRED: "Finish setting up your account to continue.",
+  ONBOARDING_RELOAD: "This page has been updated. Reload it to finish setting up. Your answers are saved.",
+  TERMS_ACCEPTANCE_REQUIRED: "Agree to the Terms and acknowledge the Privacy Policy to continue.",
+  LEGAL_ACCEPTANCE_MISSING: "Agree to the Terms and acknowledge the Privacy Policy to continue.",
+  LEGAL_VERSION_OUTDATED: "The Terms or the Privacy Policy changed since this page loaded. Reload to read the current version.",
+  LEGAL_ACCEPTANCE_UNAVAILABLE: "This account can't accept the Terms right now. Contact support if this keeps happening.",
+  INVITE_REQUIRED: "Overhype.me is invite-only for now. You can still look around, and ask us on the support page.",
+  ADULT_REQUIRED: "Photo uploads are for members 18 and over.",
+  SUPPORT_VIEWING_NOT_ALLOWED: "That isn't available while viewing as a member.",
+  // Proving it's you.
   REAUTH_FAILED: "That password is not right. Try again.",
-  INTERNAL: "Something went wrong on our side. Try again in a moment.",
+  REAUTH_REQUIRED: "Confirm it's you first: enter your password, or sign in again.",
+  PASSWORD_REQUIRED: "Enter your password to connect it.",
+  SIGN_IN_REQUIRED: "Sign in to connect it.",
+  NO_PASSWORD: "This account has no password. Sign in again to connect it.",
+  PENDING_EXPIRED: "That sign-in expired. Try again.",
+  EMAIL_TAKEN: "An account already uses this email. Sign in to it and connect this one.",
+  CONNECTED_ELSEWHERE: "That account is connected to a different Overhype.me account.",
+  LAST_WAY_IN: "Set a password or connect another sign-in method before you disconnect your only one.",
+  IDENTITY_REQUIRED: "Choose which account to disconnect.",
+  last_admin: "This would remove the last account that can reach the admin console.",
+  self_demotion: "You can't remove your own admin access.",
+  // Pictures, photos and memes.
+  AI_PAUSED: `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`,
+  ai_paused: `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`,
+  photo_confirmation_required: "Confirm this photo before using it.",
+  photo_confirmation_outdated: "The photo confirmation changed since this page loaded. Reload and confirm it again.",
+  photo_unusable: "We can't use this photo. Try a photo with one clear face or pet.",
+  someone_else_off: "Overhyping someone else isn't available right now.",
+  someone_else_location: "Overhyping someone else is available in the United States only for now.",
+  someone_else_account: "Overhyping someone else is turned off on your account. If you think this is a mistake, write to support@overhype.me.",
+  upload_not_owned: "Choose one of your own photos.",
+  ai_picture_not_owned: "Choose one of your own Overhypes.",
+  profile_photo_hidden: "Your profile photo is hidden while we review a report about it.",
+  source_hidden: "This picture is hidden while we review a report about it.",
+  profile_photo_required: "Add a profile photo to make a meme of yourself.",
+  conversion_busy: "Photo conversion is busy. Try again in a moment.",
+  upload_limit_reached: "You've reached today's photo upload limit. Try again tomorrow.",
+  daily_cap_reached: "You've saved the most memes allowed today. Try again tomorrow.",
+  private_not_allowed: "Keeping it private is a Legendary feature.",
+  watermark_required: "Removing the Overhype.me watermark is a Legendary feature.",
+  no_credit: `You have no ${CREDITS} left for a picture.`,
+  // Money.
+  membership_already_active: "You already have a membership.",
+  test_purchases_not_allowed: "Buying is open to testers only right now.",
+  target_changed: "Your subscription changed since this page loaded. Refresh and try again. Nothing was changed.",
+  missing_at_provider: "We couldn't find this subscription at our payment provider. Contact support and we'll sort it out.",
+  stripe_account_unverified: "Payments are unavailable for a moment while we check our payment provider. No charge was made. Try again shortly.",
+  // Taking part.
+  already_reported: "You've already reported this.",
+  PENDING_CAP_REACHED: "You have 10 facts waiting for review, the most allowed. Wait for some to be reviewed, then submit more.",
+};
+
+/** The plain line for a photo upload that failed for a reason the table does not name. */
+export const PHOTO_UPLOAD_FAILED = "Your photo didn't upload. Try again, or choose a different photo.";
+
+/** Per-code lines for a delete a member asked for (Library tiles, item pages). */
+export const DELETE_REFUSALS: Readonly<Record<string, string>> = {
+  profile_photo: "This is your profile photo. Choose a different profile photo before deleting it.",
 };
 
 function asRecord(v: unknown): Record<string, unknown> | null {
@@ -55,7 +122,7 @@ const TOKEN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 function kindOf(status: number | null, body: Record<string, unknown> | null): Failure["kind"] {
   if (status === null) return "offline";
-  if (isReadOnlyRefusal({ status }, body)) return "read_only";
+  if (status === 503 && body?.["code"] === READ_ONLY_CODE) return "read_only";
   if (status === 401) return "signed_out";
   if (status === 429) return "rate_limited";
   if (status === 413) return "too_large";
@@ -108,8 +175,8 @@ export function readFailure(err: unknown): Failure {
 }
 
 /**
- * The words for a failure on a surface. Order: the surface's line for this code or status; the shared
- * line for this code; the declared member-facing server text; the line for the failure's class; the
+ * The words for a failure on a surface. Order: the surface's line for this code or status; the declared
+ * member-facing server text; the shared line for this code; the line for the failure's class; the
  * surface's fallback.
  */
 export function failureCopy(failureOrError: Failure | unknown, surface: FailureSurface): string {
@@ -119,8 +186,8 @@ export function failureCopy(failureOrError: Failure | unknown, surface: FailureS
     if (f.code && own[f.code]) return own[f.code];
     if (f.status !== null && own[`status:${f.status}`]) return own[`status:${f.status}`];
   }
-  if (f.code && SHARED_CODES[f.code]) return SHARED_CODES[f.code];
   if (f.memberMessage) return f.memberMessage;
+  if (f.code && SHARED_CODES[f.code]) return SHARED_CODES[f.code];
   switch (f.kind) {
     case "offline": return NO_CONNECTION;
     case "read_only": return READ_ONLY_REFUSED_FULL;
@@ -146,6 +213,3 @@ function isFailure(v: unknown): v is Failure {
   const r = asRecord(v);
   return !!r && typeof r["kind"] === "string" && "memberMessage" in r && "code" in r && !(v instanceof Error);
 }
-
-/** Per-code lines for a delete a member asked for (Library tiles, item pages). Filled as the server's refusals gain codes. */
-export const DELETE_REFUSALS: Readonly<Record<string, string>> = {};

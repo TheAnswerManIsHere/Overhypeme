@@ -12,10 +12,15 @@ import { CheckCircle, XCircle, Loader2, Mail } from "lucide-react";
 import { resendVerification } from "@/lib/resendVerification";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { onboardAfterVerify, SIGN_IN_PATH } from "@/lib/safe-return-to";
+import { useAuth } from "@workspace/replit-auth-web";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 type Status = "loading" | "success" | "already" | "password" | "signIn" | "error";
 
-type VerifyAnswer = { success?: boolean; message?: string; error?: string; code?: string; hasPassword?: boolean; returnTo?: string | null };
+type VerifyAnswer = { success?: boolean; status?: string; hasPassword?: boolean; returnTo?: string | null };
+
+/** Phase 17, increment 1: every failure here is worded by the failure-copy table, never the server's own error text. */
+const VERIFY_FAILED = { fallback: "This link didn't work. Open the newest link in your email, or ask for a new one." };
 
 export default function VerifyEmail() {
   const [, setLocation] = useLocation();
@@ -24,12 +29,14 @@ export default function VerifyEmail() {
   const [token, setToken] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // F54: the error view offers only a next step that can work for this viewer.
+  const { isAuthenticated } = useAuth();
 
   /** What the server answered, the GET's or the password POST's. */
   const handleAnswer = async (res: Response) => {
-    const data = (await res.json()) as VerifyAnswer;
-    if (res.ok) {
-      if (data.message === "Email already verified.") {
+    const data = (await res.json().catch(() => null)) as VerifyAnswer | null;
+    if (res.ok && data) {
+      if (data.status === "already_verified") {
         setStatus("already");
         setMessage("Your email is already verified.");
       } else {
@@ -37,12 +44,15 @@ export default function VerifyEmail() {
         // `verified=1` lets onboarding count the verification once (analytics).
         window.location.assign(onboardAfterVerify(data.returnTo));
       }
-    } else if (data.code === "PASSWORD_TO_VERIFY") {
-      setStatus(data.hasPassword ? "password" : "signIn");
-      setMessage(data.error ?? "Enter the password you chose when you signed up to finish verifying.");
+      return;
+    }
+    const failure = failureOf(res.status, data);
+    if (failure.code === "PASSWORD_TO_VERIFY") {
+      setStatus(data?.hasPassword ? "password" : "signIn");
+      setMessage(failureCopy(failure, { fallback: "Enter the password you chose when you signed up to finish verifying." }));
     } else {
       setStatus("error");
-      setMessage(data.error ?? "Verification failed. Please try again.");
+      setMessage(failureCopy(failure, VERIFY_FAILED));
     }
   };
 
@@ -52,7 +62,7 @@ export default function VerifyEmail() {
 
     if (!linkToken) {
       setStatus("error");
-      setMessage("No verification token found. Please use the link from your email.");
+      setMessage("This address is missing the code from your email. Open the link in your email exactly as it was sent.");
       return;
     }
     setToken(linkToken);
@@ -61,9 +71,9 @@ export default function VerifyEmail() {
       credentials: "include",
     })
       .then(handleAnswer)
-      .catch(() => {
+      .catch((err: unknown) => {
         setStatus("error");
-        setMessage("Network error. Please try again.");
+        setMessage(failureCopy(err, VERIFY_FAILED));
       });
   }, []);
 
@@ -79,8 +89,8 @@ export default function VerifyEmail() {
         body: JSON.stringify({ token, password }),
       });
       await handleAnswer(res);
-    } catch {
-      setMessage("Network error. Please try again.");
+    } catch (err) {
+      setMessage(failureCopy(err, VERIFY_FAILED));
     } finally {
       setSubmitting(false);
     }
@@ -173,19 +183,27 @@ export default function VerifyEmail() {
                 <h1 className="font-display text-2xl font-bold tracking-wider mb-2">Verification Failed</h1>
                 <p className="text-muted-foreground text-sm mb-6">{message}</p>
                 <div className="flex flex-col gap-3">
-                  <PausedWhenReadOnly className="w-full">
-                  <Button
-                    variant="primary"
-                    className="w-full gap-2"
-                    onClick={async () => {
-                      const result = await resendVerification();
-                      if (result.sent) setStatus("success");
-                      setMessage(result.message);
-                    }}
-                  >
-                    <Mail className="w-4 h-4" /> Resend Verification Email
-                  </Button>
-                  </PausedWhenReadOnly>
+                  {/* F54: resending needs a signed-in account; signed out, the step that works is signing in. */}
+                  {isAuthenticated ? (
+                    <PausedWhenReadOnly className="w-full">
+                    <Button
+                      variant="primary"
+                      className="w-full gap-2"
+                      data-testid="verify-resend"
+                      onClick={async () => {
+                        const result = await resendVerification();
+                        if (result.sent) setStatus("success");
+                        setMessage(result.message);
+                      }}
+                    >
+                      <Mail className="w-4 h-4" /> Resend Verification Email
+                    </Button>
+                    </PausedWhenReadOnly>
+                  ) : (
+                    <Button variant="primary" className="w-full" data-testid="verify-error-sign-in" onClick={() => setLocation(SIGN_IN_PATH)}>
+                      Sign In
+                    </Button>
+                  )}
                   <Button variant="outline" className="w-full" onClick={() => setLocation("/")}>
                     Go to Home
                   </Button>

@@ -200,6 +200,8 @@ router.post("/memes", async (req: Request, res: Response) => {
       // wire shape identical to the legacy inline handler.
       const body: Record<string, unknown> = { ...err.body };
       delete body["retryAfterSeconds"];
+      // A refusal's `message` is written for the member: the declared member-facing text (Phase 17, increment 1).
+      if (typeof body["message"] === "string") body["memberMessage"] = body["message"];
       res.status(err.status).json(body);
       return;
     }
@@ -587,7 +589,7 @@ router.patch("/memes/:slug/visibility", async (req: Request, res: Response) => {
 
   if (!parsed.data.isPublic) {
     if (!(await can(principalFromRequest(req), "meme_private_visibility"))) {
-      res.status(403).json({ error: "Private memes are a Legendary feature", upgradeRequired: true });
+      res.status(403).json({ error: "Private memes are a Legendary feature", code: "private_not_allowed", upgradeRequired: true });
       return;
     }
   }

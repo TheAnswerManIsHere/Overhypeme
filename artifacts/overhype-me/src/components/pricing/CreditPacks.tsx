@@ -10,6 +10,7 @@ import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { accountHrefHere } from "@/lib/account-entry";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 const PENDING = "Your credits will arrive as soon as Stripe confirms the payment.";
 
@@ -45,14 +46,14 @@ export function usePackCheckout() {
             method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ sessionId: returnedSession }),
           });
-          const body = (await r.json().catch(() => ({}))) as { credits?: number; error?: string };
+          const body = (await r.json().catch(() => ({}))) as { credits?: number };
           if (r.ok && typeof body.credits === "number") {
             // The header chip and the Credits card read the new balance now, not at their next interval (#1502).
             void queryClient.invalidateQueries({ queryKey: MY_CREDITS_QUERY_KEY });
             if (!cancelled) setConfirming({ state: "done", balance: body.credits });
             return;
           }
-          message = body.error ?? PENDING;
+          message = PENDING;
           if (r.status !== 400) break;
         } catch {
           message = PENDING;
@@ -99,9 +100,9 @@ export function useCheckoutStart(endpoint: "/api/stripe/credit-pack/checkout" | 
       const data = (await resp.json()) as { url?: string; error?: string; code?: string };
       if (data.url) window.location.href = data.url;
       else if (data.code === ALREADY_A_MEMBER_CODE) setAlreadyMember(true);
-      else setError(data.error ?? "Couldn't start the checkout. Try again.");
-    } catch {
-      setError("Network error — please try again");
+      else setError(failureCopy(failureOf(resp.status, data), { fallback: "Couldn't start the checkout. Try again." }));
+    } catch (err) {
+      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
     } finally {
       setLoadingPriceId(null);
     }

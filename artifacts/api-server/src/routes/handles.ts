@@ -75,7 +75,7 @@ router.put("/users/me/handle", async (req: Request, res: Response) => {
   const result = await claimHandle(req.user.id, req.body?.handle, { mode: "change" });
   if (!result.ok) {
     res.status(result.reason === "limit" ? 429 : result.reason === "no_handle" ? 409 : 400).json({
-      error: result.message, code: `HANDLE_${result.reason.toUpperCase()}`, field: "handle", nextChangeAt: result.nextChangeAt ?? null,
+      error: result.message, memberMessage: result.message, code: `HANDLE_${result.reason.toUpperCase()}`, field: "handle", nextChangeAt: result.nextChangeAt ?? null,
     });
     return;
   }

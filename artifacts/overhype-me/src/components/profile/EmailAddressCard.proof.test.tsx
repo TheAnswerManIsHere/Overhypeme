@@ -108,7 +108,7 @@ describe("changing the email (Issue #1717)", () => {
 
   it("a wrong password says so and clears the field", async () => {
     confirmState({ confirmedUntil: null, hasPassword: true, providers: [] });
-    mutateAsync.mockRejectedValue({ data: { error: "That password is not right.", code: "REAUTH_FAILED" } });
+    mutateAsync.mockRejectedValue({ status: 401, data: { error: "That password is not right.", code: "REAUTH_FAILED" } });
     renderCard({ linkedProviders: [] });
     typeNewEmail();
     fireEvent.click(screen.getByTestId("profile-email-save"));

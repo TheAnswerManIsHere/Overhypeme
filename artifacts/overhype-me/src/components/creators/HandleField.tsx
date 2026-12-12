@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { checkHandle, normalizeHandle, HANDLE_MAX } from "@workspace/api-zod";
 import { checkHandleAvailability, type HandleCheck } from "./creatorApi";
+import { failureCopy } from "@/lib/failure-copy";
 
 /** Where the typed handle stands. `same` is the member's own current handle. */
 export type HandleStatus =
@@ -35,7 +36,7 @@ export function useHandleStatus(value: string, currentHandle: string | null, ena
     const t = setTimeout(() => {
       checkHandleAvailability(handle, ctrl.signal)
         .then((r: HandleCheck) => setStatus(r.available ? { state: "available" } : { state: "refused", reason: r.reason, message: r.message }))
-        .catch((err: Error) => { if (!ctrl.signal.aborted) setStatus({ state: "error", message: err.message }); });
+        .catch((err: unknown) => { if (!ctrl.signal.aborted) setStatus({ state: "error", message: failureCopy(err, { fallback: "We couldn't check that handle just now. Try again." }) }); });
     }, 400);
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [value, currentHandle, enabled]);

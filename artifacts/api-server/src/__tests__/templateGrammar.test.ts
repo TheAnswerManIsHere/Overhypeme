@@ -15,7 +15,7 @@ describe("validateTemplate — empty input", () => {
   it("rejects empty string", () => {
     const r = validateTemplate("");
     assert.equal(r.valid, false);
-    assert.equal(r.error, "Template is empty");
+    assert.equal(r.error, "The template is empty. Write the fact first.");
   });
 });
 

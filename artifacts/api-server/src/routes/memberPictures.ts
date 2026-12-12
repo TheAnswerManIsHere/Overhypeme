@@ -329,6 +329,9 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
       // An unconfirmed photo is named, so the page can ask and try again (launch Phase 14, increment 5).
       res.status(err.status).json({
         error: err.code, message: err.message,
+        // Every refusal's sentence is written for the member (some name a count or the photo's problem),
+        // so it is the declared member-facing text; request_reused is a caller's bug, never shown (Phase 17, increment 1).
+        ...(err.code === "request_reused" ? {} : { memberMessage: err.message }),
         ...(err.code === "photo_confirmation_required" ? { uploadKey: body.data.uploadKey } : {}),
       });
       return;
@@ -362,6 +365,9 @@ router.post("/member-pictures/photo-check", async (req: Request, res: Response) 
       // An unconfirmed photo is named, so the page can ask and try again (launch Phase 14, increment 5).
       res.status(err.status).json({
         error: err.code, message: err.message,
+        // Every refusal's sentence is written for the member (some name a count or the photo's problem),
+        // so it is the declared member-facing text; request_reused is a caller's bug, never shown (Phase 17, increment 1).
+        ...(err.code === "request_reused" ? {} : { memberMessage: err.message }),
         ...(err.code === "photo_confirmation_required" ? { uploadKey: body.data.uploadKey } : {}),
       });
       return;

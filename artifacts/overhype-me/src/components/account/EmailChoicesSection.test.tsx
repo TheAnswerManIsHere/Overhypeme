@@ -37,7 +37,7 @@ describe("EmailChoicesSection", () => {
     let fail = true;
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method !== "PUT") return json(200, { choices: { fact_of_the_day: true, product_news: true } });
-      if (fail) return json(500, { error: "Could not save your email choice. Try again." });
+      if (fail) return json(500, { error: "Could not save your email choice. Try again.", memberMessage: "Could not save your email choice. Try again." });
       return json(200, { choices: { fact_of_the_day: true, product_news: false } });
     });
     vi.stubGlobal("fetch", fetchMock);

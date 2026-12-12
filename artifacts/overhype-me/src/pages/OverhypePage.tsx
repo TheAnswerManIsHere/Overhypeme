@@ -37,6 +37,7 @@ import {
   setOverhypeVisibility,
   type OverhypeView,
 } from "@/components/ai-picture/pictureApi";
+import { DELETE_REFUSALS, failureCopy } from "@/lib/failure-copy";
 
 export default function OverhypePage() {
   const [, params] = useRoute("/o/:slug");
@@ -93,7 +94,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
       toast(next ? { title: "Your Overhype is public" } : { title: "Your Overhype is private", description: CACHED_COPY_NOTICE });
       await queryClient.invalidateQueries({ queryKey: pictureKeys.overhype(o.slug) });
     } catch (err) {
-      toast({ title: err instanceof Error ? err.message : "We couldn't change who can see this Overhype.", variant: "destructive" });
+      toast({ title: failureCopy(err, { fallback: "We couldn't change who can see this Overhype. Try again." }), variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -111,7 +112,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
       toast({ title: "Overhype deleted", description: "You can restore it from Recently deleted in your Library." });
       setLocation("/library?tab=deleted");
     } catch (err) {
-      toast({ title: (err as Error).message, variant: "destructive" });
+      toast({ title: failureCopy(err, { fallback: "We couldn't delete this Overhype. Try again.", codes: DELETE_REFUSALS }), variant: "destructive" });
       setBusy(false);
     }
   };

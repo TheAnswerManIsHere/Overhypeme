@@ -14,10 +14,12 @@ import { uploadUserImage } from "@/lib/image-upload";
 import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
+import { PHOTO_UPLOAD_FAILED, failureCopy, throwFailure } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message) || fallback;
+/** Worded by the failure-copy table, a refusal's reason by its member-facing text; never the server's own error (Phase 17, increment 1). */
+const messageOf = (err: unknown, fallback: string) => failureCopy(err, { fallback });
 
 /**
  * The member's picture on Profile: their uploaded photo, or their initial
@@ -230,7 +232,7 @@ export function useProfilePhoto(): ProfilePhoto {
       try {
         await uploadAndSetPhoto(file);
       } catch (err: unknown) {
-        setError(messageOf(err, "Photo upload failed."));
+        setError(messageOf(err, PHOTO_UPLOAD_FAILED));
       }
       return;
     }
@@ -247,7 +249,7 @@ export function useProfilePhoto(): ProfilePhoto {
       await uploadAndSetPhoto(cropped);
       setCropFile(null);
     } catch (err: unknown) {
-      setCropError(messageOf(err, "Photo upload failed."));
+      setCropError(messageOf(err, PHOTO_UPLOAD_FAILED));
       setCropRefused(err instanceof ProfilePhotoRefusedError);
     }
   }
@@ -271,7 +273,7 @@ export function useProfilePhoto(): ProfilePhoto {
       await setProfileImageFromUpload(objectPath);
       await refreshPicture();
     } catch (err: unknown) {
-      setError(messageOf(err, "Could not change your photo."));
+      setError(messageOf(err, "Your photo didn't save. Try again."));
       // A refusal may carry a verdict the picker had not read yet: re-read it so the thumbnail is marked.
       await refreshPicture().catch(() => undefined);
     } finally {
@@ -290,13 +292,10 @@ export function useProfilePhoto(): ProfilePhoto {
     setUploading(true);
     try {
       const res = await fetch(`${BASE_URL}api/users/me/profile-image`, { method: "DELETE", credentials: "include" });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Could not remove your picture.");
-      }
+      if (!res.ok) await throwFailure(res);
       await refreshPicture();
     } catch (err: unknown) {
-      setError(messageOf(err, "Could not remove your picture."));
+      setError(messageOf(err, "Your picture wasn't removed. Try again."));
       throw err;
     } finally {
       setUploading(false);

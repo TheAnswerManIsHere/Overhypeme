@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/switch";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { EMAIL_LISTS, type EmailListTopic } from "@/lib/emailLists";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 const ENDPOINT = `${BASE_URL}api/users/me/email-choices`;
@@ -52,7 +53,7 @@ export function EmailChoicesSection() {
         return;
       }
       if (!res.ok || !data.choices) {
-        setFailed({ topic, subscribed, message: data.error ?? "That didn't save." });
+        setFailed({ topic, subscribed, message: failureCopy(failureOf(res.status, data), { fallback: "That didn't save. Try again." }) });
         return;
       }
       queryClient.setQueryData<EmailChoices>(EMAIL_CHOICES_QUERY_KEY, { choices: data.choices, blocked: data.blocked ?? null });

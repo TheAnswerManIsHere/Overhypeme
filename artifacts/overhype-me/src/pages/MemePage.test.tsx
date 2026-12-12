@@ -362,7 +362,7 @@ describe("MemePage — what the meme is, who is looking, and the next step", () 
   });
 
   it.each([
-    ["a server refusal", () => new Response(JSON.stringify({ error: "The site is paused for maintenance." }), { status: 503 }), /paused for maintenance/],
+    ["a server refusal", () => new Response(JSON.stringify({ error: "server words", code: "READ_ONLY_MODE" }), { status: 503 }), /undergoing maintenance/],
     ["a request that never completes", () => { throw new TypeError("Failed to fetch"); }, /didn't work/],
   ] as const)("a failed Make it public (%s) says why, gives the button back and leaves it private", async (_l, fail, message) => {
     user = { id: "creator-9" };

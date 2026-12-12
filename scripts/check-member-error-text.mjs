@@ -15,7 +15,7 @@
  * screen) has no complete textual signature. What it catches:
  *   - `.error` / `.message` read off a name that conventionally holds a
  *     response body or an exception (`data`, `body`, `res`, `err`, `e`, …),
- *     including `(x as Error).message`;
+ *     including `(x as Error).message`, or destructured out of one;
  *   - `String(err)` and `${err}` on such a name;
  *   - a native `alert(`, `confirm(` or `prompt(` call.
  * The defence is architectural: `failureCopy(err, { fallback })` is the easy
@@ -73,6 +73,10 @@ export const SHAPES = [
   {
     pattern: new RegExp(`(?<![\\w$])(?:${HOLDERS})\\??\\.(?:error|message|detail|error_description)\\b`, "g"),
     hint: "reads .error/.message off a response body or exception — use failureCopy(err, { fallback }) from @/lib/failure-copy",
+  },
+  {
+    pattern: new RegExp(`\\{[^{}]*\\b(?:error|message)\\b[^{}]*\\}\\s*=\\s*(?:await\\s+)?\\(?\\s*(?:${HOLDERS})\\b`, "g"),
+    hint: "destructures error/message out of a response body or exception — use failureCopy(err, { fallback }) from @/lib/failure-copy",
   },
   {
     pattern: /\bas\s+[A-Za-z]*Error\s*\)\??\.message\b/g,

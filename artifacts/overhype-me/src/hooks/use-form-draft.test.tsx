@@ -339,7 +339,8 @@ describe("useFormDraft", () => {
       await vi.advanceTimersByTimeAsync(50);
     });
     expect(result.current.status).toBe("error");
-    expect(result.current.error).toBe("server exploded");
+    // Never the exception's own text (Phase 17, increment 1).
+    expect(result.current.error).toBe("Your draft couldn't be saved on this device.");
   });
 
   it("refreshes the relative-time label on an interval", async () => {

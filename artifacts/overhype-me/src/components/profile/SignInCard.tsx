@@ -11,6 +11,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { SignInMethods } from "@/components/account/SignInMethods";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -77,12 +78,12 @@ export function SignInCard({ profile, linkSuccess, linkError }: { profile: UserP
         body: JSON.stringify(body),
       });
       const data = (await res.json()) as { message?: string; error?: string };
-      if (!res.ok) { setError(data.error ?? "Failed to update password."); return; }
-      setSuccess(data.message ?? "Password updated successfully.");
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), { fallback: "Your password didn't change. Try again." })); return; }
+      setSuccess("Your password is updated.");
       close();
       await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
     } finally {
       setLoading(false);
     }

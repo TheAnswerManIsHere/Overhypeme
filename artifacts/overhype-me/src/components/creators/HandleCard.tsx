@@ -12,9 +12,10 @@ import { useToast } from "@/hooks/use-toast";
 import { HandleField, useHandleStatus } from "./HandleField";
 import { creatorHref } from "./CreatorName";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
-import { changeMyHandle, creatorKeys, fetchMyHandle } from "./creatorApi";
+import { HANDLE_CHANGE_FAILED, changeMyHandle, creatorKeys, fetchMyHandle } from "./creatorApi";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { failureCopy } from "@/lib/failure-copy";
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
@@ -48,7 +49,7 @@ export function HandleCard() {
       setValue((v) => (v === sent ? null : v));
       toast({ title: `Your handle is now @${next.handle}`, description: `Links to @${current} keep working for 30 days.` });
     } catch (err) {
-      toast({ title: (err as Error).message, variant: "destructive" });
+      toast({ title: failureCopy(err, HANDLE_CHANGE_FAILED), variant: "destructive" });
     } finally {
       setSaving(false);
       setSentHandle(null);

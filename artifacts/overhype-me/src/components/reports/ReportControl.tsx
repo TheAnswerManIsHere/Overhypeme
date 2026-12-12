@@ -14,6 +14,7 @@ import { focusReadingPosition } from "@/lib/dialogFocus";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { reportDetailsLimit, reportPath, type ReportKind } from "@/lib/reportLink";
 import { LEGAL_CATEGORIES, REPORT_CATEGORIES, type ReportCategory } from "@/lib/reportCategories";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 type Reportable = Exclude<ReportKind, "photo">;
 
@@ -100,7 +101,7 @@ function ReportWindow({ kind, targetKey, path, onClose }: { kind: Reportable; ta
       if (res.status === 409 && data.code === "already_reported") { setOutcome({ state: "already" }); return; }
       if (res.status === 429) { setError("You've sent a lot of reports in the last hour. Try again later."); return; }
       if (res.status === 401) { setError("Your session has ended. Sign in again to report this."); return; }
-      if (!res.ok) { setError(data.error ?? "Your report could not be sent. Please try again."); return; }
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), { fallback: "Your report could not be sent. Please try again." })); return; }
       setOutcome({ state: "received", reference: data.reference ?? "" });
     } catch {
       setError("Your report could not be sent. Check your connection and try again.");

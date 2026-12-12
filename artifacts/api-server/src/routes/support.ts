@@ -66,7 +66,7 @@ router.post("/support/contact", async (req: Request, res: Response) => {
 
   const perIp = await checkSharedRateLimit({ endpoint: "support.contact", ip }, SUPPORT_LIMITS.perIp);
   if (!perIp.allowed) {
-    res.status(429).json({ error: "Too many messages from here. Please try again later.", code: "RATE_LIMITED" });
+    res.status(429).json({ error: "Too many messages from here. Please try again later.", memberMessage: "Too many messages from here. Please try again later.", code: "RATE_LIMITED" });
     return;
   }
 
@@ -75,23 +75,24 @@ router.post("/support/contact", async (req: Request, res: Response) => {
     return;
   }
   if (typeof body.formStartedAt === "number" && Date.now() - body.formStartedAt < MIN_FORM_AGE_MS) {
-    res.status(400).json({ error: "That was quicker than anyone can type. Please try again." });
+    res.status(400).json({ error: "That was quicker than anyone can type. Please try again.", memberMessage: "That was quicker than anyone can type. Please try again." });
     return;
   }
 
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (email.length > 320 || !isEmailShape(email)) {
-    res.status(400).json({ error: "Enter the email address we should reply to.", field: "email" });
+    res.status(400).json({ error: "Enter the email address we should reply to.", memberMessage: "Enter the email address we should reply to.", field: "email" });
     return;
   }
   if (!isCategory(body.category)) {
-    res.status(400).json({ error: "Choose what your message is about.", field: "category" });
+    res.status(400).json({ error: "Choose what your message is about.", memberMessage: "Choose what your message is about.", field: "category" });
     return;
   }
   const category = body.category;
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (message.length < MESSAGE_MIN || message.length > MESSAGE_MAX) {
-    res.status(400).json({ error: `Your message needs between ${MESSAGE_MIN} and ${MESSAGE_MAX} characters.`, field: "message" });
+    const lengthRule = `Your message needs between ${MESSAGE_MIN} and ${MESSAGE_MAX} characters.`;
+    res.status(400).json({ error: lengthRule, memberMessage: lengthRule, field: "message" });
     return;
   }
 
@@ -104,7 +105,7 @@ router.post("/support/contact", async (req: Request, res: Response) => {
   // Per address after the captcha, so a script cannot spend a real person's allowance.
   const perEmail = await checkSharedRateLimit({ endpoint: "support.contact", recipientEmail: email }, SUPPORT_LIMITS.perEmail);
   if (!perEmail.allowed) {
-    res.status(429).json({ error: "We've had a few messages from this address already. We'll reply to those first.", code: "RATE_LIMITED" });
+    res.status(429).json({ error: "We've had a few messages from this address already. We'll reply to those first.", memberMessage: "We've had a few messages from this address already. We'll reply to those first.", code: "RATE_LIMITED" });
     return;
   }
 

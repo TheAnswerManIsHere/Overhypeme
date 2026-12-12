@@ -10,6 +10,7 @@ import type { AspectRatio } from "@/components/meme-builder/types";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import type { VisibilityCopy } from "@/components/meme-builder/copy";
+import { FailedRequest, failureOf } from "@/lib/failure-copy";
 
 export interface GagOption {
   gagId: number;
@@ -107,48 +108,47 @@ export const pictureKeys = {
   overhype: (slug: string) => ["overhypes", slug] as const,
 };
 
-/** An error carrying the server's status and its message for the member. */
-export class PictureRequestError extends Error {
-  constructor(readonly status: number, readonly code: string | null, message: string) {
-    super(message);
-  }
+/**
+ * A failed picture request, recognised (status, code, the declared member-facing text) for
+ * failureCopy; it never carries the server's own error text (Phase 17, increment 1).
+ */
+export class PictureRequestError extends FailedRequest {
+  get status(): number { return this.failure.status ?? 0; }
+  get code(): string | null { return this.failure.code; }
 }
 
-async function readJson<T>(res: Response, fallback: string): Promise<T> {
+async function readJson<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    const b = body as { error?: string; message?: string } | null;
-    throw new PictureRequestError(res.status, b?.error ?? null, b?.message ?? fallback);
-  }
+  if (!res.ok) throw new PictureRequestError(failureOf(res.status, body));
   return body as T;
 }
 
 export function fetchPictureOptions(factId: string): Promise<PictureOptions> {
   return fetch(`/api/facts/${encodeURIComponent(factId)}/picture-options`, { credentials: "include" })
-    .then((r) => readJson<PictureOptions>(r, "We couldn't load this fact's Overhypes."));
+    .then((r) => readJson<PictureOptions>(r));
 }
 
 /** How long a new Overhype in this look usually takes: its engine's measured time, or null before it is measured (plan PLAN_OVERHYPE_GUIDANCE.md). */
 export function fetchTypicalTime(lookStyleId: string | null): Promise<MemberPacing | null> {
   const q = lookStyleId ? `?${new URLSearchParams({ look: lookStyleId })}` : "";
   return fetch(`/api/member-pictures/typical-time${q}`, { credentials: "include" })
-    .then((r) => readJson<{ pacing: MemberPacing | null }>(r, "We couldn't read how long it takes."))
+    .then((r) => readJson<{ pacing: MemberPacing | null }>(r))
     .then((b) => b.pacing ?? null);
 }
 
 export function fetchLookStyles(): Promise<LookStyle[]> {
   return fetch("/api/look-styles", { credentials: "include" })
-    .then((r) => readJson<LookStyle[]>(r, "We couldn't load the styles."));
+    .then((r) => readJson<LookStyle[]>(r));
 }
 
 export function fetchMemberPictures(): Promise<{ pictures: MemberPictureState[]; credits: number }> {
   return fetch("/api/member-pictures", { credentials: "include" })
-    .then((r) => readJson<{ pictures: MemberPictureState[]; credits: number }>(r, "We couldn't load your Overhypes."));
+    .then((r) => readJson<{ pictures: MemberPictureState[]; credits: number }>(r));
 }
 
 export function fetchMemberPicture(attemptId: number): Promise<{ picture: MemberPictureState; credits: number }> {
   return fetch(`/api/member-pictures/${attemptId}`, { credentials: "include" })
-    .then((r) => readJson<{ picture: MemberPictureState; credits: number }>(r, "We couldn't read this Overhype."));
+    .then((r) => readJson<{ picture: MemberPictureState; credits: number }>(r));
 }
 
 /** A photo's stored subject check (plan PLAN_PHASE7_OVERHYPES.md §1): asked when it was uploaded, then only read. */
@@ -162,7 +162,7 @@ export type StoredSubjectCheck =
 /** A photo's stored check, read only: never starts one. */
 export function readPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck> {
   return fetch(`/api/users/me/uploads/subject-check?${new URLSearchParams({ path: uploadKey })}`, { credentials: "include" })
-    .then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r, "We couldn't read this photo's check."))
+    .then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r))
     .then((b) => b.subjectCheck);
 }
 
@@ -173,7 +173,7 @@ export function requestPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path: uploadKey }),
-  }).then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r, "We couldn't check this photo — try again."))
+  }).then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r))
     .then((b) => b.subjectCheck);
 }
 
@@ -230,14 +230,13 @@ export async function fetchOverhype(slug: string): Promise<OverhypeView | "priva
   if (res.status === 403) {
     const b = (await res.json().catch(() => null)) as { private?: boolean } | null;
     if (b?.private) return "private";
-    throw new PictureRequestError(403, null, "We couldn't load this Overhype.");
+    throw new PictureRequestError(failureOf(403, b));
   }
-  return readJson<OverhypeView>(res, "We couldn't load this Overhype.");
+  return readJson<OverhypeView>(res);
 }
 
 /** The owner's visibility switch. */
 export async function setOverhypeVisibility(slug: string, isPublic: boolean): Promise<{ isPublic: boolean }> {
-  const failed = "We couldn't change who can see this Overhype.";
   let r: Response;
   try {
     r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/visibility`, {
@@ -247,21 +246,19 @@ export async function setOverhypeVisibility(slug: string, isPublic: boolean): Pr
       body: JSON.stringify({ isPublic }),
     });
   } catch {
-    // The request never completed: nothing changed, and the member is told so.
-    throw new PictureRequestError(0, null, `${failed} Check your connection and try again.`);
+    // The request never completed: nothing changed, and the member is told so (no connection).
+    throw new PictureRequestError(failureOf(null, null));
   }
-  // This route's refusals, and the read-only pause's, carry their reason for
-  // the member in `error`, where `readJson` expects a code: show it, never
-  // the generic line over a reason the server gave (plan PLAN_ITEM_PAGES.md, C3).
-  const body = (await r.json().catch(() => null)) as { isPublic: boolean; error?: string; message?: string } | null;
-  if (!r.ok) throw new PictureRequestError(r.status, null, body?.message ?? body?.error ?? failed);
+  // A refusal (the Legendary gate, the read-only pause) is recognised by its code and worded by the page.
+  const body = (await r.json().catch(() => null)) as { isPublic: boolean } | null;
+  if (!r.ok) throw new PictureRequestError(failureOf(r.status, body));
   return body as { isPublic: boolean };
 }
 
 /** The owner's delete: today's soft-delete of a member picture, by its id. */
 export function deleteOverhype(aiImageId: number): Promise<void> {
   return fetch(`/api/users/me/ai-images/${aiImageId}`, { method: "DELETE", credentials: "include" })
-    .then((r) => readJson<unknown>(r, "We couldn't delete this Overhype.")).then(() => undefined);
+    .then((r) => readJson<unknown>(r)).then(() => undefined);
 }
 
 /** One of the member's finished pictures (`GET /users/me/ai-images`). */
@@ -275,7 +272,7 @@ export function fetchFinishedPictures(factId: string, cursor: string | null): Pr
   const q = new URLSearchParams({ imageType: "member_picture", factId });
   if (cursor) q.set("cursor", cursor);
   return fetch(`/api/users/me/ai-images?${q}`, { credentials: "include" })
-    .then((r) => readJson<{ images: FinishedPicture[]; nextCursor: string | null }>(r, "We couldn't load your Overhypes."));
+    .then((r) => readJson<{ images: FinishedPicture[]; nextCursor: string | null }>(r));
 }
 
 /** The URL a style's sample is shown from, or null when it has none. */

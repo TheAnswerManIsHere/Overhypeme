@@ -24,6 +24,7 @@ import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { INVITE_REQUIRED_CODE } from "@/lib/inviteOnly";
 import { InviteRequired, useInviteCheck } from "@/components/account/InviteGate";
 import { signupReasonFor } from "@/lib/makeSignup";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /** Marks the method this device last signed in with (Issue #846; device-only, David 2026-11-01). */
 function LastUsedBadge({ method, last, onPrimary = false }: { method: LastSignInMethod; last: LastSignInMethod | null; onPrimary?: boolean }) {
@@ -71,6 +72,15 @@ function getAuthError(): string | null {
   }
   if (err === "read_only_signup") {
     return "New accounts are paused for a short while. If you already have an account, sign in with it; otherwise please try again shortly.";
+  }
+  if (err === "account_deactivated") {
+    return "This account is closed, so it can't sign in. If you think that's a mistake, contact support.";
+  }
+  if (err === "provider_unavailable") {
+    return "That sign-in method isn't available right now. Sign in with your email and password, or try again later.";
+  }
+  if (err === "signed_out") {
+    return "You're signed out. Sign in, then connect it from your account.";
   }
   if (err === "unverified_provider_email") {
     return "That sign-in didn't confirm your email address, and an account already uses it. Sign in with your password, or reset it from \"Forgot password\".";
@@ -244,7 +254,7 @@ export default function Login() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Something went wrong");
+        setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't work. Try again." }));
         setErrorCode(typeof data.code === "string" ? data.code : null);
         return;
       }
@@ -261,8 +271,8 @@ export default function Login() {
       const pending = await fetch("/api/auth/pending-identity", { credentials: "include" }).catch(() => null);
       if (pending?.ok) { window.location.href = "/sign-in/connect"; return; }
       window.location.href = getFromParam() ?? "/";
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(failureCopy(err, { fallback: "That didn't work. Try again." }));
     } finally {
       setLoading(false);
     }

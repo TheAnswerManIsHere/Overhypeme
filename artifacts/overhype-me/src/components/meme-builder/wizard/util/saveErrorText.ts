@@ -1,17 +1,16 @@
 /**
- * @purpose The words a failed meme save shows the member (#1357): the server's `message` when it sends one, its `error` when that is already a sentence, and otherwise a plain "try again" — never a raw code such as `render_failed`.
+ * @purpose The words a failed meme save shows the member (#1357; Phase 17, increment 1): worded by the failure-copy table from the answer's code and status, or the refusal's declared member-facing text — never the server's `error` or a raw code such as `render_failed`.
  * @subsystem studio
  */
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
-const FALLBACK = "We couldn't save your meme. Try saving again.";
+const SAVE_FAILED = { fallback: "We couldn't save your meme. Try saving again." };
 
-/** A machine code: lower-case words joined by underscores, with no spaces. */
-const CODE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+export function saveErrorText(body: unknown, status: number): string {
+  return failureCopy(failureOf(status, body), SAVE_FAILED);
+}
 
-export function saveErrorText(body: unknown, _status: number): string {
-  if (!body || typeof body !== "object") return FALLBACK;
-  const { message, error } = body as { message?: unknown; error?: unknown };
-  if (typeof message === "string" && message.trim()) return message;
-  if (typeof error === "string" && error.trim() && !CODE.test(error.trim())) return error;
-  return FALLBACK;
+/** The words for whatever a save threw: a refused answer or a dropped connection. */
+export function saveFailureText(err: unknown): string {
+  return failureCopy(err, SAVE_FAILED);
 }

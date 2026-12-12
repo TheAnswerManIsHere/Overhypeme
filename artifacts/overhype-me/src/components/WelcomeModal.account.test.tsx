@@ -58,7 +58,7 @@ describe("the welcome sheet for a signed-in account", () => {
   });
 
   it("keeps what was typed and offers Save again when the write is refused", async () => {
-    mutateAsync.mockRejectedValue({ data: { error: "Name contains disallowed text" } });
+    mutateAsync.mockRejectedValue({ status: 400, data: { error: "Name contains disallowed text", memberMessage: "Name contains disallowed text" } });
     await openAndSave();
     expect((await screen.findAllByTestId("identity-save-error"))[0]!.textContent).toContain("disallowed");
     expect(screen.getAllByTestId("identity-save")[0]).not.toHaveProperty("disabled", true);

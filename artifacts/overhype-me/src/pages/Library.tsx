@@ -31,6 +31,7 @@ import { matchesAllWords } from "@workspace/api-zod";
 import { useUrlFilter } from "@/hooks/use-url-filter";
 import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { LIKED_LIST_KEY } from "@/components/library/likedKey";
+import { DELETE_REFUSALS, FailedRequest, failureCopy, failureFromResponse } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -103,10 +104,9 @@ interface RecentlyDeleted {
   restoreWindowDays: number;
 }
 
-/** Reads a failed response's `error` message, so a refusal reaches the person as the server gave it. */
-async function failure(res: Response, fallback: string): Promise<Error> {
-  const body = await res.json().catch(() => null) as { error?: string } | null;
-  return new Error(body?.error ?? fallback);
+/** Recognises a failed response for the toast, which words it by code and status, never by the server's text (Phase 17, increment 1). */
+async function failure(res: Response): Promise<Error> {
+  return new FailedRequest(await failureFromResponse(res));
 }
 
 /**
@@ -300,7 +300,7 @@ export default function Library() {
       credentials: "include",
       ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
     });
-    if (!res.ok) throw await failure(res, method === "DELETE" || url.endsWith("/purge") ? "Delete failed" : "Restore failed");
+    if (!res.ok) throw await failure(res);
     await Promise.all([...lists, "my-recently-deleted"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   }
 
@@ -810,7 +810,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
       await onPurge(item);
       toast({ title: `${KIND_LABEL[item.kind]} deleted for good` });
     } catch (err) {
-      toast({ variant: "destructive", title: "Delete failed", description: err instanceof Error ? err.message : undefined });
+      toast({ variant: "destructive", title: "That didn't delete", description: failureCopy(err, { fallback: "Try again in a moment.", codes: DELETE_REFUSALS }) });
     } finally {
       setPurging(null);
       setConfirming(null);
@@ -823,7 +823,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
       await onRestore(item);
       toast({ title: `${KIND_LABEL[item.kind]} restored` });
     } catch (err) {
-      toast({ variant: "destructive", title: "Restore failed", description: err instanceof Error ? err.message : undefined });
+      toast({ variant: "destructive", title: "That didn't restore", description: failureCopy(err, { fallback: "Try again in a moment." }) });
     } finally {
       setRestoring(null);
     }

@@ -137,7 +137,7 @@ interface ArachnidScanColumns {
 const objectStorageService = new ObjectStorageService();
 
 function tooLarge(res: Response): null {
-  res.status(413).json({ error: `File too large. Maximum upload size is ${MAX_UPLOAD_SIZE_MB}MB.` });
+  res.status(413).json({ error: `File too large. Maximum upload size is ${MAX_UPLOAD_SIZE_MB}MB.`, memberMessage: `File too large. Maximum upload size is ${MAX_UPLOAD_SIZE_MB}MB.` });
   return null;
 }
 
@@ -166,7 +166,7 @@ async function screenUpload(
   if (variant === "avatar") {
     const format = AVATAR_ACCEPTED_TYPES.get(contentType);
     if (!format) {
-      res.status(400).json({ error: "Only JPEG, PNG, WebP, or GIF images are accepted" });
+      res.status(400).json({ error: "Only JPEG, PNG, WebP, or GIF images are accepted", memberMessage: "Only JPEG, PNG, WebP, or GIF images are accepted" });
       return null;
     }
     // The bytes are opened, as a meme photo's are: a file that is not the
@@ -185,14 +185,14 @@ async function screenUpload(
     // limitInputPixels applies to the re-encode below.
     const pages = meta.pages ?? 1;
     if (meta.width * meta.height > MAX_CONVERT_PIXELS) {
-      res.status(422).json({ error: "The uploaded image is too large to use. Try a smaller photo." });
+      res.status(422).json({ error: "The uploaded image is too large to use. Try a smaller photo.", memberMessage: "The uploaded image is too large to use. Try a smaller photo." });
       return null;
     }
     return { variant: "avatar", format, animated: pages > 1 };
   }
   const claimed = MEME_ACCEPTED_TYPES.get(contentType);
   if (!claimed) {
-    res.status(415).json({ error: "Only JPEG, PNG or HEIC uploads are accepted." });
+    res.status(415).json({ error: "Only JPEG, PNG or HEIC uploads are accepted.", memberMessage: "Only JPEG, PNG or HEIC uploads are accepted." });
     return null;
   }
   if (buffer.length > MAX_UPLOAD_BYTES) return tooLarge(res);
@@ -205,14 +205,14 @@ async function screenUpload(
   }
   if (meta.format !== claimed.format || !meta.width || !meta.height) return notValid(res, claimed.label);
   if (claimed.format !== "jpeg" && meta.width * meta.height > MAX_CONVERT_PIXELS) {
-    res.status(422).json({ error: "The uploaded image is too large to use. Try a smaller photo." });
+    res.status(422).json({ error: "The uploaded image is too large to use. Try a smaller photo.", memberMessage: "The uploaded image is too large to use. Try a smaller photo." });
     return null;
   }
   return { variant: "meme", claimed };
 }
 
 function notValid(res: Response, label: string): null {
-  res.status(422).json({ error: `The uploaded file is not a valid ${label} image.` });
+  res.status(422).json({ error: `The uploaded file is not a valid ${label} image.`, memberMessage: `The uploaded file is not a valid ${label} image.` });
   return null;
 }
 
@@ -329,6 +329,8 @@ async function admitByDailyAllowance(req: Request, res: Response): Promise<boole
   res.setHeader("Retry-After", String(retryAfter));
   res.status(429).json({
     error: "Daily upload limit reached. Try again later.",
+    // The limit as a code and data; the client words it (Phase 17, increment 1; its offer is increment 5).
+    code: "upload_limit_reached",
     limit: rl.limit,
     retryAfterSeconds: retryAfter,
   });
@@ -373,7 +375,7 @@ async function runLayer1Moderation(
     } catch (err) {
       req.log.error({ err }, "[user-upload] quarantine write failed for Arachnid match");
     }
-    res.status(422).json({ error: GENERIC_REJECT_MESSAGE });
+    res.status(422).json({ error: GENERIC_REJECT_MESSAGE, memberMessage: GENERIC_REJECT_MESSAGE });
     return { state: "rejected" };
   }
   if (scan.outcome === "error") {
@@ -443,7 +445,7 @@ async function runNsfwClassifier(
       } catch (qErr) {
         req.log.error({ err: qErr }, "[user-upload] quarantine failed for NSFW classifier reject");
       }
-      res.status(422).json({ error: GENERIC_REJECT_MESSAGE });
+      res.status(422).json({ error: GENERIC_REJECT_MESSAGE, memberMessage: GENERIC_REJECT_MESSAGE });
       return { state: "rejected" };
     }
     if (decision.outcome === "paused") return refuseWhilePaused(req, res);

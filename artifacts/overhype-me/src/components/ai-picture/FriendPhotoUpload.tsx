@@ -7,6 +7,7 @@ import { uploadUserImage } from "@/lib/image-upload";
 import { MEME_PICKER_ACCEPT, browserShows, imageTypeOf } from "@/lib/image-types";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { failureCopy } from "@/lib/failure-copy";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -38,7 +39,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
       onUploaded({ objectPath: res.objectPath, previewUrl });
     } catch (err) {
       onUploaded(null);
-      setError((err as Error).message || "That photo didn't upload. Try another.");
+      setError(failureCopy(err, { fallback: "That photo didn't upload. Try another." }));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";

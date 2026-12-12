@@ -101,7 +101,7 @@ router.patch("/overhypes/:slug/visibility", async (req: Request, res: Response) 
   const o = await loadOverhype(slug);
   if (!o || !o.isLive || !o.factIsActive || o.ownerId !== req.user.id) { res.status(404).json({ error: "Overhype not found" }); return; }
   if (!parsed.data.isPublic && !(await can(principalFromRequest(req), "meme_private_visibility"))) {
-    res.status(403).json({ error: "Private Overhypes are a Legendary feature", upgradeRequired: true });
+    res.status(403).json({ error: "Private Overhypes are a Legendary feature", code: "private_not_allowed", upgradeRequired: true });
     return;
   }
   await db.update(userAiImagesTable).set({ isPublic: parsed.data.isPublic })

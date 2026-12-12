@@ -12,6 +12,10 @@ import { AlertTriangle, Link2, LogIn, UserPlus } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { InviteRequired, useInviteCheck } from "@/components/account/InviteGate";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
+
+/** Phase 17, increment 1: failures are worded by the failure-copy table, never the server's text. */
+const TRY_AGAIN = { fallback: "That didn't work. Try again." };
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -98,14 +102,14 @@ export default function SignInConnect() {
     setBusy(true);
     setError(null);
     try {
-      const { ok, data } = await postJson("api/auth/local-login", { email: email.trim(), password });
-      if (!ok) { setError(typeof data.error === "string" ? data.error : "That didn't work. Please try again."); return; }
+      const { ok, status, data } = await postJson("api/auth/local-login", { email: email.trim(), password });
+      if (!ok) { setError(failureCopy(failureOf(status, data), TRY_AGAIN)); return; }
       setPassword("");
       // A full load: an account that still needs set-up is sent to its screen,
       // which returns here; otherwise the step shows its confirmation.
       reloadStep();
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setBusy(false);
     }
@@ -115,12 +119,12 @@ export default function SignInConnect() {
     setBusy(true);
     setError(null);
     try {
-      const { ok, data } = await postJson("api/auth/pending-identity/create");
+      const { ok, status, data } = await postJson("api/auth/pending-identity/create");
       if (ok && typeof data.redirect === "string") { window.location.href = data.redirect; return; }
       if (data.code === "PENDING_EXPIRED") { setLoad({ state: "expired" }); return; }
-      setError(typeof data.error === "string" ? data.error : "That didn't work. Please try again.");
-    } catch {
-      setError("Network error. Please try again.");
+      setError(failureCopy(failureOf(status, data), TRY_AGAIN));
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setBusy(false);
     }
@@ -132,14 +136,14 @@ export default function SignInConnect() {
     setError(null);
     try {
       const body = load.state === "ready" && load.pending.signedIn?.needsPassword ? { password: confirmPassword } : {};
-      const { ok, data } = await postJson("api/auth/pending-identity/connect", body);
+      const { ok, status, data } = await postJson("api/auth/pending-identity/connect", body);
       // Back to where the sign-in began: the server returns the pending sign-in's safe destination.
       if (ok) { window.location.href = typeof data.returnTo === "string" ? data.returnTo : BASE_URL; return; }
       if (data.code === "PENDING_EXPIRED") { setLoad({ state: "expired" }); return; }
       if (typeof data.code === "string" && ACCOUNT_STATE_CODES.has(data.code)) { reloadStep(); return; }
-      setError(typeof data.error === "string" ? data.error : "That didn't work. Please try again.");
-    } catch {
-      setError("Network error. Please try again.");
+      setError(failureCopy(failureOf(status, data), TRY_AGAIN));
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setBusy(false);
     }
