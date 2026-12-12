@@ -535,7 +535,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await page.getByTestId("photo-crop-confirm").click();
     await confirmPhoto(page);
     const dialog = page.getByTestId("profile-photo-crop-dialog");
-    await expect(dialog.getByText("Your photo didn't save. Try again.")).toBeVisible();
+    await expect(dialog.getByText("Your photo didn't upload. Try again, or choose a different photo.")).toBeVisible();
     expect(captured.uploads).toHaveLength(1);
     await expect(page.locator('img[src*="e2e-crop-test"]')).toHaveCount(0);
   });
