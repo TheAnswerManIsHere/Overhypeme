@@ -71,8 +71,7 @@ function Words({ item, missing }: { item: MissingItemKind; missing: Missing }) {
           {item === "meme" ? <p><VoiceLine k="memeGone" /></p> : <p>{The} was deleted by the person who made it.</p>}
         </>
       );
-    case "removed":
-      if (missing.reason === "copyright") return <><Title>Removed</Title><p>{The} was removed in response to a copyright complaint.</p></>;
+    case "removed": {
       if (missing.reason === "guidelines") {
         return (
           <>
@@ -84,8 +83,11 @@ function Words({ item, missing }: { item: MissingItemKind; missing: Missing }) {
           </>
         );
       }
-      if (item === "fact") return <><Title>Removed</Title><p>This fact has been removed. Some truths are too dangerous to be told.</p></>;
-      return <><Title>Removed</Title><p>{The} was removed.</p></>;
+      const line = missing.reason === "copyright" ? `${The} was removed in response to a copyright complaint.`
+        : item === "fact" ? "This fact has been removed. Some truths are too dangerous to be told."
+        : `${The} was removed.`;
+      return <><Title>Removed</Title><p>{line}</p></>;
+    }
   }
 }
 

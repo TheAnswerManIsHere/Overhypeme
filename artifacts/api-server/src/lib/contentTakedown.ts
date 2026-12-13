@@ -3,6 +3,7 @@
  * @subsystem studio
  */
 import { withItemStatus } from "./itemStatus";
+import { resolveTarget } from "./reports/targets";
 import { releaseVendorCopiesForUploads } from "./vendorCleanup";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { db } from "@workspace/db";
@@ -41,7 +42,8 @@ export async function takeDownContent(
 
   return db.transaction(async (tx): Promise<TakedownResult> => {
     // A meme's or an Overhype's status record says it was removed (Phase 17, increment 2), when it was public.
-    const statusKey = item.kind === "photo" ? null : await idOfSlug(tx, item.kind, item.key);
+    const target = item.kind === "photo" ? null : await resolveTarget(item.kind, item.key, tx);
+    const statusKey = target?.exists ? target.key : null;
     const result = statusKey === null
       ? await takeDown(tx)
       : await withItemStatus(tx, item.kind as "meme" | "overhype", statusKey, () => takeDown(tx), { deletedBy: "takedown" });
@@ -123,11 +125,4 @@ export async function takeDownContent(
       : [];
     return { status: "ok", ownerId: row.ownerId, factId: row.factId, wasProfile: cleared.length > 0 };
   }
-}
-
-/** The id behind a meme's or an Overhype's slug, or null when no row has it. */
-async function idOfSlug(tx: Tx, kind: "meme" | "overhype", slug: string): Promise<number | null> {
-  const t = kind === "meme" ? memesTable : userAiImagesTable;
-  const [row] = await tx.select({ id: t.id }).from(t).where(eq(t.permalinkSlug, slug)).limit(1);
-  return row?.id ?? null;
 }

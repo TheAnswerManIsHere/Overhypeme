@@ -396,7 +396,6 @@ export function useRenderIdentity(): RenderIdentity {
   const { user, isAuthenticated } = useAuth();
   const { name, pronouns, pronounsSupplied } = usePersonName();
   const isDismissed = useIdentityDismissed();
-  const deadEnd = useSyncExternalStore(subscribeDeadEnd, getDeadEnd, getDeadEnd);
   const account = user as { displayName?: string | null; pronouns?: string | null } | null;
   return renderIdentityFor(isDismissed, isAuthenticated ? "signedIn" : "signedOut", account, { name, pronouns, pronounsSupplied });
 }

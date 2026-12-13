@@ -204,6 +204,10 @@ export default function Login() {
   // Q41: Sign in and Create account each rotate four lines; one pick per visit to the page.
   const signInLine = useVoiceLine("signIn");
   const createAccountLine = useVoiceLine("createAccount");
+  // A make button's reason always shows; above the invite-only panel the rotating line, which promises an
+  // account the visitor cannot create, does not (Phase 17, increment 2).
+  const rotatingLine = mode === "login" ? signInLine : invite.status === "held" ? createAccountLine : null;
+  const subtitle = signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup") ?? rotatingLine;
   const [registeredEmail, setRegisteredEmail] = useState("");
   // What the resend button answered, shown in the page (no native box: Phase 17, increment 1).
   const [resendNote, setResendNote] = useState<string | null>(null);
@@ -370,13 +374,7 @@ export default function Login() {
             <h1 className="font-display text-3xl font-bold text-foreground tracking-wider">
               {mode === "login" ? "SIGN IN" : "CREATE ACCOUNT"}
             </h1>
-            {(() => {
-              // A make button's reason always shows; above the invite-only panel the rotating line, which
-              // promises an account the visitor cannot create, does not (Phase 17, increment 2).
-              const reason = signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup");
-              const line = reason ?? (mode === "login" ? signInLine : invite.status === "held" ? createAccountLine : null);
-              return line ? <p className="text-muted-foreground mt-2">{line}</p> : null;
-            })()}
+            {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
           </div>
 
           {mode === "register" && invite.status !== "held" ? (

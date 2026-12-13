@@ -8,7 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export interface ButtonProps extends HTMLMotionProps<"button"> {
-  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "outline" | "outlinePrimary" | "ghost" | "danger";
   size?: "sm" | "md" | "lg" | "icon";
   isLoading?: boolean;
 }
@@ -21,6 +21,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       primary: "bg-primary text-primary-foreground border-2 border-primary shadow-[0_0_15px_rgba(249,115,22,0.4)] hover:shadow-[0_0_25px_rgba(249,115,22,0.6)] hover:bg-orange-600 hover:border-orange-600",
       secondary: "bg-secondary text-secondary-foreground border-2 border-transparent hover:bg-secondary/80",
       outline: "bg-transparent text-foreground border-2 border-border hover:border-primary hover:text-primary",
+      // Orange on a dark ground: white on the brand orange measures 2.93:1, under AA's 4.5:1 (Phase 17, increment 2).
+      outlinePrimary: "bg-transparent text-primary border-2 border-primary hover:bg-primary/10",
       ghost: "bg-transparent text-muted-foreground border-2 border-transparent hover:text-foreground hover:bg-secondary/50",
       danger: "bg-destructive/10 text-destructive border-2 border-destructive/20 hover:bg-destructive hover:text-destructive-foreground",
     };

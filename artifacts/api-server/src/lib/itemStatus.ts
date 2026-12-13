@@ -9,6 +9,7 @@ import {
   type ItemStatusClassification, type ItemStatusKind, type ItemStatusReason,
 } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
+import { factPublic, rowRestricted } from "./reports/restrictionSql";
 
 /** Anything that can run the record's reads and writes: `db` or a transaction. */
 export type StatusExecutor = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
@@ -20,15 +21,6 @@ const STATUS_KINDS: readonly string[] = ["fact", "meme", "overhype"];
 /** Whether a report target kind has status records (photos and comments have no public page). */
 export function hasStatusRecord(kind: string): kind is ItemKind {
   return STATUS_KINDS.includes(kind);
-}
-
-/**
- * An unlifted restriction on the row, as raw SQL over its table's id (this module cannot import the restriction
- * module, which calls it). The id is spelled with its table's name: a single-table select renders columns
- * unqualified, which inside this subquery would bind to the restriction's own id.
- */
-function restrictedSql(kind: ItemKind, table: "facts" | "memes" | "user_ai_images") {
-  return sql<boolean>`EXISTS (SELECT 1 FROM content_restrictions x WHERE x.target_kind = ${kind} AND x.target_key = (${sql.identifier(table)}.id)::text AND x.lifted_at IS NULL)`.mapWith(Boolean);
 }
 
 /** The item as the status decision reads it: its public address and every reason it may be unavailable. */
@@ -44,39 +36,41 @@ interface ItemNow {
   held: boolean;
   /** The fact is inactive (the fact itself, or an Overhype's fact). */
   factInactive: boolean;
+  /** An unlifted restriction holds the item itself. */
+  restricted: boolean;
 }
 
 async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise<ItemNow | null> {
   const id = Number(key);
   if (!Number.isSafeInteger(id)) return null;
   if (kind === "fact") {
-    const [f] = await ex.select({ isActive: factsTable.isActive, restricted: restrictedSql("fact", "facts") })
+    const [f] = await ex.select({ isActive: factsTable.isActive, restricted: rowRestricted("fact") })
       .from(factsTable).where(eq(factsTable.id, id)).limit(1);
     if (!f) return null;
-    return { address: String(id), publicNow: f.isActive && !f.restricted, deleted: false, ownerLeaving: false, held: false, factInactive: !f.isActive };
+    return { address: String(id), publicNow: f.isActive && !f.restricted, deleted: false, ownerLeaving: false, held: false, factInactive: !f.isActive, restricted: f.restricted };
   }
   if (kind === "meme") {
     const m = memesTable;
     const [row] = await ex.select({
       slug: m.permalinkSlug, isPublic: m.isPublic, status: m.status, deleted: sql<boolean>`(${m.deletedAt} IS NOT NULL)`.mapWith(Boolean),
-      live: liveContent(m), restricted: restrictedSql("meme", "memes"),
+      live: liveContent(m), restricted: rowRestricted("meme"),
     }).from(m).where(eq(m.id, id)).limit(1);
     if (!row) return null;
     return {
       address: row.slug, publicNow: row.isPublic && row.live && row.status === "live" && !row.restricted,
-      deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: row.status !== "live", factInactive: false,
+      deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: row.status !== "live", factInactive: false, restricted: row.restricted,
     };
   }
   const a = userAiImagesTable;
   const [row] = await ex.select({
     slug: a.permalinkSlug, isPublic: a.isPublic, deleted: sql<boolean>`(${a.deletedAt} IS NOT NULL)`.mapWith(Boolean),
-    live: liveContent(a), restricted: restrictedSql("overhype", "user_ai_images"),
-    factPublic: sql<boolean>`(${factsTable.isActive} AND NOT ${restrictedSql("fact", "facts")})`.mapWith(Boolean),
+    live: liveContent(a), restricted: rowRestricted("overhype"),
+    factPublic: sql<boolean>`(${factPublic()})`.mapWith(Boolean),
   }).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(eq(a.id, id)).limit(1);
   if (!row) return null;
   return {
     address: row.slug, publicNow: row.isPublic && row.live && row.factPublic && !row.restricted,
-    deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: false, factInactive: !row.factPublic,
+    deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: false, factInactive: !row.factPublic, restricted: row.restricted,
   };
 }
 
@@ -125,7 +119,8 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
   }
   const [existing] = await ex.select().from(t).where(mine).limit(1);
   const deletedBy = opts.deletedBy ?? (now.deleted ? existing?.deletedBy ?? null : null);
-  const restrictions = await restrictionsSay(ex, kind, k);
+  // Only an item a restriction holds needs its restrictions read.
+  const restrictions = now.restricted ? await restrictionsSay(ex, kind, k) : null;
   let classification: ItemStatusClassification;
   let reason: ItemStatusReason | null = null;
   if (restrictions?.removed) {

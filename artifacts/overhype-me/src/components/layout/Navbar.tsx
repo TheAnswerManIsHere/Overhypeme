@@ -215,8 +215,7 @@ export function Navbar() {
                   <AccountMenuAvatarTrigger avatarUrl={navAvatarUrl} fallbackInitial={accountFallbackInitial} onClick={() => setLocation("/profile")} />
                 </>
               ) : (
-                /* Orange on the dark header, not white on orange: white on the brand orange measures 2.93:1, under AA's 4.5:1 (Phase 17, increment 2). */
-                <Button variant="outline" size="sm" onClick={() => setLocation(loginHrefHere())} className="gap-2 whitespace-nowrap border-primary text-primary hover:bg-primary/10">
+                <Button variant="outlinePrimary" size="sm" onClick={() => setLocation(loginHrefHere())} className="gap-2 whitespace-nowrap">
                   <LogIn className="w-4 h-4" /> SIGN IN
                 </Button>
               ))}

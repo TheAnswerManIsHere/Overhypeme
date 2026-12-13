@@ -203,9 +203,11 @@ after(async () => {
  * as not found, a deleted item included, which these rows create with no status record (the plan: nothing
  * hidden before status records existed is back-filled). Private keeps its own answer.
  */
-function pageStatus(c: { isPublic: boolean; state: State }, want: string): number {
+function pageStatus(c: { isPublic: boolean; state: State }, want: string, v?: Viewer): number {
   if (want === "viewable") return 200;
   if (want === "private") return 403;
+  // A meme's owner, or an admin, is told their own deleted meme is deleted, record or not.
+  if (want === "removed") return v === "owner" || v === "admin" ? 410 : 404;
   return c.isPublic && c.state === "restricted" ? 410 : 404;
 }
 
@@ -234,8 +236,8 @@ describe("the privacy rule holds on every meme surface", () => {
 
         // The page: the one place "private" is said, and nothing more.
         const page = await request(a).get(`/api/memes/${m.slug}`);
-        assert.equal(page.status, pageStatus(c, want), `page: ${who}`);
-        if (page.status === 410) assert.equal(page.body.code, "ITEM_UNDER_REVIEW", `page says only "under review": ${who}`);
+        assert.equal(page.status, pageStatus(c, want, v), `page: ${who}`);
+        if (page.status === 410) assert.equal(page.body.code, want === "removed" ? "ITEM_DELETED" : "ITEM_UNDER_REVIEW", `page says only why: ${who}`);
         if (want === "private") assert.deepEqual(Object.keys(page.body).sort(), ["error", "private"], `page says only "private": ${who}`);
         if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(page), `page never publicly cached: ${who}`);
 
