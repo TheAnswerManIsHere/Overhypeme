@@ -171,7 +171,8 @@ export async function restrictCopy(tx: Executor, reportId: number, kind: ReportT
     eq(contentRestrictionsTable.cause, "known_copy"), eq(contentRestrictionsTable.reportId, reportId),
   )).limit(1);
   if (prior) return false;
-  await placeRestriction(tx, { kind, key, cause: "known_copy", reportId, placedBy: null });
+  // Only ever reached from `admit`, the arrival path: the copy was never publicly available.
+  await placeRestriction(tx, { kind, key, cause: "known_copy", reportId, placedBy: null, atAdmission: true });
   await insertReportAudit(tx, { kind, key, actorId: null, action: "known_copy_restricted", detail: { reportId, kind, key } });
   return true;
 }

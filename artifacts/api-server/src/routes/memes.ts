@@ -214,11 +214,9 @@ router.post("/memes", async (req: Request, res: Response) => {
  * public (maker's delete, under review, removed); otherwise as one that never existed. An item deleted
  * before status records existed has none, and gets the neutral answer.
  */
-async function answerMissing(res: Response, slug: string, ownerDeleted = false): Promise<void> {
+async function answerMissing(res: Response, slug: string): Promise<void> {
   const status = await statusAnswer("meme", slug);
   if (status) { res.status(410).json({ error: "Meme not available", ...status }); return; }
-  // Its owner (or an admin) is told their own deleted meme is deleted, whatever its record: nothing new is revealed to them.
-  if (ownerDeleted) { res.status(410).json({ error: "Meme not available", code: "ITEM_DELETED", reason: null }); return; }
   res.status(404).json({ error: "Meme not found" });
 }
 
@@ -250,7 +248,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   }
   if (access === "removed") {
     setNoStore(res);
-    await answerMissing(res, slug, req.user?.id === meme.createdById || req.user?.isRealAdmin === true);
+    await answerMissing(res, slug);
     return;
   }
   // A private meme visible to its owner must never be cached publicly.
@@ -582,7 +580,8 @@ router.delete("/memes/:slug", async (req: Request, res: Response) => {
   await db.transaction((tx) => withItemStatus(tx, "meme", meme.id, () => tx
     .update(memesTable)
     .set(stamp)
-    .where(and(eq(memesTable.id, meme.id), liveContent(memesTable))), { deletedBy: "maker" }));
+    .where(and(eq(memesTable.id, meme.id), liveContent(memesTable)))
+    .returning({ id: memesTable.id }), { deletedBy: "maker", changed: (rows) => rows.length > 0 }));
 
   res.json({ success: true, purgeAfter: stamp.purgeAfter.toISOString() });
 });

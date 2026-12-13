@@ -226,14 +226,15 @@ export default function FactDetail() {
   const [shareOpen, setShareOpen] = useState(false);
   const shareHandled = useRef(false);
   useEffect(() => {
-    if (!shareOnArrival || shareHandled.current || !contentReady || !factId) return;
+    // Only a fact that loaded shares: a pending share would make a dead end ask for a name (round 1).
+    if (!shareOnArrival || shareHandled.current || !contentReady || !factId || !fact) return;
     shareHandled.current = true;
     const params = new URLSearchParams(window.location.search);
     params.delete("share");
     const rest = params.toString();
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
     askBefore(() => setShareOpen(true));
-  }, [shareOnArrival, contentReady, factId, askBefore]);
+  }, [shareOnArrival, contentReady, factId, fact, askBefore]);
 
   // Signed out, only a fact with nothing to draw yet stays here, to offer a meme instead; it needs no name (Issue #1731, version 3).
   const showPictureFlow = isPictureRoute && (builderReady || (!authLoading && !isAuthenticated && fact?.canOverhype === false));
@@ -254,8 +255,11 @@ export default function FactDetail() {
 
 
   if (!addressOk) return <MissingItem item="fact" missing={{ kind: "bad_address" }} />;
+  // A settled failure comes before the identity hold, so the missing-item screen mounts and holds the name ask
+  // back (round 1); only a fact that loaded waits for the identity it renders with.
+  if (!factLoading && factError) return <MissingItem item="fact" missing={missingOf(factError)} onRetry={() => void refetchFact()} />;
   if (factLoading || !contentReady) return <Layout><div className="flex h-[50vh] items-center justify-center"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div></Layout>;
-  if (factError || !fact) return <MissingItem item="fact" missing={factError ? missingOf(factError) : { kind: "not_found" }} onRetry={() => void refetchFact()} />;
+  if (!fact) return <MissingItem item="fact" missing={{ kind: "not_found" }} />;
 
   return (
     <Layout>

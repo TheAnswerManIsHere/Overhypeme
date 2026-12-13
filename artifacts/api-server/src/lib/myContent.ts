@@ -308,7 +308,7 @@ export async function deleteAiImage(userId: string, id: number): Promise<Content
     .update(t)
     .set(stamp)
     .where(and(eq(t.id, id), eq(t.userId, userId), liveContent(t), aiImageIsOwnersOwn(t)))
-    .returning({ id: t.id }), { deletedBy: "maker" }));
+    .returning({ id: t.id }), { deletedBy: "maker", changed: (rows) => rows.length > 0 }));
   return row ? "ok" : "not_found";
 }
 

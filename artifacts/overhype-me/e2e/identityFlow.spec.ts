@@ -66,6 +66,15 @@ test.describe("Identity flow, Phase 1", () => {
     }
   });
 
+  test("moving within the site to a fact that does not exist shows why, with no sheet (Phase 17, increment 2, round 1)", async ({ page }) => {
+    await page.goto("/search?q=e2e");
+    await expect(sheet(page)).toBeVisible();
+    // Leave the landing page inside the app, so the fact page's landing exception has lapsed.
+    await page.evaluate(() => { window.history.pushState({}, "", "/facts/999999999"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(page.getByTestId("missing-item")).toBeVisible();
+    await expectNoSheet(page);
+  });
+
   test("a cold visitor on a tablet reaches the report form and the contact page with no sheet (#1547)", async ({ page }) => {
     await page.setViewportSize({ width: 820, height: 1180 });
     for (const path of ["/report", "/support"]) {

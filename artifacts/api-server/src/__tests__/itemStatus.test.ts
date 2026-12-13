@@ -9,7 +9,7 @@ import express from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { contentReportsTable, contentRestrictionsTable, factsTable, itemStatusRecordsTable, memesTable, usersTable } from "@workspace/db/schema";
+import { contentReportsTable, contentRestrictionsTable, factsTable, imagePromptAttemptsTable, itemStatusRecordsTable, memesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -17,6 +17,7 @@ import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/
 import factsRouter from "../routes/facts.js";
 import memesRouter from "../routes/memes.js";
 import usersRouter from "../routes/users.js";
+import overhypesRouter from "../routes/overhypes.js";
 import adminProvenanceRouter from "../routes/adminProvenance.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -25,7 +26,8 @@ import { placeRestriction } from "../lib/reports/restrictions.js";
 import { dismissReport, upholdReport } from "../lib/reports/actions.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { deactivateFact, reactivateFact } from "../lib/factLifecycle.js";
-import { dropOnPurge, statusAnswer } from "../lib/itemStatus.js";
+import { dropOnPurge, statusAnswer, withItemStatus } from "../lib/itemStatus.js";
+import { takeDownContent } from "../lib/contentTakedown.js";
 
 const PREFIX = "t-itemstatus-";
 const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
@@ -33,6 +35,7 @@ const photos = photoBackgrounds();
 const factIds: number[] = [];
 const reportIds: number[] = [];
 const memeIds: number[] = [];
+const overhypeIds: number[] = [];
 let factId = 0;
 let owner = "";
 let admin = "";
@@ -49,7 +52,7 @@ async function user(name: string, isAdmin = false): Promise<string> {
 
 function app(userId: string | null): express.Express {
   const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-  return buildTestApp(auth, express.Router().use(usersRouter, memesRouter, factsRouter, adminProvenanceRouter));
+  return buildTestApp(auth, express.Router().use(usersRouter, memesRouter, factsRouter, overhypesRouter, adminProvenanceRouter));
 }
 
 async function newMeme(isPublic = true): Promise<{ id: number; slug: string }> {
@@ -58,6 +61,21 @@ async function newMeme(isPublic = true): Promise<{ id: number; slug: string }> {
   if (!isPublic) await db.update(memesTable).set({ isPublic: false }).where(eq(memesTable.id, row!.id));
   memeIds.push(row!.id);
   return { id: row!.id, slug: saved.permalinkSlug };
+}
+
+/** A finished Overhype on a fact, with a public address. */
+async function newOverhype(onFact: number, isPublic = true): Promise<{ id: number; slug: string }> {
+  const [att] = await db.insert(imagePromptAttemptsTable).values({
+    factId: onFact, userId: owner, generationMode: "i2i", subjectRenderMode: "human_identity_i2i", targetEngine: "test",
+    sourceImageAnalysis: {}, identityPolicy: {}, renderControls: {}, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
+    memberRequestId: randomUUID(), memberRequestFingerprint: "x", memberSubject: { kind: "me", name: "Owner", pronouns: "they/them" },
+  } as never).returning({ id: imagePromptAttemptsTable.id });
+  const slug = randomUUID().replace(/-/g, "").slice(0, 12);
+  const [img] = await db.insert(userAiImagesTable).values({
+    userId: owner, factId: onFact, gender: "neutral", storagePath: `/objects/${slug}.png`, imageType: "member_picture", attemptId: att!.id, permalinkSlug: slug, isPublic,
+  } as never).returning({ id: userAiImagesTable.id });
+  overhypeIds.push(img!.id);
+  return { id: img!.id, slug };
 }
 
 /** A report about a meme, open, as intake would leave it. */
@@ -87,6 +105,11 @@ after(async () => {
   if (factIds.length) await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "fact"), inArray(contentRestrictionsTable.targetKey, factIds.map(String))));
   if (reportIds.length) await db.delete(contentReportsTable).where(inArray(contentReportsTable.id, reportIds));
   await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
+  if (overhypeIds.length) {
+    await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "overhype"), inArray(itemStatusRecordsTable.itemKey, overhypeIds.map(String))));
+    await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, overhypeIds));
+    await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
+  }
   if (memeIds.length) await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "meme"), inArray(itemStatusRecordsTable.itemKey, memeIds.map(String))));
   if (factIds.length) await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "fact"), inArray(itemStatusRecordsTable.itemKey, factIds.map(String))));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
@@ -180,6 +203,10 @@ describe("the item status record (Phase 17, increment 2)", () => {
   });
 
   it("a fact taken off the site says removed; one put back answers again; a never-approved fact is never answered", async () => {
+    // Its own fact: the shared one stays live for the tests after it.
+    const own = await insertLiveFact({ text: `${PREFIX}{NAME} retires ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}retires`, aiMemeImages: null }, buildPlaceholderGag());
+    factIds.push(own!.id);
+    const factId = own!.id;
     const pub = await request(app(stranger)).get(`/api/facts/${factId}`);
     assert.equal(pub.status, 200);
     await deactivateFact(factId, admin);
@@ -194,5 +221,60 @@ describe("the item status record (Phase 17, increment 2)", () => {
     await placeRestriction(db, { kind: "fact", key: draft!.id, cause: "member_threshold" });
     assert.equal((await request(app(stranger)).get(`/api/facts/${draft!.id}`)).status, 404);
     assert.equal((await request(app(stranger)).get(`/api/facts/12abc`)).body.code, "BAD_ADDRESS");
+  });
+
+  it("a write that changed nothing leaves the record as it was (round 1, 4906331711)", async () => {
+    const m = await newMeme();
+    assert.equal((await takeDownContent({ kind: "meme", key: m.slug }, admin, "test")).status, "ok");
+    assert.equal((await page(m.slug)).body.code, "ITEM_REMOVED");
+    // A second takedown finds nothing to take down; it must not touch the removal's record.
+    assert.equal((await takeDownContent({ kind: "meme", key: m.slug }, admin, "again")).status, "not_found");
+    // Nor may a maker's delete that changed no row.
+    await db.transaction((tx) => withItemStatus(tx, "meme", m.id, async () => [], { deletedBy: "maker", changed: (rows) => rows.length > 0 }));
+    const after = await page(m.slug);
+    assert.equal(after.body.code, "ITEM_REMOVED", "still a removal, so the purge keeps it");
+  });
+
+  it("a hold placed as an item is admitted never counts as public (round 1, admission)", async () => {
+    const m = await newMeme();
+    await placeRestriction(db, { kind: "meme", key: m.id, cause: "known_copy", atAdmission: true });
+    assert.equal((await page(m.slug)).status, 404, "a stranger learns nothing");
+    assert.equal(await statusAnswer("meme", m.slug), null);
+  });
+
+  it("a fact pulled or held takes its public Overhypes with it, and says so; private ones say nothing (round 1, 4906331726)", async () => {
+    const f = await insertLiveFact({ text: `${PREFIX}{NAME} pulls ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}pulls`, aiMemeImages: null }, buildPlaceholderGag());
+    factIds.push(f!.id);
+    const pub = await newOverhype(f!.id);
+    const priv = await newOverhype(f!.id, false);
+    const ohPage = (slug: string) => request(app(stranger)).get(`/api/overhypes/${slug}`);
+    assert.equal((await ohPage(pub.slug)).status, 200);
+
+    // Held by a report: under review with its fact, never the fact's complaint as its reason.
+    const hold = await placeRestriction(db, { kind: "fact", key: f!.id, cause: "member_threshold" });
+    const held = await ohPage(pub.slug);
+    assert.equal(held.status, 410);
+    assert.equal(held.body.code, "ITEM_UNDER_REVIEW");
+    assert.equal((await ohPage(priv.slug)).status, 404, "a private Overhype of a held fact answers as never existed");
+    await db.update(contentRestrictionsTable).set({ liftedAt: new Date() }).where(eq(contentRestrictionsTable.id, hold));
+    const { settleLifted } = await import("../lib/reports/restrictions.js");
+    await settleLifted(db, [{ kind: "fact", key: String(f!.id) }]);
+    assert.equal((await ohPage(pub.slug)).status, 200, "the hold lifted: shown again");
+
+    // Pulled: removed, with no reason; put back: shown again.
+    await deactivateFact(f!.id, admin);
+    const pulled = await ohPage(pub.slug);
+    assert.equal(pulled.status, 410);
+    assert.equal(pulled.body.code, "ITEM_REMOVED");
+    assert.equal(pulled.body.reason, null);
+    assert.equal((await ohPage(priv.slug)).status, 404, "a private Overhype of a pulled fact answers as never existed");
+    const back = await reactivateFact(f!.id, admin);
+    if (back.kind === "done") assert.equal((await ohPage(pub.slug)).status, 200);
+  });
+
+  it("an Overhype's malformed address is answered as missing with its code", async () => {
+    const res = await request(app(stranger)).get("/api/overhypes/bad-link");
+    assert.equal(res.status, 404);
+    assert.equal(res.body.code, "BAD_ADDRESS");
   });
 });

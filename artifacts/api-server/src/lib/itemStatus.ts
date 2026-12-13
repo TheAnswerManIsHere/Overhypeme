@@ -2,7 +2,7 @@
  * @purpose Why a public item's address stopped working (Phase 17, increment 2; David's Q18–Q20, Q60: 1): the item status record, written by the code that hides, deletes, removes or restores a fact, meme or Overhype, and read by the item's own page route to word its answer. It decides nothing — the access rule still refuses the address — and it answers only for an item that was publicly available immediately before it was first hidden, so a private, never-approved or born-restricted item answers exactly as one that never existed.
  * @subsystem moderation
  */
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   itemStatusRecordsTable, memesTable, userAiImagesTable, factsTable,
@@ -38,6 +38,8 @@ interface ItemNow {
   factInactive: boolean;
   /** An unlifted restriction holds the item itself. */
   restricted: boolean;
+  /** An Overhype's fact, when that fact is active but held by a restriction: the Overhype is under review with it. */
+  factHeldId?: number;
 }
 
 async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise<ItemNow | null> {
@@ -65,12 +67,13 @@ async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise
   const [row] = await ex.select({
     slug: a.permalinkSlug, isPublic: a.isPublic, deleted: sql<boolean>`(${a.deletedAt} IS NOT NULL)`.mapWith(Boolean),
     live: liveContent(a), restricted: rowRestricted("overhype"),
-    factPublic: sql<boolean>`(${factPublic()})`.mapWith(Boolean),
+    factPublic: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factId: a.factId, factActive: factsTable.isActive,
   }).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(eq(a.id, id)).limit(1);
   if (!row) return null;
   return {
     address: row.slug, publicNow: row.isPublic && row.live && row.factPublic && !row.restricted,
     deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: false, factInactive: !row.factPublic, restricted: row.restricted,
+    ...(row.factActive && !row.factPublic ? { factHeldId: row.factId } : {}),
   };
 }
 
@@ -128,7 +131,12 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
     reason = restrictions.reason;
   } else if (deletedBy === "takedown") classification = "removed";
   else if (restrictions || now.held) classification = "under_review";
-  else if (now.factInactive) classification = "removed";
+  else if (now.factInactive) {
+    // Its fact pulled: removed. Its fact held by a report: under review with it, until that is decided. Never
+    // the fact's complaint as the picture's reason.
+    const factHold = now.factHeldId === undefined ? null : await restrictionsSay(ex, "fact", String(now.factHeldId));
+    classification = factHold && !factHold.removed ? "under_review" : "removed";
+  }
   else if (deletedBy === "maker" || now.ownerLeaving) classification = "maker_deleted";
   else {
     await ex.delete(t).where(mine);
@@ -143,11 +151,47 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
 }
 
 /** Run a write that may hide or restore an item, with its status record captured before and settled after. */
-export async function withItemStatus<T>(ex: StatusExecutor, kind: ItemKind, key: string | number, write: () => Promise<T>, opts: Omit<SettleOptions, "wasPublic"> = {}): Promise<T> {
+export async function withItemStatus<T>(
+  ex: StatusExecutor, kind: ItemKind, key: string | number, write: () => Promise<T>,
+  opts: Omit<SettleOptions, "wasPublic"> & {
+    /** Whether the write changed the item. A write that changed nothing leaves its record exactly as it was. */
+    changed?: (out: T) => boolean;
+  } = {},
+): Promise<T> {
   const wasPublic = await publiclyAvailable(ex, kind, key);
   const out = await write();
-  await settleItemStatus(ex, kind, key, { ...opts, wasPublic });
+  if (opts.changed && !opts.changed(out)) return out;
+  await settleItemStatus(ex, kind, key, { deletedBy: opts.deletedBy, wasPublic });
   return out;
+}
+
+/** An Overhype's id on a fact, for every member picture with a public address; the fact's own status writers carry them. */
+async function factOverhypes(ex: StatusExecutor, factId: number): Promise<number[]> {
+  // A report can name a key that is no fact id; it has no Overhypes.
+  if (!Number.isSafeInteger(factId)) return [];
+  const a = userAiImagesTable;
+  const rows = await ex.select({ id: a.id }).from(a).where(and(eq(a.factId, factId), isNotNull(a.permalinkSlug)));
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Run a write that changes a fact's availability, with the fact's status record and those of its Overhypes,
+ * whose availability follows the fact's (Phase 17, increment 2): each one's public availability is captured
+ * before the write and each is settled after it.
+ */
+export async function withFactStatus<T>(ex: StatusExecutor, factId: number, write: () => Promise<T>): Promise<T> {
+  const overhypes = await factOverhypes(ex, factId);
+  const before = new Map<number, boolean>();
+  for (const id of overhypes) before.set(id, await publiclyAvailable(ex, "overhype", id));
+  const out = await withItemStatus(ex, "fact", factId, write);
+  for (const id of overhypes) await settleItemStatus(ex, "overhype", id, { wasPublic: before.get(id) });
+  return out;
+}
+
+/** Settle a fact's status record and its Overhypes' after a write that may have made it available again. */
+export async function settleFactStatus(ex: StatusExecutor, factId: number): Promise<void> {
+  await settleItemStatus(ex, "fact", factId);
+  for (const id of await factOverhypes(ex, factId)) await settleItemStatus(ex, "overhype", id);
 }
 
 /**

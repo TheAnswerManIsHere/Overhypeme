@@ -206,8 +206,9 @@ after(async () => {
 function pageStatus(c: { isPublic: boolean; state: State }, want: string, v?: Viewer): number {
   if (want === "viewable") return 200;
   if (want === "private") return 403;
-  // A meme's owner, or an admin, is told their own deleted meme is deleted, record or not.
-  if (want === "removed") return v === "owner" || v === "admin" ? 410 : 404;
+  // A deleted meme with no status record (written straight to the row here) answers as not found to everyone,
+  // its owner included: nothing establishes who deleted it (round 1).
+  void v;
   return c.isPublic && c.state === "restricted" ? 410 : 404;
 }
 
@@ -237,7 +238,7 @@ describe("the privacy rule holds on every meme surface", () => {
         // The page: the one place "private" is said, and nothing more.
         const page = await request(a).get(`/api/memes/${m.slug}`);
         assert.equal(page.status, pageStatus(c, want, v), `page: ${who}`);
-        if (page.status === 410) assert.equal(page.body.code, want === "removed" ? "ITEM_DELETED" : "ITEM_UNDER_REVIEW", `page says only why: ${who}`);
+        if (page.status === 410) assert.equal(page.body.code, "ITEM_UNDER_REVIEW", `page says only why: ${who}`);
         if (want === "private") assert.deepEqual(Object.keys(page.body).sort(), ["error", "private"], `page says only "private": ${who}`);
         if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(page), `page never publicly cached: ${who}`);
 

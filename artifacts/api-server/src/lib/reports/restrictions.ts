@@ -22,7 +22,7 @@ import {
   type ReportTargetKind,
   type RestrictionCause,
 } from "@workspace/db/schema";
-import { hasStatusRecord, publiclyAvailable, settleItemStatus } from "../itemStatus";
+import { hasStatusRecord, publiclyAvailable, settleFactStatus, settleItemStatus, withFactStatus } from "../itemStatus";
 export { restrictedSql, notRestrictedSql, keyOf, rowRestricted, rowNotRestricted, factPublic, factPublicRaw } from "./restrictionSql";
 
 export type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
@@ -47,6 +47,11 @@ export interface RestrictionInput {
   cause: RestrictionCause;
   reportId?: number | null;
   placedBy?: string | null;
+  /**
+   * Placed on an item as it is created (its admission, in the transaction that inserted it): it was never
+   * publicly available, whatever its uncommitted public flag says, so no status record is written for it.
+   */
+  atAdmission?: boolean;
 }
 
 /**
@@ -59,7 +64,9 @@ export async function placeRestriction(tx: Executor, input: RestrictionInput): P
   // The item's status record (Phase 17, increment 2): whether it was public is captured before the hold,
   // and settled only when this placement is new (a repeat changes nothing).
   const kind = input.kind;
-  const wasPublic = hasStatusRecord(kind) ? await publiclyAvailable(tx, kind, key) : false;
+  // A fact's restriction also hides its Overhypes, which say so with it.
+  if (kind === "fact") return (await withFactStatus(tx, Number(key), () => insertRestriction(tx, input, key))).id;
+  const wasPublic = hasStatusRecord(kind) && !input.atAdmission ? await publiclyAvailable(tx, kind, key) : false;
   const placed = await insertRestriction(tx, input, key);
   if (placed.isNew && hasStatusRecord(kind)) await settleItemStatus(tx, kind, key, { wasPublic });
   return placed.id;
@@ -112,7 +119,8 @@ export async function settleLifted(tx: Executor, lifted: readonly { kind: string
   for (const { kind, key } of lifted) {
     if (!hasStatusRecord(kind) || seen.has(`${kind}:${key}`)) continue;
     seen.add(`${kind}:${key}`);
-    await settleItemStatus(tx, kind, key);
+    if (kind === "fact") await settleFactStatus(tx, Number(key));
+    else await settleItemStatus(tx, kind, key);
   }
 }
 

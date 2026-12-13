@@ -35,7 +35,7 @@ describe("voice lines (Phase 17, increment 2)", () => {
     const first = pickVoiceLine("notFound", undefined, () => 0);
     const second = pickVoiceLine("notFound", undefined, () => 0);
     expect(second).not.toBe(first);
-    expect(pickVoiceLine("notFound", undefined, () => 0.9999)).not.toBe(second);
+    expect(pickVoiceLine("notFound", undefined, (n) => n - 1)).not.toBe(second);
   });
 
   it("reaches every line of a rotating message", () => {

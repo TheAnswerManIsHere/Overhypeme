@@ -226,7 +226,12 @@ export interface OverhypeView {
 /** One Overhype's page; `private` when it is someone else's private one; null when there is none. */
 export async function fetchOverhype(slug: string): Promise<OverhypeView | "private" | null> {
   const res = await fetch(`/api/overhypes/${encodeURIComponent(slug)}`, { credentials: "include" });
-  if (res.status === 404) return null;
+  // A 404 that says the address is malformed keeps its code for the page (Phase 17, increment 2, round 1).
+  if (res.status === 404) {
+    const b = (await res.json().catch(() => null)) as { code?: string } | null;
+    if (b?.code === "BAD_ADDRESS") throw new PictureRequestError(failureOf(404, b));
+    return null;
+  }
   if (res.status === 403) {
     const b = (await res.json().catch(() => null)) as { private?: boolean } | null;
     if (b?.private) return "private";

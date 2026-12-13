@@ -284,17 +284,23 @@ function remember(key: string, index: number): void {
  * Picks the line to show for one appearance of a message: a plain message's one line; a rotating
  * message's line chosen at random, never the one this session showed last for the same key.
  */
-/** A number in [0, 1) from the browser's cryptographic source: no decision rests on a line's choice, but no code path is left for a scanner to mistake for one. */
-function cryptoRandom(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+/**
+ * A whole number in [0, n) from the browser's cryptographic source, by rejection sampling, so every line is
+ * equally likely. No decision rests on a line's choice; this leaves nothing for a scanner to mistake for one.
+ */
+function cryptoIndex(n: number): number {
+  const limit = Math.floor(0x1_0000_0000 / n) * n;
+  const draw = new Uint32Array(1);
+  do crypto.getRandomValues(draw); while (draw[0]! >= limit);
+  return draw[0]! % n;
 }
 
-export function pickVoiceLine(key: VoiceKey, values?: Readonly<Record<string, string>>, random: () => number = cryptoRandom): string {
+export function pickVoiceLine(key: VoiceKey, values?: Readonly<Record<string, string>>, pick: (n: number) => number = cryptoIndex): string {
   const message: VoiceMessage = VOICE[key];
   if (!message.rotating || message.lines.length === 1) return fill(message.lines[0], values);
   const previous = lastShown()[key];
   const choices = message.lines.map((_, i) => i).filter((i) => i !== previous);
-  const index = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))]!;
+  const index = choices[Math.min(choices.length - 1, pick(choices.length))]!;
   remember(key, index);
   return fill(message.lines[index]!, values);
 }

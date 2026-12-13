@@ -46,7 +46,7 @@ export async function takeDownContent(
     const statusKey = target?.exists ? target.key : null;
     const result = statusKey === null
       ? await takeDown(tx)
-      : await withItemStatus(tx, item.kind as "meme" | "overhype", statusKey, () => takeDown(tx), { deletedBy: "takedown" });
+      : await withItemStatus(tx, item.kind as "meme" | "overhype", statusKey, () => takeDown(tx), { deletedBy: "takedown", changed: (r) => r.status === "ok" });
     if (result.status === "ok") {
       // The record commits with the takedown. A photo belongs to no fact, so its
       // row names neither a fact nor a review; the detail says what it was.
