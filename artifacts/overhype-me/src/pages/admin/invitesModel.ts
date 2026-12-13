@@ -1,5 +1,5 @@
 /**
- * @purpose The Invites screen's words (launch Phase 13, increment 4): every invite state and every per-address send outcome said in plain words, and which actions an invite offers.
+ * @purpose The Invites screen's words (launch Phase 13, increment 4): every invite state, every per-address send outcome and an admission's success and lost-connection lines (issue #1828) said in plain words, and which actions an invite offers.
  * @subsystem admin-console
  */
 import { formatShortDate } from "@/lib/formatDate";
@@ -40,7 +40,7 @@ export function inviteStateWords(row: Pick<InviteRow, "status" | "joinedAccountD
 export function sendOutcomeWords(outcome: SendOutcome): string {
   switch (outcome) {
     case "sent": return "Invite sent";
-    case "already_member": return "Already a member, nothing sent";
+    case "already_member": return "Already a member, nothing sent. If they can't take part, use Admit below";
     case "already_invited": return "Already invited, nothing sent. Use Resend in the list below";
     case "invalid": return "Not a valid email address";
     case "blocked": return "This address asked not to receive invites, nothing sent";
@@ -68,3 +68,12 @@ export function sendSummary(results: SendResultRow[]): string {
   const sent = results.filter((r) => r.outcome === "sent").length;
   return `${sent} of ${results.length} ${results.length === 1 ? "address" : "addresses"} sent an invite.`;
 }
+
+/** A successful admission (issue #1828), with the invite number to add to the Seed roster. A refusal shows the server's own words. */
+export function admittedWords(inviteId: number | null | undefined): string {
+  return inviteId != null ? `Admitted — invite #${inviteId}` : "Admitted";
+}
+
+/** A lost connection may have lost an admission's answer after it committed, so it never says nothing changed. */
+export const ADMIT_CONNECTION_LOST =
+  "The connection failed, so we don't know whether the account was admitted. Refresh the list below, or check the member's History in Admin → Users, before trying again.";

@@ -216,6 +216,8 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   member_date_of_birth_corrected: { title: "Date of birth corrected" },
   member_suspended: { title: "Suspended", detail: (d) => quote(d["reason"]) },
   member_unsuspended: { title: "Unsuspended" },
+  // Issue #1828: an account registered before the invite gate, let in from Admin → Invites.
+  member_admitted: { title: "Admitted to take part", detail: (d) => { const n = num(d["inviteId"]); return n == null ? null : `invite #${n}`; } },
   member_deletion_purge_now: { title: "Deleted now by an admin" },
   member_deletion_cancelled: { title: "Deletion cancelled by an admin" },
   // Issue #1820: an admin ended a record whose Stripe object this account does not have.

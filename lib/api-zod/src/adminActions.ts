@@ -92,6 +92,7 @@ export const ADMIN_ACTION_VALUES = [
   "member_email_verified",
   "member_date_of_birth_corrected",
   "member_suspended",
+  "member_admitted",
   "member_unsuspended",
   "member_deletion_purge_now",
   "member_deletion_cancelled",

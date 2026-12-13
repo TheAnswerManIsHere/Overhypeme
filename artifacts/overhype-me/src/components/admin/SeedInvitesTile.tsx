@@ -14,7 +14,7 @@ interface Summary {
 }
 
 const TILES: Array<[keyof Summary, string]> = [
-  ["sent", "Sent"],
+  ["sent", "Sent or admitted"],
   ["joined", "Joined"],
   ["notYetOpened", "Not yet opened"],
   ["joinedAndSubmitted", "Joined and submitted a fact"],

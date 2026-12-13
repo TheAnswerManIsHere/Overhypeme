@@ -3,7 +3,7 @@
  * @subsystem admin-console
  */
 import { describe, expect, it } from "vitest";
-import { canResend, canRevoke, inviteStateWords, sendOutcomeWords, sendSummary, type InviteStatus, type SendOutcome } from "./invitesModel";
+import { admittedWords, canResend, canRevoke, inviteStateWords, sendOutcomeWords, sendSummary, type InviteStatus, type SendOutcome } from "./invitesModel";
 
 const STATUSES: InviteStatus[] = ["sent", "opened", "joined", "revoked", "expired"];
 const OUTCOMES: SendOutcome[] = ["sent", "already_member", "already_invited", "invalid", "blocked", "failed"];
@@ -32,5 +32,12 @@ describe("invitesModel", () => {
   it("counts what went out", () => {
     expect(sendSummary([{ address: "a@b.co", outcome: "sent" }, { address: "x", outcome: "invalid" }])).toBe("1 of 2 addresses sent an invite.");
     expect(sendSummary([{ address: "a@b.co", outcome: "sent" }])).toBe("1 of 1 address sent an invite.");
+  });
+});
+
+describe("Admit words (issue #1828)", () => {
+  it("names the invite on success, and Send points an existing member at Admit", () => {
+    expect(admittedWords(9)).toBe("Admitted — invite #9");
+    expect(sendOutcomeWords("already_member")).toMatch(/use Admit below/);
   });
 });

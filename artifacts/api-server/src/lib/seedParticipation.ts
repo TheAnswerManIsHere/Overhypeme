@@ -9,8 +9,8 @@
  * cannot turn it off. The invite table is small (one row per address David
  * invites), so the EXISTS needs no index of its own.
  */
-import { sql, type SQL } from "drizzle-orm";
-import { usersTable } from "@workspace/db";
+import { sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { adminActionsTable, usersTable } from "@workspace/db";
 import { seedInvitesTable } from "@workspace/db/schema";
 import { isRealAdminSql } from "./adminIdentity";
 
@@ -18,6 +18,17 @@ export function invitedExpr(): SQL<boolean> {
   // Qualified by table: inside the subquery an unqualified "id" would be the
   // invite's own id.
   return sql<boolean>`(${isRealAdminSql()} OR EXISTS (SELECT 1 FROM ${seedInvitesTable} si WHERE si.joined_user_id = ${usersTable}.id))`;
+}
+
+/**
+ * Whether the invite `inviteId` that `userId` joined with was an admin's
+ * admission (issue #1828), not a sign-up: the invite row alone looks the same,
+ * so its `member_admitted` History row is what says so. `inviteId` is an SQL
+ * expression for the invite's id.
+ */
+export function admittedExpr(userId: string, inviteId: SQL | AnyColumn): SQL<boolean> {
+  return sql<boolean>`EXISTS (SELECT 1 FROM ${adminActionsTable} aa WHERE aa.action = 'member_admitted'
+    AND aa.subject_member_id = ${userId} AND aa.detail->>'inviteId' = ${inviteId}::text)`;
 }
 
 /** The code a refusal carries, at sign-up and at the verified-actor gate alike. */

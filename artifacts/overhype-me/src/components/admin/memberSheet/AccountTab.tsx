@@ -334,7 +334,11 @@ export function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & {
 
       <Section title="How they joined" testId="member-invite">
         <TabRead state={account} loading="Loading how they joined">
-          {(a) => (a.invite ? (
+          {(a) => (a.invite?.admitted ? (
+            <Fields>
+              <Field label="Admitted">{day(a.invite.joinedAt)}{a.invite.sentByName ? ` by ${a.invite.sentByName}` : ""}, invite #{a.invite.id}. Registered before invites; no invite was emailed.</Field>
+            </Fields>
+          ) : a.invite ? (
             <Fields>
               <Field label="Invited">{day(a.invite.sentAt)}{a.invite.sentByName ? ` by ${a.invite.sentByName}` : ""}</Field>
               <Field label="Opened">{day(a.invite.openedAt)}</Field>
