@@ -17,11 +17,15 @@ export function installFocusKeeper(doc: Document = document): () => void {
     if (e.relatedTarget) return;
     const control = e.target as Disableable;
     if (!(control instanceof HTMLElement)) return;
+    // Disabled already as focus leaves it: that is why focus is leaving.
+    const disabledNow = control.disabled === true;
     // After the browser has finished moving focus: act only if it fell to the body because the control is disabled.
     setTimeout(() => {
       const active = doc.activeElement;
       if (active && active !== doc.body) return;
-      if (!control.isConnected || !control.disabled) return;
+      if (!control.isConnected) return;
+      // A fast save enables the control again before this runs: focus goes straight back to it (Issue #1618).
+      if (!control.disabled) { if (disabledNow) control.focus({ preventScroll: true }); return; }
       stop();
       const holder = control.parentElement?.closest<HTMLElement>(HOLDER) ?? null;
       if (holder) focusReadingPosition(holder);

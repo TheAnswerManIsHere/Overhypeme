@@ -1,5 +1,5 @@
 /**
- * Keyboard walks (Issue #1596, plan PLAN_ACCESSIBILITY.md, increment 2a).
+ * Keyboard walks (Issue #1596, plan PLAN_ACCESSIBILITY.md, increments 2a and 2b).
  *
  * Every inventory entry not deferred to increment 2b (`a11y/keyboardScope.ts`)
  * is opened as the accessibility guard opens it, and Tab is walked from the
@@ -14,7 +14,8 @@
  * and why they prove those properties: `a11y/keyboard.ts`.
  *
  * The form journeys — completing each form and multi-step flow by keyboard
- * alone — are `a11yJourneys.spec.ts`.
+ * alone — are `a11yJourneys.spec.ts`, and `a11yAdminJourneys.spec.ts` for the
+ * admin screens rebuilt after 2a.
  *
  * Run: `pnpm --filter @workspace/overhype-me run e2e:smoke`, with the dev stack
  * up and the E2E accounts seeded.

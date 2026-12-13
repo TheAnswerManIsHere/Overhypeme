@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { MemberSheet } from "@/components/admin/memberSheet/MemberSheet";
 import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
 import { formatShortDate } from "@/lib/formatDate";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import {
   isMemberSheetTab,
   memberFlags,
@@ -328,13 +329,14 @@ export default function AdminUsers() {
 
   return (
     <AdminLayout title="Users">
-      <div role="tablist" aria-label="Users" className="flex flex-wrap gap-x-1 border-b border-border mb-4">
+      <div role="tablist" onKeyDown={rovingKeys} aria-label="Users" className="flex flex-wrap gap-x-1 border-b border-border mb-4">
         {PAGE_TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={pageTab === t.id}
+            tabIndex={rovingTabIndex(pageTab === t.id)}
             data-testid={`users-tab-${t.id}`}
             onClick={() => setPageTab(t.id)}
             className={`px-3 py-2 text-xs font-bold uppercase tracking-wide whitespace-nowrap border-b-2 -mb-px transition-colors flex items-center gap-1.5 ${pageTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}

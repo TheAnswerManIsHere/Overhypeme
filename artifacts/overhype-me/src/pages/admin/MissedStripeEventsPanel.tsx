@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle, History, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useFocusWhenLost, useRevealFocus } from "@/lib/dialogFocus";
 
 export interface MissedStripeEvent {
   id: string;
@@ -85,6 +86,12 @@ export function MissedStripeEventsPanel({ onReplayed, reloadKey = 0 }: { onRepla
   const [confirming, setConfirming] = useState<string | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [result, setResult] = useState<{ id: string; text: string; ok: boolean } | null>(null);
+  // Focus moves into a row's confirmation and back to its Replay (Issue #1618). A replay removes
+  // the row, or disables its button while it runs: focus then goes to the panel, once the re-read is in.
+  const { panel: confirmRow, opener: replayButton } = useRevealFocus<HTMLDivElement>(confirming !== null);
+  const lastAsked = useRef<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(root, running === null && result ? list : null);
 
   /** The current read; a response for an earlier one is dropped, so an older list never overwrites a newer one. */
   const generation = useRef(0);
@@ -135,7 +142,7 @@ export function MissedStripeEventsPanel({ onReplayed, reloadKey = 0 }: { onRepla
   const shownResultOffList = result && !events.some((e) => e.id === result.id);
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div ref={root} className="bg-card border border-border rounded-lg overflow-hidden" data-testid="missed-stripe-events">
       <div className="px-5 py-4 border-b border-border flex items-center gap-3 flex-wrap">
         <History className="w-4 h-4 text-primary shrink-0" />
         <h2 className="font-display font-bold uppercase tracking-wide text-sm text-foreground">
@@ -185,13 +192,13 @@ export function MissedStripeEventsPanel({ onReplayed, reloadKey = 0 }: { onRepla
                   <p className="text-xs text-muted-foreground">{new Date(e.created).toLocaleString()} · {age(e.created)}</p>
                 </div>
                 {confirming !== e.id && (
-                  <Button variant="outline" size="sm" onClick={() => setConfirming(e.id)} disabled={running !== null}>
+                  <Button ref={lastAsked.current === e.id ? replayButton : undefined} variant="outline" size="sm" onClick={() => { lastAsked.current = e.id; setConfirming(e.id); }} disabled={running !== null}>
                     {running === e.id ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Replaying…</> : "Replay"}
                   </Button>
                 )}
               </div>
               {confirming === e.id && (
-                <div className="flex items-center gap-2 flex-wrap border border-amber-500/40 rounded-sm px-3 py-2">
+                <div ref={confirmRow} className="flex items-center gap-2 flex-wrap border border-amber-500/40 rounded-sm px-3 py-2">
                   <p className="text-xs text-foreground flex-1 min-w-[12rem]">
                     Replay this <span className="font-mono">{e.type}</span> event, {age(e.created)}? It has the same effect as its
                     original delivery — memberships, records, and any email to the member (in live mode), sent now.

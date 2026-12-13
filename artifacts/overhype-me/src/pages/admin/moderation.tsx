@@ -46,6 +46,8 @@ import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
 import { DEFAULT_SUBJECT_EXAMPLE_NAMES } from "@/components/admin/subjectExampleNames";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { useFocusWhenLost } from "@/lib/dialogFocus";
 
 /** Names the Gags panel's tokenizer recognises as the subject. */
 const SUBJECT_NAMES: string[] = [...DEFAULT_SUBJECT_EXAMPLE_NAMES];
@@ -1660,10 +1662,15 @@ function CommentReviewsPanel() {
   }, []);
 
   useEffect(() => { loadPending(); }, [loadPending]);
+  // Approving or deleting removes the comment with the focused button: the panel then takes focus (Issue #1618).
+  const [acted, setActed] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(root, acted ? pending : null);
 
   const approve = async (id: number) => {
     const r = await fetch(`/api/admin/comments/${id}/approve`, { method: "POST", credentials: "include" });
     if (r.ok) {
+      setActed(true);
       setPending((p) => p.filter((c) => c.id !== id));
     } else {
       alert(`Failed to approve (${r.status})`);
@@ -1691,6 +1698,7 @@ function CommentReviewsPanel() {
     if (!window.confirm("Permanently delete this comment? This can't be undone.")) return;
     const r = await fetch(`/api/admin/comments/${id}`, { method: "DELETE", credentials: "include" });
     if (r.ok) {
+      setActed(true);
       setPending((p) => p.filter((c) => c.id !== id));
     } else {
       alert(`Failed to delete (${r.status})`);
@@ -1699,7 +1707,7 @@ function CommentReviewsPanel() {
 
 
   return (
-    <div className="space-y-6">
+    <div ref={root} className="space-y-6" data-testid="comment-reviews">
       {rejectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <FocusedDialog aria-label="Reject comment" onEscape={() => setRejectModal(null)} className="bg-card border border-border rounded-sm p-6 w-full max-w-md space-y-4 shadow-xl">
@@ -1813,10 +1821,15 @@ export default function AdminModeration() {
     <AdminLayout title="Moderation">
       <div className="space-y-6">
         {/* Section toggle */}
-        <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
+        <div role="tablist" aria-label="Moderation" onKeyDown={rovingKeys} className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
           {SECTION_TABS.map((t) => (
             <button
               key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={section === t.value}
+              tabIndex={rovingTabIndex(section === t.value)}
+              data-testid={`moderation-section-${t.value}`}
               onClick={() => setSection(t.value)}
               className={`px-5 py-2 text-sm font-semibold rounded-md transition-colors ${
                 section === t.value

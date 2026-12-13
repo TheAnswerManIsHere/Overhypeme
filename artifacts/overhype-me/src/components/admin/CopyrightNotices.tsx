@@ -2,7 +2,7 @@
  * @purpose Admin → Reports → Copyright (launch Phase 9, increment 3): every copyright notice with when it truly arrived, where it stands, the poster's strike and strike standing ("third strike" at three in twelve months, for David to act on), and its counter-notices — accept (sends it to the complainant and schedules restoration 10 to 14 business days after it arrived), reject, record it sent by post, or record a court action, which cancels the restoration. David can enter a notice or a counter-notice that came by email or post, with the date it arrived. Nothing here deletes anything.
  * @subsystem community
  */
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { CalendarClock, Gavel, Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmedAction, KIND, ThirdStrike, post, type Kind, type StrikeStanding } from "@/components/admin/reportControls";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { useFocusWhenLost, useRevealFocus } from "@/lib/dialogFocus";
 
 interface Counter {
   id: number;
@@ -117,7 +118,8 @@ function EnterCounter({ noticeId, onDone }: { noticeId: number; onDone: () => vo
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ channel: "email", receivedAt: "", name: "", email: "", address: "", phone: "", signature: "", material: "" });
   const [error, setError] = useState<string | null>(null);
-  if (!open) return <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Enter a counter-notice that came by email or post</Button>;
+  const { panel, opener } = useRevealFocus<HTMLFormElement>(open);
+  if (!open) return <Button ref={opener} size="sm" variant="outline" onClick={() => setOpen(true)}>Enter a counter-notice that came by email or post</Button>;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -125,7 +127,7 @@ function EnterCounter({ noticeId, onDone }: { noticeId: number; onDone: () => vo
     if (ok) { setOpen(false); onDone(); } else setError(String(data.error ?? "It could not be recorded."));
   }
   return (
-    <form onSubmit={submit} className="rounded-sm border border-border p-2 space-y-2 text-xs">
+    <form ref={panel} onSubmit={submit} className="rounded-sm border border-border p-2 space-y-2 text-xs">
       <Fields f={f} set={set} who="sender" />
       <label className="block space-y-1"><span>The material, as they identify it</span><Textarea value={f.material} onChange={set("material")} rows={2} /></label>
       <p className="text-muted-foreground">Record it only if it has the perjury statement and the consent to the court and to service, in their words.</p>
@@ -164,14 +166,15 @@ function EnterNotice({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  if (!open) return <Button size="sm" variant="outline" onClick={() => { setOpen(true); setDone(null); }}>Enter a notice that came by email or post</Button>;
+  const { panel, opener } = useRevealFocus<HTMLFormElement>(open);
+  if (!open) return <Button ref={opener} size="sm" variant="outline" onClick={() => { setOpen(true); setDone(null); }}>Enter a notice that came by email or post</Button>;
   async function submit(e: FormEvent) {
     e.preventDefault();
     const { ok, data } = await post("/api/admin/copyright/notices", { ...f, email: f.email || undefined, phone: f.phone || undefined });
     if (ok) { setOpen(false); setDone(String(data.reference ?? "")); onDone(); } else setError(String(data.error ?? "It could not be recorded."));
   }
   return (
-    <form onSubmit={submit} className="rounded-sm border border-border p-3 space-y-2 text-xs" data-testid="enter-notice">
+    <form ref={panel} onSubmit={submit} className="rounded-sm border border-border p-3 space-y-2 text-xs" data-testid="enter-notice">
       <p className="font-bold">A copyright notice that came by email or post</p>
       <div className="flex flex-wrap gap-2">
         <label className="space-y-1"><span className="block">What it names</span>
@@ -222,11 +225,15 @@ export function CopyrightNotices() {
       setFailed(true);
     }
   }, []);
-  const reload = useCallback(() => { void load(pages); }, [load, pages]);
+  const [acted, setActed] = useState(false);
+  const reload = useCallback(() => { setActed(true); void load(pages); }, [load, pages]);
   useEffect(() => { void load(1); }, [load]);
+  // After an action, a control that had focus can leave its card: the list then takes focus (Issue #1618).
+  const root = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(root, acted ? notices : null);
 
   return (
-    <div className="space-y-4" data-testid="copyright-notices">
+    <div ref={root} className="space-y-4" data-testid="copyright-notices">
       <EnterNotice onDone={reload} />
       {failed && <div className="text-sm text-destructive" role="alert">The notices could not be loaded. <Button size="sm" variant="outline" onClick={reload}>Try again</Button></div>}
       {!failed && notices === null && <p className="text-sm text-muted-foreground" aria-busy="true"><BusyLabel>Loading notices…</BusyLabel></p>}
