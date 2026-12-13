@@ -108,7 +108,7 @@ describe("SubmissionsPanel", () => {
   it("says the person has submitted nothing yet when the type is empty", async () => {
     setCounts({});
     renderPanel("/library?tab=submitted");
-    expect(await screen.findByText("You haven't submitted any facts yet.")).toBeTruthy();
+    expect(await screen.findByText(/^(No facts submitted yet|Nothing submitted yet)\./)).toBeTruthy();
   });
 
   it("shows each status tab's count, and its matches while searching", async () => {

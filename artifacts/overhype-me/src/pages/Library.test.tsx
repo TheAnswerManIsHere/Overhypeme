@@ -65,7 +65,7 @@ describe("the Library's tabs", () => {
   it("an old My Images link opens My Photos, which no longer holds the Overhypes", async () => {
     renderAt("/library?tab=images");
     expect(current()).toBe("My Photos");
-    expect(await screen.findByText("No photos uploaded yet.")).toBeTruthy();
+    expect(await screen.findByText(/^No photos yet\./)).toBeTruthy();
     expect(screen.queryByTestId("my-overhypes-empty")).toBeNull();
   });
 

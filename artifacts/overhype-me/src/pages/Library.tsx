@@ -560,8 +560,8 @@ export default function Library() {
                               </span>
                             )}
                             {upload.isLowRes && (
-                              <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-sm">
-                                LOW RES
+                              <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-sm" title="This photo is small, so a meme made with it may look soft.">
+                                LOW RES<span className="sr-only">: this photo is small, so a meme made with it may look soft.</span>
                               </span>
                             )}
                           </div>

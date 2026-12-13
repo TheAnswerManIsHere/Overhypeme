@@ -981,12 +981,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MemeDetail"
-        "400":
-          description: A malformed address (code BAD_ADDRESS)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Not found
           content:

@@ -342,7 +342,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (someone && !drawn.name) return "Make it is disabled until you give their name.";
     if (someone && !simplePronouns(drawn.pronouns)) return "Make it is disabled until you pick their pronouns.";
     if (!uploadKey) return someone ? "Make it is disabled until you upload a photo of them." : "Make it is disabled until you choose a photo of you or your pet.";
-    if (photoCheck.isPending || check?.state === "pending") return "Make it is disabled while we check your photo…";
+    if (photoCheck.isPending || check?.state === "pending") return "Make it is disabled while we check your photo shows a person or a pet we can draw…";
     if (photoUnusable) return photoUnusable;
     if (!subject) return cannotOpen ? "We couldn't open this photo to check it. Choose a different photo." : "We couldn't check this photo. Check it again.";
     if (isPet && !drawn.name) return "Make it is disabled until you give your pet's name.";
@@ -557,7 +557,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
-              {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo…</BusyLabel></p>}
+              {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo shows a person or a pet we can draw…</BusyLabel></p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
               {uploadKey && couldNotCheck && (cannotOpen ? (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from "react";
+import { MissingItem, missingOf } from "@/components/MissingItem";
 import { VoiceLine } from "@/components/VoiceLine";
 import { scrollBehavior } from "@/lib/motion";
 import { CreatorName } from "@/components/creators/CreatorName";
@@ -16,7 +17,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { AdSlot } from "@/components/AdSlot";
 
-import { AlertCircle, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
@@ -75,7 +76,9 @@ async function fetchMemes(factId: number, visibility: "community" | "my-public" 
 
 export default function FactDetail() {
   const [, params] = useRoute("/facts/:id/:sub?");
-  const factId = parseInt(params?.id || "0", 10);
+  // An address that is not a whole number is malformed, never fetched (Phase 17, increment 2).
+  const addressOk = /^[1-9]\d{0,15}$/.test(params?.id ?? "");
+  const factId = addressOk ? parseInt(params!.id!, 10) : 0;
   const isMemeRoute = params?.sub === "meme";
   // The Overhype page (plan PLAN_PHASE7_OVERHYPES.md §6): /facts/:id/overhype,
   // optionally ?gag=<id> to start on a gag. The old /picture address redirects.
@@ -91,8 +94,9 @@ export default function FactDetail() {
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
 
-  const { data: fact, isLoading: factLoading, error: factError } = useGetFact(factId, {
-    query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId }
+  const { data: fact, isLoading: factLoading, error: factError, refetch: refetchFact } = useGetFact(factId, {
+    // A load that failed is retried; an answer saying why the fact is missing is final.
+    query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId, retry: (count, err) => count < 2 && missingOf(err).kind === "load_failed" }
   });
   const heroPictures = useHeroPictures(factId ? [factId] : []);
   // Asking to make a meme or an Overhype while signed out goes straight to
@@ -249,8 +253,9 @@ export default function FactDetail() {
   }
 
 
+  if (!addressOk) return <MissingItem item="fact" missing={{ kind: "bad_address" }} />;
   if (factLoading || !contentReady) return <Layout><div className="flex h-[50vh] items-center justify-center"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div></Layout>;
-  if (factError || !fact) return <Layout><div className="max-w-2xl mx-auto mt-20 p-8 bg-destructive/10 border-2 border-destructive text-center"><AlertCircle className="w-16 h-16 text-destructive mx-auto mb-4"/><h2 className="text-3xl font-display text-destructive uppercase">Classified Record Not Found</h2></div></Layout>;
+  if (factError || !fact) return <MissingItem item="fact" missing={factError ? missingOf(factError) : { kind: "not_found" }} onRetry={() => void refetchFact()} />;
 
   return (
     <Layout>

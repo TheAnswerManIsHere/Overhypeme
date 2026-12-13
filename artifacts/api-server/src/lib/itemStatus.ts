@@ -22,9 +22,13 @@ export function hasStatusRecord(kind: string): kind is ItemKind {
   return STATUS_KINDS.includes(kind);
 }
 
-/** An unlifted restriction on the row, as raw SQL over its key (this module cannot import the restriction module, which calls it). */
-function restrictedSql(kind: ItemKind, key: unknown) {
-  return sql<boolean>`EXISTS (SELECT 1 FROM content_restrictions x WHERE x.target_kind = ${kind} AND x.target_key = (${key})::text AND x.lifted_at IS NULL)`.mapWith(Boolean);
+/**
+ * An unlifted restriction on the row, as raw SQL over its table's id (this module cannot import the restriction
+ * module, which calls it). The id is spelled with its table's name: a single-table select renders columns
+ * unqualified, which inside this subquery would bind to the restriction's own id.
+ */
+function restrictedSql(kind: ItemKind, table: "facts" | "memes" | "user_ai_images") {
+  return sql<boolean>`EXISTS (SELECT 1 FROM content_restrictions x WHERE x.target_kind = ${kind} AND x.target_key = (${sql.identifier(table)}.id)::text AND x.lifted_at IS NULL)`.mapWith(Boolean);
 }
 
 /** The item as the status decision reads it: its public address and every reason it may be unavailable. */
@@ -46,7 +50,7 @@ async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise
   const id = Number(key);
   if (!Number.isSafeInteger(id)) return null;
   if (kind === "fact") {
-    const [f] = await ex.select({ isActive: factsTable.isActive, restricted: restrictedSql("fact", factsTable.id) })
+    const [f] = await ex.select({ isActive: factsTable.isActive, restricted: restrictedSql("fact", "facts") })
       .from(factsTable).where(eq(factsTable.id, id)).limit(1);
     if (!f) return null;
     return { address: String(id), publicNow: f.isActive && !f.restricted, deleted: false, ownerLeaving: false, held: false, factInactive: !f.isActive };
@@ -55,7 +59,7 @@ async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise
     const m = memesTable;
     const [row] = await ex.select({
       slug: m.permalinkSlug, isPublic: m.isPublic, status: m.status, deleted: sql<boolean>`(${m.deletedAt} IS NOT NULL)`.mapWith(Boolean),
-      live: liveContent(m), restricted: restrictedSql("meme", m.id),
+      live: liveContent(m), restricted: restrictedSql("meme", "memes"),
     }).from(m).where(eq(m.id, id)).limit(1);
     if (!row) return null;
     return {
@@ -66,8 +70,8 @@ async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise
   const a = userAiImagesTable;
   const [row] = await ex.select({
     slug: a.permalinkSlug, isPublic: a.isPublic, deleted: sql<boolean>`(${a.deletedAt} IS NOT NULL)`.mapWith(Boolean),
-    live: liveContent(a), restricted: restrictedSql("overhype", a.id),
-    factPublic: sql<boolean>`(${factsTable.isActive} AND NOT ${restrictedSql("fact", factsTable.id)})`.mapWith(Boolean),
+    live: liveContent(a), restricted: restrictedSql("overhype", "user_ai_images"),
+    factPublic: sql<boolean>`(${factsTable.isActive} AND NOT ${restrictedSql("fact", "facts")})`.mapWith(Boolean),
   }).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(eq(a.id, id)).limit(1);
   if (!row) return null;
   return {

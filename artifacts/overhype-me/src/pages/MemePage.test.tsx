@@ -173,7 +173,7 @@ describe("MemePage — a meme that does not exist", () => {
 
   it("still reads as not found", async () => {
     renderAt("/m/abc");
-    expect(await screen.findByText(/meme not found/i)).toBeTruthy();
+    expect(await screen.findByText(/leads to a meme that doesn't exist anymore/i)).toBeTruthy();
     expect(screen.queryByTestId("meme-private")).toBeNull();
   });
 });
@@ -372,5 +372,57 @@ describe("MemePage — what the meme is, who is looking, and the next step", () 
     await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(message), variant: "destructive" })));
     await waitFor(() => expect((screen.getByTestId("meme-make-public") as HTMLButtonElement).disabled).toBe(false));
     expect(screen.queryByTestId("meme-share")).toBeNull();
+  });
+});
+
+describe("MemePage — why a meme's address stopped working (Phase 17, increment 2)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  function answer(status: number, body: Record<string, unknown>) {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })));
+  }
+
+  it("a maker's own delete says so, with one of David's lines", async () => {
+    answer(410, { error: "Meme not available", code: "ITEM_DELETED", reason: null });
+    renderAt("/m/abc");
+    expect(await screen.findByText("Deleted by its maker")).toBeTruthy();
+    expect((await screen.findByTestId("missing-item")).textContent).toMatch(/This meme (is gone|has left)\./);
+  });
+
+  it("under review says only that it isn't available right now", async () => {
+    answer(410, { error: "Meme not available", code: "ITEM_UNDER_REVIEW", reason: null });
+    renderAt("/m/abc");
+    expect(await screen.findByText("This meme isn't available right now.")).toBeTruthy();
+  });
+
+  it("removed after a decision gives the one public reason, plainly", async () => {
+    answer(410, { error: "Meme not available", code: "ITEM_REMOVED", reason: "copyright" });
+    renderAt("/m/abc");
+    expect(await screen.findByText("This meme was removed in response to a copyright complaint.")).toBeTruthy();
+    cleanup();
+    answer(410, { error: "Meme not available", code: "ITEM_REMOVED", reason: "guidelines" });
+    renderAt("/m/abc");
+    expect(await screen.findByTestId("missing-guidelines-link")).toBeTruthy();
+    cleanup();
+    answer(410, { error: "Meme not available", code: "ITEM_REMOVED", reason: null });
+    renderAt("/m/abc");
+    expect(await screen.findByText("This meme was removed.")).toBeTruthy();
+  });
+
+  it("a malformed address says the link is missing characters", async () => {
+    answer(404, { error: "Meme not found", code: "BAD_ADDRESS" });
+    renderAt("/m/abc");
+    expect(await screen.findByText(/link is missing some characters/)).toBeTruthy();
+  });
+
+  it("a load that failed offers Try again; nothing else does, and none shows server text", async () => {
+    answer(500, { error: "kaboom in the database", code: "INTERNAL" });
+    renderAt("/m/abc");
+    expect(await screen.findByTestId("missing-retry")).toBeTruthy();
+    expect(screen.queryByText(/kaboom/)).toBeNull();
+    cleanup();
+    answer(404, { error: "Meme not found" });
+    renderAt("/m/abc");
+    await screen.findByTestId("missing-item");
+    expect(screen.queryByTestId("missing-retry")).toBeNull();
   });
 });

@@ -30,7 +30,7 @@ const storage = new ObjectStorageService();
 router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
   setNoStore(res);
-  if (!isPermalinkSlugShape(slug)) { res.status(400).json({ error: "Slug required", code: "BAD_ADDRESS" }); return; }
+  if (!isPermalinkSlugShape(slug)) { res.status(404).json({ error: "Overhype not found", code: "BAD_ADDRESS" }); return; }
   const access = await overhypeForRequest(slug, req);
   if (access.status === "not_found") {
     // Why the address stopped working, for an Overhype that was public (Phase 17, increment 2); else as never existed.

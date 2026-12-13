@@ -118,19 +118,24 @@ after(cleanup);
 describe("GET /memes/:slug", () => {
 
   it("returns 404 when the slug doesn't exist", async () => {
-    const res = await request(makeApp()).get("/memes/no-such-slug");
+    const res = await request(makeApp()).get("/memes/nosuchslug");
     assert.equal(res.status, 404);
     assert.deepEqual(res.body, { error: "Meme not found" });
   });
 
-  it("returns 410 (Gone) for a soft-deleted meme", async () => {
+  it("answers an address no slug can have as missing, with BAD_ADDRESS (Phase 17, increment 2)", async () => {
+    const res = await request(makeApp()).get("/memes/no-such-slug");
+    assert.equal(res.status, 404);
+    assert.equal(res.body.code, "BAD_ADDRESS");
+  });
+
+  it("answers a deleted meme with no status record as one that never existed (Phase 17, increment 2: nothing is back-filled)", async () => {
     const userId = await createTestUser();
     const factId = await insertFact("a fact", { submittedById: userId });
     const meme = await insertMeme({ factId, createdById: userId, deletedAt: new Date() });
 
     const res = await request(makeApp()).get(`/memes/${meme.permalinkSlug}`);
-    assert.equal(res.status, 410);
-    assert.equal(res.body.deleted, true);
+    assert.equal(res.status, 404);
   });
 
   it("returns the meme on success", async () => {

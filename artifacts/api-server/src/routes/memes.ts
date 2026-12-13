@@ -214,16 +214,20 @@ router.post("/memes", async (req: Request, res: Response) => {
  * public (maker's delete, under review, removed); otherwise as one that never existed. An item deleted
  * before status records existed has none, and gets the neutral answer.
  */
-async function answerMissing(res: Response, slug: string): Promise<void> {
+async function answerMissing(res: Response, slug: string, ownerDeleted = false): Promise<void> {
   const status = await statusAnswer("meme", slug);
   if (status) { res.status(410).json({ error: "Meme not available", ...status }); return; }
+  // Its owner (or an admin) is told their own deleted meme is deleted, whatever its record: nothing new is revealed to them.
+  if (ownerDeleted) { res.status(410).json({ error: "Meme not available", code: "ITEM_DELETED", reason: null }); return; }
   res.status(404).json({ error: "Meme not found" });
 }
 
 // GET /memes/:slug
 router.get("/memes/:slug", async (req: Request, res: Response) => {
   const slug = req.params["slug"] as string;
-  if (!slug || !isPermalinkSlugShape(slug)) { res.status(400).json({ error: "Slug required", code: "BAD_ADDRESS" }); return; }
+  if (!slug) { res.status(400).json({ error: "Slug required" }); return; }
+  // No slug can have this shape: answered as missing, with a code that says the link is malformed (Phase 17, increment 2).
+  if (!isPermalinkSlugShape(slug)) { res.status(404).json({ error: "Meme not found", code: "BAD_ADDRESS" }); return; }
 
   const [meme] = await db
     .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
@@ -244,7 +248,11 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     await answerMissing(res, slug);
     return;
   }
-  if (access === "removed") { setNoStore(res); await answerMissing(res, slug); return; }
+  if (access === "removed") {
+    setNoStore(res);
+    await answerMissing(res, slug, req.user?.id === meme.createdById || req.user?.isRealAdmin === true);
+    return;
+  }
   // A private meme visible to its owner must never be cached publicly.
   if (!meme.isPublic) setNoStore(res);
   // A meme embedding a Someone Else Overhype is kept out of search engines

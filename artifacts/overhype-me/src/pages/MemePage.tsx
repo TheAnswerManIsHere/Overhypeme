@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MissingItem, missingOf } from "@/components/MissingItem";
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
@@ -10,7 +11,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { Layout } from "@/components/layout/Layout";
-import { AlertCircle, Ban, ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Link } from "wouter";
 import {
@@ -30,7 +31,7 @@ import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { useAskBefore } from "@/hooks/use-identity-gate";
-import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
+import { failureCopy, failureFromResponse, throwFailure } from "@/lib/failure-copy";
 
 /** The meme's stored recipe: its own photo (`upload`, `identity`) or one of its maker's Overhypes (`ai_picture`). */
 interface StoredImageSource {
@@ -65,26 +66,25 @@ interface MemeData {
 }
 
 type MemeResult =
-  | { meme: MemeData; deleted: false; private: false }
-  | { meme: null; deleted: true; private: false }
+  | { meme: MemeData; private: false }
   // A live private meme this visitor may not see: the server says only that
   // it is private, so its link reads as real rather than broken (#591).
-  | { meme: null; deleted: false; private: true };
+  | { meme: null; private: true };
 
 export default function MemePage() {
   const [, params] = useRoute("/m/:slug");
   const { user, can } = useAuth();
   const slug = params?.slug ?? "";
 
-  const { data: memeResult, isLoading, error } = useQuery<MemeResult>({
+  const { data: memeResult, isLoading, error, refetch } = useQuery<MemeResult>({
     queryKey: ["meme-page", slug],
     queryFn: async () => {
       const res = await fetch(`/api/memes/${slug}`, { credentials: "include" });
-      if (res.status === 410) return { meme: null, deleted: true as const, private: false as const };
-      if (res.status === 403) return { meme: null, deleted: false as const, private: true as const };
-      if (!res.ok) throw new Error("Meme not found");
+      if (res.status === 403) return { meme: null, private: true as const };
+      // Why it cannot be shown is read off the answer by MissingItem (Phase 17, increment 2).
+      if (!res.ok) await throwFailure(res);
       const data = (await res.json()) as MemeData;
-      return { meme: data, deleted: false as const, private: false as const };
+      return { meme: data, private: false as const };
     },
     enabled: !!slug,
     retry: false,
@@ -93,7 +93,6 @@ export default function MemePage() {
   const meme = memeResult?.meme ?? null;
   // A meme embedding a Someone Else Overhype: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
   useNoIndex(meme?.noIndex);
-  const isDeleted = memeResult?.deleted === true;
   const isPrivate = memeResult?.private === true;
   const factId = meme?.factId;
   const { data: fact } = useGetFact(factId ?? 0, {
@@ -120,23 +119,6 @@ export default function MemePage() {
     );
   }
 
-  if (isDeleted) {
-    return (
-      <Layout>
-        <div className="max-w-xl mx-auto mt-20 p-8 bg-card border border-border rounded-[20px] text-center">
-          <Ban className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-3xl font-display uppercase mb-2">Meme Removed</h2>
-          <p className="text-muted-foreground mb-6">This meme has been removed.</p>
-          <Link href="/">
-            <Button variant="outline" className="gap-2">
-              <ArrowLeft className="w-4 h-4" /> Return to Base
-            </Button>
-          </Link>
-        </div>
-      </Layout>
-    );
-  }
-
   if (isPrivate) {
     return (
       <Layout>
@@ -156,7 +138,7 @@ export default function MemePage() {
             )}
             <Link href="/">
               <Button variant="outline" className="gap-2">
-                <ArrowLeft className="w-4 h-4" /> Return to Base
+                <ArrowLeft className="w-4 h-4" /> Back to the facts
               </Button>
             </Link>
           </div>
@@ -165,22 +147,7 @@ export default function MemePage() {
     );
   }
 
-  if (error || !meme) {
-    return (
-      <Layout>
-        <div className="max-w-xl mx-auto mt-20 p-8 bg-destructive/10 border border-destructive rounded-[20px] text-center">
-          <AlertCircle className="w-16 h-16 text-destructive mx-auto mb-4" />
-          <h2 className="text-3xl font-display text-destructive uppercase mb-2">Meme Not Found</h2>
-          <p className="text-muted-foreground mb-6">This classified image has been redacted.</p>
-          <Link href="/">
-            <Button variant="outline" className="gap-2">
-              <ArrowLeft className="w-4 h-4" /> Return to Base
-            </Button>
-          </Link>
-        </div>
-      </Layout>
-    );
-  }
+  if (error || !meme) return <MissingItem item="meme" missing={missingOf(error)} onRetry={() => void refetch()} />;
 
   // The one decision both item pages render (plan PLAN_ITEM_PAGES.md). Its
   // maker is the signed-in account that made it, never a role: an admin who

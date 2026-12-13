@@ -5,6 +5,7 @@
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
  * visibility rule): this page shows what it is given.
  */
+import { MissingItem, missingOf } from "@/components/MissingItem";
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
@@ -12,7 +13,7 @@ import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
 import { useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
@@ -44,7 +45,8 @@ export default function OverhypePage() {
   const [, params] = useRoute("/o/:slug");
   const slug = params?.slug ?? "";
   const { user } = useAuth();
-  const query = useQuery({ queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: 1 });
+  // A load that failed is retried once; an answer saying why it is missing is final (Phase 17, increment 2).
+  const query = useQuery({ queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: (count, err) => count < 1 && missingOf(err).kind === "load_failed" });
   // Hooks before any early return: the robots meta follows the server's word.
   useNoIndex(query.data && typeof query.data === "object" ? query.data.noIndex : false);
 
@@ -67,15 +69,7 @@ export default function OverhypePage() {
     );
   }
   if (query.isError || !query.data) {
-    return (
-      <Layout>
-        <div className="mx-auto mt-20 max-w-xl p-8 text-center" data-testid="overhype-not-found">
-          <AlertCircle className="mx-auto mb-4 h-12 w-12 text-destructive" />
-          <h1 className="font-display text-3xl uppercase">{query.isError ? "This Overhype didn't load" : "Overhype not found"}</h1>
-          {query.isError && <button type="button" className="mt-4 underline" onClick={() => void query.refetch()}>Try again</button>}
-        </div>
-      </Layout>
-    );
+    return <MissingItem item="Overhype" missing={query.isError ? missingOf(query.error) : { kind: "not_found" }} onRetry={() => void query.refetch()} />;
   }
   return <OverhypeView overhype={query.data} signedIn={!!user} />;
 }

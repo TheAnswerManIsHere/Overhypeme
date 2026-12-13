@@ -81,7 +81,7 @@ describe("admin takedown of a member's meme or photo (#875 R9)", () => {
 
     const page = await request(app(null)).get(`/api/memes/${saved.permalinkSlug}`);
     assert.equal(page.status, 410, "gone for visitors");
-    assert.equal(page.body.error, "This meme has been removed.", "and the page does not say its creator removed it");
+    assert.equal(page.body.code, "ITEM_REMOVED", "and the page does not say its creator removed it");
     assert.equal((await request(app(null)).get(`/api/memes/${saved.permalinkSlug}/image`)).status, 404, "its image too");
     const deleted = (await request(app(owner)).get("/api/users/me/recently-deleted")).body.items as Array<{ key: string }>;
     assert.ok(!deleted.some((i) => i.key === saved.permalinkSlug), "not in its owner's Recently deleted");

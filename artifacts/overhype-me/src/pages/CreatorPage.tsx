@@ -120,7 +120,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
 
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="creator-counts">
           {([
-            ["Memes", c.counts.memes], ["Overhypes", c.counts.overhypes], ["Facts", c.counts.facts], ["Reactions received", c.reactionsReceived],
+            ["Memes", c.counts.memes], ["Overhypes", c.counts.overhypes], ["Facts submitted, live", c.counts.facts], ["Reactions received", c.reactionsReceived],
           ] as const).map(([label, n]) => (
             <div key={label} className="rounded-md border border-white/10 bg-white/5 p-3">
               <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
