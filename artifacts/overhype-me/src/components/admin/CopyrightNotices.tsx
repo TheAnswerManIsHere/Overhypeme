@@ -225,12 +225,12 @@ export function CopyrightNotices() {
       setFailed(true);
     }
   }, []);
-  const [acted, setActed] = useState(false);
-  const reload = useCallback(() => { setActed(true); void load(pages); }, [load, pages]);
+  const acted = useRef(false);
+  const reload = useCallback(() => { acted.current = true; void load(pages); }, [load, pages]);
   useEffect(() => { void load(1); }, [load]);
   // After an action, a control that had focus can leave its card: the list then takes focus (Issue #1618).
   const root = useRef<HTMLDivElement>(null);
-  useFocusWhenLost(root, acted ? notices : null);
+  useFocusWhenLost(root, acted.current ? notices : null);
 
   return (
     <div ref={root} className="space-y-4" data-testid="copyright-notices">

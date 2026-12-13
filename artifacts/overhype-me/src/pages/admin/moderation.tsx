@@ -1663,14 +1663,14 @@ function CommentReviewsPanel() {
 
   useEffect(() => { loadPending(); }, [loadPending]);
   // Approving or deleting removes the comment with the focused button: the panel then takes focus (Issue #1618).
-  const [acted, setActed] = useState(false);
+  const acted = useRef(false);
   const root = useRef<HTMLDivElement>(null);
-  useFocusWhenLost(root, acted ? pending : null);
+  useFocusWhenLost(root, acted.current ? pending : null);
 
   const approve = async (id: number) => {
     const r = await fetch(`/api/admin/comments/${id}/approve`, { method: "POST", credentials: "include" });
     if (r.ok) {
-      setActed(true);
+      acted.current = true;
       setPending((p) => p.filter((c) => c.id !== id));
     } else {
       alert(`Failed to approve (${r.status})`);
@@ -1698,7 +1698,7 @@ function CommentReviewsPanel() {
     if (!window.confirm("Permanently delete this comment? This can't be undone.")) return;
     const r = await fetch(`/api/admin/comments/${id}`, { method: "DELETE", credentials: "include" });
     if (r.ok) {
-      setActed(true);
+      acted.current = true;
       setPending((p) => p.filter((c) => c.id !== id));
     } else {
       alert(`Failed to delete (${r.status})`);

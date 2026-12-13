@@ -23,7 +23,7 @@
 import { expect, test } from "@playwright/test";
 import { INVENTORY } from "./a11y/inventory";
 import { DEFERRED_TO_2B } from "./a11y/keyboardScope";
-import { NONE, check } from "./a11y/keyboard";
+import { NONE, check, markTopWindow } from "./a11y/keyboard";
 import { expectFocusKept } from "./a11y/journey";
 import { openEntry, settle } from "./a11y/open";
 
@@ -66,14 +66,7 @@ test.describe("keyboard walks", () => {
           await state.open(page);
           await settle(page);
           // A window open over the page holds the keyboard; walk inside it. Otherwise (a validation error) walk the page.
-          const scope = await page.evaluate(() => {
-            const open = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"],[role="alertdialog"],[aria-modal="true"]'))
-              .filter((d) => d.getClientRects().length > 0);
-            const top = open[open.length - 1];
-            if (!top) return null;
-            top.setAttribute("data-keyboard-walk-scope", "");
-            return '[data-keyboard-walk-scope]';
-          });
+          const scope = await markTopWindow(page);
           const { walk, problems } = await check(page, scope);
           expect(walk.forward.length, "the state has Tab stops").toBeGreaterThan(0);
           expect(problems, `keyboard walk of ${entry.url} (${state.name})`).toEqual(NONE);

@@ -318,9 +318,9 @@ function ReportsList({ status, reportId }: { status: "open" | "closed"; reportId
   const [reports, setReports] = useState<Report[] | null>(null);
   const [failed, setFailed] = useState(false);
   // After an action the acted-on card can leave the list with focus in it: the list then takes focus (Issue #1618).
-  const [acted, setActed] = useState(false);
+  const acted = useRef(false);
   const list = useRef<HTMLDivElement>(null);
-  useFocusWhenLost(list, acted ? reports : null);
+  useFocusWhenLost(list, acted.current ? reports : null);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -340,9 +340,13 @@ function ReportsList({ status, reportId }: { status: "open" | "closed"; reportId
     );
   }
   if (reports === null) return <p className="text-sm text-muted-foreground" aria-busy="true"><BusyLabel>Loading reports…</BusyLabel></p>;
-  if (reports.length === 0) return <div ref={list}><p className="text-sm text-muted-foreground">{reportId ? `There is no report ${reportId}.` : status === "open" ? "No reports are waiting." : "No closed reports yet."}</p></div>;
-  const onDone = () => { setActed(true); load(); };
-  return <div ref={list} className="space-y-4" data-testid="reports-list">{reports.map((r) => <ReportCard key={r.id} r={r} onDone={onDone} />)}</div>;
+  const onDone = () => { acted.current = true; load(); };
+  return (
+    <div ref={list} className="space-y-4" data-testid="reports-list">
+      {reports.length === 0 ? <p className="text-sm text-muted-foreground">{reportId ? `There is no report ${reportId}.` : status === "open" ? "No reports are waiting." : "No closed reports yet."}</p>
+        : reports.map((r) => <ReportCard key={r.id} r={r} onDone={onDone} />)}
+    </div>
+  );
 }
 
 const TABS = [

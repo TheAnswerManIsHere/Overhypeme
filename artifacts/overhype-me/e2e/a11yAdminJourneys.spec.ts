@@ -17,7 +17,7 @@
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectFocusIn, expectFocusKept, focusedName, startOfPage, tabTo } from "./a11y/journey";
-import { NONE, check } from "./a11y/keyboard";
+import { NONE, check, markTopWindow } from "./a11y/keyboard";
 import { REVIEWS, stubQueue } from "./helpers/moderationStubs";
 import { FREE_ACCOUNT } from "./helpers/testAccounts";
 
@@ -28,15 +28,6 @@ async function walkClean(page: Page, what: string, scope: string | null = null):
   const { walk, problems } = await check(page, scope);
   expect(walk.forward.length, `${what} has Tab stops`).toBeGreaterThan(0);
   expect(problems, `keyboard walk of ${what}`).toEqual(NONE);
-}
-
-/** Marks the open window so a walk can be scoped to it. */
-async function markWindow(page: Page): Promise<string> {
-  await page.evaluate(() => {
-    const open = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"],[role="alertdialog"],[aria-modal="true"]')).filter((d) => d.getClientRects().length > 0);
-    open[open.length - 1]!.setAttribute("data-keyboard-walk-scope", "");
-  });
-  return "[data-keyboard-walk-scope]";
 }
 
 test.beforeEach(async ({ page, context }) => {
@@ -56,7 +47,7 @@ test.describe("keyboard journeys: Moderation", () => {
     await page.keyboard.press("Enter");
     const review = page.getByRole("heading", { name: /^Review #\d+$/ });
     await expect(review).toHaveText(`Review #${REVIEWS[0]!.id}`);
-    await walkClean(page, "an open review", await markWindow(page));
+    await walkClean(page, "an open review", (await markTopWindow(page))!);
     await page.keyboard.press("Escape");
     await expect(review).toHaveCount(0);
     await expect(open, "Escape gives focus back to the row's Review button").toBeFocused();
@@ -87,7 +78,7 @@ test.describe("keyboard journeys: Moderation", () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Reject comment" });
     await expectFocusIn(dialog, "opening Reject");
-    await walkClean(page, "the reject window", await markWindow(page));
+    await walkClean(page, "the reject window", (await markTopWindow(page))!);
     await tabTo(page, dialog.getByPlaceholder(/reason for rejection/i));
     await page.keyboard.type("Off topic");
     await tabTo(page, dialog.getByRole("button", { name: /confirm reject/i }));
@@ -127,7 +118,7 @@ test.describe("keyboard journeys: Users", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("member-tab-billing")).toBeFocused();
     await expect(page.getByTestId("member-tab-billing")).toHaveAttribute("aria-selected", "true");
-    await walkClean(page, "the member sheet", await markWindow(page));
+    await walkClean(page, "the member sheet", (await markTopWindow(page))!);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(result, "Escape gives focus back to the result").toBeFocused();
