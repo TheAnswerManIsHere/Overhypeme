@@ -13,6 +13,12 @@
 
 ---
 
+### 2026-12-13 · In the moderation review window `j` is Previous and `k` is Next (Issue #1594; overrides Q1 of 2026-12-12)
+- **Decision:** `j` opens the previous fact and `k` the next. The window's buttons read "← Previous (j)" and "Next → (k)", and the shortcut sheet says "j / k — Previous / next fact".
+- **Why:** David, 2026-12-13, at UAT step T1 of PR #1851: "I still think you have it backwards. J should be previous and K should be next. Think about how the keys are laid out on the keyboard and how the buttons are laid out on the screen." `j` sits left of `k`, and Previous sits left of Next, so the keys map onto the buttons in place.
+- **Dissent:** I had recommended keeping `j` = next. It is the convention in vim, Gmail and most keyboard-driven list tools, where `j` moves down the list. David weighed that and overrode it in words. The override ends the argument.
+- **Revisit if:** another keyboard-driven list is added to the admin console, since the two should agree.
+
 ### 2026-12-11 · The Fact of the Day email shows the fact above its picture, set as the site sets it (Issue #1833; overrides part of PLAN_FOTD_PICTURE)
 - **Decision:** In the Fact of the Day email the fact comes first and the day's picture follows, in one card styled like the site's fact card (`HeroFactCard`, its full-width layout): Oswald, bold, upper case, tight, in straight quotes, the member's name in orange, on the site's card colour with its orange border; the picture fills the card's lower part and still opens the fact's page. The italic grey quote in a dark box with an orange left border is gone. The plain-text part is unchanged.
 - **Why:** David, failing T7 of the UAT of PR #1823 on 2026-12-11, in his words: "Change the visual of the fact text to match the way it looks on the site. Put the fact text above the Overhype." His override of the approved plan `docs/plans/PLAN_FOTD_PICTURE.md`, which put the picture above the quote and listed the text as must-not-change. No dissent recorded: matching the site makes the email read as the product.

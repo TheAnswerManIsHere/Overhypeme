@@ -23,7 +23,7 @@ export const REJECT_KEYS: Record<string, RejectionReason> = {
 };
 
 export const SHORTCUTS: { keys: string; does: string }[] = [
-  { keys: "j / k", does: "Next / previous fact" },
+  { keys: "j / k", does: "Previous / next fact" },
   { keys: "a", does: "Accept, at Triage" },
   { keys: "1 – 4", does: "Reject as duplicate, spam, offensive, lame — press it twice to confirm" },
   { keys: "s", does: "Save the gag you last clicked" },

@@ -378,7 +378,7 @@ function ReviewModal({
   review: Review;
   onClose: () => void;
   onActionDone: () => void;
-  /** Open the previous / next fact on the queue's page, as k / j do; absent where that key would not move (Issue #1594). */
+  /** Open the previous / next fact on the queue's page, as j / k do; absent where that key would not move (Issue #1594). */
   onPrevious?: () => void;
   onNext?: () => void;
   /**
@@ -953,14 +953,14 @@ function ReviewModal({
             <ReasonBadge reason={review.reason} />
           </div>
           <div className="flex items-center gap-2 ml-auto shrink-0">
-            {/* The queue owns j / k, so these carry no data-shortcut; their words name the keys as they work (Q1, 2026-12-12). */}
+            {/* The queue owns j / k, so these carry no data-shortcut. j is Previous and k is Next, matching their places on the keyboard and on screen (David, 2026-12-13). */}
             <Button size="sm" variant="outline" className="normal-case" data-testid="review-previous"
-              aria-label="Previous fact (k)" disabled={!onPrevious} onClick={onPrevious}>
-              ← Previous (k)
+              aria-label="Previous fact (j)" disabled={!onPrevious} onClick={onPrevious}>
+              ← Previous (j)
             </Button>
             <Button size="sm" variant="outline" className="normal-case" data-testid="review-next"
-              aria-label="Next fact (j)" disabled={!onNext} onClick={onNext}>
-              Next → (j)
+              aria-label="Next fact (k)" disabled={!onNext} onClick={onNext}>
+              Next → (k)
             </Button>
             <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground text-xl leading-none shrink-0 ml-1">×</button>
           </div>
@@ -1315,7 +1315,7 @@ function FactReviewsPanel() {
     const list = data?.reviews ?? [];
     if (list.length === 0) return false;
     // Consumed even at an end of the page, where it moves nothing.
-    const target = stepFrom(list, selectedReview?.id ?? null, key === "j" ? "next" : "previous");
+    const target = stepFrom(list, selectedReview?.id ?? null, key === "k" ? "next" : "previous");
     if (target) setSelectedReview(target);
     return true;
   }, !batchView);
