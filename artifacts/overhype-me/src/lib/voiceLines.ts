@@ -284,7 +284,12 @@ function remember(key: string, index: number): void {
  * Picks the line to show for one appearance of a message: a plain message's one line; a rotating
  * message's line chosen at random, never the one this session showed last for the same key.
  */
-export function pickVoiceLine(key: VoiceKey, values?: Readonly<Record<string, string>>, random: () => number = Math.random): string {
+/** A number in [0, 1) from the browser's cryptographic source: no decision rests on a line's choice, but no code path is left for a scanner to mistake for one. */
+function cryptoRandom(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+}
+
+export function pickVoiceLine(key: VoiceKey, values?: Readonly<Record<string, string>>, random: () => number = cryptoRandom): string {
   const message: VoiceMessage = VOICE[key];
   if (!message.rotating || message.lines.length === 1) return fill(message.lines[0], values);
   const previous = lastShown()[key];
