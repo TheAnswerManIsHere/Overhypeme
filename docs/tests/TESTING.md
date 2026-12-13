@@ -771,7 +771,11 @@ outright (`docs/ai-context/decisions.md`).
 - **`Rendering (<engine>)` and `Rendering gallery`** — advisory, never
   required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`), and run on
   a push to `main` only, never on a pull request (David, 2026-12-13: on every
-  PR push they queued the required shards behind them). Every page
+  PR push they queued the required shards behind them). They are their own
+  workflow, `.github/workflows/rendering.yml`, so a red cell is a red
+  `Rendering` run and never a red `Build` run on `main`; only the newest
+  merge is rendered (a run still going when the next merge lands is
+  cancelled), and "Run workflow" on the Actions tab runs it on any branch. Every page
   in the accessibility inventory (`e2e/a11y/inventory.ts`, which `coverage.ts`
   holds to every route, so a new route is checked here too) at five screen
   sizes (iPhone- and Android-sized phones, iPad-sized tablet, laptop,
@@ -791,6 +795,14 @@ outright (`docs/ai-context/decisions.md`).
   job merges every engine's cells into one page, the `rendering-gallery`
   artifact, and a table in the run's summary. WebKit here is an engine check
   on Linux, not Safari on a real iPhone or Mac.
+
+- **`Main health`** — on a push to `main` only (Issue #1857). When `Build`,
+  `Test`, `Frontend Test` or `E2E Smoke` failed, it opens the one issue
+  titled `main is red` (label `main-red`, assigned to the repository's owner,
+  which is how GitHub notifies him) or comments on it when it is already
+  open; when all four pass on the newest commit it closes the issue. The
+  decision is `scripts/main-health.mjs`. An open `main is red` issue is read
+  before a merge: a failure it names is fixed or shown to be a flake first.
 
 The classified jobs are gated by the classifier and report success when
 skipped.
