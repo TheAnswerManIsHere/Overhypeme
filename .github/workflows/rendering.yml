@@ -1,0 +1,196 @@
+# The cross-browser rendering checks, ADVISORY: no job here is a required
+# check, so a red cell never blocks a merge.
+#
+# Its own workflow, not jobs in build.yml (2026-12-13, Issue #1857), for two
+# reasons. A failed engine job made the whole `Build` run on `main` red, so a
+# harmless failure (a browser install that could not reach a package mirror)
+# looked the same as a broken `main`. And every merge started three 15 to 21
+# minute runners, so a burst of merges queued the required shards of open
+# pull requests behind them. Here a red cell is a red `Rendering` run and
+# nothing else, and only the newest merge is rendered: a run still going
+# when the next merge lands is cancelled in its favour.
+#
+# It runs on a push to `main`, never on a pull request (David, 2026-12-13).
+# "Run workflow" on the Actions tab runs it on any branch on demand.
+name: Rendering
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: rendering-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Cross-browser rendering (#1839, plan PLAN_CROSS_BROWSER_RENDERING.md): the
+  # pages at five screen sizes in Chromium, WebKit and Firefox, each cell
+  # checked by the layout rules in e2e/rendering/rules.ts and photographed.
+  # One runner per engine, on the dev stack exactly as build.yml's e2e-shard
+  # job boots it.
+  rendering:
+    name: Rendering (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit, firefox]
+
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: overhype
+          POSTGRES_PASSWORD: overhype
+          POSTGRES_DB: overhype_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U overhype -d overhype_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://overhype:overhype@localhost:5432/overhype_test
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        # No version here: the action reads package.json's packageManager pin (#1376).
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache the Playwright browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.engine }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # Always run: WebKit and Firefox need system libraries the runner image
+      # does not ship, and the browser download itself is skipped when cached.
+      - name: Install the Playwright browser and its system libraries
+        run: pnpm --filter @workspace/overhype-me exec playwright install --with-deps ${{ matrix.engine }}
+
+      - name: Build the database from the baseline
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DATABASE overhype_test SET overhype.test_database = 'yes';"
+          pnpm --filter @workspace/db run migrate
+
+      - name: Seed admin user
+        run: pnpm --filter @workspace/api-server exec tsx scripts/seed-dev-admin.ts
+
+      - name: Seed E2E test accounts
+        run: pnpm --filter @workspace/api-server exec tsx scripts/seed-e2e-test-accounts.ts
+
+      # The same fake-Stripe database the shards' dev stack runs on (#566):
+      # the pricing page reads the catalog from it. No Stripe credential.
+      - name: Prepare fake-Stripe database
+        env:
+          FAKE_STRIPE_DB: postgres://overhype:overhype@localhost:5432/overhype_stripe_fake
+        run: |
+          pnpm --filter @workspace/db create-stripe-fake-db overhype_stripe_fake
+          DATABASE_URL="$FAKE_STRIPE_DB" pnpm --filter @workspace/db run migrate
+          DATABASE_URL="$FAKE_STRIPE_DB" pnpm --filter @workspace/api-server exec tsx scripts/seed-dev-admin.ts
+          DATABASE_URL="$FAKE_STRIPE_DB" pnpm --filter @workspace/api-server exec tsx scripts/seed-e2e-test-accounts.ts
+
+      # The dev stack exactly as the shards boot it; see the comments there.
+      - name: Start the dev stack
+        env:
+          FAKE_STRIPE_DB: postgres://overhype:overhype@localhost:5432/overhype_stripe_fake
+        run: |
+          (cd artifacts/api-server && PORT=8080 NODE_ENV=development ENABLE_DEV_ADMIN_LOGIN=true CRON_SECRET=ci-smoke-dummy \
+            ALLOWED_ORIGINS=http://localhost:5173 \
+            STRIPE_BACKEND=fake-double DATABASE_URL="$FAKE_STRIPE_DB" \
+            pnpm exec tsx src/index.ts > /tmp/api-server.log 2>&1 &)
+          (cd artifacts/overhype-me && PORT=5173 BASE_PATH=/ \
+            pnpm exec vite > /tmp/vite.log 2>&1 &)
+          wait_for_url() {
+            timeout 90 bash -c "until curl -sf $1 > /dev/null; do sleep 2; done" \
+              || { echo "::error::$2 never became healthy"; tail -50 "$3"; exit 1; }
+          }
+          wait_for_url http://localhost:8080/api/config api-server /tmp/api-server.log
+          wait_for_url http://localhost:5173/ "Vite-dev-server" /tmp/vite.log
+
+      # The fault fixtures first (rules.render.ts), so a rule that stopped
+      # catching what it should is named before any page is judged by it.
+      - name: Run the rendering checks
+        run: |
+          E2E_BASE_URL=http://localhost:5173 RENDER_GALLERY_DIR="$RUNNER_TEMP/rendering-gallery" \
+            pnpm --filter @workspace/overhype-me run e2e:rendering --project '${{ matrix.engine }}-*'
+
+      - name: Upload this engine's cells
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: rendering-${{ matrix.engine }}
+          path: |
+            ${{ runner.temp }}/rendering-gallery/
+            /tmp/api-server.log
+            /tmp/vite.log
+          retention-days: 14
+          if-no-files-found: warn
+
+  # One page for all three engines: every cell's screenshots, badge and rule
+  # results side by side, plus a table in the run's summary. Runs whenever the
+  # engine jobs were meant to run, including when cells failed.
+  rendering-gallery:
+    name: Rendering gallery
+    needs: rendering
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: artifacts/overhype-me/e2e/rendering
+
+      - name: Download every engine's cells
+        uses: actions/download-artifact@v7
+        with:
+          pattern: rendering-*
+          path: ${{ runner.temp }}/engines
+
+      # Each artifact holds its engine's gallery directory; the cells' file
+      # names already carry the engine, so they merge without collisions.
+      - name: Merge the engines into one gallery
+        run: |
+          mkdir -p "$RUNNER_TEMP/rendering-gallery"
+          for d in "$RUNNER_TEMP"/engines/rendering-*; do
+            src=$(find "$d" -type f -name expected.json -printf '%h\n' | head -1)
+            [ -n "$src" ] && cp -r "$src"/. "$RUNNER_TEMP/rendering-gallery/"
+          done
+          ls "$RUNNER_TEMP/rendering-gallery" | head -20
+
+      - name: Write the gallery and the summary
+        run: node artifacts/overhype-me/e2e/rendering/gallery.mjs "$RUNNER_TEMP/rendering-gallery" "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the gallery
+        uses: actions/upload-artifact@v6
+        with:
+          name: rendering-gallery
+          path: ${{ runner.temp }}/rendering-gallery/
+          retention-days: 14
