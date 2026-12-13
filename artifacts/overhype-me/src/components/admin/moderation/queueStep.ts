@@ -1,6 +1,6 @@
 /**
  * One step through the facts on the moderation queue's current page — the
- * one rule behind the j / k keys and the review window's Previous and Next
+ * one rule behind the k / j keys and the review window's Previous and Next
  * buttons (Issue #1594; plan docs/plans/PLAN_MODERATION_PREV_NEXT.md).
  *
  * Next opens the fact after the open one, Previous the one before; with none

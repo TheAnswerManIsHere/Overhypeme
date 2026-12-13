@@ -4,7 +4,7 @@
  *
  * What it owns is the screen: Triage shows the duplicate check and no AI
  * suggestion or agreement count (the suggestion is removed: plan
- * docs/plans/PLAN_REMOVE_TRIAGE_SUGGESTION.md, Issue #1607); j / k move
+ * docs/plans/PLAN_REMOVE_TRIAGE_SUGGESTION.md, Issue #1607); k / j move
  * between facts; a key typed into a field does nothing; a reject key waits
  * for a second press — a held key's repeats are not one — and only that
  * second press rejects; Esc cancels it; `a` accepts; `?` opens the shortcut
@@ -76,29 +76,29 @@ test.describe("Admin · moderation · keyboard review", () => {
     await page.setViewportSize(DESKTOP);
   });
 
-  test("shows the duplicate check and no AI suggestion, moves with j / k, and ignores keys typed in a field", async ({ page }) => {
+  test("shows the duplicate check and no AI suggestion, moves with k / j, and ignores keys typed in a field", async ({ page }) => {
     const server = await stubQueue(page);
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
     await expect(page.getByTestId("shortcut-sheet-open")).toBeVisible();
     await expect(page.getByTestId("suggestion-agreement"), "no agreement count on the queue header").toHaveCount(0);
 
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
     await expect(page.getByText("Not a duplicate").first(), "the duplicate check still shows").toBeVisible();
     await expect(page.getByTestId("triage-suggestion"), "no AI suggestion on Triage").toHaveCount(0);
     await expect(page.getByText(/AI suggests/)).toHaveCount(0);
 
-    await page.keyboard.press("j");
-    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
     await page.keyboard.press("k");
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
+    await page.keyboard.press("j");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
 
     const note = page.getByPlaceholder(/personal message/i);
     await note.click();
-    await page.keyboard.type("a 2 2 j");
-    await expect(note).toHaveValue("a 2 2 j");
-    await expect(openReview(page), "j typed in the note moves nothing").toHaveText(`Review #${REVIEWS[0]!.id}`);
+    await page.keyboard.type("a 2 2 k");
+    await expect(note).toHaveValue("a 2 2 k");
+    await expect(openReview(page), "k typed in the note moves nothing").toHaveText(`Review #${REVIEWS[0]!.id}`);
     await expect(page.getByTestId("reject-armed")).toHaveCount(0);
     expect(server.accepts(), "a typed in the note accepts nothing").toEqual([]);
     expect(server.rejects()).toEqual([]);
@@ -108,7 +108,7 @@ test.describe("Admin · moderation · keyboard review", () => {
     const server = await stubQueue(page);
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
 
     // Held down, the key repeats: only the first press counts, so it asks and rejects nothing.
@@ -127,10 +127,10 @@ test.describe("Admin · moderation · keyboard review", () => {
     await page.keyboard.press("4");
     await expect.poll(() => server.rejects()).toEqual([{ id: REVIEWS[0]!.id, rejectionReason: "lame" }]);
 
-    // The window closes and the list reloads; then k opens the last fact.
+    // The window closes and the list reloads; then j opens the last fact.
     await expect(openReview(page)).toHaveCount(0);
     await expect(page.getByText(`"${REVIEWS[1]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("k");
+    await page.keyboard.press("j");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
     await page.keyboard.press("a");
     await expect.poll(() => server.accepts()).toEqual([REVIEWS[1]!.id]);
@@ -145,7 +145,7 @@ test.describe("Admin · moderation · keyboard review", () => {
     const server = await stubQueue(page);
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
 
     // A reject waiting for its second press is cancelled by opening the sheet.
@@ -155,8 +155,8 @@ test.describe("Admin · moderation · keyboard review", () => {
     await expect(page.getByTestId("shortcut-sheet")).toBeVisible();
     await expect(page.getByTestId("reject-armed")).toHaveCount(0);
 
-    for (const key of ["a", "4", "4", "2", "j", "p"]) await page.keyboard.press(key);
-    await expect(openReview(page), "j moved nothing behind the sheet").toHaveText(`Review #${REVIEWS[0]!.id}`);
+    for (const key of ["a", "4", "4", "2", "k", "p"]) await page.keyboard.press(key);
+    await expect(openReview(page), "k moved nothing behind the sheet").toHaveText(`Review #${REVIEWS[0]!.id}`);
     expect(server.accepts(), "a accepted nothing behind the sheet").toEqual([]);
     expect(server.rejects(), "two reject presses rejected nothing behind the sheet").toEqual([]);
 
@@ -169,7 +169,7 @@ test.describe("Admin · moderation · keyboard review", () => {
   });
 
   for (const [how, moveOn] of [
-    ["j", (page: Page) => page.keyboard.press("j")],
+    ["k", (page: Page) => page.keyboard.press("k")],
     ["the Next button (#1594)", (page: Page) => page.getByTestId("review-next").click()],
   ] as const) test(`a decision still saving never closes the next fact opened with ${how}`, async ({ page }) => {
     const server = await stubQueue(page);
@@ -184,7 +184,7 @@ test.describe("Admin · moderation · keyboard review", () => {
     });
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
 
     await page.keyboard.press("a");
@@ -202,28 +202,28 @@ test.describe("Admin · moderation · keyboard review", () => {
     expect(server.accepts(), "no decision reached the second fact").toEqual([]);
   });
 
-  test("Previous and Next buttons move as k and j do, mixed with the keys (#1594)", async ({ page }) => {
+  test("Previous and Next buttons move as j and k do, mixed with the keys (#1594)", async ({ page }) => {
     await stubQueue(page, THREE);
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${THREE[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
 
     const previous = page.getByTestId("review-previous");
     const next = page.getByTestId("review-next");
     // The words as they are on screen: lowercase keys in brackets, not the button style's capitals.
-    expect(await previous.innerText()).toBe("← Previous (k)");
-    expect(await next.innerText()).toBe("Next → (j)");
-    await expect(previous).toHaveAccessibleName("Previous fact (k)");
-    await expect(next).toHaveAccessibleName("Next fact (j)");
+    expect(await previous.innerText()).toBe("← Previous (j)");
+    expect(await next.innerText()).toBe("Next → (k)");
+    await expect(previous).toHaveAccessibleName("Previous fact (j)");
+    await expect(next).toHaveAccessibleName("Next fact (k)");
 
     await next.click();
     await expect(openReview(page)).toHaveText(`Review #${THREE[1]!.id}`);
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${THREE[2]!.id}`);
     await page.getByTestId("review-previous").click();
     await expect(openReview(page)).toHaveText(`Review #${THREE[1]!.id}`);
-    await page.keyboard.press("k");
+    await page.keyboard.press("j");
     await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
   });
 
@@ -232,27 +232,27 @@ test.describe("Admin · moderation · keyboard review", () => {
     await stubQueue(page, THREE, 40);
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${THREE[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
     await expect(page.getByTestId("review-previous")).toBeDisabled();
     await expect(page.getByTestId("review-next")).toBeEnabled();
 
-    await page.keyboard.press("k");
-    await expect(openReview(page), "k on the first moves nothing").toHaveText(`Review #${THREE[0]!.id}`);
+    await page.keyboard.press("j");
+    await expect(openReview(page), "j on the first moves nothing").toHaveText(`Review #${THREE[0]!.id}`);
     await page.getByTestId("review-next").click();
     await page.getByTestId("review-next").click();
     await expect(openReview(page)).toHaveText(`Review #${THREE[2]!.id}`);
     await expect(page.getByTestId("review-next")).toBeDisabled();
     await expect(page.getByTestId("review-previous")).toBeEnabled();
-    await page.keyboard.press("j");
-    await expect(openReview(page), "j on the last stays on this page").toHaveText(`Review #${THREE[2]!.id}`);
+    await page.keyboard.press("k");
+    await expect(openReview(page), "k on the last stays on this page").toHaveText(`Review #${THREE[2]!.id}`);
   });
 
   test("a page of one fact has both buttons greyed out", async ({ page }) => {
     await stubQueue(page, [REVIEWS[0]!]);
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
     await expect(page.getByTestId("review-previous")).toBeDisabled();
     await expect(page.getByTestId("review-next")).toBeDisabled();
@@ -263,7 +263,7 @@ test.describe("Admin · moderation · keyboard review", () => {
     await stubQueue(page, THREE);
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${THREE[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${THREE[0]!.id}`);
     const dialog = page.getByRole("dialog", { name: `Review #${THREE[0]!.id}` });
     for (const el of [dialog.getByTestId("review-previous"), dialog.getByTestId("review-next"), dialog.getByRole("button", { name: "Close" })]) {
@@ -274,7 +274,7 @@ test.describe("Admin · moderation · keyboard review", () => {
     await dialog.screenshot({ path: test.info().outputPath("review-header-phone.png") });
   });
 
-  test("a decision that fails after j moved on shows its error on the queue (#1564)", async ({ page }) => {
+  test("a decision that fails after k moved on shows its error on the queue (#1564)", async ({ page }) => {
     await stubQueue(page);
     // Hold the first fact's accept until the second fact is open, then refuse it.
     let release!: () => void;
@@ -287,12 +287,12 @@ test.describe("Admin · moderation · keyboard review", () => {
     });
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
 
     await page.keyboard.press("a");
     await expect.poll(() => asked).toBe(true);
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
     await expect(page.getByTestId("lost-failure"), "nothing to report while it is still saving").toHaveCount(0);
 
@@ -318,7 +318,7 @@ test.describe("Admin · moderation · keyboard review", () => {
       route.fulfill({ status: 409, json: { error: "This review was already decided." } }));
     await page.goto("/admin/moderation");
     await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
-    await page.keyboard.press("j");
+    await page.keyboard.press("k");
     await page.keyboard.press("a");
     await expect(page.getByRole("dialog").getByText("This review was already decided.")).toBeVisible();
     await expect(page.getByTestId("lost-failure")).toHaveCount(0);

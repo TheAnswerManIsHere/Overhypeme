@@ -207,7 +207,7 @@ failed) and one aggregate line, from a snapshot of what was submitted, so an ite
 
 The queue and every step of the review window take keys (launch Phase 13,
 increment 3; `artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx`):
-`j` / `k` next and previous fact, `a` accept at triage, `1`–`4` reject as
+`j` / `k` previous and next fact (swapped 2026-12-13 to match the keyboard and the buttons: David), `a` accept at triage, `1`–`4` reject as
 duplicate, spam, offensive or lame, `s` save a gag, `d` save and draw it, `e`
 approve a render, `p` publish (Approve for Production), `?` the shortcut
 sheet.
