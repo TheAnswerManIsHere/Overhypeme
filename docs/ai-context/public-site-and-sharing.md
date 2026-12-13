@@ -73,16 +73,19 @@ at its own address, all reading `GET /facts` with a different `sort`:
   Issue #1673 for the phone, Issue #1738 Q1: 1 for desktop and a phone held
   sideways, PR #1750): the fact in the visitor's name, its rank and
   hashtags, its picture, and the action row full width at the foot; the
-  next card peeks below. On a phone (below 768px, `hooks/use-is-phone.ts`)
+  next card peeks below. On a phone (below 768px, `artifacts/overhype-me/src/hooks/use-mobile.tsx`)
   a card is about half the screen; on a tablet or desktop the list is one
   centred 680px column. The picture is chosen on the server
   (`GET /api/facts/hero-pictures`, `artifacts/api-server/src/lib/heroPictures.ts`): the
   member's own newest finished, live Overhype of themselves, else the first
   offered gag's approved male example (`offeredExamplePictures`, the rule of
-  `availableGags`), else a placeholder. A portrait or square picture runs
-  down the right, shown whole; a landscape one runs whole under the fact,
-  the card about three fifths of the screen, letterboxed into the room
-  between the stuck bar and the bottom nav (`--hero-room`), never cropped.
+  `availableGags`), else a placeholder (`HeroFactCard.tsx` has three
+  layouts). Ordinarily a portrait or square picture runs down the right in a
+  column sized to its shape, filled (`object-cover`) and so cropped once the
+  column reaches its 60% cap; a landscape one runs whole under the fact, the
+  card about three fifths of the screen, letterboxed into the room between
+  the stuck bar and the bottom nav (`--hero-room`), never cropped. On a short
+  screen both shapes sit beside the text, a landscape one letterboxed.
   The picture links to the fact's page as the text does, but only the text
   link is a Tab stop (PR #1791). Comment panels and drafts live in
   `FactExpansionProvider`, above the page. The compact expand-in-place card
@@ -98,7 +101,9 @@ at its own address, all reading `GET /facts` with a different `sort`:
   desktop a vertical touch beside the column or on the top navigation is
   the list's swipe too (PRs #1757 and #1776). A held mouse or pen button
   holds the idle snap, so dragging the scroll bar is not fought (PR #1756).
-  While any fact's comments are open the list hands the page back. Reduced
+  While any fact's comments are open the list hands the page back to the
+  wheel, keys and idle snap; a touch swipe is still the list's. Safari's
+  wheel reports accelerated travel, so there a spin moves one card. Reduced
   motion places a card instead of gliding it. **A scroll target is read
   from layout, never from a sticky or fixed element's on-screen box**: iOS
   Safari moves those after a programmatic scroll, so a per-frame re-read
@@ -109,7 +114,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
   any component knowing. On short screens the header is one slim row, and
   it and the bottom bar slide away while the list moves down.
 - **A phone held sideways is asked to turn upright** (PRs #1766, #1772,
-  #1795; `RotateMessage.tsx`, `hero/use-sideways-phone.ts`). It is
+  #1795; `RotateMessage.tsx`, `artifacts/overhype-me/src/hooks/use-sideways-phone.ts`). It is
   recognised from the device's screen, not the window: a touch screen whose
   short side is at most 500px, held landscape, and not an iPad (an iPhone
   asking for the desktop site reads as an iPad and gets no message; Q7: 1).

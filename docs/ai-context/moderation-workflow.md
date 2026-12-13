@@ -183,9 +183,10 @@ the visitor's name, and its colour is one per placement (white by default,
 black, orange or any `#rrggbb`); the arrow stays orange (Issue #1780). The
 same tool sits on the admin fact page's Renders tab (PR #1806). The drawing
 is shared by the site and the server (`@workspace/api-zod/faceCutout`, used
-by the Fact of the Day picture, [`email.md`](./email.md)). A picture that
-cannot be drawn on falls back to the plain picture and is reported once per
-page as `image-failed`. Pixelation, face detection and model-drawn masks
+by the Fact of the Day picture, [`email.md`](./email.md)). On the site, a
+cut-out that cannot be drawn falls back to the plain picture and is reported
+once per kind per page (`image-failed`, `font-failed`; `MaskedExample.tsx`);
+the email serves its placeholder instead. Pixelation, face detection and model-drawn masks
 were rejected (decisions.md 2026-12-09).
 
 ## Production approval — one exit
@@ -202,10 +203,11 @@ review's lock and then the fact's:
    are optional since 2026-11-28), and each offered gag's male example has
    its face cut-out placed (`needsFaceMask`; David, Q12: 1). Placements are
    read `FOR SHARE` inside the transaction, so a Clear racing a publish
-   waits. The same rule holds at Publish changes and at Reactivate; a live
-   fact whose cut-out is cleared stays live and meets the rule when it next
-   goes live. A failure is refused `CONCEPT_MISSING`, naming each gag and
-   what it lacks;
+   waits. The placement rule also holds at Publish changes and at
+   Reactivate on the admin fact page, which refuse with `GO_LIVE` rather than
+   this route's code; a live fact whose cut-out is cleared stays live and
+   meets the rule when it next goes live. A failure here is refused
+   `CONCEPT_MISSING`, naming each gag and what it lacks;
 3. activates the fact through `activateFact`
    (`artifacts/api-server/src/lib/factActivation.ts`), a compare-and-set on
    the wording;

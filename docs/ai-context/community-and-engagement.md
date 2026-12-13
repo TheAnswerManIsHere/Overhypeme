@@ -25,8 +25,8 @@ rating and the meme/comment hearts are gone; there is one write route,
   counted ones (👍 🔥 😂 ❤️ 🤯) together, or the small uncounted 👎 alone.
   The vocabulary and 👎's exclusivity are CHECK constraints on the row
   (`lib/db/src/schema/reactions.ts`); the client and server each apply the
-  same `nextSet` rule (`artifacts/api-server/src/lib/reactions.ts`), since no shared runtime package
-  exists.
+  same `nextSet` rule (`artifacts/api-server/src/lib/reactions.ts` and
+  `components/reactions/ReactionRow.tsx`).
 - **One row per person per item, holding the set** (`reaction_types`, a
   varchar array), under the unique `(user_id, target_type, target_id)`
   index. A row whose set empties is deleted; a row that changes keeps its
@@ -52,8 +52,9 @@ rating and the meme/comment hearts are gone; there is one write route,
   rule as the item's own page; anything else answers 404, exactly like a
   missing item, so an id guess learns nothing.
 
-**Ranks on the Facts page** count people, through Wilson, and are a total
-order (`row_number()`, older fact first on a tie): the rule's one home is
+**Ranks on the Facts page** are a total order (`row_number()`) over the
+tab's key (Wilson, which counts people, on G.O.A.T; decayed heat first on Hot
+Now), older fact first on a tie: the rule's one home is
 [`public-site-and-sharing.md`](./public-site-and-sharing.md#the-facts-page),
 *Rank is the fact's*.
 
@@ -62,6 +63,12 @@ the polymorphic `reactions` table; the dead table went in launch Phase 4,
 removal 11 (migration 0110; ledger [`docs/retired/README.md`](../retired/README.md)).
 
 ## Comments
+
+> **Partly stale, awaiting the Seed harvest** (`deferred-work.md`). Launch
+> Phase 9 changed comments after this section was written: a new member's
+> comment is held and shown only to its author, posting is rate-limited, and
+> an author can delete their own comment (`__tests__/comments.phase9.test.ts`).
+> Where the text below says otherwise, the test is right.
 
 **Create:** `POST /facts/:factId/comments` (`facts.ts:454-508`, auth
 required). Body requires `text` and a `captchaToken`
@@ -193,8 +200,9 @@ prev/next controls off `totalPages = Math.ceil(total/limit)`.
   `pages/admin/comments.tsx` went in launch Phase 4, removal 7).
 - Tests: `__tests__/routes.reactions.test.ts` (the write route),
   `migration0199`/`0223`/`0225` tests (the row's history),
-  `__tests__/routes.facts.test.ts` (comment listing; comment *creation*
-  has no dedicated test),
+  `__tests__/comments.phase9.test.ts` (comment creation, a held comment
+  shown only to its author, the rate limit, an author deleting their own),
+  `__tests__/routes.facts.test.ts` (comment listing),
   `__tests__/activity.test.ts`, `__tests__/routes.reviews.test.ts`
   (activity feed).
 - For fact-submission moderation (a different, AI-assisted pipeline

@@ -218,11 +218,12 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   `processAndStoreUserUpload`, `artifacts/api-server/src/lib/userImageUpload.ts`).
   A profile photo is opened and re-encoded in its own declared format (a GIF
   stays animated), so what is stored is pixels the server decoded, never the
-  bytes as sent. A meme photo keeps its picture data byte for byte but has
-  its embedded data cut out (`artifacts/api-server/src/lib/jpegEmbeddedData.ts`; home:
-  [`meme-and-video-studio.md`](./meme-and-video-studio.md)). In both, the
-  moderation scans read the file **as it arrived**, because the known-file
-  match and intimate-image copy matching key on exact bytes. Meme photos
+  bytes as sent; its moderation scans read the bytes as sent. A meme photo is
+  stored as JPEG with its embedded data cut out (`artifacts/api-server/src/lib/jpegEmbeddedData.ts`):
+  the colour profile and orientation tag stay, and a PNG or HEIC is converted
+  to JPEG first, its scans reading that converted JPEG before the cut. The
+  format rules' one home is
+  [`meme-and-video-studio.md`](./meme-and-video-studio.md). Meme photos
   stored before #1744 still carry theirs (Issue #1805).
 - **Object ACLs** — `canAccessObjectEntity({ userId, objectFile, READ })` in
   `storage.ts` is the base gate. `userCanReadObject()` layers the legacy

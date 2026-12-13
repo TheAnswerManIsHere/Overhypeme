@@ -8,8 +8,10 @@
   through it, never `loadImage` directly.
 - `@napi-rs/canvas` aborts the **whole process** (a Rust panic, not a thrown
   error) on a NaN or zero canvas size. Guard sizes before `createCanvas`.
-- napi and Chromium disagree on `textBaseline="middle"` (napi sits about
-  0.44 em above alphabetic, Chromium 0.305 em). Server text that must match
-  the site draws on an alphabetic baseline at 0.305 em (`labelBaseline:
-  "browser-matched"` in `@workspace/api-zod/faceCutout`); `memeCanvas.ts`'s
-  caption note is the same class.
+- napi and Chromium disagree on `textBaseline="middle"`. Server text that
+  must match the site draws on an **alphabetic** baseline at an offset
+  measured for its own font: 0.305 em for the cut-out label's Oswald 700
+  (`LABEL_MIDDLE_TO_ALPHABETIC_EM`, `labelBaseline: "browser-matched"` in
+  `@workspace/api-zod/faceCutout`), 0.42 em for Anton captions
+  (`CAPTION_BASELINE_EM`, `lib/api-zod/src/memeCanvas.ts`). Measure a new
+  font; never reuse another's number.
