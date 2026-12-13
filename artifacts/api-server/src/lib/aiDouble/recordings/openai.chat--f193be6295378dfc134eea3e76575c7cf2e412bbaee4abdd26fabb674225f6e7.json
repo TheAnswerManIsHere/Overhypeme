@@ -8,7 +8,7 @@
         "role": "system"
       },
       {
-        "content": "The personalized subject may be referred to by these names: [\"Alex\"]. Only replace those names and their pronouns with personalization tokens; leave other role labels or character names as plain text.\n\nConvert this fact to a template:\n\n\"In a classroom, Alex stands beside a blackboard with a calm, focused expression, chalk poised at the end of the second of two lines. The first reads “0 → 1 → 2 → … → ∞ ✓”; the second reads “∞ → … → 2 → 1 → 0 ✓”. Alex is putting the finishing stroke on the second checkmark, treating both completed journeys as routine bookkeeping.\"",
+        "content": "The personalized subject may be referred to by these names: [\"Alex\"]. Only replace those names and their pronouns with personalization tokens; leave other role labels or character names as plain text.\n\nConvert this fact to a template:\n\n\"In a mathematics lecture room, Alex calmly adds a final checkmark to a blackboard bearing exactly two rows: “1, 2, 3, …, ∞ ✓” and “∞, …, 3, 2, 1 ✓”. The second row is headed “CHECK”. Alex remains focused on the finished work while a professor beside the board stares at the two checkmarks, chalk hanging forgotten in one hand.\"",
         "role": "user"
       }
     ],
@@ -18,24 +18,24 @@
       "type": "json_object"
     }
   },
-  "fingerprint": "4ed198960e840918c52161bc17e73f81645eb24b2007c9010e2f3216630604eb",
-  "recordedAt": "2026-11-24T23:56:03.816Z",
+  "fingerprint": "f193be6295378dfc134eea3e76575c7cf2e412bbaee4abdd26fabb674225f6e7",
+  "recordedAt": "2026-12-13T20:13:04.176Z",
   "clients": {
     "@fal-ai/client": "1.9.5",
     "openai": "6.33.0"
   },
   "target": "gpt-5.4-mini",
   "response": {
-    "id": "recorded-4",
+    "id": "recorded-9",
     "object": "chat.completion",
-    "created": 1795564562,
+    "created": 1797192783,
     "model": "gpt-5.4-mini-2026-03-17",
     "choices": [
       {
         "index": 0,
         "message": {
           "role": "assistant",
-          "content": "{\"template\":\"In a classroom, {NAME} stands beside a blackboard with a calm, focused expression, chalk poised at the end of the second of two lines. The first reads “0 → 1 → 2 → … → ∞ ✓”; the second reads “∞ → … → 2 → 1 → 0 ✓”. {NAME} is putting the finishing stroke on the second checkmark, treating both completed journeys as routine bookkeeping.\"}",
+          "content": "{\"template\":\"In a mathematics lecture room, {NAME} calmly adds a final checkmark to a blackboard bearing exactly two rows: “1, 2, 3, …, ∞ ✓” and “∞, …, 3, 2, 1 ✓”. The second row is headed “CHECK”. {NAME} remains focused on the finished work while a professor beside the board stares at the two checkmarks, chalk hanging forgotten in one hand.\"}",
           "refusal": null,
           "annotations": []
         },
@@ -43,15 +43,15 @@
       }
     ],
     "usage": {
-      "prompt_tokens": 1590,
-      "completion_tokens": 165,
-      "total_tokens": 1755,
+      "prompt_tokens": 1594,
+      "completion_tokens": 168,
+      "total_tokens": 1762,
       "prompt_tokens_details": {
-        "cached_tokens": 1280,
+        "cached_tokens": 1408,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 60,
+        "reasoning_tokens": 59,
         "audio_tokens": 0,
         "accepted_prediction_tokens": 0,
         "rejected_prediction_tokens": 0

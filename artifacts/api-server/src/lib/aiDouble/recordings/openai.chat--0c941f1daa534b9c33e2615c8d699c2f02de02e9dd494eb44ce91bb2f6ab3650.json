@@ -8,7 +8,7 @@
         "role": "system"
       },
       {
-        "content": "The personalized subject may be referred to by these names: [\"Alex\"]. Only replace those names and their pronouns with personalization tokens; leave other role labels or character names as plain text.\n\nConvert this fact to a template:\n\n\"At an accountant’s desk, Alex has laid two long handwritten counting rolls side by side, one turned end-for-end so their numbers align. Their exposed matching ends show 0, 1, 2 at one end and ∞ at the other; arrows on the rolls point in opposite directions, labeled “COUNT” and “RECHECK.” The intervening paper spills in enormous coils around the desk. Alex calmly presses a “MATCH” stamp across the paired infinity endpoints while an accountant examines the perfectly aligned records with wide-eyed disbelief.\"",
+        "content": "The personalized subject may be referred to by these names: [\"Alex\"]. Only replace those names and their pronouns with personalization tokens; leave other role labels or character names as plain text.\n\nConvert this fact to a template:\n\n\"In a long records hall, a continuous paper strip snakes across the floor between Alex and its distant endpoint, prominently marked “∞”. Its handwritten numbers begin “1, 2, 3, 4” beside Alex and continue along the strip; checkmarks and a trail of arrows run back toward 1 from the infinity end. Alex crouches calmly over the beginning, placing the last check beside 1. A clerk holds up the infinity endpoint and looks along the fully checked strip in disbelief.\"",
         "role": "user"
       }
     ],
@@ -18,24 +18,24 @@
       "type": "json_object"
     }
   },
-  "fingerprint": "946212496563e6da3d5584f693f30675094a5806febe00bd30475168108be64e",
-  "recordedAt": "2026-11-30T23:49:12.962Z",
+  "fingerprint": "0c941f1daa534b9c33e2615c8d699c2f02de02e9dd494eb44ce91bb2f6ab3650",
+  "recordedAt": "2026-12-13T20:13:03.601Z",
   "clients": {
     "@fal-ai/client": "1.9.5",
     "openai": "6.33.0"
   },
   "target": "gpt-5.4-mini",
   "response": {
-    "id": "recorded-9",
+    "id": "recorded-8",
     "object": "chat.completion",
-    "created": 1796082551,
+    "created": 1797192782,
     "model": "gpt-5.4-mini-2026-03-17",
     "choices": [
       {
         "index": 0,
         "message": {
           "role": "assistant",
-          "content": "{\"template\":\"At an accountant’s desk, {NAME} has laid two long handwritten counting rolls side by side, one turned end-for-end so their numbers align. Their exposed matching ends show 0, 1, 2 at one end and ∞ at the other; arrows on the rolls point in opposite directions, labeled “COUNT” and “RECHECK.” The intervening paper spills in enormous coils around the desk. {NAME} calmly presses a “MATCH” stamp across the paired infinity endpoints while an accountant examines the perfectly aligned records with wide-eyed disbelief.\"}",
+          "content": "{\"template\":\"In a long records hall, a continuous paper strip snakes across the floor between {NAME} and its distant endpoint, prominently marked “∞”. Its handwritten numbers begin “1, 2, 3, 4” beside {NAME} and continue along the strip; checkmarks and a trail of arrows run back toward 1 from the infinity end. {NAME} crouches calmly over the beginning, placing the last check beside 1. A clerk holds up the infinity endpoint and looks along the fully checked strip in disbelief.\"}",
           "refusal": null,
           "annotations": []
         },
@@ -43,15 +43,15 @@
       }
     ],
     "usage": {
-      "prompt_tokens": 1613,
-      "completion_tokens": 197,
+      "prompt_tokens": 1605,
+      "completion_tokens": 205,
       "total_tokens": 1810,
       "prompt_tokens_details": {
-        "cached_tokens": 1408,
+        "cached_tokens": 1280,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 70,
+        "reasoning_tokens": 83,
         "audio_tokens": 0,
         "accepted_prediction_tokens": 0,
         "rejected_prediction_tokens": 0

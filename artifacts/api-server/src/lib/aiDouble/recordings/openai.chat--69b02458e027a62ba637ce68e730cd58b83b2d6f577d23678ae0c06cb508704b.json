@@ -15,7 +15,7 @@
           },
           {
             "image_url": {
-              "url": "https://fal-double.invalid/files/b24f679c610b8796fd98f9b34267b24c12ce2252076494b21b7010d803f84fad"
+              "url": "https://fal-double.invalid/files/5dcb8aaa2ffbc228c496852be2a9b94e6c50ec59f3d3bda3c12a93fc33e72305"
             },
             "type": "image_url"
           }
@@ -100,24 +100,24 @@
       "type": "json_schema"
     }
   },
-  "fingerprint": "60fe0d74141ac860dee25e89bac14e0a87c98ffe88597814634203f2853ee9c2",
-  "recordedAt": "2026-12-03T23:18:16.953Z",
+  "fingerprint": "69b02458e027a62ba637ce68e730cd58b83b2d6f577d23678ae0c06cb508704b",
+  "recordedAt": "2026-12-13T20:14:33.410Z",
   "clients": {
     "@fal-ai/client": "1.9.5",
     "openai": "6.33.0"
   },
   "target": "gpt-6-luna",
   "response": {
-    "id": "recorded-1",
+    "id": "recorded-16",
     "object": "chat.completion",
-    "created": 1796339895,
+    "created": 1797192872,
     "model": "gpt-6-luna",
     "choices": [
       {
         "index": 0,
         "message": {
           "role": "assistant",
-          "content": "{\"subjectKind\":\"scene_no_clear_subject\",\"confidence\":\"high\",\"hasUsableHumanFace\":false,\"hasUsableSubject\":false,\"subjectCount\":0,\"subjectDescription\":\"Green background with the words “baseline photo”; no person or animal is visible.\",\"suggestedRenderMode\":\"t2i_fallback\",\"warnings\":[\"no clear subject\"],\"plainlyChild\":false}",
+          "content": "{\"subjectKind\":\"human_face\",\"confidence\":\"high\",\"hasUsableHumanFace\":true,\"hasUsableSubject\":true,\"subjectCount\":1,\"subjectDescription\":\"A smiling adult man with dark curly hair, glasses, and a salt-and-pepper goatee.\",\"suggestedRenderMode\":\"human_identity_i2i\",\"warnings\":[],\"plainlyChild\":false}",
           "refusal": null,
           "annotations": []
         },
@@ -126,15 +126,15 @@
     ],
     "usage": {
       "prompt_tokens": 1000,
-      "completion_tokens": 128,
-      "total_tokens": 1128,
+      "completion_tokens": 83,
+      "total_tokens": 1083,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "cache_write_tokens": 0,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 37,
+        "reasoning_tokens": 0,
         "audio_tokens": 0,
         "accepted_prediction_tokens": 0,
         "rejected_prediction_tokens": 0

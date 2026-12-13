@@ -1,0 +1,16 @@
+{
+  "kind": "fal.storage.upload",
+  "request": {
+    "bytes": 48815,
+    "contentType": "image/jpeg",
+    "sha256": "253bbf1c00cd4260667a590ffa3911783e005deaab7f03d0221e46d8775ff699"
+  },
+  "fingerprint": "2d3ede66c4369f61a5df5986ace82bf26d7a63bd32fbd1a0d9c9913bcbf1ae2b",
+  "recordedAt": "2026-12-13T20:16:02.042Z",
+  "clients": {
+    "@fal-ai/client": "1.9.5",
+    "openai": "6.33.0"
+  },
+  "target": "storage",
+  "response": "https://fal-double.invalid/files/253bbf1c00cd4260667a590ffa3911783e005deaab7f03d0221e46d8775ff699"
+}
