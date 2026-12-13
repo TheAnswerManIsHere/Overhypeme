@@ -1,0 +1,22 @@
+{
+  "kind": "fal.subscribe",
+  "request": {
+    "endpoint": "fal-ai/imageutils/nsfw",
+    "input": {
+      "image_url": "https://fal-double.invalid/files/fe068f5991ac79dd4bdfc9d5a15e3b0038ab33b297472c591d5998c586d8b7a7"
+    }
+  },
+  "fingerprint": "de2f69759007c708b4332583ae47c305c22517d3fee6cbc30dfe286d41472f3c",
+  "recordedAt": "2026-12-13T20:14:30.080Z",
+  "clients": {
+    "@fal-ai/client": "1.9.5",
+    "openai": "6.33.0"
+  },
+  "target": "fal-ai/imageutils/nsfw",
+  "response": {
+    "data": {
+      "nsfw_probability": 0.00024905602913349867
+    },
+    "requestId": "recorded-15"
+  }
+}

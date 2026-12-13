@@ -60,7 +60,7 @@
     }
   },
   "fingerprint": "73faac57a74580c14ff3620436a580e4d31a018c3325b5858b61e55e3b35bd54",
-  "recordedAt": "2026-11-30T23:48:08.453Z",
+  "recordedAt": "2026-12-13T20:12:06.559Z",
   "clients": {
     "@fal-ai/client": "1.9.5",
     "openai": "6.33.0"
@@ -69,7 +69,7 @@
   "response": {
     "id": "recorded-3",
     "object": "chat.completion",
-    "created": 1796082487,
+    "created": 1797192725,
     "model": "gpt-5.5-2026-04-23",
     "choices": [
       {
