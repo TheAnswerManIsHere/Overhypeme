@@ -238,3 +238,19 @@ export async function check(page: Page, scope: string | null = null): Promise<{ 
 
 /** Problems with nothing in them, for comparing in one assertion. */
 export const NONE: Problems = { noRing: [], hidden: [], unreachable: [], positiveTabIndex: [], reordered: [], manyStopGroups: [], shiftTabMismatch: null, cap: false };
+
+/**
+ * Marks the topmost open window (a dialog or panel holding the keyboard) so a walk can be
+ * scoped to it, and returns the selector for it; `null` when no window is open.
+ */
+export async function markTopWindow(page: Page): Promise<string | null> {
+  const marked = await page.evaluate(() => {
+    const open = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"],[role="alertdialog"],[aria-modal="true"]'))
+      .filter((d) => d.getClientRects().length > 0);
+    const top = open[open.length - 1];
+    if (!top) return false;
+    top.setAttribute("data-keyboard-walk-scope", "");
+    return true;
+  });
+  return marked ? "[data-keyboard-walk-scope]" : null;
+}

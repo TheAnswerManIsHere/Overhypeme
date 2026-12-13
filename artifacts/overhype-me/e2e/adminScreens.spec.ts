@@ -154,7 +154,7 @@ test.describe("Admin described screens", () => {
       nav: "Moderation",
       content: async (page) => {
         for (const tab of ["Fact Reviews", "Comment Reviews"]) {
-          await expect(page.getByRole("button", { name: tab, exact: true })).toBeVisible();
+          await expect(page.getByRole("tab", { name: tab, exact: true })).toBeVisible();
         }
         for (const status of ["Pending", "Approved", "Rejected", "All"]) {
           await expect(page.getByRole("button", { name: status, exact: true })).toBeVisible();

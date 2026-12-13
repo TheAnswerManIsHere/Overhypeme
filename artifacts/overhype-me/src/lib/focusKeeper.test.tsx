@@ -58,3 +58,26 @@ describe("a control disabled while it has focus", () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe("a control disabled and enabled again before the keeper looks (Issue #1618)", () => {
+  it("gets focus straight back", async () => {
+    const save = $("save") as HTMLButtonElement;
+    save.focus();
+    save.blur();
+    await tick();
+    // jsdom will not blur a disabled element, so the browser's focusout is sent by hand, disabled.
+    save.disabled = true;
+    save.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    save.disabled = false;
+    await tick();
+    expect(document.activeElement).toBe(save);
+  });
+
+  it("is left alone when focus left it while it was enabled (a click elsewhere on the page)", async () => {
+    const save = $("save");
+    save.focus();
+    save.blur();
+    await tick();
+    expect(document.activeElement).toBe(document.body);
+  });
+});

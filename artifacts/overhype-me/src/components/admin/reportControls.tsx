@@ -8,6 +8,7 @@ import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { useRevealFocus } from "@/lib/dialogFocus";
 
 export async function post(path: string, body: unknown = {}): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -15,14 +16,15 @@ export async function post(path: string, body: unknown = {}): Promise<{ ok: bool
   return { ok: res.ok, data };
 }
 
-/** An action that asks for a note and a second press before it runs. */
+/** An action that asks for a note and a second press before it runs. Focus moves into the confirmation and back to the button (Issue #1618). */
 export function ConfirmedAction(props: { label: string; confirmText: string; variant?: "danger" | "outline" | "primary"; onRun: (note: string) => Promise<void>; testId: string }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!open) return <Button size="sm" variant={props.variant ?? "outline"} onClick={() => setOpen(true)} data-testid={`${props.testId}-open`}>{props.label}</Button>;
+  const { panel, opener } = useRevealFocus<HTMLDivElement>(open);
+  if (!open) return <Button ref={opener} size="sm" variant={props.variant ?? "outline"} onClick={() => setOpen(true)} data-testid={`${props.testId}-open`}>{props.label}</Button>;
   return (
-    <div className="w-full rounded-sm border border-border p-2 space-y-2">
+    <div ref={panel} className="w-full rounded-sm border border-border p-2 space-y-2">
       <p className="text-xs text-foreground">{props.confirmText}</p>
       <Input aria-label="Note (recorded)" placeholder="Note (recorded, optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex gap-2">

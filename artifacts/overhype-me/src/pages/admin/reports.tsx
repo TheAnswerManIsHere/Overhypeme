@@ -2,7 +2,7 @@
  * @purpose Admin → Reports (launch Phase 9, increments 2 and 3; a copyright report is a notice David accepts or rejects, the owner's copyright strikes show with "third strike" at three in twelve months, and the Copyright tab holds notices, counter-notices and restorations): every open report, urgent first with its deadline in clock hours, its target's preview (never for a report about a minor), its history, what is keeping it hidden and whether its material is preserved; an intimate image's known copies, each with when it was found, whether it is hidden and its own lift (#1635); one report by id from `?report=`, open or closed; and what David can do: uphold, dismiss, lift one restriction, and for a minor report the one audited view and the hand-off to child safety. Nothing here destroys content.
  * @subsystem community
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearch } from "wouter";
 import { AlertTriangle, Clock, Eye, ShieldCheck } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmedAction, KIND, ThirdStrike, post, type Kind, type StrikeStanding } from "@/components/admin/reportControls";
 import { CopyrightNotices } from "@/components/admin/CopyrightNotices";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { useFocusWhenLost } from "@/lib/dialogFocus";
 
 type Category = "spam" | "harassment" | "sexual_violent" | "minor" | "about_me" | "copyright" | "other";
 
@@ -315,6 +317,10 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
 function ReportsList({ status, reportId }: { status: "open" | "closed"; reportId?: number }) {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [failed, setFailed] = useState(false);
+  // After an action the acted-on card can leave the list with focus in it: the list then takes focus (Issue #1618).
+  const acted = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(list, acted.current ? reports : null);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -334,8 +340,13 @@ function ReportsList({ status, reportId }: { status: "open" | "closed"; reportId
     );
   }
   if (reports === null) return <p className="text-sm text-muted-foreground" aria-busy="true"><BusyLabel>Loading reports…</BusyLabel></p>;
-  if (reports.length === 0) return <p className="text-sm text-muted-foreground">{reportId ? `There is no report ${reportId}.` : status === "open" ? "No reports are waiting." : "No closed reports yet."}</p>;
-  return <>{reports.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}</>;
+  const onDone = () => { acted.current = true; load(); };
+  return (
+    <div ref={list} className="space-y-4" data-testid="reports-list">
+      {reports.length === 0 ? <p className="text-sm text-muted-foreground">{reportId ? `There is no report ${reportId}.` : status === "open" ? "No reports are waiting." : "No closed reports yet."}</p>
+        : reports.map((r) => <ReportCard key={r.id} r={r} onDone={onDone} />)}
+    </div>
+  );
 }
 
 const TABS = [
@@ -354,9 +365,11 @@ export default function AdminReports() {
   return (
     <AdminLayout title="Reports">
       <div className="space-y-4">
-        <div className="flex gap-2" role="tablist">
-          {TABS.map((t) => (
-            <Button key={t.id} size="sm" variant={!only && tab === t.id ? "primary" : "outline"} role="tab" aria-selected={!only && tab === t.id} onClick={() => { setOnly(null); setTab(t.id); }}>
+        <div className="flex gap-2" role="tablist" aria-label="Reports" onKeyDown={rovingKeys}>
+          {TABS.map((t, i) => (
+            // With one report asked for, no tab is chosen; the first is the list's Tab stop.
+            <Button key={t.id} size="sm" variant={!only && tab === t.id ? "primary" : "outline"} role="tab" aria-selected={!only && tab === t.id}
+              tabIndex={rovingTabIndex(only ? i === 0 : tab === t.id)} onClick={() => { setOnly(null); setTab(t.id); }}>
               {t.label}
             </Button>
           ))}

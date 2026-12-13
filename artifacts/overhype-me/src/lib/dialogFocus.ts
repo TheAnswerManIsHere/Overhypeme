@@ -20,8 +20,11 @@ export function isVisible(el: Element): boolean {
  * Tab stop, so it is never a window's first or last control.
  */
 export function focusableIn(root: HTMLElement): HTMLElement[] {
+  // A disabled control can carry a tabindex (the animated Button gets tabindex="0" from its press
+  // gesture) and still never take focus: as a window's first or last stop it would swallow every
+  // Tab (Issue #1618, the moderation review window).
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
-    .filter((el) => el.getAttribute("tabindex") !== "-1" && isVisible(el));
+    .filter((el) => el.getAttribute("tabindex") !== "-1" && !el.matches(":disabled") && isVisible(el));
 }
 
 /** Moves focus to `el` as a reading position: focusable from script only, no ring, no scroll. */
@@ -160,4 +163,34 @@ export function useFocusWhenLost(ref: RefObject<HTMLElement | null>, shown: unkn
     const active = document.activeElement;
     if (shown && el && (!active || active === document.body)) focusReadingPosition(el);
   }, [ref, shown]);
+}
+
+/**
+ * Keeps focus with an inline reveal (Issue #1618, increment 2b): a button that, pressed, is
+ * replaced by the confirmation or form it opens, and comes back when that closes (Cancel, or the
+ * action done). Both swaps remove the control that has focus, so the browser drops it to the page
+ * body. Opening puts focus on the revealed part's first control; closing puts it back on the
+ * opener. Focus the reader or the page has put somewhere else is left alone; a reveal whose whole
+ * card is gone after the action is its list's to catch (`useFocusWhenLost`).
+ *
+ * Give `panel` to the revealed part and `opener` to the button that opens it.
+ */
+export function useRevealFocus<P extends HTMLElement = HTMLElement, O extends HTMLElement = HTMLButtonElement>(open: boolean): {
+  panel: RefObject<P | null>;
+  opener: RefObject<O | null>;
+} {
+  const panel = useRef<P | null>(null);
+  const opener = useRef<O | null>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const target = open ? (panel.current ? focusableIn(panel.current)[0] : undefined) : opener.current;
+    if (!target) return;
+    // Lost: on the page body, or on a reading position around the reveal, where the focus keeper
+    // put it while the busy button was disabled (lib/focusKeeper.ts).
+    const active = document.activeElement;
+    const lost = !active || active === document.body || (active.hasAttribute("data-focus-target") && active.contains(target));
+    if (lost) target.focus({ preventScroll: true });
+  }, [open]);
+  return { panel, opener };
 }

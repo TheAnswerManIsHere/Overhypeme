@@ -13,6 +13,7 @@ import { AlertTriangle, Loader2, Shield, X } from "lucide-react";
 import { joinWithAnd } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { UserCredits } from "@/components/admin/UserCredits";
 import { AccountTab } from "./AccountTab";
 import { BillingTab } from "./BillingTab";
@@ -217,13 +218,14 @@ export function MemberSheet({
               <X className="w-5 h-5" />
             </button>
           </div>
-          <div role="tablist" aria-label="Member" className="flex flex-wrap gap-x-1 -mb-3">
+          <div role="tablist" onKeyDown={rovingKeys} aria-label="Member" className="flex flex-wrap gap-x-1 -mb-3">
             {MEMBER_SHEET_TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
+                tabIndex={rovingTabIndex(tab === t.id)}
                 data-testid={`member-tab-${t.id}`}
                 onClick={() => goTo(t.id)}
                 className={`px-3 py-2 text-xs font-bold uppercase tracking-wide whitespace-nowrap border-b-2 transition-colors ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
