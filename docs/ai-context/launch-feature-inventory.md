@@ -254,7 +254,7 @@ Video is cut from launch (scope gate) and PuLID is retired (D17). Items: builder
 | F2 | Pricing page — Monthly / Annual / Lifetime cards from live Stripe prices; fixed 3 slots | depends on plan decision; monthly-only collapses it to one card |
 | F3 | Checkout + confirm | ship; money-rehearsal phase |
 | F4 | Membership product allowlist (`overhype_membership` tag) | ship; proven at every grant surface (security-model C6) |
-| F5 | Subscription panel (plan, renewal, "records haven't caught up") | ship; PR602 UAT accepted 2026-12-10, PR600's waits on Issue #1807's payment tests (Issue #562) |
+| F5 | Subscription panel (plan, renewal, "records haven't caught up") | ship; PR602 UAT accepted 2026-12-10, PR600's accepted 2026-12-13 on Issue #1807's payment tests (Issue #562) |
 | F6 | Switch monthly ↔ annual | cut if monthly-only |
 | F7 | Cancel / reactivate | ship, verify |
 | F8 | Stripe customer portal | ship, verify (default Stripe config) |
