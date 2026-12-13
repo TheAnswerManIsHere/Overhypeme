@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { VoiceLine } from "@/components/VoiceLine";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -69,7 +70,7 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
 
       {empty && (
         <p className="text-sm text-muted-foreground" data-testid="overhypes-empty">
-          You haven't Overhyped this fact yet.{" "}
+          <VoiceLine k="builderNoOverhype" />{" "}
           <Link href={overhypePagePath(factId)} className="underline text-foreground" data-testid="overhypes-empty-link">Overhype me</Link>
         </p>
       )}

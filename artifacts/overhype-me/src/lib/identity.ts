@@ -32,6 +32,18 @@ export function isSuppressedPath(path: string): boolean {
 }
 
 /**
+ * The members-only pages (Phase 17, increment 2; F58): signed out, each shows
+ * the one sign-in wall and nothing else, so a signed-out visitor is never asked
+ * their name there first. Signed in, they ask as any page does.
+ */
+const MEMBERS_ONLY_ROOTS: readonly string[] = ["library", "profile", "activity", "submit"];
+
+export function isMembersOnlyPath(path: string): boolean {
+  const first = segments(path)[0];
+  return first !== undefined && MEMBERS_ONLY_ROOTS.includes(first);
+}
+
+/**
  * The shared-content pages whose first landing shows their content before
  * asking. `isSharedItemPath`: `/m/:slug` and `/o/:slug` — a meme's image
  * already carries its creator's name, and an Overhype's picture is drawn as
@@ -174,6 +186,8 @@ export function shouldAskForIdentity(input: IdentityDecisionInput): boolean {
   if (isSuppressedPath(location)) return false;
   // A signed-out visitor on a builder goes straight to Create account (Issue #1731, version 3); nothing asks first.
   if (auth === "signedOut" && isCreationRoute(location)) return false;
+  // A signed-out visitor on a members-only page meets the sign-in wall, never the name ask first (F58).
+  if (auth === "signedOut" && isMembersOnlyPath(location)) return false;
   // The welcome screen is the ask on its own paths (Issue #1731).
   if (welcomeScreenState({ auth, hasName: input.completeness.hasName, dismissed: input.dismissed, location }) !== "hide") return false;
   // A dismissed tab is not asked again outside a creation route (#1557): an

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { VoiceLine } from "@/components/VoiceLine";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useDesktopModality } from "../hooks/useDesktopModality";
@@ -96,7 +97,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
           rows={library.rows.map((r) => ({ objectPath: r.objectPath, url: storageUrlFor(r.objectPath), isProfile: r.isProfile }))}
           isSelected={isSelectedObject}
           onSelect={(objectPath) => onSelect({ kind: "library", objectPath })}
-          emptyText={forSomeoneElse ? "No stored photos to use yet. Upload one of them instead." : "You haven't uploaded any photos yet."}
+          emptyText={forSomeoneElse ? "No stored photos to use yet. Upload one of them instead." : <VoiceLine k="builderNoPhotos" />}
         />
       )}
       {tab === "library" && library.hasMore && (
@@ -150,7 +151,7 @@ interface ImageGridProps {
   rows: ImageGridRow[];
   isSelected: (objectPath: string) => boolean;
   onSelect: (objectPath: string) => void;
-  emptyText: string;
+  emptyText: ReactNode;
 }
 
 function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, emptyText }: ImageGridProps) {

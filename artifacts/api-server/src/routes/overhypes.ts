@@ -6,6 +6,8 @@
  * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `overhype`.
  * @subsystem studio
  */
+import { statusAnswer } from "../lib/itemStatus";
+import { isPermalinkSlugShape } from "../lib/permalinkSlug";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
@@ -28,8 +30,15 @@ const storage = new ObjectStorageService();
 router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
   setNoStore(res);
+  if (!isPermalinkSlugShape(slug)) { res.status(400).json({ error: "Slug required", code: "BAD_ADDRESS" }); return; }
   const access = await overhypeForRequest(slug, req);
-  if (access.status === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
+  if (access.status === "not_found") {
+    // Why the address stopped working, for an Overhype that was public (Phase 17, increment 2); else as never existed.
+    const status = await statusAnswer("overhype", slug);
+    if (status) { res.status(410).json({ error: "Overhype not available", ...status }); return; }
+    res.status(404).json({ error: "Overhype not found" });
+    return;
+  }
   if (access.status === "private") { res.status(403).json({ private: true, error: "This Overhype is private" }); return; }
   const o = access.overhype;
   if (o.someone) setNoIndex(res);

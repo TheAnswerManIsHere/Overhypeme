@@ -295,6 +295,10 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   // Each change of the operational-health verdict and which parts failed;
   // Admin → Operations lists the last 30 days.
   health_transitions: { personal: null, rules: [{ kind: "job", job: "retention-windows", window: "30 days" }] },
+  item_status_records: {
+    personal: null,
+    rules: [{ kind: "kept", reason: "why a public address stopped working (Phase 17 plan, Q60: 1): a removal's row is kept; a maker-delete row is dropped by the content purger with the item" }],
+  },
 
   // ── Someone Else's permission (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md) ──
   someone_permission_events: {

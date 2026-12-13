@@ -28,8 +28,9 @@ import {
   type ReportTargetKind,
   type RestrictionCause,
 } from "@workspace/db/schema";
+import { hasStatusRecord, settleItemStatus, withItemStatus } from "../itemStatus";
 
-export type Executor = Pick<typeof db, "select" | "insert" | "update" | "execute">;
+export type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
 
 /**
  * The SQL expression for an unlifted restriction on (kind, key). `key` must
@@ -99,6 +100,15 @@ export interface RestrictionInput {
  */
 export async function placeRestriction(tx: Executor, input: RestrictionInput): Promise<number> {
   const key = String(input.key);
+  // The item's status record (Phase 17, increment 2): whether it was public is captured before the hold.
+  if (hasStatusRecord(input.kind)) {
+    const kind = input.kind;
+    return withItemStatus(tx, kind, key, () => insertRestriction(tx, input, key));
+  }
+  return insertRestriction(tx, input, key);
+}
+
+async function insertRestriction(tx: Executor, input: RestrictionInput, key: string): Promise<number> {
   const inserted = await tx
     .insert(contentRestrictionsTable)
     .values({ targetKind: input.kind, targetKey: key, cause: input.cause, reportId: input.reportId ?? null, placedBy: input.placedBy ?? null })
@@ -134,8 +144,19 @@ export async function liftRestrictions(
     .update(contentRestrictionsTable)
     .set({ liftedAt: new Date(), liftedBy: by.liftedBy, liftReason: by.reason })
     .where(and(target, isNull(contentRestrictionsTable.liftedAt), sql`${contentRestrictionsTable.cause} <> 'child_safety'`))
-    .returning({ id: contentRestrictionsTable.id });
+    .returning({ id: contentRestrictionsTable.id, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey });
+  await settleLifted(tx, lifted);
   return lifted.length;
+}
+
+/** Settle the status record of every item whose restriction was just lifted: it clears only if nothing else still hides the item. */
+export async function settleLifted(tx: Executor, lifted: readonly { kind: string; key: string }[]): Promise<void> {
+  const seen = new Set<string>();
+  for (const { kind, key } of lifted) {
+    if (!hasStatusRecord(kind) || seen.has(`${kind}:${key}`)) continue;
+    seen.add(`${kind}:${key}`);
+    await settleItemStatus(tx, kind, key);
+  }
 }
 
 /** Whether child safety has accepted a hand-off about this item; its disposition then governs every copy. */

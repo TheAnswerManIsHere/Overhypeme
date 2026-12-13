@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { AdminMediaInfo, AdminMediaInfoForUrl, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
 import { AccessGate } from "@/components/AccessGate";
+import { VoiceLine } from "@/components/VoiceLine";
+import { pickVoiceLine } from "@/lib/voiceLines";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { SubmissionsPanel, submissionTotal, useSubmissionCounts } from "@/components/library/SubmissionsPanel";
 import { Link, useLocation, useSearch } from "wouter";
@@ -348,7 +350,7 @@ export default function Library() {
         <AccessGate
           variant="page"
           reason="login"
-          description="Sign in to see your liked facts, memes, uploads, and history."
+          description={<VoiceLine k="wallLibrary" />}
         />
       </Layout>
     );
@@ -452,7 +454,7 @@ export default function Library() {
             ) : filter ? (
               <ListFilterEmpty q={filter} onClear={() => setFilter("")} />
             ) : (
-              <p className="text-center text-muted-foreground py-12">No liked facts. You have high standards.</p>
+              <p className="text-center text-muted-foreground py-12"><VoiceLine k="libraryNoLiked" /></p>
             )
           )}
 
@@ -469,7 +471,7 @@ export default function Library() {
                 ))}
                 {history.length === 0 && (filter
                   ? <ListFilterEmpty q={filter} onClear={() => setFilter("")} />
-                  : <p className="text-muted-foreground italic">Memory wiped. No history found.</p>)}
+                  : <p className="text-muted-foreground"><VoiceLine k="libraryNoHistory" /></p>)}
               </div>
             </div>
           )}
@@ -478,8 +480,8 @@ export default function Library() {
             <MemberPicturesSection drawing={filter ? [] : drawing} recentlyFailed={filter ? [] : recentlyFailed} list={memberPictures} empty={filter ? <ListFilterEmpty q={filter} onClear={() => setFilter("")} /> :
               <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm" data-testid="my-overhypes-empty">
                 <Sparkles className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
-                <p className="text-muted-foreground text-lg font-medium mb-2">No Overhypes yet.</p>
-                <p className="text-muted-foreground text-sm mb-6">Open a fact and choose Overhype Me to draw you or your pet into it.</p>
+                <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoOverhypes" /></p>
+                <p className="text-muted-foreground text-sm mb-6">Open a fact and choose Overhype Me to draw yourself, or a friend, into it.</p>
                 <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
               </div>
             }>
@@ -514,7 +516,7 @@ export default function Library() {
 
           {activeTab === "photos" && (
             <div>
-              <p className="text-sm text-muted-foreground mb-6">Photos you've uploaded for meme creation. Click an image to open it full size. The one marked Profile is your picture and can't be deleted; choose another on your Profile to change it.</p>
+              <p className="text-sm text-muted-foreground mb-6">Photos you've uploaded for your memes and Overhypes. Click an image to open it full size. The one marked Profile is your picture and can't be deleted; choose another on your Profile to change it.</p>
               {uploads.isError ? (
                 <div className="text-center py-12 bg-card border-2 border-destructive/30 rounded-sm">
                   <AlertTriangle className="w-10 h-10 text-destructive/60 mx-auto mb-3" />
@@ -574,9 +576,9 @@ export default function Library() {
               ) : (
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <Images className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
-                  <p className="text-muted-foreground text-lg font-medium mb-2">No photos uploaded yet.</p>
-                  <p className="text-muted-foreground text-sm mb-6">Upload a custom photo in the meme builder and it will appear here for easy reuse.</p>
-                  <Link href="/"><Button variant="outline">GO TO MEME BUILDER</Button></Link>
+                  <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoPhotos" /></p>
+                  <p className="text-muted-foreground text-sm mb-6">A photo you upload while making a meme or an Overhype is kept here, ready to use again.</p>
+                  <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
                 </div>
               )}
 
@@ -698,7 +700,7 @@ export default function Library() {
               ) : (
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <ImageIcon className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
-                  <p className="text-muted-foreground text-lg font-medium mb-2">No memes created yet.</p>
+                  <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoMemes" /></p>
                   <p className="text-muted-foreground text-sm mb-6">Head to a fact page and build your first meme.</p>
                   <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
                 </div>
@@ -817,7 +819,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
     setRestoring(`${item.kind}:${item.key}`);
     try {
       await onRestore(item);
-      toast({ title: `${KIND_LABEL[item.kind]} restored` });
+      toast({ title: pickVoiceLine("restored", { Noun: KIND_LABEL[item.kind] }) });
     } catch (err) {
       toast({ variant: "destructive", title: "That didn't restore", description: failureCopy(err, { fallback: "Try again in a moment." }) });
     } finally {
@@ -898,7 +900,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
       ) : noMatches ?? (
         <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
           <Trash2 className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
-          <p className="text-muted-foreground text-lg font-medium">Nothing recently deleted.</p>
+          <p className="text-muted-foreground text-lg font-medium"><VoiceLine k="recentlyDeletedEmpty" /></p>
         </div>
       )}
     </div>

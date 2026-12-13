@@ -1,4 +1,5 @@
 import { ipFromRequest } from "../lib/transientRenderLog";
+import { statusAnswer } from "../lib/itemStatus";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { buildFactSummaries } from "../lib/factSummaries";
 import { publicHandleOf } from "../lib/contentVisibility";
@@ -121,10 +122,16 @@ router.get("/facts/hero-pictures", async (req: Request, res: Response) => {
 
 router.get("/facts/:factId", async (req: Request, res: Response) => {
   const parsed = GetFactParams.safeParse(req.params);
-  if (!parsed.success) { res.status(400).json({ error: "Invalid params" }); return; }
+  if (!parsed.success) { res.status(400).json({ error: "Invalid params", code: "BAD_ADDRESS" }); return; }
   // The public fact and its G.O.A.T number, read together (Issue #1646).
   const found = await publicFactWithRank(parsed.data.factId);
-  if (!found) { res.status(404).json({ error: "Fact not found" }); return; }
+  if (!found) {
+    // Why the address stopped working, for a fact that was public (Phase 17, increment 2); else as never existed.
+    const status = await statusAnswer("fact", String(parsed.data.factId));
+    if (status) { res.status(410).json({ error: "Fact not available", ...status }); return; }
+    res.status(404).json({ error: "Fact not found" });
+    return;
+  }
   const { fact, rank } = found;
   const [summary] = await buildFactSummaries([fact], req.user?.id);
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from "react";
+import { VoiceLine } from "@/components/VoiceLine";
 import { scrollBehavior } from "@/lib/motion";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { useRoute, Link, useLocation, useSearch } from "wouter";
@@ -502,11 +503,8 @@ export default function FactDetail() {
               </div>
             ) : galleryTab === "mine" ? (
               <div className="mb-6 p-8 md:p-10 text-center bg-gradient-to-br from-primary/15 via-primary/5 to-transparent border-2 border-primary/40 rounded-2xl">
-                <h4 className="text-xl md:text-2xl font-display font-bold uppercase tracking-tight text-foreground mb-2">
-                  You haven't made one yet
-                </h4>
-                <p className="text-sm text-muted-foreground mb-6 max-w-md mx-auto">
-                  Make this fact yours.
+                <p className="text-lg md:text-xl font-bold text-foreground mb-6 max-w-md mx-auto">
+                  <VoiceLine k="factNoMemeOfYours" />
                 </p>
                 <PausedWhenReadOnly>
                 <Button
@@ -523,7 +521,7 @@ export default function FactDetail() {
             ) : (
               <div className="py-12 text-center border-2 border-dashed border-border rounded-2xl mb-6">
                 <p className="text-muted-foreground">
-                  No community memes yet. Be the first!
+                  <VoiceLine k="factNoMemesAtAll" />
                 </p>
               </div>
             );

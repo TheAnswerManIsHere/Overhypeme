@@ -127,6 +127,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // The health-transition record (0228; plan PLAN_PHASE18_SEED.md, increment 2):
   // each change of the operational-health verdict, kept 30 days.
   health_transitions: { class: "runtime" },
+  item_status_records: { class: "product" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },

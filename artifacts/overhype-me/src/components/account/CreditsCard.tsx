@@ -2,6 +2,7 @@
  * @purpose The member's Credits card on their own Profile page (Issue #1461, plan PLAN_MEMBER_CREDIT_HISTORY.md): their balance and every change to it in plain words, newest first, with the balance after each line. Every answer replaces what is shown, so the balance and the lines are always one reading of the ledger (scope C3); the card re-reads while it is on screen, so a membership's credits, granted after the payment confirms, appear on their own (scope C4).
  * @subsystem membership
  */
+import { VoiceLine } from "@/components/VoiceLine";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -94,7 +95,7 @@ export function CreditsCard() {
             filter ? (
               <ListFilterEmpty q={filter} onClear={() => setFilter("")} className="mt-4" />
             ) : (
-              <p className="mt-4 text-sm text-muted-foreground">No credit changes yet.</p>
+              <p className="mt-4 text-sm text-muted-foreground"><VoiceLine k="creditsNoHistory" /></p>
             )
           ) : (
             <ol className="mt-4 divide-y divide-border border-y border-border" data-testid="profile-credits-lines">

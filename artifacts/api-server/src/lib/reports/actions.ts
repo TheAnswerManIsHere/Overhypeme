@@ -26,7 +26,7 @@ import { ObjectStorageService } from "../objectStorage";
 import { quarantineImage } from "../moderation/quarantine";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
-import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, placeRestriction, type RestrictionInput } from "./restrictions";
+import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, placeRestriction, settleLifted, type RestrictionInput } from "./restrictions";
 import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { renderStoredMeme } from "../memeBake";
@@ -117,12 +117,21 @@ async function liftForReport(tx: Tx, report: ContentReport, adminId: string, rea
   }
   for (const c of report.knownCopies) {
     if (c.kind === "comment") continue;
-    await tx.update(contentRestrictionsTable).set({ liftedAt: new Date(), liftedBy: adminId, liftReason: reason }).where(and(
+    const lifted = await tx.update(contentRestrictionsTable).set({ liftedAt: new Date(), liftedBy: adminId, liftReason: reason }).where(and(
       eq(contentRestrictionsTable.targetKind, c.kind), eq(contentRestrictionsTable.targetKey, c.key),
       eq(contentRestrictionsTable.reportId, report.id), isNull(contentRestrictionsTable.liftedAt),
       ne(contentRestrictionsTable.cause, "child_safety"),
-    ));
+    )).returning({ kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey });
+    await settleLifted(tx, lifted);
   }
+}
+
+/**
+ * After a decision is closed, its item's and known copies' status records say what was decided (Phase 17,
+ * increment 2): a restriction placed before the close was settled while the report was still open.
+ */
+async function settleDecided(tx: Tx, report: ContentReport): Promise<void> {
+  await settleLifted(tx, [{ kind: report.targetKind, key: report.targetKey }, ...report.knownCopies]);
 }
 
 /** Close in `tx`; the report's existing handling copies take the Q13 deadline (a later one takes it at publish). */
@@ -136,6 +145,8 @@ async function close(tx: Tx, report: ContentReport, adminId: string, resolution:
     await tx.update(handlingCopiesTable).set({ expiresAt: expiry })
       .where(and(eq(handlingCopiesTable.reportId, report.id), isNull(handlingCopiesTable.childSafetyQuarantineId)));
   }
+  // The decision is recorded: the item's and its copies' status records now say what was decided.
+  await settleDecided(tx, report);
 }
 
 function notMinor(report: ContentReport): void {
@@ -173,7 +184,7 @@ export async function upholdReport(reportId: number, adminId: string, note: stri
     // poster and the counter-notice link (launch Phase 9, increment 3). A
     // notice about nothing that existed removes nothing and strikes no one.
     const accepted = report.category === "copyright" && existed ? await acceptNoticeIn(tx, report) : null;
-    await close(tx, report, adminId, "upheld", note);
+    await close(tx, { ...report, knownCopies: copies }, adminId, "upheld", note);
     await record(tx, adminId, "report_upheld", report, { note, copies: copies.length, ...(accepted ? { strike: accepted.struck } : {}), ...(consequences ? { someoneElse: consequences } : {}) });
     return accepted;
   });

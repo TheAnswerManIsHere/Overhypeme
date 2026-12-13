@@ -5,6 +5,7 @@
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
  * visibility rule): this page shows what it is given.
  */
+import { pickVoiceLine } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
@@ -91,7 +92,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
     setBusy(true);
     try {
       await setOverhypeVisibility(o.slug, next);
-      toast(next ? { title: "Your Overhype is public" } : { title: "Your Overhype is private", description: CACHED_COPY_NOTICE });
+      toast(next ? { title: pickVoiceLine("madePublic", { noun: "Overhype" }) } : { title: "Your Overhype is private", description: CACHED_COPY_NOTICE });
       await queryClient.invalidateQueries({ queryKey: pictureKeys.overhype(o.slug) });
     } catch (err) {
       toast({ title: failureCopy(err, { fallback: "We couldn't change who can see this Overhype. Try again." }), variant: "destructive" });

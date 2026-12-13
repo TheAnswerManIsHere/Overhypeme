@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pickVoiceLine } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { useLocation, useRoute } from "wouter";
@@ -221,7 +222,7 @@ export default function MemePage() {
       body: JSON.stringify({ isPublic: next }),
     });
     if (!ok) return;
-    toast(next ? { title: "Your meme is public" } : { title: "Your meme is private", description: CACHED_COPY_NOTICE });
+    toast(next ? { title: pickVoiceLine("madePublic", { noun: "meme" }) } : { title: "Your meme is private", description: CACHED_COPY_NOTICE });
     void queryClient.invalidateQueries({ queryKey: ["meme-page", slug] });
     void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] });
     if (factId) void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });

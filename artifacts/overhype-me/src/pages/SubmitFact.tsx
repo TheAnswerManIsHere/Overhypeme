@@ -6,6 +6,7 @@ import { applyHouseStyle, validateTemplate } from "@workspace/api-zod";
 
 import { Layout } from "@/components/layout/Layout";
 import { AccessGate } from "@/components/AccessGate";
+import { VoiceLine } from "@/components/VoiceLine";
 import { Button } from "@/components/ui/Button";
 import { Turnstile } from "@/components/ui/Turnstile";
 import {
@@ -327,7 +328,7 @@ export default function SubmitFact() {
   if (!isAuthenticated) {
     return (
       <Layout>
-        <AccessGate variant="page" reason="login" returnTo="/submit" description="You must be signed in to submit facts." />
+        <AccessGate variant="page" reason="login" returnTo="/submit" description={<VoiceLine k="wallSubmit" />} />
       </Layout>
     );
   }
