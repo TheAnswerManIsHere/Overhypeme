@@ -99,16 +99,19 @@ export async function ensureFreeSession(browser: Browser, baseURL: string): Prom
   freeSessionMade = true;
 }
 
-/** Sign the context in as the seeded free (plain registered) test account. */
-export async function signInFree(context: BrowserContext): Promise<void> {
+/** Sign the context in as one of the seeded test accounts. */
+export async function signInAs(context: BrowserContext, account: { email: string }): Promise<void> {
   await context.request.get("/api/config");
   const csrf = (await context.cookies()).find((c) => c.name === "csrf_token")?.value ?? "";
   const res = await context.request.post("/api/auth/local-login", {
-    data: { email: FREE_ACCOUNT.email, password: TEST_ACCOUNT_PASSWORD },
+    data: { email: account.email, password: TEST_ACCOUNT_PASSWORD },
     headers: { "X-CSRF-Token": csrf },
   });
-  expect(res.ok(), `local-login as the free test account: ${res.status()}`).toBe(true);
+  expect(res.ok(), `local-login as ${account.email}: ${res.status()}`).toBe(true);
 }
+
+/** Sign the context in as the seeded free (plain registered) test account. */
+export const signInFree = (context: BrowserContext): Promise<void> => signInAs(context, FREE_ACCOUNT);
 
 /** The id of the active fact whose template text is exactly `text`. */
 export async function factIdByText(request: APIRequestContext, text: string): Promise<number> {

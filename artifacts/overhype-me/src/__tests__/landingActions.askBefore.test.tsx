@@ -136,7 +136,7 @@ describe("the fact card's actions", () => {
 
 describe("a meme's reaction row", () => {
   it("a signed-out reaction goes straight to sign-up (a device with no sign-in history, Issue #1541) without asking (P3-1)", () => {
-    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    render(<ReactionRow ownContent={false} targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/signup(\?from=|$)/));
     expect(takePendingActionForTest()).toBeNull();
@@ -146,7 +146,7 @@ describe("a meme's reaction row", () => {
   it("a signed-in reaction goes through askBefore", () => {
     isAuthenticated = true;
     mustWait(true);
-    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    render(<ReactionRow ownContent={false} targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     expect(reactMutate).not.toHaveBeenCalled();
     runWaiting();

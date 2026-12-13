@@ -77,7 +77,7 @@ describe("applyReactions", () => {
 });
 
 describe("ReactionRow", () => {
-  const row = () => wrap(<ReactionRow targetType="fact" targetId={5} initialCounts={{ ...EMPTY_COUNTS, like: 2 }} initialViewerReactions={["like"]} />);
+  const row = () => wrap(<ReactionRow ownContent={false} targetType="fact" targetId={5} initialCounts={{ ...EMPTY_COUNTS, like: 2 }} initialViewerReactions={["like"]} />);
 
   it("marks the member's own reactions, and adding another keeps the first", async () => {
     row();
@@ -136,9 +136,9 @@ describe("ReactionRow", () => {
   it("one save per item at a time, across every copy of its row, for a switch, a clear and 👎 alike", async () => {
     wrap(
       <>
-        <div data-testid="hero"><ReactionRow targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
-        <div data-testid="feed"><ReactionRow targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
-        <div data-testid="other"><ReactionRow targetType="fact" targetId={6} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
+        <div data-testid="hero"><ReactionRow ownContent={false} targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
+        <div data-testid="feed"><ReactionRow ownContent={false} targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
+        <div data-testid="other"><ReactionRow ownContent={false} targetType="fact" targetId={6} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
       </>,
     );
     const within = (id: string, title: string) => screen.getByTestId(id).querySelector(`[title="${title}"]`) as HTMLElement;
@@ -164,7 +164,7 @@ describe("ReactionRow", () => {
     const outer = vi.fn();
     wrap(
       <div onClick={outer}>
-        <ReactionRow stopPropagation targetType="comment" targetId={9} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />
+        <ReactionRow ownContent={false} stopPropagation targetType="comment" targetId={9} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />
       </div>,
     );
     expect(screen.queryByTestId("reaction-open")).toBeNull();
@@ -206,7 +206,7 @@ describe("ReactionRow on the viewer's own item", () => {
 
   it("a write refused as the viewer's own, from a stale screen, restores the row, says so plainly and refreshes the item", async () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    wrap(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    wrap(<ReactionRow ownContent={false} targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     await flush();
     await act(async () => { requests[0]!.reject({ status: 403, data: { error: "Own content takes no reaction from its owner", code: "OWN_CONTENT" } }); });
@@ -226,7 +226,7 @@ describe("syncAfterReaction", () => {
   const refreshed = (type: "fact" | "meme" | "comment" | "overhype") => {
     const c = new QueryClient();
     for (const k of keys) c.setQueryData(k, { x: 1 });
-    syncAfterReaction(c, type, 5, saved({}, []) as never);
+    syncAfterReaction(c, type, 5);
     return keys.filter((k) => c.getQueryState(k)?.isInvalidated).map((k) => k[0]);
   };
 

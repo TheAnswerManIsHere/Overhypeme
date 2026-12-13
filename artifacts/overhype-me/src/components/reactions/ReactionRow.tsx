@@ -8,7 +8,6 @@ import {
   useSetReaction,
   getGetMyProfileQueryKey,
   type ReactionCounts,
-  type ReactionState,
   type ReactionTargetType,
   type ReactionType,
 } from "@workspace/api-client-react";
@@ -81,7 +80,7 @@ const firstKeyPart = (key: readonly unknown[]) => (typeof key[0] === "string" ? 
  * choice. Runs at the mutation level, so it happens even when the row that
  * started the write has unmounted.
  */
-export function syncAfterReaction(queryClient: QueryClient, targetType: ReactionTargetType, targetId: number, _res?: ReactionState): void {
+export function syncAfterReaction(queryClient: QueryClient, targetType: ReactionTargetType, targetId: number): void {
   const invalidate = (predicate: (key: readonly unknown[]) => boolean) =>
     void queryClient.invalidateQueries({ predicate: (q) => predicate(q.queryKey) });
   if (targetType === "fact") {
@@ -103,8 +102,8 @@ interface Props {
   targetId: number;
   initialCounts: ReactionCounts;
   initialViewerReactions: readonly Reaction[];
-  /** The viewer owns the item (the response's `viewerOwns`): counts only, nothing to press. Nobody reacts to their own content. */
-  ownContent?: boolean;
+  /** The viewer owns the item (the response's `viewerOwns`): counts only, nothing to press. Nobody reacts to their own content. Required, so no surface can leave it out. */
+  ownContent: boolean;
   /** Stop click propagation, so the row can sit inside a clickable card or link. */
   stopPropagation?: boolean;
   size?: "sm" | "md";
@@ -158,7 +157,7 @@ function ReactionSwitches({
   const mutation = useSetReaction({
     mutation: {
       mutationKey: reactionKey(targetType, targetId),
-      onSuccess: (res, vars) => syncAfterReaction(queryClient, vars.targetType, vars.targetId, res),
+      onSuccess: (_res, vars) => syncAfterReaction(queryClient, vars.targetType, vars.targetId),
     },
   });
   // A save for this item is in flight, from this row or another copy of it.

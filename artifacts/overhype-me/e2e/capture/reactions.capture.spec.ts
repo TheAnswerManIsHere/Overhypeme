@@ -13,8 +13,8 @@
  * so the counts-only row has counts to show.
  */
 import { test, expect, type Page } from "@playwright/test";
-import { factIdByText, openBuilderWithPhoto, saveMeme, saveShot, ensureFreeSession, FREE_SESSION } from "./captureKit";
-import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
+import { factIdByText, openBuilderWithPhoto, saveMeme, saveShot, ensureFreeSession, signInAs, FREE_SESSION } from "./captureKit";
+import { PAID_ACCOUNT, csrfToken } from "../helpers/testAccounts";
 
 const DOC = "PHASE17_INC3_REACTIONS";
 const FACT = "Firearms carry {NAME} for protection.";
@@ -32,9 +32,10 @@ test.use({ storageState: FREE_SESSION });
 let factId = 0;
 let slug = "";
 
+/** The page's CSRF token, asking the server to issue one first. */
 async function csrfOf(page: Page): Promise<string> {
   await page.request.get("/api/config");
-  return (await page.context().cookies()).find((c) => c.name === "csrf_token")?.value ?? "";
+  return csrfToken(page);
 }
 
 test("the member's own meme (and a comment, held for review), with another member's reaction on the meme", async ({ page, browser }, info) => {
@@ -52,11 +53,7 @@ test("the member's own meme (and a comment, held for review), with another membe
   // Another member reacts to the meme, so its owner has counts to see.
   const other = await browser.newContext({ baseURL: String(info.project.use.baseURL) });
   const otherPage = await other.newPage();
-  const csrf = await csrfOf(otherPage);
-  const login = await other.request.post("/api/auth/local-login", {
-    data: { email: PAID_ACCOUNT.email, password: TEST_ACCOUNT_PASSWORD }, headers: { "X-CSRF-Token": csrf },
-  });
-  expect(login.ok(), `local-login as the paid test account: ${login.status()}`).toBe(true);
+  await signInAs(other, PAID_ACCOUNT);
   const memeId = ((await (await other.request.get(`/api/memes/${slug}`)).json()) as { id: number }).id;
   for (const reaction of ["fire", "laugh"]) {
     const r = await other.request.put(`/api/reactions/meme/${memeId}`, { data: { reaction, on: true }, headers: { "X-CSRF-Token": await csrfOf(otherPage) } });

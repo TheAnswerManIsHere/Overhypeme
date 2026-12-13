@@ -18,26 +18,26 @@ import { factPublic, rowRestricted } from "../lib/reports/restrictions";
 
 const router: IRouter = Router();
 
-/** What the write needs to know of a target: whether the requester may view it, and who owns it. */
-type Target = { viewable: false } | { viewable: true; ownerId: string | null };
-const HIDDEN: Target = { viewable: false };
-
-/** Whether the requester may view the target, by the same rule its own page uses (plan §1), and its owner (lib/reactions.ts, ownsItem). */
-async function reactionTarget(targetType: ReactionTargetType, id: number, req: Request): Promise<Target> {
+/**
+ * The target's owner (lib/reactions.ts, ownsItem; null when it has none), or
+ * null for the whole answer when the requester may not view it, by the same
+ * rule its own page uses (plan §1).
+ */
+async function reactionTarget(targetType: ReactionTargetType, id: number, req: Request): Promise<{ ownerId: string | null } | null> {
   if (targetType === "fact") {
     const [f] = await db.select({ ownerId: factsTable.submittedById }).from(factsTable).where(and(eq(factsTable.id, id), factPublic())).limit(1);
-    return f ? { viewable: true, ownerId: f.ownerId } : HIDDEN;
+    return f ?? null;
   }
   if (targetType === "comment") {
     const [c] = await db.select({ ownerId: commentsTable.authorId }).from(commentsTable)
       .innerJoin(factsTable, eq(factsTable.id, commentsTable.factId))
       .where(and(eq(commentsTable.id, id), commentVisible(), factPublic())).limit(1);
-    return c ? { viewable: true, ownerId: c.ownerId } : HIDDEN;
+    return c ?? null;
   }
   if (targetType === "meme") {
     const [m] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
       .from(memesTable).where(eq(memesTable.id, id)).limit(1);
-    return itemAccess(m && memeItem(m), req) === "viewable" ? { viewable: true, ownerId: m!.createdById } : HIDDEN;
+    return itemAccess(m && memeItem(m), req) === "viewable" ? { ownerId: m!.createdById } : null;
   }
   // Only what the rule decides from (lib/memeVisibility.ts, overhypeItem); an
   // Overhype is a member picture with a permalink.
@@ -45,7 +45,7 @@ async function reactionTarget(targetType: ReactionTargetType, id: number, req: R
   const [o] = await db.select({ isPublic: a.isPublic, ownerId: a.userId, isLive: liveContent(a), restricted: rowRestricted("overhype"), factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), slug: a.permalinkSlug })
     .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
     .where(and(eq(a.id, id), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE))).limit(1);
-  return !!o?.slug && itemAccess(overhypeItem(o), req) === "viewable" ? { viewable: true, ownerId: o.ownerId } : HIDDEN;
+  return !!o?.slug && itemAccess(overhypeItem(o), req) === "viewable" ? { ownerId: o.ownerId } : null;
 }
 
 // PUT /reactions/:targetType/:targetId — body { reaction: "like" | "fire" | "laugh" | "love" | "mindblown" | "dislike", on: boolean }
@@ -61,7 +61,7 @@ router.put("/reactions/:targetType/:targetId", async (req: AuthenticatedRequest,
   // Only a viewable item takes a reaction; anything else answers exactly like a
   // missing one, so an id guess learns nothing (lib/memeVisibility.ts).
   const target = await reactionTarget(targetType, targetId, req);
-  if (!target.viewable) { res.status(404).json({ error: "Not found" }); return; }
+  if (!target) { res.status(404).json({ error: "Not found" }); return; }
   // Nobody reacts to their own content (F53, Q57: 1). The row shows counts only
   // there (`viewerOwns`), so a member meets this only from a stale screen.
   if (ownsItem(target.ownerId, req.user.id)) { res.status(403).json({ error: "Own content takes no reaction from its owner", code: "OWN_CONTENT" }); return; }
