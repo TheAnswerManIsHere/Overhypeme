@@ -570,9 +570,27 @@ stays here is this Repl's own:
 - **`STRIPE_ACCOUNT_ID_TEST` is a Configuration with separate testing and
   published values**, from `.replit`'s `[userenv.*]` blocks — the second of
   the two Configuration kinds that file describes.
-- **Some of this Repl's secrets are still linked Account Secrets**, so the override
-  and unlink traps there apply to them. Moving them to per-project Project
-  Secrets is Issue #1228.
+- **No Account Secret is linked into this Repl** since 2026-12-13 (Issue #1228,
+  David's Q2: 1). Every value is a Project Secret or a `.replit`
+  Configuration, and a new one is added as a Project Secret, never linked.
+  The move added each Project Secret *before* unlinking its 🔗 twin, so the
+  app never ran without the key. The five linked secrets no code read
+  (`HCAPTCHA_SECRET`, `VITE_HCAPTCHA_SITE_KEY`, `PEXELS_API_KEY`,
+  `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`) were unlinked and not
+  re-created, and the deleted `ADMIN_API_KEY` went too.
+- **What the move left on the Republish page** (read from David's screenshots,
+  2026-12-13). Each row in *Production app secrets* carries an icon:
+  - 🔗: follows the workspace.
+  - 🌐: deployment-only.
+  - Orange dashed: unsynced, with a production value of its own, like the
+    `STRIPE_*_TEST` rows.
+
+  Unlinking left a 🌐 copy of each dead secret in production, removed there
+  by hand. **A Project Secret named like a `.replit` Configuration makes
+  Replit Agent delete the Configuration** in a commit of its own:
+  `STRIPE_ACCOUNT_ID_LIVE` was such a Configuration, not a linked secret, and
+  production listed it "missing from this environment" until **Add secret**
+  on that page. The Agent's commit reached `main` by PR #1854.
 
 ## Dev and production are two separate databases
 
