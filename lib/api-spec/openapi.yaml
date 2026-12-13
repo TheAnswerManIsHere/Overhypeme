@@ -1065,6 +1065,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The caller owns the item (code OWN_CONTENT); nobody reacts to their own content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such item the caller may view
           content:
@@ -1316,7 +1322,7 @@ components:
 
     FactSummary:
       type: object
-      required: [id, text, reactionCounts, reactionTotal, viewerReactions, commentCount, shareCount, hashtags, createdAt]
+      required: [id, text, reactionCounts, reactionTotal, viewerReactions, viewerOwns, commentCount, shareCount, hashtags, createdAt]
       properties:
         id:
           type: integer
@@ -1329,6 +1335,12 @@ components:
           minimum: 0
         viewerReactions:
           $ref: "#/components/schemas/ViewerReactions"
+        viewerOwns:
+          type: boolean
+          description: |
+            Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to
+            their own content (Phase 17, increment 3), so the row shows counts only; always false on
+            the reaction write's answer and for a signed-out caller.
         commentCount:
           type: integer
         shareCount:
@@ -1568,7 +1580,7 @@ components:
 
     Comment:
       type: object
-      required: [id, factId, text, createdAt, reactionCounts, reactionTotal, viewerReactions]
+      required: [id, factId, text, createdAt, reactionCounts, reactionTotal, viewerReactions, viewerOwns]
       properties:
         id:
           type: integer
@@ -1599,6 +1611,12 @@ components:
           minimum: 0
         viewerReactions:
           $ref: "#/components/schemas/ViewerReactions"
+        viewerOwns:
+          type: boolean
+          description: |
+            Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to
+            their own content (Phase 17, increment 3), so the row shows counts only; always false on
+            the reaction write's answer and for a signed-out caller.
         status:
           type: string
           enum: [published, held]
@@ -1660,7 +1678,7 @@ components:
 
     ReactionState:
       type: object
-      required: [reactionCounts, reactionTotal, viewerReactions]
+      required: [reactionCounts, reactionTotal, viewerReactions, viewerOwns]
       properties:
         reactionCounts:
           $ref: "#/components/schemas/ReactionCounts"
@@ -1669,6 +1687,12 @@ components:
           minimum: 0
         viewerReactions:
           $ref: "#/components/schemas/ViewerReactions"
+        viewerOwns:
+          type: boolean
+          description: |
+            Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to
+            their own content (Phase 17, increment 3), so the row shows counts only; always false on
+            the reaction write's answer and for a signed-out caller.
 
     CommentListResponse:
       type: object
@@ -2012,7 +2036,7 @@ components:
 
     MemeRecord:
       type: object
-      required: [id, factId, templateId, imageUrl, permalinkSlug, createdAt, reactionCounts, reactionTotal, viewerReactions]
+      required: [id, factId, templateId, imageUrl, permalinkSlug, createdAt, reactionCounts, reactionTotal, viewerReactions, viewerOwns]
       properties:
         id:
           type: integer
@@ -2034,10 +2058,16 @@ components:
           minimum: 0
         viewerReactions:
           $ref: "#/components/schemas/ViewerReactions"
+        viewerOwns:
+          type: boolean
+          description: |
+            Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to
+            their own content (Phase 17, increment 3), so the row shows counts only; always false on
+            the reaction write's answer and for a signed-out caller.
 
     MemeDetail:
       type: object
-      required: [id, factId, templateId, imageUrl, permalinkSlug, factText, createdAt, reactionCounts, reactionTotal, viewerReactions]
+      required: [id, factId, templateId, imageUrl, permalinkSlug, factText, createdAt, reactionCounts, reactionTotal, viewerReactions, viewerOwns]
       properties:
         id:
           type: integer
@@ -2068,6 +2098,12 @@ components:
           minimum: 0
         viewerReactions:
           $ref: "#/components/schemas/ViewerReactions"
+        viewerOwns:
+          type: boolean
+          description: |
+            Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to
+            their own content (Phase 17, increment 3), so the row shows counts only; always false on
+            the reaction write's answer and for a signed-out caller.
 
     MemeListResponse:
       type: object

@@ -6,7 +6,9 @@
  * marked; a failed write restores the whole previous set and counts and says
  * so; 👎 shows no count; a tap on the row never reaches a card around it. One
  * save per item is in flight at a time, across copies; a saved reaction
- * refreshes every cached view of the item.
+ * refreshes every cached view of the item. On the viewer's own item the row
+ * shows the counts others gave and nothing to press (Phase 17, increment 3); a
+ * write refused as their own (a stale screen) says so plainly and refreshes.
  *
  * The mutation is a real TanStack mutation over a controllable request, so
  * the pending rule and the mutation-level refresh run as they do in the app.
@@ -182,6 +184,36 @@ describe("ReactionRow", () => {
     unmount();
     await act(async () => { requests[0]!.resolve(saved({ fire: 1, like: 2 }, ["like", "fire"])); });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["/api/users/me"] }));
+  });
+});
+
+describe("ReactionRow on the viewer's own item", () => {
+  it("shows the counts others gave, with nothing to press and no 👎", () => {
+    wrap(<ReactionRow ownContent targetType="meme" targetId={3} initialCounts={{ ...EMPTY_COUNTS, like: 2, love: 1 }} initialViewerReactions={[]} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByRole("list", { name: "Reactions from others" })).toBeTruthy();
+    expect(screen.getByLabelText("Like, 2")).toBeTruthy();
+    expect(screen.getByLabelText("Love, 1")).toBeTruthy();
+    expect(screen.queryByTitle("Fire")).toBeNull();
+    expect(screen.queryByTitle("Not for me")).toBeNull();
+  });
+
+  it("says when there are none yet", () => {
+    wrap(<ReactionRow ownContent targetType="comment" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    expect(screen.getByTestId("reaction-counts").textContent).toBe("No reactions yet");
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("a write refused as the viewer's own, from a stale screen, restores the row, says so plainly and refreshes the item", async () => {
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    wrap(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    fireEvent.click(screen.getByTitle("Fire"));
+    await flush();
+    await act(async () => { requests[0]!.reject({ status: 403, data: { error: "Own content takes no reaction from its owner", code: "OWN_CONTENT" } }); });
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]![0].description).toBe("This is yours. Others can react to it, but you can't.");
+    expect(screen.getByTitle("Fire").getAttribute("aria-pressed")).toBe("false");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["meme-page"] });
   });
 });
 

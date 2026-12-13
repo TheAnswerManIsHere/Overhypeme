@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row on a fact, meme, Overhype or comment (launch Phase 6, increment 4; several per person since Issue #1625): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, each a switch the member turns on or off, any of the five together and 👎 alone, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. The same full row sits on every item, gallery cards and comments included.
+ * @purpose The reaction row on a fact, meme, Overhype or comment (launch Phase 6, increment 4; several per person since Issue #1625): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, each a switch the member turns on or off, any of the five together and 👎 alone, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. The same full row sits on every item, gallery cards and comments included — except on the viewer's own item, where it shows the counts others gave and nothing to press (Phase 17, increment 3; F53, Q57: 1).
  * @subsystem community
  */
 import { useEffect, useState } from "react";
@@ -19,6 +19,7 @@ import { pictureKeys } from "@/components/ai-picture/pictureApi";
 import { LIKED_LIST_KEY } from "@/components/library/likedKey";
 import { cn } from "@/lib/utils";
 import { accountHrefFrom } from "@/lib/account-entry";
+import { failureCopy, readFailure, type FailureSurface } from "@/lib/failure-copy";
 
 type Reaction = ReactionType;
 type Counted = keyof ReactionCounts;
@@ -62,6 +63,13 @@ export function applyReactions(counts: ReactionCounts, prev: readonly Reaction[]
   return out;
 }
 
+/** The words when a reaction is not saved (Phase 17, increment 1: never the server's text). */
+const REACTION_SAVE: FailureSurface = {
+  fallback: "Something went wrong saving it. Try again.",
+  // Only from a screen older than the item's ownership; the row refreshes to counts only.
+  codes: { OWN_CONTENT: "This is yours. Others can react to it, but you can't." },
+};
+
 /** One write in flight per item, across every copy of its row on screen. */
 const reactionKey = (targetType: ReactionTargetType, targetId: number) => ["setReaction", targetType, targetId] as const;
 
@@ -73,7 +81,7 @@ const firstKeyPart = (key: readonly unknown[]) => (typeof key[0] === "string" ? 
  * choice. Runs at the mutation level, so it happens even when the row that
  * started the write has unmounted.
  */
-export function syncAfterReaction(queryClient: QueryClient, targetType: ReactionTargetType, targetId: number, res: ReactionState): void {
+export function syncAfterReaction(queryClient: QueryClient, targetType: ReactionTargetType, targetId: number, _res?: ReactionState): void {
   const invalidate = (predicate: (key: readonly unknown[]) => boolean) =>
     void queryClient.invalidateQueries({ predicate: (q) => predicate(q.queryKey) });
   if (targetType === "fact") {
@@ -95,13 +103,47 @@ interface Props {
   targetId: number;
   initialCounts: ReactionCounts;
   initialViewerReactions: readonly Reaction[];
+  /** The viewer owns the item (the response's `viewerOwns`): counts only, nothing to press. Nobody reacts to their own content. */
+  ownContent?: boolean;
   /** Stop click propagation, so the row can sit inside a clickable card or link. */
   stopPropagation?: boolean;
   size?: "sm" | "md";
   className?: string;
 }
 
-export function ReactionRow({
+export function ReactionRow(props: Props) {
+  return props.ownContent ? <OwnReactionCounts counts={props.initialCounts} size={props.size} className={props.className} /> : <ReactionSwitches {...props} />;
+}
+
+/**
+ * The row on the viewer's own item: the counts the others gave, as plain text,
+ * nothing to press and no 👎 (Phase 17, increment 3). With none yet it says so.
+ */
+function OwnReactionCounts({ counts, size = "sm", className }: { counts: ReactionCounts; size?: "sm" | "md"; className?: string }) {
+  const given = COUNTED.filter(({ key }) => (counts[key] ?? 0) > 0);
+  const text = size === "sm" ? "text-xs" : "text-sm";
+  if (!given.length) {
+    return <p className={cn(text, "text-muted-foreground", className)} data-testid="reaction-counts">No reactions yet</p>;
+  }
+  return (
+    <ul className={cn("flex flex-wrap items-center gap-1", className)} aria-label="Reactions from others" data-testid="reaction-counts">
+      {given.map(({ key, emoji, label }) => (
+        <li
+          key={key}
+          aria-label={`${label}, ${counts[key]}`}
+          title={label}
+          data-testid={`reaction-count-${key}`}
+          className={cn("inline-flex items-center gap-1 rounded-full bg-secondary px-2 font-semibold text-muted-foreground", size === "sm" ? "h-7" : "h-8", text)}
+        >
+          <span aria-hidden="true">{emoji}</span>
+          <span aria-hidden="true">{counts[key]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ReactionSwitches({
   targetType,
   targetId,
   initialCounts,
@@ -157,10 +199,12 @@ export function ReactionRow({
             setCounts(res.reactionCounts);
             setMine([...res.viewerReactions]);
           },
-          onError: () => {
+          onError: (err) => {
             setCounts(prevCounts);
             setMine(prev);
-            toast({ title: "Your reaction wasn't saved", description: "Something went wrong saving it. Try again.", variant: "destructive" });
+            // Their own item, on a stale screen: refetch, so the row becomes counts only.
+            if (readFailure(err).code === "OWN_CONTENT") syncAfterReaction(queryClient, targetType, targetId);
+            toast({ title: "Your reaction wasn't saved", description: failureCopy(err, REACTION_SAVE), variant: "destructive" });
           },
         },
       );

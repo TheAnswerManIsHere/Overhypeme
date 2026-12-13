@@ -330,6 +330,7 @@ export function FactComments({
                 targetId={c.id}
                 initialCounts={c.reactionCounts}
                 initialViewerReactions={c.viewerReactions}
+                ownContent={c.viewerOwns}
               />
             )}
             {"authorId" in c && isOwn(c) ? renderDelete(c.id, "sm") : !isPending && renderReport(c.id, "sm")}
@@ -407,6 +408,7 @@ export function FactComments({
               targetId={c.id}
               initialCounts={c.reactionCounts}
               initialViewerReactions={c.viewerReactions}
+              ownContent={c.viewerOwns}
             />
           )}
           {isOwn(c) ? renderDelete(c.id, "md") : !waiting && renderReport(c.id, "md")}

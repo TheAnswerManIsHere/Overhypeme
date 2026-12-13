@@ -192,9 +192,10 @@ describe("PUT /reactions/meme/:id — private-meme owner-only enforcement", () =
     assert.equal(res.status, 404);
   });
 
-  it("the owner can react to their own private meme", async () => {
+  it("the owner sees their own private meme but may not react to it (Phase 17, increment 3: nobody reacts to their own)", async () => {
     const res = await heart(await idOf(PRIV_SLUG), { kind: "authenticated", userId: ownerId });
-    assert.equal(res.status, 200);
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, "OWN_CONTENT");
   });
 
   it("an admin can react to a private meme", async () => {

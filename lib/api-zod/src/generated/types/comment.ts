@@ -30,6 +30,12 @@ export interface Comment {
   /** @minimum 0 */
   reactionTotal: number;
   viewerReactions: ViewerReactions;
+  /**
+   * Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to
+   * their own content (Phase 17, increment 3), so the row shows counts only; always false on
+   * the reaction write's answer and for a signed-out caller.
+   */
+  viewerOwns: boolean;
   /** On the create response only. */
   status?: CommentStatus;
   /** The viewer's own comment, waiting for review (shown only to its author). */

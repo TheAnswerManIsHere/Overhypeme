@@ -58,6 +58,8 @@ type MemeItem = {
   reactionCounts: ReactionCounts;
   reactionTotal: number;
   viewerReactions: ViewerReactions;
+  /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
+  viewerOwns: boolean;
 };
 
 const MEME_ASPECT_CLASS: Record<string, string> = {
@@ -503,6 +505,7 @@ export default function FactDetail() {
                           targetId={meme.id}
                           initialCounts={meme.reactionCounts}
                           initialViewerReactions={meme.viewerReactions}
+                          ownContent={meme.viewerOwns}
                           stopPropagation
                         />
                       </div>

@@ -218,12 +218,30 @@ export async function getViewerReactions(
   return map;
 }
 
-/** The reaction fields every item response carries: the five counts, their total, and the viewer's own set. The 👎 count is never among them. */
-export function reactionFields(stored: ReactionCounts | null | undefined, viewerReactions: readonly ReactionType[] | null | undefined) {
+/**
+ * Whether the viewer owns an item, the one ownership rule for reactions (Phase
+ * 17, increment 3; F53, Q57: 1): nobody reacts to their own fact, meme,
+ * Overhype or comment. The owner is the fact's submitter, the meme's maker, the
+ * Overhype's owner, the comment's author; a fact with no submitter, and a
+ * departed member's item, have no owner, and a signed-out viewer owns nothing.
+ * The write route refuses by it and every item response reports it, so the row
+ * shows counts only exactly where a write would be refused.
+ */
+export function ownsItem(ownerId: string | null | undefined, viewerId: string | null | undefined): boolean {
+  return !!ownerId && !!viewerId && ownerId === viewerId;
+}
+
+/**
+ * The reaction fields every item response carries: the five counts, their
+ * total, the viewer's own set, and whether the viewer owns the item (`ownsItem`),
+ * in which case the row shows counts only. The 👎 count is never among them.
+ */
+export function reactionFields(stored: ReactionCounts | null | undefined, viewerReactions: readonly ReactionType[] | null | undefined, viewerOwns: boolean) {
   const reactionCounts = fullCounts(stored);
   return {
     reactionCounts,
     reactionTotal: sumCounts(reactionCounts),
     viewerReactions: [...(viewerReactions ?? [])],
+    viewerOwns,
   };
 }

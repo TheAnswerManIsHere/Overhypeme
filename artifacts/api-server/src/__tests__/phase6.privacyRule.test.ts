@@ -280,7 +280,8 @@ describe("the privacy rule holds on every meme surface", () => {
         }
 
         const reaction = await request(a).put(`/api/reactions/meme/${m.id}`).send({ reaction: "fire", on: true });
-        assert.equal(reaction.status, want === "viewable" ? 200 : 404, `reaction: ${who}`);
+        // Nobody reacts to their own (Phase 17, increment 3): the owner of a viewable item is refused, not hidden from.
+        assert.equal(reaction.status, want === "viewable" ? (v === "owner" ? 403 : 200) : 404, `reaction: ${who}`);
       }
 
       // The edge cache keys by address alone (cloudflare/og-router), so whatever
@@ -353,7 +354,8 @@ describe("the privacy rule holds on every Overhype surface", () => {
           else assert.notEqual(own.status, 403, `owner byte route serves an unrestricted Overhype: ${who} got ${own.status}`);
         }
         const reaction = await request(a).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "mindblown", on: true });
-        assert.equal(reaction.status, want === "viewable" ? 200 : 404, `reaction: ${who}`);
+        // Nobody reacts to their own (Phase 17, increment 3): the owner of a viewable item is refused, not hidden from.
+        assert.equal(reaction.status, want === "viewable" ? (v === "owner" ? 403 : 200) : 404, `reaction: ${who}`);
       }
     });
   }

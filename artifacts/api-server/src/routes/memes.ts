@@ -9,7 +9,7 @@ import { createHash } from "crypto";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable, lookStylesTable } from "@workspace/db/schema";
-import { getViewerReactions, reactionFields } from "../lib/reactions";
+import { getViewerReactions, reactionFields, ownsItem } from "../lib/reactions";
 import { eq, ne, desc, and, inArray, gt, count, sql, getTableColumns } from "drizzle-orm";
 import {
   SaveMemeBody,
@@ -318,7 +318,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     originalHeight: meme.originalHeight ?? null,
     uploadFileSizeBytes: meme.uploadFileSizeBytes ?? null,
     noIndex,
-    ...reactionFields(meme.reactionCounts, viewerSet),
+    ...reactionFields(meme.reactionCounts, viewerSet, ownsItem(meme.createdById, viewerId)),
     isNsfw: meme.isNsfw ?? false,
     imageTransform: meme.imageTransform ?? null,
     imageSource: meme.imageSource ?? null,
@@ -390,7 +390,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
       uploadFileSizeBytes: m.uploadFileSizeBytes ?? null,
-      ...reactionFields(m.reactionCounts, viewerReactions.get(m.id)),
+      ...reactionFields(m.reactionCounts, viewerReactions.get(m.id), ownsItem(m.createdById, userId)),
     })),
   });
 });
