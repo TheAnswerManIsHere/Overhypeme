@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act } from "@testing-library/react";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import {
   EMPTY_VISUAL_STRATEGY_OVERRIDE,
   castSourceKey,
@@ -111,7 +111,10 @@ function stubFetch(initial: FactGagsView, opts: { after?: FactGagsView; refuse?:
   return calls;
 }
 
-afterEach(() => { vi.unstubAllGlobals(); window.localStorage.clear(); });
+// Unmount first, then clear: a card still mounted can store its draft after the clear, and the next
+// test's card, for the same gag, would open on it (Issue #1871). Testing Library's own unmount runs
+// after this hook, too late.
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); });
 
 describe("GagsPanel", () => {
   it("says each gag's state in words, which is the default, and whether users are offered it", async () => {
