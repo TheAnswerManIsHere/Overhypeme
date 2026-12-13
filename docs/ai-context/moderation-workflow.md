@@ -37,9 +37,9 @@ The **moderation screen shows four steps**, not one per stage:
 | Step | Shows | Stage(s) |
 | --- | --- | --- |
 | Triage | the wording (editable here only), the duplicate verdict, the submitter | `triage` |
-| Reading | the draft humor note and the research it was written from | `reading` |
+| Analysis | the draft humor note and the research it was written from; reachable at every preparing stage | `reading` (opens at `reading`, `gags` and `test_renders`) |
 | **Gags and renders** | the gag ideas, then each gag's editor, render window and drawn versions | `gags` ("Writing gags") and `test_renders` ("Testing renders") |
-| **Approved Renders** | each gag's approved examples, the final hashtags, Approve for Production | a view at `test_renders`, not a stage |
+| **Approved Renders** | each gag's approved examples with their face cut-outs, the final hashtags, Approve for Production | a view at `test_renders`, not a stage |
 
 The stored stages and their transitions are unchanged by the step merge; the
 screen maps both `gags` and `test_renders` to the one workbench step
@@ -97,6 +97,26 @@ note. The moderator edits the note if needed and approves it (`POST
 /admin/reviews/:id/approve-reading`), which moves the review to `gags` and
 starts the gag ideas. The taxonomy runs beside moderation and gates nothing.
 
+The step is labelled **Analysis** on screen (Issue #1788); the stored stage
+and the code keep the name `reading`.
+
+**The stored stage and the step on screen are two things** (Issue #1764,
+PR #1783). Analysis opens at any preparing stage (`reading`, `gags`,
+`test_renders`); one predicate, `isPreparingStage`
+(`lib/api-zod/src/moderationWorkflow.ts`), backs both the step header and
+`canRetryReading`, so the reading can be run again for the whole review. A
+re-run past the first pass changes nothing by itself (David, Q1: 1): only
+"Use this note" adopts the new reading, recording `humorNoteReadingId` so
+the fact sheet shows that reading's research. Adopting names the reading
+(`readingId` on the humor-note PUT); the server answers 409
+`READING_REPLACED` when a newer run exists and `READING_NOT_READY` while it
+runs, so a stale screen cannot adopt the wrong one. The detail carries
+`lastOk`, so the last good draft and research stay visible while a re-run is
+pending or after one fails. Moving the review's stage back to `reading` on a
+re-run was rejected: it would discard approved gags and renders.
+`moderationWorkflow.guards.test.ts` pins each guard's allowed stages, so
+widening one changes that test in the same PR.
+
 ## Gags and renders — the workbench
 
 One screen for the `gags` and `test_renders` stages (launch Phase 13,
@@ -153,6 +173,21 @@ or "No approved render yet — approve one on Gags and renders". It holds the
 **Final hashtags** editor and **Approve for Production**. A place per gag is
 kept for **styled examples**, which a later increment draws and approves.
 
+**The face cut-out is placed here** (Issue #1733; plan
+`PLAN_EXAMPLE_MASK_HARDENING.md`; decisions.md 2026-12-09). Every example
+picture the public sees carries a "YOUR FACE HERE" cut-out a moderator
+placed on the hero (male) render: an oval, a label box and an arrow, stored
+per render attempt in `example_face_masks` (migration 0226; routes
+`/admin/example-face-masks/:attemptId`). The label's text is fixed, never
+the visitor's name, and its colour is one per placement (white by default,
+black, orange or any `#rrggbb`); the arrow stays orange (Issue #1780). The
+same tool sits on the admin fact page's Renders tab (PR #1806). The drawing
+is shared by the site and the server (`@workspace/api-zod/faceCutout`, used
+by the Fact of the Day picture, [`email.md`](./email.md)). A picture that
+cannot be drawn on falls back to the plain picture and is reported once per
+page as `image-failed`. Pixelation, face detection and model-drawn masks
+were rejected (decisions.md 2026-12-09).
+
 ## Production approval — one exit
 
 `POST /admin/reviews/:id/approve-for-production` (`approveForProduction`,
@@ -164,8 +199,13 @@ review's lock and then the fact's:
    `artifacts/api-server/src/lib/gags/publish.ts`), which re-checks the
    go-live rule: every offered gag has its approved male example of its
    current content and a reviewed description (`checkGoLive`; female and pet
-   are optional since 2026-11-28). A failure is refused `CONCEPT_MISSING`,
-   naming each gag and what it lacks;
+   are optional since 2026-11-28), and each offered gag's male example has
+   its face cut-out placed (`needsFaceMask`; David, Q12: 1). Placements are
+   read `FOR SHARE` inside the transaction, so a Clear racing a publish
+   waits. The same rule holds at Publish changes and at Reactivate; a live
+   fact whose cut-out is cleared stays live and meets the rule when it next
+   goes live. A failure is refused `CONCEPT_MISSING`, naming each gag and
+   what it lacks;
 3. activates the fact through `activateFact`
    (`artifacts/api-server/src/lib/factActivation.ts`), a compare-and-set on
    the wording;

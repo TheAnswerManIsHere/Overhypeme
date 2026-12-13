@@ -107,6 +107,15 @@ entry (David, 2026-10-21; [`decisions.md`](./decisions.md#2026-10-21--the-dev-ad
   counts every attempt; `POST /auth/register`
   is limited per IP only (`localAuth.ts:52-56`, `:100-108`, `:237-272`).
   Provider sign-in (Google, Apple) has no narrow limiter of its own.
+  **Every per-address limit and recorded caller address reads
+  `ipFromRequest()`, never Express's `req.ip`** (Issue #1742, PR #1799):
+  behind Cloudflare and Google's load balancer, with `trust proxy` 1,
+  `req.ip` is a platform hop every visitor shares. `trust proxy` stays at 1
+  only for `req.secure` (cookies). A guard in
+  `src/__tests__/rateLimit.perVisitor.test.ts` refuses `req.ip` in non-test
+  source. Raising `trust proxy` to a hop count was rejected: the chain's
+  length differs between `overhype.me` (through Cloudflare) and
+  `overhypeme.replit.app` (without it).
 - **Every password change invalidates the user's other sessions** (C8;
   widened from password reset alone in launch Phase 5, increment 2): reset
   and admin set-password end all of them, set-password keeps only the
@@ -205,6 +214,16 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   server-side fetch, to Google's image host only, over https, with no
   redirects, a timeout and a 5 MB cap, then the full upload pipeline. Home:
   [*A member's picture*](./accounts-and-auth.md#a-members-picture).
+- **No uploaded file's embedded data reaches storage** (#1716, #1744;
+  `processAndStoreUserUpload`, `artifacts/api-server/src/lib/userImageUpload.ts`).
+  A profile photo is opened and re-encoded in its own declared format (a GIF
+  stays animated), so what is stored is pixels the server decoded, never the
+  bytes as sent. A meme photo keeps its picture data byte for byte but has
+  its embedded data cut out (`artifacts/api-server/src/lib/jpegEmbeddedData.ts`; home:
+  [`meme-and-video-studio.md`](./meme-and-video-studio.md)). In both, the
+  moderation scans read the file **as it arrived**, because the known-file
+  match and intimate-image copy matching key on exact bytes. Meme photos
+  stored before #1744 still carry theirs (Issue #1805).
 - **Object ACLs** — `canAccessObjectEntity({ userId, objectFile, READ })` in
   `storage.ts` is the base gate. `userCanReadObject()` layers the legacy
   `upload_image_metadata` owner fallback + ACL heal; `userOwnsAiReferenceImage()`
