@@ -749,9 +749,10 @@ re-gather it when the work is scheduled.
     means enumerating from Stripe, which has no natural "list everything that
     might be ours" query — a design question, not an implementation one.
   - **Cost of waiting.** Real but bounded: it requires a webhook to fail for its
-    entire retry window. Stated as an accepted limitation in
-    `PR287_PAYMENTS_ENTITLEMENT_MODEL_UAT.md` and in `membershipSchedules.ts`'s
-    header, so it is a known gap rather than a silent one.
+    entire retry window. Stated as an accepted limitation in PR #287's UAT
+    script (deleted once its run was accepted, 2026-12-13; Issue #562) and in
+    `membershipSchedules.ts`'s header, so it is a known gap rather than a
+    silent one.
   - **Revisit trigger.** The first time a real membership is observed out of
     step with Stripe with no explaining event — or before scaling paid signups
     materially, whichever comes first.
