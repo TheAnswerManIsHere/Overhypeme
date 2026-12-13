@@ -12,6 +12,29 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { tokenFromHash } from "@/lib/linkToken";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
+
+/** Phase 17, increment 1: worded here and by the failure-copy table, never by the server's own text. */
+const COUNTER_NOTICE_FAILED = {
+  fallback: "It couldn't be sent. Check each answer, then try again.",
+  // The answer the server names, in this form's own words (Codex, PR #1846 round 1).
+  fields: {
+    material: "Say what was removed and where it appeared.",
+    name: "Check your full name.",
+    address: "Check your postal address: it needs to be complete.",
+    phone: "Check your telephone number.",
+    email: "Check your email address.",
+    signature: "Type your full name as your signature.",
+    mistake: "Tick all three statements: a counter-notice needs each of them.",
+    jurisdiction: "Tick all three statements: a counter-notice needs each of them.",
+    service: "Tick all three statements: a counter-notice needs each of them.",
+    token: "This link doesn't name a notice. Use the link in your email exactly as it was sent.",
+  },
+  codes: {
+    "status:404": "This link doesn't name a notice. Use the link in your email exactly as it was sent.",
+    "status:409": "This notice can't take a counter-notice: nothing was removed under it, or it has already been restored.",
+  },
+};
 
 interface Context {
   reference: string;
@@ -73,12 +96,12 @@ export default function CounterNotice() {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, ...f, mistake, jurisdiction, service }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
+      const data = await res.json().catch(() => ({}));
       if (res.status === 429) { setError("Too many tries from here. Please try again later."); return; }
-      if (!res.ok) { setError(data.field ? `Check this part of the form: ${data.field}. ${data.error ?? ""}` : (data.error ?? "It could not be sent. Please try again.")); return; }
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), COUNTER_NOTICE_FAILED)); return; }
       setDone(true);
-    } catch {
-      setError("It could not be sent. Check your connection and try again.");
+    } catch (err) {
+      setError(failureCopy(err, COUNTER_NOTICE_FAILED));
     } finally {
       setBusy(false);
     }

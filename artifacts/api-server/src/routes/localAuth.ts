@@ -23,6 +23,7 @@ import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "..
 import { effectiveTierForRow } from "../lib/membershipState";
 import { SUSPENDED_MESSAGE } from "../lib/eligibility";
 import { endUnprovenWaysIn } from "../lib/signInIdentities";
+import { memberRefusal } from "../lib/memberRefusal";
 
 const router: IRouter = Router();
 
@@ -96,28 +97,28 @@ router.post("/auth/register", async (req: Request, res: Response) => {
   };
 
   if (!email || !password) {
-    res.status(400).json({ error: "Email and password are required" });
+    res.status(400).json(memberRefusal("Email and password are required"));
     return;
   }
 
   if (typeof email !== "string" || !email.includes("@")) {
-    res.status(400).json({ error: "A valid email address is required" });
+    res.status(400).json(memberRefusal("A valid email address is required"));
     return;
   }
 
   if (typeof password !== "string" || password.length < 8) {
-    res.status(400).json({ error: "Password must be at least 8 characters" });
+    res.status(400).json(memberRefusal("Password must be at least 8 characters"));
     return;
   }
 
   if (password.length > 128) {
-    res.status(400).json({ error: "Password must be 128 characters or fewer" });
+    res.status(400).json(memberRefusal("Password must be 128 characters or fewer"));
     return;
   }
 
   const displayNameResult = await sanitizeAndValidatePersonalName(displayName);
   if (!displayNameResult.ok) {
-    res.status(400).json({ error: displayNameResult.error });
+    res.status(400).json(memberRefusal(displayNameResult.error));
     return;
   }
   const displayNameTrimmed = displayNameResult.value;
@@ -131,7 +132,7 @@ router.post("/auth/register", async (req: Request, res: Response) => {
       .where(eq(usersTable.email, emailNormalized))
       .limit(1);
     if (existingEmail) {
-      res.status(409).json({ error: "Email is already in use" });
+      res.status(409).json(memberRefusal("Email is already in use"));
       return;
     }
   }
@@ -142,25 +143,25 @@ router.post("/auth/register", async (req: Request, res: Response) => {
   if (pronouns && typeof pronouns === "string" && pronouns.trim()) {
     const pronounsResult = await sanitizeAndValidatePronouns(pronouns);
     if (!pronounsResult.ok) {
-      res.status(400).json({ error: pronounsResult.error });
+      res.status(400).json(memberRefusal(pronounsResult.error));
       return;
     }
     sanitizedPronouns = pronounsResult.value;
   }
 
   if (typeof firstName !== "string" || firstName.trim() === "") {
-    return res.status(400).json({ error: "First Name is required." });
+    return res.status(400).json(memberRefusal("First Name is required."));
   }
   if (typeof lastName !== "string" || lastName.trim() === "") {
-    return res.status(400).json({ error: "Last Name is required." });
+    return res.status(400).json(memberRefusal("Last Name is required."));
   }
   const firstNameResult = await sanitizeAndValidatePersonalName(firstName);
   if (!firstNameResult.ok) {
-    return res.status(400).json({ error: firstNameResult.error });
+    return res.status(400).json(memberRefusal(firstNameResult.error));
   }
   const lastNameResult = await sanitizeAndValidatePersonalName(lastName);
   if (!lastNameResult.ok) {
-    return res.status(400).json({ error: lastNameResult.error });
+    return res.status(400).json(memberRefusal(lastNameResult.error));
   }
   const firstNameTrimmed = firstNameResult.value;
   const lastNameTrimmed = lastNameResult.value;
@@ -251,7 +252,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
   };
 
   if (!email || !password) {
-    res.status(400).json({ error: "Email and password are required" });
+    res.status(400).json(memberRefusal("Email and password are required"));
     return;
   }
 
@@ -280,7 +281,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
     .limit(1);
 
   if (!user) {
-    res.status(401).json({ error: "Invalid email or password" });
+    res.status(401).json(memberRefusal("Invalid email or password"));
     return;
   }
 
@@ -290,16 +291,17 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
     if (user.appleLinked) linkedNames.push("Apple");
     if (linkedNames.length > 0) {
       const methods = linkedNames.map((n) => `"Continue with ${n}"`).join(" or ");
-      res.status(401).json({ error: `This account uses ${linkedNames.join(" and ")} sign-in. Please click ${methods} to log in.` });
+      const useProvider = `This account uses ${linkedNames.join(" and ")} sign-in. Please click ${methods} to log in.`;
+      res.status(401).json(memberRefusal(useProvider));
     } else {
-      res.status(401).json({ error: "This account does not have a password set. Please use your social sign-in method." });
+      res.status(401).json(memberRefusal("This account does not have a password set. Please use your social sign-in method."));
     }
     return;
   }
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
-    res.status(401).json({ error: "Invalid email or password" });
+    res.status(401).json(memberRefusal("Invalid email or password"));
     return;
   }
   // The password was right, so this was not a failed sign-in: give its
@@ -354,7 +356,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
       return;
     }
     if (err instanceof StaleSignInCredentialError) {
-      res.status(401).json({ error: "Invalid email or password" });
+      res.status(401).json(memberRefusal("Invalid email or password"));
       return;
     }
     throw err;
@@ -425,17 +427,17 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
   }
 
   if (!newPassword || typeof newPassword !== "string") {
-    res.status(400).json({ error: "New password is required" });
+    res.status(400).json(memberRefusal("New password is required"));
     return;
   }
 
   if (newPassword.length < 8) {
-    res.status(400).json({ error: "Password must be at least 8 characters" });
+    res.status(400).json(memberRefusal("Password must be at least 8 characters"));
     return;
   }
 
   if (newPassword.length > 128) {
-    res.status(400).json({ error: "Password must be 128 characters or fewer" });
+    res.status(400).json(memberRefusal("Password must be 128 characters or fewer"));
     return;
   }
 
@@ -454,7 +456,7 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
       used: "This reset link has already been used. Please request a new one.",
       expired: "This reset link has expired. Please request a new one.",
     }[state];
-    res.status(400).json({ error });
+    res.status(400).json(memberRefusal(error));
   };
   if (!resetToken) { refuse("invalid"); return; }
   if (resetToken.usedAt !== null) { refuse("used"); return; }
@@ -515,7 +517,7 @@ async function mintVerifiedSession(
     return sid;
   } catch (err) {
     if (err instanceof StaleSignInCredentialError) {
-      res.status(401).json({ error: "That password isn't right. Use the one you chose when you signed up.", code: "PASSWORD_TO_VERIFY", hasPassword: true });
+      res.status(401).json(memberRefusal("That password isn't right. Use the one you chose when you signed up.", { code: "PASSWORD_TO_VERIFY", hasPassword: true }));
       return null;
     }
     if (!(err instanceof SuspendedAccountError)) throw err;
@@ -534,7 +536,7 @@ router.get("/auth/verify-email", (req: Request, res: Response) =>
 router.post("/auth/verify-email", (req: Request, res: Response) => {
   const body = (req.body ?? {}) as { token?: unknown; password?: unknown };
   if (typeof body.password !== "string" || body.password.length === 0 || body.password.length > 128) {
-    res.status(400).json({ error: "Enter your password." });
+    res.status(400).json(memberRefusal("Enter your password."));
     return;
   }
   return verifyEmail(req, res, body.token, body.password);
@@ -556,17 +558,17 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
     .limit(1);
 
   if (!record) {
-    res.status(400).json({ error: "This verification link is invalid or has expired." });
+    res.status(400).json(memberRefusal("This verification link is invalid or has expired."));
     return;
   }
 
   if (record.usedAt !== null) {
-    res.status(200).json({ message: "Email already verified." });
+    res.status(200).json({ status: "already_verified", message: "Email already verified." });
     return;
   }
 
   if (record.expiresAt < new Date()) {
-    res.status(400).json({ error: "This verification link has expired. Please request a new one." });
+    res.status(400).json(memberRefusal("This verification link has expired. Please request a new one."));
     return;
   }
 
@@ -662,15 +664,12 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
     });
     if (!verified) {
       const hasPassword = !!account?.passwordHash;
-      res.status(401).json({
-        error: password !== undefined
-          ? "That password isn't right. Use the one you chose when you signed up."
-          : hasPassword
-            ? "Enter the password you chose when you signed up to finish verifying."
-            : "Sign in to your account on this device, then open the link in your email again.",
-        code: "PASSWORD_TO_VERIFY",
-        hasPassword,
-      });
+      const why = password !== undefined
+        ? "That password isn't right. Use the one you chose when you signed up."
+        : hasPassword
+          ? "Enter the password you chose when you signed up to finish verifying."
+          : "Sign in to your account on this device, then open the link in your email again.";
+      res.status(401).json(memberRefusal(why, { code: "PASSWORD_TO_VERIFY", hasPassword }));
       return;
     }
     signupReturnTo = verified.returnTo;
@@ -779,7 +778,7 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
   if (!ifNoneOut) {
     const resendLimit = await checkLimit();
     if (!resendLimit.allowed) {
-      res.status(429).json({ error: "Too many resend attempts. Try again later." });
+      res.status(429).json(memberRefusal("Too many resend attempts. Try again later."));
       return;
     }
   }
@@ -801,7 +800,7 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
       return;
     }
     if (!user.email) {
-      res.status(400).json({ error: "No email address on file." });
+      res.status(400).json(memberRefusal("No email address on file."));
       return;
     }
     const [live] = await db
@@ -820,14 +819,14 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
     }
     const sendLimit = await checkLimit();
     if (!sendLimit.allowed) {
-      res.status(429).json({ error: "Too many links sent. Try again later." });
+      res.status(429).json(memberRefusal("Too many links sent. Try again later."));
       return;
     }
     try {
       await sendVerificationEmail(userId, user.email);
     } catch (err) {
       logger.error({ err }, "[auth] Failed to send verification email from the check-email screen");
-      res.status(502).json({ error: "We couldn't send the link. Try again in a minute." });
+      res.status(502).json(memberRefusal("We couldn't send the link. Try again in a minute."));
       return;
     }
     res.status(200).json({ status: "sent", message: "Verification email sent. Please check your inbox." });
@@ -841,7 +840,7 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
       await sendVerificationEmail(userId, user.pendingEmail, user.pendingEmail);
     } catch (err) {
       logger.error({ err }, "[auth] Failed to resend email change verification");
-      res.status(502).json({ error: "We couldn't send the link. Try again in a minute." });
+      res.status(502).json(memberRefusal("We couldn't send the link. Try again in a minute."));
       return;
     }
     res.status(200).json({ message: "Verification email sent to your new address. Please check your inbox." });
@@ -849,12 +848,12 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
   }
 
   if (user.emailVerifiedAt !== null) {
-    res.status(200).json({ message: "Your email is already verified." });
+    res.status(200).json({ status: "verified", message: "Your email is already verified." });
     return;
   }
 
   if (!user.email) {
-    res.status(400).json({ error: "No email address on file." });
+    res.status(400).json(memberRefusal("No email address on file."));
     return;
   }
 
@@ -862,7 +861,7 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
     await sendVerificationEmail(userId, user.email);
   } catch (err) {
     logger.error({ err }, "[auth] Failed to resend verification email");
-    res.status(502).json({ error: "We couldn't send the link. Try again in a minute." });
+    res.status(502).json(memberRefusal("We couldn't send the link. Try again in a minute."));
     return;
   }
 
@@ -884,17 +883,17 @@ router.post("/auth/set-password", async (req: Request, res: Response) => {
   };
 
   if (!newPassword || typeof newPassword !== "string") {
-    res.status(400).json({ error: "New password is required" });
+    res.status(400).json(memberRefusal("New password is required"));
     return;
   }
 
   if (newPassword.length < 8) {
-    res.status(400).json({ error: "Password must be at least 8 characters" });
+    res.status(400).json(memberRefusal("Password must be at least 8 characters"));
     return;
   }
 
   if (newPassword.length > 128) {
-    res.status(400).json({ error: "Password must be 128 characters or fewer" });
+    res.status(400).json(memberRefusal("Password must be 128 characters or fewer"));
     return;
   }
 
@@ -912,12 +911,12 @@ router.post("/auth/set-password", async (req: Request, res: Response) => {
   // If the user already has a password, require the current one for verification
   if (user.passwordHash) {
     if (!currentPassword || typeof currentPassword !== "string") {
-      res.status(400).json({ error: "Current password is required to set a new one" });
+      res.status(400).json(memberRefusal("Current password is required to set a new one"));
       return;
     }
     const valid = await bcrypt.compare(currentPassword, user.passwordHash);
     if (!valid) {
-      res.status(401).json({ error: "Current password is incorrect" });
+      res.status(401).json(memberRefusal("Current password is incorrect"));
       return;
     }
   }

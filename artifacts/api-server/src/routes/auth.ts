@@ -476,7 +476,8 @@ async function handleOAuthCallback(
 
   const dbUser = resolution.user;
   if (!dbUser.isActive) {
-    res.status(403).send("Account deactivated");
+    // Into the app with a code, never bare text (Phase 17, increment 1).
+    res.redirect(`${basePath}/login?error=account_deactivated`);
     return;
   }
 
@@ -642,13 +643,9 @@ router.get("/login", (req: Request, res: Response) => {
 
 router.get("/login/:provider", async (req: Request, res: Response) => {
   const provider = req.params.provider as OAuthProvider;
-  if (provider !== "google" && provider !== "apple") {
-    res.status(404).send("Unknown provider");
-    return;
-  }
-
-  if (!isProviderConfigured(provider)) {
-    res.status(503).send(`${provider} sign-in is not yet configured`);
+  // A full page load: answered by a redirect into the app with a code, never bare text (Phase 17, increment 1).
+  if ((provider !== "google" && provider !== "apple") || !isProviderConfigured(provider)) {
+    res.redirect(`${process.env.BASE_PATH || ""}/login?error=provider_unavailable`);
     return;
   }
 
@@ -699,19 +696,15 @@ router.get("/login/:provider", async (req: Request, res: Response) => {
 // so the callback can link the provider to the existing account instead of
 // creating/logging-in a new session.
 router.get("/link/:provider", async (req: Request, res: Response) => {
+  // A full page load: answered by a redirect into the app with a code, never bare text (Phase 17, increment 1).
   if (!req.isAuthenticated()) {
-    res.status(401).send("Not authenticated");
+    res.redirect(`${process.env.BASE_PATH || ""}/login?error=signed_out`);
     return;
   }
 
   const provider = req.params.provider as OAuthProvider;
-  if (provider !== "google" && provider !== "apple") {
-    res.status(404).send("Unknown provider");
-    return;
-  }
-
-  if (!isProviderConfigured(provider)) {
-    res.status(503).send(`${provider} sign-in is not yet configured`);
+  if ((provider !== "google" && provider !== "apple") || !isProviderConfigured(provider)) {
+    linkRedirect(res, getSafeReturnTo(req.query.returnTo), "link_error=provider_unavailable");
     return;
   }
 

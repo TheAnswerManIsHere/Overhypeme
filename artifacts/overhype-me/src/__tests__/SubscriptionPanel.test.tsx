@@ -586,6 +586,21 @@ describe("SubscriptionPanel when Stripe does not have the subscription", () => {
 
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  // Codex, PR #1846 round 1: Stripe can apply a change and its answer still be lost, so an
+  // unknown outcome never claims "nothing was changed"; a coded refusal keeps its own words.
+  it.each([
+    ["a server failure", () => fetchWith({ "/api/stripe/subscription/cancel": { status: 500, body: { error: "Unable to cancel subscription. Please try again." } } })],
+    ["a dropped connection", () => vi.fn((input: RequestInfo | URL) => String(input).includes("/api/stripe/subscription/cancel") ? Promise.reject(new TypeError("Failed to fetch")) : mockFetch(SUB)(input))],
+  ])("after %s, a cancel says the outcome is unconfirmed and to check before retrying", async (_label, fetchFor) => {
+    vi.stubGlobal("fetch", fetchFor());
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Cancel Subscription/i }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: /Yes, Cancel/i }));
+    await waitFor(() => expect(dialog.textContent).toContain("We couldn't confirm your change"));
+    expect(dialog.textContent).not.toMatch(/nothing was changed|Unable to cancel/i);
+  });
+
   it("shows the sentence inside the open Cancel dialog, which stays open", async () => {
     vi.stubGlobal("fetch", fetchWith({ "/api/stripe/subscription/cancel": { status: 409, body: { error: MISSING, code: "missing_at_provider" } } }));
     renderPanel();
@@ -608,7 +623,7 @@ describe("SubscriptionPanel when Stripe does not have the subscription", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: /Switch to Annual/i }));
-    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain("Unable to preview subscription change"));
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain("We couldn't work out the cost of switching"));
     const confirm = screen.getByRole("button", { name: /Confirm Switch/i }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.click(confirm);

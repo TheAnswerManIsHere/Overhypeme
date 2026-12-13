@@ -214,7 +214,6 @@ router.post("/share/invite", async (req: Request, res: Response) => {
     res.status(429).json({ error: "Duplicate invite detected" });
     return;
   }
-  seenFingerprints.set(fingerprint, Date.now());
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(recipientNormalized)) {
@@ -241,10 +240,14 @@ router.post("/share/invite", async (req: Request, res: Response) => {
   if (!hasValidatedSession) {
     if (!captchaToken || typeof captchaToken !== "string" || !(await verifyCaptcha(captchaToken))) {
       audit({ outcome: "blocked_captcha", ip, sid: false });
-      res.status(403).json({ error: "CAPTCHA required" });
+      // The client words it by its code (Phase 17, increment 1).
+      res.status(403).json({ error: "CAPTCHA required", code: "CAPTCHA_FAILED" });
       return;
     }
   }
+  // Recorded once the invite has passed the person check, so a sender who completes the check
+  // can send the same invite again rather than meet the duplicate refusal (Astra, PR #1846 round 1).
+  seenFingerprints.set(fingerprint, Date.now());
 
   if (!checkBucket(recipientLimiter, recipientNormalized, RECIPIENT_LIMIT_PER_WINDOW, INVITE_WINDOW_MS)) {
     audit({ outcome: "recipient_throttled", ip, sid: !!sid, recipientEmail: recipientNormalized });

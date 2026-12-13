@@ -290,7 +290,7 @@ const customer: ScanEntry[] = [
   },
   {
     id: "verify-email", declaration: "/verify-email", audience: "customer", url: "/verify-email?token=a11y-scan-token", account: "visitor",
-    prepare: async (page) => { await page.route(/\/api\/auth\/verify-email\?/, (r) => json(r, { success: true, message: "Email already verified." })); },
+    prepare: async (page) => { await page.route(/\/api\/auth\/verify-email\?/, (r) => json(r, { success: true, status: "already_verified", message: "Email already verified." })); },
     ready: async (page) => { await expect(page.getByText("Your email is already verified.")).toBeVisible(); },
   },
   {

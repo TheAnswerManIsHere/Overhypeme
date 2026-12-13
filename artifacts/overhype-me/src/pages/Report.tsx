@@ -16,6 +16,26 @@ import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/re
 import { LEGAL_CATEGORIES, REPORT_CATEGORIES, isLegalCategory, type ReportCategory } from "@/lib/reportCategories";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
+
+/** Phase 17, increment 1: a refused report names the answer to correct, in this form's own words (Codex, PR #1846 round 1). */
+const REPORT_FAILED = {
+  fallback: "Your report could not be sent. Check each answer, then try again.",
+  fields: {
+    category: "Choose what this report is about.",
+    details: "Shorten what you wrote.",
+    name: "Check your name.",
+    email: "Check your email address.",
+    onBehalfOf: "Check who you're reporting on behalf of.",
+    signature: "Type your full name as your signature.",
+    goodFaith: "Tick the statement that you're reporting in good faith.",
+    accurate: "Tick the statement that the notice is accurate.",
+    work: "Say which work you say is copied.",
+    address: "Check your postal address: it needs to be complete.",
+    phone: "Check your telephone number.",
+    intimate: "Say whether it's intimate or sexual.",
+  },
+};
 
 /** The copyright statements, in the published Copyright Policy's words (docs/legal/copyright.md). */
 const COPYRIGHT_GOOD_FAITH = "I have a good-faith belief that the use is not authorised by the copyright owner, its agent, or the law.";
@@ -88,10 +108,10 @@ export default function Report() {
       const res = await fetch(legal ? "/api/reports/legal" : "/api/reports", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
-      const data = (await res.json().catch(() => ({}))) as { reference?: string; error?: string; code?: string };
+      const data = (await res.json().catch(() => ({}))) as { reference?: string; code?: string };
       if (res.status === 409 && data.code === "already_reported") { setError("You've already reported this. We'll look at it."); return; }
       if (res.status === 429) { setError("Too many reports from here. Please try again later."); return; }
-      if (!res.ok) { setError(data.error ?? "Your report could not be sent. Please try again."); captchaRef.current?.reset(); setCaptchaToken(""); return; }
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), REPORT_FAILED)); captchaRef.current?.reset(); setCaptchaToken(""); return; }
       setDone({ reference: data.reference ?? "", legal });
     } catch {
       setError("Your report could not be sent. Check your connection and try again.");

@@ -136,8 +136,26 @@ export interface DuplicateConflict {
   matchingFactText?: string;
 }
 
+/**
+ * A refusal or failure. `error` is for logs and developers and is never shown to a member;
+ * the client words a failure from its own copy table, keyed by the status and `code`
+ * (Phase 17, increment 1: no raw error reaches a member).
+ */
 export interface ErrorEnvelope {
+  /** Developer text. Never shown to a member. */
   error: string;
+  /**
+   * A machine-readable condition a member surface can tell apart (e.g. RATE_LIMITED,
+   * CAPTCHA_FAILED, INTERNAL for an unhandled failure). Optional; casing is whatever
+   * the code has always had.
+   */
+  code?: string;
+  /**
+   * Member-facing. Text that is product copy by design (a photo refusal's reason, a comment
+   * held for review), filled in only by handlers that mean it. The one path by which server
+   * text reaches a member.
+   */
+  memberMessage?: string;
 }
 
 export interface Hashtag {

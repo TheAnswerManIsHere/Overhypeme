@@ -152,7 +152,7 @@ for (const vp of VIEWPORTS) {
       await openProfile(page);
       await page.route("**/api/users/me", (route) =>
         route.request().method() === "PATCH"
-          ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "That name can't be used." }) })
+          ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "That name can't be used.", memberMessage: "That name can't be used." }) })
           : route.fallback());
       await firstName(page).fill("Refused");
       await identitySave(page).click();
@@ -221,7 +221,7 @@ for (const vp of VIEWPORTS) {
       const held = new Promise<void>((r) => { release = r; });
       await page.route("**/api/auth/set-password", async (route) => {
         await held;
-        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Your current password is wrong." }) });
+        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Your current password is wrong.", memberMessage: "Your current password is wrong." }) });
       });
       await current.fill("not-the-password");
       await fresh.fill("a-new-password-1");

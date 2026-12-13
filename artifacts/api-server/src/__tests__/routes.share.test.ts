@@ -147,7 +147,15 @@ describe("POST /share/invite", () => {
     delete (body as { captchaToken?: string }).captchaToken;
     const res = await request(makeApp()).post("/share/invite").send(body);
     assert.equal(res.status, 403);
-    assert.deepEqual(res.body, { error: "CAPTCHA required" });
+    assert.deepEqual(res.body, { error: "CAPTCHA required", code: "CAPTCHA_FAILED" });
+  });
+
+  it("a sender who then completes the person check can send the same invite (PR #1846 round 1)", async () => {
+    const refused = validBody();
+    delete (refused as { captchaToken?: string }).captchaToken;
+    assert.equal((await request(makeApp()).post("/share/invite").send(refused)).status, 403);
+    const res = await request(makeApp()).post("/share/invite").send(validBody());
+    assert.notEqual(res.status, 429, JSON.stringify(res.body));
   });
 
   it("returns 400 when shareUrl names a page a share may not point at", async () => {

@@ -5,7 +5,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle } from "lucide-react";
 import { PROFILE_SECTION_ANCHOR, type ProfileSection } from "@/lib/profileLanding";
-import { isReadOnlyRefusal, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
+import { failureCopy } from "@/lib/failure-copy";
 
 /** One of Profile's five groups: its heading, and the landing target `/profile#<id>` lands on. */
 export function ProfileGroup({ id, title, children }: { id: ProfileSection; title: string; children: ReactNode }) {
@@ -76,11 +76,9 @@ export function useSaveStatus(fadeMs = 4000): [SaveStatus, (status: SaveStatus) 
   return [status, setStatus];
 }
 
-/** A failed save in the server's own words, never the client's "HTTP 503 …:" wrapper around them (#1109 D8). */
+/** A failed save, worded by the failure-copy table (a refusal's reason by its member-facing text), never the server's own error or the client's "HTTP 503 …:" wrapper (#1109 D8; Phase 17, increment 1). */
 export function saveFailureMessage(err: unknown): string {
-  if (isReadOnlyRefusal(err)) return READ_ONLY_REFUSED_FULL;
-  const e = err as { data?: { error?: string }; message?: string } | null;
-  return e?.data?.error ?? e?.message ?? "That didn't save. Try again.";
+  return failureCopy(err, { fallback: "That didn't save. Try again." });
 }
 
 /** The status beside a Save. Saving shows on the Save itself, so it shows nothing here. */

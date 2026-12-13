@@ -42,11 +42,12 @@ describe("Subscription panel — Manage billing (Issue #1189)", () => {
     expect(opened).toEqual([]);
   });
 
-  it("a refused portal shows its error and goes nowhere", async () => {
+  it("a refused portal says so in our words, never the server's, and goes nowhere (Phase 17, increment 1)", async () => {
     routes["/api/stripe/portal"] = { status: 400, body: { error: "No billing account found" } };
     render(<SubscriptionPanel hasBillingAccount />);
     fireEvent.click(await screen.findByRole("button", { name: /Manage billing & receipts/ }));
-    expect(await screen.findByText("No billing account found")).toBeTruthy();
+    expect(await screen.findByText("The billing page didn't open. Try again in a moment.")).toBeTruthy();
+    expect(screen.queryByText("No billing account found")).toBeNull();
     expect(assigned).toEqual([]);
     expect(opened).toEqual([]);
   });

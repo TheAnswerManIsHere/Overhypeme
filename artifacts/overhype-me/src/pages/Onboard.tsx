@@ -27,6 +27,7 @@ import { useReadOnly } from "@/hooks/use-read-only";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { emailListCopy } from "@/lib/emailLists";
+import { failureCopy, failureOf, PHOTO_UPLOAD_FAILED, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -327,7 +328,7 @@ export default function Onboard() {
         }),
       });
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        const data = (await res.json().catch(() => ({}))) as { code?: string };
         if (data.code === "UNDER_AGE") {
           // Recorded on the account by the server; this browser is marked too.
           markAgeRefusedBrowser();
@@ -335,7 +336,7 @@ export default function Onboard() {
           setLocation(ADULTS_ONLY_PATH);
           return;
         }
-        setError(data.error || "That didn't go through. Try again.");
+        setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't go through. Try again." }));
         captchaRef.current?.reset();
         setCaptchaToken("");
         return;
@@ -351,8 +352,8 @@ export default function Onboard() {
       // Every account that completes set-up is 18 or over, so photo uploads
       // are open to it (plan S12).
       setStep("photo");
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
       captchaRef.current?.reset();
       setCaptchaToken("");
     } finally {
@@ -413,7 +414,7 @@ export default function Onboard() {
       await chooseProfilePhoto(objectPath, { justUploaded: true });
       finish();
     } catch (err) {
-      setPhotoError(err instanceof Error ? err.message : "Photo upload failed.");
+      setPhotoError(failureCopy(err, { fallback: PHOTO_UPLOAD_FAILED }));
       setPhotoRefused(err instanceof ProfilePhotoRefusedError);
     } finally {
       setPhotoUploading(false);

@@ -76,7 +76,7 @@ describe("DeleteAccountSection", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "nope" } });
     fireEvent.click(screen.getByRole("button", { name: /^Delete my account$/ }));
-    expect((await screen.findByRole("alert")).textContent).toBe("That password is not right.");
+    expect((await screen.findByRole("alert")).textContent).toBe("That password is not right. Try again.");
     expect(go).not.toHaveBeenCalled();
     expect(window.sessionStorage.getItem(WIZARD_KEY), "a failed attempt forgets nothing").not.toBeNull();
     expect(window.localStorage.getItem("fact_db_name")).toBe("David");

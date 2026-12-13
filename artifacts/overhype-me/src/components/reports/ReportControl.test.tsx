@@ -102,9 +102,9 @@ describe("ReportControl", () => {
     await waitFor(() => expect(screen.getByTestId("report-error").textContent).toMatch(/Try again later/));
     expect(screen.getByTestId("report-send")).toBeTruthy();
 
-    fetchMock.mockImplementationOnce(() => answer(403, { error: "Verify your email to do this." }));
+    fetchMock.mockImplementationOnce(() => answer(403, { error: "server words", code: "EMAIL_VERIFICATION_REQUIRED" }));
     fireEvent.click(screen.getByTestId("report-send"));
-    await waitFor(() => expect(screen.getByTestId("report-error").textContent).toBe("Verify your email to do this."));
+    await waitFor(() => expect(screen.getByTestId("report-error").textContent).toBe("Verify your email address to continue. The link is in the email we sent you."));
 
     fetchMock.mockImplementationOnce(() => Promise.reject(new Error("offline")));
     fireEvent.click(screen.getByTestId("report-send"));

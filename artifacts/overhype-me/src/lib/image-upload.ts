@@ -3,6 +3,7 @@
  * @subsystem studio
  */
 import { convertOrSendAsIs } from "./image-types";
+import { throwFailure } from "@/lib/failure-copy";
 
 export const CLIENT_MAX_DIMENSION = 6000;
 export const CLIENT_JPEG_QUALITY = 0.9;
@@ -165,13 +166,9 @@ export async function uploadUserImage(
     headers: { "Content-Type": contentType },
     body,
   });
-  if (!res.ok) {
-    const errBody = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-    // A refusal that carries a code and a sentence (a photo confirmation, Someone
-    // Else switched off or out of the country) shows the sentence; the rest
-    // carry their sentence in `error`.
-    throw new Error(errBody.message ?? errBody.error ?? `Upload failed (${res.status})`);
-  }
+  // A refusal is recognised by its code and status and worded by the caller through
+  // failureCopy (PHOTO_UPLOAD_FAILED), never by the server's text (Phase 17, increment 1).
+  if (!res.ok) await throwFailure(res);
   const data = (await res.json()) as {
     objectPath: string;
     width?: number;

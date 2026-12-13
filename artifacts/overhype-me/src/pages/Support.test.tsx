@@ -79,8 +79,8 @@ describe("Support", () => {
     expect(screen.getByRole("link", { name: "support@overhype.me" }).getAttribute("href")).toBe("mailto:support@overhype.me");
   });
 
-  it("shows the server's reason and keeps the form on a refusal", async () => {
-    fetchMock.mockReturnValue(answer(429, { error: "Too many messages from here. Please try again later." }));
+  it("shows the refusal's member-facing reason and keeps the form", async () => {
+    fetchMock.mockReturnValue(answer(429, { error: "Too many messages from here. Please try again later.", memberMessage: "Too many messages from here. Please try again later.", code: "RATE_LIMITED" }));
     render(<Support />);
     await fillAndSend();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Too many messages/));

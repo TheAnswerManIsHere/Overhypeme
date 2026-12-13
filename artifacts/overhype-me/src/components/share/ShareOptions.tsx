@@ -19,6 +19,10 @@ import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { useWebShareSupport } from "./useWebShareSupport";
 import { logShareIntent, type ShareIntentPlatform, type ShareItem } from "./shareIntent";
 import { IconFacebook, IconLinkedIn, IconTelegram, IconWhatsApp, IconX } from "./shareIcons";
+import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
+
+/** Phase 17, increment 1: the invite's failures, worded here, never by the server's text. */
+const SHARE_EMAIL_FAILED = { fallback: "The email didn't send. Check the address and try again." };
 
 export interface ShareOptionsProps {
   /** What is shared, for the record; null shares a page that is no item (the site itself). */
@@ -95,9 +99,11 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
       ta.style.opacity = "0";
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand("copy");
+      // A copy the browser refuses answers false: said, never counted as shared (Astra, PR #1846 round 1).
+      const copied = document.execCommand("copy");
       document.body.removeChild(ta);
-      done();
+      if (copied) done();
+      else failed();
     } catch {
       failed();
     }
@@ -232,11 +238,10 @@ function EmailInvite({ item, url, recipientName, onSent }: { item: ShareItem | n
         setEmail("");
         onSent();
       } else {
-        const err = (await res.json().catch(() => ({}))) as { error?: string };
-        toast({ title: "Couldn't send", description: err.error ?? "Please try again.", variant: "destructive" });
+        toast({ title: "Couldn't send", description: failureCopy(await failureFromResponse(res), SHARE_EMAIL_FAILED), variant: "destructive" });
       }
-    } catch {
-      toast({ title: "Network error", description: "Please try again.", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Couldn't send", description: failureCopy(err, SHARE_EMAIL_FAILED), variant: "destructive" });
     } finally {
       setSending(false);
       // A token is single-use: ask for a fresh one whatever the outcome.

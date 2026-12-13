@@ -16,6 +16,7 @@ import {
 } from "../lib/userImageUpload";
 import { confirmationFromRequest } from "../lib/photoConfirmation";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
+import { memberRefusal } from "../lib/memberRefusal";
 
 export { getUploadImageMetadata } from "../lib/userImageUpload";
 export type { UploadImageMetadata } from "../lib/userImageUpload";
@@ -105,7 +106,7 @@ router.use("/storage/upload-meme", (
   _next: express.NextFunction,
 ) => {
   if (err.type === "entity.too.large" || err.status === 413) {
-    res.status(413).json({ error: `File too large. Maximum upload size is ${MAX_UPLOAD_SIZE_MB}MB.` });
+    res.status(413).json(memberRefusal(`File too large. Maximum upload size is ${MAX_UPLOAD_SIZE_MB}MB.`));
     return;
   }
   res.status(500).json({ error: "Upload failed" });

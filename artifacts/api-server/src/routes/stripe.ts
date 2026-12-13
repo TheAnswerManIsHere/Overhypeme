@@ -830,6 +830,7 @@ function respondTargetChanged(res: Response): void {
       "Your subscription details have changed since this page loaded. " +
       "Refresh and try again — nothing was modified.",
     targetChanged: true,
+    code: "target_changed",
   });
 }
 

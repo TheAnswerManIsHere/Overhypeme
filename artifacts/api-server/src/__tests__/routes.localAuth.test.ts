@@ -153,7 +153,7 @@ describe("POST /auth/register — validation", () => {
   it("rejects missing email or password", async () => {
     const r1 = await request(makeApp()).post("/auth/register").send({ password: "x" });
     assert.equal(r1.status, 400);
-    assert.deepEqual(r1.body, { error: "Email and password are required" });
+    assert.deepEqual(r1.body, { error: "Email and password are required", memberMessage: "Email and password are required" });
 
     const r2 = await request(makeApp()).post("/auth/register").send({ email: "a@b.c" });
     assert.equal(r2.status, 400);
@@ -164,7 +164,7 @@ describe("POST /auth/register — validation", () => {
       .post("/auth/register")
       .send({ email: "not-an-email", password: "longenough", displayName: "x", firstName: "f", lastName: "l" });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "A valid email address is required" });
+    assert.deepEqual(res.body, { error: "A valid email address is required", memberMessage: "A valid email address is required" });
   });
 
   it("rejects passwords shorter than 8 characters", async () => {
@@ -172,7 +172,7 @@ describe("POST /auth/register — validation", () => {
       .post("/auth/register")
       .send({ email: uniqueEmail(), password: "short" });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "Password must be at least 8 characters" });
+    assert.deepEqual(res.body, { error: "Password must be at least 8 characters", memberMessage: "Password must be at least 8 characters" });
   });
 
   it("rejects passwords longer than 128 characters", async () => {
@@ -180,7 +180,7 @@ describe("POST /auth/register — validation", () => {
       .post("/auth/register")
       .send({ email: uniqueEmail(), password: "x".repeat(129) });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "Password must be 128 characters or fewer" });
+    assert.deepEqual(res.body, { error: "Password must be 128 characters or fewer", memberMessage: "Password must be 128 characters or fewer" });
   });
 
   it("rejects an empty displayName", async () => {
@@ -214,7 +214,7 @@ describe("POST /auth/register — validation", () => {
       .post("/auth/register")
       .send({ email, password: "longenough", displayName: "Alex", firstName: "f", lastName: "l" });
     assert.equal(res.status, 409);
-    assert.deepEqual(res.body, { error: "Email is already in use" });
+    assert.deepEqual(res.body, { error: "Email is already in use", memberMessage: "Email is already in use" });
   });
 
   it("requires firstName", async () => {
@@ -222,7 +222,7 @@ describe("POST /auth/register — validation", () => {
       .post("/auth/register")
       .send({ email: uniqueEmail(), password: "longenough", displayName: "Alex", lastName: "l" });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "First Name is required." });
+    assert.deepEqual(res.body, { error: "First Name is required.", memberMessage: "First Name is required." });
   });
 
   it("requires lastName", async () => {
@@ -230,7 +230,7 @@ describe("POST /auth/register — validation", () => {
       .post("/auth/register")
       .send({ email: uniqueEmail(), password: "longenough", displayName: "Alex", firstName: "f" });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "Last Name is required." });
+    assert.deepEqual(res.body, { error: "Last Name is required.", memberMessage: "Last Name is required." });
   });
 });
 
@@ -413,7 +413,7 @@ describe("POST /auth/local-login", () => {
   it("returns 400 when email or password is missing", async () => {
     const res = await request(makeApp()).post("/auth/local-login").send({});
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "Email and password are required" });
+    assert.deepEqual(res.body, { error: "Email and password are required", memberMessage: "Email and password are required" });
   });
 
   it("returns 400 when types are wrong", async () => {
@@ -428,7 +428,7 @@ describe("POST /auth/local-login", () => {
       .post("/auth/local-login")
       .send({ email: uniqueEmail(), password: "anything-long-enough" });
     assert.equal(res.status, 401);
-    assert.deepEqual(res.body, { error: "Invalid email or password" });
+    assert.deepEqual(res.body, { error: "Invalid email or password", memberMessage: "Invalid email or password" });
   });
 
   it("returns 401 with a Google-specific message for Google-only accounts", async () => {
@@ -459,7 +459,7 @@ describe("POST /auth/local-login", () => {
       .post("/auth/local-login")
       .send({ email, password: "wrong-password" });
     assert.equal(res.status, 401);
-    assert.deepEqual(res.body, { error: "Invalid email or password" });
+    assert.deepEqual(res.body, { error: "Invalid email or password", memberMessage: "Invalid email or password" });
   });
 
   it("returns a session on the happy path", async () => {
@@ -567,7 +567,7 @@ describe("POST /auth/reset-password", () => {
       .post("/auth/reset-password")
       .send({ token: "abc" });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "New password is required" });
+    assert.deepEqual(res.body, { error: "New password is required", memberMessage: "New password is required" });
   });
 
   it("returns 400 for short newPassword", async () => {
@@ -575,7 +575,7 @@ describe("POST /auth/reset-password", () => {
       .post("/auth/reset-password")
       .send({ token: "abc", newPassword: "x" });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "Password must be at least 8 characters" });
+    assert.deepEqual(res.body, { error: "Password must be at least 8 characters", memberMessage: "Password must be at least 8 characters" });
   });
 
   it("returns 400 for too-long newPassword", async () => {
@@ -583,7 +583,7 @@ describe("POST /auth/reset-password", () => {
       .post("/auth/reset-password")
       .send({ token: "abc", newPassword: "x".repeat(129) });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: "Password must be 128 characters or fewer" });
+    assert.deepEqual(res.body, { error: "Password must be 128 characters or fewer", memberMessage: "Password must be 128 characters or fewer" });
   });
 
   it("returns 400 for an unknown token", async () => {

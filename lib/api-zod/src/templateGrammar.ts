@@ -39,12 +39,13 @@ const NEGATIVE_CONTRACTION_AFTER_PAIR_RE = /^n['’]t(?![A-Za-z])/;
 
 export interface GrammarValidationResult {
   valid: boolean;
+  /** Written for the member who is editing the template: the advanced editor shows it as validation feedback (Phase 17, increment 1). */
   error?: string;
 }
 
 export function validateTemplate(template: string): GrammarValidationResult {
   if (!template || template.length === 0) {
-    return { valid: false, error: "Template is empty" };
+    return { valid: false, error: "The template is empty. Write the fact first." };
   }
 
   let i = 0;
@@ -53,18 +54,18 @@ export function validateTemplate(template: string): GrammarValidationResult {
     if (openIdx === -1) break;
 
     if (template[openIdx + 1] === "{") {
-      return { valid: false, error: "Nested braces detected" };
+      return { valid: false, error: "A token is inside another token. Close each { } before opening the next." };
     }
 
     const closeIdx = template.indexOf("}", openIdx + 1);
     if (closeIdx === -1) {
-      return { valid: false, error: "Unmatched opening brace" };
+      return { valid: false, error: "A { has no closing }. Close it, or remove it." };
     }
 
     const inner = template.slice(openIdx + 1, closeIdx);
 
     if (inner.includes("{")) {
-      return { valid: false, error: "Nested braces detected" };
+      return { valid: false, error: "A token is inside another token. Close each { } before opening the next." };
     }
 
     if (ALLOWED_SIMPLE_TOKENS.has(inner)) {
@@ -75,34 +76,34 @@ export function validateTemplate(template: string): GrammarValidationResult {
     if (CONJUGATION_PAIR_RE.test(inner)) {
       const parts = inner.split("|");
       if (parts.length !== 2) {
-        return { valid: false, error: `Conjugation pair "${inner}" must have exactly two alternatives` };
+        return { valid: false, error: `"{${inner}}" needs exactly two choices separated by one |, like {is|are}.` };
       }
       if (!parts[0] || !parts[1]) {
-        return { valid: false, error: `Conjugation pair "${inner}" must have non-empty alternatives` };
+        return { valid: false, error: `"{${inner}}" has an empty choice. Fill in both sides of the |.` };
       }
       // A pair joined to the letters after it is refused, except a negative
       // contraction: `{does|do}n't` reads "doesn't"/"don't" for every set.
       if (/[A-Za-z]/.test(template[closeIdx + 1] ?? "") && !NEGATIVE_CONTRACTION_AFTER_PAIR_RE.test(template.slice(closeIdx + 1))) {
-        return { valid: false, error: `Conjugation pair "{${inner}}" is joined to the letters after it; each alternative must be the whole word` };
+        return { valid: false, error: `"{${inner}}" runs into the letters after it. Each choice must be the whole word, like {run|runs}.` };
       }
       i = closeIdx + 1;
       continue;
     }
 
-    return { valid: false, error: `Unknown token "{${inner}}"` };
+    return { valid: false, error: `"{${inner}}" isn't a token we know. Check its spelling against the token list.` };
   }
 
   const trailingOpen = template.lastIndexOf("{");
   if (trailingOpen !== -1) {
     const trailingClose = template.indexOf("}", trailingOpen);
     if (trailingClose === -1) {
-      return { valid: false, error: "Unmatched opening brace at end of template" };
+      return { valid: false, error: "A { at the end has no closing }. Close it, or remove it." };
     }
   }
 
   const unmatched = (template.match(/\}/g) ?? []).length - (template.match(/\{/g) ?? []).length;
   if (unmatched > 0) {
-    return { valid: false, error: "Unmatched closing brace" };
+    return { valid: false, error: "A } has no opening {. Remove it, or add the {." };
   }
 
   return { valid: true };

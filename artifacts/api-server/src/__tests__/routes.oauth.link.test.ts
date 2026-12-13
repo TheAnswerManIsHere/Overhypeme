@@ -181,23 +181,38 @@ afterEach(() => {
   _resetGoogleConfigCacheForTest();
 });
 
+// ── GET /api/login/:provider ──────────────────────────────────────────────────
+
+describe("GET /api/login/:provider", () => {
+  // A full page load is answered by a redirect into the app with a code, never bare text (Phase 17, increment 1).
+  it("sends an unknown provider to the sign-in page with a code, not bare text", async () => {
+    const res = await request(makeApp()).get("/api/login/twitter");
+    assert.equal(res.status, 302);
+    assert.match(res.headers.location ?? "", /\/login\?error=provider_unavailable$/);
+    assert.ok(!/Unknown provider/.test(res.text));
+  });
+});
+
 // ── GET /api/link/:provider ───────────────────────────────────────────────────
 
 describe("GET /api/link/:provider", () => {
-  it("returns 401 when not authenticated", async () => {
+  // A full page load is answered by a redirect into the app with a code, never bare text (Phase 17, increment 1).
+  it("sends a signed-out visitor to sign in with a code, not bare text", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     try {
       const res = await request(makeApp()).get("/api/link/google");
-      assert.equal(res.status, 401);
+      assert.equal(res.status, 302);
+      assert.match(res.headers.location ?? "", /\/login\?error=signed_out$/);
     } finally {
       restoreEnv();
     }
   });
 
-  it("returns 404 for an unknown provider", async () => {
+  it("sends an unknown provider back to the page it came from with a code, not bare text", async () => {
     const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
-    const res = await request(makeApp(userId)).get("/api/link/twitter");
-    assert.equal(res.status, 404);
+    const res = await request(makeApp(userId)).get("/api/link/twitter").query({ returnTo: "/profile" });
+    assert.equal(res.status, 302);
+    assert.match(res.headers.location ?? "", /\/profile\?link_error=provider_unavailable$/);
   });
 
   it("needs proof first: a password account without a recent password, or any account without a recent sign-in, is sent back with reauth_required", async () => {

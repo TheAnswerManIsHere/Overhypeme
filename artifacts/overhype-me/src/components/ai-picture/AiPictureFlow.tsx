@@ -46,6 +46,7 @@ import {
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 export interface AiPictureFlowProps {
   factId: string;
@@ -385,12 +386,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       const body = await res.json().catch(() => null);
       // Paid AI work is paused (launch Phase 11, increment 4): refused before
       // admission, so no credit was spent and nothing started. Final, like a 4xx.
-      const paused = body?.error === "ai_paused" || body?.code === "AI_PAUSED";
+      const failure = failureOf(res.status, body);
+      const paused = failure.code === "ai_paused" || failure.code === "AI_PAUSED";
       if ((res.status >= 400 && res.status < 500) || paused) {
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
         setUnconfirmed(false);
-        setSubmitError(body?.message ?? "We couldn't start this Overhype. Try again.");
+        setSubmitError(failureCopy(failure, { fallback: "We couldn't start this Overhype. Try again." }));
         return;
       }
       if (!res.ok || !body?.picture) {

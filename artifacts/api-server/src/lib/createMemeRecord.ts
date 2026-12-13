@@ -185,7 +185,7 @@ export async function createMemeRecord(
   // must never be a silent outcome. Omitting the field is not a request for
   // privacy and still defaults to public, so pipeline callers are unaffected.
   if (input.isPublic === false && !canPrivate) {
-    throw new CreateMemeError(403, { error: "Private memes are a Legendary feature." });
+    throw new CreateMemeError(403, { error: "Private memes are a Legendary feature.", code: "private_not_allowed" });
   }
   const isPublic = input.isPublic ?? true;
   // The watermark is on unless a member allowed to remove it unticked it (Q41):
@@ -217,7 +217,7 @@ export async function createMemeRecord(
     const profileUrl = u?.profileImageUrl;
     const PROFILE_PREFIX = "/api/storage";
     if (!profileUrl || typeof profileUrl !== "string" || !profileUrl.startsWith(`${PROFILE_PREFIX}/objects/`)) {
-      throw new CreateMemeError(400, { error: "Add a profile photo to create an identity meme." });
+      throw new CreateMemeError(400, { error: "Add a profile photo to create an identity meme.", code: "profile_photo_required" });
     }
     const uploadKey = profileUrl.slice(PROFILE_PREFIX.length);
     // A restricted photo is not reusable, as the profile photo too (Q8: 1;

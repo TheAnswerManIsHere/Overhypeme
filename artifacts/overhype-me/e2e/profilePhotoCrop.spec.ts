@@ -465,7 +465,9 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await page.getByTestId("photo-crop-confirm").click();
     await confirmPhoto(page);
     const dialog = page.getByTestId("profile-photo-crop-dialog");
-    await expect(dialog.getByText("The upload broke.")).toBeVisible();
+    // Our own words, never the server's (Phase 17, increment 1).
+    await expect(dialog.getByText("Your photo didn't upload. Try again, or choose a different photo.")).toBeVisible();
+    await expect(dialog.getByText("The upload broke.")).toHaveCount(0);
     expect(captured.profileSets).toBe(0);
   });
 
@@ -533,13 +535,14 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await page.getByTestId("photo-crop-confirm").click();
     await confirmPhoto(page);
     const dialog = page.getByTestId("profile-photo-crop-dialog");
-    await expect(dialog.getByText("Could not save your photo.")).toBeVisible();
+    await expect(dialog.getByText("Your photo didn't upload. Try again, or choose a different photo.")).toBeVisible();
     expect(captured.uploads).toHaveLength(1);
     await expect(page.locator('img[src*="e2e-crop-test"]')).toHaveCount(0);
   });
 
   // #1836: a refused photo is never offered again; the main button goes back to choosing a file.
-  const REFUSED = { error: "Sorry, we can't use this as your profile picture: Person's eyes are obscured by sunglasses.", code: "photo_unusable" };
+  // The check's reason is the declared member-facing text, as the server sends it (Phase 17, increment 1).
+  const REFUSED = { error: "Sorry, we can't use this as your profile picture: Person's eyes are obscured by sunglasses.", memberMessage: "Sorry, we can't use this as your profile picture: Person's eyes are obscured by sunglasses.", code: "photo_unusable" };
 
   test("Profile: a refused photo offers Upload a different photo, which opens the file chooser", async ({ page }) => {
     await openProfile(page);

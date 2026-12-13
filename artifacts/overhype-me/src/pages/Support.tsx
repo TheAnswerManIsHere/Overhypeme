@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { Mail, Send } from "lucide-react";
+import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /** Shown when the API cannot be reached at all; the API names its own address otherwise. */
 export const SUPPORT_ADDRESS = "support@overhype.me";
@@ -72,13 +73,13 @@ export default function Support() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, category, message, captchaToken, hpField, formStartedAt: formStartedAt.current }),
       });
-      const data = (await res.json().catch(() => ({}))) as { acknowledged?: boolean; error?: string; code?: string; address?: string };
+      const data = (await res.json().catch(() => ({}))) as { acknowledged?: boolean; code?: string; address?: string };
       if (res.ok) {
         setOutcome({ kind: "sent", acknowledged: data.acknowledged !== false });
       } else if (res.status === 503 && data.code === "SUPPORT_UNAVAILABLE") {
         setOutcome({ kind: "unavailable", address: data.address ?? SUPPORT_ADDRESS });
       } else {
-        setError(data.error ?? "That didn't send. Please try again.");
+        setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't send. Please try again." }));
         captchaRef.current?.reset();
         setCaptchaToken("");
       }

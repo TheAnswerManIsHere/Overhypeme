@@ -64,7 +64,7 @@ describe("Profile's crop dialog after a refusal (#1836)", () => {
   afterEach(() => { globalThis.fetch = realFetch; });
 
   it("offers Upload a different photo, which closes the dialog and opens the file chooser", async () => {
-    serve(() => new Response(JSON.stringify({ error: REFUSAL, code: "photo_unusable" }), { status: 422 }));
+    serve(() => new Response(JSON.stringify({ error: REFUSAL, memberMessage: REFUSAL, code: "photo_unusable" }), { status: 422 }));
     const { container } = renderCard();
     const input = pickJpeg(container);
     fireEvent.click(await screen.findByTestId("photo-crop-confirm"));
@@ -86,11 +86,12 @@ describe("Profile's crop dialog after a refusal (#1836)", () => {
   });
 
   it("keeps Use this photo after a failure that is not a refusal", async () => {
-    serve(() => new Response(JSON.stringify({ error: "Could not save your photo." }), { status: 500 }));
+    serve(() => new Response(JSON.stringify({ error: "Internal server error", code: "INTERNAL" }), { status: 500 }));
     const { container } = renderCard();
     pickJpeg(container);
     fireEvent.click(await screen.findByTestId("photo-crop-confirm"));
-    expect((await screen.findByTestId("stub-editor-error")).textContent).toBe("Could not save your photo.");
+    // Worded by the copy table, never the server's text (Phase 17, increment 1).
+    expect((await screen.findByTestId("stub-editor-error")).textContent).toBe("Something went wrong on our side. Try again in a moment.");
     expect(screen.getByTestId("photo-crop-confirm")).toBeTruthy();
     expect(screen.queryByTestId("photo-crop-choose-another")).toBeNull();
   });

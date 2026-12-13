@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { activateOnKey } from "@/lib/dialogFocus";
+import { failureCopy, DELETE_REFUSALS } from "@/lib/failure-copy";
 
 // Spring entrance animation injected once per menu render (idempotent)
 const GLASSMORPHIC_KEYFRAMES = `
@@ -431,7 +432,9 @@ export function ImageCard({
 
   const handleCopy = useCallback(async () => {
     if (!permalink) return;
-    await navigator.clipboard.writeText(permalink);
+    // A copy the browser refuses is said, not swallowed (Phase 17, increment 1).
+    try { await navigator.clipboard.writeText(permalink); }
+    catch { toast({ variant: "destructive", title: "Couldn't copy the link", description: "Open it and copy the address from the address bar." }); return; }
     setCopied(true);
     toast({ title: "Link copied", duration: 2000 });
     setTimeout(() => setCopied(false), 2000);
@@ -449,8 +452,8 @@ export function ImageCard({
     setDeleting(true);
     try { await onDelete(); }
     catch (err) {
-      // A refusal the server explains (your profile photo, say) is shown as it was given.
-      toast({ variant: "destructive", title: "Delete failed", description: err instanceof Error && err.message ? err.message : undefined });
+      // Worded from the failure-copy table; a refusal the server explains (your profile photo, say) arrives as a code.
+      toast({ variant: "destructive", title: "That didn't delete", description: failureCopy(err, { fallback: "Try again in a moment.", codes: DELETE_REFUSALS }) });
     }
     finally { setDeleting(false); setConfirmingDelete(false); }
   }, [onDelete, toast]);

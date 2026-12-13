@@ -31,6 +31,7 @@ import { ShareModal } from "@/components/ShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
+import { throwFailure } from "@/lib/failure-copy";
 
 const AiPictureFlow = lazyWithRetry(() =>
   import("@/components/ai-picture/AiPictureFlow").then(m => ({ default: m.AiPictureFlow })),
@@ -238,11 +239,8 @@ export default function FactDetail() {
 
   async function handleDeleteMeme(slug: string) {
     const res = await fetch(`/api/memes/${slug}`, { method: "DELETE", credentials: "include" });
-    if (!res.ok) {
-      // The server's own explanation (a read-only refusal says the site is paused) is what the toast shows.
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(body?.error ?? "Failed to delete meme");
-    }
+    // The toast words the failure from its code and status, never the server's text (Phase 17, increment 1).
+    if (!res.ok) await throwFailure(res);
     await queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
     // The same meme is listed in your Library and now sits in Recently deleted.
     void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] });

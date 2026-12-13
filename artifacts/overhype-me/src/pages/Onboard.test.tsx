@@ -406,7 +406,7 @@ describe("Onboard screen", () => {
         }), { status: 200 });
       }
       if (url.endsWith("api/users/me/onboarding") && init?.method === "POST") {
-        return new Response(JSON.stringify({ error: "The challenge didn't pass. Try it again." }), { status: 400 });
+        return new Response(JSON.stringify({ error: "The challenge didn't pass. Try it again.", code: "CAPTCHA_FAILED" }), { status: 400 });
       }
       return new Response(JSON.stringify({ saved: true }), { status: 200 });
     }));
@@ -415,7 +415,7 @@ describe("Onboard screen", () => {
     fireEvent.click(screen.getByTestId("turnstile-pass"));
     fireEvent.click(screen.getByTestId("onboard-legal-agree"));
     fireEvent.click(screen.getByRole("button", { name: "Finish set-up" }));
-    await screen.findByText("The challenge didn't pass. Try it again.");
+    await screen.findByText("The check that you're a person didn't pass. Try it again.");
     expect(personaliseSpy).not.toHaveBeenCalled();
   });
 

@@ -11,6 +11,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { KEEP_ACCOUNT_PATH } from "@/lib/setup-redirect";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -66,7 +67,7 @@ export default function AccountDeletion() {
     setKeepError("");
     try {
       const res = await fetch(`${BASE_URL}api/users/me/deletion/cancel`, { method: "POST", credentials: "include" });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+      const data = (await res.json().catch(() => ({}))) as { code?: string };
       if (res.ok) {
         setView({ kind: "kept" });
         await refreshUser();
@@ -74,9 +75,9 @@ export default function AccountDeletion() {
       }
       if (data.code === "DELETION_IN_PROGRESS") { setView({ kind: "started" }); return; }
       if (res.status === 404) { setView({ kind: "not-pending" }); return; }
-      setKeepError(data.error ?? "That didn't work. Try again.");
-    } catch {
-      setKeepError("Network error. Try again.");
+      setKeepError(failureCopy(failureOf(res.status, data), TRY_AGAIN));
+    } catch (err) {
+      setKeepError(failureCopy(err, TRY_AGAIN));
     } finally {
       setKeeping(false);
     }

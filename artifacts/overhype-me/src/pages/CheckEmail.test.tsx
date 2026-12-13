@@ -57,7 +57,7 @@ describe("CheckEmail — the claim follows a send (#868)", () => {
   });
 
   it("says no link went out when the server refuses", async () => {
-    fetchMock.mockImplementation(() => answer(429, { error: "Too many links sent. Try again later." }));
+    fetchMock.mockImplementation(() => answer(429, { error: "Too many links sent. Try again later.", memberMessage: "Too many links sent. Try again later." }));
     render(<CheckEmail />);
     await screen.findByText(/couldn't send a link/);
     expect(screen.queryByText(/We sent a link/)).toBeNull();

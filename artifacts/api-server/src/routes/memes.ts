@@ -587,7 +587,7 @@ router.patch("/memes/:slug/visibility", async (req: Request, res: Response) => {
 
   if (!parsed.data.isPublic) {
     if (!(await can(principalFromRequest(req), "meme_private_visibility"))) {
-      res.status(403).json({ error: "Private memes are a Legendary feature", upgradeRequired: true });
+      res.status(403).json({ error: "Private memes are a Legendary feature", code: "private_not_allowed", upgradeRequired: true });
       return;
     }
   }

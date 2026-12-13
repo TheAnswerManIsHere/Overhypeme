@@ -25,7 +25,7 @@ import { makeYourOwnHref } from "@/lib/loop-journey";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, type ItemViewer } from "@/components/itemPage/itemActions";
-import { downloadPicture } from "@/lib/download";
+import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
 import { formatShortDate } from "@/lib/formatDate";
 import { useAuth } from "@workspace/replit-auth-web";
 import { writePictureHandoff, clearWizardState } from "@/components/meme-builder/wizard/state/wizardStorage";
@@ -37,6 +37,7 @@ import {
   setOverhypeVisibility,
   type OverhypeView,
 } from "@/components/ai-picture/pictureApi";
+import { DELETE_REFUSALS, failureCopy } from "@/lib/failure-copy";
 
 export default function OverhypePage() {
   const [, params] = useRoute("/o/:slug");
@@ -93,7 +94,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
       toast(next ? { title: "Your Overhype is public" } : { title: "Your Overhype is private", description: CACHED_COPY_NOTICE });
       await queryClient.invalidateQueries({ queryKey: pictureKeys.overhype(o.slug) });
     } catch (err) {
-      toast({ title: err instanceof Error ? err.message : "We couldn't change who can see this Overhype.", variant: "destructive" });
+      toast({ title: failureCopy(err, { fallback: "We couldn't change who can see this Overhype. Try again." }), variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -111,7 +112,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
       toast({ title: "Overhype deleted", description: "You can restore it from Recently deleted in your Library." });
       setLocation("/library?tab=deleted");
     } catch (err) {
-      toast({ title: (err as Error).message, variant: "destructive" });
+      toast({ title: failureCopy(err, { fallback: "We couldn't delete this Overhype. Try again.", codes: DELETE_REFUSALS }), variant: "destructive" });
       setBusy(false);
     }
   };
@@ -177,7 +178,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
                 <>It's kept in <Link href="/library" className="underline">Library → My Overhypes</Link>.</>,
               ],
               // The picture as it is served: an older one without the drawn mark is not re-marked.
-              onDownload: () => downloadPicture(o.imageUrl, `overhype-${o.slug}.png`),
+              onDownload: () => { void downloadPicture(o.imageUrl, `overhype-${o.slug}.png`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); },
               isPublic: o.isPublic,
               canMakePrivate: o.canMakePrivate === true,
               onSetPublic: (next) => { void setPublic(next); },

@@ -417,7 +417,7 @@ describe("the Overhype page", () => {
 
   it("paid AI paused: the 503 says so, nothing started, and the next try is a new request (Phase 11, increment 4)", async () => {
     const message = "AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.";
-    stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "ai_paused", message }] : undefined));
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "ai_paused", message, memberMessage: message }] : undefined));
     renderFlow();
     await ready();
     fireEvent.click(confirm());

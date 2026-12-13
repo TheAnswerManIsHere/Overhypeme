@@ -23,12 +23,13 @@ import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
-import { downloadPicture } from "@/lib/download";
+import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
 import { formatShortDate } from "@/lib/formatDate";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { useAskBefore } from "@/hooks/use-identity-gate";
+import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
 
 /** The meme's stored recipe: its own photo (`upload`, `identity`) or one of its maker's Overhypes (`ai_picture`). */
 interface StoredImageSource {
@@ -194,16 +195,15 @@ export default function MemePage() {
   const makeHref = fact ? makeYourOwnHref(makeYourOwnKind(kind), meme.factId, !!user) : null;
   const overhypeItHref = fact ? overhypePagePath(meme.factId) : null;
 
-  // #875 R3: visibility and delete from the meme's own page. The server's
-  // message (a read-only pause, the Legendary gate) is what the toast shows;
+  // #875 R3: visibility and delete from the meme's own page. A refusal (a read-only
+  // pause, the Legendary gate) is worded from its code, never the server's text;
   // a request that never completes says so too, and leaves nothing changed (C3).
   const ownerRequest = async (path: string, init: RequestInit): Promise<boolean> => {
     setOwnerBusy(true);
     try {
       const res = await fetch(path, { credentials: "include", ...init });
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        toast({ title: body?.error ?? "That didn't work", variant: "destructive" });
+        toast({ title: failureCopy(await failureFromResponse(res), { fallback: "That didn't work, and nothing was changed. Try again." }), variant: "destructive" });
         return false;
       }
       return true;
@@ -284,7 +284,7 @@ export default function MemePage() {
                 "Change who can see it, or delete it, below.",
                 <>It's kept in <Link href="/library?tab=memes" className="underline">Library → My Memes</Link>.</>,
               ],
-              onDownload: () => askBefore(() => downloadPicture(meme.imageUrl, `overhype-${slug}.jpg`)),
+              onDownload: () => askBefore(() => { void downloadPicture(meme.imageUrl, `overhype-${slug}.jpg`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); }),
               isPublic: meme.isPublic,
               canMakePrivate: can("meme_private_visibility"),
               onSetPublic: (next) => { void handleSetPublic(next); },

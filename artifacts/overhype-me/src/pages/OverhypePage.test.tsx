@@ -199,8 +199,8 @@ describe("an Overhype's page — who sees which buttons", () => {
   });
 
   it.each([
-    ["a server refusal", () => ok({ error: "Private Overhypes are a Legendary feature", upgradeRequired: true }, 403), "Private Overhypes are a Legendary feature"],
-    ["a request that never completes", () => { throw new TypeError("Failed to fetch"); }, /couldn't change/i],
+    ["a server refusal", () => ok({ error: "server words", code: "private_not_allowed", upgradeRequired: true }, 403), "Keeping it private is a Legendary feature."],
+    ["a request that never completes", () => { throw new TypeError("Failed to fetch"); }, /connection/i],
   ] as const)("a failed Make it public (%s) says why, gives the button back and leaves it private", async (_label, fail, message) => {
     toastSpy.mockClear();
     renderAt("/o/rex01", (url, init) => (init?.method === "PATCH" ? fail() : ok({ ...owned, isPublic: false })));

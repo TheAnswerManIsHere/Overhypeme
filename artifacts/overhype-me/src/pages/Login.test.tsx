@@ -66,7 +66,7 @@ describe("Login — a suspended account can reach support (#1099)", () => {
   });
 
   it("offers no support link for an ordinary wrong-password refusal", async () => {
-    fetchMock.mockReturnValue(answer(401, { error: "Invalid email or password." }));
+    fetchMock.mockReturnValue(answer(401, { error: "Invalid email or password.", memberMessage: "Invalid email or password." }));
     render(<Login />);
     await signInWithPassword();
     await waitFor(() => expect(screen.getByText("Invalid email or password.")).toBeTruthy());

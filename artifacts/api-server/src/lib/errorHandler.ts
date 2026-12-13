@@ -17,6 +17,9 @@ export function fallbackErrorHandler(
   const scrubbed = err.details !== undefined ? scrubObject(err.details) : undefined;
   const body: Record<string, unknown> = {
     error: "Internal server error",
+    // The fixed code a member surface recognises (Phase 17, increment 1); the
+    // client words it from its own table, never from `error`.
+    code: "INTERNAL",
     eventId: (res as Response & { sentry?: string }).sentry,
   };
   if (scrubbed !== undefined) {

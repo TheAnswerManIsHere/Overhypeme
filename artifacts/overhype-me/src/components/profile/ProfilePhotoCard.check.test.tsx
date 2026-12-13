@@ -75,7 +75,7 @@ describe("Profile's photo card applies the Overhype photo check", () => {
     expect(served.chosen[0]).toEqual({ objectPath: "/objects/uploads/new.gif", justUploaded: true });
 
     served.uploads = [...served.uploads, { objectPath: "/objects/uploads/new.gif", isProfile: false, subjectCheck: UNUSABLE }];
-    release(new Response(JSON.stringify({ error: REFUSAL, code: "photo_unusable" }), { status: 422 }));
+    release(new Response(JSON.stringify({ error: REFUSAL, memberMessage: REFUSAL, code: "photo_unusable" }), { status: 422 }));
 
     expect((await screen.findByTestId("profile-photo-error")).textContent).toBe(REFUSAL);
     expect((screen.getByTestId("profile-picture") as HTMLImageElement).getAttribute("src")).toBe("/api/storage/objects/uploads/current.jpg");
@@ -90,7 +90,7 @@ describe("Profile's photo card applies the Overhype photo check", () => {
         { objectPath: "/objects/uploads/landscape.jpg", isProfile: false, subjectCheck: UNUSABLE },
         { objectPath: "/objects/uploads/dog.jpg", isProfile: false, subjectCheck: { state: "checked", subject: "pet" } },
       ],
-      choose: async () => new Response(JSON.stringify({ error: older, code: "photo_unusable" }), { status: 422 }),
+      choose: async () => new Response(JSON.stringify({ error: older, memberMessage: older, code: "photo_unusable" }), { status: 422 }),
     });
     renderCard();
     const marks = await screen.findAllByTestId("profile-picker-unusable");

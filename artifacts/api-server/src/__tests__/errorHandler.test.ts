@@ -134,6 +134,9 @@ describe("fallbackErrorHandler PII scrubbing", () => {
 
       assert.equal(status, 500, "should return 500 status");
       assert.equal((body as Record<string, unknown>)["error"], "Internal server error");
+      // The fixed code a member surface words from its own table (Phase 17, increment 1).
+      assert.equal((body as Record<string, unknown>)["code"], "INTERNAL");
+      assert.ok(!JSON.stringify(body).includes("Something exploded"), "the exception's own message never reaches the caller");
       assert.equal((body as Record<string, unknown>)["details"], undefined, "details should be absent");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));

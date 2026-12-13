@@ -10,6 +10,7 @@ import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/a
 import { confirmNotReadOnly } from "@/lib/readOnlyNotice";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { CheckCircle, Loader2 } from "lucide-react";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -75,12 +76,12 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
         credentials: "include",
         body: JSON.stringify({ password }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) { setError(data.error ?? "That didn't work. Please try again."); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), TRY_AGAIN)); return; }
       setPassword("");
       await goLink(proving.provider);
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setBusy(false);
     }
@@ -97,14 +98,14 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
         credentials: "include",
         body: JSON.stringify(typeof target === "number" ? { identityId: target } : { provider: target }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) { setError(data.error ?? "Failed to disconnect."); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't disconnect. Try again." })); return; }
       setSuccess("Sign-in method disconnected.");
       setConfirmDisconnect(null);
       await refresh();
       onChanged?.();
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setBusy(false);
     }

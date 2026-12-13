@@ -33,6 +33,13 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { HelpTip } from "@/components/help/HelpTip";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
+
+/** Phase 17, increment 1: the tokenize step's failures, worded here, never by the server. */
+const TOKENIZE_FAILED = {
+  fallback: "We couldn't turn your fact into a template just now. Try again.",
+  codes: { "status:422": "We couldn't turn this one into a template automatically. Rewrite the fact and try again, or write the template yourself." },
+};
 
 type Step = "write" | "preview";
 
@@ -180,9 +187,9 @@ export default function SubmitFact() {
         body: JSON.stringify(tokenizeBody),
         signal: controller.signal,
       });
-      const data = await r.json() as { template?: string; error?: string };
+      const data = (await r.json().catch(() => ({}))) as { template?: string };
       if (!r.ok || !data.template) {
-        setTokenizeError(data.error ?? "Something went wrong — please try again.");
+        setTokenizeError(failureCopy(failureOf(r.status, data), TOKENIZE_FAILED));
         return;
       }
       setTemplate(data.template);
@@ -192,9 +199,9 @@ export default function SubmitFact() {
       void fetchHashtagSuggestions(data.template);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
-        setTokenizeError("The request took too long — please try again.");
+        setTokenizeError("That took too long. Try again.");
       } else {
-        setTokenizeError("Network error — please try again.");
+        setTokenizeError(failureCopy(err, TOKENIZE_FAILED));
       }
     } finally {
       clearTimeout(abortTimer);
@@ -268,17 +275,17 @@ export default function SubmitFact() {
         setSubmitted(true);
         window.scrollTo({ top: 0, behavior: scrollBehavior() });
       } else {
-        const d = await r.json() as { error?: string; code?: string; matchingFactId?: number; matchingReviewId?: number; matchingFactRetired?: boolean; matchingCanonicalText?: string };
+        const d = await r.json() as { code?: string; matchingFactId?: number; matchingReviewId?: number; matchingFactRetired?: boolean; matchingCanonicalText?: string };
         if (d.code === "ONBOARDING_REQUIRED") {
           setOnboardingRequired(true);
         } else if (d.code === "IDENTICAL_FACT") {
           setIdentical({ ...toDuplicateMatch({ ...d, matchingCanonicalText: d.matchingCanonicalText ?? template }), forTemplate: template });
         } else {
-          setError(d.error ?? "Failed to submit — please try again.");
+          setError(failureCopy(failureOf(r.status, d), { fallback: "Your fact didn't send. Try again." }));
         }
       }
-    } catch {
-      setError("Network error — please try again.");
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setSubmitting(false);
     }

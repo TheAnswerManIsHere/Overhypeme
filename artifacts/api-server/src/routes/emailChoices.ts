@@ -11,6 +11,7 @@ import { logger } from "../lib/logger";
 import { readEmailCounts } from "../lib/emailCounts";
 import { requireAdmin } from "./admin";
 import { bounded } from "../lib/adminInputBounds";
+import { memberRefusal } from "../lib/memberRefusal";
 
 const router: IRouter = Router();
 
@@ -39,7 +40,7 @@ router.get("/users/me/email-choices", async (req: Request, res: Response) => {
     res.json({ choices, blocked: blockedAnswer(await memberListBlock(db, req.user.id)) });
   } catch (err) {
     logger.error({ err }, "[email-choices] read failed");
-    res.status(500).json({ error: "Could not load your email choices. Try again." });
+    res.status(500).json(memberRefusal("Could not load your email choices. Try again."));
   }
 });
 
@@ -47,7 +48,7 @@ router.put("/users/me/email-choices", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const { topic, subscribed } = (req.body ?? {}) as { topic?: unknown; subscribed?: unknown };
   if (!isListTopic(topic) || typeof subscribed !== "boolean") {
-    res.status(400).json({ error: "Choose an email and whether you want it." });
+    res.status(400).json(memberRefusal("Choose an email and whether you want it."));
     return;
   }
   const userId = req.user.id;
@@ -58,11 +59,11 @@ router.put("/users/me/email-choices", async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof ChoiceBlockedError) {
       const blocked = blockedAnswer(err.reason)!;
-      res.status(409).json({ error: blocked.message, blocked });
+      res.status(409).json(memberRefusal(blocked.message, { blocked }));
       return;
     }
     logger.error({ err }, "[email-choices] change failed");
-    res.status(500).json({ error: "Could not save your email choice. Try again." });
+    res.status(500).json(memberRefusal("Could not save your email choice. Try again."));
   }
 });
 

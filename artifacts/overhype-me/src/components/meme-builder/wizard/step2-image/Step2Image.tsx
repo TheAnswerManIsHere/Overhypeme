@@ -20,7 +20,8 @@ import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { useCaptionLayout } from "../../captionLayout";
 import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
-import { saveErrorText } from "../util/saveErrorText";
+import { saveFailureText } from "../util/saveErrorText";
+import { throwFailure } from "@/lib/failure-copy";
 import { buildSaveMemePayload } from "../util/saveMemePayload";
 import { captionFontOf } from "../../captionFont";
 import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
@@ -278,8 +279,7 @@ export function Step2Image({
           onRequestSignup({});
           return;
         }
-        const errBody: unknown = await res.json().catch(() => null);
-        throw new Error(saveErrorText(errBody, res.status));
+        await throwFailure(res);
       }
       const body = (await res.json()) as SaveMemeResponse;
       track("meme_made");
@@ -291,11 +291,7 @@ export function Step2Image({
       navigate(body.permalinkUrl);
     } catch (err) {
       setSaving(false);
-      setSaveError(
-        err instanceof Error
-          ? err.message
-          : "We couldn't save your meme. Try saving again.",
-      );
+      setSaveError(saveFailureText(err));
     }
   };
 

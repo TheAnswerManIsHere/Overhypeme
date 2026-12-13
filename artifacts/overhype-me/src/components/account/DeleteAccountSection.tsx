@@ -12,6 +12,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { PROFILE_SECTIONS } from "@/lib/profileLanding";
+import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -113,7 +114,7 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(hasPassword ? { password } : {}),
       });
-      const data = (await res.json().catch(() => ({}))) as { purgeAfter?: string; error?: string; code?: string; providers?: Provider[] };
+      const data = (await res.json().catch(() => ({}))) as { purgeAfter?: string; code?: string; providers?: Provider[] };
       if (res.ok && data.purgeAfter) {
         // Every session is gone now, this one included. Forget the person in
         // this browser as Sign out does, then a full load starts the
@@ -127,9 +128,9 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
         setReauthProviders(data.providers?.length ? data.providers : providers);
         return;
       }
-      setError(data.error ?? "That didn't work. Try again.");
-    } catch {
-      setError("Network error. Try again.");
+      setError(failureCopy(failureOf(res.status, data), TRY_AGAIN));
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
     } finally {
       setSubmitting(false);
     }

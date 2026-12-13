@@ -14,11 +14,12 @@ import { checkAcceptance, recordLegalAcceptance } from "../lib/legalAcceptance";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { requireVerifiedAccount } from "../lib/verifiedAccount";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
-import { assignFirstHandle, claimHandle, judgeHandle } from "../lib/handles";
+import { assignFirstHandle, claimHandle, handleRefusal, judgeHandle } from "../lib/handles";
 
 const router: IRouter = Router();
 
 import { LIST_WORDING_VERSION } from "../lib/listWording";
+import { memberRefusal } from "../lib/memberRefusal";
 
 /** The mailing-list wording version (Issue #1535); defined in a module with no imports, re-exported here. */
 export { LIST_WORDING_VERSION };
@@ -255,7 +256,7 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
   const dob = stored?.dateOfBirth ?? birthDateOf(draft);
   const age = ageInYears(dob);
   if (!dob || age == null) {
-    res.status(400).json({ error: "Enter your date of birth.", field: "dateOfBirth" });
+    res.status(400).json(memberRefusal("Enter your date of birth.", { field: "dateOfBirth" }));
     return;
   }
   if (age < MINIMUM_AGE) {
@@ -273,21 +274,21 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
     return;
   }
   if (!draft.displayName) {
-    res.status(400).json({ error: "Enter your name.", field: "displayName" });
+    res.status(400).json(memberRefusal("Enter your name.", { field: "displayName" }));
     return;
   }
   const displayName = await sanitizeAndValidatePersonalName(draft.displayName);
   if (!displayName.ok) {
-    res.status(400).json({ error: displayName.error, field: "displayName" });
+    res.status(400).json(memberRefusal(displayName.error, { field: "displayName" }));
     return;
   }
   if (!draft.pronouns) {
-    res.status(400).json({ error: "Choose your pronouns.", field: "pronouns" });
+    res.status(400).json(memberRefusal("Choose your pronouns.", { field: "pronouns" }));
     return;
   }
   const pronouns = await sanitizeAndValidatePronouns(draft.pronouns);
   if (!pronouns.ok) {
-    res.status(400).json({ error: pronouns.error, field: "pronouns" });
+    res.status(400).json(memberRefusal(pronouns.error, { field: "pronouns" }));
     return;
   }
   // The handle the member left on the screen, judged before the challenge is
@@ -296,7 +297,7 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
   if (draft.handle !== undefined) {
     const verdict = await judgeHandle(draft.handle, req.user.id);
     if (!verdict.ok) {
-      res.status(400).json({ error: verdict.message, code: `HANDLE_${verdict.reason.toUpperCase()}`, field: "handle" });
+      res.status(400).json(handleRefusal(verdict));
       return;
     }
   }
@@ -305,9 +306,9 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
     if (lists.reload) {
       // Nothing is written and the draft is kept, so the reloaded screen
       // starts from the answers already saved.
-      res.status(400).json({ error: "This page has been updated. Reload it to finish setting up — your answers are saved.", code: "ONBOARDING_RELOAD" });
+      res.status(400).json(memberRefusal("This page has been updated. Reload it to finish setting up — your answers are saved.", { code: "ONBOARDING_RELOAD" }));
     } else {
-      res.status(400).json({ error: "Choose yes or no for each email list.", field: "listChoices" });
+      res.status(400).json(memberRefusal("Choose yes or no for each email list.", { field: "listChoices" }));
     }
     return;
   }
@@ -316,7 +317,7 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
   // form (launch Phase 14, increment 4).
   const acceptance = checkAcceptance(body.legalAcceptance);
   if (!acceptance.ok) {
-    res.status(400).json({ error: acceptance.error, code: acceptance.code, field: "legalAcceptance" });
+    res.status(400).json(memberRefusal(acceptance.error, { code: acceptance.code, field: "legalAcceptance" }));
     return;
   }
   const token = typeof body.captchaToken === "string" ? body.captchaToken : "";
@@ -369,7 +370,7 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
     return null;
   });
   if (refused) {
-    res.status(400).json({ error: refused.message, code: `HANDLE_${refused.reason.toUpperCase()}`, field: "handle" });
+    res.status(400).json(handleRefusal(refused));
     return;
   }
 

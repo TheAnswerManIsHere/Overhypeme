@@ -6,6 +6,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { checkAcceptance, recordLegalAcceptance, requiredLegalVersions } from "../lib/legalAcceptance";
 import { photoConfirmationWording } from "../lib/photoConfirmation";
+import { memberRefusal } from "../lib/memberRefusal";
 
 const router: IRouter = Router();
 
@@ -45,7 +46,7 @@ router.post("/users/me/legal-acceptance", async (req: Request, res: Response) =>
   if (!requireOnboarded(req, res)) return;
   const check = checkAcceptance(req.body);
   if (!check.ok) {
-    res.status(400).json({ error: check.error, code: check.code });
+    res.status(400).json(memberRefusal(check.error, { code: check.code }));
     return;
   }
   const userId = req.user.id;
