@@ -1,60 +1,74 @@
 # Community and Engagement
 
-> Ratings, comments, comment/meme hearts, and the activity feed — how
+> Reactions, comments, and the activity feed — how
 > people react to content and see the status of their own contributions.
 > **Not the fact moderation pipeline** (triage → enrich → activate) — see
 > [`2-content-lifecycle.md`](../manual/2-content-lifecycle.md) and
 > [`moderation-workflow.md`](./moderation-workflow.md) for that; comments
 > have their own, much simpler moderation queue, documented here. Primary
-> code: `artifacts/api-server/src/lib/reactions.ts` (ratings + hearts, the
-> shared mechanism), `artifacts/api-server/src/routes/facts.ts` (rating,
-> comment create/list, comment heart), `artifacts/api-server/src/routes/memes.ts`
-> (meme heart), `artifacts/api-server/src/routes/reviews.ts` (activity
+> code: `artifacts/api-server/src/lib/reactions.ts` and
+> `artifacts/api-server/src/routes/reactions.ts` (reactions on every kind of
+> item), `artifacts/api-server/src/routes/facts.ts` (comment create/list),
+> `artifacts/api-server/src/routes/reviews.ts` (activity
 > feed — despite the filename), `artifacts/api-server/src/routes/admin.ts`
 > (comment moderation queue).
 
-## Ratings
+## Reactions
 
-`POST /facts/:factId/rating` (`facts.ts:390-405`, auth required, 404 if
-the fact isn't active) — **thumbs up/down/none, not a scale.**
-`RateFactBody.rating` is `"up" | "down" | "none"`
-(`lib/api-zod/src/generated/api.ts:310-312`). Delegates to
-`setFactRating()` (`reactions.ts:69-120`).
+One mechanism for every kind of item: a fact, a meme, an Overhype or a
+comment (Issue #1625; migrations 0199, 0223 and 0225). The old thumbs
+rating and the meme/comment hearts are gone; there is one write route,
+`PUT /reactions/:targetType/:targetId` (`routes/reactions.ts`), body
+`{ reaction, on }`.
 
-**Upsert, not multi-rate — at most one active rating per user per
-fact.** `"none"` deletes the user's rating row; `"up"`/`"down"` deletes
-any opposing rating first, then inserts (`.onConflictDoNothing()` against
-the unique `(userId, targetType, targetId, reactionType)` index,
-`lib/db/src/schema/reactions.ts:23`). The frontend implements toggle
-semantics on top of this: clicking your existing rating again sends
-`"none"` (removes it); clicking the other one flips it
-(`FactActionCluster.tsx:85-90`) — there's no separate "remove rating" UI
-element, it's the same toggle-pill.
+- **A person may hold several reactions on an item.** Any of the five
+  counted ones (👍 🔥 😂 ❤️ 🤯) together, or the small uncounted 👎 alone.
+  The vocabulary and 👎's exclusivity are CHECK constraints on the row
+  (`lib/db/src/schema/reactions.ts`); the client and server each apply the
+  same `nextSet` rule (`artifacts/api-server/src/lib/reactions.ts` and
+  `components/reactions/ReactionRow.tsx`).
+- **One row per person per item, holding the set** (`reaction_types`, a
+  varchar array), under the unique `(user_id, target_type, target_id)`
+  index. A row whose set empties is deleted; a row that changes keeps its
+  id, which is the Liked list's place. One row per emoji was rejected:
+  with one row per person, every "count a person once" rule (Wilson, the
+  top sorts, heat, Liked, a departed member's nameless row) is a row count
+  the unique index already holds.
+- **Shown numbers count emotions; rankings count people.** Each emoji's
+  count, an item's total and a creator's "reactions received" add up the
+  reactions in every set. What ranks counts rows: a fact's `upvotes` (rows
+  holding any of the five) and `downvotes` (rows holding 👎), from which
+  `score` and `wilson_score` are computed; a meme's or comment's
+  `reaction_people`. An Overhype stores no people count, since nothing
+  ranks it.
+- **Counts are recomputed in the write's own transaction.**
+  `toggleReaction` locks the target, changes the row, credits the fact's
+  heat for a counted reaction on a fact, meme or Overhype (heat's unique
+  index keeps that to one credit per person per item; 👎 and comment
+  reactions heat nothing), then `refreshTargetCounts` recounts from the
+  rows. It returns the person's whole resulting set, so any write corrects a
+  stale client.
+- **Only a viewable item takes a reaction.** `canReactTo` applies the same
+  rule as the item's own page; anything else answers 404, exactly like a
+  missing item, so an id guess learns nothing.
 
-**`wilsonScore` is computed inline, in the same transaction as every
-rating write — not by a batch job.** `computeWilsonScore(upvotes,
-downvotes)` (`reactions.ts:12-20`, standard 95% Wilson lower-bound,
-`z=1.96`) runs inside `refreshTargetCounts(tx, "fact", targetId)`
-(`reactions.ts:29-44`), called from within `setFactRating`'s own
-transaction (`reactions.ts:99`) — it recomputes `upvotes`, `downvotes`,
-`score`, and `wilsonScore` from a live count over the `reactions` table
-and writes all four onto `factsTable`. The only scheduled job touching
-this is a one-time boot-time backfill (`backfillWilsonScores()`,
-`lib/seed.ts:710-747`, fired at `index.ts:411`) that only fixes legacy
-rows where `wilsonScore === 0 && upvotes+downvotes > 0` — a
-migration-safety net, not an ongoing recompute. `wilsonScore` feeds Home's
-hero weighting, the Leaderboard sort, and the related-facts tiebreak —
-**not Search**, which hardcodes `sort:"newest"` regardless of rating
-(`Search.tsx:25-29`) — all documented in
-[`public-site-and-sharing.md`](./public-site-and-sharing.md), not
-re-derived here.
+**Ranks on the Facts page** are a total order (`row_number()`) over the
+tab's key (Wilson, which counts people, on G.O.A.T; decayed heat first on Hot
+Now), older fact first on a tie: the rule's one home is
+[`public-site-and-sharing.md`](./public-site-and-sharing.md#the-facts-page),
+*Rank is the fact's*.
 
 **The legacy `ratings` table is gone.** Migration 0035 copied its rows into
-the polymorphic `reactions` table, which has been the only home of fact
-ratings since; the dead table went in launch Phase 4, removal 11 (migration
-0110; ledger [`docs/retired/README.md`](../retired/README.md)).
+the polymorphic `reactions` table; the dead table went in launch Phase 4,
+removal 11 (migration 0110; ledger [`docs/retired/README.md`](../retired/README.md)).
 
 ## Comments
+
+> **Partly stale, awaiting the Seed harvest** (`deferred-work.md`). Launch
+> Phase 9 changed comments after this section was written: a new member's
+> comment is held and shown only to its author, posting is rate-limited, and
+> an author can delete their own comment (`__tests__/comments.phase9.test.ts`).
+> Where the text below says otherwise, the test is right.
 
 **Create:** `POST /facts/:factId/comments` (`facts.ts:454-508`, auth
 required). Body requires `text` and a `captchaToken`
@@ -88,7 +102,7 @@ author with no marker comes from no live path; the admin UI still renders
 **List:** `GET /facts/:factId/comments` (`facts.ts:408-451`) returns only
 `status:"approved" && flagged:false` — pending/rejected/flagged comments
 never appear publicly. `sort` is `"top"` (default,
-`desc(heartCount), desc(createdAt)`) or `"new"`. Standard limit/offset
+`desc(reactionPeople), desc(createdAt)`: the people who reacted) or `"new"`. Standard limit/offset
 pagination.
 
 **No self-service edit or delete.** Grep of every route confirms no
@@ -124,28 +138,6 @@ action. `checkDuplicateInternal`, imported alongside it, is similarly
 unused within `facts.ts` (its real callers are the `/ai/check-duplicate`
 submit-page preview and the review duplicate verdict in `routes/reviews.ts`).
 
-## Hearts — one shared mechanism for memes and comments
-
-`toggleHeart(userId, targetType, targetId)` (`reactions.ts:126-172`),
-type-constrained to `"meme" | "comment"` only — **not** "similarly named
-but separately implemented": both are backed by the exact same
-polymorphic `reactions` table (`lib/db/src/schema/reactions.ts:12-27`,
-its own doc comment: "sole home for new meme/comment heart reactions"),
-the same toggle function, and the same unique index. Toggling deletes an
-existing `(userId, targetType, targetId, "heart")` row or inserts one,
-then recomputes and writes the denormalized `heartCount` onto
-`memesTable` or `commentsTable` via the same `refreshTargetCounts()` used
-for ratings. Both routes return the identical shape,
-`{heartCount, viewerHasHearted}`.
-
-- **Comment heart:** `POST /comments/:id/heart` (`facts.ts:511-524`) —
-  auth required, requires the comment to be `approved && !flagged`
-  before allowing a toggle.
-- **Meme heart:** `POST /memes/:id/heart` — auth required, and the
-  meme must be live and pass `canViewMeme()`; a private meme the caller
-  may not view answers 404, exactly like a missing one (#375, PR #1143).
-  Comments have no visibility concept to enforce, only `status`/`flagged`.
-
 ## Activity feed
 
 `GET /activity-feed` and `POST /activity-feed/mark-read`
@@ -173,9 +165,9 @@ lifecycle), `comment_posted`, `comment_approved`, `comment_rejected`
 triggered in production:** `fact_submitted`, `fact_approved`,
 `duplicate_flagged`, `vote_cast`, `system_message` — each has full
 icon/label UI treatment in `ActivityFeed.tsx` but no production call
-site logs them; they appear only in test fixtures. **Ratings and hearts
+site logs them; they appear only in test fixtures. **Reactions
 never produce any activity-feed entry at all** — there is no "someone
-hearted your meme" or "your fact got upvoted" notification, despite the
+reacted to your meme" notification, despite the
 unused `vote_cast` type suggesting one may have been planned.
 
 **Pagination is real, page-based — a confirmed exception to the "no
@@ -189,12 +181,9 @@ prev/next controls off `totalPages = Math.ceil(total/limit)`.
 ## Files to inspect before community/engagement work
 
 - `artifacts/api-server/src/lib/reactions.ts` — `computeWilsonScore`,
-  `refreshTargetCounts`, `setFactRating`, `toggleHeart`: the shared
-  mechanism behind ratings and both heart types.
-- `artifacts/api-server/src/routes/facts.ts` — rating, comment
-  create/list, comment heart.
-- `artifacts/api-server/src/routes/memes.ts` — meme heart (gated by
-  `canViewMeme()` since #375).
+  `nextSet`, `refreshTargetCounts`, `toggleReaction`: the one reactions
+  mechanism; `routes/reactions.ts` — its one write route and `canReactTo`.
+- `artifacts/api-server/src/routes/facts.ts` — comment create/list.
 - `artifacts/api-server/src/routes/reviews.ts` — activity feed routes
   (despite the filename).
 - `artifacts/api-server/src/routes/admin.ts` — comment
@@ -204,13 +193,16 @@ prev/next controls off `totalPages = Math.ceil(total/limit)`.
 - `artifacts/api-server/src/lib/activity.ts` — `logActivity`,
   `ActivityType` union (including the five unused members).
 - `lib/db/src/schema/reactions.ts` — the polymorphic table.
-- Frontend: `components/facts/FactActionCluster.tsx` (rating pill),
-  `components/comments/FactComments.tsx` + `CommentHeartButton.tsx`,
-  `components/memes/MemeHeartButton.tsx`, `pages/ActivityFeed.tsx`, and
+- Frontend: `components/reactions/ReactionRow.tsx` (the full reaction row
+  on every kind of item), `components/facts/FactActionCluster.tsx`,
+  `components/comments/FactComments.tsx`, `pages/ActivityFeed.tsx`, and
   the comment panel in `pages/admin/moderation.tsx` (the orphaned
   `pages/admin/comments.tsx` went in launch Phase 4, removal 7).
-- Tests: `__tests__/routes.facts.test.ts` (rating, comment listing —
-  comment *creation* and both heart routes have no dedicated test),
+- Tests: `__tests__/routes.reactions.test.ts` (the write route),
+  `migration0199`/`0223`/`0225` tests (the row's history),
+  `__tests__/comments.phase9.test.ts` (comment creation, a held comment
+  shown only to its author, the rate limit, an author deleting their own),
+  `__tests__/routes.facts.test.ts` (comment listing),
   `__tests__/activity.test.ts`, `__tests__/routes.reviews.test.ts`
   (activity feed).
 - For fact-submission moderation (a different, AI-assisted pipeline

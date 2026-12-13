@@ -34,7 +34,7 @@ every admin surface under headings — **Review** (moderation, safety,
 reports, facts), **People** (users, invites), **Money** (billing, costs,
 refunds and disputes), **System** (operations, queue health, the email
 queue, image tracing) and **Reference** (eval, AI settings, features,
-configuration, this manual) — with the Dashboard above them all.
+this manual) — with the Dashboard above them all.
 
 The items where work waits carry a count: [Moderation](../ai-context/glossary.md#moderation) (facts under review
 plus held comments), Safety, Reports, Refunds & Disputes and the Email
@@ -175,7 +175,7 @@ product's own records and says so, never showing zero.
 
 ### Tuning how the product behaves
 
-Three screens answer three different questions. None of them tunes the
+Two screens answer two different questions. None of them tunes the
 AI: which engine draws a picture or writes a gag, its model, its reasoning
 effort and its prompts all live in the code, so the version of the code
 says how every AI step behaves, and changing one is a reviewed change
@@ -184,8 +184,11 @@ wording, which the Eval page tunes (below) (David, November 2026; the decision l
 2026-11-14 entry, *The stored AI settings and the engines table are
 deleted*). AI Settings shows those values without letting anyone change
 them: each AI step's model, the parameters its requests actually carry, and
-every system prompt, all read from the code. Configuration is a general
-settings editor for the product's overall configuration. Features is specifically about what each membership tier — including the
+every system prompt, all read from the code. There is no general settings
+page any more: the Configuration page was removed in December 2026, its two
+remaining levers (the payment check's brake and Stripe live mode) moved to
+Billing, and the upload caps and the AI spend per credit moved into the code
+(the decision log's 2026-12-07 entry). Features is specifically about what each membership tier — including the
 Admin column — is allowed to do: a grid of features against tiers, so
 "can a free user do X" is one clear answer in one place, and a toggle
 takes effect with no deploy (see the deep spec for the per-process

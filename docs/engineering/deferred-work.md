@@ -1,6 +1,6 @@
 # Deferred Engineering Work
 
-Last maintenance pass: 2026-12-07 — the `/maintenance` run updates this line
+Last maintenance pass: 2026-12-13 — the `/maintenance` run updates this line
 every pass (it is the durable window boundary the batched documentation
 harvest reads).
 
@@ -57,7 +57,7 @@ Proactive security and patching deferrals — bumps held for a reason, hardening
 we've sequenced for later.
 
 - **sharp / esbuild bumps parked (PR #243).**
-  - **sharp half SHIPPED — PR #1452 (Launch Phase 7, increment 7: sharp is current, and a PNG or HEIC photo uploads and is stored as JPEG), merged 2026-12-02; closed at the 2026-12-05 `/maintenance` pass.** `artifacts/api-server/package.json` asks for `^0.35.6`, the lockfile resolves `sharp@0.35.6`, and its bundled libvips reads `8.18.8` (the CVEs below are fixed from 8.18.3); `pnpm audit --prod` at `8cfcc8f` lists no sharp row. Two leftovers are open: the three sharp exceptions are still in `scripts/prod-audit-exceptions.json`, which the Build's audit step now reports as stale (a code change, for its own PR), and Dependabot may still be ignoring sharp minor bumps (the 2026-10-12 `ignore` below; unverified, settled by asking Dependabot for its ignore conditions on an open Dependabot PR). The esbuild half stays open with its own trigger. The text below is kept as history.
+  - **sharp half SHIPPED — PR #1452 (Launch Phase 7, increment 7: sharp is current, and a PNG or HEIC photo uploads and is stored as JPEG), merged 2026-12-02; closed at the 2026-12-05 `/maintenance` pass.** `artifacts/api-server/package.json` asks for `^0.35.6`, the lockfile resolves `sharp@0.35.6`, and its bundled libvips reads `8.18.8` (the CVEs below are fixed from 8.18.3); `pnpm audit --prod` at `8cfcc8f` lists no sharp row. Two leftovers are open. The three sharp exceptions are still in `scripts/prod-audit-exceptions.json` (GHSA-f88m-g3jw-g9cj, -rgj7-g3m4-5g8c, -wq5f-xc86-pv6w, re-checked 2026-12-13), which the Build's audit step reports as stale (a code change, for its own PR). And Dependabot may still be ignoring sharp 0.35.x: the ignore was set by a comment command on PR #605, and `dependabot[bot]` answered "OK, I won't notify you about version 0.35.x of sharp again, unless you unignore it" (2026-10-12). A comment-command ignore is not written to `.github/dependabot.yml`, so that file's `ignore: []` does not settle it; Dependabot's own answer on an open Dependabot PR (its "show ignore conditions" command) does, and the unignore follows there (re-checked 2026-12-13 PR #1856 review). The esbuild half stays open with its own trigger. The text below is kept as history.
   - **Launch plan placement (David, 2026-10-13): blocking — `sharp` is upgraded in Phase 7 (the image offering), before Seed; Phase 15 confirms it landed. `esbuild` is not blocking.** Checked at `92024f3`, unchanged at `5f51f2b`: the lockfile still pins `sharp@0.34.5` (`libvips >=8.17.3`); the current release is `0.35.5` (`libvips >=8.18.7`), and the 0.35 typings bug was fixed in 0.35.1. `userImageUpload.ts` runs it on user-supplied files, so the CVEs bite from the first Seed upload. Phase 7 re-verifies renders anyway. The older `esbuild` copies arrive only through dev-time tools (`tsx`, `orval`, `wrangler`, `drizzle-kit`, `esbuild-register`), and their flaw is in the dev server, which production never runs. See
   [Dependencies & toolchain](#dependencies--toolchain) below — the sharp 0.35
   hold has a security dimension (we're declining a patch-eligible bump), so the
@@ -308,8 +308,14 @@ re-gather it when the work is scheduled.
   - **Why deferred.** Admin-only, and every launcher is idempotent or
     resumable; the risk is a mis-click by the one admin, not an outsider.
   - **Cost of waiting.** A mistaken click starts a long or paid run.
-  - **Revisit trigger.** Phase 13's admin-input pass, or the first mistaken
+  - **Revisit trigger.** ~~Phase 13's admin-input pass~~, or the first mistaken
     launch.
+  - **Checked 2026-12-13 `/maintenance`: half fired, kept parked.** Phase 13
+    (#1507) closed on 2026-12-07 without adding either gate:
+    `routes/admin.ts` still takes `POST /admin/facts/backfill-embeddings` and
+    `POST /admin/stripe/full-sync` (the full backfill; `POST /admin/stripe/sync` is the narrower catalogue sync) with `bounded()` and no body. Kept on its
+    remaining trigger, since the reason (one admin, idempotent or resumable
+    launchers) is unchanged; no mistaken launch has been reported.
 
 - **Admin field-length validation tidying.**
   - **CLOSED into the launch plan (David, 2026-10-13):** Phase 13 validates every admin input with explicit bounds.
@@ -406,6 +412,15 @@ re-gather it when the work is scheduled.
   - **Revisit trigger (esbuild specifically).** `tsx`, `@orval/core`, or
     `wrangler` ship a release pinning esbuild ≥0.28.1, **or** we force it via
     a workspace override and verify no breakage — whichever comes first.
+  - **Checked 2026-12-13 `/maintenance` (PR #1856 review): two of three
+    fired, kept parked on the third.** The lockfile resolves `@orval/core`
+    8.46.0 → esbuild 0.28.1 and `wrangler` 4.168.0 → esbuild 0.28.2; only
+    `tsx` 4.21.0 still pulls esbuild 0.27.3, and the workspace catalog pins
+    `esbuild: 0.27.3` (`pnpm-workspace.yaml`). The flaw is in esbuild's dev
+    server, which `tsx`'s transpile-only use never starts, so the remaining
+    exposure is nil in production. Revisit when `tsx` moves to esbuild ≥0.28.1
+    (then drop the catalog pin in the same PR) or an advisory reaches the
+    transpile path.
 
 - **~40 lower-severity Dependabot alerts — DECIDED 2026-10-12: one grouped sweep, not individual triage.**
   - **Launch plan gate (David, 2026-10-13):** the `/maintenance` sweep stays (narrowed 2026-12-05 to unparked High or Critical rows, David, Q2: 1; see the trigger below); Phase 15's bar is `pnpm audit --prod` showing no High or Critical. Measured on `main` 2026-10-13: 0 critical, 3 high (all `sharp`, fixed in Phase 7), 17 moderate, 2 low.
@@ -601,6 +616,29 @@ re-gather it when the work is scheduled.
     or a second zod advisory that reaches a request path, whichever comes
     first. Drop orval's `override.zod.version: 3` in the same change and
     regenerate the client.
+
+- **Parked major-version bumps, inventoried 2026-12-13 `/maintenance`.**
+  - **What.** `pnpm outdated -r` lists majors no Dependabot PR has opened
+    and no entry above parks. Production path: `@sentry/node` and
+    `@sentry/react` 10 → 11, `stripe` 20 → 23, `openai` 6 → 7, `helmet` 8 → 9, `pino` 9 → 10 with
+    `pino-http` 10 → 11, `postgres` 3 → 4, `@google-cloud/storage` 7 → 9,
+    `google-auth-library` 10 → 11. Installed but uncalled:
+    `@anthropic-ai/sdk` 0.78 → 1.x (`lib/integrations-anthropic-ai`; no
+    server code calls Anthropic, `costLedger/inventory.ts`). Toolchain and
+    build-time only: `@sentry/vite-plugin` and `@sentry/esbuild-plugin`,
+    `typescript` 5.9 → 7, `vite` 7 → 8, `vitest` and `@vitest/coverage-v8`
+    4 → 5, `@vitejs/plugin-react` 5 → 6. `@types/bcryptjs` is deprecated.
+  - **Why deferred.** The production audit shows no advisory on the
+    production lines (`pnpm audit --prod`: 0 high, 0 critical, 13 moderate);
+    it says nothing about the toolchain rows. Each touches the request path,
+    payments, AI calls or the build in the weeks before Seed.
+  - **Cost of waiting.** The jumps grow; an advisory on a current line would
+    have to be answered by a major bump under time pressure.
+  - **Revisit trigger.** A High or Critical advisory on any current line
+    (the per-pass audit row above), Dependabot opening a PR for one (majors
+    arrive one per PR, not in the minor/patch groups; step 1 weighs it), or
+    the first `/maintenance` pass after Seed opens, which plans them as one
+    toolchain group and one runtime group.
 
 ## Code-level tech debt
 
@@ -1148,6 +1186,24 @@ re-gather it when the work is scheduled.
     in this pass's window (2026-12-05 20:40 → 2026-12-07 23:00), 28 of them in
     the standard review loop. Nothing was harvested; the Seed pass still starts its window
     on 2026-10-12.
+  - **Checked 2026-12-13 `/maintenance`: not fired, with the 2026-11-30
+    exception again.** The invite gate is now enforced (PR #1804, merged
+    2026-12-10; `seedInvites.ts`: "Since launch Phase 18 a sign-up without a
+    working invite is refused"), but #1705 is still waiting for the freeze and
+    #628 has Seed unticked, so the launch has not reached Seed. 86 more PRs
+    merged in this pass's window (2026-12-08 00:25 → 2026-12-13 20:05), 60 of
+    them in the standard review loop. Corrected because they had become
+    wrong, from that window's harvest-notes comments: `community-and-engagement.md`
+    (ratings and hearts → one reactions model, Issue #1625),
+    `public-site-and-sharing.md` (one hero list on every screen, the
+    one-card gesture rules, short screens, the sideways message),
+    `moderation-workflow.md` (the Analysis step and its re-run, Issue #1764;
+    the face cut-out and its go-live rule, Issue #1733),
+    `security-model.md` (`ipFromRequest` over `req.ip`, Issue #1742; no
+    upload's embedded data is stored, #1716 and #1744) and Manual chapter 11
+    (the Configuration page is gone, Issue #1707). Three gotchas went to
+    `.agents/memory/` as Type 1. Everything else stays deferred, and the Seed
+    pass still starts its window on 2026-10-12.
 
 ---
 
