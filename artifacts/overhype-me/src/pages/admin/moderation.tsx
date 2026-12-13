@@ -39,6 +39,7 @@ import { GagsPanel } from "@/components/admin/gags/GagsPanel";
 import { ApprovedRenders } from "@/components/admin/gags/ApprovedRenders";
 import { ReadyToPublish, RendersToReview } from "@/components/admin/moderation/BatchViews";
 import { findShortcutButton, Kbd, REJECT_KEYS, ShortcutSheet, useShortcutKeys } from "@/components/admin/moderation/keyboard";
+import { stepFrom } from "@/components/admin/moderation/queueStep";
 import { SubmissionWording, type WordingSaved } from "@/components/admin/SubmissionWording";
 import { DuplicateMatchPanel, DuplicateVerdictLine, NOT_CHECKED, duplicateMatchShown, useDuplicateCheck, verdictLabel, type DuplicateView } from "@/components/admin/DuplicateVerdict";
 import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
@@ -369,12 +370,17 @@ function ReviewModal({
   onClose,
   onActionDone,
   onRendersEnqueued,
+  onPrevious,
+  onNext,
   onLostFailure,
   keysSuspended = false,
 }: {
   review: Review;
   onClose: () => void;
   onActionDone: () => void;
+  /** Open the previous / next fact on the queue's page, as k / j do; absent where that key would not move (Issue #1594). */
+  onPrevious?: () => void;
+  onNext?: () => void;
   /**
    * A request this window made failed after the window was gone (David moved
    * on with j / k, or closed it): its error has nowhere to show here, so the
@@ -939,14 +945,25 @@ function ReviewModal({
         onPointerDownCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
         onFocusCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
       >
-        <div className="border-b border-border px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="border-b border-border px-6 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 flex-wrap">
             <ClipboardList className="w-5 h-5 text-primary" />
             <h2 className="font-display font-bold uppercase tracking-wide text-foreground">Review #{review.id}</h2>
             <StageBadge stage={stage} />
             <ReasonBadge reason={review.reason} />
           </div>
-          <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground text-xl leading-none shrink-0">×</button>
+          <div className="flex items-center gap-2 ml-auto shrink-0">
+            {/* The queue owns j / k, so these carry no data-shortcut; their words name the keys as they work (Q1, 2026-12-12). */}
+            <Button size="sm" variant="outline" className="normal-case" data-testid="review-previous"
+              aria-label="Previous fact (k)" disabled={!onPrevious} onClick={onPrevious}>
+              ← Previous (k)
+            </Button>
+            <Button size="sm" variant="outline" className="normal-case" data-testid="review-next"
+              aria-label="Next fact (j)" disabled={!onNext} onClick={onNext}>
+              Next → (j)
+            </Button>
+            <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground text-xl leading-none shrink-0 ml-1">×</button>
+          </div>
         </div>
 
         <div ref={modalBodyRef} className="p-6 space-y-6 overflow-y-auto">
@@ -1297,13 +1314,15 @@ function FactReviewsPanel() {
     if (sheetOpen || (key !== "j" && key !== "k")) return false;
     const list = data?.reviews ?? [];
     if (list.length === 0) return false;
-    const i = selectedReview ? list.findIndex((r) => r.id === selectedReview.id) : -1;
-    const next = key === "j"
-      ? (i < 0 ? 0 : Math.min(i + 1, list.length - 1))
-      : (i < 0 ? list.length - 1 : Math.max(i - 1, 0));
-    setSelectedReview(list[next]!);
+    // Consumed even at an end of the page, where it moves nothing.
+    const target = stepFrom(list, selectedReview?.id ?? null, key === "j" ? "next" : "previous");
+    if (target) setSelectedReview(target);
     return true;
   }, !batchView);
+
+  // The review window's Previous / Next buttons: the same step as k / j.
+  const previousReview = selectedReview ? stepFrom(data?.reviews ?? [], selectedReview.id, "previous") : null;
+  const nextReview = selectedReview ? stepFrom(data?.reviews ?? [], selectedReview.id, "next") : null;
 
   const preppingCount = data?.reviews.filter((r) => r.workflowStage === "reading" && r.readingStatus === "pending").length ?? 0;
 
@@ -1539,6 +1558,8 @@ function FactReviewsPanel() {
           onClose={() => { const closing = selectedReview.id; setSelectedReview((cur) => (cur?.id === closing ? null : cur)); }}
           onActionDone={reloadList}
           onRendersEnqueued={() => void load()}
+          onPrevious={previousReview ? () => setSelectedReview(previousReview) : undefined}
+          onNext={nextReview ? () => setSelectedReview(nextReview) : undefined}
           onLostFailure={onLostFailure}
           keysSuspended={sheetOpen}
         />
