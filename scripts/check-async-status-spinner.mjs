@@ -109,7 +109,7 @@ const ALLOWLIST = [
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
-    text: "return \"Make it is disabled while we check your photo…\";",
+    text: "return \"Make it is disabled while we check your photo shows a person or a pet we can draw…\";",
     why: "A blocker string; the blocker paragraph wraps any blocker ending in … in <BusyLabel>.",
   },
   {

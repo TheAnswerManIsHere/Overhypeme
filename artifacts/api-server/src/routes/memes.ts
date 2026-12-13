@@ -1,4 +1,6 @@
 import { can, requireFeature } from "../lib/featureAccess";
+import { settleItemStatus, statusAnswer, withItemStatus } from "../lib/itemStatus";
+import { isPermalinkSlugShape } from "../lib/permalinkSlug";
 import { memeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -207,17 +209,30 @@ router.post("/memes", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * A meme the address no longer shows (Phase 17, increment 2): why, when its status record says it was
+ * public (maker's delete, under review, removed); otherwise as one that never existed. An item deleted
+ * before status records existed has none, and gets the neutral answer.
+ */
+async function answerMissing(res: Response, slug: string): Promise<void> {
+  const status = await statusAnswer("meme", slug);
+  if (status) { res.status(410).json({ error: "Meme not available", ...status }); return; }
+  res.status(404).json({ error: "Meme not found" });
+}
+
 // GET /memes/:slug
 router.get("/memes/:slug", async (req: Request, res: Response) => {
   const slug = req.params["slug"] as string;
   if (!slug) { res.status(400).json({ error: "Slug required" }); return; }
+  // No slug can have this shape: answered as missing, with a code that says the link is malformed (Phase 17, increment 2).
+  if (!isPermalinkSlugShape(slug)) { res.status(404).json({ error: "Meme not found", code: "BAD_ADDRESS" }); return; }
 
   const [meme] = await db
     .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
-  if (!meme) { res.status(404).json({ error: "Meme not found" }); return; }
+  if (!meme) { await answerMissing(res, slug); return; }
   // Owner-only enforcement for private memes, BEFORE the not-live 410 below.
   // A live private meme tells a non-viewer it is private (403 `private`), so
   // its link reads as real rather than broken (#591; David, 2026-11-21, Q2).
@@ -228,10 +243,14 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   if (access === "private" || access === "not_found") {
     setNoStore(res);
     if (access === "private") { res.status(403).json({ error: "This meme is private", private: true }); return; }
-    res.status(404).json({ error: "Meme not found" });
+    await answerMissing(res, slug);
     return;
   }
-  if (access === "removed") { res.status(410).json({ error: "This meme has been removed.", deleted: true }); return; }
+  if (access === "removed") {
+    setNoStore(res);
+    await answerMissing(res, slug);
+    return;
+  }
   // A private meme visible to its owner must never be cached publicly.
   if (!meme.isPublic) setNoStore(res);
   // A meme embedding a Someone Else Overhype is kept out of search engines
@@ -557,10 +576,12 @@ router.delete("/memes/:slug", async (req: Request, res: Response) => {
   if (meme.deletedAt) { res.status(410).json({ error: "Meme already deleted" }); return; }
 
   const stamp = await deletionStamp();
-  await db
+  // The maker's delete records why the address stopped working, when the meme was public (Phase 17, increment 2).
+  await db.transaction((tx) => withItemStatus(tx, "meme", meme.id, () => tx
     .update(memesTable)
     .set(stamp)
-    .where(and(eq(memesTable.id, meme.id), liveContent(memesTable)));
+    .where(and(eq(memesTable.id, meme.id), liveContent(memesTable)))
+    .returning({ id: memesTable.id }), { deletedBy: "maker", changed: (rows) => rows.length > 0 }));
 
   res.json({ success: true, purgeAfter: stamp.purgeAfter.toISOString() });
 });
@@ -605,11 +626,17 @@ router.post("/memes/:slug/restore", async (req: Request, res: Response) => {
   if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
   const slug = req.params["slug"] as string;
 
-  const [restored] = await db
-    .update(memesTable)
-    .set(RESTORED)
-    .where(and(eq(memesTable.permalinkSlug, slug), eq(memesTable.createdById, req.user.id), restorable(memesTable)))
-    .returning({ id: memesTable.id });
+  const userId = req.user.id;
+  const restored = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(memesTable)
+      .set(RESTORED)
+      .where(and(eq(memesTable.permalinkSlug, slug), eq(memesTable.createdById, userId), restorable(memesTable)))
+      .returning({ id: memesTable.id });
+    // Restored: its status record clears, unless something else still hides it.
+    if (row) await settleItemStatus(tx, "meme", row.id);
+    return row;
+  });
   if (!restored) { res.status(404).json({ error: "Nothing to restore" }); return; }
   res.json({ success: true });
 });

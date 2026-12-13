@@ -231,3 +231,23 @@ describe("an Overhype's page — who sees which buttons", () => {
     expect((await screen.findByTestId("overhype-byline")).textContent).toMatch(/Overhyped by Pat · .*2026/);
   });
 });
+
+describe("an Overhype's address that stopped working (Phase 17, increment 2)", () => {
+  it("a malformed link says it is missing characters, not that the Overhype is gone (round 1)", async () => {
+    renderAt("/o/bad-link", () => ok({ error: "Overhype not found", code: "BAD_ADDRESS" }, 404));
+    expect(await screen.findByText(/link is missing some characters/)).toBeTruthy();
+  });
+
+  it("a plain 404 reads as an Overhype that doesn't exist anymore", async () => {
+    renderAt("/o/nosuch", () => ok({ error: "Overhype not found" }, 404));
+    expect(await screen.findByText(/leads to an Overhype that doesn't exist anymore/)).toBeTruthy();
+  });
+
+  it("a removal says so plainly, and under review says only that", async () => {
+    renderAt("/o/gone1", () => ok({ error: "Overhype not available", code: "ITEM_REMOVED", reason: null }, 410));
+    expect(await screen.findByText("This Overhype was removed.")).toBeTruthy();
+    cleanup();
+    renderAt("/o/held1", () => ok({ error: "Overhype not available", code: "ITEM_UNDER_REVIEW", reason: null }, 410));
+    expect(await screen.findByText("This Overhype isn't available right now.")).toBeTruthy();
+  });
+});

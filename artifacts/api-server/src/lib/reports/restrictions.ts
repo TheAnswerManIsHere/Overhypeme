@@ -15,60 +15,17 @@
  * comment first; the high-level `restrict`/`lift` in `reports/actions.ts`
  * route comments there.
  */
-import { and, eq, getTableName, isNull, sql, type SQL } from "drizzle-orm";
-import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  commentsTable,
   contentRestrictionsTable,
-  factsTable,
-  memesTable,
-  uploadImageMetadataTable,
-  userAiImagesTable,
   type ReportTargetKind,
   type RestrictionCause,
 } from "@workspace/db/schema";
+import { hasStatusRecord, publiclyAvailable, settleFactStatus, settleItemStatus, withFactStatus } from "../itemStatus";
+export { restrictedSql, notRestrictedSql, keyOf, rowRestricted, rowNotRestricted, factPublic, factPublicRaw } from "./restrictionSql";
 
-export type Executor = Pick<typeof db, "select" | "insert" | "update" | "execute">;
-
-/**
- * The SQL expression for an unlifted restriction on (kind, key). `key` must
- * be qualified by its table's name (see `keyOf`): inside the subquery an
- * unqualified `id` would bind to `content_restrictions.id`.
- */
-export function restrictedSql(kind: ReportTargetKind, key: SQL): SQL<boolean> {
-  return sql<boolean>`EXISTS (
-    SELECT 1 FROM content_restrictions cr
-    WHERE cr.target_kind = ${kind} AND cr.target_key = (${key})::text AND cr.lifted_at IS NULL
-  )`.mapWith(Boolean);
-}
-
-export function notRestrictedSql(kind: ReportTargetKind, key: SQL): SQL<boolean> {
-  return sql<boolean>`NOT ${restrictedSql(kind, key)}`.mapWith(Boolean);
-}
-
-function qualified(table: PgTable, column: PgColumn): SQL {
-  return sql`${sql.identifier(getTableName(table))}.${sql.identifier(column.name)}`;
-}
-
-/** Each target kind's own key column, qualified by its table's name. */
-export const keyOf = {
-  meme: () => qualified(memesTable, memesTable.id),
-  overhype: () => qualified(userAiImagesTable, userAiImagesTable.id),
-  photo: () => qualified(uploadImageMetadataTable, uploadImageMetadataTable.objectPath),
-  fact: () => qualified(factsTable, factsTable.id),
-  comment: () => qualified(commentsTable, commentsTable.id),
-} as const satisfies Record<ReportTargetKind, () => SQL>;
-
-/** Restricted, as a selected column or WHERE term over the kind's own table. */
-export function rowRestricted(kind: ReportTargetKind): SQL<boolean> {
-  return restrictedSql(kind, keyOf[kind]());
-}
-
-/** Not restricted, as a WHERE term over the kind's own table. */
-export function rowNotRestricted(kind: ReportTargetKind): SQL<boolean> {
-  return notRestrictedSql(kind, keyOf[kind]());
-}
+export type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
 
 /** Whether one item is restricted now. */
 export async function isRestricted(kind: ReportTargetKind, key: string | number, executor: Executor = db): Promise<boolean> {
@@ -90,6 +47,11 @@ export interface RestrictionInput {
   cause: RestrictionCause;
   reportId?: number | null;
   placedBy?: string | null;
+  /**
+   * Placed on an item as it is created (its admission, in the transaction that inserted it): it was never
+   * publicly available, whatever its uncommitted public flag says, so no status record is written for it.
+   */
+  atAdmission?: boolean;
 }
 
 /**
@@ -99,12 +61,24 @@ export interface RestrictionInput {
  */
 export async function placeRestriction(tx: Executor, input: RestrictionInput): Promise<number> {
   const key = String(input.key);
+  // The item's status record (Phase 17, increment 2): whether it was public is captured before the hold,
+  // and settled only when this placement is new (a repeat changes nothing).
+  const kind = input.kind;
+  // A fact's restriction also hides its Overhypes, which say so with it.
+  if (kind === "fact") return (await withFactStatus(tx, Number(key), () => insertRestriction(tx, input, key))).id;
+  const wasPublic = hasStatusRecord(kind) && !input.atAdmission ? await publiclyAvailable(tx, kind, key) : false;
+  const placed = await insertRestriction(tx, input, key);
+  if (placed.isNew && hasStatusRecord(kind)) await settleItemStatus(tx, kind, key, { wasPublic });
+  return placed.id;
+}
+
+async function insertRestriction(tx: Executor, input: RestrictionInput, key: string): Promise<{ id: number; isNew: boolean }> {
   const inserted = await tx
     .insert(contentRestrictionsTable)
     .values({ targetKind: input.kind, targetKey: key, cause: input.cause, reportId: input.reportId ?? null, placedBy: input.placedBy ?? null })
     .onConflictDoNothing()
     .returning({ id: contentRestrictionsTable.id });
-  if (inserted[0]) return inserted[0].id;
+  if (inserted[0]) return { id: inserted[0].id, isNew: true };
   const [existing] = await tx
     .select({ id: contentRestrictionsTable.id })
     .from(contentRestrictionsTable)
@@ -116,7 +90,7 @@ export async function placeRestriction(tx: Executor, input: RestrictionInput): P
       isNull(contentRestrictionsTable.liftedAt),
     ))
     .limit(1);
-  return existing!.id;
+  return { id: existing!.id, isNew: false };
 }
 
 /**
@@ -134,8 +108,20 @@ export async function liftRestrictions(
     .update(contentRestrictionsTable)
     .set({ liftedAt: new Date(), liftedBy: by.liftedBy, liftReason: by.reason })
     .where(and(target, isNull(contentRestrictionsTable.liftedAt), sql`${contentRestrictionsTable.cause} <> 'child_safety'`))
-    .returning({ id: contentRestrictionsTable.id });
+    .returning({ id: contentRestrictionsTable.id, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey });
+  await settleLifted(tx, lifted);
   return lifted.length;
+}
+
+/** Settle the status record of every item whose restriction was just lifted: it clears only if nothing else still hides the item. */
+export async function settleLifted(tx: Executor, lifted: readonly { kind: string; key: string }[]): Promise<void> {
+  const seen = new Set<string>();
+  for (const { kind, key } of lifted) {
+    if (!hasStatusRecord(kind) || seen.has(`${kind}:${key}`)) continue;
+    seen.add(`${kind}:${key}`);
+    if (kind === "fact") await settleFactStatus(tx, Number(key));
+    else await settleItemStatus(tx, kind, key);
+  }
 }
 
 /** Whether child safety has accepted a hand-off about this item; its disposition then governs every copy. */
@@ -151,21 +137,6 @@ export async function childSafetyGoverns(kind: ReportTargetKind, key: string | n
     ))
     .limit(1);
   return rows.length > 0;
-}
-
-/**
- * A fact anyone may read: active and not restricted. Used wherever
- * `is_active` gates a public read; the restriction neither clears
- * `is_active` nor touches enrichment (plan, *Access under a restriction*).
- */
-export function factPublic(): SQL {
-  return and(eq(factsTable.isActive, true), rowNotRestricted("fact"))!;
-}
-
-/** The same over an aliased `facts` table in raw SQL. */
-export function factPublicRaw(alias: string): SQL {
-  const a = sql.raw(alias);
-  return sql`(${a}.is_active AND ${notRestrictedSql("fact", sql`${a}.id`)})`;
 }
 
 /** The refusal when a member's profile photo is hidden while a report is reviewed. */

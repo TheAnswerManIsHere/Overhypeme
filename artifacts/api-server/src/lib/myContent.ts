@@ -2,6 +2,7 @@
  * @purpose My content's data layer (launch Phase 5, plan S2/S18): one page at a time of a member's live photos, generated images and memes, their Recently deleted list, and the delete and restore of a photo or a generated image. Deleting stamps `deleted_at` and `purge_after`; nothing in storage changes until the content purger (`jobs/contentPurger.ts`) runs after the restore window.
  * @subsystem studio
  */
+import { settleItemStatus, withItemStatus } from "./itemStatus";
 import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
 import { db } from "@workspace/db";
@@ -302,22 +303,27 @@ export async function listAiImagesPage(
 export async function deleteAiImage(userId: string, id: number): Promise<ContentChangeResult> {
   const t = userAiImagesTable;
   const stamp = await deletionStamp();
-  const [row] = await db
+  // The maker's delete records why an Overhype's address stopped working, when it was public (Phase 17, increment 2).
+  const [row] = await db.transaction((tx) => withItemStatus(tx, "overhype", id, () => tx
     .update(t)
     .set(stamp)
     .where(and(eq(t.id, id), eq(t.userId, userId), liveContent(t), aiImageIsOwnersOwn(t)))
-    .returning({ id: t.id });
+    .returning({ id: t.id }), { deletedBy: "maker", changed: (rows) => rows.length > 0 }));
   return row ? "ok" : "not_found";
 }
 
 /** Restores a deleted generated image inside the window. */
 export async function restoreAiImage(userId: string, id: number): Promise<ContentChangeResult> {
   const t = userAiImagesTable;
-  const [row] = await db
-    .update(t)
-    .set(RESTORED)
-    .where(and(eq(t.id, id), eq(t.userId, userId), restorable(t)))
-    .returning({ id: t.id });
+  const [row] = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(t)
+      .set(RESTORED)
+      .where(and(eq(t.id, id), eq(t.userId, userId), restorable(t)))
+      .returning({ id: t.id });
+    if (rows[0]) await settleItemStatus(tx, "overhype", id);
+    return rows;
+  });
   return row ? "ok" : "not_found";
 }
 

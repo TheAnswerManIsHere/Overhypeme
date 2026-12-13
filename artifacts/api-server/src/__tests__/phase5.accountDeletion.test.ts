@@ -157,7 +157,8 @@ describe("the account deletion state machine (T3)", () => {
 
     const sessions = await db.select().from(sessionsTable).where(eq(sessionsTable.userId, userId));
     assert.equal(sessions.length, 0, `every session is gone, ${otherSid.slice(0, 4)}… included`);
-    assert.equal((await request(makeApp()).get(`/api/memes/${saved.permalinkSlug}`)).status, 410, "the meme is hidden at once");
+    // Hidden at once; to a visitor, a leaving account's meme answers as not found (Phase 17, increment 2: no status record for it).
+    assert.equal((await request(makeApp()).get(`/api/memes/${saved.permalinkSlug}`)).status, 404, "the meme is hidden at once");
     assert.equal((await request(makeApp()).get(`/api/storage${uploadKey}`)).status, 404, "the photo too");
 
     // Signing in again during the window: only keeping the account is allowed.

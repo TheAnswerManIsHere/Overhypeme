@@ -2,7 +2,8 @@
  * @purpose Shared not-allowed UI, as a full page or an inline panel: sign-in for a login reason (with a return path) or Go Legendary to /pricing for a Legendary reason.
  * @subsystem frontend-shell
  */
-import { Lock, ShieldAlert } from "lucide-react";
+import type { ReactNode } from "react";
+import { Lock } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { accountHrefFrom, accountHrefHere } from "@/lib/account-entry";
 import { Button } from "@/components/ui/Button";
@@ -21,8 +22,8 @@ export interface AccessGateProps {
    * "sm" — inline box in-place, no centering wrapper, w-6 icon.
    */
   size?: "sm" | "lg";
-  /** Override the default description text. */
-  description?: string;
+  /** Override the default description (a voice-library line, usually). */
+  description?: ReactNode;
   /**
    * Path to redirect back to after login (page & panel variants).
    * Defaults to window.location.pathname when not provided.
@@ -59,10 +60,10 @@ export function AccessGate({
   // ── Page variant ─────────────────────────────────────────────────────────────
   if (variant === "page") {
     const title =
-      reason === "login" ? "Restricted Area" : "Legendary Required";
+      reason === "login" ? "Members only" : "Legendary Required";
     const defaultDesc =
       reason === "login"
-        ? "You must be signed in to access this page."
+        ? "Sign in to see this page."
         : "This page requires a Legendary membership.";
     const actionLabel =
       reason === "login" ? "Sign up or sign in" : "Go Legendary";
@@ -71,7 +72,7 @@ export function AccessGate({
 
     return (
       <div className={cn("max-w-2xl mx-auto px-4 py-24 text-center", className)}>
-        <ShieldAlert className="w-20 h-20 text-primary mx-auto mb-6 opacity-80" />
+        <Lock className="w-20 h-20 text-primary mx-auto mb-6 opacity-80" aria-hidden="true" />
         <h1 className="text-4xl font-display uppercase mb-4 text-foreground">
           {title}
         </h1>
@@ -103,7 +104,7 @@ export function AccessGate({
   const iconSize = isLg ? "w-8 h-8" : "w-6 h-6";
   const padding = isLg ? "p-8 space-y-3" : "p-5 space-y-2";
 
-  const title = reason === "login" ? "Sign In Required" : "Legendary Feature";
+  const title = reason === "login" ? "Members only" : "Legendary Feature";
   const defaultDesc =
     reason === "login"
       ? "Sign in to access this feature."

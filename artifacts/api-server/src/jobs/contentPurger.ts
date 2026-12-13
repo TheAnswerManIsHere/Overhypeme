@@ -2,6 +2,7 @@
  * @purpose The content purger (launch Phase 5, plan "The purge job"): hourly, it removes from Overhype.me every photo, generated image and meme whose owner deleted it more than the restore window ago. Each row is claimed under its owner's lock and re-read, its storage objects deleted through preserve-before-change (the 7-day media backup keeps them, S15), then the row itself.
  * @subsystem studio
  */
+import { dropOnPurge } from "../lib/itemStatus";
 import type { ReportTargetKind } from "@workspace/db/schema";
 import { keyOf } from "../lib/reports/restrictions";
 import { destroyStoredFiles, holdBoundaryShared, preservationBlockedSql } from "../lib/reports/preservation";
@@ -163,6 +164,8 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
         .where(eq(generated.id, id));
       if (row && row.own && row.others === 0) await destroyStoredFiles(tx, storage, aiImageObjectPaths(row));
       await tx.delete(generated).where(eq(generated.id, id));
+      // A maker's delete stops explaining itself at the purge; a removal's record stays (Q60: 1).
+      await dropOnPurge(tx, "overhype", [id]);
     },
   }, now, result.generated);
 
@@ -177,6 +180,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
       if (row) await destroyStoredFiles(tx, storage, memeObjectPaths(row.slug));
       await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, id)));
       await tx.delete(memes).where(eq(memes.id, id));
+      await dropOnPurge(tx, "meme", [id]);
     },
   }, now, result.memes);
   const total = result.photos.selected + result.generated.selected + result.memes.selected;

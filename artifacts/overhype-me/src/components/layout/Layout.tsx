@@ -105,7 +105,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           (launch Phase 14). pb-24 on mobile clears the fixed tab bar. */}
       <footer className="w-full bg-black border-t border-border pt-10 pb-24 md:py-12 mt-auto">
         <div className="max-w-7xl mx-auto px-4 text-center">
-          <div className="hidden md:block font-display text-4xl text-border mb-4 uppercase tracking-widest">Overhype.me</div>
+          <div className="hidden md:block font-display text-4xl text-muted-foreground/70 mb-4 uppercase tracking-widest">Overhype.me</div>
           <p className="hidden md:block text-muted-foreground text-sm max-w-md mx-auto">
             The world's most personalized facts database. Enter your name. Become legendary.
           </p>
@@ -114,9 +114,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/pricing" className="text-muted-foreground hover:text-primary" data-testid="footer-pricing">Pricing</Link>
             <span className="mx-2 text-border" aria-hidden="true">·</span>
             <Link href="/support" className="text-muted-foreground hover:text-primary" data-testid="footer-support">Contact support</Link>
+            <span className="mx-2 text-border" aria-hidden="true">·</span>
             <Link href="/report" className="text-muted-foreground hover:text-primary" data-testid="footer-report">Report something</Link>
           </div>
-          <div className="mt-6 text-xs text-border tracking-wider">
+          <div className="mt-6 text-xs text-muted-foreground tracking-wider">
             © {new Date().getFullYear()} Availeron Consulting, Inc. ALL RIGHTS RESERVED.
           </div>
         </div>

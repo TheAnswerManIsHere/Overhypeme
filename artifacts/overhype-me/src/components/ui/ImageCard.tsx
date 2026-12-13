@@ -5,6 +5,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { pickVoiceLine } from "@/lib/voiceLines";
 import { createPortal } from "react-dom";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { Link } from "wouter";
@@ -436,7 +437,7 @@ export function ImageCard({
     try { await navigator.clipboard.writeText(permalink); }
     catch { toast({ variant: "destructive", title: "Couldn't copy the link", description: "Open it and copy the address from the address bar." }); return; }
     setCopied(true);
-    toast({ title: "Link copied", duration: 2000 });
+    toast({ title: pickVoiceLine("linkCopied"), duration: 2000 });
     setTimeout(() => setCopied(false), 2000);
   }, [permalink, toast]);
 

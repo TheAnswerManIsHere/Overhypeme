@@ -42,6 +42,7 @@ import type {
   HandleBrowserLoginCallbackParams,
   HashtagListResponse,
   HealthStatus,
+  ItemUnavailable,
   ListCommentsParams,
   ListFactMemesParams,
   ListFactsParams,
@@ -2008,7 +2009,7 @@ export const getGetFactQueryKey = (factId: number) => {
 
 export const getGetFactQueryOptions = <
   TData = Awaited<ReturnType<typeof getFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   factId: number,
   options?: {
@@ -2039,11 +2040,11 @@ export const getGetFactQueryOptions = <
 export type GetFactQueryResult = NonNullable<
   Awaited<ReturnType<typeof getFact>>
 >;
-export type GetFactQueryError = ErrorType<ErrorEnvelope>;
+export type GetFactQueryError = ErrorType<ErrorEnvelope | ItemUnavailable>;
 
 export function useGetFact<
   TData = Awaited<ReturnType<typeof getFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   factId: number,
   options: {
@@ -2066,7 +2067,7 @@ export function useGetFact<
 };
 export function useGetFact<
   TData = Awaited<ReturnType<typeof getFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   factId: number,
   options?: {
@@ -2089,7 +2090,7 @@ export function useGetFact<
 };
 export function useGetFact<
   TData = Awaited<ReturnType<typeof getFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   factId: number,
   options?: {
@@ -2108,7 +2109,7 @@ export function useGetFact<
 
 export function useGetFact<
   TData = Awaited<ReturnType<typeof getFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   factId: number,
   options?: {
@@ -4440,7 +4441,7 @@ export const getGetMemeBySlugQueryKey = (slug: string) => {
 
 export const getGetMemeBySlugQueryOptions = <
   TData = Awaited<ReturnType<typeof getMemeBySlug>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {
@@ -4473,11 +4474,13 @@ export const getGetMemeBySlugQueryOptions = <
 export type GetMemeBySlugQueryResult = NonNullable<
   Awaited<ReturnType<typeof getMemeBySlug>>
 >;
-export type GetMemeBySlugQueryError = ErrorType<ErrorEnvelope>;
+export type GetMemeBySlugQueryError = ErrorType<
+  ErrorEnvelope | ItemUnavailable
+>;
 
 export function useGetMemeBySlug<
   TData = Awaited<ReturnType<typeof getMemeBySlug>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options: {
@@ -4500,7 +4503,7 @@ export function useGetMemeBySlug<
 };
 export function useGetMemeBySlug<
   TData = Awaited<ReturnType<typeof getMemeBySlug>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {
@@ -4523,7 +4526,7 @@ export function useGetMemeBySlug<
 };
 export function useGetMemeBySlug<
   TData = Awaited<ReturnType<typeof getMemeBySlug>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {
@@ -4542,7 +4545,7 @@ export function useGetMemeBySlug<
 
 export function useGetMemeBySlug<
   TData = Awaited<ReturnType<typeof getMemeBySlug>>,
-  TError = ErrorType<ErrorEnvelope>,
+  TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {

@@ -2,6 +2,7 @@
  * @purpose The global search results page `/search` (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §4, increment 4): with no query, the box, the member's recent searches and a prompt; with one, every public match grouped by type with a total each and a way to see all of a type, which pages one type at a time (`?type=`). It reads the same search as the nav's suggestions and never writes history: loading a results address is not a submit. An old `/search?q=#tag` address goes to the Facts list filtered to that tag.
  * @subsystem public-site
  */
+import { VoiceLine } from "@/components/VoiceLine";
 import type { ReactNode } from "react";
 import { Link, Redirect, useSearch } from "wouter";
 import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -219,7 +220,8 @@ function NoMatches({ q, type }: { q: string; type?: SearchType }) {
       <h2 className="font-display text-2xl uppercase text-muted-foreground">
         No {type ? TYPE_LABEL[type].toLowerCase() : "matches"} for “{q}”
       </h2>
-      <p className="mt-2 text-muted-foreground/80">Every word has to appear. Try fewer words, or browse the facts.</p>
+      <p className="mt-2 text-muted-foreground/80"><VoiceLine k="searchNoMatches" /></p>
+      <p className="mt-1 text-sm text-muted-foreground/80">Every word has to appear. Try fewer words, or browse the facts.</p>
       <Link href="/" className="mt-4 inline-block font-medium text-primary hover:underline" data-testid="search-browse-facts">Browse the Facts list</Link>
     </div>
   );

@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, Suspense } from "react";
+import { MissingItem, missingOf } from "@/components/MissingItem";
+import { VoiceLine } from "@/components/VoiceLine";
 import { scrollBehavior } from "@/lib/motion";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { useRoute, Link, useLocation, useSearch } from "wouter";
@@ -15,7 +17,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { AdSlot } from "@/components/AdSlot";
 
-import { AlertCircle, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
@@ -74,7 +76,9 @@ async function fetchMemes(factId: number, visibility: "community" | "my-public" 
 
 export default function FactDetail() {
   const [, params] = useRoute("/facts/:id/:sub?");
-  const factId = parseInt(params?.id || "0", 10);
+  // An address that is not a whole number is malformed, never fetched (Phase 17, increment 2).
+  const addressOk = /^[1-9]\d{0,15}$/.test(params?.id ?? "");
+  const factId = addressOk ? parseInt(params!.id!, 10) : 0;
   const isMemeRoute = params?.sub === "meme";
   // The Overhype page (plan PLAN_PHASE7_OVERHYPES.md §6): /facts/:id/overhype,
   // optionally ?gag=<id> to start on a gag. The old /picture address redirects.
@@ -90,8 +94,9 @@ export default function FactDetail() {
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
 
-  const { data: fact, isLoading: factLoading, error: factError } = useGetFact(factId, {
-    query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId }
+  const { data: fact, isLoading: factLoading, error: factError, refetch: refetchFact } = useGetFact(factId, {
+    // A load that failed is retried; an answer saying why the fact is missing is final.
+    query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId, retry: (count, err) => count < 2 && missingOf(err).kind === "load_failed" }
   });
   const heroPictures = useHeroPictures(factId ? [factId] : []);
   // Asking to make a meme or an Overhype while signed out goes straight to
@@ -221,14 +226,15 @@ export default function FactDetail() {
   const [shareOpen, setShareOpen] = useState(false);
   const shareHandled = useRef(false);
   useEffect(() => {
-    if (!shareOnArrival || shareHandled.current || !contentReady || !factId) return;
+    // Only a fact that loaded shares: a pending share would make a dead end ask for a name (round 1).
+    if (!shareOnArrival || shareHandled.current || !contentReady || !factId || !fact) return;
     shareHandled.current = true;
     const params = new URLSearchParams(window.location.search);
     params.delete("share");
     const rest = params.toString();
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
     askBefore(() => setShareOpen(true));
-  }, [shareOnArrival, contentReady, factId, askBefore]);
+  }, [shareOnArrival, contentReady, factId, fact, askBefore]);
 
   // Signed out, only a fact with nothing to draw yet stays here, to offer a meme instead; it needs no name (Issue #1731, version 3).
   const showPictureFlow = isPictureRoute && (builderReady || (!authLoading && !isAuthenticated && fact?.canOverhype === false));
@@ -248,8 +254,12 @@ export default function FactDetail() {
   }
 
 
+  if (!addressOk) return <MissingItem item="fact" missing={{ kind: "bad_address" }} />;
+  // A settled failure comes before the identity hold, so the missing-item screen mounts and holds the name ask
+  // back (round 1); only a fact that loaded waits for the identity it renders with.
+  if (!factLoading && factError) return <MissingItem item="fact" missing={missingOf(factError)} onRetry={() => void refetchFact()} />;
   if (factLoading || !contentReady) return <Layout><div className="flex h-[50vh] items-center justify-center"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div></Layout>;
-  if (factError || !fact) return <Layout><div className="max-w-2xl mx-auto mt-20 p-8 bg-destructive/10 border-2 border-destructive text-center"><AlertCircle className="w-16 h-16 text-destructive mx-auto mb-4"/><h2 className="text-3xl font-display text-destructive uppercase">Classified Record Not Found</h2></div></Layout>;
+  if (!fact) return <MissingItem item="fact" missing={{ kind: "not_found" }} />;
 
   return (
     <Layout>
@@ -502,11 +512,8 @@ export default function FactDetail() {
               </div>
             ) : galleryTab === "mine" ? (
               <div className="mb-6 p-8 md:p-10 text-center bg-gradient-to-br from-primary/15 via-primary/5 to-transparent border-2 border-primary/40 rounded-2xl">
-                <h4 className="text-xl md:text-2xl font-display font-bold uppercase tracking-tight text-foreground mb-2">
-                  You haven't made one yet
-                </h4>
-                <p className="text-sm text-muted-foreground mb-6 max-w-md mx-auto">
-                  Make this fact yours.
+                <p className="text-lg md:text-xl font-bold text-foreground mb-6 max-w-md mx-auto">
+                  <VoiceLine k="factNoMemeOfYours" />
                 </p>
                 <PausedWhenReadOnly>
                 <Button
@@ -523,7 +530,7 @@ export default function FactDetail() {
             ) : (
               <div className="py-12 text-center border-2 border-dashed border-border rounded-2xl mb-6">
                 <p className="text-muted-foreground">
-                  No community memes yet. Be the first!
+                  <VoiceLine k="factNoMemesAtAll" />
                 </p>
               </div>
             );

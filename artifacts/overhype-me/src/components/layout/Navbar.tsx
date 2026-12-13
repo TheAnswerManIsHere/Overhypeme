@@ -215,7 +215,7 @@ export function Navbar() {
                   <AccountMenuAvatarTrigger avatarUrl={navAvatarUrl} fallbackInitial={accountFallbackInitial} onClick={() => setLocation("/profile")} />
                 </>
               ) : (
-                <Button variant="primary" size="sm" onClick={() => setLocation(loginHrefHere())} className="gap-2 whitespace-nowrap">
+                <Button variant="outlinePrimary" size="sm" onClick={() => setLocation(loginHrefHere())} className="gap-2 whitespace-nowrap">
                   <LogIn className="w-4 h-4" /> SIGN IN
                 </Button>
               ))}

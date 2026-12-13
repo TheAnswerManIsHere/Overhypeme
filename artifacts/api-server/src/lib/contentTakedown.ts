@@ -2,6 +2,8 @@
  * @purpose An admin's takedown of a member's meme, Overhype or photo (image-surface audit R9, Issue #875; Overhypes: plan PLAN_PHASE7_OVERHYPES.md §2): the content leaves every surface at once, its owner cannot restore it, and the content purger removes it from storage on its next hourly run. Quarantined content (a moderation-scan match, held as evidence) is never taken down here: it is already off every surface and must not be purged. Each takedown is recorded as an admin action. Taking down a member's profile photo also ends Google's automatic picture for them (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q16).
  * @subsystem studio
  */
+import { withItemStatus } from "./itemStatus";
+import { resolveTarget } from "./reports/targets";
 import { releaseVendorCopiesForUploads } from "./vendorCleanup";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { db } from "@workspace/db";
@@ -39,7 +41,12 @@ export async function takeDownContent(
   const ended = { deletedAt: sql`coalesce(deleted_at, ${now.toISOString()}::timestamptz)`, purgeAfter: now };
 
   return db.transaction(async (tx): Promise<TakedownResult> => {
-    const result = await takeDown(tx);
+    // A meme's or an Overhype's status record says it was removed (Phase 17, increment 2), when it was public.
+    const target = item.kind === "photo" ? null : await resolveTarget(item.kind, item.key, tx);
+    const statusKey = target?.exists ? target.key : null;
+    const result = statusKey === null
+      ? await takeDown(tx)
+      : await withItemStatus(tx, item.kind as "meme" | "overhype", statusKey, () => takeDown(tx), { deletedBy: "takedown", changed: (r) => r.status === "ok" });
     if (result.status === "ok") {
       // The record commits with the takedown. A photo belongs to no fact, so its
       // row names neither a fact nor a review; the detail says what it was.

@@ -14,6 +14,7 @@
  * a fact in moderation is worked on from its review. Locks follow the lock rule
  * (lib/reviewLocks.ts): the fact row, then its gag rows.
  */
+import { settleFactStatus, withFactStatus } from "./itemStatus";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, factsTable, factGagsTable, factHashtagsTable, memesTable, userAiImagesTable, commentsTable } from "@workspace/db";
 import { detachHashtags } from "./factHashtags";
@@ -132,7 +133,9 @@ export async function deactivateFact(factId: number, adminId: string): Promise<F
     const fact = await lockApprovedFact(tx, factId);
     if (!fact) return { kind: "not_found" } as const;
     if (!fact.isActive) return { kind: "already", isActive: false } as const;
-    await tx.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, factId));
+    // Its status record says it was removed, when it was public (Phase 17, increment 2).
+    // Its Overhypes leave with it, and say so (Phase 17, increment 2, round 1).
+    await withFactStatus(tx, factId, () => tx.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, factId)));
     await recordAdminAction({ factId }, adminId, "deactivate", {}, tx);
     return { kind: "done", value: { isActive: false } } as const;
   });
@@ -153,6 +156,7 @@ export async function reactivateFact(factId: number, adminId: string): Promise<F
     const check = await checkGoLive(factId, "published", tx, gags);
     if (!check.ok) return { kind: "go_live", check, error: describeGoLive(check) } as const;
     await tx.update(factsTable).set({ isActive: true }).where(eq(factsTable.id, factId));
+    await settleFactStatus(tx, factId);
     await recordAdminAction({ factId }, adminId, "reactivate", {}, tx);
     return { kind: "done", value: { isActive: true } } as const;
   });

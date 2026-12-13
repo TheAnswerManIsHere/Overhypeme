@@ -169,7 +169,10 @@ describe("rank is the fact's, not the response's", () => {
     const restricted = await fact(`tother${RUN}`, { heat: 1e15 + 10 });
     await restrict(restricted);
     assert.equal(rankMap(await all(app, { hashtag: filtered, sort: "trending" })).get(newer), byPageOfOne.get(newer), "a restricted fact shifts nobody");
-    assert.equal((await request(app).get(`/facts/${restricted}`)).status, 404, "nor has a page");
+    // Its page says only that it is under review (Phase 17, increment 2); it has no content and no rank.
+    const restrictedPage = await request(app).get(`/facts/${restricted}`);
+    assert.equal(restrictedPage.status, 410, "nor has a page");
+    assert.equal(restrictedPage.body.code, "ITEM_UNDER_REVIEW");
   });
 
   it("G.O.A.T: equal Wilson goes older first; unrated and 👎-only facts number on after every rated one, none sharing; the number is the fact page's, under any filter", async () => {

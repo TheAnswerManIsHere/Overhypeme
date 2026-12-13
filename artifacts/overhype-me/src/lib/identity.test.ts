@@ -85,6 +85,17 @@ describe("shouldAskForIdentity", () => {
     expect(ask({ location: "/loginx", landingLocation: "/loginx" })).toBe(true);
   });
 
+  it("never asks a signed-out visitor on a members-only page, even after an action waits there (F58)", () => {
+    for (const path of ["/library", "/profile", "/activity", "/submit", "/library/"]) {
+      expect(ask({ location: path, landingLocation: "/search", landingLapsed: true })).toBe(false);
+      expect(ask({ location: path, landingLocation: path, actionPending: true })).toBe(false);
+    }
+    // Signed in, a members-only page asks an incomplete account like any page.
+    expect(ask({ auth: "signedIn", location: "/library", landingLocation: "/library", accountDisplayName: null, accountPronouns: null })).toBe(true);
+    // A near-miss sibling still asks.
+    expect(ask({ location: "/libraryx", landingLocation: "/libraryx" })).toBe(true);
+  });
+
   it("does not ask on the shared meme the visit landed on", () => {
     expect(ask({ location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
   });
@@ -277,5 +288,14 @@ describe("a dismissed tab (#1557)", () => {
   it("does not undo the shared-meme landing exception", () => {
     expect(ask({ location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
     expect(ask({ dismissed: true, location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
+  });
+});
+
+describe("a dead end (Phase 17, increment 2)", () => {
+  it("never asks while the not-found page or a missing-item screen shows, unless an action waits", () => {
+    const base = { auth: "signedOut" as const, completeness: NONE, location: "/nope", landingLocation: "/nope", landingLapsed: false };
+    expect(shouldAskForIdentity({ ...base, deadEnd: true })).toBe(false);
+    expect(shouldAskForIdentity({ ...base, deadEnd: false })).toBe(true);
+    expect(shouldAskForIdentity({ ...base, deadEnd: true, actionPending: true })).toBe(true);
   });
 });

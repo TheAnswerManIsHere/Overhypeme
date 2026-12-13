@@ -379,12 +379,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FactDetail"
+        "400":
+          description: A malformed address (code BAD_ADDRESS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Not found
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: Was public, and is no longer available; says why (Phase 17, increment 2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemUnavailable"
 
   /facts/{factId}/related:
     get:
@@ -975,6 +987,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: Was public, and is no longer available; says why (Phase 17, increment 2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemUnavailable"
 
   /facts/{factId}/memes:
     get:
@@ -1255,6 +1273,26 @@ components:
             Member-facing. Text that is product copy by design (a photo refusal's reason, a comment
             held for review), filled in only by handlers that mean it. The one path by which server
             text reaches a member.
+
+    ItemUnavailable:
+      type: object
+      description: |
+        A fact, meme or Overhype that was publicly available and no longer is (Phase 17, increment 2), from its
+        item status record. Answered only for an item that was public immediately before it was first hidden;
+        anything else answers as one that never existed. The client words it; `error` is never shown.
+      required: [error, code]
+      properties:
+        error:
+          type: string
+          description: Developer text. Never shown to a member.
+        code:
+          type: string
+          enum: [ITEM_DELETED, ITEM_UNDER_REVIEW, ITEM_REMOVED]
+        reason:
+          type: string
+          nullable: true
+          enum: [copyright, guidelines, null]
+          description: A removal's one public reason (Q20), when a report's outcome establishes it.
 
     Hashtag:
       type: object

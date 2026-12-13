@@ -79,7 +79,7 @@ describe("CreditsCard", () => {
   it("says so when there are no changes yet", async () => {
     stub(() => ({ balance: 0, hasOlder: false, matches: null, lines: [] }));
     renderCard();
-    expect(await screen.findByText("No credit changes yet.")).toBeTruthy();
+    expect(await screen.findByText(/^No credit changes yet\./)).toBeTruthy();
   });
 
   it("shows a retry when the first read fails, and loads on retry", async () => {

@@ -56,13 +56,23 @@ test.describe("Identity flow, Phase 1", () => {
     await expectNoSheet(page);
   });
 
-  test("the sheet opens on the not-found page and never on sign-in or password pages", async ({ page }) => {
-    await page.goto("/no-such-page-e2e");
+  test("the sheet opens on an ordinary page and never on the not-found page, sign-in or password pages", async ({ page }) => {
+    await page.goto("/search?q=e2e");
     await expect(sheet(page)).toBeVisible();
-    for (const path of ["/login", "/forgot-password"]) {
+    // A dead end says what happened and offers a way back, never a name ask first (Phase 17, increment 2).
+    for (const path of ["/no-such-page-e2e", "/login", "/forgot-password"]) {
       await page.goto(path);
       await expectNoSheet(page);
     }
+  });
+
+  test("moving within the site to a fact that does not exist shows why, with no sheet (Phase 17, increment 2, round 1)", async ({ page }) => {
+    await page.goto("/search?q=e2e");
+    await expect(sheet(page)).toBeVisible();
+    // Leave the landing page inside the app, so the fact page's landing exception has lapsed.
+    await page.evaluate(() => { window.history.pushState({}, "", "/facts/999999999"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(page.getByTestId("missing-item")).toBeVisible();
+    await expectNoSheet(page);
   });
 
   test("a cold visitor on a tablet reaches the report form and the contact page with no sheet (#1547)", async ({ page }) => {

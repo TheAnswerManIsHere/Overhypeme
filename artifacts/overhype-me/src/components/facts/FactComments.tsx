@@ -20,6 +20,8 @@ import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Input";
 import { AccessGate } from "@/components/AccessGate";
+import { VoiceLine } from "@/components/VoiceLine";
+import { pickVoiceLine } from "@/lib/voiceLines";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { useAskBefore, useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { isReadOnlyNow, isReadOnlyRefusal } from "@/lib/readOnlyNotice";
@@ -161,7 +163,7 @@ export function FactComments({
   const afterPosted = (data: { status?: string; holdReason?: HoldReason | null }) => {
     if (data.status === "published") {
       setHeldReason(null);
-      toast({ title: "Comment posted", duration: 3000 });
+      toast({ title: pickVoiceLine("commentPosted"), duration: 3000 });
     } else {
       setHeldReason(data.holdReason ?? "new_member");
     }
@@ -483,7 +485,7 @@ export function FactComments({
         <AccessGate
           reason="login"
           size="sm"
-          description="Sign in to comment."
+          description={<VoiceLine k="wallComment" />}
           returnTo={`/facts/${fact.id}`}
         />
       );
@@ -622,7 +624,7 @@ export function FactComments({
         {comments.map(renderDetailRow)}
         {comments.length === 0 && (
           <p className="text-muted-foreground py-8 text-center border-2 border-dashed border-border rounded-sm">
-            No comments yet.
+            <VoiceLine k="noComments" />
           </p>
         )}
       </div>

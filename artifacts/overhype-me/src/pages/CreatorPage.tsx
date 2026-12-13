@@ -5,6 +5,7 @@
  * What is listed is the server's (`GET /api/creators/:handle/:kind`, the
  * privacy rule's "listable to the public"): this page shows what it is given.
  */
+import { VoiceLine } from "@/components/VoiceLine";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -75,8 +76,8 @@ export default function CreatorPage() {
       <Layout>
         <div className="mx-auto mt-20 max-w-xl p-8 text-center" data-testid="creator-not-found">
           <UserX className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-          <h1 className="font-display text-3xl uppercase">No one here</h1>
-          <p className="mt-2 text-sm text-muted-foreground">There's no creator page at @{handle}.</p>
+          <h1 className="font-display text-3xl uppercase">Page not found</h1>
+          <p className="mt-2 text-sm text-muted-foreground"><VoiceLine k="creatorNotFound" values={{ handle }} /></p>
           <Link href="/" className="mt-4 inline-block underline">Back to the facts</Link>
         </div>
       </Layout>
@@ -119,7 +120,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
 
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="creator-counts">
           {([
-            ["Memes", c.counts.memes], ["Overhypes", c.counts.overhypes], ["Facts", c.counts.facts], ["Reactions received", c.reactionsReceived],
+            ["Memes", c.counts.memes], ["Overhypes", c.counts.overhypes], ["Facts submitted, live", c.counts.facts], ["Reactions received", c.reactionsReceived],
           ] as const).map(([label, n]) => (
             <div key={label} className="rounded-md border border-white/10 bg-white/5 p-3">
               <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
@@ -130,7 +131,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
 
         {total === 0 ? (
           <p className="mt-12 text-center text-muted-foreground" data-testid="creator-empty">
-            {c.isYou ? "Nothing public yet. What you make public shows here." : "Nothing public yet."}
+            {c.isYou ? "Nothing public yet. What you make public shows here." : <VoiceLine k="creatorNothingPublic" />}
           </p>
         ) : (
           <>

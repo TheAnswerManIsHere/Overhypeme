@@ -158,6 +158,44 @@ export interface ErrorEnvelope {
   memberMessage?: string;
 }
 
+export type ItemUnavailableCode =
+  (typeof ItemUnavailableCode)[keyof typeof ItemUnavailableCode];
+
+export const ItemUnavailableCode = {
+  ITEM_DELETED: "ITEM_DELETED",
+  ITEM_UNDER_REVIEW: "ITEM_UNDER_REVIEW",
+  ITEM_REMOVED: "ITEM_REMOVED",
+} as const;
+
+/**
+ * A removal's one public reason (Q20), when a report's outcome establishes it.
+ * @nullable
+ */
+export type ItemUnavailableReason =
+  | (typeof ItemUnavailableReason)[keyof typeof ItemUnavailableReason]
+  | null;
+
+export const ItemUnavailableReason = {
+  copyright: "copyright",
+  guidelines: "guidelines",
+} as const;
+
+/**
+ * A fact, meme or Overhype that was publicly available and no longer is (Phase 17, increment 2), from its
+ * item status record. Answered only for an item that was public immediately before it was first hidden;
+ * anything else answers as one that never existed. The client words it; `error` is never shown.
+ */
+export interface ItemUnavailable {
+  /** Developer text. Never shown to a member. */
+  error: string;
+  code: ItemUnavailableCode;
+  /**
+   * A removal's one public reason (Q20), when a report's outcome establishes it.
+   * @nullable
+   */
+  reason?: ItemUnavailableReason;
+}
+
 export interface Hashtag {
   id: number;
   name: string;

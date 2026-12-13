@@ -80,7 +80,7 @@ describe("a held comment says why it waits", () => {
     it(`${variant}: a published comment is announced and the form stays open`, () => {
       post(variant);
       act(() => onSuccess!({ status: "published", holdReason: null }));
-      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Comment posted" }));
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(/^Comment posted\./) }));
       expect(screen.queryByText(heldMessage("new_member"))).toBeNull();
     });
 

@@ -246,7 +246,10 @@ describe("comments and restrictions", () => {
     const app = buildTestApp({ kind: "authenticated", userId: author }, express.Router().use(factsRouter, memesRouter));
     assert.equal((await request(app).get(`/api/facts/${f.id}`)).status, 200);
     const restriction = await placeRestriction(db, { kind: "fact", key: f.id, cause: "report" });
-    assert.equal((await request(app).get(`/api/facts/${f.id}`)).status, 404);
+    // A fact that was public says only that it is under review (Phase 17, increment 2).
+    const hidden = await request(app).get(`/api/facts/${f.id}`);
+    assert.equal(hidden.status, 410);
+    assert.equal(hidden.body.code, "ITEM_UNDER_REVIEW");
     const [stillActive] = await db.select({ a: factsTable.isActive }).from(factsTable).where(eq(factsTable.id, f.id));
     assert.equal(stillActive!.a, true, "the restriction never clears is_active");
     await liftRestrictions(db, { id: restriction }, { liftedBy: admin, reason: "test" });

@@ -2,6 +2,7 @@
  * @purpose The Library's Submissions tab (plan PLAN_LIBRARY_SUBMISSIONS.md): everything the owner submitted for moderation, by type (Facts, Comments) and by status (Under Review, Approved & Live, Declined, No longer live), each with its true count, a plain line on what the status means, search, sort and paging; the view lives in the page address.
  * @subsystem public-site
  */
+import { useVoiceLine } from "@/lib/voiceLines";
 import { useMemo } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -279,6 +280,7 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
 function EmptyState({ type, status, q, typeIsEmpty, onClearSearch }: {
   type: SubmissionType; status: SubmissionStatus; q: string; typeIsEmpty: boolean; onClearSearch: () => void;
 }) {
+  const noFactsLine = useVoiceLine("libraryNoSubmittedFacts");
   let title: string;
   let detail: string | null = null;
   let action: React.ReactNode = null;
@@ -290,7 +292,7 @@ function EmptyState({ type, status, q, typeIsEmpty, onClearSearch }: {
       : "The filter looks at the words of your comments.";
     action = <Button variant="outline" onClick={onClearSearch}>CLEAR FILTER</Button>;
   } else if (typeIsEmpty && type === "facts") {
-    title = "You haven't submitted any facts yet.";
+    title = noFactsLine;
     detail = "Write one about anyone — it reads with each visitor's own name.";
     action = <PausedWhenReadOnly><Link href="/submit"><Button>SUBMIT A FACT</Button></Link></PausedWhenReadOnly>;
   } else if (typeIsEmpty) {

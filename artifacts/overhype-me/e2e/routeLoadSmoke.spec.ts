@@ -100,7 +100,7 @@ test.describe("Taxonomy Health is gone (plan PLAN_FACT_LIFECYCLE_REBUILD.md, 2A)
     await expect(page.getByText("Taxonomy Health", { exact: true }), "no Taxonomy Health label").toHaveCount(0);
 
     await page.goto("/admin/taxonomy-health", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("404 Page Not Found"), "the old address is not a page").toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("not-found"), "the old address is not a page").toBeVisible({ timeout: 20_000 });
     const api = await context.request.get("/api/admin/taxonomy-health/summary");
     expect(api.status(), "its API is gone too").toBe(404);
   });

@@ -172,8 +172,14 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
     assert.equal((record!.detail as { kind: string }).kind, "overhype", "the takedown is recorded");
     for (const slug of [deleted.slug, taken.slug, "NoSuchSlug"]) {
       for (const who of [owner, admin, null]) {
-        assert.equal((await request(as(who)(overhypesRouter)).get(`/api/overhypes/${slug}`)).status, 404, `${slug} for ${who}`);
-        assert.equal((await request(as(who)(overhypesRouter)).get(`/api/overhypes/${slug}/image`)).status, 404);
+        // A public Overhype taken down says it was removed (Phase 17, increment 2); one deleted with no status
+        // record (written straight to the row here) and one that never existed answer as not found.
+        const page = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${slug}`);
+        if (slug === taken.slug) {
+          assert.equal(page.status, 410, `${slug} for ${who}`);
+          assert.equal(page.body.code, "ITEM_REMOVED");
+        } else assert.equal(page.status, 404, `${slug} for ${who}`);
+        assert.equal((await request(as(who)(overhypesRouter)).get(`/api/overhypes/${slug}/image`)).status, 404, "never the picture");
       }
     }
     // The takedown's window has passed: it cannot be restored.

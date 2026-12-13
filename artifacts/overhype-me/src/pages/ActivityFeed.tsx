@@ -4,19 +4,19 @@
  */
 import { useState, useEffect, useRef } from "react";
 import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
-import { useLocation, Link } from "wouter";
+import { Link } from "wouter";
 import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
 import { useUrlFilter } from "@/hooks/use-url-filter";
-import { loginHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import {
   Activity, CheckCircle2, XCircle, ClipboardList, MessageSquare,
   ThumbsUp, FileText, Bell, Loader2, ChevronLeft, ChevronRight,
-  ShieldAlert,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { AccessGate } from "@/components/AccessGate";
+import { VoiceLine } from "@/components/VoiceLine";
 
 type ActivityType =
   | "fact_submitted"
@@ -139,7 +139,6 @@ function EntryCard({ entry }: { entry: ActivityEntry }) {
 
 export default function ActivityFeed() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const [, setLocation] = useLocation();
   const [data, setData] = useState<FeedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -184,12 +183,7 @@ export default function ActivityFeed() {
   if (!isAuthenticated) {
     return (
       <Layout>
-        <div className="max-w-2xl mx-auto px-4 py-24 text-center">
-          <ShieldAlert className="w-16 h-16 text-primary mx-auto mb-6 opacity-80" />
-          <h1 className="text-3xl font-display uppercase mb-4">Sign In Required</h1>
-          <p className="text-muted-foreground mb-6">Your activity feed is only visible when you're signed in.</p>
-          <Button onClick={() => setLocation(loginHrefHere())}>Sign In</Button>
-        </div>
+        <AccessGate variant="page" reason="login" returnTo="/activity" description={<VoiceLine k="wallActivity" />} />
       </Layout>
     );
   }
@@ -237,7 +231,7 @@ export default function ActivityFeed() {
         {data && data.entries.length === 0 && !filter && (
           <div className="text-center py-20 text-muted-foreground">
             <Activity className="w-14 h-14 mx-auto mb-4 opacity-20" />
-            <p className="text-lg">No activity yet.</p>
+            <p className="text-lg"><VoiceLine k="activityEmpty" /></p>
             <p className="text-sm mt-2">
               Start by{" "}
               <PausedWhenReadOnly><Link href="/submit" className="text-primary underline">submitting a fact</Link></PausedWhenReadOnly>.

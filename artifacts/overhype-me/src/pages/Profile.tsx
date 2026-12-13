@@ -18,6 +18,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CreditsCard } from "@/components/account/CreditsCard";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { AccessGate } from "@/components/AccessGate";
+import { VoiceLine } from "@/components/VoiceLine";
 import { Sentry } from "@/lib/sentry";
 import { trackUpgradeOnce } from "@/lib/analytics";
 import { hasUploadedProfilePhoto } from "@/lib/profile-photo";
@@ -297,7 +298,7 @@ export default function Profile() {
   if (!isAuthenticated) {
     return (
       <Layout>
-        <AccessGate variant="page" reason="login" returnTo={`/profile${window.location.hash}`} description="You must authenticate to access personnel records." />
+        <AccessGate variant="page" reason="login" returnTo={`/profile${window.location.hash}`} description={<VoiceLine k="wallProfile" />} />
       </Layout>
     );
   }

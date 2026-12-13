@@ -1,23 +1,28 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
-import { LegalLinks } from "@/components/legal/LegalLinks";
+/**
+ * @purpose The not-found page (Phase 17, increment 2; F33, F7, F42): inside the site's frame, one of David's rotating lines, and a way back to the facts. Unknown routes, old `/hashtags/…` links and unknown help pages all reach it.
+ * @subsystem public-site
+ */
+import { useDeadEndScreen } from "@/hooks/use-identity-gate";
+import { Link } from "wouter";
+import { Compass } from "lucide-react";
+import { Layout } from "@/components/layout/Layout";
+import { Button } from "@/components/ui/Button";
+import { VoiceLine } from "@/components/VoiceLine";
 
 export default function NotFound() {
+  useDeadEndScreen();
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center gap-6 bg-gray-50">
-      <Card className="w-full max-w-md mx-4">
-        <CardContent className="pt-6">
-          <div className="flex mb-4 gap-2">
-            <AlertCircle className="h-8 w-8 text-red-500" />
-            <h1 className="text-2xl font-bold text-gray-900">404 Page Not Found</h1>
-          </div>
-
-          <p className="mt-4 text-sm text-gray-600">
-            Did you forget to add the page to the router?
-          </p>
-        </CardContent>
-      </Card>
-      <LegalLinks className="text-xs text-gray-600" />
-    </div>
+    <Layout>
+      <div className="max-w-xl mx-auto px-4 py-20 text-center" data-testid="not-found">
+        <Compass className="w-16 h-16 text-primary mx-auto mb-6 opacity-80" aria-hidden="true" />
+        <h1 className="font-display text-3xl uppercase mb-4 text-foreground">Page not found</h1>
+        <p className="text-muted-foreground text-lg mb-8" data-testid="not-found-line">
+          <VoiceLine k="notFound" />
+        </p>
+        <Link href="/">
+          <Button size="lg" variant="outline">Back to the facts</Button>
+        </Link>
+      </div>
+    </Layout>
   );
 }

@@ -7,6 +7,7 @@
  * user activation, and an `await` uses that window up, so the copy and links
  * arrive as props, already loaded.
  */
+import { pickVoiceLine } from "@/lib/voiceLines";
 import { withShareMarker } from "@/lib/shareMarker";
 import { useRef, useState } from "react";
 import { Check, Copy, Mail, Send, Share2 } from "lucide-react";
@@ -83,7 +84,7 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
     const done = () => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
-      toast({ title: "Link copied", description: "Paste it anywhere." });
+      toast({ title: pickVoiceLine("linkCopied"), description: "Paste it anywhere." });
       shared("copy_link");
     };
     const failed = () => toast({ title: "Couldn't copy the link", description: "Long-press the address bar to copy it.", variant: "destructive" });
@@ -233,7 +234,7 @@ function EmailInvite({ item, url, recipientName, onSent }: { item: ShareItem | n
         }),
       });
       if (res.ok) {
-        toast({ title: "Sent!", description: `Email sent to ${email.trim()}` });
+        toast({ title: pickVoiceLine("inviteSent"), description: `Email sent to ${email.trim()}` });
         setSent(true);
         setEmail("");
         onSent();

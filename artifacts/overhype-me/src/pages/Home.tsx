@@ -2,6 +2,8 @@
  * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. A first-time visitor with no name meets the welcome screen in its place (Issue #1731, components/welcome-prototype/). On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3). On a phone held sideways the list's place holds "Turn your phone upright to see the facts" with "Show them anyway", which for the rest of the tab gives the cards at their upright size in a phone-width column, scrolling freely (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md).
  * @subsystem public-site
  */
+import { VoiceLine } from "@/components/VoiceLine";
+import { VOICE } from "@/lib/voiceLines";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
@@ -107,11 +109,12 @@ function HashtagRail({ hashtags, selectedTags, onToggle }: {
   );
 }
 
-/** What an empty tab says: why it is empty, in words. */
-function emptyText(tab: FactTab, filtered: boolean): string {
-  if (filtered) return `No ${tab.label} facts match that filter. Try fewer words or tags.`;
-  if (tab.id === "hot") return "Nothing's hot yet. React to a fact or share one and it shows up here.";
-  return "No facts here yet. Better start running.";
+/** What an empty tab says: why it is empty, in words. Hashtags alone get David's rotating lines (Phase 17, increment 2). */
+function EmptyFacts({ tab, filter, tagsOnly }: { tab: FactTab; filter: boolean; tagsOnly: boolean }) {
+  if (tagsOnly) return <VoiceLine k="hashtagNoFacts" />;
+  if (filter) return <>{`No ${tab.label} facts match that filter. Try fewer words or tags.`}</>;
+  if (tab.id === "hot") return <>Nothing's hot yet. React to a fact or share one and it shows up here.</>;
+  return <>No facts here yet.</>;
 }
 
 export default function Home() {
@@ -314,6 +317,7 @@ export default function Home() {
         {tab && error && (
           <div className="bg-destructive/10 border-2 border-destructive p-8 text-center rounded-[20px]">
             <p className="text-destructive font-bold text-xl uppercase">Error loading facts. {name || "Someone"} destroyed the server.</p>
+            <p className="mt-3 text-sm text-muted-foreground">{VOICE.factsListDownSerious.lines[0]}</p>
           </div>
         )}
 
@@ -324,7 +328,7 @@ export default function Home() {
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
             </>
           ) : (
-            <p className="text-muted-foreground text-center py-12 text-lg" data-testid="fact-list-empty">{emptyText(tab, filtered)}</p>
+            <p className="text-muted-foreground text-center py-12 text-lg" data-testid="fact-list-empty"><EmptyFacts tab={tab} filter={filtered} tagsOnly={!filter && selectedTags.length > 0} /></p>
           )
         )}
         </>)}

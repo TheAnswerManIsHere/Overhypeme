@@ -2,6 +2,7 @@
  * @purpose Sign-in page, one page with two sides (Issue #1541): `/login` opens on Sign in and `/signup` on Create account, with a Sign in | Create account switch always at the top of the card; email/password login or registration (no pronoun question of its own: a choice the browser already holds is sent, and onboarding asks — identity-flow Phase 2), with no creation controls (form or Google/Apple) on the Create account side until the server confirms a followed invite, the invite-only panel standing in for them (#1816), Google and Apple sign-in, a resend-verification prompt, and the reset-success and OAuth error notices; a local sign-in returns to the safe from path.
  * @subsystem accounts-auth
  */
+import { useVoiceLine } from "@/lib/voiceLines";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { scrollBehavior } from "@/lib/motion";
 import { useState, useRef, useEffect } from "react";
@@ -200,6 +201,13 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   // Creation controls wait for the server to say this browser holds a working invite (#1816).
   const invite = useInviteCheck(mode === "register");
+  // Q41: Sign in and Create account each rotate four lines; one pick per visit to the page.
+  const signInLine = useVoiceLine("signIn");
+  const createAccountLine = useVoiceLine("createAccount");
+  // A make button's reason always shows; above the invite-only panel the rotating line, which promises an
+  // account the visitor cannot create, does not (Phase 17, increment 2).
+  const rotatingLine = mode === "login" ? signInLine : invite.status === "held" ? createAccountLine : null;
+  const subtitle = signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup") ?? rotatingLine;
   const [registeredEmail, setRegisteredEmail] = useState("");
   // What the resend button answered, shown in the page (no native box: Phase 17, increment 1).
   const [resendNote, setResendNote] = useState<string | null>(null);
@@ -366,12 +374,7 @@ export default function Login() {
             <h1 className="font-display text-3xl font-bold text-foreground tracking-wider">
               {mode === "login" ? "SIGN IN" : "CREATE ACCOUNT"}
             </h1>
-            <p className="text-muted-foreground mt-2">
-              {signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup")
-                ?? (mode === "login"
-                  ? "Sign in to vote, comment, and submit facts"
-                  : "Join the community and personalize every fact")}
-            </p>
+            {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
           </div>
 
           {mode === "register" && invite.status !== "held" ? (

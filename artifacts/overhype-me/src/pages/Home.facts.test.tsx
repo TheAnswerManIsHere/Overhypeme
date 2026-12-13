@@ -198,7 +198,8 @@ describe("the Facts page's tabs", () => {
     renderAt("/hot", (p) => (p.get("hashtag") ? 0 : 0));
     expect((await screen.findByTestId("fact-list-empty")).textContent).toMatch(/Nothing's hot yet/);
     fireEvent.click(screen.getAllByRole("button", { name: "#ninja" })[0]!);
-    await waitFor(() => expect(screen.getByTestId("fact-list-empty").textContent).toMatch(/match that filter/));
+    // A hashtag alone gets David's hashtag lines (Phase 17, increment 2).
+    await waitFor(() => expect(screen.getByTestId("fact-list-empty").textContent).toMatch(/^No facts (under this hashtag|here) yet\./));
     expect(screen.getByTestId("fact-tabs")).toBeTruthy();
   });
 });

@@ -172,9 +172,9 @@ describe("GET /memes/:slug — private-meme owner-only enforcement", () => {
     assert.equal((await get(DEL_PRIV_SLUG, { kind: "unauthenticated" })).status, 404);
   });
 
-  it("a deleted private meme still returns 410 to its owner", async () => {
+  it("a deleted private meme with no status record answers its owner as not found (Phase 17, increment 2)", async () => {
     const res = await get(DEL_PRIV_SLUG, { kind: "authenticated", userId: ownerId });
-    assert.equal(res.status, 410);
+    assert.equal(res.status, 404);
   });
 });
 

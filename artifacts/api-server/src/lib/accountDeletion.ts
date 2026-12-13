@@ -2,6 +2,7 @@
  * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
+import { dropOnPurge } from "./itemStatus";
 import { openDisputeSql } from "./openDispute";
 import { releaseVendorCopiesForAccount } from "./vendorCleanup";
 import { recordMemberAction, scrubMemberActionsAtPurge } from "./memberAudit";
@@ -694,6 +695,7 @@ async function purgeAccount(userId: string): Promise<void> {
     if (memeIds.length > 0) {
       await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), inArray(reactionsTable.targetId, memeIds)));
       await tx.delete(memesTable).where(inArray(memesTable.id, memeIds));
+      await dropOnPurge(tx, "meme", memeIds);
     }
 
     // Comments, submissions awaiting review and links: credited to a former
@@ -730,6 +732,8 @@ async function purgeAccount(userId: string): Promise<void> {
     await clearDeletedAccountFromArchive(tx, userId);
     await tx.execute(sql`UPDATE pending_reviews SET production_rejected_by_id = NULL WHERE production_rejected_by_id = ${userId}`);
     await tx.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId));
+    const overhypeIds = (await tx.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(eq(userAiImagesTable.userId, userId))).map((r) => r.id);
+    await dropOnPurge(tx, "overhype", overhypeIds);
     await tx.delete(userAiImagesTable).where(eq(userAiImagesTable.userId, userId));
 
     // Facts persist forever, credited to a former member (plan S3).

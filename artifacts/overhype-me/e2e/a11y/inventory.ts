@@ -304,7 +304,7 @@ const customer: ScanEntry[] = [
     id: `legal-${slug}`, declaration: `/${slug}`, audience: "customer", url: `/${slug}`, account: "visitor",
     ready: async (page) => { await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible(); await expect(page.getByText(/404/)).toHaveCount(0); },
   })),
-  { id: "not-found", declaration: "fallback", audience: "customer", url: "/this-page-does-not-exist", account: "visitor", ready: heading(/404/) },
+  { id: "not-found", declaration: "fallback", audience: "customer", url: "/this-page-does-not-exist", account: "visitor", ready: heading(/page not found/i) },
   {
     id: "unsubscribe", declaration: "public/unsubscribe.html", audience: "customer", url: "/unsubscribe#t=" + "T".repeat(32) + "&topic=fact_of_the_day", account: "visitor",
     prepare: async (page) => {
