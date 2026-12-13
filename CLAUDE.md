@@ -104,7 +104,7 @@ re-accept (David, 2026-11-28; `decisions.md`).
   to `main` (the last two since 2026-10-21), and the `main` ruleset also
   requires the `Review gate` status (since 2026-11-11; `claude-core.md`,
   *Shared judgement on a review round*). `E2E Smoke` is one job standing
-  for five parallel browser-suite shards (#730; the fifth, `enforced-csp`, since Phase 15, increment 3f). The workflow runs
+  for six parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13). The advisory `Rendering` jobs run on a push to `main` only. The workflow runs
   on `pull_request: [opened, synchronize, reopened, edited]` with
   `cancel-in-progress`, so editing a PR body while a run is in flight cancels
   it and starts a replacement — a restart, nothing worse.

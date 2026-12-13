@@ -554,7 +554,7 @@ jobs:
   # unit tests nor a production build exercise. Outside Replit there is no
   # platform path-router splitting /api from the SPA, so the Vite config's
   # env-gated E2E_API_PROXY_TARGET proxy plays that role here.
-  # The browser suites run as four parallel shards, each on its own runner
+  # The browser suites run as six parallel shards, each on its own runner
   # with its own stack and database (#730, David 2026-10-21: "bring the time
   # down as much as possible"). The suites are independent of one another, so
   # sharding changes wall-clock only, never what is tested. Shards are
@@ -581,8 +581,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: screens
-            screens: true
+          # The described screens are two shards (2026-12-13): as one they had
+          # grown to 14 to 18 minutes and set every PR's wait, the others
+          # finishing in 7 to 10. Split on measured per-spec times, about
+          # 7 minutes each: the suite lists are `e2e:screens:pages` and
+          # `e2e:screens:member` in artifacts/overhype-me/package.json.
+          - shard: screens-pages
+            screenspages: true
+          - shard: screens-member
+            screensmember: true
           - shard: surfaces
             surfaces: true
           - shard: smoke
@@ -835,10 +842,15 @@ jobs:
       # Described screens (#631, increment 8): the UAT steps whose Expect is a
       # screen a machine can read, asserted in a browser. Public screens read
       # typed API stubs (the dev database holds no facts); saves reach the real
-      # server. Its own step, so a red build names it.
-      - name: Run described-screens suite
-        if: matrix.screens
-        run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:screens
+      # server. Its own step, so a red build names it. Two shards, one half
+      # of the suite each (see the matrix above).
+      - name: Run described-screens suite (pages)
+        if: matrix.screenspages
+        run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:screens:pages
+
+      - name: Run described-screens suite (member)
+        if: matrix.screensmember
+        run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:screens:member
 
       - name: Run test-account suite
         if: matrix.accounts
@@ -939,12 +951,16 @@ jobs:
   # eight pages at five screen sizes in Chromium, WebKit and Firefox, each cell
   # checked by the layout rules in e2e/rendering/rules.ts and photographed.
   # ADVISORY: neither job is in `E2E Smoke`'s needs nor in the ruleset's
-  # required checks, so a red cell shows on the PR without blocking its merge.
-  # Same trigger and stack as the shards above; one runner per engine.
+  # required checks, so a red cell never blocks a merge.
+  # It runs on a push to `main` only, never on a pull request (David,
+  # 2026-12-13): on every PR push its three 15 to 21 minute runners held the
+  # account's runners longest and queued the required shards behind them,
+  # for a result that blocked nothing. A red cell now shows on the merge
+  # commit's run. Same stack as the shards above; one runner per engine.
   rendering:
     name: Rendering (${{ matrix.engine }})
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy == 'true') }}
+    if: ${{ !cancelled() && github.event_name == 'push' && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 

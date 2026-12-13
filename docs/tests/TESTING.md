@@ -763,12 +763,15 @@ outright (`docs/ai-context/decisions.md`).
   capture set, and the journeys under the published site's enforced web CSP
   (the `enforced-csp` shard: the production build served by `serve.mjs`
   through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
-  increment 3f). They run as five parallel shards (`E2E Smoke (<shard>)`, the
-  `e2e-shard` job), each on its own runner with its own stack and database;
+  increment 3f). They run as six parallel shards (`E2E Smoke (<shard>)`, the
+  `e2e-shard` job; the described screens are two of them, `screens-pages`
+  and `screens-member`, since 2026-12-13), each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
 - **`Rendering (<engine>)` and `Rendering gallery`** — advisory, never
-  required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`). Every page
+  required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`), and run on
+  a push to `main` only, never on a pull request (David, 2026-12-13: on every
+  PR push they queued the required shards behind them). Every page
   in the accessibility inventory (`e2e/a11y/inventory.ts`, which `coverage.ts`
   holds to every route, so a new route is checked here too) at five screen
   sizes (iPhone- and Android-sized phones, iPad-sized tablet, laptop,
