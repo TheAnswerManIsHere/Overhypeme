@@ -370,13 +370,13 @@ export default function Login() {
             <h1 className="font-display text-3xl font-bold text-foreground tracking-wider">
               {mode === "login" ? "SIGN IN" : "CREATE ACCOUNT"}
             </h1>
-            {/* Above the invite-only panel no line promises an account the visitor cannot create (Phase 17, increment 2). */}
-            {!(mode === "register" && invite.status !== "held") && (
-              <p className="text-muted-foreground mt-2">
-                {signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup")
-                  ?? (mode === "login" ? signInLine : createAccountLine)}
-              </p>
-            )}
+            {(() => {
+              // A make button's reason always shows; above the invite-only panel the rotating line, which
+              // promises an account the visitor cannot create, does not (Phase 17, increment 2).
+              const reason = signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup");
+              const line = reason ?? (mode === "login" ? signInLine : invite.status === "held" ? createAccountLine : null);
+              return line ? <p className="text-muted-foreground mt-2">{line}</p> : null;
+            })()}
           </div>
 
           {mode === "register" && invite.status !== "held" ? (

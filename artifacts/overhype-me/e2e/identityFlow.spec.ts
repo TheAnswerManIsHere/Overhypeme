@@ -56,10 +56,11 @@ test.describe("Identity flow, Phase 1", () => {
     await expectNoSheet(page);
   });
 
-  test("the sheet opens on the not-found page and never on sign-in or password pages", async ({ page }) => {
-    await page.goto("/no-such-page-e2e");
+  test("the sheet opens on an ordinary page and never on the not-found page, sign-in or password pages", async ({ page }) => {
+    await page.goto("/search?q=e2e");
     await expect(sheet(page)).toBeVisible();
-    for (const path of ["/login", "/forgot-password"]) {
+    // A dead end says what happened and offers a way back, never a name ask first (Phase 17, increment 2).
+    for (const path of ["/no-such-page-e2e", "/login", "/forgot-password"]) {
       await page.goto(path);
       await expectNoSheet(page);
     }
