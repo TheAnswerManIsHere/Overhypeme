@@ -5,7 +5,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, hashtagsTable, factHashtagsTable, usersTable } from "@workspace/db/schema";
-import { getViewerReactions, reactionFields } from "./reactions";
+import { getViewerReactions, reactionFields, ownsItem } from "./reactions";
 import { profilePictureUrl } from "./profilePicture";
 import { publicHandleOf } from "./contentVisibility";
 
@@ -41,7 +41,7 @@ export async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)
   return facts.map((f) => ({
     // The five counts and the viewer's own; the 👎 count, and Wilson which would
     // reveal it, never leave the server except to admins.
-    id: f.id, text: f.text, ...reactionFields(f.reactionCounts, rMap.get(f.id)),
+    id: f.id, text: f.text, ...reactionFields(f.reactionCounts, rMap.get(f.id), ownsItem(f.submittedById, userId)),
     commentCount: f.commentCount, shareCount: f.shareCount, hashtags: hMap.get(f.id) ?? [],
     submittedBy: f.submittedById ? (sMap.get(f.submittedById)?.displayName ?? null) : null,
     submittedByImage: f.submittedById ? (sMap.get(f.submittedById)?.avatarUrl ?? null) : null,

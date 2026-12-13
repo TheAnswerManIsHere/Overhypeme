@@ -215,6 +215,8 @@ export interface OverhypeView {
   reactionCounts: ReactionCounts;
   reactionTotal: number;
   viewerReactions: ViewerReactions;
+  /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
+  viewerOwns: boolean;
   isOwner: boolean;
   /** Drawn of someone else: the page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
   noIndex?: boolean;

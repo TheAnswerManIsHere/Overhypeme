@@ -261,6 +261,11 @@ export const ListFactsResponse = zod.object({
         .describe(
           "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
         ),
+      viewerOwns: zod
+        .boolean()
+        .describe(
+          "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
+        ),
       commentCount: zod.int(),
       shareCount: zod.int().min(listFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
@@ -509,6 +514,11 @@ export const GetReturningFactPickResponse = zod.object({
         .describe(
           "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
         ),
+      viewerOwns: zod
+        .boolean()
+        .describe(
+          "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
+        ),
       commentCount: zod.int(),
       shareCount: zod
         .int()
@@ -587,6 +597,11 @@ export const GetFactResponse = zod
       )
       .describe(
         "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+      ),
+    viewerOwns: zod
+      .boolean()
+      .describe(
+        "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
       ),
     commentCount: zod.int(),
     shareCount: zod.int().min(getFactResponseOneShareCountMin),
@@ -790,6 +805,11 @@ export const ListRelatedFactsResponse = zod.object({
         .describe(
           "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
         ),
+      viewerOwns: zod
+        .boolean()
+        .describe(
+          "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
+        ),
       commentCount: zod.int(),
       shareCount: zod.int().min(listRelatedFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
@@ -915,6 +935,11 @@ export const ListCommentsResponse = zod.object({
         .describe(
           "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
         ),
+      viewerOwns: zod
+        .boolean()
+        .describe(
+          "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
+        ),
       status: zod
         .enum(["published", "held"])
         .optional()
@@ -1001,6 +1026,11 @@ export const AddCommentResponse = zod.object({
     )
     .describe(
       "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
+  viewerOwns: zod
+    .boolean()
+    .describe(
+      "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
     ),
   status: zod
     .enum(["published", "held"])
@@ -1157,6 +1187,11 @@ export const GetMyProfileResponse = zod.object({
         )
         .describe(
           "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
+      viewerOwns: zod
+        .boolean()
+        .describe(
+          "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
         ),
       commentCount: zod.int(),
       shareCount: zod
@@ -1411,6 +1446,11 @@ export const ListMySubmissionsResponse = zod.object({
                 .describe(
                   "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
                 ),
+              viewerOwns: zod
+                .boolean()
+                .describe(
+                  "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
+                ),
               commentCount: zod.int(),
               shareCount: zod
                 .int()
@@ -1616,6 +1656,11 @@ export const CreateMemeResponse = zod.object({
     .describe(
       "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
     ),
+  viewerOwns: zod
+    .boolean()
+    .describe(
+      "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
+    ),
 });
 
 /**
@@ -1674,6 +1719,11 @@ export const GetMemeBySlugResponse = zod.object({
     )
     .describe(
       "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
+  viewerOwns: zod
+    .boolean()
+    .describe(
+      "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
     ),
 });
 
@@ -1751,6 +1801,11 @@ export const ListFactMemesResponse = zod.object({
         .describe(
           "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
         ),
+      viewerOwns: zod
+        .boolean()
+        .describe(
+          "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
+        ),
     }),
   ),
 });
@@ -1811,5 +1866,10 @@ export const SetReactionResponse = zod.object({
     )
     .describe(
       "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
+  viewerOwns: zod
+    .boolean()
+    .describe(
+      "Whether the caller owns the item (its submitter, maker, owner or author). Nobody reacts to\ntheir own content (Phase 17, increment 3), so the row shows counts only; always false on\nthe reaction write's answer and for a signed-out caller.\n",
     ),
 });

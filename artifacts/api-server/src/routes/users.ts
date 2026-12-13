@@ -23,7 +23,7 @@ import {
   reactionsTable, searchHistoryTable, usersTable, emailVerificationTokensTable,
   userGenerationCostsTable, uploadImageMetadataTable,
 } from "@workspace/db/schema";
-import { getViewerReactions, holdsCounted, reactionFields } from "../lib/reactions";
+import { getViewerReactions, holdsCounted, reactionFields, ownsItem } from "../lib/reactions";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
@@ -133,7 +133,7 @@ async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], use
   const rMap = await getViewerReactions(userId, "fact", ids);
 
   return facts.map((f) => ({
-    id: f.id, text: f.text, ...reactionFields(f.reactionCounts, rMap.get(f.id)),
+    id: f.id, text: f.text, ...reactionFields(f.reactionCounts, rMap.get(f.id), ownsItem(f.submittedById, userId)),
     commentCount: f.commentCount, hashtags: hMap.get(f.id) ?? [],
     submittedBy: null, submittedByImage: null,
     createdAt: f.createdAt.toISOString(),
@@ -644,7 +644,8 @@ router.get("/users/me/memes", async (req: Request, res: Response) => {
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
       uploadFileSizeBytes: m.uploadFileSizeBytes ?? null,
-      ...reactionFields(m.reactionCounts, viewerReactions.get(m.id)),
+      // The member's own memes: counts only (F53).
+      ...reactionFields(m.reactionCounts, viewerReactions.get(m.id), true),
     })),
     nextCursor: page.nextCursor,
     matches: page.matches,

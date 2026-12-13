@@ -15,7 +15,7 @@ import { db } from "@workspace/db";
 import { userAiImagesTable } from "@workspace/db/schema";
 import { loadOverhype, overhypeForRequest, overhypeImageUrl } from "../lib/overhypes";
 import { liveContent } from "../lib/contentVisibility";
-import { getViewerReactions, reactionFields } from "../lib/reactions";
+import { getViewerReactions, reactionFields, ownsItem } from "../lib/reactions";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { CACHE, checkConditional, setNoStore, setPublicCache, setPublicCors } from "../lib/cacheHeaders";
 import { ObjectStorageService } from "../lib/objectStorage";
@@ -63,7 +63,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     createdAt: o.createdAt.toISOString(),
     // The page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
     noIndex: o.someone,
-    ...reactionFields(o.reactionCounts, viewerSet),
+    ...reactionFields(o.reactionCounts, viewerSet, isOwner),
     isOwner,
     // The owner's own controls, from the same rules the switch enforces.
     ...(isOwner ? {

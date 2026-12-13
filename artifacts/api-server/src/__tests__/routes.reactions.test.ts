@@ -15,7 +15,11 @@
  *   - neither the 👎 count nor Wilson reaches a public fact response;
  *   - an item the person may not view cannot be reacted to (the meme and
  *     Overhype cases are rows of phase6.privacyRule.test.ts);
- *   - an invalid body or target is refused, and a signed-out caller is 401.
+ *   - an invalid body or target is refused, and a signed-out caller is 401;
+ *   - nobody reacts to their own fact, meme, Overhype or comment (Phase 17,
+ *     increment 3; F53, Q57: 1): the write is refused with OWN_CONTENT and
+ *     nothing is stored or heated; a fact with no submitter takes reactions;
+ *     every item response says whether the viewer owns it (`viewerOwns`).
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +31,7 @@ import request from "supertest";
 import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { usersTable, factsTable, commentsTable, memesTable, reactionsTable, heatEventsTable } from "@workspace/db/schema";
+import { usersTable, factsTable, commentsTable, memesTable, reactionsTable, heatEventsTable, userAiImagesTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 
 import reactionsRouter from "../routes/reactions.js";
@@ -120,14 +124,14 @@ describe("PUT /reactions/:targetType/:targetId", () => {
     const f = await fact();
     let res = await toggle(app, m.bearer, "fact", f, "like");
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { reactionCounts: { ...ZERO, like: 1 }, reactionTotal: 1, viewerReactions: ["like"] });
+    assert.deepEqual(res.body, { reactionCounts: { ...ZERO, like: 1 }, reactionTotal: 1, viewerReactions: ["like"], viewerOwns: false });
     res = await toggle(app, m.bearer, "fact", f, "fire");
-    assert.deepEqual(res.body, { reactionCounts: { ...ZERO, like: 1, fire: 1 }, reactionTotal: 2, viewerReactions: ["like", "fire"] });
+    assert.deepEqual(res.body, { reactionCounts: { ...ZERO, like: 1, fire: 1 }, reactionTotal: 2, viewerReactions: ["like", "fire"], viewerOwns: false });
     res = await toggle(app, m.bearer, "fact", f, "fire");
     assert.deepEqual(res.body.viewerReactions, ["like", "fire"], "turning on what is on changes nothing");
     assert.equal(res.body.reactionTotal, 2);
     res = await toggle(app, m.bearer, "fact", f, "like", false);
-    assert.deepEqual(res.body, { reactionCounts: { ...ZERO, fire: 1 }, reactionTotal: 1, viewerReactions: ["fire"] });
+    assert.deepEqual(res.body, { reactionCounts: { ...ZERO, fire: 1 }, reactionTotal: 1, viewerReactions: ["fire"], viewerOwns: false });
     res = await toggle(app, m.bearer, "fact", f, "love", false);
     assert.deepEqual(res.body.viewerReactions, ["fire"], "turning off what is off changes nothing");
     const [row] = await rowsOf(m.id, "fact", f);
@@ -261,13 +265,70 @@ describe("PUT /reactions/:targetType/:targetId", () => {
     assert.equal((await toggle(app, m.bearer, "fact", 2_000_000_000, "like")).status, 404, "a missing fact");
 
     const live = await fact();
-    const [held] = await db.insert(commentsTable).values({ factId: live, authorId: m.id, text: `${PREFIX}held`, status: "pending" }).returning({ id: commentsTable.id });
+    const author = await member();
+    const [held] = await db.insert(commentsTable).values({ factId: live, authorId: author.id, text: `${PREFIX}held`, status: "pending" }).returning({ id: commentsTable.id });
     assert.equal((await toggle(app, m.bearer, "comment", held!.id, "laugh")).status, 404, "a comment waiting for review");
-    const [shown] = await db.insert(commentsTable).values({ factId: live, authorId: m.id, text: `${PREFIX}shown`, status: "approved" }).returning({ id: commentsTable.id });
+    const [shown] = await db.insert(commentsTable).values({ factId: live, authorId: author.id, text: `${PREFIX}shown`, status: "approved" }).returning({ id: commentsTable.id });
     const ok = await toggle(app, m.bearer, "comment", shown!.id, "laugh");
     assert.equal(ok.status, 200);
     const [c] = await db.select().from(commentsTable).where(eq(commentsTable.id, shown!.id));
     assert.equal(c!.reactionTotal, 1);
     assert.equal(c!.reactionPeople, 1);
+  });
+
+  it("nobody reacts to their own fact, meme, Overhype or comment; an ownerless fact takes reactions; responses say who owns", async () => {
+    const app = makeApp();
+    const owner = await member();
+    const other = await member();
+    const f = await fact();
+    await db.update(factsTable).set({ submittedById: owner.id }).where(eq(factsTable.id, f));
+    const m = await meme(f, owner.id);
+    const [c] = await db.insert(commentsTable).values({ factId: f, authorId: owner.id, text: `${PREFIX}mine`, status: "approved" }).returning({ id: commentsTable.id });
+    const slug = randomUUID().replace(/-/g, "").slice(0, 10);
+    const [attempt] = await db.insert(imagePromptAttemptsTable).values({
+      factId: f, userId: owner.id, renderJobId: randomUUID(), generatedImageObjectPath: `${PREFIX}${slug}.png`,
+      generationMode: "i2i", subjectRenderMode: "nonhuman_subject_i2i", targetEngine: "nano_banana_2",
+      sourceImageAnalysis: {} as never, identityPolicy: {} as never,
+      factEnrichmentSnapshot: buildPlaceholderFactEnrichment() as never, archetypeStrategyVersion: "v2",
+      renderControls: { aspectRatio: "landscape", promptIdentity: { version: 1, name: "Rex", pronouns: "he/him", source: "pet" } } as never,
+    } as never).returning({ id: imagePromptAttemptsTable.id });
+    const [o] = await db.insert(userAiImagesTable).values({
+      userId: owner.id, factId: f, gender: "neutral", storagePath: `${PREFIX}${slug}.png`, imageType: "member_picture",
+      attemptId: attempt!.id, permalinkSlug: slug, isPublic: true,
+    }).returning({ id: userAiImagesTable.id });
+
+    for (const [type, id] of [["fact", f], ["meme", m], ["overhype", o!.id], ["comment", c!.id]] as const) {
+      for (const r of ["like", "dislike"]) {
+        const refused = await toggle(app, owner.bearer, type, id, r);
+        assert.equal(refused.status, 403, `${type} ${r}: refused to its owner`);
+        assert.equal(refused.body.code, "OWN_CONTENT", `${type}: coded`);
+      }
+      assert.equal((await rowsOf(owner.id, type, id)).length, 0, `${type}: nothing stored`);
+      const ok = await toggle(app, other.bearer, type, id, "fire");
+      assert.equal(ok.status, 200, `${type}: anyone else may react`);
+      assert.equal(ok.body.viewerOwns, false);
+    }
+    const heat = await db.select().from(heatEventsTable).where(eq(heatEventsTable.userId, owner.id));
+    assert.equal(heat.length, 0, "no heat credited from the owner's own items");
+
+    // Every item response says whether the viewer owns it.
+    const authed = (path: string, bearer?: string) => {
+      const r = request(app).get(path);
+      return bearer ? r.set("authorization", `Bearer ${bearer}`) : r;
+    };
+    const factFor = async (bearer?: string) => (await authed(`/facts/${f}`, bearer)).body;
+    assert.equal((await factFor(owner.bearer)).viewerOwns, true, "the submitter owns the fact");
+    assert.equal((await factFor(other.bearer)).viewerOwns, false);
+    assert.equal((await factFor()).viewerOwns, false, "signed out owns nothing");
+    const memeFor = async (bearer?: string) => (await authed(`/memes/${(await db.select().from(memesTable).where(eq(memesTable.id, m)))[0]!.permalinkSlug}`, bearer)).body;
+    assert.equal((await memeFor(owner.bearer)).viewerOwns, true, "the maker owns the meme");
+    assert.equal((await memeFor(other.bearer)).viewerOwns, false);
+    const commentsFor = async (bearer?: string) => (await authed(`/facts/${f}/comments`, bearer)).body.comments.find((x: { id: number }) => x.id === c!.id);
+    assert.equal((await commentsFor(owner.bearer)).viewerOwns, true, "the author owns the comment");
+    assert.equal((await commentsFor(other.bearer)).viewerOwns, false);
+
+    // A fact with no submitter has no owner: anyone may react.
+    const ownerless = await fact();
+    assert.equal((await toggle(app, owner.bearer, "fact", ownerless, "like")).status, 200, "an ownerless fact takes reactions");
   });
 });

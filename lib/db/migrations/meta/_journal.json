@@ -1611,6 +1611,13 @@
       "when": 1793504300000,
       "tag": "0229_item_status_records",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1793504400000,
+      "tag": "0230_remove_self_reactions",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,9 @@
  * marked; a failed write restores the whole previous set and counts and says
  * so; 👎 shows no count; a tap on the row never reaches a card around it. One
  * save per item is in flight at a time, across copies; a saved reaction
- * refreshes every cached view of the item.
+ * refreshes every cached view of the item. On the viewer's own item the row
+ * shows the counts others gave and nothing to press (Phase 17, increment 3); a
+ * write refused as their own (a stale screen) says so plainly and refreshes.
  *
  * The mutation is a real TanStack mutation over a controllable request, so
  * the pending rule and the mutation-level refresh run as they do in the app.
@@ -75,7 +77,7 @@ describe("applyReactions", () => {
 });
 
 describe("ReactionRow", () => {
-  const row = () => wrap(<ReactionRow targetType="fact" targetId={5} initialCounts={{ ...EMPTY_COUNTS, like: 2 }} initialViewerReactions={["like"]} />);
+  const row = () => wrap(<ReactionRow ownContent={false} targetType="fact" targetId={5} initialCounts={{ ...EMPTY_COUNTS, like: 2 }} initialViewerReactions={["like"]} />);
 
   it("marks the member's own reactions, and adding another keeps the first", async () => {
     row();
@@ -134,9 +136,9 @@ describe("ReactionRow", () => {
   it("one save per item at a time, across every copy of its row, for a switch, a clear and 👎 alike", async () => {
     wrap(
       <>
-        <div data-testid="hero"><ReactionRow targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
-        <div data-testid="feed"><ReactionRow targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
-        <div data-testid="other"><ReactionRow targetType="fact" targetId={6} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
+        <div data-testid="hero"><ReactionRow ownContent={false} targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
+        <div data-testid="feed"><ReactionRow ownContent={false} targetType="fact" targetId={5} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
+        <div data-testid="other"><ReactionRow ownContent={false} targetType="fact" targetId={6} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} /></div>
       </>,
     );
     const within = (id: string, title: string) => screen.getByTestId(id).querySelector(`[title="${title}"]`) as HTMLElement;
@@ -162,7 +164,7 @@ describe("ReactionRow", () => {
     const outer = vi.fn();
     wrap(
       <div onClick={outer}>
-        <ReactionRow stopPropagation targetType="comment" targetId={9} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />
+        <ReactionRow ownContent={false} stopPropagation targetType="comment" targetId={9} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />
       </div>,
     );
     expect(screen.queryByTestId("reaction-open")).toBeNull();
@@ -185,6 +187,36 @@ describe("ReactionRow", () => {
   });
 });
 
+describe("ReactionRow on the viewer's own item", () => {
+  it("shows the counts others gave, with nothing to press and no 👎", () => {
+    wrap(<ReactionRow ownContent targetType="meme" targetId={3} initialCounts={{ ...EMPTY_COUNTS, like: 2, love: 1 }} initialViewerReactions={[]} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByRole("list", { name: "Reactions from others" })).toBeTruthy();
+    expect(screen.getByLabelText("Like, 2")).toBeTruthy();
+    expect(screen.getByLabelText("Love, 1")).toBeTruthy();
+    expect(screen.queryByTitle("Fire")).toBeNull();
+    expect(screen.queryByTitle("Not for me")).toBeNull();
+  });
+
+  it("says when there are none yet", () => {
+    wrap(<ReactionRow ownContent targetType="comment" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    expect(screen.getByTestId("reaction-counts").textContent).toBe("No reactions yet");
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("a write refused as the viewer's own, from a stale screen, restores the row, says so plainly and refreshes the item", async () => {
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    wrap(<ReactionRow ownContent={false} targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    fireEvent.click(screen.getByTitle("Fire"));
+    await flush();
+    await act(async () => { requests[0]!.reject({ status: 403, data: { error: "Own content takes no reaction from its owner", code: "OWN_CONTENT" } }); });
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]![0].description).toBe("This is yours. Others can react to it, but you can't.");
+    expect(screen.getByTitle("Fire").getAttribute("aria-pressed")).toBe("false");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["meme-page"] });
+  });
+});
+
 describe("syncAfterReaction", () => {
   const keys = [
     ["/api/facts", { sort: "top" }], ["/api/facts/5"], ["/api/facts/5/related"], ["/api/facts/5/comments", { sort: "top" }],
@@ -194,7 +226,7 @@ describe("syncAfterReaction", () => {
   const refreshed = (type: "fact" | "meme" | "comment" | "overhype") => {
     const c = new QueryClient();
     for (const k of keys) c.setQueryData(k, { x: 1 });
-    syncAfterReaction(c, type, 5, saved({}, []) as never);
+    syncAfterReaction(c, type, 5);
     return keys.filter((k) => c.getQueryState(k)?.isInvalidated).map((k) => k[0]);
   };
 

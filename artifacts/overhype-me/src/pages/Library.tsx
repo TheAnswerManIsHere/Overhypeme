@@ -162,6 +162,8 @@ interface MyMemeItem {
   reactionCounts: ReactionCounts;
   reactionTotal: number;
   viewerReactions: ViewerReactions;
+  /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
+  viewerOwns: boolean;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
 }
@@ -680,6 +682,7 @@ export default function Library() {
                             targetId={meme.id}
                             initialCounts={meme.reactionCounts}
                             initialViewerReactions={meme.viewerReactions}
+                            ownContent={meme.viewerOwns}
                             stopPropagation
                           />
                           <span className="text-[11px] text-muted-foreground text-right" data-testid="library-meme-meta">

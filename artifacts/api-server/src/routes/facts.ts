@@ -14,7 +14,7 @@ import {
   commentsTable, externalLinksTable, usersTable,
   pendingReviewsTable,
 } from "@workspace/db/schema";
-import { getViewerReactions, reactionFields } from "../lib/reactions";
+import { getViewerReactions, reactionFields, ownsItem } from "../lib/reactions";
 import { isRanked, numbered, openingTab, publicFactWithRank, tabCatalogue, tabOrder, type FactSort, type RankedSort } from "../lib/factTabs";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
@@ -363,7 +363,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     authorImage: c.authorId ? (aMap.get(c.authorId)?.avatarUrl ?? null) : null,
     authorHandle: c.authorId ? (aMap.get(c.authorId)?.handle ?? null) : null,
     createdAt: c.createdAt.toISOString(),
-    ...reactionFields(c.reactionCounts, viewerReactions.get(c.id)),
+    ...reactionFields(c.reactionCounts, viewerReactions.get(c.id), ownsItem(c.authorId, viewerId)),
     ...(waiting ? { pending: true, holdReason: c.holdReason ?? null } : {}),
   });
   const comments = [...ownWaiting.map((c) => toItem(c, true)), ...rows.map((c) => toItem(c, false))];
@@ -430,7 +430,8 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
     // The third picture projection: the echo of the comment just created.
     authorImage: profilePictureUrl(req.user.profileImageUrl),
     createdAt: comment.createdAt.toISOString(),
-    ...reactionFields({}, null),
+    // The author's own comment: counts only (F53).
+    ...reactionFields({}, null, true),
     pending: !published,
     holdReason: comment.holdReason,
   });

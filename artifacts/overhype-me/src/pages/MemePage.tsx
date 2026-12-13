@@ -60,6 +60,8 @@ interface MemeData {
   reactionCounts: ReactionCounts;
   reactionTotal: number;
   viewerReactions: ViewerReactions;
+  /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
+  viewerOwns: boolean;
   isNsfw: boolean;
   imageTransform: string | null;
   imageSource: StoredImageSource | null;
@@ -228,6 +230,7 @@ export default function MemePage() {
             targetId={meme.id}
             initialCounts={meme.reactionCounts}
             initialViewerReactions={meme.viewerReactions}
+            ownContent={meme.viewerOwns}
             size="md"
           />
         }
