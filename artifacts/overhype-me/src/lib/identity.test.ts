@@ -290,3 +290,12 @@ describe("a dismissed tab (#1557)", () => {
     expect(ask({ dismissed: true, location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
   });
 });
+
+describe("a dead end (Phase 17, increment 2)", () => {
+  it("never asks while the not-found page or a missing-item screen shows, unless an action waits", () => {
+    const base = { auth: "signedOut" as const, completeness: NONE, location: "/nope", landingLocation: "/nope", landingLapsed: false };
+    expect(shouldAskForIdentity({ ...base, deadEnd: true })).toBe(false);
+    expect(shouldAskForIdentity({ ...base, deadEnd: false })).toBe(true);
+    expect(shouldAskForIdentity({ ...base, deadEnd: true, actionPending: true })).toBe(true);
+  });
+});

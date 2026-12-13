@@ -138,6 +138,11 @@ export interface IdentityDecisionInput {
    * the fallback identity; it never makes the chosen identity complete.
    */
   dismissed?: boolean;
+  /**
+   * A dead end is showing (Phase 17, increment 2): the not-found page or an item page's missing-item screen.
+   * It says what happened and offers a way back; it never asks for a name first.
+   */
+  deadEnd?: boolean;
 }
 
 /** The name a nameless visitor's facts render with (#983, #1557; "Your Name" since the welcome-screen prototype, Issue #1731). Never stored, never a builder's seed. */
@@ -186,6 +191,8 @@ export function shouldAskForIdentity(input: IdentityDecisionInput): boolean {
   if (isSuppressedPath(location)) return false;
   // A signed-out visitor on a builder goes straight to Create account (Issue #1731, version 3); nothing asks first.
   if (auth === "signedOut" && isCreationRoute(location)) return false;
+  // A dead end says what happened and offers a way back, never a name ask first.
+  if (input.deadEnd && !input.actionPending) return false;
   // A signed-out visitor on a members-only page meets the sign-in wall, never the name ask first (F58).
   if (auth === "signedOut" && isMembersOnlyPath(location)) return false;
   // The welcome screen is the ask on its own paths (Issue #1731).

@@ -2,6 +2,7 @@
  * @purpose The not-found page (Phase 17, increment 2; F33, F7, F42): inside the site's frame, one of David's rotating lines, and a way back to the facts. Unknown routes, old `/hashtags/…` links and unknown help pages all reach it.
  * @subsystem public-site
  */
+import { useDeadEndScreen } from "@/hooks/use-identity-gate";
 import { Link } from "wouter";
 import { Compass } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { VoiceLine } from "@/components/VoiceLine";
 
 export default function NotFound() {
+  useDeadEndScreen();
   return (
     <Layout>
       <div className="max-w-xl mx-auto px-4 py-20 text-center" data-testid="not-found">
@@ -18,7 +20,7 @@ export default function NotFound() {
           <VoiceLine k="notFound" />
         </p>
         <Link href="/">
-          <Button size="lg">Back to the facts</Button>
+          <Button size="lg" variant="outline">Back to the facts</Button>
         </Link>
       </div>
     </Layout>

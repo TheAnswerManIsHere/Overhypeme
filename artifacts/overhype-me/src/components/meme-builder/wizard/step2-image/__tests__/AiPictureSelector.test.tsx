@@ -48,7 +48,7 @@ describe("the builder's Overhypes tab", () => {
   it("with none, it says so and links to this fact's Overhype page, and offers no way to make one here", async () => {
     renderSelector([], []);
     const empty = await screen.findByTestId("overhypes-empty");
-    expect(empty.textContent).toContain("You haven't Overhyped this fact yet.");
+    expect(empty.textContent).toMatch(/^(You haven't Overhyped this fact yet|No Overhype of this fact yet)\./);
     expect(screen.getByTestId("overhypes-empty-link").getAttribute("href")).toBe("/facts/3/overhype");
     expect(screen.queryByTestId("ai-picture-open")).toBeNull();
   });

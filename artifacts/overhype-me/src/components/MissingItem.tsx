@@ -2,6 +2,7 @@
  * @purpose The one screen a fact, meme or Overhype page shows when its item cannot be shown (Phase 17, increment 2; David's Q18–Q20, Q60: 1; F34, F40): it tells apart a load that failed (try again), a malformed address, no such item, deleted by its maker, under review, and removed after a decision with one of the two public reasons. Plain wording where something is at stake; the maker's own meme delete keeps David's rotating lines. Every screen offers a way back that works.
  * @subsystem public-site
  */
+import { useDeadEndScreen } from "@/hooks/use-identity-gate";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Ban, CircleHelp, Clock, WifiOff } from "lucide-react";
@@ -93,6 +94,7 @@ const ICON: Record<Missing["kind"], typeof Ban> = {
 };
 
 export function MissingItem({ item, missing, onRetry }: { item: MissingItemKind; missing: Missing; onRetry?: () => void }) {
+  useDeadEndScreen();
   const Icon = ICON[missing.kind];
   return (
     <Layout>

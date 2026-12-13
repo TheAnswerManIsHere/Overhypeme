@@ -184,6 +184,29 @@ export function resetIdentityGateForTest() {
   setDismissed(false);
 }
 
+// ── Dead ends (Phase 17, increment 2) ─────────────────────────────────────────
+// How many dead-end screens are mounted: the not-found page and the missing-item screens. While one is, the
+// identity sheet does not ask: the screen says what happened and offers a way back.
+let deadEnds = 0;
+const deadEndListeners = new Set<() => void>();
+function subscribeDeadEnd(listener: () => void) {
+  deadEndListeners.add(listener);
+  return () => deadEndListeners.delete(listener);
+}
+const getDeadEnd = () => deadEnds > 0;
+
+/** Called by a dead-end screen: while it is mounted, nothing asks for a name. */
+export function useDeadEndScreen(): void {
+  useLayoutEffect(() => {
+    deadEnds += 1;
+    deadEndListeners.forEach((l) => l());
+    return () => {
+      deadEnds -= 1;
+      deadEndListeners.forEach((l) => l());
+    };
+  }, []);
+}
+
 interface GateState {
   decision: Omit<IdentityDecisionInput, "actionPending">;
   auth: IdentityAuthState;
@@ -195,6 +218,7 @@ interface GateState {
 function useGateState(): GateState {
   const { user, isAuthenticated, isLoading, status } = useAuth();
   const isDismissed = useIdentityDismissed();
+  const deadEnd = useSyncExternalStore(subscribeDeadEnd, getDeadEnd, getDeadEnd);
   const { name, pronouns, pronounsSupplied, shareLinkResolved } = usePersonName();
   const [location] = useLocation();
   if (location !== LANDING_LOCATION) landingLapsed = true;
@@ -216,6 +240,7 @@ function useGateState(): GateState {
       landingLocation: LANDING_LOCATION,
       landingLapsed,
       dismissed: isDismissed,
+      deadEnd,
     },
     auth,
     builderReady: shareLinkResolved && canStartBuilder(auth, completeness, accountComplete),
@@ -371,6 +396,7 @@ export function useRenderIdentity(): RenderIdentity {
   const { user, isAuthenticated } = useAuth();
   const { name, pronouns, pronounsSupplied } = usePersonName();
   const isDismissed = useIdentityDismissed();
+  const deadEnd = useSyncExternalStore(subscribeDeadEnd, getDeadEnd, getDeadEnd);
   const account = user as { displayName?: string | null; pronouns?: string | null } | null;
   return renderIdentityFor(isDismissed, isAuthenticated ? "signedIn" : "signedOut", account, { name, pronouns, pronounsSupplied });
 }
