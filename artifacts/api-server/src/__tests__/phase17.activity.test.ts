@@ -19,7 +19,7 @@ import request from "supertest";
 import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { activityFeedTable, contentReportsTable, factsTable, memesTable, usersTable } from "@workspace/db/schema";
+import { activityFeedTable, contentReportsTable, contentRestrictionsTable, factsTable, memesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 
 import reactionsRouter from "../routes/reactions.js";
@@ -34,6 +34,7 @@ import { approveComment, postComment, rejectComment } from "../lib/comments/life
 
 const PREFIX = "t_p17act_";
 const factIds: number[] = [];
+const restrictedKeys: string[] = [];
 
 function makeApp(): Express {
   const app = express();
@@ -84,6 +85,8 @@ function memberReport(reporterUserId: string, over: Partial<ReportSubmission>): 
 }
 
 async function cleanup() {
+  await db.delete(contentRestrictionsTable).where(like(contentRestrictionsTable.targetKey, `${PREFIX}%`)).catch(() => undefined);
+  if (restrictedKeys.length) await db.delete(contentRestrictionsTable).where(inArray(contentRestrictionsTable.targetKey, restrictedKeys));
   await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   await db.execute(sql`DELETE FROM reactions WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM comments WHERE author_id LIKE ${`${PREFIX}%`}`);
@@ -252,6 +255,33 @@ describe("made from your fact", () => {
     const res = await feed(app, submitter.bearer);
     assert.equal(res.body.entries[0].text, "Someone made a meme from your fact.");
     assert.equal(res.body.entries[0].link.href, `/m/${priv.slug}`);
+  });
+
+  it("follows the meme's own public rule, not its fact's (Codex round 1, C1): a fact off the site still tells; a restricted meme does not", async () => {
+    const app = makeApp();
+    const submitter = await member();
+    const maker = await member();
+    const flip = (slug: string) => request(app).patch(`/memes/${slug}/visibility`).set("authorization", `Bearer ${maker.bearer}`).send({ isPublic: true });
+
+    const offFact = await fact(submitter.id);
+    const onOff = await meme(offFact, maker.id, false);
+    await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, offFact));
+    assert.equal((await flip(onOff.slug)).status, 200);
+
+    const heldFact = await fact(submitter.id);
+    const onHeld = await meme(heldFact, maker.id, false);
+    restrictedKeys.push(String(heldFact));
+    await db.insert(contentRestrictionsTable).values({ targetKind: "fact", targetKey: String(heldFact), cause: "report" });
+    assert.equal((await flip(onHeld.slug)).status, 200);
+
+    const liveFact = await fact(submitter.id);
+    const restricted = await meme(liveFact, maker.id, false);
+    restrictedKeys.push(String(restricted.id));
+    await db.insert(contentRestrictionsTable).values({ targetKind: "meme", targetKey: String(restricted.id), cause: "report" });
+    await flip(restricted.slug);
+
+    const keys = (await entriesOf(submitter.id)).map((x) => x.eventKey).sort();
+    assert.deepEqual(keys, [`made:meme:${onHeld.id}`, `made:meme:${onOff.id}`].sort(), "the two open memes tell; the restricted one does not");
   });
 });
 

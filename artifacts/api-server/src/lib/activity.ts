@@ -15,8 +15,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db, activityTypeEnum, factsTable, memesTable } from "@workspace/db";
 import { logger } from "./logger";
-import { factPublic, rowRestricted } from "./reports/restrictions";
-import { liveContent } from "./contentVisibility";
+import { publiclyListable } from "./memeVisibility";
 
 export type ActivityKind = (typeof activityTypeEnum.enumValues)[number];
 
@@ -110,14 +109,15 @@ export async function recordMadeFromFact(exec: Executor & Pick<typeof db, "selec
 
 /**
  * A meme just went live publicly, at creation or on a switch to public: its fact's submitter is told, once per
- * meme, when the meme is genuinely open to everyone (public, not deleted, not restricted, its fact on the
- * site) and its maker is someone else. The one place that rule is read, in the caller's transaction.
+ * meme, when the meme is open to everyone by the meme's own public rule (`publiclyListable`: public, live, not
+ * held, not restricted; a saved meme has its own life, whatever its fact's state) and its maker is someone
+ * else. The fact is read only to find the submitter. In the caller's transaction.
  */
 export async function recordMemeMadeFromFact(exec: Executor & Pick<typeof db, "select">, memeId: number): Promise<void> {
   const [m] = await exec
     .select({ factId: memesTable.factId, makerId: memesTable.createdById, slug: memesTable.permalinkSlug, submitter: factsTable.submittedById })
     .from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId))
-    .where(and(eq(memesTable.id, memeId), eq(memesTable.isPublic, true), liveContent(memesTable), sql`NOT (${rowRestricted("meme")})`, factPublic()))
+    .where(and(eq(memesTable.id, memeId), publiclyListable(memesTable)))
     .limit(1);
   if (!m?.submitter || m.submitter === m.makerId) return;
   await recordActivity(exec, {
