@@ -31,7 +31,7 @@ import request from "supertest";
 import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { usersTable, factsTable, commentsTable, memesTable, reactionsTable, heatEventsTable, userAiImagesTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { activityFeedTable, usersTable, factsTable, commentsTable, memesTable, reactionsTable, heatEventsTable, userAiImagesTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 
 import reactionsRouter from "../routes/reactions.js";
@@ -98,6 +98,8 @@ const rowsOf = (userId: string, type: string, id: number) =>
   db.select().from(reactionsTable).where(and(eq(reactionsTable.userId, userId), eq(reactionsTable.targetType, type), eq(reactionsTable.targetId, id)));
 
 async function cleanup() {
+  // A reaction on someone's item tells its owner (Phase 17 plan 1, increment 6): those entries go first.
+  await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
