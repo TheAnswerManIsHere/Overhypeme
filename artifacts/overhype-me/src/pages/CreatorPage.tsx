@@ -13,6 +13,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { AlertCircle, UserX } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { UserAvatar } from "@/components/UserAvatar";
+import { LegendaryMark } from "@/components/creators/LegendaryMark";
 import { FactCard } from "@/components/facts/FactCard";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
@@ -99,11 +100,12 @@ function CreatorView({ creator: c }: { creator: Creator }) {
     <Layout>
       <div className="mx-auto max-w-5xl px-4 py-10" data-testid="creator-page">
         <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
-          <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={(c.displayName ?? c.handle).trim()[0]?.toUpperCase()} size="lg" />
+          <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={(c.displayName ?? c.handle).trim()[0]?.toUpperCase()} isLegendary={c.legendary === true} size="lg" />
           <div className="min-w-0 flex-1">
             <p className="font-display text-sm uppercase tracking-[0.18em] text-primary">Creator page</p>
             <h1 className="font-display text-5xl uppercase leading-none tracking-tight break-words" data-testid="creator-name">
               {c.displayName ?? `@${c.handle}`}
+              {c.legendary && <LegendaryMark className="ml-2 [&_svg]:h-6 [&_svg]:w-6" />}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               <span className="font-mono text-foreground" data-testid="creator-handle">@{c.handle}</span>

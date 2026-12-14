@@ -317,7 +317,7 @@ export function FactComments({
         </div>
         <div className="flex-1 pt-1.5">
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <CreatorName name={c.authorName ?? "Anonymous"} handle={"authorHandle" in c ? c.authorHandle : null} className="text-foreground font-semibold" />{" "}
+            <CreatorName name={c.authorName ?? "Anonymous"} handle={"authorHandle" in c ? c.authorHandle : null} legendary={"authorLegendary" in c && c.authorLegendary === true} className="text-foreground font-semibold" />{" "}
             {c.text}
           </p>
           {isPending && (
@@ -390,8 +390,8 @@ export function FactComments({
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
             {/* The author's picture: their uploaded photo, or their initial. */}
-            <UserAvatar avatarUrl={c.authorImage ?? null} fallbackInitial={c.authorName?.trim()[0]?.toUpperCase()} size="md" />
-            <CreatorName name={c.authorName || "ANONYMOUS"} handle={c.authorHandle} className="font-bold text-primary" testId="comment-author" />
+            <UserAvatar avatarUrl={c.authorImage ?? null} fallbackInitial={c.authorName?.trim()[0]?.toUpperCase()} isLegendary={c.authorLegendary === true} size="md" />
+            <CreatorName name={c.authorName || "ANONYMOUS"} handle={c.authorHandle} legendary={c.authorLegendary === true} className="font-bold text-primary" testId="comment-author" />
           </div>
           <span className="text-xs text-muted-foreground font-medium">{format(new Date(c.createdAt), "MMM dd, yyyy")}</span>
         </div>

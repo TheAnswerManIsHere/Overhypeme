@@ -102,6 +102,14 @@ const ALLOWLIST = [
     reason: "Billing-panel membership status display, not a feature gate.",
   },
   {
+    file: "artifacts/overhype-me/src/lib/legendaryMember.ts",
+    pattern: /return user\?\.membershipTier === "legendary";/,
+    reason:
+      "Which offer to show (Phase 17, increment 5): the out-of-credits offer " +
+      "names Legendary only to a member who does not hold it, as the pricing " +
+      "page's account strip does. No feature is gated; the server decides.",
+  },
+  {
     file: "artifacts/overhype-me/src/components/pricing/useAccountSummary.ts",
     pattern: /const isLegendary = user\?\.membershipTier === "legendary";/,
     reason:

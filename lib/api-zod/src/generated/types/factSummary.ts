@@ -34,6 +34,8 @@ export interface FactSummary {
    * @nullable
    */
   submittedByHandle?: string | null;
+  /** The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing. */
+  submittedByLegendary?: boolean;
   createdAt: Date;
   /**
    * The fact's real rank, never its position in a response: its place in the tab's

@@ -40,6 +40,9 @@ export const TOO_LARGE = "That file is too large. Choose a smaller one and try a
 /** The plain line a surface uses when it has nothing more specific to say: what happened, then the next step. */
 export const TRY_AGAIN: FailureSurface = { fallback: "That didn't work. Try again." };
 
+/** The day's photo uploads are used up: one line wherever a photo is uploaded. */
+export const UPLOAD_LIMIT_REACHED = "You've reached today's photo upload limit. Try again tomorrow.";
+
 const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`;
 const AGREE_TO_TERMS = "Agree to the Terms and acknowledge the Privacy Policy to continue.";
 
@@ -96,7 +99,7 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   source_hidden: "This picture is hidden while we review a report about it.",
   profile_photo_required: "Add a profile photo to make a meme of yourself.",
   conversion_busy: "Photo conversion is busy. Try again in a moment.",
-  upload_limit_reached: "You've reached today's photo upload limit. Try again tomorrow.",
+  upload_limit_reached: UPLOAD_LIMIT_REACHED,
   render_failed: "This picture couldn't be made into a meme. Try another photo or Overhype.",
   storage_unavailable: "The meme couldn't be saved. Try again.",
   daily_cap_reached: "You've saved the most memes allowed today. Try again tomorrow.",

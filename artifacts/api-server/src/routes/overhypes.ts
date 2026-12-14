@@ -60,6 +60,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     ownerName: o.ownerName,
     // The creator page the name links to (launch Phase 6, increment 5).
     ownerHandle: o.ownerHandle,
+    ownerLegendary: o.ownerLegendary,
     createdAt: o.createdAt.toISOString(),
     // The page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
     noIndex: o.someone,

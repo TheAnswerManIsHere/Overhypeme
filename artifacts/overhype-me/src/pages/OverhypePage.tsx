@@ -148,7 +148,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
             ? <HighlightedFactText template={o.factReading.template} name={o.factReading.name} pronouns={o.factReading.pronouns} />
             : o.factText
         }
-        byline={o.ownerName ? <>Overhyped by <CreatorName name={o.ownerName} handle={o.ownerHandle} className="font-bold text-primary" testId="overhype-creator" /> · {made}</> : made}
+        byline={o.ownerName ? <>Overhyped by <CreatorName name={o.ownerName} handle={o.ownerHandle} legendary={o.ownerLegendary === true} className="font-bold text-primary" testId="overhype-creator" /> · {made}</> : made}
         reactions={<ReactionRow targetType="overhype" targetId={o.id} initialCounts={o.reactionCounts} initialViewerReactions={o.viewerReactions} ownContent={o.viewerOwns} size="md" />}
         actions={
           <ItemActionsPanel

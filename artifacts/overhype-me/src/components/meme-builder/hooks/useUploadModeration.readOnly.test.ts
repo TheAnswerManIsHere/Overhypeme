@@ -30,3 +30,17 @@ describe("a refused meme-builder upload", () => {
     expect(result.current.error).toBe("network");
   });
 });
+
+// Phase 17, increment 5: today's photo allowance used up is a limit with a Legendary offer, never a dropped connection.
+describe("an upload over the day's allowance", () => {
+  it("is 'limit', carrying the answer for the offer", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "upload_limit_reached", limit: 20, error: "Daily upload limit reached." }), { status: 429 })));
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+    const { result } = renderHook(() => useUploadModeration());
+    await act(async () => { await result.current.upload(jpeg()); });
+    expect(result.current.error).toBe("limit");
+    expect(result.current.failure?.code).toBe("upload_limit_reached");
+    expect(result.current.failure?.data?.["limit"]).toBe(20);
+    expect(UPLOAD_ERROR_COPY.limit).toMatch(/today's photo upload limit/);
+  });
+});

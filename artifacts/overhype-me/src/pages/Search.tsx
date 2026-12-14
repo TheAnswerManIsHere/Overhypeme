@@ -15,6 +15,7 @@ import { LoadMore } from "@/components/ui/LoadMore";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { GlobalSearchBox } from "@/components/search/GlobalSearchBox";
 import { UserAvatar } from "@/components/UserAvatar";
+import { LegendaryMark } from "@/components/creators/LegendaryMark";
 import { useRecentSearches, useSubmitSearch } from "@/hooks/use-search-history";
 import {
   SEARCH_TYPES, TYPE_LABEL, creatorInitial, creatorResultHref, fetchSearch, isSearchType, memeHref, overhypeHref, searchHref, searchKeys, tagResultHref,
@@ -156,9 +157,12 @@ function GroupItems(rows: SearchRows) {
           {rows.items.map((c) => (
             <li key={c.handle}>
               <Link href={creatorResultHref(c)} className="flex items-center gap-3 rounded-md border border-border bg-card p-3 hover:border-primary/40" data-testid="search-creator">
-                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} size="lg" />
+                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} isLegendary={c.legendary === true} size="lg" />
                 <span className="min-w-0">
-                  <span className="block truncate font-medium text-foreground">{c.displayName ?? c.handle}</span>
+                  <span className="flex items-center truncate font-medium text-foreground">
+                    <span className="truncate">{c.displayName ?? c.handle}</span>
+                    {c.legendary && <LegendaryMark className="ml-1 shrink-0" />}
+                  </span>
                   <span className="block truncate font-mono text-xs text-muted-foreground">@{c.handle}</span>
                 </span>
               </Link>

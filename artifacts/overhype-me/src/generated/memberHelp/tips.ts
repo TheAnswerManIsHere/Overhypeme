@@ -18,7 +18,7 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "title": "What is my handle?"
   },
   "making-memes#what-is-the-watermark": {
-    "text": "The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it. A meme made from an Overhype always keeps its Made with AI mark.",
+    "text": "The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. A meme made from an Overhype always keeps its Made with AI mark.",
     "page": "making-memes",
     "section": "what-is-the-watermark",
     "title": "What is the watermark?"

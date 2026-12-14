@@ -23,6 +23,8 @@ export interface MemeDetail {
    * @nullable
    */
   createdByHandle?: string | null;
+  /** The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing. */
+  createdByLegendary?: boolean;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;

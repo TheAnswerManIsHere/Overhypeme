@@ -13,6 +13,8 @@ export interface Creator {
   memberSince: string;
   counts: { memes: number; overhypes: number; facts: number };
   reactionsReceived: number;
+  /** The Legendary mark beside the name (Phase 17, increment 5); absent from an older server's answer. */
+  legendary?: boolean;
   isYou: boolean;
 }
 

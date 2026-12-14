@@ -1,16 +1,17 @@
 /**
- * @purpose Meme-builder upload hook: accepts JPEG, PNG, WebP or HEIC up to 15 MB client-side, re-encodes anything but a JPEG to JPEG in the browser where it can (a JPEG goes up unchanged), and sends a PNG or HEIC the browser cannot convert as it is, for /api/storage/upload-meme to convert (plan PLAN_PHASE7_IMAGE_OFFERING.md §7); refuses a file still over 15 MB, previews the bytes it sends (a HEIC from the stored JPEG), POSTs them, and maps 413, 415, 422, a busy server converter (503 conversion_busy), a failed conversion and other failures to the too-large, invalid-format, rejected, busy and network states.
+ * @purpose Meme-builder upload hook: accepts JPEG, PNG, WebP or HEIC up to 15 MB client-side, re-encodes anything but a JPEG to JPEG in the browser where it can (a JPEG goes up unchanged), and sends a PNG or HEIC the browser cannot convert as it is, for /api/storage/upload-meme to convert (plan PLAN_PHASE7_IMAGE_OFFERING.md §7); refuses a file still over 15 MB, previews the bytes it sends (a HEIC from the stored JPEG), POSTs them, and maps 413, 415, 422, the daily upload limit (429 upload_limit_reached), a busy server converter (503 conversion_busy), a failed conversion and other failures to the too-large, invalid-format, rejected, limit, busy and network states.
  * @subsystem studio
  */
 import { useCallback, useRef, useState } from "react";
 import { preProcessImageFile } from "@/lib/image-upload";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
+import { failureFromResponse, type Failure } from "@/lib/failure-copy";
 import { MEME_PICKER_TYPES, browserShows, convertOrSendAsIs, imageTypeOf } from "@/lib/image-types";
 import { toStorageUrl } from "../integration/sourceKinds";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
-export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "busy" | "network";
+export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "busy" | "limit" | "network";
 
 export interface UploadedImage {
   objectPath: string;
@@ -27,9 +28,11 @@ interface State {
   error: UploadError | null;
   image: UploadedImage | null;
   progress: number;
+  /** The refused answer, for the daily limit's Legendary offer (Phase 17, increment 5); null otherwise. */
+  failure: Failure | null;
 }
 
-const INITIAL: State = { status: "idle", error: null, image: null, progress: 0 };
+const INITIAL: State = { status: "idle", error: null, image: null, progress: 0, failure: null };
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -70,13 +73,13 @@ export function useUploadModeration() {
       setState(next);
       return image;
     };
-    const fail = (error: UploadError) => settle({ status: "error", error, image: null, progress: 0 }, null);
+    const fail = (error: UploadError, failure: Failure | null = null) => settle({ status: "error", error, image: null, progress: 0, failure }, null);
 
     const type = imageTypeOf(file);
     if (!MEME_PICKER_TYPES.has(type)) return fail("invalid-format");
     if (file.size > MAX_BYTES) return fail("too-large");
 
-    setState({ status: "uploading", error: null, image: null, progress: 0 });
+    setState({ status: "uploading", error: null, image: null, progress: 0, failure: null });
 
     // Anything but a JPEG is re-encoded to JPEG here when the browser can, which
     // sends fewer bytes; a JPEG is sent unchanged, keeping every pixel. The
@@ -120,6 +123,11 @@ export function useUploadModeration() {
       if (res.status === 409) return fail("unconfirmed");
       // Moderation rejection — never reveal classifier details.
       if (res.status === 422) return fail("rejected");
+      // Today's photo allowance is used up: said as a limit, never as a dropped connection (Phase 17, increment 5).
+      if (res.status === 429) {
+        const limited = await failureFromResponse(res.clone());
+        if (limited.code === "upload_limit_reached") return fail("limit", limited);
+      }
       if (!res.ok) {
         // A read-only refusal says the site is paused, not that the connection failed (#1109 D8).
         const body = res.status === 503 ? await res.clone().json().catch(() => null) : null;
@@ -136,7 +144,7 @@ export function useUploadModeration() {
         fileSizeBytes: number;
       };
       const image: UploadedImage = { ...data, previewBlobUrl: previewBlobUrl ?? toStorageUrl(data.objectPath) };
-      return settle({ status: "ready", error: null, image, progress: 100 }, image);
+      return settle({ status: "ready", error: null, image, progress: 100, failure: null }, image);
     } catch {
       return fail("network");
     }

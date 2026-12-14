@@ -212,7 +212,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "what-is-the-watermark",
     "sectionTitle": "What is the watermark?",
-    "text": "What is the watermark? The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it. A meme made from an Overhype always keeps its Made with AI mark."
+    "text": "What is the watermark? The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. A meme made from an Overhype always keeps its Made with AI mark."
   },
   {
     "doc": "making-memes",
@@ -254,7 +254,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
-    "text": "What does it cost? Making an Overhype uses credits. The Make it step shows the cost and how many credits you'll have left. If you don't have enough, Get more credits takes you to the pricing page. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+    "text": "What does it cost? Making an Overhype uses credits. The Make it step shows the cost and how many credits you'll have left. If you don't have enough, the step offers Buy credits , and Go Legendary if you're not a member yet: Legendary comes with credits every month. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
   },
   {
     "doc": "overhypes",

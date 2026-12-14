@@ -277,6 +277,12 @@ export const ListFactsResponse = zod.object({
         .describe(
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
         ),
+      submittedByLegendary: zod
+        .boolean()
+        .optional()
+        .describe(
+          "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
+        ),
       createdAt: zod.coerce.date(),
       rank: zod
         .int()
@@ -532,6 +538,12 @@ export const GetReturningFactPickResponse = zod.object({
         .describe(
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
         ),
+      submittedByLegendary: zod
+        .boolean()
+        .optional()
+        .describe(
+          "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
+        ),
       createdAt: zod.coerce.date(),
       rank: zod
         .int()
@@ -613,6 +625,12 @@ export const GetFactResponse = zod
       .nullish()
       .describe(
         "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+      ),
+    submittedByLegendary: zod
+      .boolean()
+      .optional()
+      .describe(
+        "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
       ),
     createdAt: zod.coerce.date(),
     rank: zod
@@ -821,6 +839,12 @@ export const ListRelatedFactsResponse = zod.object({
         .describe(
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
         ),
+      submittedByLegendary: zod
+        .boolean()
+        .optional()
+        .describe(
+          "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
+        ),
       createdAt: zod.coerce.date(),
       rank: zod
         .int()
@@ -899,6 +923,12 @@ export const ListCommentsResponse = zod.object({
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
         ),
       authorImage: zod.string().nullish(),
+      authorLegendary: zod
+        .boolean()
+        .optional()
+        .describe(
+          "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
+        ),
       createdAt: zod.coerce.date(),
       reactionCounts: zod
         .object({
@@ -1003,6 +1033,12 @@ export const AddCommentResponse = zod.object({
       "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
     ),
   authorImage: zod.string().nullish(),
+  authorLegendary: zod
+    .boolean()
+    .optional()
+    .describe(
+      "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
+    ),
   createdAt: zod.coerce.date(),
   reactionCounts: zod
     .object({
@@ -1205,6 +1241,12 @@ export const GetMyProfileResponse = zod.object({
         .nullish()
         .describe(
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+        ),
+      submittedByLegendary: zod
+        .boolean()
+        .optional()
+        .describe(
+          "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
         ),
       createdAt: zod.coerce.date(),
       rank: zod
@@ -1464,6 +1506,12 @@ export const ListMySubmissionsResponse = zod.object({
                 .describe(
                   "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
                 ),
+              submittedByLegendary: zod
+                .boolean()
+                .optional()
+                .describe(
+                  "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
+                ),
               createdAt: zod.coerce.date(),
               rank: zod
                 .int()
@@ -1696,6 +1744,12 @@ export const GetMemeBySlugResponse = zod.object({
     .nullish()
     .describe(
       "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+    ),
+  createdByLegendary: zod
+    .boolean()
+    .optional()
+    .describe(
+      "The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.",
     ),
   reactionCounts: zod
     .object({

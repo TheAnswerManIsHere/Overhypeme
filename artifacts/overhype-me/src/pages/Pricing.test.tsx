@@ -309,8 +309,12 @@ describe("Pricing — the copy", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep Overhyping.");
     expect(screen.getByTestId("pricing-free-line").textContent).toMatch(/first one is free/);
     const text = document.body.textContent!;
-    for (const retired of [/no ads/i, /higher limits/i, /avatar/i, /AI picture/i]) expect(text).not.toMatch(retired);
+    for (const retired of [/higher limits/i, /avatar/i, /AI picture/i]) expect(text).not.toMatch(retired);
     expect(text).toContain("No CAPTCHAs when you comment");
+    // Advertised again since Q46 (Phase 17, increment 5): no ads, and the daily meme limit, stated from the enforced one.
+    expect(text).toContain("No ads");
+    expect(text).toContain("Save up to 200 memes a day");
+    expect(text).toContain("on your memes and Overhypes");
     expect(text).toContain("“Made with AI” always stays");
   });
 

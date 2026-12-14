@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { UnifiedUpgradeModal, upgradeNavigation } from "./UnifiedUpgradeModal";
+import { UPGRADE_OFFERS, UnifiedUpgradeModal, offerPerkLines, upgradeNavigation, type UpgradeModalContext } from "./UnifiedUpgradeModal";
 import { LEGENDARY_CREDITS_PERK, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 
 describe("UnifiedUpgradeModal", () => {
@@ -33,16 +33,50 @@ describe("UnifiedUpgradeModal", () => {
   });
 
   it("sells only perks Legendary has: no AI-meme promise since PuLID's removal (launch Phase 4, removal 3)", () => {
-    render(<UnifiedUpgradeModal open onClose={() => {}} context="detail-upsell" />);
+    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-meme" />);
     const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
     expect(text).not.toMatch(/\bAI memes?\b|stylize|face in the meme|generation budget/i);
   });
 
-  it("sells the pricing page's Legendary list and none of the retired claims (#1483)", () => {
-    render(<UnifiedUpgradeModal open onClose={() => {}} context="detail-upsell" />);
-    const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
-    for (const perk of [LEGENDARY_CREDITS_PERK, ...LEGENDARY_PERKS]) expect(text).toContain(perk);
-    expect(text).not.toMatch(/\bads\b|ad-free|higher (posting |rate )?limits|fact of the day/i);
+  it("sells the pricing page's Legendary list in every context, no ads and the meme limit included (#1483; Q46)", () => {
+    for (const context of Object.keys(UPGRADE_OFFERS) as UpgradeModalContext[]) {
+      const { unmount } = render(<UnifiedUpgradeModal open onClose={() => {}} context={context} />);
+      const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
+      for (const perk of [LEGENDARY_CREDITS_PERK, ...LEGENDARY_PERKS]) expect(text).toContain(perk);
+      expect(text).toContain("No ads");
+      expect(text).toContain("200 memes a day");
+      expect(text).not.toMatch(/fact of the day/i);
+      unmount();
+    }
+  });
+
+  // The upsell-matches rule (F14, F47, F48): the headline and the first perk name what is being made and unlocked.
+  it.each<[UpgradeModalContext, RegExp, RegExp]>([
+    ["private-meme", /keep memes private/i, /^Private memes and Overhypes/],
+    ["private-overhype", /keep Overhypes private/i, /^Private memes and Overhypes/],
+    ["watermark-meme", /memes without the watermark/i, /^No Overhype\.me watermark on your memes and Overhypes/],
+    ["watermark-overhype", /Overhypes without the watermark/i, /^No Overhype\.me watermark on your memes and Overhypes/],
+    ["meme-limit", /save more memes today/i, /^Save up to 200 memes a day$/],
+    ["upload-limit", /upload more photos today/i, /^Upload up to 200 photos a day$/],
+  ])("%s: the headline and the first perk name what is unlocked", (context, headline, lead) => {
+    render(<UnifiedUpgradeModal open onClose={() => {}} context={context} />);
+    expect(screen.getByRole("heading").textContent).toMatch(headline);
+    expect(screen.getByTestId("unified-upgrade-unlock").textContent?.replace(/^★/, "")).toMatch(lead);
+    expect(screen.getByTestId("unified-upgrade-cta")).toBeTruthy();
+  });
+
+  it("an Overhype's offer never names a meme in its headline, a meme's never an Overhype (F14)", () => {
+    expect(UPGRADE_OFFERS["private-overhype"].headline).not.toMatch(/meme/i);
+    expect(UPGRADE_OFFERS["watermark-overhype"].headline).not.toMatch(/meme/i);
+    expect(UPGRADE_OFFERS["private-meme"].headline).not.toMatch(/overhype/i);
+    expect(UPGRADE_OFFERS["watermark-meme"].headline).not.toMatch(/overhype/i);
+  });
+
+  it("states each perk once", () => {
+    for (const context of Object.keys(UPGRADE_OFFERS) as UpgradeModalContext[]) {
+      const lines = offerPerkLines(context);
+      expect(new Set(lines).size).toBe(lines.length);
+    }
   });
 
   it("respects the headline override", () => {

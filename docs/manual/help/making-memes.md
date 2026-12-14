@@ -27,7 +27,7 @@ You can change who can see a meme later from its page. If you make a meme privat
 
 ## What is the watermark?
 
-The **Include Overhype.me watermark** box adds a small overhype.me mark to your meme. Legendary members can untick it. A meme made from an Overhype always keeps its **Made with AI** mark.
+The **Include Overhype.me watermark** box adds a small overhype.me mark to your meme. Legendary members can untick it; tap **LEGENDARY** beside the box to see what Legendary gives. A meme made from an Overhype always keeps its **Made with AI** mark.
 
 ## What can I do on a meme's page?
 

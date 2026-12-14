@@ -17,7 +17,8 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { AdSlot } from "@/components/AdSlot";
 
-import { Flame } from "lucide-react";
+import { Flame, Lock } from "lucide-react";
+import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { OwnerItemTile } from "@/components/library/OwnerItemTile";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
@@ -93,6 +94,9 @@ export default function FactDetail() {
   const shareOnArrival = search.get("share") === "1";
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
+  // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
+  const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
+  const [privateUpgradeOpen, setPrivateUpgradeOpen] = useState(false);
 
   const { data: fact, isLoading: factLoading, error: factError, refetch: refetchFact } = useGetFact(factId, {
     // A load that failed is retried; an answer saying why the fact is missing is final.
@@ -275,7 +279,7 @@ export default function FactDetail() {
             initialGagId={pictureGag}
             initialWho={pictureWho}
             initialAttemptId={pictureAttempt}
-            canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
+            canSetPrivate={canSetPrivate}
             canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
             drawable={fact.canOverhype !== false}
             onMakeMeme={openMemeStudio}
@@ -350,7 +354,7 @@ export default function FactDetail() {
           <div className="mt-2 flex items-center gap-4">
             {fact.submittedBy && (
               <p className="text-sm text-muted-foreground" data-testid="fact-submitted-by">
-                Submitted by <CreatorName name={fact.submittedBy} handle={fact.submittedByHandle} className="text-foreground font-semibold" testId="fact-submitter" />
+                Submitted by <CreatorName name={fact.submittedBy} handle={fact.submittedByHandle} legendary={fact.submittedByLegendary === true} className="text-foreground font-semibold" testId="fact-submitter" />
               </p>
             )}
             {/* Anyone may report a fact (Issue #1634). */}
@@ -540,17 +544,27 @@ export default function FactDetail() {
             );
           })()}
 
-          {/* Visibility hint — only shown in Mine tab when there's content. New memes
-              are public by default (the site is for sharing); making one private
-              is a Legendary perk (David, Q15, 2026-11-23; inventory F21). */}
-          {galleryTab === "mine" && isAuthenticated && (myPublicMemes.length + myPrivateMemes.length) > 0 && (
-            <div className="flex gap-3 items-start p-4 bg-secondary rounded-2xl border border-border mt-2">
-              <span className="text-base leading-none pt-0.5">🔒</span>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+          {/* Visibility hint — only shown in Mine tab when there's content, and only to a
+              member who cannot yet make a meme private, with the offer's button (Phase 17,
+              increment 5; F30). New memes are public by default (the site is for sharing);
+              making one private is a Legendary perk (David, Q15, 2026-11-23; inventory F21). */}
+          {galleryTab === "mine" && isAuthenticated && !canSetPrivate && (myPublicMemes.length + myPrivateMemes.length) > 0 && (
+            <div className="flex flex-wrap gap-3 items-center p-4 bg-secondary rounded-2xl border border-border mt-2" data-testid="fact-private-meme-hint">
+              <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <p className="flex-1 min-w-[12rem] text-xs text-muted-foreground leading-relaxed">
                 Your memes are <strong className="text-foreground">public by default</strong>, so others can find them. Legendary members can make one private from its ⋮ menu.
               </p>
+              <button
+                type="button"
+                onClick={() => setPrivateUpgradeOpen(true)}
+                className="rounded-sm border border-primary/70 px-2 py-1 font-display text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary/10"
+                data-testid="fact-private-meme-upgrade"
+              >
+                Go Legendary
+              </button>
             </div>
           )}
+          {privateUpgradeOpen && <UnifiedUpgradeModal open onClose={() => setPrivateUpgradeOpen(false)} context="private-meme" />}
         </div>
 
         {/* PRIMARY CTA — repeated after the meme grid so deep-scroll visitors keep the affordance */}

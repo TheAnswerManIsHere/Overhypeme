@@ -60,6 +60,16 @@ export function publicHandleOf(): SQL<string | null> {
 }
 
 /**
+ * Whether a user row carries the Legendary mark beside its name and picture
+ * (Phase 17, increment 5): its membership, never the admin role. The one
+ * thing a public payload says about a member's billing, as SQL over `users`
+ * for the selects that already read the user beside a name.
+ */
+export function legendaryMarkOf(): SQL<boolean> {
+  return sql<boolean>`(${usersTable.membershipTier} = 'legendary')`.mapWith(Boolean);
+}
+
+/**
  * The live test for one content table, as a boolean SQL expression over its
  * columns: usable in a WHERE, and as a selected column (`isLive`) where a
  * route must tell "removed" from "never existed".

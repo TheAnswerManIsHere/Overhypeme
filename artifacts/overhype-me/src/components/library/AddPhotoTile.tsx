@@ -7,6 +7,7 @@ import { ImagePlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUploadModeration } from "@/components/meme-builder/hooks/useUploadModeration";
 import { UPLOAD_ERROR_COPY } from "@/components/meme-builder/copy";
+import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -15,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export function AddPhotoTile() {
   const inputRef = useRef<HTMLInputElement>(null);
-  const { status, error, upload, reset } = useUploadModeration();
+  const { status, error, upload, reset, failure } = useUploadModeration();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const busy = status === "uploading" || status === "moderating" || status === "previewing";
@@ -49,6 +50,7 @@ export function AddPhotoTile() {
       {status === "error" && error && (
         <p className="text-xs text-destructive" role="alert" data-testid="library-add-photo-error">{UPLOAD_ERROR_COPY[error]}</p>
       )}
+      {status === "error" && <LimitOffer failure={failure} className="justify-center text-xs" />}
     </div>
   );
 }
