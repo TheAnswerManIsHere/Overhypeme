@@ -99,6 +99,24 @@ export async function returnPictureCredit(attemptId: number, tx: Executor): Prom
   return written.length > 0;
 }
 
+/**
+ * Return a delivered Overhype's credit because a decision removed the picture itself (Phase 17 plan 1,
+ * Amendment 1, C; David's Q61: 1, Q93: 1): its spend copied as `picture_removed_return`, to the same lot and
+ * owner, so a free credit returns as a free credit. Inside the removal's own transaction. Once per spend,
+ * ever: `(kind, ref, lot)` is unique, so a repeated, retried or reversed-and-repeated removal writes nothing
+ * more. An Overhype with no attempt, or an attempt with no spend, writes nothing. True when a return was
+ * written now. The caller decides that the picture is removed by a decision (`memberPictures/removalReturn.ts`).
+ */
+export async function returnRemovedPictureCredit(attemptId: number, tx: Pick<Executor, "select" | "insert">): Promise<boolean> {
+  const spent = await tx.select({ userId: creditLedgerTable.userId, credits: creditLedgerTable.credits, lotId: creditLedgerTable.lotId })
+    .from(creditLedgerTable)
+    .where(and(eq(creditLedgerTable.kind, "picture_spend"), eq(creditLedgerTable.ref, pictureRef(attemptId))));
+  if (spent.length === 0) return false;
+  const rows = spent.map((s) => ({ userId: s.userId, kind: "picture_removed_return" as const, credits: -s.credits, ref: pictureRef(attemptId), lotId: s.lotId! }));
+  const written = await tx.insert(creditLedgerTable).values(rows).onConflictDoNothing().returning({ id: creditLedgerTable.id });
+  return written.length > 0;
+}
+
 /** Whether this picture's credit was spent and whether it was returned. */
 export async function pictureCreditState(attemptId: number, tx: Executor): Promise<{ spent: boolean; returned: boolean }> {
   const returned = await returnedPictures([attemptId], tx);

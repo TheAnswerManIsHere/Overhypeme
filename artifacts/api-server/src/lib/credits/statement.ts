@@ -23,7 +23,6 @@
  *     balance after it as unfiltered and the account balance is unchanged; the `limit` then counts kept lines.
  */
 import { sql } from "drizzle-orm";
-import { factPublicRaw } from "../reports/restrictions";
 import { db, type CreditLedgerKind } from "@workspace/db";
 import {
   CREDIT_BOOKKEEPING_KINDS,
@@ -109,14 +108,13 @@ export async function memberCreditStatement(
           -- Delivered is the attempt's own record, as settlement.ts's isDelivered reads it: never the member's copy alone.
           'delivered', (a.generated_image_object_path IS NOT NULL OR EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = a.id)),
           -- Only a page its owner could open (the shared rule beside itemAccess): never a link to "not found".
-          'slug', CASE WHEN ${overhypeOpenableByOwner(factPublicRaw("f"))} THEN user_ai_images.permalink_slug END
+          'slug', CASE WHEN ${overhypeOpenableByOwner()} THEN user_ai_images.permalink_slug END
         ) ORDER BY n.id DESC)
         FROM newest n
         LEFT JOIN image_prompt_attempts a
           ON n.kind = 'picture' AND a.id = NULLIF(substring(n.ref FROM '^picture:([0-9]+)$'), '')::bigint AND a.user_id = ${userId}
         LEFT JOIN user_ai_images
           ON user_ai_images.attempt_id = a.id AND user_ai_images.user_id = ${userId} AND user_ai_images.image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
-        LEFT JOIN facts f ON f.id = user_ai_images.fact_id
       ), '[]'::json) AS lines
   `);
   const row = result.rows[0] as { balance: number; lines: RawLine[] };

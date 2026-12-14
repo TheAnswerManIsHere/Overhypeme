@@ -14,7 +14,7 @@ describe("itemActions — the approved matrix", () => {
     ["meme-on-photo", "overhype-it"],
     ["meme-on-overhype", null],
   ] as const)("its maker shares a public %s, with %s as the next step", (kind, next) => {
-    expect(itemActions({ kind, viewer: "maker", isPublic: true })).toEqual({ primary: "share", nextStep: next, makerExtras: true, signUpLine: false, report: false });
+    expect(itemActions({ kind, viewer: "maker", isPublic: true })).toEqual({ primary: "share", nextStep: next, makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false });
   });
 
   it.each(KINDS)("its maker is asked to make a private %s public to share it", (kind) => {
@@ -22,8 +22,15 @@ describe("itemActions — the approved matrix", () => {
   });
 
   it.each(KINDS)("anyone else makes their own from a public %s, then shares", (kind) => {
-    expect(itemActions({ kind, viewer: "signed-in", isPublic: true })).toEqual({ primary: "make-your-own", nextStep: "share", makerExtras: false, signUpLine: false, report: true });
-    expect(itemActions({ kind, viewer: "signed-out", isPublic: true })).toEqual({ primary: "make-your-own", nextStep: "share", makerExtras: false, signUpLine: true, report: true });
+    expect(itemActions({ kind, viewer: "signed-in", isPublic: true })).toEqual({ primary: "make-your-own", nextStep: "share", makerExtras: false, visibilitySwitch: false, signUpLine: false, report: true });
+    expect(itemActions({ kind, viewer: "signed-out", isPublic: true })).toEqual({ primary: "make-your-own", nextStep: "share", makerExtras: false, visibilitySwitch: false, signUpLine: true, report: true });
+  });
+});
+
+describe("itemActions — an Overhype whose fact is off the site (Phase 17 plan 1, Amendment 1)", () => {
+  it.each([true, false])("its maker gets a notice, Download and Delete, and nothing that shows it to anyone else (stored public %s)", (isPublic) => {
+    expect(itemActions({ kind: "overhype", viewer: "maker", isPublic, retained: true }))
+      .toEqual({ primary: "retained", nextStep: null, makerExtras: true, visibilitySwitch: false, signUpLine: false, report: false });
   });
 });
 

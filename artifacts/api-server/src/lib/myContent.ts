@@ -3,11 +3,11 @@
  * @subsystem studio
  */
 import { settleItemStatus, withItemStatus } from "./itemStatus";
-import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
+import { factOffSql, notRestrictedSql, rowNotRestricted, rowRestricted, type FactOff } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
 import { db } from "@workspace/db";
 import { memeMadeWithAi } from "./madeWithAi";
-import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
+import { factsTable, memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import type { ReactionCounts } from "@workspace/db/schema";
 import { and, desc, eq, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
@@ -73,7 +73,8 @@ function ownMemeFields(p: string): SQL[] {
 function ownOverhypeFields(p: string): SQL[] {
   const a = userAiImagesTable;
   return withheldWhenRestricted("overhype", [
-    sql`EXISTS (SELECT 1 FROM facts ohf WHERE ohf.id = ${a.factId} AND ${factWords(sql`ohf.text`)} ILIKE ${p})`,
+    // A fact restricted by a report keeps its words withheld from its Overhypes' owners too (Amendment 1, B).
+    sql`EXISTS (SELECT 1 FROM facts ohf WHERE ohf.id = ${a.factId} AND ${notRestrictedSql("fact", sql`ohf.id`)} AND ${factWords(sql`ohf.text`)} ILIKE ${p})`,
     sql`EXISTS (SELECT 1 FROM image_prompt_attempts oha WHERE oha.id = ${a.attemptId} AND (
       CASE WHEN trim(coalesce(oha.member_subject->>'name', '')) <> '' THEN oha.member_subject->>'name'
            ELSE oha.render_controls->'promptIdentity'->>'name' END) ILIKE ${p})`,
@@ -262,6 +263,8 @@ export interface AiImageRow {
   isPublic: boolean;
   /** An Overhype's stored counts; the route sends them as the owner's counts-only row. */
   reactionCounts: ReactionCounts;
+  /** Why its fact is off the site (Phase 17 plan 1, Amendment 1), or null while the fact is public. */
+  factOff: FactOff | null;
 }
 
 /**
@@ -294,8 +297,11 @@ export async function listAiImagesPage(
         id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
         imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug,
         restricted: rowRestricted("overhype"), isPublic: t.isPublic, reactionCounts: t.reactionCounts,
+        // Why its fact is off the site, when it is: the tile then offers nothing that shows it to anyone else.
+        factOff: factOffSql(),
       })
       .from(t)
+      .innerJoin(factsTable, eq(factsTable.id, t.factId))
       .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
       .orderBy(desc(t.id))
       .limit(opts.limit + 1),

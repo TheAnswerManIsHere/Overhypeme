@@ -12,10 +12,19 @@
  */
 import { z } from "zod";
 
+/**
+ * The noun a member reads for the picture currency, in one place for the server's words and the site's
+ * (Phase 17 plan 1, Amendment 1): plan 2 of Phase 17 renames it, and every line says it through these.
+ * The site's `lib/creditWord.ts` re-exports them.
+ */
+export const CREDIT_WORD = "credit";
+export const CREDITS_WORD = "credits";
+const capital = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
 export const CREDIT_KINDS = [
   "free_grant", "admin_grant", "admin_debit", "picture_spend", "picture_return",
   "pack_grant", "reversal", "reversal_release", "deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return",
-  "membership_grant",
+  "membership_grant", "picture_removed_return",
 ] as const;
 export type CreditKind = (typeof CREDIT_KINDS)[number];
 
@@ -28,6 +37,7 @@ export const CREDIT_KIND_WORDS: Record<CreditKind, string> = {
   admin_debit: "Removed by Overhype support",
   picture_spend: "Overhype",
   picture_return: "Overhype credit returned",
+  picture_removed_return: `${capital(CREDIT_WORD)} returned: Overhype removed`,
   reversal: "Taken back after a refund or payment dispute",
   reversal_release: "Restored after a payment dispute",
   deficit_repay: "Moved to cover a balance below zero",
@@ -73,6 +83,8 @@ export const CREDIT_COVER_LINE_KINDS = ["deficit_repay", "deficit_repay_return"]
 /** The kinds a member's statement line can be: every kind but bookkeeping, with a picture's two as one, and a repayment's visible half. */
 export const MEMBER_CREDIT_LINE_KINDS = [
   "free_grant", "pack_grant", "membership_grant", "admin_grant", "admin_debit", "reversal", "reversal_release", "picture",
+  // A removed Overhype's returned credit: its own line, dated at removal, never grouped with the spend.
+  "picture_removed_return",
   ...CREDIT_COVER_LINE_KINDS,
 ] as const;
 export type MemberCreditLineKind = (typeof MEMBER_CREDIT_LINE_KINDS)[number];

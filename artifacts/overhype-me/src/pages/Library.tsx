@@ -97,6 +97,8 @@ interface AiImageItem {
   isPublic?: boolean;
   reactionCounts?: ReactionCounts;
   reactionTotal?: number;
+  /** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): then it is its owner's alone. */
+  factOff?: "pulled" | "held" | "removed" | null;
 }
 
 type DeletedItem =
@@ -516,6 +518,7 @@ export default function Library() {
                       isAuthProtected
                       isPublic={img.isPublic ?? true}
                       factId={img.factId}
+                      factOff={img.factOff ?? null}
                       createdAt={img.createdAt}
                       madeWithAi
                       onDelete={() => deleteAiImage(img.id)}

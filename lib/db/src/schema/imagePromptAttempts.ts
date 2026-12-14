@@ -185,6 +185,14 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    */
   memberDeliveredAt: timestamp("member_delivered_at", { withTimezone: true }),
   /**
+   * What delivery actually did (migration 0231; Phase 17 plan 1, Amendment 1, D): publicly available at the
+   * moment it was delivered, by the complete access rule, and the decided report under which it arrived
+   * already removed (no foreign key: an audit reference). Written once in the delivery transaction. NULL on
+   * every other attempt and on pictures delivered before 0231, read as "not recorded".
+   */
+  memberDeliveredPublic: boolean("member_delivered_public"),
+  memberArrivalReportId: bigint("member_arrival_report_id", { mode: "number" }),
+  /**
    * The typical time chosen for a member's picture when it was created
    * (migration 0180): the median and 90th percentile of its routed engine's
    * recent samples, in milliseconds. Written in the insert, never rewritten, so

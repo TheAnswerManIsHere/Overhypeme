@@ -22,6 +22,12 @@ import { usersTable } from "./auth";
  * `picture:<attempt id>` (migration 0173, plan §2).
  */
 /**
+ * `picture_removed_return` (migration 0231; Phase 17 plan 1, Amendment 1, C): a delivered Overhype's credit
+ * returned to the lot it was spent from, once, when a decision removes the picture itself. Same ref as the
+ * spend, so `(kind, ref, lot)` makes it once per spend. A kind of its own, because migration 0173 refuses a
+ * `picture_return` for a delivered picture, and a line of its own on the statement, dated at removal.
+ */
+/**
  * The credit pack (migration 0184, plan §1 and §4): `pack_grant` is a lot, ref
  * the PaymentIntent. `reversal` takes credits back from the purchase's own lot
  * (possibly below zero: a deficit) and `reversal_release` gives them back,
@@ -33,7 +39,7 @@ import { usersTable } from "./auth";
 export const CREDIT_LEDGER_KINDS = [
   "free_grant", "admin_grant", "admin_debit", "picture_spend", "picture_return",
   "pack_grant", "reversal", "reversal_release", "deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return",
-  "membership_grant",
+  "membership_grant", "picture_removed_return",
 ] as const;
 /** The kinds that are lots: a grant, with no lot of its own. */
 export const CREDIT_LOT_KINDS = ["free_grant", "admin_grant", "pack_grant", "membership_grant"] as const;

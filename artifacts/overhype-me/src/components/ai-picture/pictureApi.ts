@@ -199,10 +199,15 @@ export interface OverhypeView {
   id: number;
   slug: string;
   factId: number;
-  /** The fact, read in the name and pronouns it was drawn with: the share copy's and the image's alt text. */
-  factText: string;
+  /** The fact, read in the name and pronouns it was drawn with: the share copy's and the image's alt text. Null while a report keeps the fact's words withheld. */
+  factText: string | null;
   /** What `factText` was rendered from, for the shared renderer (#1384); null when `factText` is the neutral text. */
   factReading?: { template: string; name: string; pronouns: string } | null;
+  /**
+   * Why its fact is off the site, when it is (Phase 17 plan 1, Amendment 1): then only its owner gets the
+   * page, and nothing on it may put the Overhype in front of anyone else.
+   */
+  factOff?: "pulled" | "held" | "removed" | null;
   imageUrl: string;
   /** "Made with AI" is drawn into the picture; false only for one made before marked copies (#1398). */
   marked?: boolean;

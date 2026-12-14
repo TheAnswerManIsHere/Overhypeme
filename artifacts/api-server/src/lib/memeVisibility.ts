@@ -71,10 +71,19 @@ export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: bo
  *   - `viewable`  — show it;
  *   - `private`   — it is live and private and the caller is not its audience;
  *   - `removed`   — the caller is its audience, but it is no longer live;
+ *   - `retained`  — an Overhype whose fact is off the site (deactivated, or
+ *                   held or restricted by a report), asked for by its own
+ *                   owner while it is live and not itself restricted: theirs to
+ *                   open, download and delete, and to no one else, admins
+ *                   included (Phase 17 plan 1, Amendment 1; David's Q61: 1).
+ *                   Never "viewable": a caller that tests for `viewable` keeps
+ *                   refusing it, so sharing, reactions, previews and public
+ *                   caching stay closed to it unless a surface opts in;
  *   - `not_found` — missing, held by moderation (to every viewer, admins
  *                   included: quarantine has no viewer and no release path,
  *                   docs/ai-context/legal-safety-moderation.md), a private item
- *                   that is no longer live, or an Overhype whose fact is not live.
+ *                   that is no longer live, or an Overhype whose fact is not live
+ *                   to anyone but its owner.
  *
  * Because no exception admits anyone to a held item, `viewable` on a public
  * item means every viewer gets it: that is what lets a public answer be
@@ -87,13 +96,16 @@ export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: bo
  * (`setNoStore`). What each route does with `removed` is its own (a meme's
  * page says "removed"; an Overhype's says "not found").
  */
-export type ItemAccess = "viewable" | "private" | "removed" | "not_found";
+export type ItemAccess = "viewable" | "private" | "removed" | "retained" | "not_found";
 
 export function itemAccess(item: ItemState | null | undefined, req: Request): ItemAccess {
   if (!item) return "not_found";
   if (item.restricted) return "not_found";
   if (item.status !== null && item.status !== "live") return "not_found";
-  if (item.factIsActive === false) return "not_found";
+  if (item.factIsActive === false) {
+    const isOwner = req.user?.id != null && req.user.id === item.createdById;
+    return isOwner && item.isLive ? "retained" : "not_found";
+  }
   if (!canViewMeme(item, req)) return item.isLive ? "private" : "not_found";
   return item.isLive ? "viewable" : "removed";
 }
@@ -121,6 +133,7 @@ export async function memeForRequest(slug: string, req: Request): Promise<{ id: 
 export function itemByteAccess(item: ItemState | null | undefined, req: Request): "serve" | "serve-uncached" | "refuse" {
   const access = itemAccess(item, req);
   if (access === "viewable") return item!.isPublic ? "serve" : "serve-uncached";
+  if (access === "retained") return "serve-uncached";
   if (access === "removed" && req.user?.id != null && req.user.id === item!.createdById) return "serve-uncached";
   return "refuse";
 }
@@ -142,11 +155,12 @@ export function publiclyListable(table: typeof memesTable | typeof userAiImagesT
 
 /**
  * The rule as SQL for an Overhype read by its own owner: `itemAccess` answers
- * them "viewable" exactly when it is live and its fact is live, whatever its
- * visibility. `factIsActive` is the caller's join of the Overhype's fact. Read
- * where an owner's own list links to Overhype pages (the credit statement,
- * #1491), so a link never leads to "not found"; change it with `itemAccess`.
+ * them "viewable" or "retained" exactly when it is live and not itself
+ * restricted, whatever its visibility and whatever its fact's state (Phase 17
+ * plan 1, Amendment 1). Read where an owner's own list links to Overhype pages
+ * (the credit statement, #1491), so a link never leads to "not found"; change
+ * it with `itemAccess`.
  */
-export function overhypeOpenableByOwner(factIsActive: SQL): SQL<boolean> {
-  return sql<boolean>`(${liveContent(userAiImagesTable)} AND ${factIsActive} IS TRUE AND ${rowNotRestricted("overhype")})`;
+export function overhypeOpenableByOwner(): SQL<boolean> {
+  return sql<boolean>`(${liveContent(userAiImagesTable)} AND ${rowNotRestricted("overhype")})`;
 }

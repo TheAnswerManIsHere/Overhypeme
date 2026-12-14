@@ -11,6 +11,7 @@
  * standing and no return, and none is delivered with a return.
  */
 import { restrictOnArrival } from "../reports/arrival";
+import { publiclyAvailable } from "../itemStatus";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { asyncJobsTable, db, imagePromptAttemptsTable, userAiImagesTable, type ImagePromptAttempt } from "@workspace/db";
 import { pictureCreditState, pictureHasLedgerRow, returnedPictures, returnPictureCredit } from "../credits/pictures";
@@ -164,6 +165,10 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // A Someone Else picture whose photo file was refused while it was being
   // drawn arrives hidden (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4).
   if (aiImageId !== null) await restrictOnArrival(tx, aiImageId, attempt.sourceImageSha256 ?? null, attempt.memberSubject);
+  // What delivery actually did, kept for the Activity feed to read after commit (Phase 17 plan 1, Amendment 1, D):
+  // publicly available now, by the complete access rule, and the decided report it arrived removed under. A
+  // requested public picture can be unavailable from its first moment (restricted on arrival, its fact off).
+  if (aiImageId !== null) await recordDeliveryOutcome(tx, attemptId, aiImageId);
   // A friend's photo closes when its Overhype is delivered; cleanup follows
   // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
   if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);
@@ -175,6 +180,20 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   await creditHeatBestEffort(tx, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
     (err) => logger.warn({ err, attemptId }, "[memberPictures] could not credit the fact's heat"));
   return "delivered";
+}
+
+/** Write the delivery's outcome on the attempt, once, in the delivery transaction. */
+async function recordDeliveryOutcome(tx: Executor, attemptId: number, aiImageId: number): Promise<void> {
+  const isPublic = await publiclyAvailable(tx as never, "overhype", aiImageId);
+  const { rows } = await tx.execute<{ report_id: string | null }>(sql`
+    SELECT cr.report_id FROM content_restrictions cr LEFT JOIN content_reports rr ON rr.id = cr.report_id
+    WHERE cr.target_kind = 'overhype' AND cr.target_key = ${String(aiImageId)} AND cr.lifted_at IS NULL -- the test of removedByDecisionSql
+      AND (rr.resolution IN ('upheld', 'child_safety') OR cr.cause = 'child_safety')
+    ORDER BY cr.id LIMIT 1`);
+  const reportId = rows[0]?.report_id == null ? null : Number(rows[0].report_id);
+  await tx.update(imagePromptAttemptsTable)
+    .set({ memberDeliveredPublic: isPublic, memberArrivalReportId: reportId })
+    .where(eq(imagePromptAttemptsTable.id, attemptId));
 }
 
 /**

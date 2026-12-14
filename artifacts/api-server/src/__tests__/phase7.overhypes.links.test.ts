@@ -162,7 +162,7 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
     assert.equal((await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/o/${o.slug}/copy_link`)).status, 404);
   });
 
-  it("a deleted one, a taken-down one, and one whose fact is not live are not found to anyone, owner included", async () => {
+  it("a deleted one and a taken-down one are not found to anyone, owner included; one whose fact is not live only to its owner (Phase 17 plan 1, Amendment 1)", async () => {
     const deleted = await overhype(owner, { isPublic: true });
     await db.update(userAiImagesTable).set({ deletedAt: new Date() }).where(eq(userAiImagesTable.id, deleted.id));
     const taken = await overhype(owner, { isPublic: true });
@@ -196,7 +196,9 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
     const onRetired = await overhype(owner, { isPublic: true });
     factId = saved;
     await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, f.id));
-    assert.equal((await request(as(owner)(overhypesRouter)).get(`/api/overhypes/${onRetired.slug}`)).status, 404);
+    assert.equal((await request(as(owner)(overhypesRouter)).get(`/api/overhypes/${onRetired.slug}`)).status, 200);
+    assert.equal((await request(as(admin)(overhypesRouter)).get(`/api/overhypes/${onRetired.slug}`)).status, 404);
+    assert.equal((await request(as(null)(overhypesRouter)).get(`/api/overhypes/${onRetired.slug}`)).status, 404);
   });
 
   it("only its owner switches its audience, and making it private needs the meme-private entitlement", async () => {
