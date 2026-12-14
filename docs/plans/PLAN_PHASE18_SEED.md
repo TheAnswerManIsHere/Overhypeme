@@ -1,6 +1,6 @@
 # Launch Phase 18 — Seed
 
-Workstream: Issue #1705 (sub-issue of #628). Draft v3, approved 2026-12-07; amendment 1 (order only), 2026-12-10.
+Workstream: Issue #1705 (sub-issue of #628). Draft v3, approved 2026-12-07; amendment 1 (order only), 2026-12-10; amendment 2 (the pause on production, Issue #1803), 2026-12-14.
 
 ## Summary for David
 
@@ -11,6 +11,7 @@ Workstream: Issue #1705 (sub-issue of #628). Draft v3, approved 2026-12-07; amen
    - **Admin → Operations keeps a record of every time the site turned unhealthy** and which part failed. When the database itself is the failure, that record goes to Sentry instead.
    - **A check after every publish** says whether production's structure, the child-safety guards included, is intact.
    - **Every fault the afternoon needs can be triggered on purpose**, including spend that could not be recorded.
+   - **The afternoon also trips the spending tripwire and presses the stop on the live site**, each shown to refuse a member's picture with the credit untouched, and each resumed.
    - **Before anyone is invited, and again after the afternoon, I list what testing left on production** and bring it to you. Nothing is deleted without your word.
    - **One readiness page:** every "must" row with its evidence on the exact build invited people will use, including the four open row-7 items. You read it at the end of the fault-injection afternoon and say go or no-go.
    - **During Seed, a count toward the 50:** only facts from people on the Seed invite list count, never yours or a test account's. If there are fewer than 25 after three weeks, I check in.
@@ -22,7 +23,7 @@ Workstream: Issue #1705 (sub-issue of #628). Draft v3, approved 2026-12-07; amen
 5. **How you'll check it.** At UAT, on the dev site, you judge the words: the refusal screen, the sign-up page's invite-only note and the invite email. Whether sign-ups are let in or refused is proven by tests. The afternoon is your check of the alerts.
 6. **Costs and risks that are yours.**
    - **Seed cannot open before 1 January 2027:** fal's 30-day check on generated pictures (row 7) cannot be done earlier, and a "must" row is never waived.
-   - The afternoon pauses the live site for a few minutes and costs one or two renders, a few cents.
+   - The afternoon pauses the live site for a few minutes, pauses paid AI work for about ten more, and costs two or three renders, a few cents.
    - Deleting leftover test data or an old account is irreversible, and is asked of you each time.
 
 ## Problem
@@ -31,6 +32,7 @@ Seed (launch stage one, `docs/ai-context/launch-definition.md`) admits a small t
 
 - **The invite gate is recorded, not enforced.** `artifacts/api-server/src/lib/seedInvites.ts` (header): "Until launch Phase 18 a sign-up without an invite still succeeds: the consume result is recorded and not enforced." Both account-creation paths call `consumeSeedInvite` inside the account transaction and ignore its result: `routes/localAuth.ts` (`POST /auth/register`) and `routes/auth.ts` (`POST /auth/pending-identity/create`, Google and Apple). Participation is not tied to an invite at all: `lib/eligibility.ts` derives eligibility from suspension, age, deletion, verification, onboarding and legal acceptance only.
 - **Row 8 is unproven.** The fault-injection afternoon was carried here from Phase 16 (Q33: 1). Its run sheet (Issue #1029 comment, 2026-11-20 22:10Z) is a draft from before the spend-recording alert existed, and its "spend not recorded" row is blank.
+- **Row 4 is half proven.** It asks for "the tripwire and the stop exercised on the deployed site". The only exercise on record is the UAT of PR #1486 on 2026-12-03, on the dev site (run record on Issue #1427: "Commit under test: `bf0f2fa5` (the Repl's checked-out commit"). The draft run sheet names neither (Issue #1803; amendment 2).
 - **No go/no-go exists.** Row 10 asks for a runbook with a go/no-go that reads the table. Nothing compiles the rows' evidence against one build.
 
 ## Direction
@@ -139,6 +141,29 @@ The run sheet is rewritten against the candidate build, keeping the original's t
 - **The worker-kill row's republish is the same candidate commit**, and is followed by the structure check.
 - **The Republish-page look** is recorded during the pause.
 - **The health-transition record is read at the end:** every unhealthy turn it shows is matched to a fault, and any unmatched turn is a finding.
+- **The pause gets two rows, after the two render rows** (row 4; Issue #1803; amendment 2), set out below. They need a second, ordinary member account on production holding its one free credit, joined by invite before the afternoon: row 4's paid paths are never shown with an admin account alone (`launch-definition.md`).
+
+**The pause rows (amendment 2).** The controls are on Admin → Costs (`routes/adminCosts.ts`, `lib/costLedger/pause.ts`).
+
+*Before:* Claude reads, read-only, that paid AI work is running, and records the tripwire level found (expected 25) and today's unpaid figure. No open tripwire error sits in Sentry, so the alert can ring (the "one ring per error" note).
+
+*Row A, the tripwire.*
+
+1. David, on Admin → Costs, checks that today's unpaid figure is above $0.00. The render rows normally supply it, since admin work counts as unpaid. If it reads $0.00 (a new UTC day began), he makes one admin render first.
+2. He sets the tripwire level to 0.01 and saves. No new paid call is needed: a level cut below what is already spent trips within the minute.
+3. Within about two minutes the phone rings "Paid AI work paused: the day's unpaid AI spending passed its level", and the page reads "Paid AI work: paused by the tripwire".
+4. As the member, he starts a picture. Expected: "AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.", and the credit count unchanged.
+5. He presses **Resume paid AI work**, then sets the level back to the figure found. The page reads running.
+
+*Row B, the stop.*
+
+1. He presses **Stop paid AI work…** and confirms. The page reads "stopped", which also shows the tripwire's pause was lifted: a stop pressed during a pause keeps that pause's reason.
+2. After half a minute (each server re-reads the state about that often), as the member, he tries a picture and an upload of a new photo. Both are refused with the same message, the credit unchanged.
+3. He presses **Resume paid AI work**. As the member, he makes one picture: it completes and takes the one credit.
+
+*Recorded for each row:* when the push arrived (row A only; the stop rings nothing), the member's words, the credit count before and after, and the page's state after the resume.
+
+*Left as found:* Claude reads back that paid AI work is running and the level is the figure found; the tripwire error is marked resolved in Sentry; any background job that waited during the pause has run. Two things stay, and the readiness page names them: until midnight UTC the tripwire's figure for that day is the day's unpaid spending at the resume plus one level; and the member account, its picture and the Costs change-log entries, which census two lists for David's decision.
 
 The page is completed with the afternoon's rows, and David says go or no-go in words.
 
@@ -209,7 +234,7 @@ Runner commands per `docs/tests/TESTING.md`.
 - **A forgotten account-creation path stays open.** Mitigated by the class-one oracle, run at build, and by both paths sharing one admission decision.
 - **An exception row too narrow locks a member out of their own account.** Mitigated by inheriting `terms_unaccepted`'s set, which already covers leaving, help and stopping payment, and by testing every route in the table both ways, plus the browser test.
 - **Lockout after Q38.** Removing two grants could leave production without an admin. The removal merges only after a production lookup shows David's account holds the tick, and the lockout guard stays.
-- **The afternoon leaves the site in a bad state.** Each fault ends with recovery confirmed before the next, and the day ends with the health record read back to green and census two.
+- **The afternoon leaves the site in a bad state.** Each fault ends with recovery confirmed before the next, and the day ends with the health record read back to green and census two. Paid AI work left paused, or the tripwire level left at one cent, is caught by the read-back that ends the two pause rows.
 - **A late fix after the readiness page.** Rows it could affect are re-checked, never inherited.
 
 ## Questions for David
@@ -228,6 +253,7 @@ Runner commands per `docs/tests/TESTING.md`.
 
 - Increments 1–3 merged, reviewed and live in the final publish. Their UAT judgement steps are accepted.
 - The structure check reported clean after the final publish and after the afternoon's republish.
+- The tripwire and the stop were each exercised on production, refused a member's picture with the credit untouched, and were resumed (row 4).
 - Both census runs done; David's removals executed and counted.
 - The readiness page shows every Seed cell met on the candidate build, and David's go is recorded in his words.
 - Both waves sent, and the roster recorded.
