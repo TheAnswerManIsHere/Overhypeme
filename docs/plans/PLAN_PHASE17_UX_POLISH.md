@@ -2,6 +2,7 @@
 
 Workstream: Issue #1566. Draft 5, approved by David 2026-12-12 with Q59: 1 and Q60: 1, against `main`
 at `4202d01`.
+Amendment 1 (Q61), approved by David 2026-12-14 (Q92; Q93: 1), adds increment 5b.
 Plans 2 (Hypium and the launch prices) and 3 (members-only looks, "Max it")
 follow, each with its own scope gate (Q56: 1).
 
@@ -58,6 +59,336 @@ follow, each with its own scope gate (Q56: 1).
    chosen lines for a message, it ships with one plain line and I bring you
    candidates at that step's check; your picks then go in as small display
    fixes. Nothing irreversible.
+
+## Amendment 1 — a pulled fact's paid Overhypes (Q61), 2026-12-14
+
+Approved by David 2026-12-14 (Q92: approved; Q93: 1). It adds one increment,
+**5b**, built after increment 5 and before increment 6. Increment 6 then
+reports 5b's outcomes. Everything else in this plan stands as approved.
+
+### Summary for David (Amendment 1)
+
+1. **Problem.** When a fact comes off the site, its Overhypes still show in
+   their owner's Library, but they can't be opened or downloaded, and
+   nobody else can see them. A picture removed for copyright, safety or a
+   report keeps its credit. Your Q61: 1 changes both.
+2. **What you get** (increment 5b):
+   - **The owner keeps it.** When the fact comes off the site (pulled, or
+     held while a report is looked at), the owner can still open their
+     Overhype's page, download it and delete it. The page and the Library
+     tile say, plainly, that the fact was taken off the site, the Overhype
+     is still theirs, and only they can see it now.
+   - **The fact's words.** If the fact was simply pulled, the owner's page
+     still shows its words. If the fact was restricted because of a
+     report, its words are withheld there too, as they are everywhere,
+     and the page says why. The picture stays.
+   - **Everyone else sees what they see today:** "removed", or "isn't
+     available right now" while the fact is under review. Those words only
+     appear if the Overhype was ever public; a never-public one still looks
+     like it never existed. It is in no list, search, share card or email.
+     As today, a copy someone's browser or the network already cached can
+     linger for the cache's lifetime.
+   - **What the owner can't do while the fact is off:** share it, make it
+     public, or make a meme from it, because each of those would put it in
+     front of someone else. When the fact comes back, the Overhype returns
+     to the visibility it had.
+   - **A removed picture returns its credit, once.** When a decision removes
+     the picture itself, the credit it cost goes back to the owner's
+     balance in the same moment. That covers a takedown, an upheld report
+     (with every copy it removes), copyright, and child safety at
+     confirmation. A free first Overhype returns a free credit. Profile's
+     history gains a new line, dated that day: "Credit returned: Overhype
+     removed". A picture only being looked at is not removed, and returns
+     nothing until the decision. A member whose account deletion is pending
+     still gets it, in case they cancel.
+   - **Activity** (increment 6) tells the owner when their Overhype loses
+     its public audience because the fact came off ("only you can see this
+     now"), when it regains it, and when a removal returns a credit.
+3. **What it leaves out.**
+   - No refund for an Overhype the owner deletes themselves, or for one
+     whose fact is pulled.
+   - Nothing for removals before 5b ships.
+   - Memes already made keep their own life, as today.
+   - No change to what moderation decides, to prices or to admin screens.
+4. **Questions for David.**
+   - **Q92 — approve this amendment. Approved 2026-12-14.**
+   - **Q93 — a removal that is later reversed.** A removed picture can come
+     back: a successful copyright counter-notice, or a report decision
+     undone. **Answered Q93: 1.**
+     - 1: the owner keeps both the returned credit and the picture. Nothing
+       is taken back, and a later second removal of the same picture
+       returns nothing more.
+     - 2: the credit is taken back when the picture returns. That can leave
+       a balance below zero, and it needs a different ledger design so a
+       second removal pays again.
+
+     Recommendation: 1. Astra agrees.
+5. **How you'll check it.** On the dev site: take a fact with your Overhype
+   off the site. In your Library and on the Overhype's page, check that the
+   wording and the actions make sense to you; a signed-out window should
+   see "removed". The refund and every removal path are proved by tests,
+   because a real removal on the dev site needs a report decision.
+6. **Costs and risks that are yours.**
+   - Each removal returns one credit whose picture was already paid for: a
+     small cost, at the rate pictures are removed.
+   - A returned credit can be spent, so under Q93: 1 it is not taken back.
+
+### What changes
+
+**A. The owner keeps an Overhype whose fact is off, and only the owner.**
+- **The rule today.** The access rule (`itemAccess`) answers "not found"
+  to everyone when an Overhype's fact is not publicly available
+  (`factPublic()`: deactivated, or held or restricted by a report).
+- **The new answer.** 5b adds one explicit outcome to the same rule,
+  *owner-retained*. It goes to the Overhype's actual owner when the
+  Overhype is live and not itself restricted, and its fact is the only
+  thing hiding it.
+  - It is not "private": private access admits an admin, and this outcome
+    does not.
+  - Every other viewer, admins included, gets exactly today's answer,
+    worded by the item status record (increment 2, unchanged).
+- **One rule, read everywhere.**
+  - The page, its marked image, the download and the credit statement's
+    link (`overhypeOpenableByOwner`, which follows `itemAccess` as its
+    comment requires) all read this outcome. None gets a second
+    definition.
+  - The owner image route used by Library thumbnails
+    (`ownedAiImageServedPath`) is held to the same boundary. An admin
+    takedown ends the owner's access in the takedown's own transaction,
+    not at the hourly purge. A genuinely restorable picture keeps its
+    Recently Deleted preview.
+- **Public means actually public.**
+  - Public listings, search, creator pages, rich previews (the share card),
+    the fact-of-the-day email and shared-cache eligibility require actual
+    public availability, never the stored visibility flag.
+  - The owner-retained outcome never authorises share copy, share
+    invitations, share intents or reuse.
+  - Ordinary live private items keep their existing rules, including the
+    owner's and an admin's right to send a private item's link
+    (`routes/share.ts`).
+  - An owner-retained answer's bytes get no-store and no public
+    conditional response.
+- **Its own restriction still hides it.** An Overhype whose own picture is
+  restricted stays hidden from its owner, as today ("Hidden while we
+  review a report").
+
+**B. What the owner sees and can do while its fact is off.**
+- **Allowed:** open, download, delete, and restore from Recently Deleted.
+- **Not offered, and refused by the server with a coded answer:** share,
+  the visibility switch, making a meme from it, and reactions.
+  - Each server write is coordinated with both ways a fact comes off, in
+    the same transaction as its write: deactivation, and a report
+    restriction (a separate `content_restrictions` row). A fact coming off
+    between the check and the write cannot slip through. That covers the
+    meme save's final transaction and the visibility update.
+  - The stored visibility is untouched. When the fact comes back, the
+    Overhype returns to the visibility the owner last chose.
+- **Library.** Its listing carries each Overhype's fact availability (off,
+  or under review). `OwnerItemTile` then drops both Share controls, the
+  visibility action and the fact link. It shows the existing lock and
+  describes the real audience: only you.
+- **The fact's words.**
+  - *Plainly deactivated:* the owner's page keeps its caption, rendered
+    from the fact's current text as today. It shows no link to the fact's
+    page.
+  - *Restricted by a report:* the fact's words stay withheld, under the
+    Phase 9 rule that a restricted item's content is withheld. That means
+    the page's text, its reading, its alt text, and Library's text match
+    (`withheldWhenRestricted`). The page says the fact is unavailable and
+    why, at the plain level.
+- **One plain line** on the page and the tile (at stake, so not rotating;
+  failure-copy rules): the fact was taken off the site, the Overhype is
+  still theirs, and only they can see it. While the fact is held rather
+  than decided, the line says the fact is being looked at.
+
+**C. A removed picture returns its credit, once.**
+- **The event.** The credit is returned in the transaction that first
+  subjects the Overhype to a qualifying removal of the picture itself:
+  - **An upheld report.** It settles every distinct Overhype under that
+    decision: the reported one (including when it was already held at
+    intake), its known copies, and the extra same-photo pictures of an
+    upheld someone-else report, private ones included.
+  - **An admin takedown.**
+  - **A picture admitted already restricted** as a copy of an
+    already-decided removal (`restrictOnArrival`).
+  - **Child safety, at confirmation.** Disposal later, when preservation
+    ends, returns nothing more.
+- **What never refunds.**
+  - A hold, or "under review".
+  - A fact's removal.
+  - The owner's own delete.
+  - Re-running the item status classification for an unrelated change,
+    such as `settleFactStatus` revisiting a picture removed long ago.
+- **Separate from the public record.** Whether a public status record
+  exists stays a separate condition. A private Overhype's owner is
+  refunded too.
+- **Once per spend, ever.** The return copies the original spend's owner,
+  lot and amount, so a free first credit comes back as a free credit.
+  - It is keyed so migration 0172's uniqueness holds.
+  - Removing, reversing and removing again writes one return.
+  - A rolled-back decision writes none, and its retry writes one.
+  - An Overhype with no spend row writes none.
+- **A new ledger kind.** The existing `picture_return` is refused by
+  design for a delivered picture (migration 0173). That trigger stays, and
+  so does the distinction for the settlement and recovery readers.
+  - The writer lives beside the spend and return writers in
+    `lib/credits/pictures.ts`, inside the ledger writer check's allowed
+    module.
+  - The shared ledger kinds, the statement wording, its filter and the
+    admin label mapping are updated together.
+- **An account with deletion pending** still gets the return: the member
+  may cancel within the 14-day cooling-off. A completed deletion removes
+  the ledger under its existing rule.
+- **Its own history line.** The return is not grouped with the spend.
+  - The spend line keeps its date and running balance.
+  - The return is a positive line dated at removal: "Credit returned:
+    Overhype removed", noun from `creditWord.ts`.
+  - Failed pictures stay grouped as agreed (Q3: 1 of the credit-history
+    plan).
+- **Reversal (Q93).** Under Q93: 1, a restore takes nothing back.
+
+**D. Activity (increment 6's families, extended).**
+- **Fact off, fact back.** These entries are written with the fact's
+  transition, which is not a payment or rendering transaction. They compare
+  the Overhype's effective audience before and after that transition. The
+  restoring paths capture the state before they change it, as the removing
+  paths already do.
+  - When a publicly available Overhype becomes available only to its
+    owner, the owner is told once.
+  - When it becomes publicly available again, the owner is told once.
+  - An already-private picture gets no entry claiming it just became
+    private or public.
+  - A deleted or independently restricted picture gets no entry
+    announcing it can be opened.
+  - One entry per occurrence, per picture and owner.
+- **Removal with credit returned.** The entry is derived after commit
+  from durable records: the return's own ledger line, through the
+  statement's visibility rules. That line carries its own identity, time
+  and amount, so a picture bought before increment 6 and removed after it
+  is still reported.
+  - A return written inside the rendering transaction (a picture
+    restricted on arrival) gains no Activity write there.
+  - The entry keeps enough to identify the picture after the purge.
+  - Nothing ever says a restricted arrival became public. Only an actual
+    return earns the words "credit returned".
+- **The delivery outcome is kept at settlement.** Settlement today records
+  delivery and the *requested* visibility, and `restrictOnArrival` can hide
+  the picture in that same transaction. So the settlement record keeps, in
+  a small addition, what actually happened at delivery:
+  - whether the picture became publicly available;
+  - whether it arrived removed, with the link to its removal reason
+    needed after the purge.
+
+  Increment 6 reads that evidence after commit. Only a genuinely public
+  delivery qualifies for "Made from your fact". Nothing about it adds an
+  Activity insert to rendering.
+- **Moderation and credit stay separate occurrences.** Under Q93: 1, a
+  removal, a restoration and a second removal produce three content
+  entries, and a credit return only on the first removal.
+
+### Data model and migration
+
+One forward-only migration adds the new ledger kind, plus the settlement
+record's delivery-outcome fields (D), which are null for settlements before
+5b. It also widens the
+ledger's kind, shape and provenance checks to admit it: positive credits,
+with a lot, and a picture reference. It is unique per spend. Existing rows
+are untouched, and there is no backfill. Row states:
+- no qualifying removal: nothing written;
+- a removal: one row;
+- a repeated, or reversed-and-repeated, removal: still one row;
+- an interrupted decision: nothing written; its retry writes one.
+
+`overhype-migration-review` applies.
+
+**Recovery.** Once the new kind is written, an unmodified earlier release
+rejects any statement containing it. `routes/memberCredits.ts` parses the
+statement against the closed kind list in `lib/api-zod`. So the way back is
+forward repair, or a selective revert that keeps the new reader and every
+credit already returned. Before the Seed, that note is enough.
+
+**The noun has one source.** The statement formatter and its filter live in
+the shared `api-zod` package, and `creditWord.ts` in the frontend. 5b moves
+the noun to one source that both can read.
+
+### Tests (added to the Testing Plan)
+
+**Access.**
+- **Fact off.** Checked for a deactivated fact and for a report-held fact.
+  - The owner gets the page, the marked image (no-store), the download and
+    the statement link.
+  - A stranger and an admin get exactly the answer they got before 5b,
+    from the page, the bytes, the share card, the share copy, search, the
+    creator page and the fact-of-the-day email.
+  - A never-public Overhype still answers as nonexistent.
+- **Words.** A report-restricted fact's words, reading and alt text are
+  absent from the owner's page and from Library's text match.
+- **Refusals.** While the fact is off, the visibility switch, share and the
+  meme save are refused for the owner, and the stored visibility is
+  unchanged.
+  - A fact withdrawn while a meme save is in flight is refused at the
+    final write.
+  - Both kinds of withdrawal, deactivation and a report restriction, are
+    tried in the middle of a meme save and of a visibility change.
+  - When the fact is reactivated, the Overhype returns to its stored
+    visibility.
+  - Ordinary private items keep their share answers for the owner and an
+    admin, beside the new owner-retained refusals.
+- **Own restriction or takedown.**
+  - An Overhype whose own picture is restricted stays hidden from its
+    owner, whatever its fact's state.
+  - A takedown ends owner access, on the page and the owner image route,
+    before the purger runs.
+  - A restorable maker-deleted picture keeps its Recently Deleted preview.
+
+**Refund.**
+- **The combined case.** A report held at intake is then upheld,
+  affecting several pictures including a private one and a same-photo
+  one; then a copy arrives restricted. Exactly one return is written per
+  qualifying spend, none at the hold. An interrupted decision rolls back,
+  and its retry writes one.
+- **Each other path writes exactly one return:** a takedown, and child
+  safety at confirmation (none at disposal).
+- **None is written for:** a fact's removal, the owner's delete, or a
+  `settleFactStatus` pass over a picture removed before 5b.
+- **Lot and amount.** The return goes to the spend's lot, and a free
+  credit returns as free.
+- **Account deletion.** With deletion pending, the return is written and
+  survives a cancellation. A completed deletion removes it with the
+  ledger.
+
+**Statement and Activity.**
+- **Statement.** The spend line is unchanged. The return is its own
+  positive line dated at removal. Failed pictures still group.
+- **Activity.**
+  - An ordinary withdrawal and restoration, with the owner's page open
+    throughout: one entry each, for a public Overhype; none for a private
+    one. Successive cycles, and overlapping restrictions, produce the right
+    entries.
+  - A public request that arrived removed, and a fact withdrawn while
+    drawing: neither ever produces "became public" or "Made from your
+    fact".
+  - A removal, a restoration and a second removal produce three content
+    entries and one credit return.
+  - The removal-return entry for a spend from before increment 6.
+  - Repeated processing writes nothing new.
+  - Purging the picture before the projection runs loses nothing.
+  - Overlapping restrictions produce no false "restored".
+
+**Existing expectations revised:** `phase6.privacyRule.test.ts`,
+`phase7.overhypes.links.test.ts`, `memberCreditStatement.test.ts`.
+
+**Captures:** the owner's page and Library tile, for a pulled fact and for
+a report-restricted fact, at phone and desktop width.
+
+### Must Not Change, as it applies here
+
+"Balances" in Must Not Change means no change to prices, grants or
+entitlements. 5b adds one way a balance grows: a returned credit for a
+removed picture, which Q61: 1 decided. Moderation decides exactly what it
+decides today. Admin screens and admins' answers are unchanged. Private
+stays private: no stranger learns anything new, and a report-restricted
+fact's words stay withheld from everyone.
 
 ## Problem
 
@@ -484,7 +815,7 @@ Avatars and the welcome screen are not content thumbnails and are out.
 
 ### Sequencing
 
-Increments merge in order 1 to 7; each is one pull request, except 1 and 4,
+Increments merge in order 1 to 7, with 5b (Amendment 1) between 5 and 6; each is one pull request, except 1 and 4,
 which may be two (server then client; tiles then delete and My Photos).
 Increment 4 depends on 3's counts-only display; 5 depends on 1's coded limit
 answers; 6 depends on 3 (no self-reaction entries can exist). Plan 2 starts
@@ -602,6 +933,8 @@ offer wording; at the end, his walk of the ten journeys, accepting each.
 4. Increment 4: the tile; the modal; the confirmation; My Photos; the
    new-tab check; close Issue #875.
 5. Increment 5: the offer contexts; coded limits; perk lines; the mark.
+5b. Increment 5b (Amendment 1): the owner's access, the refusals, the
+   ledger kind and the refund, the page and tile line.
 6. Increment 6: migration; the projector and its pass; the feed's
    rendering.
 7. Increment 7: previews; history box; feedback button.
