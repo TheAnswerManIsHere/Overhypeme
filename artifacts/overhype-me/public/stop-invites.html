@@ -14,9 +14,13 @@
       is the token POST, so it works from a place the site is closed to (the
       Cloudflare rule excepts /stop-invites and /api/email/unsubscribe). It
       starts no analytics. The token rides in the fragment, never sent to a
-      server; fetching the page changes nothing, so a mail scanner that
-      follows the link blocks nothing. Arriving blocks invites (the script's
-      POST); "Oops" unblocks them.
+      server. Arriving only reads whether invites to the address are blocked
+      (a POST of the token alone, which changes nothing); blocking takes a tap
+      on "Stop invites to this address", and "Oops" unblocks them. Mail
+      security scanners (Microsoft 365's link protection among them) open
+      links in a browser that runs this script, so an arrival that blocked
+      would let a scanner block an address nobody chose to (a member's
+      address, 2026-12-14: blocked about 30 seconds after the invite arrived).
     -->
     <style>
       body { margin: 0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
@@ -44,7 +48,7 @@
 
       <section id="working">
         <h1>One moment…</h1>
-        <p>Updating your invite settings.</p>
+        <p>Checking your invite settings.</p>
       </section>
 
       <section id="invalid" hidden>
@@ -54,7 +58,7 @@
 
       <section id="failed" hidden>
         <h1>That didn't work</h1>
-        <p>We couldn't update your invite settings just now.</p>
+        <p>We couldn't check your invite settings just now.</p>
         <button type="button" class="primary" id="retry">Try again</button>
       </section>
 
@@ -72,7 +76,7 @@
       (function () {
         var ENDPOINT = "/api/email/unsubscribe/invites";
         var token = new URLSearchParams(location.hash.replace(/^#/, "")).get("t") || "";
-        var state = { address: "", blocked: false };
+        var state = { address: "", blocked: false, changed: false };
 
         function $(id) { return document.getElementById(id); }
         function show(id) { ["working", "invalid", "failed", "done"].forEach(function (s) { $(s).hidden = s !== id; }); }
@@ -107,11 +111,16 @@
             $("done-title").textContent = "We won't send you any more invites";
             sentence("Nobody can send an Overhype.me invite to ", " any more. That's done — there's nothing else you need to do.");
             $("toggle").textContent = "Oops, I still want invites";
-          } else {
+          } else if (state.changed) {
             $("done-title").textContent = "Invites are back on";
             sentence("People can send Overhype.me invites to ", " again.");
             $("toggle").textContent = "Stop invites to this address";
+          } else {
+            $("done-title").textContent = "Stop invites from Overhype.me?";
+            sentence("People can send Overhype.me invites to ", ". Tap below and nobody can send one to it any more.");
+            $("toggle").textContent = "Stop invites to this address";
           }
+          $("toggle").className = state.blocked ? "" : "primary";
         }
 
         function apply(out) {
@@ -123,9 +132,11 @@
           return true;
         }
 
+        // Arriving reads, never writes: a scanner that runs this script
+        // must not block anyone (see the comment at the top).
         function start() {
           show("working");
-          post({ blocked: true }).then(apply, function () { show("failed"); });
+          post({}).then(apply, function () { show("failed"); });
         }
 
         $("toggle").addEventListener("click", function () {
@@ -136,6 +147,7 @@
           post({ blocked: !state.blocked }).then(function (out) {
             btn.disabled = false;
             $("note").textContent = "";
+            state.changed = true;
             if (apply(out)) $("done-title").focus();
           }, function () {
             btn.disabled = false;
