@@ -40,5 +40,9 @@ export async function lockFactShared(tx: Executor, factId: number): Promise<void
 /** Take the fact row's lock before a change that may take it off the site, so `factPublicForWrite` readers serialise with it. */
 export async function lockFactForChange(tx: Executor, factId: number): Promise<void> {
   if (!Number.isSafeInteger(factId)) return;
-  await tx.select({ id: factsTable.id }).from(factsTable).where(eq(factsTable.id, factId)).for("update");
+  // FOR NO KEY UPDATE, the fact-row lock this repository's writers take (lib/reviewLocks.ts): it serialises
+  // with every reader here and with deactivation, but lets a foreign-key insert's KEY SHARE through, so a
+  // decision that holds the fact and then writes an audit row naming its submitter cannot deadlock against
+  // that member's picture admission (PR #1887 round 2).
+  await tx.select({ id: factsTable.id }).from(factsTable).where(eq(factsTable.id, factId)).for("no key update");
 }

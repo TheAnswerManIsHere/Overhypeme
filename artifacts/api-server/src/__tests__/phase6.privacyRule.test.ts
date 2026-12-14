@@ -385,6 +385,9 @@ describe("the privacy rule holds on every Overhype surface", () => {
         assert.equal(image.status, 404, v);
       }
       if (v !== "anon") assert.equal((await request(app(v)).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "like", on: true })).status, 404, `reaction: ${v}`);
+      // Nothing that puts it in front of anyone else, its owner included (Amendment 1, A): no invite, no share intent.
+      assert.equal((await invite(app(v), `/o/${o.slug}`)).status, 400, `invite: ${v}`);
+      if (v !== "anon") assert.equal((await request(app(v)).post("/api/share-intents").send({ kind: "overhype", id: o.slug, platform: "telegram" })).status, 404, `share intent: ${v}`);
     }
   });
 });

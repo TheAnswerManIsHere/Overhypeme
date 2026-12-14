@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
 import {
   accountDeletionRequestsTable, contentReportsTable, contentRestrictionsTable, creditLedgerTable, factsTable,
   imagePromptAttemptsTable, itemStatusRecordsTable, memesTable, userAiImagesTable, usersTable,
@@ -35,6 +35,7 @@ import { ownedAiImageServedPath } from "../lib/objectAccess.js";
 import { createMemeRecord, CreateMemeError, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
 import { deleteAiImage } from "../lib/myContent.js";
 import { deliverMemberPicture } from "../lib/memberPictures/settlement.js";
+import { lockFactForChange } from "../lib/factWriteGuard.js";
 
 const PREFIX = "t-p17pulled-";
 const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
@@ -226,6 +227,44 @@ describe("an Overhype whose fact is off the site stays its owner's (Amendment 1,
       assert.equal((await patch).status, 409, how);
       assert.equal(await save, 404, `meme save: ${how}`);
     }
+  });
+});
+
+describe("a fact's availability lock never blocks a foreign-key insert (PR #1887 round 2)", () => {
+  it("while a fact is held for a change, a transaction that holds the submitter's account inserts a row naming the fact", async () => {
+    // The cycle Codex traced: a report decision holds the fact (lockFactForChange) and will write an audit row
+    // naming the submitter, while picture admission holds the submitter's account and inserts a row whose
+    // foreign key takes KEY SHARE on the fact. FOR NO KEY UPDATE lets the KEY SHARE through.
+    const factId = await newFact();
+    let held!: () => void;
+    let release!: () => void;
+    const isHeld = new Promise<void>((r) => { held = r; });
+    const released = new Promise<void>((r) => { release = r; });
+    const change = db.transaction(async (tx) => {
+      await lockFactForChange(tx, factId);
+      held();
+      await released;
+    });
+    const admission = await pool.connect();
+    try {
+      await isHeld;
+      await admission.query("BEGIN");
+      await admission.query("SET LOCAL lock_timeout = '2s'");
+      await admission.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [owner]);
+      const slug = randomUUID().replace(/-/g, "").slice(0, 10);
+      await admission.query(
+        `INSERT INTO memes (fact_id, template_id, image_url, permalink_slug, created_by_id, rendered_fact_text) VALUES ($1, 'photo_upload', $2, $3, $4, 't')`,
+        [factId, `/api/memes/${slug}/image`, slug, owner],
+      );
+      await admission.query("COMMIT");
+    } finally {
+      await admission.query("ROLLBACK").catch(() => {});
+      admission.release();
+      release();
+      await change;
+    }
+    const rows = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.factId, factId));
+    assert.equal(rows.length, 1, "the insert went through while the fact was held");
   });
 });
 
