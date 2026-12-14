@@ -106,7 +106,7 @@ function ProfilePhotoThumbnailPicker({
               title={isCurrent ? "Current profile photo" : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
               data-unusable={unusable || undefined}
             >
-              <img src={url} alt="" loading="lazy" className={`h-full w-full object-cover ${unusable ? "opacity-40 grayscale" : ""}`} />
+              <img src={url} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable ? "opacity-40 grayscale" : ""}`} />
               {unusable && (
                 <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-unusable">
                   Can't use

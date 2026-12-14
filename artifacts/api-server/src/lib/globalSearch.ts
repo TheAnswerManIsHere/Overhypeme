@@ -2,6 +2,7 @@
  * @purpose Global search (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §4, increment 4): one read that serves the nav's suggestions and the results page alike — given a query and optionally one type, the public matches and a total per type, paged within a type. Public-only for every caller, owners and admins included: it reads the existing listing rules (`factPublic`, `publiclyListable` with an Overhype's fact, `publicPageShown`) and adds none. Memes and Overhypes match their fact's words only, never a caption or a name (Q8 part 1); tags are the ones public facts carry.
  * @subsystem public-site
  */
+import { memeMadeWithAi } from "./madeWithAi";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { factHashtagsTable, factsTable, hashtagsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
@@ -103,7 +104,7 @@ async function searchTags(q: string, w: Window): Promise<SearchGroup<SearchTag>>
 
 // ── Memes and Overhypes: their fact's words only, newest first ──
 
-export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
+export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi: boolean }
 export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
 
 /** A row's fact words, from the joined fact: never a saved caption or a subject's name (Q8 part 1). */
@@ -117,6 +118,7 @@ async function searchMemes(q: string, w: Window): Promise<SearchGroup<SearchMeme
   return group(rows, w, ({ m }) => ({
     id: m.id, permalinkSlug: m.permalinkSlug, imageUrl: m.imageUrl, factId: m.factId, aspectRatio: m.aspectRatio ?? "landscape",
     createdAt: m.createdAt.toISOString(), reactionCounts: m.reactionCounts as ReactionCounts, reactionTotal: m.reactionTotal,
+    madeWithAi: memeMadeWithAi(m.imageSource),
   }), () => db.select(COUNT).from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId)).where(where));
 }
 

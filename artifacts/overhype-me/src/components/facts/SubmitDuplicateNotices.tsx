@@ -9,6 +9,7 @@
  * Issue #1003's.
  */
 import { ChevronLeft, Copy, GitBranch } from "lucide-react";
+import { Link } from "wouter";
 
 export interface DuplicateMatch {
   matchingFactId?: number;
@@ -34,14 +35,13 @@ function MatchedFact({ match }: { match: DuplicateMatch }) {
     <div className="bg-background rounded-lg border border-border px-5 py-4 mb-4">
       <p className="text-xl font-bold text-foreground leading-snug" data-testid="duplicate-match-text">"{match.text}"</p>
       {match.matchingFactId != null && (
-        <a
+        // In the app, never a new tab (Phase 17, increment 4): the submit form keeps its draft, so Back returns to it.
+        <Link
           href={`/facts/${match.matchingFactId}`}
-          target="_blank"
-          rel="noopener noreferrer"
           className="text-sm text-primary underline mt-3 block hover:opacity-80"
         >
           See the original legend →
-        </a>
+        </Link>
       )}
     </div>
   );

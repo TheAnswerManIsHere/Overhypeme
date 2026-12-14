@@ -260,7 +260,7 @@ export default function MemePage() {
               canMakePrivate: can("meme_private_visibility"),
               onSetPublic: (next) => { void handleSetPublic(next); },
               onRequestUpgrade: () => setUpgradeOpen(true),
-              onDelete: () => { void handleDelete(); },
+              onDelete: () => handleDelete(),
             }}
           />
         }

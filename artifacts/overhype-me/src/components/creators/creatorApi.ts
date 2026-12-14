@@ -30,7 +30,7 @@ export async function fetchCreator(handle: string): Promise<CreatorAnswer> {
 
 export type CreatorListKind = "memes" | "overhypes" | "facts";
 
-export interface CreatorMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
+export interface CreatorMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi?: boolean }
 export interface CreatorOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
 
 /** With a filter, a first page also says how many items match (`matches`); null without one or on a later page. */

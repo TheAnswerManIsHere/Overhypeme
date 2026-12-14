@@ -162,7 +162,8 @@ export function SubscriptionInfo({ data, variant, liveMode = false, reactivateBu
                             href={`/api/stripe/invoice/${rec.stripeInvoiceId}/receipt`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="View receipt"
+                            title="View receipt (opens Stripe in a new tab)"
+                            aria-label="View receipt (opens Stripe in a new tab)"
                             className="text-muted-foreground hover:text-primary transition-colors"
                           >
                             <ExternalLink className="w-3 h-3" />
@@ -306,7 +307,8 @@ export function SubscriptionInfo({ data, variant, liveMode = false, reactivateBu
                           href={`/api/stripe/invoice/${record.stripeInvoiceId}/receipt`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title="View receipt"
+                          title="View receipt (opens Stripe in a new tab)"
+                            aria-label="View receipt (opens Stripe in a new tab)"
                           className="text-muted-foreground hover:text-primary transition-colors"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />

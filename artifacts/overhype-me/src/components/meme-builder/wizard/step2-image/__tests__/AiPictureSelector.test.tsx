@@ -35,14 +35,14 @@ describe("the builder's Overhypes tab", () => {
     expect(onPicture).toHaveBeenCalledWith({ aiImageId: 41, imageUrl: "/api/memes/ai-user/image?storagePath=a.png" });
   });
 
-  it("shows an Overhype of this fact still drawing, with a link to the Overhype page; another fact's is not shown", async () => {
+  it("shows an Overhype of this fact still drawing, with a link to its progress page; another fact's is not shown", async () => {
     renderSelector([
       { attemptId: 1, factId: 3, status: "drawing" },
       { attemptId: 2, factId: 9, status: "queued" },
     ]);
     await waitFor(() => expect(screen.getByTestId("ai-picture-drawing").textContent).toContain("Drawing your Overhype"));
     expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(screen.getByText("Follow it").getAttribute("href")).toBe("/facts/3/overhype");
+    expect(screen.getByText("Follow it").getAttribute("href")).toBe("/facts/3/overhype?attempt=1"); // its own progress (Phase 17, increment 4)
   });
 
   it("with none, it says so and links to this fact's Overhype page, and offers no way to make one here", async () => {

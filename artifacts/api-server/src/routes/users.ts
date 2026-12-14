@@ -2,6 +2,7 @@
  * @purpose The /users/me routes: profile read and update, notification settings, search history, uploads, own memes and AI images, upload deletion, setting the profile image, onboarding captcha completion, and spend.
  * @subsystem accounts-auth
  */
+import { memeMadeWithAi } from "../lib/madeWithAi";
 import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
@@ -638,8 +639,9 @@ router.get("/users/me/memes", async (req: Request, res: Response) => {
   const viewerReactions = await getViewerReactions(req.user.id, "meme", page.items.map((m) => m.id));
 
   res.json({
-    memes: page.items.map(m => ({
+    memes: page.items.map(({ imageSource, ...m }) => ({
       ...m,
+      madeWithAi: memeMadeWithAi(imageSource),
       createdAt: m.createdAt.toISOString(),
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
@@ -685,7 +687,12 @@ router.get("/users/me/ai-images", async (req: Request, res: Response) => {
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
   const page = await listAiImagesPage(req.user.id, { imageType, factId, cursor, limit: MY_AI_IMAGES_PAGE, q: filter.q });
 
-  res.json({ images: page.items, nextCursor: page.nextCursor, matches: page.matches });
+  // The member's own: their tiles show counts only (F53; Phase 17, increment 4).
+  res.json({
+    images: page.items.map(({ reactionCounts, ...img }) => ({ ...img, ...reactionFields(reactionCounts, [], true) })),
+    nextCursor: page.nextCursor,
+    matches: page.matches,
+  });
 });
 
 /** The answer for a delete or restore that found nothing to act on, or the profile photo. */
