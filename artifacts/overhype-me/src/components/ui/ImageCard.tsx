@@ -236,6 +236,10 @@ export function ImageCard({
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); cancelPress(); pressed.current = true; openMenu(); },
     onClickCapture: (e: React.MouseEvent) => { if (pressed.current) { pressed.current = false; e.preventDefault(); e.stopPropagation(); } },
   } : {};
+  // A phone browser has its own long-press menu on a link or a picture (on an iPhone, Safari's preview with
+  // Open in New Tab and Save to Photos), and it fires no contextmenu event a handler could cancel. A tile with
+  // a menu turns it off so ours opens alone; a tap is untouched (Issue #1882).
+  const pressClass = hasMenu ? " select-none [-webkit-touch-callout:none]" : "";
 
   const imageEl = displaySrc && !imgError ? (
     <img
@@ -281,12 +285,12 @@ export function ImageCard({
   const tap = () => setModalOpen(true);
 
   const clickable = href ? (
-    <Link href={href} className="block" {...pressHandlers}>
+    <Link href={href} className={`block${pressClass}`} {...pressHandlers}>
       {frame}
     </Link>
   ) : (
     <div
-      className="cursor-pointer"
+      className={`cursor-pointer${pressClass}`}
       onClick={tap}
       // The picture is a control (it opens whole); the keyboard reaches it too (Issue #1596).
       role="button"
