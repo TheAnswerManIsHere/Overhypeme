@@ -77,10 +77,36 @@ describe("the reduced-motion still", () => {
     }
   });
 
+  it("shows Power-up's figure as one solid silhouette in every frame shape, moving or still (Issue #1898)", () => {
+    // Shards, which Power-up replaced, drew the figure with a few dozen frame-wide triangles: nothing in it was the figure's own outline.
+    for (const [w, h] of [[880, 495], [352, 352], [272, 483]] as const) for (const figure of ["human", "pet"] as const) {
+      const cv = mainCanvas();
+      cv.getBoundingClientRect = () => ({ width: w, height: h, x: 0, y: 0, top: 0, left: 0, right: w, bottom: h, toJSON() {} });
+      const s = createShow(cv, "powerup", figure);
+      const bh = Math.min(h, (w * 5) / 4) * 0.94, bw = (bh * 4) / 5, bx = (w - bw) / 2, by = (h - bh) / 2;
+      const head = figure === "pet" ? [0.7, 0.4, 0.085] : [0.5, 0.25, 0.075];
+      const heads = () => calls.filter((c) => c.name === "arc").filter((c) => {
+        const [x, y, r] = c.args as number[];
+        return Math.abs(x! - (bx + head[0]! * bw)) < 0.01 && Math.abs(y! - (by + head[1]! * bh)) < 0.01 && Math.abs(r! - head[2]! * bw) < 0.01;
+      }).length;
+      const label = `${figure} ${w}x${h}`;
+      calls = []; s.still();
+      expect(heads(), `${label}: the still`).toBeGreaterThan(0);
+      expect(calls.filter((c) => c.name === "fill").length, `${label}: the body is filled`).toBeGreaterThan(0);
+      for (const c of [0, 0.5, 1]) { calls = []; s.frame(c, 0, 12.3, 1 / 60); expect(heads(), `${label}: bar ${c}`).toBeGreaterThan(0); }
+    }
+  });
+
+  it("keeps Power-up moving at a held bar: two frames a sixtieth apart are not the same picture (Issue #1898)", () => {
+    const s = createShow(mainCanvas(), "powerup", "human");
+    const marks = (t: number) => { calls = []; s.frame(0.9, 0, t, 1 / 60); return JSON.stringify(calls.filter((c) => c.name === "drawImage").map((c) => c.args.slice(1))); };
+    expect(marks(20)).not.toBe(marks(20 + 1 / 60));
+  });
+
   it("paints the finished picture once it loads, survives a re-lay, and schedules no frame (PR #1395 round 1)", () => {
     const raf = vi.spyOn(window, "requestAnimationFrame");
     const picture = { naturalWidth: 800, naturalHeight: 1000 } as HTMLImageElement;
-    for (const anim of ["vortex", "sketch", "neon", "mist", "tuning"] as const) {
+    for (const anim of ["vortex", "sketch", "neon", "mist", "tuning", "powerup"] as const) {
       const s = createShow(mainCanvas(), anim, "human");
       s.still();
       calls = []; s.finished();
