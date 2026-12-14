@@ -222,9 +222,9 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
     await expect(builder).toBeVisible();
     await expectFocusIn(builder, "the builder opening");
 
-    // The ratio is one radio group, one Tab stop: the arrow keys change it.
-    const ratios = builder.getByRole("radiogroup", { name: "Aspect ratio" }).getByRole("radio");
-    const checked = builder.getByRole("radiogroup", { name: "Aspect ratio" }).locator('[aria-checked="true"]');
+    // The Layout choice is one radio group, one Tab stop: the arrow keys change it.
+    const ratios = builder.getByRole("radiogroup", { name: "Layout" }).getByRole("radio");
+    const checked = builder.getByRole("radiogroup", { name: "Layout" }).locator('[aria-checked="true"]');
     await tabTo(page, checked);
     const before = await checked.getAttribute("data-testid");
     await page.keyboard.press("ArrowRight");

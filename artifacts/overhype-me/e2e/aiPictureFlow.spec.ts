@@ -44,9 +44,9 @@ const picture = (status: "drawing" | "done", sent: Record<string, unknown>) => (
 });
 
 /** The Overhype's own page, as its owner or a visitor reads it. */
-const overhypePage = (owner: boolean) => ({
+const overhypePage = (owner: boolean, aspectRatio: unknown = "landscape") => ({
   slug: SLUG, factId: FACT_ID, factText: "Rex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,
-  aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
+  aspectRatio, isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
   id: 77, ...NO_REACTIONS,
   ...(owner ? { aiImageId: 77, drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false } : {}),
 });
@@ -79,7 +79,7 @@ async function stubOverhypes(page: Page, opts: { finished?: boolean; someoneElse
   });
   await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: commands.length ? [state()] : [], credits: 2 }));
   await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: state(), credits: 2 }));
-  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
+  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true, commands[0]?.["aspectRatio"] ?? "landscape")));
   await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
   return { commands, finish: () => { done = true; } };
 }
@@ -88,6 +88,7 @@ async function wizardDraft(page: Page): Promise<Record<string, unknown>> {
   return page.evaluate((id) => JSON.parse(window.sessionStorage.getItem(`pending_meme_wizard_v2::${id}`) ?? "{}"), String(FACT_ID));
 }
 
+// Square throughout (plan PLAN_LAYOUT_STEP.md, T-5): it differs from both screens' defaults, so a silent fallback fails.
 test("fact page → Overhype me → its own page → Turn this into a meme: the builder opens with the Overhype, its shape and the pet's name", async ({ page }) => {
   await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
@@ -107,7 +108,12 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await expect(page.getByTestId("ai-picture-fact")).toHaveText("Your pet out-lifted the forklift.");
   await page.getByTestId("ai-picture-pet-name").fill("Rex");
   await expect(page.getByTestId("ai-picture-image-name")).toHaveCount(0);
-  await page.getByTestId("aspect-landscape").click();
+  // The Layout step (T-4, T-7): Vertical by default, its own three examples, its own line.
+  await expect(page.getByTestId("aspect-portrait")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radiogroup", { name: "Layout" }).locator("img").first()).toHaveAttribute("src", /layout-examples\/overhype-horizontal\.webp$/);
+  await expect(page.getByText("The AI draws your Overhype in this shape.", { exact: false })).toBeVisible();
+  await page.getByTestId("aspect-square").click();
+  await expect(page.getByTestId("layout-good-for")).toHaveText("Good for feed posts");
   await page.getByTestId("ai-picture-confirm").click();
   await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   finish();
@@ -116,7 +122,7 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await page.getByTestId("ai-picture-continue").click();
   await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
   expect(commands).toHaveLength(1);
-  expect(commands[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, aspectRatio: "landscape", isPublic: true });
+  expect(commands[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, aspectRatio: "square", isPublic: true });
   expect(commands[0]!["caption"]).toBeUndefined();
   await expect(page.getByTestId("overhype-image")).toBeVisible();
   await expect(page.getByTestId("overhype-share")).toBeVisible();
@@ -124,11 +130,16 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await page.getByTestId("overhype-turn-into-meme").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
   await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
-  await expect(page.getByTestId("aspect-landscape")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("meme-layout").locator("img").first()).toHaveAttribute("src", /layout-examples\/meme-horizontal\.webp$/);
   await expect(page.getByTestId("picker-tab-overhypes")).toHaveAttribute("aria-selected", "true");
   await expect.poll(async () => (await wizardDraft(page))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
-  expect(await wizardDraft(page)).toMatchObject({ aspectRatio: "landscape", name: "Rex", pronouns: "he/him", captionChosen: true });
+  expect(await wizardDraft(page)).toMatchObject({ aspectRatio: "square", name: "Rex", pronouns: "he/him", captionChosen: true });
   await expect(page.getByTestId("ai-picture-open")).toHaveCount(0);
+
+  // The hand-off is used once; after a reload the saved draft restores Square.
+  await page.reload();
+  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
 });
 
 test("the builder's picker has Photos and Overhypes tabs; an empty Overhypes tab links to the Overhype page", async ({ page }) => {
@@ -137,6 +148,8 @@ test("the builder's picker has Photos and Overhypes tabs; an empty Overhypes tab
   await stubOverhypes(page);
   await page.goto(`/facts/${FACT_ID}/meme`);
   await expect(page.getByTestId("picker-tab-photos")).toHaveAttribute("aria-selected", "true");
+  // A fresh meme starts on Horizontal (plan PLAN_LAYOUT_STEP.md, T-4).
+  await expect(page.getByTestId("aspect-landscape")).toHaveAttribute("aria-checked", "true");
   await page.getByTestId("picker-tab-overhypes").click();
   // A rotating voice line: any of its lines may show (Issue #1877).
   await expect(page.getByTestId("overhypes-empty")).toHaveText(anyLineOf("builderNoOverhype"));

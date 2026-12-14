@@ -10,7 +10,7 @@ import { WizardPrimaryAction } from "../WizardPrimaryAction";
 import type { PendingWizardState } from "../state/wizardStorage";
 import type { WizardAction, WizardRuntimeState } from "../state/useWizardState";
 import { LockedPreview } from "./LockedPreview";
-import { AspectRatioToggle } from "./AspectRatioToggle";
+import { AspectRatioToggle, layoutExamples } from "./AspectRatioToggle";
 import { SelfUploadSourcePanel } from "./SelfUploadSourcePanel";
 import { AiPictureSelector } from "./AiPictureSelector";
 import { GuestPhotoSignupPanel } from "./GuestPhotoSignupPanel";
@@ -31,6 +31,9 @@ import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+
+/** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
+const MEME_LAYOUT_EXAMPLES = layoutExamples("meme");
 
 interface Props {
   factId: string;
@@ -338,7 +341,13 @@ export function Step2Image({
         />
       )}
 
-      <AspectRatioToggle value={aspectRatio} onChange={setAspectRatio} />
+      <section className="space-y-1.5" data-testid="meme-layout">
+        <h3 className="text-xs uppercase tracking-wider text-muted-foreground">Layout</h3>
+        <p id="layout-meme-line" className="text-xs text-muted-foreground">
+          Your picture fills this shape. If any edges are cropped, drag the picture in the preview to choose what shows.
+        </p>
+        <AspectRatioToggle value={aspectRatio} onChange={setAspectRatio} examples={MEME_LAYOUT_EXAMPLES} descriptionId="layout-meme-line" />
+      </section>
 
       {tier === "unregistered" ? (
         <GuestPhotoSignupPanel />
@@ -472,7 +481,13 @@ export function Step2Image({
         aria-label={wide ? "Meme options" : undefined}
         data-testid={wide ? "builder-controls-column" : undefined}
       >
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-none" data-testid="builder-controls-scroll">
+        {/* Stacked: scroll padding matching the bottom padding below, so a
+            control scrolled to by focus or by a choice (the Layout tiles, plan
+            PLAN_LAYOUT_STEP.md) stops clear of the fixed action bar. */}
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-y-none ${wide ? "" : tier === "unregistered" ? "scroll-pb-24" : "scroll-pb-56"}`}
+          data-testid="builder-controls-scroll"
+        >
           {/* Stacked: bottom padding must clear the fixed action bar, which grows by a
               row when the visibility control is present — otherwise the last
               control sits under it and can't be reached. Sized for the bar's
