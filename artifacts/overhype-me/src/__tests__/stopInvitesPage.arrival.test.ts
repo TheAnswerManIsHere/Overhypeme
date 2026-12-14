@@ -6,9 +6,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const PAGE = readFileSync(path.resolve(import.meta.dirname, "../../public/stop-invites.html"), "utf8");
-const SCRIPT = PAGE.match(/<script>([\s\S]*?)<\/script>/)![1]!;
-const BODY = PAGE.match(/<body>([\s\S]*?)<script>/)![1]!;
+// Parsed, not pattern-matched: the page is read the way a browser reads it.
+const PAGE = new DOMParser().parseFromString(readFileSync(path.resolve(import.meta.dirname, "../../public/stop-invites.html"), "utf8"), "text/html");
+const SCRIPT = PAGE.querySelector("script")!.textContent!;
+PAGE.querySelectorAll("script").forEach((s) => s.remove());
+const BODY = PAGE.body.innerHTML;
 
 type Sent = { token: string; blocked?: boolean };
 
