@@ -105,8 +105,13 @@ normalised address) in `email_address_tokens`:
   choices, even if the address later signs up.
 
 The token rides in the fragment, which never reaches a server. Opening the page
-changes nothing; its script's POST does, so a mail scanner that follows the
-link changes nothing. The page shows the address it acts for and offers one
+changes nothing, and neither does its script on arrival: the first POST carries
+the token alone and only reads. Every change takes a tap, because mail security
+scanners (Microsoft 365's link protection among them) open links in a browser
+that runs the script; an arrival that acted let a scanner block an invite
+nobody chose to block (2026-12-14). From an email's link the page offers that
+email's list first ("Unsubscribe from <list>"); the mail app's own Unsubscribe
+button (RFC 8058, `/api/email/unsubscribe/one-click`) stays one step. The page shows the address it acts for and offers one
 "Unsubscribe from all", whose Oops restores exactly what the server replaced
 (Issue #1471). The endpoints sit under `/api/email/unsubscribe`, ahead of
 cookies, CSRF, the auth chain, the eligibility gate and the read-only gate, so a
@@ -175,8 +180,9 @@ is free" appears only when the member's next picture is free
   `email_webhook_events` (id and type only, no address) in the same
   transaction.
 - **The invite block:** every share invite's footer says "Don't send me these",
-  linking to `/stop-invites#t=<invite token>`. Arriving blocks invites to that
-  address (`invite_block`); Oops unblocks. `POST /share/invite` answers the
+  linking to `/stop-invites#t=<invite token>`. Arriving only reads; a tap on
+  "Stop invites to this address" blocks invites to it (`invite_block`), and
+  Oops unblocks. `POST /share/invite` answers the
   sender exactly as before, so it cannot be used to learn whether an address
   blocked us.
 - `email_suppressions` is the one source of whether an address is blocked,

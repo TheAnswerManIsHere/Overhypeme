@@ -403,6 +403,10 @@ test.describe("keyboard journeys: email choices", () => {
       await route.fulfill({ json: body.choices ? { choices, address: "k@example.test", previous } : { choices, address: "k@example.test" } });
     });
     await page.goto(`/unsubscribe#t=${TOKEN}&topic=fact_of_the_day`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/unsubscribe from fact of the day\?/i);
+    await startOfPage(page);
+    await tabTo(page, page.locator("#confirm"));
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/unsubscribed from fact of the day/i);
     await startOfPage(page);
     await tabTo(page, page.getByRole("button", { name: "Unsubscribe from Product news" }));
