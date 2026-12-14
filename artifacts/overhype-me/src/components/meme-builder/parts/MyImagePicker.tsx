@@ -177,7 +177,7 @@ function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, 
             isSelected(r.objectPath) ? "border-primary" : "border-transparent hover:border-secondary",
           )}
         >
-          <img src={r.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img src={r.url} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
           {r.isProfile && (
             <span
               aria-label="Profile photo"

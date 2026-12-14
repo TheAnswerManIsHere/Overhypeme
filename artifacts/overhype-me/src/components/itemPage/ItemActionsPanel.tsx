@@ -11,7 +11,7 @@ import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
 import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import type { VisibilityCopy } from "@/components/meme-builder/copy";
-import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
+import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
 import type { ItemActions } from "./itemActions";
 
 /** The outlined large button's look, for the one next step that is a link. */
@@ -27,7 +27,8 @@ export interface MakerControls {
   onSetPublic: (next: boolean) => void;
   onRequestUpgrade: () => void;
   visibilityCopy?: VisibilityCopy;
-  onDelete: () => void;
+  /** Runs the delete, once the one confirmation is answered. */
+  onDelete: () => Promise<unknown> | void;
 }
 
 interface Props {
@@ -105,7 +106,7 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   );
 }
 
-function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete }: MakerControls & { prefix: string; busy: boolean }) {
+function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="space-y-4 pt-2" data-testid={`${prefix}-owner`}>
@@ -129,23 +130,18 @@ function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePriva
         />
       </PausedWhenReadOnly>
       <PausedWhenReadOnly className="w-full">
-        <div className="space-y-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (confirming ? onDelete() : setConfirming(true))}
-            className="flex items-center gap-2 text-sm text-destructive underline disabled:opacity-50"
-            data-testid={confirming ? `${prefix}-delete-confirm` : `${prefix}-delete`}
-          >
-            <Trash2 className="h-4 w-4" /> {confirming ? "Confirm delete" : "Delete"}
-          </button>
-          {confirming && (
-            <p className="text-xs text-muted-foreground" data-testid={`${prefix}-delete-message`}>
-              It leaves Overhype.me now and moves to Recently deleted in your Library, where you can restore it. {CACHED_COPY_NOTICE}
-            </p>
-          )}
-        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirming(true)}
+          className="flex items-center gap-2 text-sm text-destructive underline disabled:opacity-50"
+          data-testid={`${prefix}-delete`}
+        >
+          <Trash2 className="h-4 w-4" /> Delete
+        </button>
       </PausedWhenReadOnly>
+      {/* The one delete confirmation (Phase 17, increment 4). */}
+      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={prefix} onConfirm={onDelete} />
     </div>
   );
 }

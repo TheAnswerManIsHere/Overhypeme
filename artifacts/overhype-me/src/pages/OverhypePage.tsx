@@ -179,7 +179,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
               onSetPublic: (next) => { void setPublic(next); },
               onRequestUpgrade: () => setUpgradeOpen(true),
               visibilityCopy: OVERHYPE_VISIBILITY_COPY,
-              onDelete: () => { void remove(); },
+              onDelete: () => remove(),
             }}
           />
         }

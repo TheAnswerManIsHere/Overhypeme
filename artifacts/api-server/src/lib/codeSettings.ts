@@ -21,6 +21,7 @@
  * @purpose The values of every former admin setting that is not an incident lever or running state, at the value production held when it moved into code.
  * @subsystem admin
  */
+import { CONTENT_RESTORE_WINDOW_DAYS } from "@workspace/api-zod";
 
 export const CODE_SETTINGS = {
   // ── Child-safety and legal ────────────────────────────────────────────────
@@ -42,7 +43,7 @@ export const CODE_SETTINGS = {
   /** 0 keeps image provenance indefinitely. */
   imageProvenanceRetentionDays: 0,
   transientRenderRetentionDays: 30,
-  contentRestoreWindowDays: 30,
+  contentRestoreWindowDays: CONTENT_RESTORE_WINDOW_DAYS,
   emailOutboxRetentionDays: 30,
   /** Retention of a finished background job, per queue, when the queue sets none. */
   asyncJobRetentionDays: 30,
