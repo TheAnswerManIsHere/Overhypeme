@@ -9,6 +9,7 @@
 import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
+import { CATEGORY_WORDS } from "./reports/mail";
 
 interface ActivityDetail { label: string; value: string }
 
@@ -70,6 +71,8 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
   const href = str(d, "href");
   const commentLink = factLink && { ...factLink, text: "See the comment" };
   const reportLink = openable && href ? { href, text: "View it" } : null;
+  const category = str(d, "category");
+  const reportedAs = () => detail("Reported as", category ? (CATEGORY_WORDS[category as keyof typeof CATEGORY_WORDS] ?? null) : null);
   const rejection = () => [...detail("Reason", reasonLabel(str(d, "rejectionReason"))), ...detail("Note", str(d, "adminNote"))];
 
   // An entry written before migration 0232 keeps its stored words and how they were shown.
@@ -107,6 +110,20 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "made_from_your_fact":
       return v("Made from your fact", `Someone made ${str(d, "itemKind") === "overhype" ? "an Overhype" : "a meme"} from your fact.`,
         { link: href ? { href, text: "See it" } : null });
+    case "content_hidden":
+      return v("Hidden for review", `Your ${nounOf(d, "itemKind")} is hidden while we review a report about it.`,
+        { details: reportedAs(), link: href ? { href, text: `See your ${nounOf(d, "itemKind")}` } : null });
+    case "content_removed":
+      return v("Removed", `We removed your ${nounOf(d, "itemKind")} from the site.`, { details: reportedAs() });
+    case "content_restored":
+      return v("Back on the site", `Your ${nounOf(d, "itemKind")} is back on the site.`,
+        { link: href ? { href, text: `See your ${nounOf(d, "itemKind")}` } : null });
+    case "overhype_fact_off":
+      return v("Fact taken off the site", "The fact your Overhype is made from was taken off the site, so only you can see your Overhype now.",
+        { link: href ? { href, text: "See your Overhype" } : null });
+    case "overhype_fact_back":
+      return v("Fact back on the site", "The fact your Overhype is made from is back on the site, so everyone can see your Overhype again.",
+        { link: href ? { href, text: "See your Overhype" } : null });
     default:
       return v("Update", "");
   }

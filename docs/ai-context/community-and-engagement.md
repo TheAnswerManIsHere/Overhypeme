@@ -168,6 +168,29 @@ row written before 0232 keeps its stored message.
   (`recordMadeFromFact`, at creation or on a switch to public, once per
   meme).
 
+**Hidden, removed, back on the site (increment 6b).** Written by the item
+status record's own writer, `settleItemStatus` in
+`artifacts/api-server/src/lib/itemStatus.ts`, in the moderation transaction
+that changed the item, so every hiding, removing and restoring path
+(restrictions placed and lifted, report decisions, takedowns, a fact
+deactivated or reactivated) tells through one place. The occurrence is the
+status record's stretch, from when the public item was first hidden
+(`recorded_at`) to when the complete access rule shows it again:
+- the owner of a public fact, meme or Overhype: `content_hidden` (with the
+  earliest hold's report category) or `content_removed` (an upheld report's
+  category; a takedown or a deactivated fact carries none: an admin's note
+  is never the reason), then `content_restored` when it is visible again;
+- an Overhype's owner, when its fact is taken off the site (deactivated, or
+  held by a report) while the Overhype was public: `overhype_fact_off`, and
+  `overhype_fact_back` when the Overhype is public again (Amendment 1, D).
+
+Overlapping holds tell once and "back" only when nothing hides the item;
+a second hiding is a new stretch and tells again. "Back" follows the entry
+its stretch wrote, so nothing is told for a private or never-public item,
+the owner's own delete or restore, or a child-safety matter (a
+`child_safety` cause or a report about a minor), whose uploader is never
+told, as with the owner's report email.
+
 **Retired kinds.** `review_submitted`, `comment_posted` and `vote_cast` (the
 member's own just-done actions) are no longer written, and existing rows are
 excluded from the list, its total and the unread count

@@ -12,7 +12,7 @@ export const NOUN: Record<ReportTargetKind, string> = {
   meme: "meme", overhype: "Overhype", photo: "photo", fact: "fact", comment: "comment",
 };
 
-const CATEGORY_WORDS: Record<ContentReport["category"], string> = {
+export const CATEGORY_WORDS: Record<ContentReport["category"], string> = {
   spam: "spam",
   harassment: "harassment or hate",
   sexual_violent: "sexual or violent content",

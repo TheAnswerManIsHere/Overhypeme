@@ -54,7 +54,10 @@ they sent and of what happened to them or their content (launch Phase 17,
 plan 1, increment 6): a fact or comment approved or rejected, a report
 received and then decided, reactions on their fact, meme or Overhype
 (grouped per item per day, counting people, never naming them), a comment
-on their fact, and a public meme made from their fact. A member's own
+on their fact, a public meme made from their fact, their public fact,
+meme or Overhype hidden while a report is reviewed, removed, or back on the
+site, and an Overhype's fact taken off the site and put back. Someone whose
+picture is caught up in a child-safety matter is never told. A member's own
 just-done actions (posting, submitting, voting) are not listed: they
 already know. Each entry is stored as structured data and worded when the
 feed is read, so the filter finds exactly the words on the card. Unlike most of the public site, this page has real
