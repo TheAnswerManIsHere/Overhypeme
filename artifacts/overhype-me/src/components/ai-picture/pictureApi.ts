@@ -211,6 +211,8 @@ export interface OverhypeView {
   ownerName: string | null;
   /** The creator page the owner's name links to (launch Phase 6, increment 5). */
   ownerHandle?: string | null;
+  /** The owner carries the Legendary mark beside their name (Phase 17, increment 5). */
+  ownerLegendary?: boolean;
   createdAt: string;
   reactionCounts: ReactionCounts;
   reactionTotal: number;

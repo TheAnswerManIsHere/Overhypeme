@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PackConfirmation, useCheckoutStart, usePackCheckout } from "@/components/pricing/CreditPacks";
 import { AlreadyMember } from "@/components/pricing/AlreadyMember";
-import { LEGENDARY_GIST, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
+import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
 import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
@@ -186,7 +186,7 @@ export default function Pricing() {
   const legendaryLead = shownInterval === "year"
     ? (credits ? `${credits} credits up front, billed yearly.` : "Billed yearly.")
     : (credits ? `${credits} credits every month.` : "Billed monthly.");
-  const legendaryGist = membershipOffer ? `${legendaryLead} No watermark, private memes.` : LEGENDARY_GIST;
+  const legendaryGist = membershipOffer ? `${legendaryLead} ${LEGENDARY_GIST_TAIL}` : LEGENDARY_GIST;
 
   const anyPurchasable = !!packOffer || !!membershipOffer;
 

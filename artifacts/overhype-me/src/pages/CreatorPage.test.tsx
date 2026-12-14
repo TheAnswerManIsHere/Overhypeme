@@ -133,6 +133,13 @@ describe("a creator's name", () => {
     expect(screen.getByTestId("b").tagName).toBe("SPAN");
   });
 
+  it("carries the Legendary mark only when the server says so (Phase 17, increment 5)", () => {
+    render(<Router><CreatorName name="Chuck" handle="chuck" legendary /><CreatorName name="Ghost" handle={null} /></Router>);
+    const marks = screen.getAllByTestId("legendary-mark");
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.textContent).toBe("Legendary member");
+  });
+
   it("filters the open list on the server by the address's words, says how many match, and clears to the whole list (plan PLAN_SEARCH_AND_FILTER.md §2)", async () => {
     const meme = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/memes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
     const location = renderAt("/@chuck?q=moon", (url) => {

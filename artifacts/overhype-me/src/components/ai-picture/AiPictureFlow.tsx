@@ -17,7 +17,8 @@ import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityTogg
 import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
-import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
+import { UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
+import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -160,7 +161,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [lookStyleId, setLookStyleId] = useState<string | null>(null);
   const [shape, setShape] = useState<AspectRatio>("portrait");
   const [isPublic, setIsPublic] = useState(true);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  // The Legendary offer open, and for which locked control (Phase 17, increment 5): null when closed.
+  const [upgradeContext, setUpgradeContext] = useState<UpgradeModalContext | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -626,10 +628,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               isPublic={isPublic}
               onChange={setIsPublic}
               canSetPrivate={canSetPrivate}
-              onRequestUpgrade={() => setUpgradeOpen(true)}
+              onRequestUpgrade={() => setUpgradeContext("private-overhype")}
               copy={OVERHYPE_VISIBILITY_COPY}
             />
-            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} />
+            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgradeContext("watermark-overhype")} />
             <p className="text-xs text-muted-foreground">Every Overhype carries a small "Made with AI" mark.</p>
           </section>
 
@@ -660,14 +662,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               </button>
             </PausedWhenReadOnly>
             {blocker && !unconfirmed && <p className="text-xs text-muted-foreground" data-testid="ai-picture-blocker">{blocker.endsWith("…") ? <BusyLabel>{blocker}</BusyLabel> : blocker}</p>}
-            {/* Out of credits: the way to more (launch Phase 7, increment 4). */}
+            {/* Out of credits: buy more, or Legendary which includes them (launch Phase 7, increment 4; Phase 17, increment 5). */}
             {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && (
-              <a href="/pricing#credits" className="text-xs font-medium text-primary underline underline-offset-2" data-testid="ai-picture-buy-credits">Get more credits</a>
+              <OutOfCreditsOffer />
             )}
           </section>
         </>
       )}
-      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-overhype" />
+      {upgradeContext && <UnifiedUpgradeModal open onClose={() => setUpgradeContext(null)} context={upgradeContext} />}
     </>
   );
 }

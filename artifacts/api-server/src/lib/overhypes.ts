@@ -8,7 +8,7 @@ import type { Request } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
-import { liveContent, publicHandleOf } from "./contentVisibility";
+import { legendaryMarkOf, liveContent, publicHandleOf } from "./contentVisibility";
 import { itemAccess, overhypeItem } from "./memeVisibility";
 import { renderPersonalized } from "./renderCanonical";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
@@ -27,6 +27,8 @@ export interface OverhypeRecord {
   ownerName: string | null;
   /** The owner's creator page, when it is shown (launch Phase 6, increment 5). */
   ownerHandle: string | null;
+  /** The owner carries the Legendary mark (Phase 17, increment 5). */
+  ownerLegendary: boolean;
   isPublic: boolean;
   isLive: boolean;
   /** Restricted by a report (Phase 9, increment 2): not found to everyone. */
@@ -91,6 +93,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
       memberSubject: imagePromptAttemptsTable.memberSubject,
       ownerName: usersTable.displayName,
       ownerHandle: publicHandleOf(),
+      ownerLegendary: legendaryMarkOf(),
     })
     .from(a)
     .innerJoin(factsTable, eq(factsTable.id, a.factId))
@@ -104,7 +107,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   // renderPersonalized reads a missing pronoun set as they/them; the reading says so outright.
   const factReading = drawnAs && template ? { template, name: drawnAs.name, pronouns: drawnAs.pronouns ?? "they/them" } : null;
   return {
-    id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null, ownerHandle: row.ownerHandle ?? null,
+    id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null, ownerHandle: row.ownerHandle ?? null, ownerLegendary: row.ownerLegendary === true,
     isPublic: row.isPublic, isLive: row.isLive, restricted: row.restricted, factId: row.factId, factIsActive: row.factIsActive,
     storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, reactionCounts: row.reactionCounts, shape: shapeOf(row.renderControls), drawnAs,
     factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),

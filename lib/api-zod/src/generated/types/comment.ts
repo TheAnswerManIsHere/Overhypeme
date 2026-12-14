@@ -25,6 +25,8 @@ export interface Comment {
   authorHandle?: string | null;
   /** @nullable */
   authorImage?: string | null;
+  /** The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing. */
+  authorLegendary?: boolean;
   createdAt: Date;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */

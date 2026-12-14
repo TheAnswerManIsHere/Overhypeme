@@ -9,6 +9,7 @@ import { Clock, Hash, Search as SearchIcon } from "lucide-react";
 import { MAX_QUERY_LENGTH } from "@workspace/api-zod";
 import { useRecentSearches, useSubmitSearch } from "@/hooks/use-search-history";
 import { UserAvatar } from "@/components/UserAvatar";
+import { LegendaryMark } from "@/components/creators/LegendaryMark";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -132,8 +133,9 @@ export function GlobalSearchBox({
             key: `c${c.handle}`, type: t, href: creatorResultHref(c),
             content: (
               <span className="flex items-center gap-2 min-w-0">
-                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} size="xs" />
+                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} isLegendary={c.legendary === true} size="xs" />
                 <span className="truncate">{c.displayName ?? c.handle}</span>
+                {c.legendary && <LegendaryMark className="shrink-0" />}
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">@{c.handle}</span>
               </span>
             ),

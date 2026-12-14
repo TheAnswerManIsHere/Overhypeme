@@ -33,7 +33,7 @@ Each one is a different way of picturing the same fact. The examples show someon
 
 ## What does it cost?
 
-Making an Overhype uses credits. The **Make it** step shows the cost and how many credits you'll have left. If you don't have enough, **Get more credits** takes you to the pricing page.
+Making an Overhype uses credits. The **Make it** step shows the cost and how many credits you'll have left. If you don't have enough, the step offers **Buy credits**, and **Go Legendary** if you're not a member yet: Legendary comes with credits every month.
 
 Prices are on the [pricing page](https://overhype.me/pricing).
 

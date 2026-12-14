@@ -8,6 +8,7 @@ import { MEME_PICKER_ACCEPT, browserShows, imageTypeOf } from "@/lib/image-types
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { failureCopy } from "@/lib/failure-copy";
+import { LimitOffer } from "@/components/upgrade/LimitOffer";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -25,12 +26,15 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The refused upload, for the daily limit's Legendary offer (Phase 17, increment 5).
+  const [failure, setFailure] = useState<unknown>(null);
   useEffect(() => () => { if (photo?.previewUrl.startsWith("blob:")) URL.revokeObjectURL(photo.previewUrl); }, [photo]);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
     setError(null);
+    setFailure(null);
     onUploadStart?.();
     try {
       const res = await uploadUserImage(file, { kind: "meme", purpose: "friend" });
@@ -40,6 +44,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
     } catch (err) {
       onUploaded(null);
       setError(failureCopy(err, { fallback: "That photo didn't upload. Try another." }));
+      setFailure(err);
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -69,6 +74,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
       </button>
       <p className="text-xs text-muted-foreground">Used for this Overhype only. It's never kept with your photos, and it's deleted soon after.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <LimitOffer failure={failure} />}
     </div>
   );
 }

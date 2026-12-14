@@ -7,7 +7,7 @@ import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { factHashtagsTable, factsTable, hashtagsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
 import { queryWords } from "@workspace/api-zod";
-import { publicPageShown } from "./contentVisibility";
+import { legendaryMarkOf, publicPageShown } from "./contentVisibility";
 import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { overhypeListable } from "./creators";
@@ -67,18 +67,18 @@ async function searchFacts(q: string, w: Window, viewerId?: string) {
 
 // ── Creators: a handle starting with the first word first, then by handle ──
 
-export interface SearchCreator { handle: string; displayName: string | null; avatarUrl: string | null }
+export interface SearchCreator { handle: string; displayName: string | null; avatarUrl: string | null; legendary: boolean }
 
 async function searchCreators(q: string, w: Window): Promise<SearchGroup<SearchCreator>> {
   const where = and(publicPageShown(), allTermsMatch(queryTerms(q), (p) => [
     sql`${usersTable.handle} ILIKE ${p}`,
     sql`${usersTable.displayName} ILIKE ${p}`,
   ]));
-  const rows = await db.select({ handle: usersTable.handle, displayName: usersTable.displayName, profileImageUrl: usersTable.profileImageUrl, total: TOTAL })
+  const rows = await db.select({ handle: usersTable.handle, displayName: usersTable.displayName, profileImageUrl: usersTable.profileImageUrl, legendary: legendaryMarkOf(), total: TOTAL })
     .from(usersTable).where(where)
     .orderBy(sql`CASE WHEN ${usersTable.handle} ILIKE ${firstPrefix(q)} THEN 0 ELSE 1 END`, asc(usersTable.handle), asc(usersTable.id))
     .limit(w.limit).offset(w.offset);
-  return group(rows, w, (r) => ({ handle: r.handle!, displayName: r.displayName, avatarUrl: profilePictureUrl(r.profileImageUrl) }),
+  return group(rows, w, (r) => ({ handle: r.handle!, displayName: r.displayName, avatarUrl: profilePictureUrl(r.profileImageUrl), legendary: r.legendary }),
     () => db.select(COUNT).from(usersTable).where(where));
 }
 

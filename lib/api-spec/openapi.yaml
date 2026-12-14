@@ -1360,6 +1360,9 @@ components:
           type: string
           nullable: true
           description: The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+        submittedByLegendary:
+          type: boolean
+          description: The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.
         createdAt:
           type: string
           format: date-time
@@ -1601,6 +1604,9 @@ components:
         authorImage:
           type: string
           nullable: true
+        authorLegendary:
+          type: boolean
+          description: The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.
         createdAt:
           type: string
           format: date-time
@@ -2091,6 +2097,9 @@ components:
           type: string
           nullable: true
           description: The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+        createdByLegendary:
+          type: boolean
+          description: The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing.
         reactionCounts:
           $ref: "#/components/schemas/ReactionCounts"
         reactionTotal:

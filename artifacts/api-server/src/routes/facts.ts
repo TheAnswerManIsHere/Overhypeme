@@ -2,7 +2,7 @@ import { ipFromRequest } from "../lib/transientRenderLog";
 import { statusAnswer } from "../lib/itemStatus";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { buildFactSummaries } from "../lib/factSummaries";
-import { publicHandleOf } from "../lib/contentVisibility";
+import { legendaryMarkOf, publicHandleOf } from "../lib/contentVisibility";
 import { factPublic } from "../lib/reports/restrictions";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
@@ -338,7 +338,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
   ]);
 
   const authorIds = [...new Set([...rows, ...ownWaiting].filter((r) => r.authorId).map((r) => r.authorId!))];
-  const aMap = new Map<string, { displayName: string | null; avatarUrl: string | null; handle: string | null }>();
+  const aMap = new Map<string, { displayName: string | null; avatarUrl: string | null; handle: string | null; legendary: boolean }>();
   if (authorIds.length) {
     // Same projection as the submitter map (lib/factSummaries.ts).
     const users = await db.select({
@@ -346,10 +346,11 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
       displayName: usersTable.displayName,
       profileImageUrl: usersTable.profileImageUrl,
       handle: publicHandleOf(),
+      legendary: legendaryMarkOf(),
     })
       .from(usersTable).where(and(inArray(usersTable.id, authorIds), eq(usersTable.isActive, true)));
     for (const u of users) {
-      aMap.set(u.id, { displayName: u.displayName, avatarUrl: profilePictureUrl(u.profileImageUrl), handle: u.handle });
+      aMap.set(u.id, { displayName: u.displayName, avatarUrl: profilePictureUrl(u.profileImageUrl), handle: u.handle, legendary: u.legendary });
     }
   }
 
@@ -362,6 +363,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     authorName: c.authorId ? (aMap.get(c.authorId)?.displayName ?? null) : c.authorDeletedAt ? "Former member" : null,
     authorImage: c.authorId ? (aMap.get(c.authorId)?.avatarUrl ?? null) : null,
     authorHandle: c.authorId ? (aMap.get(c.authorId)?.handle ?? null) : null,
+    authorLegendary: c.authorId ? (aMap.get(c.authorId)?.legendary ?? false) : false,
     createdAt: c.createdAt.toISOString(),
     ...reactionFields(c.reactionCounts, viewerReactions.get(c.id), ownsItem(c.authorId, viewerId)),
     ...(waiting ? { pending: true, holdReason: c.holdReason ?? null } : {}),

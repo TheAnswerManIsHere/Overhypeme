@@ -251,7 +251,9 @@ export async function createMemeRecord(
   if (Number(recentCount) >= dailyCap) {
     throw new CreateMemeError(429, {
       error: "daily_cap_reached",
-      cap: dailyCap,
+      // The limit as a code and data; the client words it and, for a free member, offers Legendary (Phase 17, increment 5).
+      code: "daily_cap_reached",
+      limit: dailyCap,
       retryAfterSeconds: 60 * 60,
       message: `Daily save cap of ${dailyCap} memes reached. Try again in 24 hours.`,
     });

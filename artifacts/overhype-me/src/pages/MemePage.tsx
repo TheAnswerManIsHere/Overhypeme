@@ -54,6 +54,8 @@ interface MemeData {
   createdByName: string | null;
   /** The creator page the name links to (launch Phase 6, increment 5). */
   createdByHandle?: string | null;
+  /** The maker carries the Legendary mark beside their name (Phase 17, increment 5). */
+  createdByLegendary?: boolean;
   originalWidth: number | null;
   originalHeight: number | null;
   uploadFileSizeBytes: number | null;
@@ -223,7 +225,7 @@ export default function MemePage() {
             mimeType={getMimeTypeFromUrl(meme.imageUrl)}
           />
         }
-        byline={meme.createdByName ? <>Made by <CreatorName name={meme.createdByName} handle={meme.createdByHandle} className="font-bold text-primary" testId="meme-creator" /> · {made}</> : made}
+        byline={meme.createdByName ? <>Made by <CreatorName name={meme.createdByName} handle={meme.createdByHandle} legendary={meme.createdByLegendary === true} className="font-bold text-primary" testId="meme-creator" /> · {made}</> : made}
         reactions={
           <ReactionRow
             targetType="meme"

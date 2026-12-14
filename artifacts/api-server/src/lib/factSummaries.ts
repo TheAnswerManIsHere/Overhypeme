@@ -7,7 +7,7 @@ import { db } from "@workspace/db";
 import { factsTable, hashtagsTable, factHashtagsTable, usersTable } from "@workspace/db/schema";
 import { getViewerReactions, reactionFields, ownsItem } from "./reactions";
 import { profilePictureUrl } from "./profilePicture";
-import { publicHandleOf } from "./contentVisibility";
+import { legendaryMarkOf, publicHandleOf } from "./contentVisibility";
 
 /** The fact summaries every fact list sends (FactSummary in the API spec); the creator page's facts list reads it too. */
 export async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], userId?: string) {
@@ -23,7 +23,7 @@ export async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)
   const rMap = await getViewerReactions(userId, "fact", ids);
 
   const sIds = [...new Set(facts.filter((f) => f.submittedById).map((f) => f.submittedById!))];
-  const sMap = new Map<string, { displayName: string | null; avatarUrl: string | null; handle: string | null }>();
+  const sMap = new Map<string, { displayName: string | null; avatarUrl: string | null; handle: string | null; legendary: boolean }>();
   if (sIds.length) {
     // A member's picture is their uploaded profile photo, or none (lib/profilePicture.ts).
     const rows = await db.select({
@@ -31,10 +31,11 @@ export async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)
       displayName: usersTable.displayName,
       profileImageUrl: usersTable.profileImageUrl,
       handle: publicHandleOf(),
+      legendary: legendaryMarkOf(),
     })
       .from(usersTable).where(and(inArray(usersTable.id, sIds), eq(usersTable.isActive, true)));
     for (const r of rows) {
-      sMap.set(r.id, { displayName: r.displayName, avatarUrl: profilePictureUrl(r.profileImageUrl), handle: r.handle });
+      sMap.set(r.id, { displayName: r.displayName, avatarUrl: profilePictureUrl(r.profileImageUrl), handle: r.handle, legendary: r.legendary });
     }
   }
 
@@ -46,6 +47,7 @@ export async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)
     submittedBy: f.submittedById ? (sMap.get(f.submittedById)?.displayName ?? null) : null,
     submittedByImage: f.submittedById ? (sMap.get(f.submittedById)?.avatarUrl ?? null) : null,
     submittedByHandle: f.submittedById ? (sMap.get(f.submittedById)?.handle ?? null) : null,
+    submittedByLegendary: f.submittedById ? (sMap.get(f.submittedById)?.legendary ?? false) : false,
     createdAt: f.createdAt.toISOString(),
     updatedAt: f.updatedAt.toISOString(),
   }));

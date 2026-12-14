@@ -5,6 +5,7 @@
 
 import type { HeaderCopyKey } from "./types";
 import { READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
+import { UPLOAD_LIMIT_REACHED } from "@/lib/failure-copy";
 
 export const HEADER_COPY: Record<HeaderCopyKey, { eyebrow: string; title: string; subtitle: string }> = {
   "make-this-your-own": {
@@ -62,6 +63,7 @@ export const UPLOAD_ERROR_COPY = {
   rejected: "This image cannot be used. Please try a different one.",
   paused: READ_ONLY_REFUSED_FULL,
   busy: "We're converting a lot of photos right now. Try again in a moment.",
+  limit: UPLOAD_LIMIT_REACHED,
   network: "Something went wrong. Check your connection and try again.",
 } as const;
 

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { uploadUserImage } from "@/lib/image-upload";
+import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { returnToFromSearch } from "@/lib/safe-return-to";
@@ -162,6 +163,8 @@ export default function Onboard() {
   // The photo the member picked, framed in the crop editor until they confirm it.
   const [photoSource, setPhotoSource] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState("");
+  // The refused upload, for the daily limit's Legendary offer (Phase 17, increment 5).
+  const [photoFailure, setPhotoFailure] = useState<unknown>(null);
   // The framed photo was refused by the photo check: the editor offers a different photo instead (#1836).
   const [photoRefused, setPhotoRefused] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -397,6 +400,7 @@ export default function Onboard() {
 
   async function handleUsePhoto(cropped: File) {
     setPhotoError("");
+    setPhotoFailure(null);
     setPhotoRefused(false);
     setPhotoUploading(true);
     try {
@@ -416,6 +420,7 @@ export default function Onboard() {
     } catch (err) {
       setPhotoError(failureCopy(err, { fallback: PHOTO_UPLOAD_FAILED }));
       setPhotoRefused(err instanceof ProfilePhotoRefusedError);
+      setPhotoFailure(err);
     } finally {
       setPhotoUploading(false);
       setPhotoChecking(false);
@@ -477,6 +482,7 @@ export default function Onboard() {
             onChange={handlePhotoPicked}
           />
 
+          {photoSource && photoError && <LimitOffer failure={photoFailure} className="justify-center" />}
           {photoSource ? (
             <PhotoCropEditor
               file={photoSource}

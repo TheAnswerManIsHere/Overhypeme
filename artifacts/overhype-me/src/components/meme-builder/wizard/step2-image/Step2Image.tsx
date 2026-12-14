@@ -21,6 +21,7 @@ import { useCaptionLayout } from "../../captionLayout";
 import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
 import { saveFailureText } from "../util/saveErrorText";
+import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { throwFailure } from "@/lib/failure-copy";
 import { buildSaveMemePayload } from "../util/saveMemePayload";
 import { captionFontOf } from "../../captionFont";
@@ -133,6 +134,8 @@ export function Step2Image({
   // A builder opened on an Overhype ("Turn this into a meme") opens on that tab.
   const [pickerTab, setPickerTab] = useState<"photos" | "overhypes">(state.source?.kind === "ai-picture" ? "overhypes" : "photos");
   const [saveError, setSaveError] = useState<string | null>(null);
+  // The failed save itself, for the Legendary offer beside a daily limit (Phase 17, increment 5).
+  const [saveFailure, setSaveFailure] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
 
   const defaultSplitIndex = useMemo(
@@ -243,6 +246,7 @@ export function Step2Image({
     }
     setSaving(true);
     setSaveError(null);
+    setSaveFailure(null);
     try {
       const payload = buildSaveMemePayload({
         state: {
@@ -292,6 +296,7 @@ export function Step2Image({
     } catch (err) {
       setSaving(false);
       setSaveError(saveFailureText(err));
+      setSaveFailure(err);
     }
   };
 
@@ -401,6 +406,7 @@ export function Step2Image({
           {saveError}
         </p>
       )}
+      {saveError && <LimitOffer failure={saveFailure} />}
     </>
   );
 
@@ -426,7 +432,15 @@ export function Step2Image({
                 setUpgradeOpen(true);
               }}
             />
-            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} />
+            <WatermarkCheckbox
+              checked={includeWatermark}
+              onChange={setIncludeWatermark}
+              canRemove={canRemoveWatermark}
+              onRequestUpgrade={() => {
+                setUpgradeContext("watermark-meme");
+                setUpgradeOpen(true);
+              }}
+            />
           </div>
         )
       }

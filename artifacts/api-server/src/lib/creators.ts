@@ -6,7 +6,7 @@ import { memeMadeWithAi } from "./madeWithAi";
 import { and, desc, eq, isNotNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { factsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
-import { publicPageShown } from "./contentVisibility";
+import { legendaryMarkOf, publicPageShown } from "./contentVisibility";
 import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
@@ -34,6 +34,8 @@ export interface CreatorHeader {
   counts: { memes: number; overhypes: number; facts: number };
   /** The five counted reactions on everything listed; the 👎 never leaves the server. */
   reactionsReceived: number;
+  /** The Legendary mark beside the name (Phase 17, increment 5). */
+  legendary: boolean;
 }
 
 const tally = (sum: SQL) => ({ n: sql<number>`count(*)::int`, r: sql<number>`coalesce(sum(${sum}), 0)::int` });
@@ -43,7 +45,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
   const [[u], [m], [o], [f]] = await Promise.all([
     db.select({
       handle: usersTable.handle, displayName: usersTable.displayName, profileImageUrl: usersTable.profileImageUrl,
-      pronouns: usersTable.pronouns, createdAt: usersTable.createdAt,
+      pronouns: usersTable.pronouns, createdAt: usersTable.createdAt, legendary: legendaryMarkOf(),
     }).from(usersTable).where(and(eq(usersTable.id, userId), publicPageShown())),
     db.select(tally(sql`${memesTable.reactionTotal}`)).from(memesTable)
       .where(and(eq(memesTable.createdById, userId), publiclyListable(memesTable))),
@@ -64,6 +66,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
     memberSince: u.createdAt.toISOString(),
     counts: { memes: m!.n, overhypes: o!.n, facts: f!.n },
     reactionsReceived: m!.r + o!.r + f!.r,
+    legendary: u.legendary,
   };
 }
 
