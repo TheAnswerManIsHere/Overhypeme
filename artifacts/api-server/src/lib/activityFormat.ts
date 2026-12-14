@@ -116,7 +116,7 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
       return v("Hidden for review", `Your ${noun} is hidden while we review a report about it.`,
         { details: reportedAs, link: seeYour(noun) });
     case "content_removed":
-      return v("Removed", `We removed your ${noun} from the site.`, { details: reportedAs });
+      return v("Removed", `We removed your ${noun} from the site.`, { details: reportedAs, link: { href: "/library", text: "Open your Library" } });
     case "content_restored":
       return v("Back on the site", `Your ${noun} is back on the site.`,
         { link: seeYour(noun) });

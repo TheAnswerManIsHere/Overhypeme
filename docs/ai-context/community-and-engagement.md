@@ -179,17 +179,29 @@ status record's stretch, from when the public item was first hidden
 - the owner of a public fact, meme or Overhype: `content_hidden` (with the
   earliest hold's report category) or `content_removed` (an upheld report's
   category; a takedown or a deactivated fact carries none: an admin's note
-  is never the reason), then `content_restored` when it is visible again;
+  is never the reason; it links to Library, since a removed item cannot be
+  opened), then `content_restored` when it is visible again;
 - an Overhype's owner, when its fact is taken off the site (deactivated, or
   held by a report) while the Overhype was public: `overhype_fact_off`, and
   `overhype_fact_back` when the Overhype is public again (Amendment 1, D).
+
+On a record that already exists, a picture decision is told when the
+classification changes to it, or when the stretch has so far told only
+`overhype_fact_off`: an Overhype its owner kept when its fact went off is then
+told `content_hidden` or `content_removed` (a takedown, an upheld report).
+What the stretch told is read from its own entries, never from the record's
+classification, and records from before 6b get no late entry.
 
 Overlapping holds tell once and "back" only when nothing hides the item;
 a second hiding is a new stretch and tells again. "Back" follows the entry
 its stretch wrote, so nothing is told for a private or never-public item,
 the owner's own delete or restore, or a child-safety matter (a
 `child_safety` cause or a report about a minor), whose uploader is never
-told, as with the owner's report email.
+told, as with the owner's report email. An Overhype inherits its fact's
+child-safety matter: while one holds the fact, no entry is written for any
+of its Overhypes, whoever owns them and on every branch, a takedown
+included (Q95 on Issue #1566 asks David whether owners other than the
+fact's submitter should still be told the fact went off).
 
 **Retired kinds.** `review_submitted`, `comment_posted` and `vote_cast` (the
 member's own just-done actions) are no longer written, and existing rows are

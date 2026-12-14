@@ -16,7 +16,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import { placeRestriction } from "../lib/reports/restrictions.js";
-import { dismissReport, upholdReport } from "../lib/reports/actions.js";
+import { confirmChildSafety, dismissReport, notChildSafety, upholdReport } from "../lib/reports/actions.js";
 import { deactivateFact } from "../lib/factLifecycle.js";
 import { takeDownContent } from "../lib/contentTakedown.js";
 import { settleFactStatus, withItemStatus } from "../lib/itemStatus.js";
@@ -222,6 +222,61 @@ describe("Activity: hidden, removed, back on the site (Phase 17, increment 6b)",
   });
 });
 
+describe("Activity: a fact's child-safety matter and a picture decided after its fact went off (6b, round 1)", () => {
+  it("a fact held for a report about a minor: nobody with an Overhype on it is told, its submitter included, through confirmation, dismissal and a takedown", async () => {
+    const submitter = await user("Submitter");
+    const other = await user("Other owner");
+    const f = await newFact(submitter);
+    await newOverhype(submitter, f);
+    const theirs = await newOverhype(other, f);
+    const r = await openReport("fact", f, "minor");
+    await placeRestriction(db, { kind: "fact", key: f, cause: "report", reportId: r });
+    assert.deepEqual(await kinds(submitter), [], "the submitter: not through their fact, nor through their own Overhype on it");
+    assert.deepEqual(await kinds(other), [], "another owner: not while it is a child-safety matter (Q95)");
+    assert.equal((await takeDownContent({ kind: "overhype", key: theirs.slug }, admin, "note")).status, "ok");
+    assert.deepEqual(await kinds(other), [], "a takedown of such an Overhype stays silent too");
+    await confirmChildSafety(r, admin, null);
+    assert.deepEqual([...(await kinds(submitter)), ...(await kinds(other))], [], "confirmation tells nobody");
+
+    // A second fact, dismissed as not a child-safety matter: back tells nothing, since going told nothing.
+    const g = await newFact(submitter);
+    await newOverhype(other, g);
+    const r2 = await openReport("fact", g, "minor");
+    await placeRestriction(db, { kind: "fact", key: g, cause: "report", reportId: r2 });
+    await notChildSafety(r2, admin, null);
+    assert.deepEqual([...(await kinds(submitter)), ...(await kinds(other))], [], "no unmatched fact_back or restored");
+  });
+
+  it("an Overhype whose fact is off, then taken down: its owner is told the fact went off, then that the picture was removed, once", async () => {
+    const owner = await user("Owner");
+    const f = await newFact();
+    const o = await newOverhype(owner, f);
+    assert.equal((await deactivateFact(f, admin)).kind, "done");
+    assert.equal((await takeDownContent({ kind: "overhype", key: o.slug }, admin, "note")).status, "ok");
+    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_removed"]);
+    await db.transaction((tx) => settleFactStatus(tx, f)); // a repeat settle
+    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_removed"], "a repeat adds nothing");
+    await putBack(f);
+    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_removed"], "the fact back never calls a removed picture public");
+  });
+
+  it("an Overhype whose fact is off, then reported and upheld: off, hidden, removed; the fact back says nothing", async () => {
+    const owner = await user("Owner");
+    const f = await newFact();
+    const o = await newOverhype(owner, f);
+    assert.equal((await deactivateFact(f, admin)).kind, "done");
+    const r = await openReport("overhype", o.id, "spam");
+    await placeRestriction(db, { kind: "overhype", key: o.id, cause: "report", reportId: r });
+    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_hidden"], "a picture its owner kept is hidden for review: told");
+    await upholdReport(r, admin, null);
+    const e = await told(owner);
+    assert.deepEqual(e.map((x) => x.kind), ["overhype_fact_off", "content_hidden", "content_removed"]);
+    assert.equal(e[2]!.category, "spam");
+    await putBack(f);
+    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_hidden", "content_removed"]);
+  });
+});
+
 describe("Activity: the wording of the status entries", () => {
   const row = (actionType: string, metadata: Record<string, unknown>) =>
     formatActivity({ id: 1, actionType: actionType as never, message: null, metadata, read: false, createdAt: new Date() });
@@ -234,7 +289,7 @@ describe("Activity: the wording of the status entries", () => {
     const removed = row("content_removed", { itemKind: "overhype", itemId: 1, href: "/o/x" });
     assert.equal(removed.text, "We removed your Overhype from the site.");
     assert.deepEqual(removed.details, []);
-    assert.equal(removed.link, null);
+    assert.deepEqual(removed.link, { href: "/library", text: "Open your Library" }, "a removed item cannot be opened: its owner's Library");
     assert.equal(row("content_restored", { itemKind: "fact", itemId: 1, href: "/facts/1" }).text, "Your fact is back on the site.");
     assert.equal(row("overhype_fact_off", { itemKind: "overhype", href: "/o/x" }).text, "The fact your Overhype is made from was taken off the site, so only you can see your Overhype now.");
     assert.equal(row("overhype_fact_back", { itemKind: "overhype", href: "/o/x" }).text, "The fact your Overhype is made from is back on the site, so everyone can see your Overhype again.");

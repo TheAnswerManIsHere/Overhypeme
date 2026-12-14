@@ -56,8 +56,10 @@ received and then decided, reactions on their fact, meme or Overhype
 (grouped per item per day, counting people, never naming them), a comment
 on their fact, a public meme made from their fact, their public fact,
 meme or Overhype hidden while a report is reviewed, removed, or back on the
-site, and an Overhype's fact taken off the site and put back. Someone whose
-picture is caught up in a child-safety matter is never told. A member's own
+site, and an Overhype's fact taken off the site and put back. Nobody is
+told anything about a picture or fact while it is caught up in a
+child-safety matter, including the owners of Overhypes made from such a
+fact. A member's own
 just-done actions (posting, submitting, voting) are not listed: they
 already know. Each entry is stored as structured data and worded when the
 feed is read, so the filter finds exactly the words on the card. Unlike most of the public site, this page has real
