@@ -170,7 +170,11 @@ produced.
   from `artifacts/api-server`, through the connector as an ops run:
   `node --import tsx/esm scripts/acceptance-run.ts --mode capture --doc <UAT doc stem> --allowance 3 --out <empty dir>`,
   one UAT doc per run, as `/uat` runs one doc; the doc's shots are the
-  ones its steps cite.
+  ones its steps cite. **No UAT declares a real-render capture now**: the
+  last, PR229 step 6's, went with that retired step and the script was
+  accepted and deleted (Issue #562), so every run refuses until a check that
+  needs a real render adds its journey (`captureJourneys.ts`, `JOURNEYS`) and
+  its shots (`captureShots.ts`, `CAPTURE_DOCS`) together.
 - **A paid run proceeds under the fleet's paid-run rule (`uat-doc-format.md`, *Lanes*): `--allowance` is its ceiling, set before it starts; a run or task of $1 or more reads the fleet ledger first and is logged on it; and a run whose worst case is $10 or more, a task past $10, or a run that would take the month past $100 across every product stops and asks David first**. CI never starts one (every paid mode refuses `CI`), and a run is started only because a check needs it, never in a loop. A run that stops asks, naming the doc, the paid calls and the worst-case cost. The judgement steps on an AI render can instead be answered from
   an image David generates himself in the app, with no capture run at all.
 - **Paid-render allowance: `--allowance`, required, per run.** It is a

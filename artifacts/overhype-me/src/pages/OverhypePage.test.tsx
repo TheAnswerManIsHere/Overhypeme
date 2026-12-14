@@ -70,8 +70,10 @@ describe("an Overhype's own page", () => {
     const { location, invalidated } = renderAt("/o/rex01", (url, init) =>
       init?.method === "DELETE" ? ok({ ok: true }) : ok(owned));
     fireEvent.click(await screen.findByTestId("overhype-delete"));
-    expect(screen.getByTestId("overhype-delete-message").textContent).toMatch(/Recently deleted/);
-    fireEvent.click(screen.getByTestId("overhype-delete-confirm"));
+    const message = (await screen.findByTestId("delete-confirm-message")).textContent;
+    expect(message).toMatch(/Recently deleted/);
+    expect(message).toMatch(/credit is not returned/);
+    fireEvent.click(screen.getByTestId("delete-confirm-delete"));
     await waitFor(() => expect(location.history.at(-1)).toBe("/library?tab=deleted"));
     expect(invalidated).toEqual(expect.arrayContaining([
       ["member-pictures", "finished", "42"], ["my-member-pictures"], ["my-recently-deleted"],

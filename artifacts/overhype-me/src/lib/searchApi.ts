@@ -13,7 +13,7 @@ export type SearchType = (typeof SEARCH_TYPES)[number];
 // (hand-written, as the creator page's are in components/creators/creatorApi.ts).
 export interface SearchCreator { handle: string; displayName: string | null; avatarUrl: string | null }
 export interface SearchTag { name: string; factCount: number }
-export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
+export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi?: boolean }
 export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
 
 export interface SearchGroup<T> { items: T[]; total: number; next: number | null }

@@ -30,7 +30,7 @@ import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { placeRestriction, liftRestrictions, isRestricted } from "../lib/reports/restrictions.js";
 import { confirmChildSafety, dismissReport, notChildSafety, upholdReport, assessMinorReport, liftOneRestriction } from "../lib/reports/actions.js";
 import { destroyFiles, childSafetyRefusesPath } from "../lib/reports/preservation.js";
-import { makeHandlingCopy } from "../lib/reports/handlingCopies.js";
+import { makeHandlingCopy, readStored } from "../lib/reports/handlingCopies.js";
 import { recoverMissingCaseRows, resumeAutomatic } from "../lib/moderation/safetyCases.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { runReportsUpkeep } from "../jobs/reportsUpkeep.js";
@@ -324,6 +324,49 @@ describe("preservation", () => {
     assert.equal(await makeHandlingCopy(gone[0]!.id, storage), "not_needed");
     const [recorded] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, gone[0]!.id));
     assert.ok(recorded!.unavailableAt);
+  });
+
+  it("a copy that reaches only some of a picture's files leaves the claim in force and deletes what it uploaded (Issue #1874)", async () => {
+    const owner = await user();
+    const first = await meme(owner);
+    const second = await meme(owner);
+    const paths = [first.filePath, second.filePath];
+    const uploaded: string[] = [];
+    const tracking = { uploadRestrictedObjectBuffer: { value: async (a: Parameters<ObjectStorageService["uploadRestrictedObjectBuffer"]>[0]) => {
+      const p = await storage.uploadRestrictedObjectBuffer(a);
+      uploaded.push(p);
+      return p;
+    } } };
+    // The second file cannot be read right now (null from the reader, not "missing").
+    const unreadable = Object.create(storage, {
+      ...tracking,
+      downloadObject: { value: async (file: Parameters<ObjectStorageService["downloadObject"]>[0], ttl?: number) =>
+        String(file.name).includes(second.slug) ? new Response("busy", { status: 503 }) : storage.downloadObject(file, ttl) },
+    }) as ObjectStorageService;
+    // The second file's upload throws after the first was copied.
+    let uploads = 0;
+    const throwing = Object.create(storage, {
+      uploadRestrictedObjectBuffer: { value: async (a: Parameters<ObjectStorageService["uploadRestrictedObjectBuffer"]>[0]) => {
+        if (++uploads === 2) throw new Error("storage timed out");
+        return tracking.uploadRestrictedObjectBuffer.value(a);
+      } },
+    }) as ObjectStorageService;
+
+    for (const [label, partial] of [["an unreadable file", unreadable], ["a failed upload", throwing]] as const) {
+      uploaded.length = 0;
+      const [claim] = await db.insert(preservationClaimsTable).values({ targetKind: "photo", targetKey: `/objects/p9-partial-${randomUUID()}`, kind: "copy", material: { objectPaths: paths } }).returning();
+      assert.equal(await makeHandlingCopy(claim!.id, partial), "pending", label);
+      const [still] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, claim!.id));
+      assert.equal(still!.satisfiedAt, null, `${label}: not satisfied`);
+      assert.equal(still!.unavailableAt, null, `${label}: not unavailable`);
+      assert.ok(still!.lastError, `${label}: the error is recorded`);
+      assert.equal((await db.select().from(handlingCopiesTable).where(eq(handlingCopiesTable.claimId, claim!.id))).length, 0, `${label}: no partial copy recorded`);
+      assert.ok(uploaded.length > 0, `${label}: the first file was uploaded`);
+      for (const p of uploaded) assert.equal(await readStored(storage, p), null, `${label}: ${p} deleted`);
+      // The reports job's retry, with storage healthy, copies every file.
+      assert.equal(await makeHandlingCopy(claim!.id, storage), "made", `${label}: the retry copies`);
+      assert.equal((await db.select().from(handlingCopiesTable).where(eq(handlingCopiesTable.claimId, claim!.id))).length, 2, `${label}: both files kept`);
+    }
   });
 
   it("material that never existed is recorded as unavailable, not as a claim that blocks", async () => {

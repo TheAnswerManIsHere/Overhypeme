@@ -2,6 +2,7 @@
  * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public Overhypes, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an Overhype also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
  * @subsystem studio
  */
+import { memeMadeWithAi } from "./madeWithAi";
 import { and, desc, eq, isNotNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { factsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
@@ -108,6 +109,7 @@ export async function listCreatorMemes(userId: string, cursor: number | null, q?
   return { ...page(rows, (r) => ({
     id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: r.imageUrl, factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
+    madeWithAi: memeMadeWithAi(r.imageSource),
   })), matches };
 }
 

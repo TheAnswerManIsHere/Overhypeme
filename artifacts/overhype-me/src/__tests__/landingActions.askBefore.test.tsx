@@ -155,50 +155,34 @@ describe("a meme's reaction row", () => {
 });
 
 describe("the gallery card", () => {
-  function card() {
-    return render(
-      <ImageCard src="/x.jpg" permalink="https://overhype.me/m/x" actions={["copyLink", "openFull"]} askBefore={askBefore} compact />,
-    );
+  function card(onShare = vi.fn()) {
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" onShare={onShare} onDownload={vi.fn()} askBefore={askBefore} />);
+    return onShare;
   }
 
-  it("copy link copies at once when nothing has to wait", () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.assign(navigator, { clipboard: { writeText } });
-    card();
-    fireEvent.click(screen.getByLabelText("Copy link"));
-    expect(writeText).toHaveBeenCalledWith("https://overhype.me/m/x");
+  it("Share runs at once when nothing has to wait", () => {
+    const onShare = card();
+    fireEvent.click(screen.getByLabelText("Share this meme"));
+    expect(onShare).toHaveBeenCalledTimes(1);
   });
 
-  it("copy link that must wait opens the card's menu instead, never copying from the delayed callback", () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.assign(navigator, { clipboard: { writeText } });
+  it("a Share that must wait opens the card's menu instead, never sharing from the delayed callback", () => {
     mustWait(true);
-    card();
-    fireEvent.click(screen.getByLabelText("Copy link"));
-    expect(writeText).not.toHaveBeenCalled();
+    const onShare = card();
+    fireEvent.click(screen.getByLabelText("Share this meme"));
+    expect(onShare).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).toBeNull();
     runWaiting();
-    expect(writeText).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Image actions").getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("open full size that must wait opens the menu instead of a window", () => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
-    mustWait(true);
-    card();
-    fireEvent.click(screen.getByLabelText("Open full resolution"));
-    runWaiting();
-    expect(open).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Image actions").getAttribute("aria-expanded")).toBe("true");
-    open.mockRestore();
+    expect(onShare).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("the menu opener goes through askBefore", () => {
     mustWait(true);
     card();
-    fireEvent.click(screen.getByLabelText("Image actions"));
-    expect(screen.getByLabelText("Image actions").getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByLabelText("More for this meme"));
+    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("false");
     runWaiting();
-    expect(screen.getByLabelText("Image actions").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("true");
   });
 });

@@ -19,6 +19,7 @@ import { AdSlot } from "@/components/AdSlot";
 
 import { Flame } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
+import { OwnerItemTile } from "@/components/library/OwnerItemTile";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
 import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
@@ -32,7 +33,6 @@ import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ShareModal } from "@/components/ShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { throwFailure } from "@/lib/failure-copy";
 
 const AiPictureFlow = lazyWithRetry(() =>
@@ -60,12 +60,8 @@ type MemeItem = {
   viewerReactions: ViewerReactions;
   /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
   viewerOwns: boolean;
-};
-
-const MEME_ASPECT_CLASS: Record<string, string> = {
-  landscape: "aspect-video",
-  square: "aspect-square",
-  portrait: "aspect-[9/16]",
+  /** Built on an Overhype: its tile says "Made with AI" (Phase 17, increment 4). */
+  madeWithAi?: boolean;
 };
 
 type MemeSort = "top" | "new";
@@ -88,6 +84,8 @@ export default function FactDetail() {
   const isOldPictureRoute = params?.sub === "picture";
   const search = new URLSearchParams(useSearch());
   const pictureGag = Number(search.get("gag")) || null;
+  // ?attempt=<id>: follow that Overhype of this fact from the start (a Library tile's progress page).
+  const pictureAttempt = Number(search.get("attempt")) || null;
   // Fact of the Day's two buttons (launch Phase 12, increment 2): "Make it
   // about someone" opens the Overhype page on Someone Else, and "Send this to a
   // friend" opens this page's share dialog (?share=1).
@@ -276,6 +274,7 @@ export default function FactDetail() {
             verified={(user as { eligibility?: string } | undefined)?.eligibility !== "unverified"}
             initialGagId={pictureGag}
             initialWho={pictureWho}
+            initialAttemptId={pictureAttempt}
             canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
             canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
             drawable={fact.canOverhype !== false}
@@ -470,46 +469,48 @@ export default function FactDetail() {
               : [...myPublicMemes, ...myPrivateMemes];
 
             return memes.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 items-start mb-6">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 items-start mb-6" data-testid="fact-meme-grid">
                 {memes.map(meme => {
                   const isMyMeme = galleryTab === "mine" || (!!user?.id && meme.createdById === user.id);
-                  const memePermalink = `${window.location.origin}/m/${meme.permalinkSlug}`;
-                  return (
-                    <div key={meme.id} className="relative space-y-1.5">
-                      {/* Privacy badge — only shown in Mine tab */}
-                      {galleryTab === "mine" && (
-                        <div className={cn(
-                          "absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-bold font-display uppercase tracking-wider",
-                          meme.isPublic
-                            ? "bg-primary text-white"
-                            : "bg-black/60 text-white backdrop-blur-sm"
-                        )}>
-                          {meme.isPublic ? "Public" : "Private"}
-                        </div>
-                      )}
-                      <ImageCard
-                        src={meme.imageUrl}
-                        alt="Meme"
-                        href={`/m/${meme.permalinkSlug}`}
-                        aspectRatio={MEME_ASPECT_CLASS[meme.aspectRatio ?? "landscape"] ?? "aspect-video"}
-                        actions={isMyMeme ? ["delete", "copyLink", "openFull"] : ["copyLink", "openFull"]}
-                        onDelete={isMyMeme ? () => handleDeleteMeme(meme.permalinkSlug) : undefined}
-                        deleteConfirmMessage={`Delete this meme? It leaves Overhype.me now and moves to Recently deleted in your Library, where you can restore it. ${CACHED_COPY_NOTICE}`}
-                        permalink={memePermalink}
-                        askBefore={askBefore}
-                        footer={<AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />}
+                  const admin = <AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />;
+                  const reactions = (
+                    <div className="w-full flex items-center px-1 py-1">
+                      <ReactionRow
+                        targetType="meme"
+                        targetId={meme.id}
+                        initialCounts={meme.reactionCounts}
+                        initialViewerReactions={meme.viewerReactions}
+                        ownContent={meme.viewerOwns}
+                        stopPropagation
                       />
-                      <div className="w-full flex items-center px-1 py-1">
-                        <ReactionRow
-                          targetType="meme"
-                          targetId={meme.id}
-                          initialCounts={meme.reactionCounts}
-                          initialViewerReactions={meme.viewerReactions}
-                          ownContent={meme.viewerOwns}
-                          stopPropagation
-                        />
-                      </div>
                     </div>
+                  );
+                  // Yours: the owner's tile (Share, the lock, the menu). Anyone else's: its page on a tap, and the full reaction row (Phase 17, increment 4).
+                  return isMyMeme ? (
+                    <OwnerItemTile
+                      key={meme.id}
+                      kind="meme"
+                      slug={meme.permalinkSlug}
+                      imageUrl={meme.imageUrl}
+                      isPublic={meme.isPublic}
+                      factId={meme.factId}
+                      createdAt={meme.createdAt}
+                      madeWithAi={meme.madeWithAi === true}
+                      onDelete={() => handleDeleteMeme(meme.permalinkSlug)}
+                      onChanged={() => void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] })}
+                      askBefore={askBefore}
+                      footer={<>{reactions}{admin}</>}
+                    />
+                  ) : (
+                    <ImageCard
+                      key={meme.id}
+                      src={meme.imageUrl}
+                      alt="Meme"
+                      href={`/m/${meme.permalinkSlug}`}
+                      noun="meme"
+                      madeWithAi={meme.madeWithAi === true}
+                      footer={<>{reactions}{admin}</>}
+                    />
                   );
                 })}
               </div>
@@ -546,7 +547,7 @@ export default function FactDetail() {
             <div className="flex gap-3 items-start p-4 bg-secondary rounded-2xl border border-border mt-2">
               <span className="text-base leading-none pt-0.5">🔒</span>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Your memes are <strong className="text-foreground">public by default</strong>, so others can find them. Legendary members can make a meme private from its page.
+                Your memes are <strong className="text-foreground">public by default</strong>, so others can find them. Legendary members can make one private from its ⋮ menu.
               </p>
             </div>
           )}

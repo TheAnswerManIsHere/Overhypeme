@@ -1118,8 +1118,8 @@ email is free for everyone). (A photo avatar was a Legendary perk until 2026-11-
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in
 launch Phase 4; Phase 7 brings AI pictures back on credits, which anyone can
 buy and membership adds monthly: [product strategy](./product-strategy.md#what-is-paid).)
-Bought as a subscription or as [Legendary for Life](#legendary-for-life), or
-comped by an admin.
+Bought as a monthly or annual subscription, held from an earlier
+[Legendary for Life](#legendary-for-life) purchase, or comped by an admin.
 → [membership-entitlements](./membership-entitlements.md)
 
 ### Admin
@@ -1307,8 +1307,9 @@ needs.
 
 ### Legendary for Life
 
-The one-time purchase alternative to a recurring subscription. A **full** refund
-removes access; a partial refund does not.
+The one-time purchase that was the alternative to a recurring subscription;
+no longer sold, though a purchase made before that keeps qualifying. A **full**
+refund removes access; a partial refund does not.
 → [membership-entitlements](./membership-entitlements.md)
 
 ### Admin grant

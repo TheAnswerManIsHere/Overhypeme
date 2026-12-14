@@ -323,6 +323,13 @@ jobs:
       - name: Member error text check
         run: node --test scripts/__tests__/check-member-error-text.test.mjs && pnpm run check:member-error-text
 
+      # Nothing opens a new tab or window in member code (Phase 17, increment 4):
+      # a member stays inside the product, except the permitted exits (payment,
+      # sign-in provider, share target), each named with how it says it leaves.
+      # See scripts/check-no-new-tab.mjs.
+      - name: New tab check
+        run: node --test scripts/__tests__/check-no-new-tab.test.mjs && pnpm run check:no-new-tab
+
       # Every in-progress status message ("Uploading…", "Checking your
       # photo…") shows a spinner beside it (docs/ai-context/async-ui-status.md).
       # Text alone reads as a frozen screen; see

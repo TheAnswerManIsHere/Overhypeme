@@ -1,0 +1,175 @@
+// Phase 17, increment 4 (Issue #875): the one content thumbnail. The picture
+// is drawn whole; a tap does what its surface says (its page, or
+// the site's own modal — never a new tab); the owner's menu holds Share,
+// Download, private/public, Details and Delete; a photo's holds Delete alone;
+// a long press opens the menu; Delete asks through the one confirmation.
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { ImageCard } from "../ImageCard";
+import { deleteConfirmCopy } from "@/lib/deleteConfirm";
+
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+const menuLabels = () => screen.getAllByRole("menuitem").map((m) => m.textContent?.trim());
+
+describe("ImageCard: the look", () => {
+  it("draws the picture whole, never cropped, and shows the lock and Made with AI when asked", () => {
+    render(<ImageCard src="/x.jpg" alt="Meme" href="/m/x" noun="meme" isPrivate madeWithAi />);
+    const img = screen.getByTestId("tile-picture");
+    expect(img.className).toContain("object-contain");
+    expect(img.className).not.toContain("object-cover");
+    expect(screen.getByTestId("tile-private").textContent).toContain("Private meme");
+    expect(screen.getByTestId("made-with-ai").textContent).toContain("Made with AI");
+  });
+
+  it("shows no lock and no label when the item is public and not an AI picture", () => {
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" />);
+    expect(screen.queryByTestId("tile-private")).toBeNull();
+    expect(screen.queryByTestId("made-with-ai")).toBeNull();
+  });
+});
+
+describe("ImageCard: what a tap does", () => {
+  it("with a page, the picture is a link to it", () => {
+    render(<ImageCard src="/x.jpg" alt="Meme" href="/m/x" />);
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/m/x");
+  });
+
+  it("without one, a tap opens the picture whole in the site's modal, never a new tab", () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<ImageCard src="/x.jpg" alt="Your photo" noun="photo" modalTitle="Your photo" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open this photo large" }));
+    const modal = screen.getByTestId("tile-modal");
+    expect(modal.textContent).toContain("Your photo");
+    expect(modal.querySelector("img")!.className).toContain("object-contain");
+    expect(screen.getByTestId("tile-modal-close")).toBeTruthy();
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("ImageCard: the menu", () => {
+  const owner = (canMakePrivate: boolean, isPublic = true) => ({
+    onShare: vi.fn(), onDownload: vi.fn(), onDetails: vi.fn(), onDelete: vi.fn(),
+    visibility: { isPublic, canMakePrivate, onChange: vi.fn(), onUpgrade: vi.fn() },
+  });
+
+  it("an owner's holds Share, Download, Make private, Details and Delete, in that order; nothing opens full resolution or copies a link", () => {
+    const o = owner(true);
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    fireEvent.click(screen.getByLabelText("More for this meme"));
+    expect(menuLabels()).toEqual(["Share", "Download", "Make private", "Details", "Delete"]);
+    expect(screen.queryByText(/full resolution/i)).toBeNull();
+    expect(screen.queryByText(/copy link/i)).toBeNull();
+  });
+
+  it("Make private for a member who may not offers Legendary instead of changing it", () => {
+    const o = owner(false);
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    fireEvent.click(screen.getByLabelText("More for this meme"));
+    fireEvent.click(screen.getByTestId("tile-menu-make-private"));
+    expect(o.visibility.onUpgrade).toHaveBeenCalledTimes(1);
+    expect(o.visibility.onChange).not.toHaveBeenCalled();
+  });
+
+  it("a private item offers Make public", () => {
+    const o = owner(false, false);
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    fireEvent.click(screen.getByLabelText("More for this meme"));
+    fireEvent.click(screen.getByTestId("tile-menu-make-public"));
+    expect(o.visibility.onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("the visible Share on the tile shares, without opening the page", () => {
+    const o = owner(true);
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    fireEvent.click(screen.getByLabelText("Share this meme"));
+    expect(o.onShare).toHaveBeenCalledTimes(1);
+  });
+
+  it("a photo's menu is Delete alone: no Share, no Download, no link", () => {
+    render(<ImageCard src="/x.jpg" noun="photo" onDelete={vi.fn()} deleteKind="photo" />);
+    expect(screen.queryByLabelText("Share this photo")).toBeNull();
+    fireEvent.click(screen.getByLabelText("More for this photo"));
+    expect(menuLabels().filter((l) => l !== "Cancel")).toEqual(["Delete"]);
+    expect(screen.queryByTestId("tile-menu-share")).toBeNull();
+    expect(screen.queryByTestId("tile-menu-download")).toBeNull();
+    expect(screen.getByTestId("tile-menu-delete")).toBeTruthy();
+  });
+
+  it("a tile with nothing to manage has no menu", () => {
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" />);
+    expect(screen.queryByTestId("tile-menu")).toBeNull();
+  });
+
+  it("a long press on the picture opens the menu, and the tap it ends in does not open the page", () => {
+    vi.useFakeTimers();
+    const o = owner(true);
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    const link = screen.getByRole("link");
+    fireEvent.touchStart(link);
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("true");
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+  });
+
+  it("a short tap opens no menu", () => {
+    vi.useFakeTimers();
+    const o = owner(true);
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    fireEvent.touchStart(screen.getByRole("link"));
+    act(() => { vi.advanceTimersByTime(150); });
+    fireEvent.touchEnd(screen.getByRole("link"));
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("ImageCard: the one delete confirmation", () => {
+  it("Delete asks in a dialog with the kind's words; Cancel deletes nothing; Delete deletes", async () => {
+    const onDelete = vi.fn(() => Promise.resolve());
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" onDelete={onDelete} deleteKind="overhype" />);
+    fireEvent.click(screen.getByLabelText("More for this Overhype"));
+    fireEvent.click(screen.getByTestId("tile-menu-delete"));
+    const dialog = screen.getByTestId("delete-confirm");
+    expect(dialog.textContent).toContain("Delete this Overhype?");
+    expect(dialog.textContent).toContain("Recently deleted");
+    expect(dialog.textContent).toContain("30 days");
+    expect(dialog.textContent).toContain("Its credit is not returned.");
+    fireEvent.click(screen.getByTestId("delete-confirm-cancel"));
+    expect(onDelete).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId("delete-confirm")).toBeNull());
+
+    fireEvent.click(screen.getByLabelText("More for this Overhype"));
+    fireEvent.click(screen.getByTestId("tile-menu-delete"));
+    fireEvent.click(screen.getByTestId("delete-confirm-delete"));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId("delete-confirm")).toBeNull());
+  });
+
+  it("a failed delete keeps the dialog open, so Cancel or another try is one tap", async () => {
+    const onDelete = vi.fn(() => Promise.reject(new Error("x")));
+    render(<ImageCard src="/x.jpg" noun="photo" onDelete={onDelete} deleteKind="photo" />);
+    fireEvent.click(screen.getByLabelText("More for this photo"));
+    fireEvent.click(screen.getByTestId("tile-menu-delete"));
+    fireEvent.click(screen.getByTestId("delete-confirm-delete"));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("delete-confirm")).toBeTruthy();
+    expect(screen.getByTestId("delete-confirm-cancel")).toBeTruthy();
+  });
+});
+
+describe("deleteConfirmCopy", () => {
+  it("names the thing, promises the window, and adds only what is true of the kind", () => {
+    const meme = deleteConfirmCopy("meme");
+    expect(meme.title).toBe("Delete this meme?");
+    expect(meme.restore).toBe("You can restore it from Recently deleted in your Library for 30 days.");
+    expect(meme.extra.join(" ")).toMatch(/up to a day/);
+    expect(meme.extra.join(" ")).not.toMatch(/credit/);
+    expect(deleteConfirmCopy("overhype").extra).toContain("Its credit is not returned.");
+    expect(deleteConfirmCopy("photo").extra.join(" ")).not.toMatch(/credit|up to a day|leaves Overhype/);
+    expect(deleteConfirmCopy("background").extra).toEqual([]);
+    expect(deleteConfirmCopy("photo", 14).restore).toContain("14 days");
+  });
+});
