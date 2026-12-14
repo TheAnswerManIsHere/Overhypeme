@@ -1,3 +1,4 @@
+import { memeMadeWithAi } from "../lib/madeWithAi";
 import { can, requireFeature } from "../lib/featureAccess";
 import { settleItemStatus, statusAnswer, withItemStatus } from "../lib/itemStatus";
 import { isPermalinkSlugShape } from "../lib/permalinkSlug";
@@ -390,6 +391,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
       uploadFileSizeBytes: m.uploadFileSizeBytes ?? null,
+      madeWithAi: memeMadeWithAi(m.imageSource),
       ...reactionFields(m.reactionCounts, viewerReactions.get(m.id), ownsItem(m.createdById, userId)),
     })),
   });

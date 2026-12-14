@@ -59,8 +59,9 @@ export function copyExpiryFor(category: ContentReport["category"], closedAt: Dat
 /**
  * Make the handling copy for one claim, idempotently. Returns `made` when it
  * satisfied the claim now, `already` when it was satisfied, `not_needed` for
- * a hold or a released claim, and `pending` when nothing could be copied
- * (the error is recorded on the claim).
+ * a hold or a released claim, and `pending` when a file that exists could not
+ * be copied now, even after others were (the error is recorded on the claim,
+ * and nothing partial is published).
  */
 export async function makeHandlingCopy(claimId: number, storage = new ObjectStorageService()): Promise<CopyOutcome> {
   const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, claimId)).limit(1);
@@ -70,6 +71,10 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
 
   const copies: Array<{ objectPath?: string; contentType?: string; textContent?: string }> = [];
   let missing = 0;
+  // A file that exists but could not be read or copied now (Issue #1874): the
+  // copy is incomplete, so the claim stays pending and the job retries it. A
+  // file verifiably gone ("missing") is not a failure: no retry brings it back.
+  let failed = false;
   try {
     if (claim.material.text != null) {
       copies.push({ textContent: claim.material.text });
@@ -77,14 +82,14 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
       for (const path of claim.material.objectPaths ?? []) {
         const stored = await readStoredOrMissing(storage, path);
         if (stored === "missing") { missing++; continue; }
-        if (!stored) continue;
+        if (!stored) { failed = true; break; }
         const objectPath = await storage.uploadRestrictedObjectBuffer({
           subPath: handlingSubPath(EXT[stored.contentType] ?? "bin"), buffer: stored.bytes, contentType: stored.contentType,
         });
         copies.push({ objectPath, contentType: stored.contentType });
       }
       // A recipe meme never baked has no file: render it from its recipe.
-      if (copies.length === 0 && claim.targetKind === "meme") {
+      if (!failed && copies.length === 0 && claim.targetKind === "meme") {
         const [meme] = await db.select().from(memesTable).where(eq(memesTable.id, Number(claim.targetKey))).limit(1);
         if (meme?.imageSource) {
           const bytes = await renderStoredMeme(meme);
@@ -94,7 +99,24 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
       }
     }
   } catch (err) {
+    failed = true;
     logger.warn({ err, claimId }, "[reports] handling copy failed; the claim stays in force");
+  }
+
+  // Files this call uploaded, deleted again if they are not published: a copy
+  // nothing records is never expired (Codex, PR #1517 round 2).
+  const discard = async () => {
+    for (const c of copies) {
+      if (c.objectPath) await storage.deleteObject(c.objectPath, { force: true }).catch((err) => logger.warn({ err, claimId }, "[reports] an unpublished handling copy could not be deleted"));
+    }
+  };
+
+  if (failed && copies.length > 0) {
+    // Some files were copied before one failed: never published as the whole
+    // copy. The claim keeps the originals until the retry copies every file.
+    await discard();
+    await db.update(preservationClaimsTable).set({ lastError: "some of its files could not be copied yet" }).where(eq(preservationClaimsTable.id, claimId));
+    return "pending";
   }
 
   if (copies.length === 0) {
@@ -108,13 +130,6 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
       .where(eq(preservationClaimsTable.id, claimId));
     return gone ? "not_needed" : "pending";
   }
-  // Files this call uploaded, deleted again if they are not published: a copy
-  // nothing records is never expired (Codex, PR #1517 round 2).
-  const discard = async () => {
-    for (const c of copies) {
-      if (c.objectPath) await storage.deleteObject(c.objectPath, { force: true }).catch((err) => logger.warn({ err, claimId }, "[reports] an unpublished handling copy could not be deleted"));
-    }
-  };
   let outcome: CopyOutcome;
   try {
     outcome = await publishCopies(claim, copies);

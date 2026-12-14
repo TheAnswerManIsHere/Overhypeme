@@ -5,6 +5,7 @@
 import { VoiceLine } from "@/components/VoiceLine";
 import type { ReactNode } from "react";
 import { Link, Redirect, useSearch } from "wouter";
+import { ImageCard } from "@/components/ui/ImageCard";
 import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { ArrowLeft, Clock, Hash, Search as SearchIcon } from "lucide-react";
 import { factsTagsHref, tagsOnlySearch } from "@/lib/facts-view";
@@ -177,22 +178,14 @@ function GroupItems(rows: SearchRows) {
         </div>
       );
     case "memes":
-      return <Grid>{rows.items.map((m) => <Tile key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" testId="search-meme" />)}</Grid>;
+      return <Grid>{rows.items.map((m) => <ImageCard key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" noun="meme" madeWithAi={m.madeWithAi === true} testId="search-meme" />)}</Grid>;
     case "overhypes":
-      return <Grid>{rows.items.map((o) => <Tile key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" testId="search-overhype" />)}</Grid>;
+      return <Grid>{rows.items.map((o) => <ImageCard key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" noun="Overhype" madeWithAi testId="search-overhype" />)}</Grid>;
   }
 }
 
 function Grid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{children}</div>;
-}
-
-function Tile({ href, src, alt, testId }: { href: string; src: string; alt: string; testId: string }) {
-  return (
-    <Link href={href} className="block overflow-hidden rounded-md bg-white/5" data-testid={testId}>
-      <img src={src} alt={alt} loading="lazy" className="aspect-square w-full object-cover" />
-    </Link>
-  );
 }
 
 function Loading() {

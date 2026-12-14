@@ -34,3 +34,4 @@ export * from "./creditLedger";
 export * from "./handleRule";
 export * from "./textMatch";
 export * from "./exampleFaceMask";
+export * from "./contentRestoreWindow";

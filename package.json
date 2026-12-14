@@ -18,6 +18,7 @@
     "check:permissions": "node scripts/check-permission-chokepoint.mjs",
     "check:permissions:frontend": "node scripts/check-permission-chokepoint-frontend.mjs",
     "check:member-error-text": "node scripts/check-member-error-text.mjs",
+    "check:no-new-tab": "node scripts/check-no-new-tab.mjs",
     "check:async-spinner": "node scripts/check-async-status-spinner.mjs",
     "check:budget-gate": "node scripts/check-budget-gate-unconditional.mjs",
     "check:record-cost": "node scripts/check-record-cost-unconditional.mjs",

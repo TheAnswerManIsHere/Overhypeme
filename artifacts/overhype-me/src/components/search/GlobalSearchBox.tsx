@@ -154,11 +154,11 @@ export function GlobalSearchBox({
         }
         case "memes": {
           const m = s.item;
-          return { key: `m${m.id}`, type: t, href: memeHref(m), content: <Thumb src={m.imageUrl} label="Meme" createdAt={m.createdAt} /> };
+          return { key: `m${m.id}`, type: t, href: memeHref(m), content: <Thumb src={m.imageUrl} label="Meme" createdAt={m.createdAt} madeWithAi={m.madeWithAi === true} /> };
         }
         case "overhypes": {
           const o = s.item;
-          return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} /> };
+          return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} madeWithAi /> };
         }
       }
     });
@@ -283,11 +283,13 @@ export function GlobalSearchBox({
   );
 }
 
-function Thumb({ src, label, createdAt }: { src: string; label: string; createdAt: string }) {
+/** A suggestion's picture, whole (never cropped); an AI picture says so in the row, where a 40-pixel thumbnail could not (Phase 17, increment 4). */
+function Thumb({ src, label, createdAt, madeWithAi = false }: { src: string; label: string; createdAt: string; madeWithAi?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <img src={src} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />
+      <img src={src} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded bg-black object-contain" />
       <span>{label}</span>
+      {madeWithAi && <span className="text-xs text-muted-foreground" data-testid="made-with-ai">· Made with AI</span>}
       <span className="font-mono text-xs text-muted-foreground">{new Date(createdAt).toLocaleDateString()}</span>
     </span>
   );

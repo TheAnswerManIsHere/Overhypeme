@@ -39,8 +39,10 @@ choice, never Legendary; see the deep spec for the mechanics.)
 ### For the visitor / user
 
 Buying Legendary goes through ordinary Stripe Checkout — pick a plan
-(monthly, annual, or Legendary-for-Life), pay, land back on the profile page
-as Legendary. From there:
+(monthly or annual), pay, land back on the profile page as Legendary.
+Legendary for Life is no longer sold; a lifetime purchase made before that,
+and a lifetime grant from an admin, keep counting exactly as before. From
+there:
 
 - **Cancel** ends the subscription at the end of the current billing period —
   access continues until then, exactly as you'd expect.
@@ -69,6 +71,14 @@ as Legendary. From there:
 - Holding **two** sources of Legendary at once (say, a lifetime purchase and a
   subscription) means cancelling one doesn't touch the other. Access is lost
   only when the *last* qualifying source goes away.
+- **A lifetime source next to a subscription: the subscription keeps
+  billing, and the card no longer offers its controls.** A member who has a
+  lifetime purchase or an admin's lifetime grant, and no subscription, may
+  still subscribe. Once they hold both, the Membership card shows Legendary
+  for Life, with no Cancel, Reactivate or Switch to Annual, and the server
+  refuses them, and the switch preview, for them too. The subscription goes on charging
+  until it is cancelled some other way, so an admin who grants lifetime to a
+  paying subscriber has not stopped that subscriber's billing.
 
 Occasionally the subscription panel shows an amber notice saying its own
 records "haven't caught up yet" after a change. That's not an error — the
@@ -111,7 +121,9 @@ by hand. There is deliberately **no tier dropdown** — an admin cannot type
 
 - **[Grant Legendary for Life](../ai-context/glossary.md#admin-grant)** creates a recorded grant: who granted it, when,
   and why. It shows up distinctly from a real purchase (no amount, no
-  payment id) so nobody mistakes a comp for revenue.
+  payment id) so nobody mistakes a comp for revenue. It changes nothing at Stripe:
+  a subscription the user already has keeps billing, and its controls leave
+  their card (*For the visitor / user*, above).
 - **Revoke** ends that grant. It stays visible in the history, marked
   revoked — a revoke only ends it, never deletes it. History is retained for
   the lifetime of the account. [Deleting the account](../ai-context/glossary.md#account-deletion) — by its owner, after

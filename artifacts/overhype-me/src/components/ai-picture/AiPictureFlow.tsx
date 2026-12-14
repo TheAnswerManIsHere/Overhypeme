@@ -62,6 +62,8 @@ export interface AiPictureFlowProps {
   initialGagId: number | null;
   /** Who to start on: "someone" when arriving from Fact of the Day's "Overhype It" (launch Phase 12). */
   initialWho?: "me" | "someone";
+  /** One of the member's Overhypes of this fact to follow from the start: a Library tile's progress page (Phase 17, increment 4). */
+  initialAttemptId?: number | null;
   /** The server's answer for `meme_private_visibility`. */
   canSetPrivate: boolean;
   /** The server's answer for `remove_watermark` (Q41); absent is false. */
@@ -138,7 +140,7 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
@@ -159,7 +161,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [shape, setShape] = useState<AspectRatio>("portrait");
   const [isPublic, setIsPublic] = useState(true);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [activeId, setActiveId] = useState<number | null>(null);
+  const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // One request per confirmation, id and parameters together: a retried
