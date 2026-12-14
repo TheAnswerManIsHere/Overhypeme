@@ -1,5 +1,5 @@
 /**
- * @purpose The drawing screen's eight animations (plan docs/plans/PLAN_DRAWING_SHOW.md; visual reference docs/plans/assets/drawing-show-demo.html): a canvas renderer per animation, each a function of the bar, the reveal and time, forming a human or pet figure where it forms one and revealing the finished picture at the end.
+ * @purpose The drawing screen's eight animations (plan docs/plans/PLAN_DRAWING_SHOW.md; visual reference docs/plans/assets/drawing-show-demo.html, which still shows Shards where Power-up replaced it, Issue #1898): a canvas renderer per animation, each a function of the bar, the reveal and time, forming a human or pet figure where it forms one and revealing the finished picture at the end.
  * @subsystem visual-pipeline
  *
  * Particle layouts are random per mount: returning mid-draw shows the same
@@ -10,7 +10,7 @@
 
 import { clamp, lerp, smooth } from "./math";
 
-export const ANIMATIONS = ["vortex", "mist", "sketch", "constellation", "shards", "neon", "tuning", "dust"] as const;
+export const ANIMATIONS = ["vortex", "mist", "sketch", "constellation", "powerup", "neon", "tuning", "dust"] as const;
 type AnimationId = (typeof ANIMATIONS)[number];
 type Figure = "human" | "pet";
 
@@ -319,44 +319,66 @@ export function createShow(cv: HTMLCanvasElement, animation: AnimationId, figure
     flash(r); drawTarget(smooth((r - 0.25) / 0.6));
   }
 
-  // ── 5 · Shards ──
-  type Shard = { v: Pt[]; cx: number; cy: number; col: string; ox: number; oy: number; rot: number; sp: number; s: number; ph: number };
-  let SH: Shard[] = [];
-  function initShards() {
-    SH = [];
-    const nx = 8, ny = 10, P: Pt[][] = [];
-    for (let j = 0; j <= ny; j++) {
-      P.push([]);
-      for (let i = 0; i <= nx; i++) {
-        const e = i === 0 || i === nx, f = j === 0 || j === ny;
-        P[j]!.push([(i + (e ? 0 : (Math.random() - 0.5) * 0.62)) / nx, (j + (f ? 0 : (Math.random() - 0.5) * 0.62)) / ny]);
-      }
-    }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const a = P[j]![i]!, b = P[j]![i + 1]!, d = P[j + 1]![i]!, e = P[j + 1]![i + 1]!;
-      for (const v of Math.random() < 0.5 ? [[a, b, e], [a, e, d]] : [[a, b, d], [b, e, d]]) {
-        const cx = (v[0]![0] + v[1]![0] + v[2]![0]) / 3, cy = (v[0]![1] + v[1]![1] + v[2]![1]) / 3;
-        const u = (cx * W - bx) / bw, w = (cy * H - by) / bh;
-        const fig = inside(u, w), dist = Math.hypot(cx - 0.5, (cy - 0.55) * 1.25);
-        const col = fig ? `hsl(${8 + Math.random() * 10},45%,${6 + Math.random() * 6}%)` : `hsl(${14 + Math.random() * 18},90%,${Math.max(7, 62 - dist * 78 + Math.random() * 9)}%)`;
-        const ang = Math.atan2(cy - 0.5, cx - 0.5) + (Math.random() - 0.5) * 1.6, far = 0.12 + Math.random() * 0.5;
-        SH.push({ v: v as Pt[], cx, cy, col, ox: cx + Math.cos(ang) * far, oy: cy + Math.sin(ang) * far, rot: (Math.random() - 0.5) * 8, sp: (Math.random() - 0.5) * 1.4, s: clamp(dist / 0.75) * 0.5 + Math.random() * 0.2, ph: Math.random() * 6.283 });
-      }
-    }
+  // ── 5 · Power-up ──
+  // The figure as one solid silhouette, charging: smoke off its outline turns to
+  // flame, the body fills with heat from the feet up, embers rise and rings
+  // pulse out. Every moving part is a function of time alone and only its
+  // strength follows the bar, so it never stands still and never jumps.
+  type Flame = { u: number; v: number; ph: number; sp: number; sway: number; z: number };
+  type Ember = { u: number; ph: number; sp: number; sway: number; z: number };
+  let FL: Flame[] = [], EM: Ember[] = [];
+  const frac = (x: number) => x - Math.floor(x);
+  function initPower() {
+    const pts = ring(shape.head, 70, 0.02);
+    if (shape.torso.length) pts.push(...along([...shape.torso, shape.torso[0]!], 110, 0.03));
+    shape.limbs.forEach((l) => pts.push(...along(l.pts, 44, l.w * 0.8)));
+    FL = pts.map((p) => ({ u: p[0], v: p[1], ph: Math.random(), sp: 0.45 + Math.random() * 0.5, sway: (Math.random() - 0.5) * 0.09, z: 0.6 + Math.random() * 0.8 }));
+    EM = Array.from({ length: 80 }, () => ({ u: 0.5 + (Math.random() - 0.5) * 1.5, ph: Math.random(), sp: 0.12 + Math.random() * 0.2, sway: (Math.random() - 0.5) * 0.12, z: 0.5 + Math.random() }));
   }
-  function drawShards(c: number, r: number, t: number) {
-    clear("#0a0a0a");
-    const fade = 1 - smooth((r - 0.2) / 0.5);
-    for (let pass = 0; pass < 2; pass++) for (const q of SH) {
-      const k = smooth((c - q.s * 0.78) / 0.28);
-      if ((k >= 1) !== (pass === 0)) continue;
-      const e = 1 - Math.pow(1 - k, 3);
-      const x = lerp(q.ox + Math.sin(t * 0.5 + q.ph) * 0.025, q.cx, e) * W, y = lerp(q.oy + Math.cos(t * 0.4 + q.ph) * 0.025, q.cy, e) * H, sc = lerp(0.6, 1, e);
-      ctx.save(); ctx.translate(x, y); ctx.rotate((q.rot + t * q.sp) * (1 - e)); ctx.scale(sc, sc);
-      ctx.globalAlpha = lerp(0.5, 1, e) * fade; ctx.beginPath();
-      q.v.forEach((p, i) => (i ? ctx.lineTo((p[0] - q.cx) * W, (p[1] - q.cy) * H) : ctx.moveTo((p[0] - q.cx) * W, (p[1] - q.cy) * H)));
-      ctx.closePath(); ctx.fillStyle = q.col; ctx.fill();
-      ctx.strokeStyle = k < 1 ? "rgba(255,200,150,.35)" : "rgba(0,0,0,.35)"; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+  function drawPower(c: number, r: number, t: number) {
+    clear("#0a0807");
+    const fade = 1 - smooth(r / 0.6), k = bw / 400, cx = X(0.5), cy = Y(0.56), M = Math.max(W, H);
+    const fire = smooth(c / 0.45), surge = smooth((c - 0.55) / 0.4);
+    ctx.globalCompositeOperation = "lighter";
+    // The glow behind the figure: it is what the silhouette is read against.
+    const gr = bh * (0.42 + 0.4 * c) * (1 + 0.04 * Math.sin(t * 2.3));
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr);
+    g.addColorStop(0, "rgba(255,170,90,1)"); g.addColorStop(0.45, "rgba(255,107,53,.55)"); g.addColorStop(1, "rgba(255,107,53,0)");
+    ctx.globalAlpha = (0.22 + 0.5 * c) * fade; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (surge > 0) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.12);
+      ctx.globalAlpha = surge * 0.035 * fade; ctx.fillStyle = "#ff8a3d";
+      for (let i = 0; i < 16; i++) { ctx.rotate(6.283 / 16); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-M * 0.05, -M); ctx.lineTo(M * 0.05, -M); ctx.fill(); }
+      ctx.restore();
+      ctx.strokeStyle = "#ffc48a";
+      for (let i = 0; i < 3; i++) {
+        const life = frac(t * 0.45 + i / 3), rad = life * M * 0.62;
+        ctx.globalAlpha = surge * (1 - life) * (1 - life) * 0.5 * fade; ctx.lineWidth = lerp(5, 1.5, life) * k;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rad, rad * 0.86, 0, 0, 6.283); ctx.stroke();
+      }
+    }
+    // Smoke off the outline, turning to flame as the charge builds.
+    const reach = bh * (0.09 + 0.26 * c);
+    for (const p of FL) {
+      const life = frac(t * p.sp + p.ph), wave = Math.sin(t * 2.6 + p.ph * 20 + life * 5);
+      puff(X(p.u + (p.sway * life + wave * 0.012 * life)), Y(p.v) - life * reach * p.z, lerp(40, 9, life) * p.z * k * (0.7 + 0.5 * c),
+        Math.sin(Math.min(1, life * 6) * 1.571) * (1 - life) * (0.1 + 0.3 * c) * fade, (2 - life * 1.7) * fire);
+    }
+    // The figure itself: a halo, then the solid body, dark above the charge line and molten below it.
+    const at = (lerp(1.15, -0.12, smooth(c)) + 0.2) / 1.4;
+    const body = ctx.createLinearGradient(0, Y(-0.2), 0, Y(1.2));
+    body.addColorStop(0, "#1b1210"); body.addColorStop(clamp(at - 0.06), "#1b1210"); body.addColorStop(clamp(at + 0.06), "#ff8a3d"); body.addColorStop(1, "#ffd9a0");
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = fade;
+    ctx.shadowColor = "#ff9a50"; ctx.shadowBlur = (10 + 26 * c) * k * DPR * (1 + 0.12 * Math.sin(t * 5.1));
+    ctx.fillStyle = ctx.strokeStyle = "#1b1210"; solid(ctx, X, Y, bw);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = ctx.strokeStyle = body; solid(ctx, X, Y, bw);
+    // Embers rising past it.
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of EM) {
+      const life = frac(t * p.sp + p.ph);
+      puff(X(p.u + p.sway * life + Math.sin(t * 1.7 + p.ph * 30) * 0.015), Y(1.02) - life * bh * (0.55 + 0.6 * p.z * 0.5), (4 + 5 * p.z) * k,
+        Math.min(1, life * 8) * (1 - life) * (0.25 + 0.6 * c) * fade, 1.2 + 0.8 * (1 - life));
     }
     flash(r); drawTarget(smooth((r - 0.25) / 0.6));
   }
@@ -457,9 +479,9 @@ export function createShow(cv: HTMLCanvasElement, animation: AnimationId, figure
     flash(r); drawTarget(smooth((r - 0.25) / 0.6));
   }
 
-  const inits: Record<AnimationId, () => void> = { vortex: initVortex, mist: () => {}, sketch: initSketch, constellation: initConst, shards: initShards, neon: initNeon, tuning: initTune, dust: initDust };
+  const inits: Record<AnimationId, () => void> = { vortex: initVortex, mist: () => {}, sketch: initSketch, constellation: initConst, powerup: initPower, neon: initNeon, tuning: initTune, dust: initDust };
   const draws: Record<AnimationId, (c: number, r: number, t: number, dt: number) => void> = {
-    vortex: drawVortex, mist: drawMist, sketch: drawSketch, constellation: drawConst, shards: drawShards, neon: drawNeon, tuning: drawTune, dust: drawDust,
+    vortex: drawVortex, mist: drawMist, sketch: drawSketch, constellation: drawConst, powerup: drawPower, neon: drawNeon, tuning: drawTune, dust: drawDust,
   };
 
   function paintTarget() {
