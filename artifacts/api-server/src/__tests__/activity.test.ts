@@ -1,8 +1,8 @@
 /**
- * Integration tests for lib/activity.ts.
+ * Integration tests for lib/activity.ts, the Activity feed's one writer (Phase 17 plan 1, increment 6).
  *
- * Tests talk to the real test DB. A dedicated test user (prefixed "t_act_")
- * is created once for the suite and removed in the after() hook.
+ * Tests talk to the real test DB. A dedicated test user (prefixed "t_act_") is created once for the suite
+ * and removed in the after() hook.
  */
 
 import { describe, it, before, after } from "node:test";
@@ -11,21 +11,11 @@ import { randomUUID } from "node:crypto";
 
 import { db } from "@workspace/db";
 import { usersTable, activityFeedTable } from "@workspace/db/schema";
-import { eq, and, gte } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { logActivity, type ActivityType } from "../lib/activity.js";
-
+import { recordActivity, recordActivityAfterCommit, recordReaction, utcDay } from "../lib/activity.js";
 
 const TEST_USER_ID = `t_act_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-const SUITE_START = new Date();
-
-async function setupUser(): Promise<void> {
-  await db.insert(usersTable).values({
-    id: TEST_USER_ID,
-    email: `${TEST_USER_ID}@test.local`,
-    isActive: true,
-  }).onConflictDoNothing();
-}
 
 async function cleanup(): Promise<void> {
   await db.delete(activityFeedTable).where(eq(activityFeedTable.userId, TEST_USER_ID));
@@ -34,81 +24,60 @@ async function cleanup(): Promise<void> {
 
 before(async () => {
   await cleanup();
-  await setupUser();
+  await db.insert(usersTable).values({ id: TEST_USER_ID, email: `${TEST_USER_ID}@test.local`, isActive: true }).onConflictDoNothing();
 });
 
 after(cleanup);
 
-async function getRecentEntries(actionType?: ActivityType) {
-  const rows = await db
-    .select()
-    .from(activityFeedTable)
-    .where(
-      and(
-        eq(activityFeedTable.userId, TEST_USER_ID),
-        gte(activityFeedTable.createdAt, SUITE_START),
-      ),
-    );
-  return actionType ? rows.filter((r) => r.actionType === actionType) : rows;
-}
+const rows = () => db.select().from(activityFeedTable).where(eq(activityFeedTable.userId, TEST_USER_ID));
 
-describe("logActivity", () => {
-  it("inserts a row into activity_feed with correct fields", async () => {
-    await logActivity({
-      userId: TEST_USER_ID,
-      actionType: "fact_submitted",
-      message: "Test fact submitted",
-      metadata: { factId: 42 },
-    });
-
-    const rows = await getRecentEntries("fact_submitted");
-    assert.ok(rows.length >= 1, "at least one fact_submitted row should exist");
-    const row = rows.find((r) => r.message === "Test fact submitted");
-    assert.ok(row, "row with correct message should be present");
-    assert.equal(row.userId, TEST_USER_ID);
-    assert.equal(row.actionType, "fact_submitted");
-    assert.deepEqual(row.metadata, { factId: 42 });
+describe("recordActivity", () => {
+  it("writes structured data with no stored words, unread, at the given time", async () => {
+    const at = new Date("2026-12-01T10:00:00Z");
+    assert.equal(await recordActivity(db, { userId: TEST_USER_ID, kind: "report_received", key: "t:1", data: { reportId: 1 }, at }), true);
+    const row = (await rows()).find((r) => r.eventKey === "t:1");
+    assert.ok(row);
+    assert.equal(row.actionType, "report_received");
+    assert.equal(row.message, null);
+    assert.deepEqual(row.metadata, { reportId: 1 });
     assert.equal(row.read, false);
+    assert.equal(row.createdAt.toISOString(), at.toISOString());
   });
 
-  it("works for every supported activity type without throwing", async () => {
-    const types: ActivityType[] = [
-      "fact_submitted", "fact_approved", "duplicate_flagged",
-      "review_submitted", "review_approved", "review_rejected",
-      "comment_posted", "comment_approved", "comment_rejected",
-      "vote_cast", "system_message",
-    ];
-    for (const actionType of types) {
-      await assert.doesNotReject(
-        () => logActivity({ userId: TEST_USER_ID, actionType, message: `test ${actionType}` }),
-        `logActivity should not throw for type: ${actionType}`,
-      );
-    }
+  it("writes one row per occurrence, however often it is delivered", async () => {
+    const o = { userId: TEST_USER_ID, kind: "report_outcome" as const, key: "t:2", data: {} };
+    assert.equal(await recordActivity(db, o), true);
+    assert.equal(await recordActivity(db, o), false);
+    assert.equal((await rows()).filter((r) => r.eventKey === "t:2").length, 1);
   });
 
-  it("works without metadata (metadata is optional)", async () => {
-    await logActivity({
-      userId: TEST_USER_ID,
-      actionType: "vote_cast",
-      message: "No metadata call",
-    });
-
-    const rows = await getRecentEntries("vote_cast");
-    const row = rows.find((r) => r.message === "No metadata call");
-    assert.ok(row, "row should be inserted even without metadata");
-    assert.equal(row.metadata, null);
+  it("is rolled back with the transaction it was written in", async () => {
+    await db.transaction(async (tx) => {
+      await recordActivity(tx, { userId: TEST_USER_ID, kind: "report_received", key: "t:3", data: {} });
+      tx.rollback();
+    }).catch(() => undefined);
+    assert.equal((await rows()).some((r) => r.eventKey === "t:3"), false);
   });
+});
 
-  it("does not throw when the DB write would fail due to bad userId", async () => {
-    // logActivity is fire-and-forget: it swallows errors rather than propagating them.
-    await assert.doesNotReject(
-      () =>
-        logActivity({
-          userId: "nonexistent_user_that_violates_fk",
-          actionType: "system_message",
-          message: "Should be swallowed",
-        }),
-      "logActivity must not throw even when the DB write fails",
-    );
+describe("recordActivityAfterCommit", () => {
+  it("swallows a failing write rather than throwing", async () => {
+    await assert.doesNotReject(() =>
+      recordActivityAfterCommit({ userId: "nonexistent_user_that_violates_fk", kind: "review_approved", key: "t:4", data: {} }));
+  });
+});
+
+describe("recordReaction", () => {
+  it("groups by item and UTC day: distinct people counted once each", async () => {
+    const at = new Date("2026-12-02T23:30:00Z");
+    const item = { kind: "fact" as const, id: 99, href: "/facts/99" };
+    await recordReaction(db, { ownerId: TEST_USER_ID, reactorId: "a", item, at });
+    await recordReaction(db, { ownerId: TEST_USER_ID, reactorId: "a", item, at });
+    await recordReaction(db, { ownerId: TEST_USER_ID, reactorId: "b", item, at });
+    await recordReaction(db, { ownerId: TEST_USER_ID, reactorId: "a", item, at: new Date("2026-12-03T00:10:00Z") });
+    const mine = (await rows()).filter((r) => r.actionType === "reactions_received");
+    assert.deepEqual(mine.map((r) => r.eventKey).sort(), [`reactions:fact:99:${utcDay(at)}`, "reactions:fact:99:2026-12-03"]);
+    const first = mine.find((r) => r.eventKey === "reactions:fact:99:2026-12-02")!;
+    assert.deepEqual(first.metadata!["reactors"], ["a", "b"]);
   });
 });

@@ -16,6 +16,7 @@ import {
   SaveMemeBody,
 } from "../lib/validators/memeBuilder";
 import { createMemeRecord, CreateMemeError } from "../lib/createMemeRecord";
+import { recordMadeFromFact } from "../lib/activity";
 import { z } from "zod";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { ownedAiImageServedPath } from "../lib/objectAccess";
@@ -605,7 +606,7 @@ router.patch("/memes/:slug/visibility", async (req: Request, res: Response) => {
   if (!slug || !parsed.success) { res.status(400).json({ error: "isPublic (true or false) is required" }); return; }
 
   const [meme] = await db
-    .select({ id: memesTable.id, createdById: memesTable.createdById, deletedAt: memesTable.deletedAt, isPublic: memesTable.isPublic })
+    .select({ id: memesTable.id, createdById: memesTable.createdById, deletedAt: memesTable.deletedAt, isPublic: memesTable.isPublic, factId: memesTable.factId })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -620,10 +621,20 @@ router.patch("/memes/:slug/visibility", async (req: Request, res: Response) => {
     }
   }
 
-  await db
-    .update(memesTable)
-    .set({ isPublic: parsed.data.isPublic })
-    .where(and(eq(memesTable.id, meme.id), liveContent(memesTable)));
+  await db.transaction(async (tx) => {
+    const [changed] = await tx
+      .update(memesTable)
+      .set({ isPublic: parsed.data.isPublic })
+      .where(and(eq(memesTable.id, meme.id), liveContent(memesTable)))
+      .returning({ id: memesTable.id });
+    // Made public for the first time, and not hidden: its fact's submitter is told, once per meme (Phase 17
+    // plan 1, increment 6). Made public again later writes nothing more.
+    const [open] = changed && parsed.data.isPublic && !meme.isPublic
+      ? await tx.select({ ok: sql<boolean>`NOT (${rowRestricted("meme")}) AND (${factPublic()})`.mapWith(Boolean) })
+        .from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId)).where(eq(memesTable.id, meme.id))
+      : [];
+    if (open?.ok) await recordMadeFromFact(tx, { factId: meme.factId, makerId: meme.createdById, item: { kind: "meme", id: meme.id, href: `/m/${slug}` } });
+  });
   setNoStore(res);
   res.json({ isPublic: parsed.data.isPublic });
 });

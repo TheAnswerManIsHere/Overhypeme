@@ -24,7 +24,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { isCommentVisible } from "./visibility";
 import { isRestricted, liftRestrictions, placeRestriction, type RestrictionInput } from "../reports/restrictions";
 import { assessComment, type CommentAssessment } from "./screening";
-import { logActivity } from "../activity";
+import { recordActivity } from "../activity";
 import { logger } from "../logger";
 
 /** Comments a person must approve before a member's comments post without waiting (Q1: 2). */
@@ -49,6 +49,17 @@ async function moveCount(tx: Tx, factId: number, wasVisible: boolean, isVisible:
     .update(factsTable)
     .set({ commentCount: isVisible ? sql`${factsTable.commentCount} + 1` : sql`GREATEST(0, ${factsTable.commentCount} - 1)` })
     .where(eq(factsTable.id, factId));
+}
+
+/**
+ * A comment just became visible to everyone (posted, approved, or no longer hidden): its fact's submitter is
+ * told once per comment, in the same transaction, unless they wrote it (Phase 17 plan 1, increment 6). A fact
+ * with no submitter, or a departed one, tells nobody.
+ */
+async function tellFactSubmitter(tx: Tx, c: Pick<Comment, "id" | "factId" | "authorId">): Promise<void> {
+  const [f] = await tx.select({ submitter: factsTable.submittedById }).from(factsTable).where(eq(factsTable.id, c.factId)).limit(1);
+  if (!f?.submitter || f.submitter === c.authorId) return;
+  await recordActivity(tx, { userId: f.submitter, kind: "comment_on_your_fact", key: `comment:${c.id}`, data: { commentId: c.id, factId: c.factId } });
 }
 
 export type PostedComment = Comment & { holdReason: HoldReason | null };
@@ -86,7 +97,9 @@ export async function postComment(input: {
   const { state, suggestLater } = await startingState(input, new Date());
   const row = await db.transaction(async (tx) => {
     const [r] = await tx.insert(commentsTable).values({ factId, authorId, text, ...state }).returning();
-    await moveCount(tx, factId, false, isCommentVisible(r, false));
+    const visible = isCommentVisible(r, false);
+    await moveCount(tx, factId, false, visible);
+    if (visible) await tellFactSubmitter(tx, r);
     return r;
   });
   if (suggestLater) {
@@ -140,7 +153,9 @@ async function changeComment(
     if (after === "not_author") return { ok: false, reason: "not_author" } as const;
     const restrictedAfter = restrictionChange ? await isRestricted("comment", commentId, tx) : restrictedBefore;
     const visibleAfter = after !== "deleted" && after && !restrictedAfter;
-    await moveCount(tx, cur.factId, isCommentVisible(cur, restrictedBefore), visibleAfter);
+    const visibleBefore = isCommentVisible(cur, restrictedBefore);
+    await moveCount(tx, cur.factId, visibleBefore, visibleAfter);
+    if (!visibleBefore && visibleAfter) await tellFactSubmitter(tx, cur);
     return { ok: true, cur } as const;
   });
 }
@@ -167,42 +182,34 @@ export async function setCommentRestriction(
 
 /** An admin approves a comment: visible, and it counts toward its author's trust. */
 export async function approveComment(commentId: number, adminId: string): Promise<LifecycleResult> {
-  const r = await changeComment(commentId, async (tx) => {
+  const r = await changeComment(commentId, async (tx, cur) => {
     await tx.update(commentsTable).set({
       status: "approved", flagReason: null,
       approval: "human", approvedBy: adminId, approvedAt: new Date(), holdReason: null,
     }).where(eq(commentsTable.id, commentId));
+    // Its author is told with the decision, once per comment.
+    if (cur.authorId && cur.status !== "approved") {
+      await recordActivity(tx, { userId: cur.authorId, kind: "comment_approved", key: `comment:${commentId}:approved`, data: { commentId, factId: cur.factId } });
+    }
     return true;
   });
   if (!r.ok) return r;
-  if (r.cur.authorId) {
-    void logActivity({
-      userId: r.cur.authorId,
-      actionType: "comment_approved",
-      message: "Your comment was approved and is now visible publicly.",
-      metadata: { commentId, factId: r.cur.factId },
-    });
-  }
   return { ok: true };
 }
 
 /** An admin rejects a comment: hidden, with an optional note to the author. */
 export async function rejectComment(commentId: number, note: string | null): Promise<LifecycleResult> {
-  const r = await changeComment(commentId, async (tx) => {
+  const r = await changeComment(commentId, async (tx, cur) => {
     await tx.update(commentsTable).set({
       status: "rejected", flagReason: note, approval: null, holdReason: null,
     }).where(eq(commentsTable.id, commentId));
+    // Its author is told with the decision, once per comment.
+    if (cur.authorId && cur.status !== "rejected") {
+      await recordActivity(tx, { userId: cur.authorId, kind: "comment_rejected", key: `comment:${commentId}:rejected`, data: { commentId, factId: cur.factId, note } });
+    }
     return false;
   });
   if (!r.ok) return r;
-  if (r.cur.authorId) {
-    void logActivity({
-      userId: r.cur.authorId,
-      actionType: "comment_rejected",
-      message: note ? `Your comment was rejected. Reason: ${note}` : "Your comment was rejected by a moderator.",
-      metadata: { commentId, factId: r.cur.factId, ...(note ? { note } : {}) },
-    });
-  }
   return { ok: true };
 }
 

@@ -179,7 +179,7 @@ let factId = 0;
 async function cleanup(): Promise<void> {
   const users = await db.select({ id: usersTable.id }).from(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
   for (const u of users) {
-    // Posting a comment writes an activity row fire-and-forget (logActivity).
+    // An approved comment can tell its author through the Activity feed (lib/activity.ts).
     await db.delete(activityFeedTable).where(eq(activityFeedTable.userId, u.id));
     await db.delete(commentsTable).where(eq(commentsTable.authorId, u.id));
   }

@@ -134,7 +134,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "what-is-the-activity-feed",
     "sectionTitle": "What is the Activity feed?",
-    "text": "What is the Activity feed? Your Activity feed tells you what happened to the facts and comments you submitted: when they were received, approved or declined, with any note from the team. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report . See Reporting something for what that means."
+    "text": "What is the Activity feed? Your Activity feed tells you what happened to what you sent us and to the things you made: a fact or comment approved or declined (with any note from the team), a report you made received and decided, people reacting to your fact, meme or Overhype, someone commenting on your fact, and someone making a meme from your fact. Reactions are grouped per item per day and never say who reacted. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report . See Reporting something for what that means."
   },
   {
     "doc": "facts",

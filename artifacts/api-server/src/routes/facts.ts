@@ -7,7 +7,6 @@ import { factPublic } from "../lib/reports/restrictions";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
-import { logActivity } from "../lib/activity";
 import { db } from "@workspace/db";
 import {
   factsTable, hashtagsTable, factHashtagsTable,
@@ -419,12 +418,6 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
   const comment = await postComment({ factId, authorId: req.user.id, text, isAdmin: !!req.user.isAdmin });
   const published = comment.status === "approved";
 
-  void logActivity({
-    userId: req.user.id,
-    actionType: "comment_posted",
-    message: published ? "Your comment was posted." : "Your comment was submitted and is waiting for review.",
-    metadata: { commentId: comment.id, factId },
-  });
 
   res.status(201).json({
     id: comment.id, factId: comment.factId, text: comment.text, status: published ? "published" : "held",

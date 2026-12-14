@@ -7,7 +7,7 @@
  * - GET /admin/reviews/:id (admin auth, 400 / 404 / success)
  * - POST /admin/reviews/:id/reject (admin auth, 404 / 409 / success)
  * - POST /admin/reviews/:id/approve-variant is gone with variants (404)
- * - GET /activity-feed + /mark-read (user auth)
+ * - GET /activity-feed + /mark-read (user auth; routes/activity.ts since Phase 17 plan 1, increment 6)
  *
  * The full /approve success path is left out — it needs external API access.
  */
@@ -37,6 +37,8 @@ import {
 import { and, eq, gte, like, sql, count, inArray } from "drizzle-orm";
 import type { FactEnrichment } from "@workspace/api-zod";
 
+import activityRouter from "../routes/activity.js";
+import { formatActivity } from "../lib/activityFormat.js";
 import reviewsRouter, { __settleSubmitDuplicateChecksForTest } from "../routes/reviews.js";
 import { __setUtilityLLMClientForTest } from "../lib/utilityLLM.js";
 import { taxonomyColumns } from "../lib/factEnrichment.js";
@@ -93,7 +95,7 @@ function makeApp(): Express {
   app.locals["duplicateDetector"] = async () => ({ outcome: "distinct", confidence: 0 });
   app.use(express.json());
   app.use(authMiddleware);
-  app.use(reviewsRouter);
+  app.use(reviewsRouter, activityRouter);
   return app;
 }
 
@@ -1127,8 +1129,10 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
 
     const [entry] = await db.select().from(activityFeedTable)
       .where(and(eq(activityFeedTable.userId, submitterId), eq(activityFeedTable.actionType, "review_approved")));
-    assert.equal(entry.message, "Your submitted fact was approved by an admin and added to the database!");
+    assert.equal(entry.message, null, "worded when read (Phase 17 plan 1, increment 6)");
+    assert.equal(entry.eventKey, `review:${review.id}:approved`);
     assert.deepEqual(entry.metadata, { reviewId: review.id, factId: staging.id, adminNote: null });
+    assert.equal(formatActivity(entry).text, "Your fact was approved and is now on the site.");
   });
 
   it("returns 409 CONCEPT_MISSING at Test Renders with no gag, then 200, an active fact and its draft published once a gag has its renders approved", async () => {
@@ -1426,7 +1430,7 @@ describe("GET /activity-feed", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 2);
     assert.equal(res.body.unread, 1);
-    assert.equal(res.body.entries[0].message, "new");
+    assert.equal(res.body.entries[0].text, "new");
   });
 });
 

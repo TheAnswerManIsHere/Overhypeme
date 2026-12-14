@@ -8,7 +8,6 @@ import { randomUUID } from "node:crypto";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { db } from "@workspace/db";
-import { activityMatches } from "../lib/activityFilter";
 import { parseFilterParam } from "../lib/textMatch";
 import {
   pendingReviewsTable, factReadingsTable, factsTable, usersTable, activityFeedTable,
@@ -19,7 +18,7 @@ import { requireAdmin } from "./admin";
 import { bounded, intId, qInt, qSearch, text, posInt, bigId, qPage } from "../lib/adminInputBounds";
 import { embedFactAsync } from "../lib/embeddings";
 import { renderCanonical } from "../lib/renderCanonical";
-import { logActivity } from "../lib/activity";
+import { recordActivityAfterCommit } from "../lib/activity";
 import { likeContains } from "../lib/sqlLike";
 import { sendEmail, buildReviewApprovedEmail, buildReviewRejectedEmail } from "../lib/email";
 import { getSiteBaseUrl } from "../lib/siteUrl";
@@ -256,13 +255,6 @@ router.post("/facts/submit-review", requireAuth, requireFactSubmitRateLimit, asy
     submitterEmail: req.user.email,
     itemText: text,
     reviewUrl: `${getSiteBaseUrl()}/admin/reviews`,
-  });
-
-  await logActivity({
-    userId: req.user.id,
-    actionType: "review_submitted",
-    message: `You submitted a fact for admin review. You'll be notified when it's approved or declined.`,
-    metadata: { reviewId: review.id, text: text.slice(0, 120) },
   });
 
   // The duplicate check of the saved wording, after the commit: the submitter
@@ -680,11 +672,9 @@ export async function approveForProduction(
     const [submitter] = await db.select({ email: usersTable.email, displayName: usersTable.displayName })
       .from(usersTable).where(and(eq(usersTable.id, review.submittedById), eq(usersTable.isActive, true))).limit(1);
 
-    await logActivity({
-      userId: review.submittedById,
-      actionType: "review_approved",
-      message: `Your submitted fact was approved by an admin and added to the database!`,
-      metadata: { reviewId, factId: stagingFact.id, adminNote },
+    await recordActivityAfterCommit({
+      userId: review.submittedById, kind: "review_approved", key: `review:${reviewId}:approved`,
+      data: { reviewId, factId: stagingFact.id, adminNote: adminNote ?? null },
     });
 
     if (submitter?.email) {
@@ -1075,11 +1065,9 @@ router.post("/admin/reviews/:id/reject", requireAdmin, bounded({
     const [submitter] = await db.select({ email: usersTable.email, displayName: usersTable.displayName })
       .from(usersTable).where(and(eq(usersTable.id, review.submittedById), eq(usersTable.isActive, true))).limit(1);
 
-    await logActivity({
-      userId: review.submittedById,
-      actionType: "review_rejected",
-      message: `Your submitted fact was reviewed and could not be added to the database.`,
-      metadata: { reviewId: id, rejectionReason, adminNote },
+    await recordActivityAfterCommit({
+      userId: review.submittedById, kind: "review_rejected", key: `review:${id}:rejected`,
+      data: { reviewId: id, rejectionReason: rejectionReason ?? null, adminNote: adminNote ?? null },
     });
 
     if (submitter?.email) {
@@ -1662,46 +1650,5 @@ router.get("/admin/reviews/:id/render-scenarios/:scenarioKey/attempts/:attemptId
 router.get("/admin/render-references/health", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json({ assets: await referenceAssetHealth() });
 });
-
-// ─── Activity Feed ────────────────────────────────────────────────────────────
-
-// `q` narrows the entries and their total by the shared filter rule
-// (lib/activityFilter.ts); the unread count is the whole feed's.
-router.get("/activity-feed", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const filter = parseFilterParam(req.query["q"]);
-  if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
-  const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
-  const limit = Math.min(50, Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10)));
-  const offset = (page - 1) * limit;
-  const scope = and(eq(activityFeedTable.userId, req.user.id), activityMatches(filter.q));
-
-  const [entries, [{ total }], [{ unread }]] = await Promise.all([
-    db.select().from(activityFeedTable)
-      .where(scope)
-      .orderBy(desc(activityFeedTable.createdAt), desc(activityFeedTable.id))
-      .limit(limit)
-      .offset(offset),
-    db.select({ total: count() }).from(activityFeedTable).where(scope),
-    db.select({ unread: count() }).from(activityFeedTable)
-      .where(and(eq(activityFeedTable.userId, req.user.id), eq(activityFeedTable.read, false))),
-  ]);
-
-  res.json({
-    entries: entries.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
-    total,
-    unread,
-    page,
-    limit,
-  });
-});
-
-// Mark all activity entries as read
-router.post("/activity-feed/mark-read", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  await db.update(activityFeedTable)
-    .set({ read: true })
-    .where(and(eq(activityFeedTable.userId, req.user.id), eq(activityFeedTable.read, false)));
-  res.json({ success: true });
-});
-
 
 export default router;

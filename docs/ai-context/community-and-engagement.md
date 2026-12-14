@@ -9,8 +9,8 @@
 > code: `artifacts/api-server/src/lib/reactions.ts` and
 > `artifacts/api-server/src/routes/reactions.ts` (reactions on every kind of
 > item), `artifacts/api-server/src/routes/facts.ts` (comment create/list),
-> `artifacts/api-server/src/routes/reviews.ts` (activity
-> feed — despite the filename), `artifacts/api-server/src/routes/admin.ts`
+> `artifacts/api-server/src/routes/activity.ts` and `artifacts/api-server/src/lib/activity.ts` (activity
+> feed), `artifacts/api-server/src/routes/admin.ts`
 > (comment moderation queue).
 
 ## Reactions
@@ -83,8 +83,7 @@ fact submission's.
 
 **Every new comment inserts as `status: "pending"` — always requires
 moderator approval, never auto-approved** (`facts.ts:481`). On insert:
-`logActivity({actionType:"comment_posted", ...})` to the author's own
-feed, and `notifyAdmins({type:"comment", ...})` emails every
+`notifyAdmins({type:"comment", ...})` emails every
 notification-opted-in admin (`facts.ts:483-497`). Response includes
 `pending: true` so the client can show an awaiting-moderation state
 immediately.
@@ -124,7 +123,7 @@ admin tab is dead UI over an empty, unreachable query, not a working
 parallel queue to "Pending."
 `POST /admin/comments/:id/approve` (`admin.ts:2229-2253`) flips to
 approved, clears `flagged`, increments `factsTable.commentCount`, and
-notifies the author via `logActivity`; `POST /admin/comments/:id/reject`
+notifies the author through the Activity feed; `POST /admin/comments/:id/reject`
 (`admin.ts:2256-2285`) sets rejected+flagged with an optional admin note,
 decrements the count if it had been approved, and notifies the author.
 **There is no user-facing "report this comment" route** — a comment is
@@ -140,43 +139,44 @@ submit-page preview and the review duplicate verdict in `routes/reviews.ts`).
 
 ## Activity feed
 
-`GET /activity-feed` and `POST /activity-feed/mark-read`
-(`routes/reviews.ts:1922-1953` — lives in `reviews.ts`, not a
-dedicated file). Both `requireAuth`; every query filters to the caller's
-own `userId`.
+`GET /activity-feed` and `POST /activity-feed/mark-read` live in
+`routes/activity.ts` (moved out of `reviews.ts` in launch Phase 17, plan 1,
+increment 6). Both require a session and read only the caller's entries.
 
-**This is strictly "status of my own content," not a broader site
-feed of everyone's activity.** Every entry concerns the *viewer's own*
-submission or comment — but that's not the same as "the viewer's own
-action." For the moderation-outcome events, an admin is the one who
-acted (approving/rejecting), and the entry is logged under the content's
-author, not the admin who took the action — e.g.
-`logActivity({userId: current.authorId, actionType:"comment_approved",
-...})` inside the admin approve route (`admin.ts:2244-2250`), same
-pattern for `reviews.ts:809-815`'s fact-approval event. So the real
-invariant is "every entry is about the viewer's own content," not
-"every entry records something the viewer personally did" — what's
-still true is that no entry is ever about a *reaction* someone else gave
-to your content (see below). Confirmed live call sites (grep across the
-whole repo for `logActivity(`):
-`review_submitted`, `review_approved`, `review_rejected` (fact review
-lifecycle), `comment_posted`, `comment_approved`, `comment_rejected`
-(comment lifecycle). **Five declared `ActivityType` members are never
-triggered in production:** `fact_submitted`, `fact_approved`,
-`duplicate_flagged`, `vote_cast`, `system_message` — each has full
-icon/label UI treatment in `ActivityFeed.tsx` but no production call
-site logs them; they appear only in test fixtures. **Reactions
-never produce any activity-feed entry at all** — there is no "someone
-reacted to your meme" notification, despite the
-unused `vote_cast` type suggesting one may have been planned.
+**An entry is an occurrence, not a sentence.** `artifacts/api-server/src/lib/activity.ts` is the one
+writer: `recordActivity` inserts `{user, kind, event_key, metadata}` and a
+second delivery of the same `event_key` writes nothing (partial unique index
+`uq_activity_feed_occurrence`, migration 0232). Nothing is worded at write
+time (`message` is null on new rows); `artifacts/api-server/src/lib/activityFormat.ts` words each
+entry when the feed is read, and the filter matches exactly those words. A
+row written before 0232 keeps its stored message.
 
-**Pagination is real, page-based — a confirmed exception to the "no
-pagination on the public site" pattern** documented in
-[`public-site-and-sharing.md`](./public-site-and-sharing.md#the-facts-page).
-`page`/`limit` query params (clamped, default `limit:20`, max `50`),
-`offset = (page-1)*limit`, response includes `{entries, total, unread,
-page, limit}` (`reviews.ts:1922-1944`). Frontend drives it with real
-prev/next controls off `totalPages = Math.ceil(total/limit)`.
+**Who is told what (increment 6a):**
+- the submitter, when their fact is approved or rejected (after commit);
+- a comment's author, when it is approved or rejected, and the fact's
+  submitter, when someone else's comment on it becomes visible (in the
+  comment's transaction, `artifacts/api-server/src/lib/comments/lifecycle.ts`);
+- a member who reports, when the report is received and when it closes
+  (`artifacts/api-server/src/lib/reports/intake.ts`, `artifacts/api-server/src/lib/reports/actions.ts` `close()`), never what
+  was done to whom;
+- an item's owner, when someone else adds a counted reaction
+  (`recordReaction`: one entry per item per UTC day, distinct people
+  counted, unread again only when the count grows; reactor ids stay in
+  metadata and never leave the server; 👎 and comment reactions write
+  nothing);
+- a fact's submitter, when someone else's meme from it goes public
+  (`recordMadeFromFact`, at creation or on a switch to public, once per
+  meme).
+
+**Retired kinds.** `review_submitted`, `comment_posted` and `vote_cast` (the
+member's own just-done actions) are no longer written, and existing rows are
+excluded from the list, its total and the unread count
+(`RETIRED_ACTIVITY_KINDS`). No Activity write runs inside a rendering or
+payment transaction, and nothing reads an entry to decide anything.
+
+**Pagination is real, page-based**, `{entries, total, unread, page,
+limit}`, default limit 20, max 50; with a filter the server words and
+matches every entry before paging.
 
 ## Files to inspect before community/engagement work
 
@@ -184,14 +184,14 @@ prev/next controls off `totalPages = Math.ceil(total/limit)`.
   `nextSet`, `refreshTargetCounts`, `toggleReaction`: the one reactions
   mechanism; `routes/reactions.ts` — its one write route and `canReactTo`.
 - `artifacts/api-server/src/routes/facts.ts` — comment create/list.
-- `artifacts/api-server/src/routes/reviews.ts` — activity feed routes
-  (despite the filename).
+- `artifacts/api-server/src/routes/activity.ts` — activity feed routes.
 - `artifacts/api-server/src/routes/admin.ts` — comment
   approve/reject/pending/flagged queue.
 - `artifacts/api-server/src/routes/ai.ts` — `moderateComment` (dead,
   never called), for context if ever wiring it up.
-- `artifacts/api-server/src/lib/activity.ts` — `logActivity`,
-  `ActivityType` union (including the five unused members).
+- `artifacts/api-server/src/lib/activity.ts` — the one writer
+  (`recordActivity`, `recordReaction`, `recordMadeFromFact`);
+  `artifacts/api-server/src/lib/activityFormat.ts` — the one formatter.
 - `lib/db/src/schema/reactions.ts` — the polymorphic table.
 - Frontend: `components/reactions/ReactionRow.tsx` (the full reaction row
   on every kind of item), `components/facts/FactActionCluster.tsx`,

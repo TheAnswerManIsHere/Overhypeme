@@ -49,12 +49,15 @@ Tap to heart, tap again to un-heart.
 
 ### Your activity feed
 
-Signed-in users have a personal activity feed that tracks what happened
-to things *they* submitted — a fact getting approved or rejected, a
-comment getting approved or rejected. It only ever shows you the status
-of your own submissions; it doesn't tell you when someone else reacts to
-something of yours (a heart or a rating you received doesn't show up
-there). Unlike most of the public site, this page has real
+Signed-in users have a personal activity feed of the outcomes of what
+they sent and of what happened to them or their content (launch Phase 17,
+plan 1, increment 6): a fact or comment approved or rejected, a report
+received and then decided, reactions on their fact, meme or Overhype
+(grouped per item per day, counting people, never naming them), a comment
+on their fact, and a public meme made from their fact. A member's own
+just-done actions (posting, submitting, voting) are not listed: they
+already know. Each entry is stored as structured data and worded when the
+feed is read, so the filter finds exactly the words on the card. Unlike most of the public site, this page has real
 next-page/previous-page navigation rather than a single fixed list.
 
 ## Why it works this way
@@ -84,9 +87,9 @@ next-page/previous-page navigation rather than a single fixed list.
 
 - **You can't edit or delete your own comment once it's posted.** If you
   need to correct or remove one, there's currently no self-service way.
-- **There's no notification for reactions you receive.** Your activity
-  feed tells you about your own submissions' review status, never about
-  a rating or heart someone else gave your content.
+- **A reaction you receive is counted, never attributed.** The feed says
+  how many people reacted to an item that day, never who, and a 👎 or a
+  reaction on a comment tells you nothing.
 - **Comments don't get any automated pre-screening** — every approval or
   rejection is a human admin decision, with no AI assist in the loop the
   way fact submissions have.

@@ -37,6 +37,7 @@ import { MemeRenderError } from "./provenance/meme";
 import { actorForUser } from "./provenance/records";
 import { logger } from "./logger";
 import { creditHeatBestEffort } from "./heat";
+import { recordMadeFromFact } from "./activity";
 import { liveContent } from "./contentVisibility";
 import { effectiveTierExpr } from "./membershipState";
 import { CODE_SETTINGS } from "./codeSettings";
@@ -422,6 +423,10 @@ export async function createMemeRecord(
     if (!(await factPublicForWrite(tx, factId))) throw new CreateMemeError(404, { error: "Fact not found" });
     const [row] = await tx.insert(memesTable).values(insertValues).returning();
     if (memeSource) admitted = await admitMeme(tx, row!.id, memeSource);
+    // A public meme that went live, not restricted on arrival, tells its fact's submitter, with it.
+    if (row!.isPublic && !(await isRestricted("meme", String(row!.id), tx))) {
+      await recordMadeFromFact(tx, { factId, makerId: userId, item: { kind: "meme", id: row!.id, href: `/m/${row!.permalinkSlug}` } });
+    }
     return row!;
   });
   alertAdmitted(admitted, "meme");

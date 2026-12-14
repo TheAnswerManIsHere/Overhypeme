@@ -52,6 +52,22 @@ const nothing = (kind: ReportTargetKind, key: string): ResolvedTarget => ({
   exists: false, kind, key, ownerId: null, snapshot: {}, material: {}, viewableBy: () => false,
 });
 
+/**
+ * Where a report's item lives, for its reporter's Activity entries (Phase 17 plan 1, increment 6): the key
+ * `resolveTarget` looks it up by and the page it opens. A photo has no page of its own, so none.
+ */
+export function reportedItemLink(kind: ReportTargetKind, key: string, snapshot: Record<string, unknown> | null | undefined): { lookup: string; href: string } | null {
+  const s = snapshot ?? {};
+  const slug = typeof s["slug"] === "string" ? (s["slug"] as string) : null;
+  switch (kind) {
+    case "meme": return slug ? { lookup: slug, href: `/m/${slug}` } : null;
+    case "overhype": return slug ? { lookup: slug, href: `/o/${slug}` } : null;
+    case "fact": return { lookup: key, href: `/facts/${key}` };
+    case "comment": return typeof s["factId"] === "number" ? { lookup: key, href: `/facts/${s["factId"]}` } : null;
+    default: return null;
+  }
+}
+
 /** Resolve a submitted (kind, key) to the item it names. */
 export async function resolveTarget(kind: ReportTargetKind, submitted: string, executor: Executor = db): Promise<ResolvedTarget> {
   const key = submitted.trim().slice(0, 300);

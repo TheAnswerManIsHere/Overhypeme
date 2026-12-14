@@ -21,7 +21,7 @@ import request from "supertest";
 import { db, pool } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { adminConfigTable, commentsTable, factsTable, heatEventsTable, memesTable, usersTable } from "@workspace/db/schema";
+import { activityFeedTable, adminConfigTable, commentsTable, factsTable, heatEventsTable, memesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 
 import reactionsRouter from "../routes/reactions.js";
@@ -104,6 +104,8 @@ async function setConfig(app: Express, adminBearer: string, key: string, value: 
 }
 
 async function cleanup() {
+  // A reaction on someone's item tells its owner (Phase 17 plan 1, increment 6): those entries go first.
+  await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
