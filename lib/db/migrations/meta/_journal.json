@@ -1618,6 +1618,13 @@
       "when": 1793504400000,
       "tag": "0230_remove_self_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1793504500000,
+      "tag": "0231_removed_overhype_credit_return",
+      "breakpoints": true
     }
   ]
 }

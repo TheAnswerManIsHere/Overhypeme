@@ -15,6 +15,8 @@
  * comment first; the high-level `restrict`/`lift` in `reports/actions.ts`
  * route comments there.
  */
+import { lockFactForChange } from "../factWriteGuard";
+import { returnCreditIfRemoved } from "../memberPictures/removalReturn";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
@@ -23,7 +25,7 @@ import {
   type RestrictionCause,
 } from "@workspace/db/schema";
 import { hasStatusRecord, publiclyAvailable, settleFactStatus, settleItemStatus, withFactStatus } from "../itemStatus";
-export { restrictedSql, notRestrictedSql, keyOf, rowRestricted, rowNotRestricted, factPublic, factPublicRaw } from "./restrictionSql";
+export { restrictedSql, notRestrictedSql, keyOf, rowRestricted, rowNotRestricted, factPublic, factPublicRaw, removedByDecisionSql, rowRemovedByDecision, factOffSql, DECIDED_REMOVAL, type FactOff } from "./restrictionSql";
 
 export type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
 
@@ -65,10 +67,17 @@ export async function placeRestriction(tx: Executor, input: RestrictionInput): P
   // and settled only when this placement is new (a repeat changes nothing).
   const kind = input.kind;
   // A fact's restriction also hides its Overhypes, which say so with it.
-  if (kind === "fact") return (await withFactStatus(tx, Number(key), () => insertRestriction(tx, input, key))).id;
+  if (kind === "fact") {
+    // Serialise with a write that reads the fact under a row lock (Phase 17 plan 1, Amendment 1, B).
+    await lockFactForChange(tx, Number(key));
+    return (await withFactStatus(tx, Number(key), () => insertRestriction(tx, input, key))).id;
+  }
   const wasPublic = hasStatusRecord(kind) && !input.atAdmission ? await publiclyAvailable(tx, kind, key) : false;
   const placed = await insertRestriction(tx, input, key);
   if (placed.isNew && hasStatusRecord(kind)) await settleItemStatus(tx, kind, key, { wasPublic });
+  // A restriction that is itself a decided removal (child safety; a copy or same-photo picture under a report
+  // already upheld, on arrival included) returns the Overhype's credit now (Phase 17 plan 1, Amendment 1, C).
+  if (placed.isNew && kind === "overhype") await returnCreditIfRemoved(tx, [Number(key)]);
   return placed.id;
 }
 
@@ -119,7 +128,11 @@ export async function settleLifted(tx: Executor, lifted: readonly { kind: string
   for (const { kind, key } of lifted) {
     if (!hasStatusRecord(kind) || seen.has(`${kind}:${key}`)) continue;
     seen.add(`${kind}:${key}`);
-    if (kind === "fact") await settleFactStatus(tx, Number(key));
+    if (kind === "fact") {
+      // A fact back on the site commits behind its row's lock, as one coming off does (PR #1887 round 1).
+      await lockFactForChange(tx, Number(key));
+      await settleFactStatus(tx, Number(key));
+    }
     else await settleItemStatus(tx, kind, key);
   }
 }

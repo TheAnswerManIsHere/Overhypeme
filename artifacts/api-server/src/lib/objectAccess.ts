@@ -9,7 +9,7 @@ import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@worksp
 import { sql, and, eq, inArray } from "drizzle-orm";
 import type { ObjectStorageService } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
-import { aiImageIsOwnersOwn, liveContent } from "./contentVisibility";
+import { aiImageIsOwnersOwn, liveContent, purgeDue } from "./contentVisibility";
 import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
@@ -153,6 +153,9 @@ export async function ownedAiImageServedPath(userId: string, storagePath: string
         aiImageIsOwnersOwn(userAiImagesTable),
         // Restricted by a report: refused to its owner too (Q8: 1).
         rowNotRestricted("overhype"),
+        // Past its restore window (an admin's takedown ends it at once): its owner's access ends then, not at
+        // the hourly purge (Phase 17 plan 1, Amendment 1, A). A restorable delete keeps its preview.
+        sql`NOT (${purgeDue(userAiImagesTable)})`,
       ),
     )
     .limit(1);

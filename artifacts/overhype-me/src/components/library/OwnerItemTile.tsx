@@ -13,7 +13,8 @@ import { useToast } from "@/hooks/use-toast";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
 import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
-import { pickVoiceLine } from "@/lib/voiceLines";
+import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
+import type { FactOff } from "@/components/ai-picture/pictureApi";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { formatShortDate } from "@/lib/formatDate";
 import { KIND_NOUN } from "@/lib/deleteConfirm";
@@ -43,6 +44,12 @@ export interface OwnerItemTileProps {
   isAuthProtected?: boolean;
   isPublic: boolean;
   factId: number;
+  /**
+   * Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1, B): then it is its owner's alone.
+   * The tile shows the lock and "Only you can see this now", and offers nothing that would put it in front of
+   * anyone else (no Share, no visibility switch, no link to the fact).
+   */
+  factOff?: FactOff | null;
   createdAt: string;
   madeWithAi: boolean;
   onDelete: () => Promise<void> | void;
@@ -54,7 +61,7 @@ export interface OwnerItemTileProps {
 }
 
 export function OwnerItemTile({
-  kind, slug, imageUrl, isAuthProtected, isPublic, factId, createdAt, madeWithAi, onDelete, onChanged, askBefore, footer,
+  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, onDelete, onChanged, askBefore, footer,
 }: OwnerItemTileProps) {
   const { entitlements } = useAuth();
   const { toast } = useToast();
@@ -66,6 +73,7 @@ export function OwnerItemTile({
   const noun = KIND_NOUN[kind];
   const href = `${k.page}${slug}`;
   const canMakePrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
+  const retained = factOff !== null;
 
   // As the item's own page does: a refusal is worded from its code, never the server's text; a dropped request says so.
   const setPublic = async (next: boolean) => {
@@ -106,15 +114,15 @@ export function OwnerItemTile({
         href={href}
         noun={noun}
         madeWithAi={madeWithAi}
-        isPrivate={!isPublic}
-        onShare={() => setShareOpen(true)}
+        isPrivate={!isPublic || retained}
+        onShare={retained ? undefined : () => setShareOpen(true)}
         onDownload={download}
-        visibility={{ isPublic, canMakePrivate, onChange: (next) => void setPublic(next), onUpgrade: () => setUpgradeOpen(true) }}
+        visibility={retained ? undefined : { isPublic, canMakePrivate, onChange: (next) => void setPublic(next), onUpgrade: () => setUpgradeOpen(true) }}
         onDetails={() => setDetailsOpen(true)}
         onDelete={onDelete}
         deleteKind={kind}
         askBefore={askBefore}
-        footer={footer}
+        footer={retained ? <><p className="text-xs text-muted-foreground" data-testid="owner-tile-retained">Only you can see this now</p>{footer}</> : footer}
         testId={`owner-tile-${kind}`}
       />
       {/* Mounted only while open: a grid of tiles keeps no closed dialogs. */}
@@ -139,10 +147,14 @@ export function OwnerItemTile({
             <dt className="text-muted-foreground">Made</dt>
             <dd data-testid="tile-details-made">{formatShortDate(createdAt)}</dd>
             <dt className="text-muted-foreground">Who can see it</dt>
-            <dd data-testid="tile-details-visibility">{isPublic ? "Anyone with the link" : "Only you"}</dd>
+            <dd data-testid="tile-details-visibility">{isPublic && !retained ? "Anyone with the link" : "Only you"}</dd>
             {madeWithAi && (<><dt className="text-muted-foreground">Picture</dt><dd>Made with AI</dd></>)}
             <dt className="text-muted-foreground">Fact</dt>
-            <dd><Link href={`/facts/${factId}`} className="underline" data-testid="tile-details-fact">See the fact</Link></dd>
+            <dd>
+              {retained
+                ? <span data-testid="tile-details-fact-off">{pickVoiceLine(RETAINED_LINE[factOff!])}</span>
+                : <Link href={`/facts/${factId}`} className="underline" data-testid="tile-details-fact">See the fact</Link>}
+            </dd>
           </dl>
         </DialogContent>
       </Dialog>

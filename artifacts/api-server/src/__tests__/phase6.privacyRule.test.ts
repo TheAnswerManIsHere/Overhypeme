@@ -360,7 +360,7 @@ describe("the privacy rule holds on every Overhype surface", () => {
     });
   }
 
-  it("an Overhype whose fact is not live is not found to anyone, owner and admin included", async () => {
+  it("an Overhype whose fact is not live is its owner's alone: not found to anyone else, an admin included (Phase 17 plan 1, Amendment 1)", async () => {
     const f = await insertLiveFact(
       { text: `${PREFIX}{NAME} retires ${RUN}.`, enrichment: buildPlaceholderFactEnrichment() },
       withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} retires." }),
@@ -372,9 +372,22 @@ describe("the privacy rule holds on every Overhype surface", () => {
     factId = saved;
     await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, f.id));
     for (const v of VIEWERS) {
-      assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}`)).status, 404, v);
-      assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}/image`)).status, 404, v);
+      const page = await request(app(v)).get(`/api/overhypes/${o.slug}`);
+      const image = await request(app(v)).get(`/api/overhypes/${o.slug}/image`);
+      if (v === "owner") {
+        // Its owner keeps it: the page says why its fact is off, and the picture is never shared-cached.
+        assert.equal(page.status, 200, v);
+        assert.equal(page.body.factOff, "pulled");
+        assert.notEqual(image.status, 404, v);
+        assert.match(String(image.headers["cache-control"] ?? ""), /no-store/);
+      } else {
+        assert.equal(page.status, 404, v);
+        assert.equal(image.status, 404, v);
+      }
       if (v !== "anon") assert.equal((await request(app(v)).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "like", on: true })).status, 404, `reaction: ${v}`);
+      // Nothing that puts it in front of anyone else, its owner included (Amendment 1, A): no invite, no share intent.
+      assert.equal((await invite(app(v), `/o/${o.slug}`)).status, 400, `invite: ${v}`);
+      if (v !== "anon") assert.equal((await request(app(v)).post("/api/share-intents").send({ kind: "overhype", id: o.slug, platform: "telegram" })).status, 404, `share intent: ${v}`);
     }
   });
 });

@@ -13,6 +13,7 @@
  * persisted row. Callers translate errors into HTTP status codes.
  */
 
+import { factPublicForWrite } from "./factWriteGuard";
 import { isSomeoneAiImage } from "./memberPictures/searchExclusion";
 import { PROFILE_PHOTO_HIDDEN, SOURCE_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
 import { admitMeme, alertAdmitted, enterCopyBoundary, type AdmittedCopy } from "./reports/copyMatching";
@@ -415,6 +416,10 @@ export async function createMemeRecord(
     }
     await creditHeatBestEffort(tx, { userId, factId, kind: "made", itemKind: "fact", itemId: factId },
       (err) => logger.warn({ err, userId, factId }, "[createMemeRecord] could not credit the fact's heat"));
+    // The fact is read again under a lock on its row, so it cannot come off the site between the check
+    // above and this insert (Phase 17 plan 1, Amendment 1, B): a meme is never made on a fact that is off.
+    // After the heat credit, which takes the heat lock before the fact's row: the same lock order.
+    if (!(await factPublicForWrite(tx, factId))) throw new CreateMemeError(404, { error: "Fact not found" });
     const [row] = await tx.insert(memesTable).values(insertValues).returning();
     if (memeSource) admitted = await admitMeme(tx, row!.id, memeSource);
     return row!;

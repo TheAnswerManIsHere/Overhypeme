@@ -241,9 +241,20 @@ export const VOICE = {
   // ── Plain: something is at stake (Q11: 3, Q18–Q20) ──────────────────────────
   /** F41: the one joke on an error David kept; its serious line is `factsListDownSerious`. */
   factsListDownSerious: plain("error", "But seriously, there's something wrong with the server and we're working on getting it back up shortly."),
+  /**
+   * An Overhype whose fact is off the site, to its owner (Phase 17 plan 1, Amendment 1, B; David's Q61: 1):
+   * the fact pulled or removed after a report, or held while a report is looked at. Plain: a report and the
+   * member's paid picture are at stake.
+   */
+  overhypeFactPulled: plain("report", "The fact this Overhype was drawn on was taken off the site. Your Overhype is still yours, and only you can see it now."),
+  overhypeFactRemoved: plain("report", "The fact this Overhype was drawn on was taken off the site after a report, so its words aren't shown. Your Overhype is still yours, and only you can see it now."),
+  overhypeFactHeld: plain("report", "The fact this Overhype was drawn on is being looked at after a report, so its words aren't shown for now. Your Overhype is still yours, and only you can see it until that's settled."),
 } as const satisfies Record<string, VoiceMessage>;
 
 export type VoiceKey = keyof typeof VOICE;
+
+/** The plain line an Overhype's owner reads while its fact is off the site, by why (the page and the tile). */
+export const RETAINED_LINE = { pulled: "overhypeFactPulled", removed: "overhypeFactRemoved", held: "overhypeFactHeld" } as const satisfies Record<string, VoiceKey>;
 
 /** Fills `{name}`-style holes. A hole with no value is left as written, so a missing value is visible in a test. */
 export function fill(line: string, values: Readonly<Record<string, string>> = {}): string {

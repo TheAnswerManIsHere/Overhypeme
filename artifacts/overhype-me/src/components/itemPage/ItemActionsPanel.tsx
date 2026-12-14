@@ -44,9 +44,11 @@ interface Props {
   overhypeItHref?: string | null;
   busy: boolean;
   maker?: MakerControls;
+  /** The plain notice shown in place of the primary when the item is its maker's alone (`retained`). */
+  retainedNotice?: ReactNode;
 }
 
-export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoMeme, overhypeItHref, busy, maker }: Props) {
+export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoMeme, overhypeItHref, busy, maker, retainedNotice }: Props) {
   const share = (primary: boolean) => (
     <Button variant={primary ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={onShare} data-testid={`${prefix}-share`}>
       <Share2 className="h-4 w-4" /> Share
@@ -54,7 +56,13 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   );
 
   let primary: ReactNode;
-  if (actions.primary === "share") primary = share(true);
+  if (actions.primary === "retained") {
+    primary = (
+      <p role="status" className="rounded-md border border-white/10 bg-white/5 p-4 text-sm leading-snug" data-testid={`${prefix}-retained`}>
+        {retainedNotice}
+      </p>
+    );
+  } else if (actions.primary === "share") primary = share(true);
   else if (actions.primary === "make-public") {
     primary = (
       <PausedWhenReadOnly className="w-full">
@@ -101,12 +109,12 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
     <div className="space-y-3">
       {primary}
       {next}
-      {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} {...maker} />}
+      {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} visibilitySwitch={actions.visibilitySwitch} {...maker} />}
     </div>
   );
 }
 
-function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean }) {
+function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean; visibilitySwitch: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="space-y-4 pt-2" data-testid={`${prefix}-owner`}>
@@ -119,7 +127,7 @@ function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePriva
       <Button variant="outline" size="md" className="w-full gap-2" onClick={onDownload} data-testid={`${prefix}-download`}>
         <Download className="h-4 w-4" /> Download
       </Button>
-      <PausedWhenReadOnly className="w-full">
+      {visibilitySwitch && <PausedWhenReadOnly className="w-full">
         <VisibilityToggle
           isPublic={isPublic}
           onChange={(next) => { if (!busy) onSetPublic(next); }}
@@ -128,7 +136,7 @@ function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePriva
           copy={visibilityCopy}
           stored
         />
-      </PausedWhenReadOnly>
+      </PausedWhenReadOnly>}
       <PausedWhenReadOnly className="w-full">
         <button
           type="button"

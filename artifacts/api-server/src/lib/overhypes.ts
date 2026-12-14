@@ -1,9 +1,9 @@
 /**
- * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one, or one whose fact is not live, is not found. The one lookup the page, image, share-copy and preview routes share.
+ * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one is not found; one whose fact is not live is its owner's alone (`retained`) and not found to anyone else. The one lookup the page, image, share-copy and preview routes share.
  * @subsystem studio
  */
 import { isSomeoneSubject } from "./imagePrompt/likenessRule";
-import { factPublic, rowRestricted } from "./reports/restrictions";
+import { factOffSql, rowRestricted, type FactOff } from "./reports/restrictions";
 import type { Request } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -34,7 +34,14 @@ export interface OverhypeRecord {
   /** Restricted by a report (Phase 9, increment 2): not found to everyone. */
   restricted: boolean;
   factId: number;
+  /** The fact is public: active and not restricted (`factPublic()`). Named for the rule's field. */
   factIsActive: boolean;
+  /**
+   * Why its fact is off the site, when it is (Phase 17 plan 1, Amendment 1): `pulled`, deactivated with
+   * no report holding it; `held`, restricted by a report still being looked at; `removed`, restricted by
+   * a decided report. Null while the fact is public. A report-restricted fact's words are withheld.
+   */
+  factOff: FactOff | null;
   /** The untouched engine original: the meme renderer's and admin provenance's only. */
   storagePath: string;
   /**
@@ -88,7 +95,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
     .select({
       id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a), restricted: rowRestricted("overhype"),
       factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt, reactionCounts: a.reactionCounts,
-      factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
+      factOff: factOffSql(), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
       memberSubject: imagePromptAttemptsTable.memberSubject,
       ownerName: usersTable.displayName,
@@ -108,7 +115,9 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   const factReading = drawnAs && template ? { template, name: drawnAs.name, pronouns: drawnAs.pronouns ?? "they/them" } : null;
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null, ownerHandle: row.ownerHandle ?? null, ownerLegendary: row.ownerLegendary === true,
-    isPublic: row.isPublic, isLive: row.isLive, restricted: row.restricted, factId: row.factId, factIsActive: row.factIsActive,
+    isPublic: row.isPublic, isLive: row.isLive, restricted: row.restricted, factId: row.factId,
+    // Public exactly when it is not off: one reading of the fact's state, not two.
+    factIsActive: row.factOff == null, factOff: row.factOff ?? null,
     storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, reactionCounts: row.reactionCounts, shape: shapeOf(row.renderControls), drawnAs,
     factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),
     factReading,
@@ -119,15 +128,23 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
 /**
  * What the caller may know of an Overhype:
  *   - `viewable` — public, or private and the caller is its owner or an admin;
+ *   - `retained` — its fact is off the site and the caller is its owner (Phase 17 plan 1, Amendment 1):
+ *                  the page, its picture (never into a shared cache) and the download, and nothing that
+ *                  puts it in front of anyone else. Every surface but those answers it as `not_found`;
  *   - `private`  — live and private, and the caller may not see it: only that it is private;
- *   - `not_found` — missing, deleted, or its fact not live (to everyone, owner included).
+ *   - `not_found` — missing, deleted, or its fact not live (to everyone but its owner).
  */
-export type OverhypeAccess = { status: "viewable"; overhype: OverhypeRecord } | { status: "private" } | { status: "not_found" };
+export type OverhypeAccess =
+  | { status: "viewable"; overhype: OverhypeRecord }
+  | { status: "retained"; overhype: OverhypeRecord }
+  | { status: "private" }
+  | { status: "not_found" };
 
 export function accessOf(overhype: OverhypeRecord | null, req: Request): OverhypeAccess {
   // The shared rule; an Overhype's surfaces answer "removed" as not found.
   const access = itemAccess(overhype && overhypeItem(overhype), req);
   if (access === "viewable") return { status: "viewable", overhype: overhype! };
+  if (access === "retained") return { status: "retained", overhype: overhype! };
   return { status: access === "private" ? "private" : "not_found" };
 }
 

@@ -10,7 +10,7 @@ export type ItemKind = "overhype" | "meme-on-photo" | "meme-on-overhype";
 /** Who is looking: its maker, someone else signed in, or someone signed out. Never a role or a tier. */
 export type ItemViewer = "maker" | "signed-in" | "signed-out";
 
-export type ItemPrimary = "share" | "make-public" | "make-your-own";
+export type ItemPrimary = "share" | "make-public" | "make-your-own" | "retained";
 export type ItemNextStep = "share" | "turn-into-meme" | "overhype-it" | null;
 
 export interface ItemActions {
@@ -18,6 +18,8 @@ export interface ItemActions {
   nextStep: ItemNextStep;
   /** Download, the public/private switch, Delete and the "What now?" box. */
   makerExtras: boolean;
+  /** The public/private switch, within the maker's extras: never while the item is its maker's alone (`retained`). */
+  visibilitySwitch: boolean;
   /** "Free to sign up. Your first Overhype is on us." under Make your own. */
   signUpLine: boolean;
   /** The Report control (Issue #1634): anyone but its maker. */
@@ -37,11 +39,19 @@ const MAKER_NEXT_STEP: Record<ItemKind, ItemNextStep> = {
  * only on a public item, since someone else can see a private one only as an
  * admin, and an admin is not its maker.
  */
-export function itemActions({ kind, viewer, isPublic }: { kind: ItemKind; viewer: ItemViewer; isPublic: boolean }): ItemActions {
-  if (viewer === "maker") {
-    return { primary: isPublic ? "share" : "make-public", nextStep: MAKER_NEXT_STEP[kind], makerExtras: true, signUpLine: false, report: false };
+/**
+ * `retained`: an Overhype whose fact is off the site, which only its maker is ever shown (Phase 17 plan 1,
+ * Amendment 1, B): a plain notice in place of the primary, and only Download and Delete — nothing that would
+ * put it in front of anyone else (Share, Make it public, Turn this into a meme, the switch).
+ */
+export function itemActions({ kind, viewer, isPublic, retained = false }: { kind: ItemKind; viewer: ItemViewer; isPublic: boolean; retained?: boolean }): ItemActions {
+  if (viewer === "maker" && retained) {
+    return { primary: "retained", nextStep: null, makerExtras: true, visibilitySwitch: false, signUpLine: false, report: false };
   }
-  return { primary: "make-your-own", nextStep: isPublic ? "share" : null, makerExtras: false, signUpLine: viewer === "signed-out", report: true };
+  if (viewer === "maker") {
+    return { primary: isPublic ? "share" : "make-public", nextStep: MAKER_NEXT_STEP[kind], makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false };
+  }
+  return { primary: "make-your-own", nextStep: isPublic ? "share" : null, makerExtras: false, visibilitySwitch: false, signUpLine: viewer === "signed-out", report: true };
 }
 
 /** Where Make your own leads: a meme built on an Overhype to the fact's Overhype page (Q4: 1); any other meme to the meme builder. */

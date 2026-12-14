@@ -54,3 +54,11 @@ You can change who can see an Overhype later from its page.
 On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch and **Delete**. Deleted Overhypes go to **Recently Deleted** in your Library.
 
 On someone else's Overhype, **Make your own** starts one of your own from the same fact.
+
+## What happens to my Overhype if its fact is taken off the site?
+
+It stays yours. You can still open it from **My Overhypes**, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into a meme until the fact comes back, and then it goes back to who could see it before.
+
+## Do I get my credit back if my Overhype is removed?
+
+Yes, if we remove the picture itself, for example after a report or a copyright complaint: the credit it cost comes back to your balance, once, and your credit history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its credit.

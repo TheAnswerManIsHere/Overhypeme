@@ -6,7 +6,7 @@
  * visibility rule): this page shows what it is given.
  */
 import { MissingItem, missingOf } from "@/components/MissingItem";
-import { pickVoiceLine } from "@/lib/voiceLines";
+import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
@@ -129,7 +129,9 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
 
   // The one decision both item pages render (plan PLAN_ITEM_PAGES.md).
   const viewer: ItemViewer = o.isOwner ? "maker" : signedIn ? "signed-in" : "signed-out";
-  const actions = itemActions({ kind: "overhype", viewer, isPublic: o.isPublic });
+  // Its fact off the site: its owner's alone, with nothing that shows it to anyone else (Amendment 1, B).
+  const retained = o.isOwner && !!o.factOff;
+  const actions = itemActions({ kind: "overhype", viewer, isPublic: o.isPublic, retained });
   const made = formatShortDate(o.createdAt);
 
   return (
@@ -138,7 +140,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
         prefix="overhype"
         picture={{
           src: o.imageUrl,
-          alt: o.factText,
+          alt: o.factText ?? "Your Overhype",
           // The picture carries "Made with AI" drawn in; the label only for an older one without it (#1398).
           overlay: !o.marked && <MadeWithAiLabel className="absolute bottom-2 left-2" />,
         }}
@@ -160,9 +162,13 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
             onMakePublic={() => { void setPublic(true); }}
             onTurnIntoMeme={turnIntoMeme}
             busy={busy}
+            retainedNotice={o.factOff ? pickVoiceLine(RETAINED_LINE[o.factOff]) : null}
             maker={{
               // What its maker can do now (plan PLAN_OVERHYPE_GUIDANCE.md): every visit, no first-run state.
-              whatNow: [
+              whatNow: retained ? [
+                "Download it, or delete it, below.",
+                <>It's kept in <Link href="/library" className="underline">Library → My Overhypes</Link>.</>,
+              ] : [
                 <span data-testid="overhype-what-now-share">
                   {o.isPublic
                     ? "Share it: anyone with the link can see it."
@@ -185,7 +191,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
         }
         footer={
           <div className="flex items-center gap-4">
-            <Link href={`/facts/${o.factId}`} className="underline">See the fact</Link>
+            {!retained && <Link href={`/facts/${o.factId}`} className="underline">See the fact</Link>}
             {actions.report && <ReportControl kind="overhype" targetKey={o.slug} className="ml-auto" />}
           </div>
         }

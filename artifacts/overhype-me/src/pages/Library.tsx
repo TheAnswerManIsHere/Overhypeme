@@ -1,4 +1,5 @@
 import { isInFlight, type MemberPictureState } from "@/components/ai-picture/pictureApi";
+import type { FactOff } from "@/components/ai-picture/pictureApi";
 import { formatShortDate } from "@/lib/formatDate";
 import { creatorKeys, fetchMyHandle } from "@/components/creators/creatorApi";
 import { creatorHref } from "@/components/creators/CreatorName";
@@ -97,6 +98,8 @@ interface AiImageItem {
   isPublic?: boolean;
   reactionCounts?: ReactionCounts;
   reactionTotal?: number;
+  /** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): then it is its owner's alone. */
+  factOff?: FactOff | null;
 }
 
 type DeletedItem =
@@ -516,6 +519,7 @@ export default function Library() {
                       isAuthProtected
                       isPublic={img.isPublic ?? true}
                       factId={img.factId}
+                      factOff={img.factOff ?? null}
                       createdAt={img.createdAt}
                       madeWithAi
                       onDelete={() => deleteAiImage(img.id)}

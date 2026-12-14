@@ -1,8 +1,8 @@
 /**
  * @purpose An Overhype's own page data, image and visibility switch (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2):
- *   GET   /api/overhypes/:slug              the page: 200 to a viewer; 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /memes/:slug`); 404 otherwise
- *   GET   /api/overhypes/:slug/image        the picture: publicly cached when public, no-store for a private one's owner or an admin, 404 to anyone else
- *   PATCH /api/overhypes/:slug/visibility   body { isPublic }: the owner only; private needs `meme_private_visibility`, as a meme
+ *   GET   /api/overhypes/:slug              the page: 200 to a viewer, and to the owner of one whose fact is off the site (`factOff`, Phase 17 plan 1, Amendment 1); 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /memes/:slug`); 404 otherwise
+ *   GET   /api/overhypes/:slug/image        the picture: publicly cached when public, no-store for a private one's owner or an admin and for the owner of one whose fact is off, 404 to anyone else
+ *   PATCH /api/overhypes/:slug/visibility   body { isPublic }: the owner only; private needs `meme_private_visibility`, as a meme; 409 `FACT_OFF` while its fact is off the site
  * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `overhype`.
  * @subsystem studio
  */
@@ -21,6 +21,7 @@ import { CACHE, checkConditional, setNoStore, setPublicCache, setPublicCors } fr
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { setNoIndex } from "../lib/memberPictures/searchExclusion";
+import { factPublicForWrite } from "../lib/factWriteGuard";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -44,14 +45,19 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   if (o.someone) setNoIndex(res);
   const isOwner = req.user?.id === o.ownerId;
   const viewerSet = (await getViewerReactions(req.user?.id, "overhype", [o.id])).get(o.id);
+  // A fact restricted by a report keeps its words withheld, here too (Amendment 1, B); a pulled one's stay.
+  const withheld = o.factOff === "held" || o.factOff === "removed";
   res.json({
     // The reaction row's target id (PUT /reactions/overhype/:id).
     id: o.id,
     slug: o.slug,
     factId: o.factId,
-    factText: o.factText,
+    factText: withheld ? null : o.factText,
     // What factText was rendered from, so the page draws it through the shared renderer (#1384).
-    factReading: o.factReading,
+    factReading: withheld ? null : o.factReading,
+    // Why its fact is off the site, when it is: then only its owner gets this answer, and nothing on the
+    // page may put it in front of anyone else (no share, no visibility switch, no meme, no reactions).
+    factOff: access.status === "retained" ? o.factOff : null,
     imageUrl: overhypeImageUrl(o.slug),
     // The picture carries "Made with AI" drawn in, so the page lays no label over it (#1398).
     marked: o.servedPath !== o.storagePath,
@@ -78,21 +84,23 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
 router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
   const access = await overhypeForRequest(slug, req);
-  if (access.status !== "viewable") { setNoStore(res); res.status(404).end(); return; }
+  if (access.status !== "viewable" && access.status !== "retained") { setNoStore(res); res.status(404).end(); return; }
   const o = access.overhype;
   if (o.someone) setNoIndex(res);
   const etag = `"overhype-${o.slug}"`;
-  if (o.isPublic) {
+  // Shared caching only for a picture that is actually public: never its stored flag alone (Amendment 1, A).
+  const shared = access.status === "viewable" && o.isPublic;
+  if (shared) {
     if (checkConditional(req, res, etag)) return;
   }
   try {
     const file = await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(o.servedPath));
-    const response = await storage.downloadObject(file, o.isPublic ? 86400 : 3600);
+    const response = await storage.downloadObject(file, shared ? 86400 : 3600);
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
     if (!response.headers.get("content-type")) res.setHeader("Content-Type", "image/png");
-    // A private Overhype's image is never cacheable at the edge.
-    if (o.isPublic) { setPublicCache(res, CACHE.MEME_IMAGE, etag); setPublicCors(res); } else { setNoStore(res); }
+    // A private Overhype's image, or one whose fact is off, is never cacheable at the edge.
+    if (shared) { setPublicCache(res, CACHE.MEME_IMAGE, etag); setPublicCors(res); } else { setNoStore(res); }
     await sendStorageBody(res, response.body, { slug });
   } catch (err) {
     req.log.error({ err, slug }, "[overhypes] the image could not be served");
@@ -109,13 +117,21 @@ router.patch("/overhypes/:slug/visibility", async (req: Request, res: Response) 
   const parsed = visibilityBody.safeParse(req.body);
   if (!slug || !parsed.success) { res.status(400).json({ error: "isPublic (true or false) is required" }); return; }
   const o = await loadOverhype(slug);
-  if (!o || !o.isLive || !o.factIsActive || o.ownerId !== req.user.id) { res.status(404).json({ error: "Overhype not found" }); return; }
+  if (!o || !o.isLive || o.ownerId !== req.user.id) { res.status(404).json({ error: "Overhype not found" }); return; }
   if (!parsed.data.isPublic && !(await can(principalFromRequest(req), "meme_private_visibility"))) {
     res.status(403).json({ error: "Private Overhypes are a Legendary feature", code: "private_not_allowed", upgradeRequired: true });
     return;
   }
-  await db.update(userAiImagesTable).set({ isPublic: parsed.data.isPublic })
-    .where(and(eq(userAiImagesTable.id, o.id), eq(userAiImagesTable.userId, req.user.id), liveContent(userAiImagesTable)));
+  const userId = req.user.id;
+  // The fact is read in the write's own transaction, under a lock on its row, so it cannot come off the
+  // site between the check and the write (Amendment 1, B). The stored choice is kept while it is off.
+  const done = await db.transaction(async (tx) => {
+    if (!(await factPublicForWrite(tx, o.factId))) return false;
+    await tx.update(userAiImagesTable).set({ isPublic: parsed.data.isPublic })
+      .where(and(eq(userAiImagesTable.id, o.id), eq(userAiImagesTable.userId, userId), liveContent(userAiImagesTable)));
+    return true;
+  });
+  if (!done) { res.status(409).json({ error: "This Overhype's fact is off the site", code: "FACT_OFF" }); return; }
   res.json({ isPublic: parsed.data.isPublic });
 });
 

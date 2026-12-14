@@ -11,6 +11,9 @@
  * standing and no return, and none is delivered with a return.
  */
 import { restrictOnArrival } from "../reports/arrival";
+import { publiclyAvailable } from "../itemStatus";
+import { DECIDED_REMOVAL } from "../reports/restrictionSql";
+import { lockFactShared } from "../factWriteGuard";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { asyncJobsTable, db, imagePromptAttemptsTable, userAiImagesTable, type ImagePromptAttempt } from "@workspace/db";
 import { pictureCreditState, pictureHasLedgerRow, returnedPictures, returnPictureCredit } from "../credits/pictures";
@@ -174,7 +177,28 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // not conflict with); a repeat is answered without a lock.
   await creditHeatBestEffort(tx, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
     (err) => logger.warn({ err, attemptId }, "[memberPictures] could not credit the fact's heat"));
+  // What delivery actually did, kept for the Activity feed to read after commit (Phase 17 plan 1, Amendment 1, D):
+  // publicly available at this commit, by the complete access rule, and the decided report it arrived removed
+  // under. A requested public picture can be unavailable from its first moment (restricted on arrival, its fact
+  // off). Read after the heat credit (heat's lock order), under a SHARE lock on the fact's row held to commit,
+  // so the fact cannot come off or come back between the read and the commit (PR #1887 round 1).
+  if (aiImageId !== null) await recordDeliveryOutcome(tx, attemptId, aiImageId, attempt.factId);
   return "delivered";
+}
+
+/** Write the delivery's outcome on the attempt, once, in the delivery transaction. */
+async function recordDeliveryOutcome(tx: Executor, attemptId: number, aiImageId: number, factId: number): Promise<void> {
+  // The lock first, then the read in a later statement, whose snapshot sees anything committed while it waited.
+  await lockFactShared(tx, factId);
+  const isPublic = await publiclyAvailable(tx as never, "overhype", aiImageId);
+  const { rows } = await tx.execute<{ report_id: string | null }>(sql`
+    SELECT cr.report_id FROM content_restrictions cr LEFT JOIN content_reports rr ON rr.id = cr.report_id
+    WHERE cr.target_kind = 'overhype' AND cr.target_key = ${String(aiImageId)} AND cr.lifted_at IS NULL AND ${DECIDED_REMOVAL}
+    ORDER BY cr.id LIMIT 1`);
+  const reportId = rows[0]?.report_id == null ? null : Number(rows[0].report_id);
+  await tx.update(imagePromptAttemptsTable)
+    .set({ memberDeliveredPublic: isPublic, memberArrivalReportId: reportId })
+    .where(eq(imagePromptAttemptsTable.id, attemptId));
 }
 
 /**
