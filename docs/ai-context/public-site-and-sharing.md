@@ -262,9 +262,10 @@ balance after it and the account balance never moves). Per list:
   a public surface, so memes and Overhypes match their fact's words only, never
   the name of whoever they are about (Q8 part 1); facts their words and tags.
   Each list keeps `publiclyListable` / `factPublic`; the filter only narrows.
-- **Activity** (`artifacts/api-server/src/lib/activityFilter.ts`): the message, the quoted excerpt, and
-  on a rejection the reason as labelled and the team's note; the unread count
-  stays the whole feed's.
+- **Activity** (`artifacts/api-server/src/routes/activity.ts`): exactly the words each card
+  shows, as the one formatter words them (`artifacts/api-server/src/lib/activityFormat.ts`, `activityWords`): its
+  label, text, excerpt and details. The retired kinds (a member's own just-done actions)
+  are absent from results, totals and the unread count, which stays the whole feed's.
 
 **A tag is a filter on the Facts list, not a search.** A hashtag pill on any
 `FactCard` links to the Facts page filtered to that tag (`/?tags={tag}`,

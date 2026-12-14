@@ -1072,10 +1072,11 @@ first (Issue #1616). Launch Phase 6 (migration 0200; `artifacts/api-server/src/l
 
 ### Activity feed
 
-A signed-in user's personal record of what happened to things *they* submitted
-— a fact or comment approved or rejected. It deliberately never reports
-reactions *received*: a reaction someone gave your content never appears
-there.
+A signed-in member's record of the outcomes of what they sent and of what
+happened to them or their content (launch Phase 17, plan 1, increment 6):
+one entry per occurrence, stored as structured data and worded when read.
+Reactions received are grouped per item per UTC day and counted, never
+attributed. The member's own just-done actions are kept but never listed.
 → [community-and-engagement](./community-and-engagement.md)
 
 ---

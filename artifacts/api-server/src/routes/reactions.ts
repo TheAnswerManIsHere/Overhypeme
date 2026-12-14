@@ -23,21 +23,21 @@ const router: IRouter = Router();
  * null for the whole answer when the requester may not view it, by the same
  * rule its own page uses (plan §1).
  */
-async function reactionTarget(targetType: ReactionTargetType, id: number, req: Request): Promise<{ ownerId: string | null } | null> {
+async function reactionTarget(targetType: ReactionTargetType, id: number, req: Request): Promise<{ ownerId: string | null; href: string } | null> {
   if (targetType === "fact") {
     const [f] = await db.select({ ownerId: factsTable.submittedById }).from(factsTable).where(and(eq(factsTable.id, id), factPublic())).limit(1);
-    return f ?? null;
+    return f ? { ownerId: f.ownerId, href: `/facts/${id}` } : null;
   }
   if (targetType === "comment") {
-    const [c] = await db.select({ ownerId: commentsTable.authorId }).from(commentsTable)
+    const [c] = await db.select({ ownerId: commentsTable.authorId, factId: commentsTable.factId }).from(commentsTable)
       .innerJoin(factsTable, eq(factsTable.id, commentsTable.factId))
       .where(and(eq(commentsTable.id, id), commentVisible(), factPublic())).limit(1);
-    return c ?? null;
+    return c ? { ownerId: c.ownerId, href: `/facts/${c.factId}` } : null;
   }
   if (targetType === "meme") {
-    const [m] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
+    const [m] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme"), slug: memesTable.permalinkSlug })
       .from(memesTable).where(eq(memesTable.id, id)).limit(1);
-    return itemAccess(m && memeItem(m), req) === "viewable" ? { ownerId: m!.createdById } : null;
+    return itemAccess(m && memeItem(m), req) === "viewable" ? { ownerId: m!.createdById, href: `/m/${m!.slug}` } : null;
   }
   // Only what the rule decides from (lib/memeVisibility.ts, overhypeItem); an
   // Overhype is a member picture with a permalink.
@@ -45,7 +45,7 @@ async function reactionTarget(targetType: ReactionTargetType, id: number, req: R
   const [o] = await db.select({ isPublic: a.isPublic, ownerId: a.userId, isLive: liveContent(a), restricted: rowRestricted("overhype"), factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), slug: a.permalinkSlug })
     .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
     .where(and(eq(a.id, id), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE))).limit(1);
-  return !!o?.slug && itemAccess(overhypeItem(o), req) === "viewable" ? { ownerId: o.ownerId } : null;
+  return !!o?.slug && itemAccess(overhypeItem(o), req) === "viewable" ? { ownerId: o.ownerId, href: `/o/${o.slug}` } : null;
 }
 
 // PUT /reactions/:targetType/:targetId — body { reaction: "like" | "fire" | "laugh" | "love" | "mindblown" | "dislike", on: boolean }
@@ -65,7 +65,7 @@ router.put("/reactions/:targetType/:targetId", async (req: AuthenticatedRequest,
   // Nobody reacts to their own content (F53, Q57: 1). The row shows counts only
   // there (`viewerOwns`), so a member meets this only from a stale screen.
   if (ownsItem(target.ownerId, req.user.id)) { res.status(403).json({ error: "Own content takes no reaction from its owner", code: "OWN_CONTENT" }); return; }
-  const state = await toggleReaction(req.user.id, targetType, targetId, reaction, on);
+  const state = await toggleReaction(req.user.id, targetType, targetId, reaction, on, target);
   if (!state) { res.status(404).json({ error: "Not found" }); return; }
   res.json(reactionFields(state.counts, state.viewerReactions, false));
 });

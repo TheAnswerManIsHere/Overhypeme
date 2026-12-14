@@ -14,6 +14,7 @@ import {
   type HeatItemKind,
 } from "@workspace/db/schema";
 import { creditHeat, factOfItem, holdHeatFact } from "./heat";
+import { recordReaction } from "./activity";
 
 /**
  * Wilson score lower bound (95%) for `up` successes in `up + down` trials:
@@ -160,6 +161,11 @@ export async function toggleReaction(
   targetId: number,
   reaction: ReactionType,
   on: boolean,
+  /**
+   * The item's owner and its address, to tell them in this transaction (Phase 17 plan 1, increment 6; Q59: 1):
+   * only for a fact, a meme or an Overhype someone else owns, and only when a counted reaction is added.
+   */
+  notify?: { ownerId: string | null; href: string },
 ): Promise<ReactionState | null> {
   return db.transaction(async (tx) => {
     // A counted reaction to a fact, a meme or an Overhype heats the fact
@@ -186,6 +192,11 @@ export async function toggleReaction(
     }
     if (factId !== null) {
       await creditHeat(tx, { userId, factId, kind: "reaction", itemKind: targetType as HeatItemKind, itemId: targetId });
+    }
+    // A counted emotion this person did not already hold (👎 is uncounted and never told).
+    const added = on && reaction !== "dislike" && !normalizeSet(row?.types).includes(reaction);
+    if (added && targetType !== "comment" && notify?.ownerId && notify.ownerId !== userId) {
+      await recordReaction(tx, { ownerId: notify.ownerId, reactorId: userId, item: { kind: targetType, id: targetId, href: notify.href } });
     }
     const { counts, total } = await refreshTargetCounts(tx, targetType, targetId);
     return { counts, total, viewerReactions: next };

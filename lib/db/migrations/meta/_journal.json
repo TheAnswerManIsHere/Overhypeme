@@ -1625,6 +1625,13 @@
       "when": 1793504500000,
       "tag": "0231_removed_overhype_credit_return",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1793504600000,
+      "tag": "0232_activity_occurrences",
+      "breakpoints": true
     }
   ]
 }
