@@ -12,9 +12,11 @@
  * Activity decides nothing: no caller reads an entry to gate moderation, payment, credit, membership or
  * rendering.
  */
-import { eq, sql } from "drizzle-orm";
-import { db, activityTypeEnum, factsTable } from "@workspace/db";
+import { and, eq, sql } from "drizzle-orm";
+import { db, activityTypeEnum, factsTable, memesTable } from "@workspace/db";
 import { logger } from "./logger";
+import { factPublic, rowRestricted } from "./reports/restrictions";
+import { liveContent } from "./contentVisibility";
 
 export type ActivityKind = (typeof activityTypeEnum.enumValues)[number];
 
@@ -103,5 +105,23 @@ export async function recordMadeFromFact(exec: Executor & Pick<typeof db, "selec
   await recordActivity(exec, {
     userId: f.submitter, kind: "made_from_your_fact", key: `made:${m.item.kind}:${m.item.id}`,
     data: { itemKind: m.item.kind, itemId: m.item.id, href: m.item.href, factId: m.factId }, at: m.at,
+  });
+}
+
+/**
+ * A meme just went live publicly, at creation or on a switch to public: its fact's submitter is told, once per
+ * meme, when the meme is genuinely open to everyone (public, not deleted, not restricted, its fact on the
+ * site) and its maker is someone else. The one place that rule is read, in the caller's transaction.
+ */
+export async function recordMemeMadeFromFact(exec: Executor & Pick<typeof db, "select">, memeId: number): Promise<void> {
+  const [m] = await exec
+    .select({ factId: memesTable.factId, makerId: memesTable.createdById, slug: memesTable.permalinkSlug, submitter: factsTable.submittedById })
+    .from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId))
+    .where(and(eq(memesTable.id, memeId), eq(memesTable.isPublic, true), liveContent(memesTable), sql`NOT (${rowRestricted("meme")})`, factPublic()))
+    .limit(1);
+  if (!m?.submitter || m.submitter === m.makerId) return;
+  await recordActivity(exec, {
+    userId: m.submitter, kind: "made_from_your_fact", key: `made:meme:${memeId}`,
+    data: { itemKind: "meme", itemId: memeId, href: `/m/${m.slug}`, factId: m.factId },
   });
 }

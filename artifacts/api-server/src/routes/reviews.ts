@@ -8,9 +8,8 @@ import { randomUUID } from "node:crypto";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { db } from "@workspace/db";
-import { parseFilterParam } from "../lib/textMatch";
 import {
-  pendingReviewsTable, factReadingsTable, factsTable, usersTable, activityFeedTable,
+  pendingReviewsTable, factReadingsTable, factsTable, usersTable,
   imagePromptAttemptsTable, factGagsTable,
 } from "@workspace/db/schema";
 import { eq, desc, sql, and, or, ilike, count, inArray } from "drizzle-orm";

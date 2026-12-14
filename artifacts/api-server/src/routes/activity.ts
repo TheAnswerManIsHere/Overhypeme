@@ -28,17 +28,19 @@ const isReportEntry = (r: Pick<ActivityFeedEntry, "actionType" | "message">) =>
  * Whether the item a report entry is about may still be opened by this member, by the same rule its own page
  * uses (lib/reports/targets.ts); a report entry opens nothing otherwise.
  */
-async function reportItemOpenable(row: ActivityFeedEntry, req: AuthenticatedRequest): Promise<boolean> {
-  const d = row.metadata ?? {};
-  const kind = d["itemKind"];
-  const lookup = d["lookup"];
-  if (typeof kind !== "string" || typeof lookup !== "string" || !(REPORT_TARGET_KINDS as readonly string[]).includes(kind)) return false;
-  const t = await resolveTarget(kind as ReportTargetKind, lookup);
-  return t.exists && t.viewableBy(req);
-}
-
 async function viewsFor(rows: ActivityFeedEntry[], req: AuthenticatedRequest): Promise<ActivityView[]> {
-  return Promise.all(rows.map(async (r) => formatActivity(r, isReportEntry(r) ? await reportItemOpenable(r, req) : undefined)));
+  // One lookup per reported item on the page, however many entries name it.
+  const openable = new Map<string, Promise<boolean>>();
+  const openableFor = (row: ActivityFeedEntry): Promise<boolean> => {
+    const d = row.metadata ?? {};
+    const kind = d["itemKind"];
+    const lookup = d["lookup"];
+    if (typeof kind !== "string" || typeof lookup !== "string" || !(REPORT_TARGET_KINDS as readonly string[]).includes(kind)) return Promise.resolve(false);
+    const k = `${kind}:${lookup}`;
+    if (!openable.has(k)) openable.set(k, resolveTarget(kind as ReportTargetKind, lookup).then((t) => t.exists && t.viewableBy(req)));
+    return openable.get(k)!;
+  };
+  return Promise.all(rows.map(async (r) => formatActivity(r, isReportEntry(r) ? await openableFor(r) : undefined)));
 }
 
 // GET /activity-feed?page&limit&q — `q` narrows the entries and their total by the words each card shows,
@@ -52,21 +54,25 @@ router.get("/activity-feed", requireAuth, async (req: AuthenticatedRequest, res:
   const mine = and(eq(e.userId, req.user.id), notInArray(e.actionType, [...RETIRED_ACTIVITY_KINDS]));
   const order = [desc(e.createdAt), desc(e.id)] as const;
 
-  const [{ unread }] = await db.select({ unread: count() }).from(e).where(and(mine, eq(e.read, false)));
+  const unreadCount = () => db.select({ unread: count() }).from(e).where(and(mine, eq(e.read, false))).then(([r]) => r!.unread);
 
   let entries: ActivityView[];
   let total: number;
+  let unread: number;
   if (filter.q === undefined) {
-    const [rows, [{ n }]] = await Promise.all([
+    const [rows, [{ n }], u] = await Promise.all([
       db.select().from(e).where(mine).orderBy(...order).limit(limit).offset(offset),
       db.select({ n: count() }).from(e).where(mine),
+      unreadCount(),
     ]);
+    unread = u;
     entries = await viewsFor(rows, req);
     total = n;
   } else {
     // The words are the formatter's, so the match is made on the worded entries; a report entry's link is
     // not among its words, so its openability is resolved only for the page sent.
-    const rows = await db.select().from(e).where(mine).orderBy(...order);
+    const [rows, u] = await Promise.all([db.select().from(e).where(mine).orderBy(...order), unreadCount()]);
+    unread = u;
     const q = filter.q;
     const hits = rows.filter((r) => matchesAllWords(q, activityWords(formatActivity(r))));
     total = hits.length;

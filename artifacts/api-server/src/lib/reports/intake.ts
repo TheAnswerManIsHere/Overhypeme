@@ -25,7 +25,7 @@ import { logger } from "../logger";
 import { setCommentRestriction } from "../comments/lifecycle";
 import { holdBoundaryExclusive, placeClaim } from "./preservation";
 import { lockReportTarget, placeRestriction } from "./restrictions";
-import { findKnownCopies, reportedItemLink, resolveTarget } from "./targets";
+import { findKnownCopies, reportActivityData, resolveTarget } from "./targets";
 import { recordActivity } from "../activity";
 import { enterCopyBoundary, recordHashes } from "./copyMatching";
 import { mergeCopies, qualifyingReportSql, snapshotOf, someoneLineageOf } from "./someoneElse";
@@ -140,10 +140,9 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
     // Its reporter is told it arrived, with the report (Phase 17 plan 1, increment 6; Q55's one requested
     // exception). Only a signed-in member's own report: a legal notice is answered by mail.
     if (!legal && input.reporterUserId) {
-      const link = reportedItemLink(input.kind, target.key, target.snapshot);
       await recordActivity(tx, {
         userId: input.reporterUserId, kind: "report_received", key: `report:${report.id}:received`,
-        data: { reportId: report.id, itemKind: input.kind, ...(link ?? {}) },
+        data: reportActivityData(report.id, input.kind, target.key, target.snapshot),
       });
     }
     if (input.category === "copyright") {

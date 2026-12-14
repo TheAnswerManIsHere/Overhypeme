@@ -32,7 +32,7 @@ import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
-import { positiveInt, reportedItemLink } from "./targets";
+import { positiveInt, reportActivityData } from "./targets";
 import { recordActivity } from "../activity";
 import { ReportActionError, auditFactId, insertReportAudit, record, type Tx } from "./common";
 import { acceptNoticeIn } from "./copyright";
@@ -156,10 +156,12 @@ async function close(tx: Tx, report: ContentReport, adminId: string, resolution:
   // A member who reported it is told whether action was taken, never what was done to whom (Phase 17 plan 1,
   // increment 6), with the decision.
   if (report.intake === "member" && report.reporterUserId) {
-    const link = reportedItemLink(report.targetKind, report.targetKey, report.targetSnapshot as Record<string, unknown> | null);
     await recordActivity(tx, {
       userId: report.reporterUserId, kind: "report_outcome", key: `report:${report.id}:outcome`,
-      data: { reportId: report.id, itemKind: report.targetKind, actionTaken: resolution === "upheld" || resolution === "child_safety", ...(link ?? {}) },
+      data: {
+        ...reportActivityData(report.id, report.targetKind, report.targetKey, report.targetSnapshot as Record<string, unknown> | null),
+        actionTaken: resolution === "upheld" || resolution === "child_safety",
+      },
       at: now,
     });
   }

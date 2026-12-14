@@ -53,10 +53,15 @@ const nothing = (kind: ReportTargetKind, key: string): ResolvedTarget => ({
 });
 
 /**
- * Where a report's item lives, for its reporter's Activity entries (Phase 17 plan 1, increment 6): the key
- * `resolveTarget` looks it up by and the page it opens. A photo has no page of its own, so none.
+ * A report's data for its reporter's Activity entries (Phase 17 plan 1, increment 6): the report, the kind of
+ * item, and where the item lives, as the key `resolveTarget` looks it up by and the page it opens. A photo
+ * has no page of its own, so no place.
  */
-export function reportedItemLink(kind: ReportTargetKind, key: string, snapshot: Record<string, unknown> | null | undefined): { lookup: string; href: string } | null {
+export function reportActivityData(reportId: number, kind: ReportTargetKind, key: string, snapshot: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  return { reportId, itemKind: kind, ...(reportedItemPlace(kind, key, snapshot) ?? {}) };
+}
+
+function reportedItemPlace(kind: ReportTargetKind, key: string, snapshot: Record<string, unknown> | null | undefined): { lookup: string; href: string } | null {
   const s = snapshot ?? {};
   const slug = typeof s["slug"] === "string" ? (s["slug"] as string) : null;
   switch (kind) {

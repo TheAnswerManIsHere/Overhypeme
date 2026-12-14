@@ -10,7 +10,7 @@ import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zo
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
 
-export interface ActivityDetail { label: string; value: string }
+interface ActivityDetail { label: string; value: string }
 
 /** One entry as the member sees it; the only shape the feed sends. */
 export interface ActivityView {
@@ -41,6 +41,13 @@ function people(n: number): string {
   return n === 1 ? "1 person" : `${n} people`;
 }
 
+/** The heading of the kinds an entry written before migration 0232 can be, shared with the new wording. */
+const LABEL: Partial<Record<ActivityKind, string>> = {
+  fact_approved: "Fact approved", duplicate_flagged: "Duplicate flagged", review_approved: "Fact approved",
+  review_rejected: "Fact not added", comment_approved: "Comment approved", comment_rejected: "Comment not approved",
+  system_message: "Update",
+};
+
 function reasonLabel(code: string | null): string | null {
   return code ? (REJECTION_REASON_LABELS[code as RejectionReason] ?? code) : null;
 }
@@ -61,47 +68,42 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
   const factId = num(d, "factId");
   const factLink = factId !== null ? { href: `/facts/${factId}`, text: "View fact" } : null;
   const href = str(d, "href");
+  const commentLink = factLink && { ...factLink, text: "See the comment" };
+  const reportLink = openable && href ? { href, text: "View it" } : null;
+  const rejection = () => [...detail("Reason", reasonLabel(str(d, "rejectionReason"))), ...detail("Note", str(d, "adminNote"))];
 
   // An entry written before migration 0232 keeps its stored words and how they were shown.
   if (row.message !== null) {
-    const legacyLabel: Partial<Record<ActivityKind, string>> = {
-      fact_approved: "Fact approved", duplicate_flagged: "Duplicate flagged", review_approved: "Fact approved",
-      review_rejected: "Fact not added", comment_approved: "Comment approved", comment_rejected: "Comment not approved",
-      system_message: "Update",
-    };
-    const rejected = row.actionType === "review_rejected";
-    return v(legacyLabel[row.actionType] ?? "Update", row.message, {
+    return v(LABEL[row.actionType] ?? "Update", row.message, {
       excerpt: str(d, "text"),
-      details: rejected ? [...detail("Reason", reasonLabel(str(d, "rejectionReason"))), ...detail("Note", str(d, "adminNote"))] : [],
+      details: row.actionType === "review_rejected" ? rejection() : [],
       link: factLink,
     });
   }
 
   switch (row.actionType) {
     case "review_approved":
-      return v("Fact approved", "Your fact was approved and is now on the site.", { details: detail("Note", str(d, "adminNote")), link: factLink });
+      return v(LABEL.review_approved!, "Your fact was approved and is now on the site.", { details: detail("Note", str(d, "adminNote")), link: factLink });
     case "review_rejected":
-      return v("Fact not added", "Your fact was reviewed and couldn't be added.", {
-        details: [...detail("Reason", reasonLabel(str(d, "rejectionReason"))), ...detail("Note", str(d, "adminNote"))],
-      });
+      return v(LABEL.review_rejected!, "Your fact was reviewed and couldn't be added.", { details: rejection() });
     case "comment_approved":
-      return v("Comment approved", "Your comment was approved and is now visible.", { link: factLink && { ...factLink, text: "See the comment" } });
+      return v(LABEL.comment_approved!, "Your comment was approved and is now visible.", { link: commentLink });
     case "comment_rejected":
-      return v("Comment not approved", "Your comment wasn't approved.", { details: detail("Note", str(d, "note")) });
+      return v(LABEL.comment_rejected!, "Your comment wasn't approved.", { details: detail("Note", str(d, "note")) });
     case "report_received":
       return v("Report received", `We got your report about a ${nounOf(d, "itemKind")}. We'll look at it and tell you here what we decided.`,
-        { link: openable && href ? { href, text: "View it" } : null });
+        { link: reportLink });
     case "report_outcome":
       return v("Report decided", d["actionTaken"] === true
         ? `We looked at your report about a ${nounOf(d, "itemKind")} and took action. Thank you for telling us.`
         : `We looked at your report about a ${nounOf(d, "itemKind")} and didn't find a reason to act on it.`,
-        { link: openable && href ? { href, text: "View it" } : null });
+        { link: reportLink });
     case "reactions_received": {
       const n = Array.isArray(d["reactors"]) ? (d["reactors"] as unknown[]).length : 0;
       return v("Reactions", `${people(n)} reacted to your ${nounOf(d, "itemKind")}.`, { link: href ? { href, text: `See your ${nounOf(d, "itemKind")}` } : null });
     }
     case "comment_on_your_fact":
-      return v("New comment", "Someone commented on your fact.", { link: factLink && { ...factLink, text: "See the comment" } });
+      return v("New comment", "Someone commented on your fact.", { link: commentLink });
     case "made_from_your_fact":
       return v("Made from your fact", `Someone made ${str(d, "itemKind") === "overhype" ? "an Overhype" : "a meme"} from your fact.`,
         { link: href ? { href, text: "See it" } : null });
