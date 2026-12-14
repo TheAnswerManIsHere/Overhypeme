@@ -3,7 +3,8 @@
 Workstream: Issue #1566. Plan 3 of three (Q56: 1). Plan 1 is
 `PLAN_PHASE17_UX_POLISH.md`; Plan 2 is `PLAN_PHASE17_HYPIUM_PRICES.md`.
 Approved by David 2026-12-13 ("Approved except for q81", with Q81 amended
-as recorded below), against `main` at `7f6693a`.
+as recorded below), against `main` at `7f6693a`. Amendment 1 (2026-12-14)
+records increment 1's outcome and David's change to the enlargement factor.
 
 ## Summary for David
 
@@ -63,6 +64,36 @@ as recorded below), against `main` at `7f6693a`.
      bill.
    - The Privacy page gains one line: a finished Overhype may be sent to
      fal to enlarge it; an editorial version before the Seed.
+
+## Amendment 1 — the sharpness evaluation's outcome (2026-12-14)
+
+Increment 1 ran on four of David's dev-site Overhypes (the public served
+copies; settings and measurements on Issue #1566, comment 7683185822).
+David, Q88: "they all pass in that they all look better than pixel
+doubling", with a rank per picture: picture 1 Bria, SeedVR2, Topaz, Recraft;
+picture 3 Topaz, Recraft; picture 7 SeedVR2, Bria, Recraft ("so bad as to be
+unusable"); picture 8 Bria, Topaz, Recraft.
+
+- **The upscaler is SeedVR2** (`fal-ai/seedvr/upscale/image`, factor mode,
+  PNG output). Recraft is last on every picture and unusable on one. Bria
+  beat Topaz on both pictures they shared and SeedVR2 beat it on the one
+  they shared. Bria and SeedVR2 met twice and took one each; SeedVR2 costs
+  $0.001 a megapixel (about $0.004 for a doubled picture) against Bria's
+  $0.08, so by the plan's rule, the cheapest that passes, it is SeedVR2.
+  Increment 3 goes ahead.
+- **The limit:** at that price, the safety cap of 20 a day (Summary, "The
+  limit").
+- **The enlargement factor is no longer fixed at twice each side.** David:
+  "Double was an arbitrary amount of upscaling. Once we pick an engine we
+  can tune the amount of upscaling we want to do based on cost and visual
+  impact." Increment 3 opens by showing him SeedVR2 at two or three factors
+  on stored originals; he picks, and wherever this plan says "twice each
+  side", "twice as wide and tall" or "2×" it means the factor he picks.
+  SeedVR2's price grows with the output's megapixels, and the limit rule is
+  re-applied to the chosen factor's cost.
+- Still owed at build, from the plan: the recipe is confirmed on stored
+  unmarked originals, and SeedVR2's fal page is re-checked for the
+  excluded-model mark before the Privacy line is written.
 
 ## Problem
 
