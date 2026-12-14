@@ -68,14 +68,26 @@ function row(page: Page, name: string) {
 
 const heading = (page: Page) => page.locator("#done-title");
 
+/** The email's own list, offered first on arrival; a tap on it is what unsubscribes. */
+const confirm = (page: Page) => page.locator("#confirm");
+
 test.describe("the unsubscribe page, from a place the site is closed to", () => {
-  test("arrival unsubscribes from the email's own list, shows the address, pills and opposite buttons, and Oops turns it back on", async ({ page, context }) => {
+  test("arrival only reads and offers the email's own list; a tap unsubscribes from it, shows the address, pills and opposite buttons, and Oops turns it back on", async ({ page, context }) => {
     // A member's session cookie in this browser: the page must not send it.
     await context.addCookies([{ name: "sid", value: "a-session", url: test.info().project.use.baseURL! }]);
     const seen = await asBlockedVisitor(page);
     await page.goto(`/unsubscribe#t=${TOKEN}&topic=fact_of_the_day`);
 
+    // Arriving writes nothing: a mail scanner that runs the page unsubscribes no one.
+    await expect(heading(page)).toHaveText("Unsubscribe from Fact of the Day?");
+    await expect(confirm(page)).toHaveText("Unsubscribe from Fact of the Day");
+    expect(seen.requests.map((r) => r.body)).toEqual([{ token: TOKEN }]);
+    expect(seen.choices).toEqual({ fact_of_the_day: true, product_news: true });
+
+    await confirm(page).click();
     await expect(heading(page)).toHaveText("You're unsubscribed from Fact of the Day");
+    await expect(heading(page)).toBeFocused(); // the offer's button has gone, so focus moved to the heading
+    await expect(confirm(page)).toBeHidden();
     await expect(page.locator("#done-text")).toHaveText(`We won't send any more Fact of the Day emails to ${ADDRESS}. That's done — there's nothing else you need to do.`);
     await expect(page.locator("#for")).toHaveText(`Email preferences for ${ADDRESS}`);
     await expect(page.getByText("Below are all the different email lists you can subscribe to.")).toBeVisible();
@@ -85,7 +97,7 @@ test.describe("the unsubscribe page, from a place the site is closed to", () => 
     await expect(row(page, "Product news").button).toHaveAccessibleName("Unsubscribe from Product news");
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     expect(seen.choices).toEqual({ fact_of_the_day: false, product_news: true });
-    expect(seen.requests[0]!.body).toEqual({ token: TOKEN, topic: "fact_of_the_day", subscribed: false });
+    expect(seen.requests[1]!.body).toEqual({ token: TOKEN, topic: "fact_of_the_day", subscribed: false });
 
     await page.getByRole("button", { name: "Oops, don't unsubscribe" }).click();
     await expect(heading(page)).toHaveText("You're still subscribed to Fact of the Day");
@@ -103,6 +115,7 @@ test.describe("the unsubscribe page, from a place the site is closed to", () => 
     let dialogs = 0;
     page.on("dialog", () => { dialogs += 1; });
     await page.goto(`/unsubscribe#t=${TOKEN}&topic=fact_of_the_day`);
+    await confirm(page).click();
     await expect(heading(page)).toHaveText("You're unsubscribed from Fact of the Day");
 
     const before = seen.requests.length;
@@ -141,6 +154,7 @@ test.describe("the unsubscribe page, from a place the site is closed to", () => 
   test("the page always agrees with the last answer: a row's action after arrival rewrites the heading", async ({ page }) => {
     const seen = await asBlockedVisitor(page);
     await page.goto(`/unsubscribe#t=${TOKEN}&topic=fact_of_the_day`);
+    await confirm(page).click();
     await expect(heading(page)).toHaveText("You're unsubscribed from Fact of the Day");
 
     const factButton = row(page, "Fact of the Day").button;
@@ -159,6 +173,7 @@ test.describe("the unsubscribe page, from a place the site is closed to", () => 
   test("a lost answer is never shown as success; Try again sends the identical body; Oops then restores the snapshot from before the first attempt", async ({ page }) => {
     const seen = await asBlockedVisitor(page);
     await page.goto(`/unsubscribe#t=${TOKEN}&topic=fact_of_the_day`);
+    await confirm(page).click();
     await expect(heading(page)).toHaveText("You're unsubscribed from Fact of the Day");
 
     seen.loseNext = 1; // the server applies the change, and its answer is lost
@@ -182,6 +197,7 @@ test.describe("the unsubscribe page, from a place the site is closed to", () => 
   test("a failed request (nothing applied) shows no success, and Try again repeats it", async ({ page }) => {
     const seen = await asBlockedVisitor(page);
     await page.goto(`/unsubscribe#t=${TOKEN}&topic=fact_of_the_day`);
+    await confirm(page).click();
     await expect(heading(page)).toHaveText("You're unsubscribed from Fact of the Day");
     seen.failNext = 1;
     await page.getByRole("button", { name: "Unsubscribe from all" }).click();
@@ -213,11 +229,14 @@ test.describe("the unsubscribe page, from a place the site is closed to", () => 
     await expect(page.getByRole("link", { name: /sign in/i })).toHaveCount(0);
   });
 
-  test("a failure on arrival offers a retry that completes the unsubscribe", async ({ page }) => {
+  test("a failure on arrival offers a retry, which reads again, and the tap then unsubscribes", async ({ page }) => {
     const seen = await asBlockedVisitor(page, { failFirst: true });
     await page.goto(`/unsubscribe#t=${TOKEN}&topic=product_news`);
     await expect(page.getByRole("heading", { name: "That didn't work" })).toBeVisible();
     await page.getByRole("button", { name: "Try again" }).click();
+    await expect(heading(page)).toHaveText("Unsubscribe from Product news?");
+    expect(seen.choices).toEqual({ fact_of_the_day: true, product_news: true });
+    await confirm(page).click();
     await expect(heading(page)).toHaveText("You're unsubscribed from Product news");
     expect(seen.choices).toEqual({ fact_of_the_day: true, product_news: false });
   });
