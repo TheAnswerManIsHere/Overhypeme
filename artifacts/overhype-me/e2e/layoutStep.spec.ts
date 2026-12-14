@@ -125,47 +125,84 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
     });
   }
 
+  /** The open space between the locked preview's foot (the scroller's top) and the fixed action bar's top. */
+  async function openSpace(page: Page) {
+    const sc = await box(page.getByTestId("builder-controls-scroll"));
+    const bar = await box(page.getByTestId("wizard-primary-action"));
+    return { top: sc.y, bottom: bar.y };
+  }
+
+  /** Scroll the stacked controls until `el`'s bottom sits just above the action bar. */
+  async function scrollAbove(el: Locator, bottom: number) {
+    await el.evaluate((node, gapBottom) => {
+      const scroller = node.closest('[data-testid="builder-controls-scroll"]') as HTMLElement;
+      scroller.scrollTop += node.getBoundingClientRect().bottom - gapBottom;
+    }, bottom - 4);
+  }
+
+  // On a common phone (390 x 844) the whole Layout section fits the open space for
+  // every shape, Public or Private (measured: row 159 px, open space 236 to 393 px).
+  test("390x844 meme builder, a background chosen: for every shape, Public or Private, the tile row and each line fit above the action bar, and the chosen tile stays in view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/facts/${FACT_ID}/meme`);
+    await page.locator(`button:has(img[src*="layout.jpg"])`).first().click();
+    const row = page.getByRole("radiogroup", { name: "Layout" });
+    for (const visibility of ["public", "private"] as const) {
+      await page.getByTestId(`meme-visibility-${visibility}`).click();
+      for (const id of IDS) {
+        await page.getByTestId(`aspect-${id}`).click();
+        await expect.poll(async () => {
+          const { top, bottom } = await openSpace(page);
+          const r = await box(row);
+          return r.height <= bottom - top;
+        }, { message: `${visibility} ${id}: the row fits the open space` }).toBe(true);
+        const { top, bottom } = await openSpace(page);
+        for (const el of [page.locator("#layout-meme-line"), page.getByTestId("layout-good-for"), row]) {
+          await scrollAbove(el, bottom);
+          const e = await box(el);
+          expect(e.y, `${visibility} ${id}: below the preview`).toBeGreaterThanOrEqual(top - 1);
+          expect(e.y + e.height, `${visibility} ${id}: above the action bar`).toBeLessThanOrEqual(bottom + 1);
+        }
+      }
+    }
+    // After an arrow key changes the shape (and so the preview), the focused, chosen tile is brought back into the open space.
+    await page.getByTestId("aspect-landscape").click();
+    await page.getByTestId("aspect-landscape").focus();
+    await page.keyboard.press("ArrowRight");
+    const focused = page.getByTestId("aspect-square");
+    await expect(focused).toBeFocused();
+    await expect.poll(async () => {
+      const { top, bottom } = await openSpace(page);
+      const f = await box(focused);
+      return f.y >= top - 1 && f.y + f.height <= bottom + 1;
+    }, { message: "the focused, chosen tile sits in the open space" }).toBe(true);
+  });
+
+  // On the smallest phone (320 x 568) the builder leaves 65 to 156 px open
+  // (measured), less than one tile with Private on and a Square or Vertical
+  // picture, and less than the picture picker's own 96 px tiles. The pictures
+  // draw at two thirds there; what holds is that the chosen state, the radio
+  // and the name, is brought into the open space after every change.
   for (const visibility of ["public", "private"] as const) {
-    test(`320x568 meme builder, a background chosen, ${visibility}: the Layout row and both lines fit above the action bar, and focus stays visible`, async ({ page }) => {
+    test(`320x568 meme builder, a background chosen, ${visibility}: after each arrow key the chosen tile's radio and name are in view above the action bar`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
       await page.goto(`/facts/${FACT_ID}/meme`);
       await page.locator(`button:has(img[src*="layout.jpg"])`).first().click();
-      if (visibility === "private") await page.getByTestId("meme-visibility-private").click();
-
-      const action = await box(page.getByTestId("wizard-primary-action"));
-      const preview = await box(page.getByTestId("locked-preview"));
-      const top = preview.y + preview.height;
-      const bottom = action.y;
-      // The tiles and the chosen state fit the open space together; each line can be scrolled into it.
-      // The open space is measured, not assumed (Astra, round 2).
-      const row = page.getByRole("radiogroup", { name: "Layout" });
-      const r = await box(row);
-      test.info().annotations.push({ type: "open space", description: `${Math.round(bottom - top)} px; tile row ${Math.round(r.height)} px` });
-      expect(r.height, "the tile row fits the open space").toBeLessThanOrEqual(bottom - top);
-      for (const el of [page.locator("#layout-meme-line"), page.getByTestId("layout-good-for"), row]) {
-        await el.evaluate((node, gapBottom) => {
-          // Scroll whichever ancestor scrolls (the stacked builder's controls, or the page) until the node's bottom sits at gapBottom.
-          let p: HTMLElement | null = node.parentElement;
-          while (p && !(p.scrollHeight > p.clientHeight && /(auto|scroll)/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
-          const delta = node.getBoundingClientRect().bottom - gapBottom;
-          if (p) p.scrollTop += delta; else window.scrollBy(0, delta);
-        }, bottom - 4);
-        const e = await box(el);
-        expect(e.y, "below the preview").toBeGreaterThanOrEqual(top - 1);
-        expect(e.y + e.height, "above the action bar").toBeLessThanOrEqual(bottom + 1);
-      }
-
-      // After an arrow key, the focused tile and its chosen state are in that space.
+      await page.getByTestId(`meme-visibility-${visibility}`).click();
+      await page.getByTestId("aspect-landscape").click();
       await page.getByTestId("aspect-landscape").focus();
-      await page.keyboard.press("ArrowRight");
-      const focused = page.getByTestId("aspect-square");
-      await expect(focused).toBeFocused();
-      await expect(focused).toHaveAttribute("aria-checked", "true");
-      const f = await box(focused);
-      const p2 = await box(page.getByTestId("locked-preview"));
-      const a2 = await box(page.getByTestId("wizard-primary-action"));
-      expect(f.y).toBeGreaterThanOrEqual(p2.y + p2.height - 1);
-      expect(f.y + f.height).toBeLessThanOrEqual(a2.y + 1);
+      for (const id of ["square", "portrait", "landscape"] as const) {
+        await page.keyboard.press("ArrowRight");
+        const tile = page.getByTestId(`aspect-${id}`);
+        await expect(tile).toBeFocused();
+        await expect(tile).toHaveAttribute("aria-checked", "true");
+        await expect.poll(async () => {
+          const { top, bottom } = await openSpace(page);
+          const radio = await box(tile.getByTestId("layout-radio"));
+          const name = await box(tile.getByTestId("layout-option-label"));
+          return radio.y >= top - 1 && name.y + name.height <= bottom + 1;
+        }, { message: `${visibility} ${id}: the chosen radio and name sit in the open space` }).toBe(true);
+      }
     });
   }
 

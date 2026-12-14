@@ -115,7 +115,11 @@ export function AspectRatioToggle({ value, onChange, examples, descriptionId }: 
     chosenByMember.current = false;
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        groupRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: "nearest" });
+        // The whole tile where it fits; then its radio and name, which on the
+        // smallest phones is all the open space holds (plan PLAN_LAYOUT_STEP.md, T-8).
+        const tile = groupRef.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+        tile?.scrollIntoView({ block: "nearest" });
+        tile?.querySelector<HTMLElement>('[data-testid="layout-option-label"]')?.scrollIntoView({ block: "nearest" });
       });
     });
     return () => cancelAnimationFrame(frame);
