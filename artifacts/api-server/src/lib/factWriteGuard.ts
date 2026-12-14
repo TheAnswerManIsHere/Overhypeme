@@ -27,6 +27,16 @@ export async function factPublicForWrite(tx: Executor, factId: number): Promise<
   return row?.isPublic === true;
 }
 
+/**
+ * A SHARE lock on the fact's row, held until the caller's transaction ends; the caller reads in a later
+ * statement. For a reader that only records what it saw (a delivery's outcome, PR #1887 round 1), so it conflicts with
+ * the fact coming off or coming back, and with heat's FOR NO KEY UPDATE, but never with another such reader —
+ * members' deliveries on one fact do not queue behind each other. A caller that credits heat does so first.
+ */
+export async function lockFactShared(tx: Executor, factId: number): Promise<void> {
+  await tx.select({ id: factsTable.id }).from(factsTable).where(eq(factsTable.id, factId)).for("share");
+}
+
 /** Take the fact row's lock before a change that may take it off the site, so `factPublicForWrite` readers serialise with it. */
 export async function lockFactForChange(tx: Executor, factId: number): Promise<void> {
   if (!Number.isSafeInteger(factId)) return;

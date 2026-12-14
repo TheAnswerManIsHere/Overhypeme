@@ -23,7 +23,9 @@ import ogRouter from "../routes/og.js";
 import usersRouter from "../routes/users.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
-import { placeRestriction, removedByDecisionSql } from "../lib/reports/restrictions.js";
+import { liftRestrictions, placeRestriction, removedByDecisionSql } from "../lib/reports/restrictions.js";
+
+const liftRestrictionsIn = (tx: Parameters<typeof liftRestrictions>[0], reportId: number) => liftRestrictions(tx, { reportId }, { liftedBy: null, reason: "test" });
 import { dismissReport, liftOneRestriction, upholdReport } from "../lib/reports/actions.js";
 import { deactivateFact } from "../lib/factLifecycle.js";
 import { settleFactStatus } from "../lib/itemStatus.js";
@@ -342,6 +344,54 @@ describe("delivery records what actually happened (Amendment 1, D)", () => {
       .from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId));
     return row!;
   }
+
+  it("a fact coming off while the delivery commits: the record says not public, for a first Overhype and a repeat (PR #1887 round 1)", async () => {
+    for (const repeat of [false, true]) {
+      const factId = await newFact();
+      if (repeat) await deliver(await requested(factId, true)); // the member's first "made" heat is spent
+      const attemptId = await requested(factId, true);
+      // A deactivation holding the fact's row with its real lock strength, uncommitted while the delivery runs.
+      let release!: () => void;
+      const held = new Promise<void>((r) => { release = r; });
+      let locked!: () => void;
+      const isLocked = new Promise<void>((r) => { locked = r; });
+      const off = db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT 1 FROM facts WHERE id = ${factId} FOR NO KEY UPDATE`);
+        await tx.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, factId));
+        locked();
+        await held;
+      });
+      await isLocked;
+      const delivered = deliver(attemptId);
+      await new Promise((r) => setTimeout(r, 150));
+      release();
+      await off;
+      assert.deepEqual(await delivered, { isPublic: false, reportId: null }, repeat ? "a repeat" : "a first Overhype");
+      await reactivate(factId);
+    }
+  });
+
+  it("a fact's last hold lifted while the delivery commits: the record says public (PR #1887 round 1, the mirror case)", async () => {
+    const factId = await newFact();
+    const reportId = await openReport("fact", factId);
+    await db.transaction((tx) => placeRestriction(tx, { kind: "fact", key: factId, cause: "report", reportId }));
+    const attemptId = await requested(factId, true);
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    let lifted!: () => void;
+    const isLifted = new Promise<void>((r) => { lifted = r; });
+    const back = db.transaction(async (tx) => {
+      await liftRestrictionsIn(tx, reportId);
+      lifted();
+      await held;
+    });
+    await isLifted;
+    const delivered = deliver(attemptId);
+    await new Promise((r) => setTimeout(r, 150));
+    release();
+    await back;
+    assert.deepEqual(await delivered, { isPublic: true, reportId: null });
+  });
 
   it("a public request on a live fact is recorded public; one whose fact went off while it drew is not; a private one is not", async () => {
     const factId = await newFact();

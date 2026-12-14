@@ -128,7 +128,11 @@ export async function settleLifted(tx: Executor, lifted: readonly { kind: string
   for (const { kind, key } of lifted) {
     if (!hasStatusRecord(kind) || seen.has(`${kind}:${key}`)) continue;
     seen.add(`${kind}:${key}`);
-    if (kind === "fact") await settleFactStatus(tx, Number(key));
+    if (kind === "fact") {
+      // A fact back on the site commits behind its row's lock, as one coming off does (PR #1887 round 1).
+      await lockFactForChange(tx, Number(key));
+      await settleFactStatus(tx, Number(key));
+    }
     else await settleItemStatus(tx, kind, key);
   }
 }
