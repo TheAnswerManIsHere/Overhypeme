@@ -114,6 +114,25 @@ describe("ImageCard: the menu", () => {
     expect(click.defaultPrevented).toBe(true);
   });
 
+  // Issue #1882: on an iPhone, Safari's own link menu (preview, Open in New
+  // Tab, Save to Photos) opened on top of ours. A tile with a menu turns
+  // Safari's long-press menu off on the picture, so ours opens alone; a tile
+  // with none keeps Safari's.
+  it("a tile with a menu turns off the phone browser's own long-press menu; one without keeps it", () => {
+    const o = owner(true);
+    const { unmount } = render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    expect(screen.getByRole("link").className).toContain("[-webkit-touch-callout:none]");
+    expect(screen.getByRole("link").className).toContain("select-none");
+    unmount();
+    render(<ImageCard src="/x.jpg" alt="Your photo" noun="photo" onDelete={() => Promise.resolve()} deleteKind="photo" />);
+    expect(screen.getByRole("button", { name: "Open this photo large" }).className).toContain("[-webkit-touch-callout:none]");
+  });
+
+  it("a tile with no menu leaves the phone browser's own long-press menu alone", () => {
+    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" />);
+    expect(screen.getByRole("link").className).not.toContain("touch-callout");
+  });
+
   it("a short tap opens no menu", () => {
     vi.useFakeTimers();
     const o = owner(true);
