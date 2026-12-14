@@ -66,6 +66,15 @@ text. (A moderator's Concept describing the same balloon in prose isn't
 blocked — it's flagged for the moderator to notice, not silently
 overridden.)
 
+A gag holds at most four bubbles, each line at most 80 characters, and the
+editor warns from 60 that a shorter line renders more reliably: the engine
+letters short lines more faithfully. A line may carry personalization
+tokens, which become the name of whoever the picture is about before the
+engine sees them, so no raw token is ever lettered. A balloon is drawn as a clean comic-style graphic
+even on a photorealistic picture: that is the intended meme look, not a
+style clash. Lettering is still the engine's, so one mis-lettered or
+misplaced balloon is not a regression; a pattern across renders is.
+
 ### Render modes: what the engine is asked to preserve
 
 Not every fact renders the same way. Depending on what image material is
