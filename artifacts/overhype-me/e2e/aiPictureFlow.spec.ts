@@ -18,6 +18,7 @@ import { NO_REACTIONS, factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
+import { anyLineOf } from "./helpers/voiceLines";
 
 const FACT_ID = 1331;
 const FACT_TEXT = "{NAME} out-lifted the forklift.";
@@ -137,7 +138,8 @@ test("the builder's picker has Photos and Overhypes tabs; an empty Overhypes tab
   await page.goto(`/facts/${FACT_ID}/meme`);
   await expect(page.getByTestId("picker-tab-photos")).toHaveAttribute("aria-selected", "true");
   await page.getByTestId("picker-tab-overhypes").click();
-  await expect(page.getByTestId("overhypes-empty")).toHaveText(/You haven't Overhyped this fact yet\./);
+  // A rotating voice line: any of its lines may show (Issue #1877).
+  await expect(page.getByTestId("overhypes-empty")).toHaveText(anyLineOf("builderNoOverhype"));
   await page.getByTestId("overhypes-empty-link").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`));
 });
