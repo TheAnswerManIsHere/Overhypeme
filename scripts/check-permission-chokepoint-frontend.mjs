@@ -105,17 +105,10 @@ const ALLOWLIST = [
     file: "artifacts/overhype-me/src/lib/legendaryMember.ts",
     pattern: /return user\?\.membershipTier === "legendary";/,
     reason:
-      "Which offer to show (Phase 17, increment 5): the out-of-credits offer " +
-      "names Legendary only to a member who does not hold it, as the pricing " +
-      "page's account strip does. No feature is gated; the server decides.",
-  },
-  {
-    file: "artifacts/overhype-me/src/components/pricing/useAccountSummary.ts",
-    pattern: /const isLegendary = user\?\.membershipTier === "legendary";/,
-    reason:
-      "Pricing-page account strip (#1447): names the account's membership and " +
-      "offers Manage membership instead of Join, the same display the billing " +
-      "panel makes. No feature is gated; the checkout routes decide on the server.",
+      "Membership display, not a feature gate: which offer to show (Phase 17, " +
+      "increment 5; the out-of-credits offer names Legendary only to a member " +
+      "who does not hold it) and which membership the pricing page's account " +
+      "strip names (#1447). No feature is gated; the server decides.",
   },
   {
     file: "artifacts/overhype-me/src/pages/admin/users.tsx",

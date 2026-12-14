@@ -1,5 +1,5 @@
 /**
- * @purpose Whether the signed-in account holds a Legendary membership, for choosing which offer to show (Phase 17, increment 5): an offer never asks a member to buy the membership they hold. Display, not a gate: every feature is decided on the server and read through `can()`.
+ * @purpose Whether the signed-in account holds a Legendary membership, for display only: which offer to show (Phase 17, increment 5; an offer never asks a member to buy the membership they hold) and which membership the pricing page's account strip names (#1447). Not a gate: every feature is decided on the server and read through `can()`.
  * @subsystem membership
  */
 import { useAuth } from "@workspace/replit-auth-web";

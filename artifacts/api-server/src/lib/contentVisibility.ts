@@ -8,6 +8,7 @@ import type { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 
 import { CODE_SETTINGS } from "./codeSettings";
+import { effectiveTierExpr } from "./membershipState";
 
 /** The three tables that hold a member's own content. */
 export type ContentTable = typeof memesTable | typeof uploadImageMetadataTable | typeof userAiImagesTable;
@@ -61,12 +62,13 @@ export function publicHandleOf(): SQL<string | null> {
 
 /**
  * Whether a user row carries the Legendary mark beside its name and picture
- * (Phase 17, increment 5): its membership, never the admin role. The one
- * thing a public payload says about a member's billing, as SQL over `users`
- * for the selects that already read the user beside a name.
+ * (Phase 17, increment 5): its effective membership (a lapsed one is not
+ * Legendary, as everywhere the tier is read: `effectiveTierExpr`), never the
+ * admin role. The one thing a public payload says about a member's billing,
+ * as SQL over `users` for the selects that already read the user beside a name.
  */
 export function legendaryMarkOf(): SQL<boolean> {
-  return sql<boolean>`(${usersTable.membershipTier} = 'legendary')`.mapWith(Boolean);
+  return sql<boolean>`(${effectiveTierExpr()} = 'legendary')`.mapWith(Boolean);
 }
 
 /**

@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { AdSlot } from "@/components/AdSlot";
 
 import { Flame, Lock } from "lucide-react";
-import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
+import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { OwnerItemTile } from "@/components/library/OwnerItemTile";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
@@ -96,7 +96,6 @@ export default function FactDetail() {
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
   // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
   const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
-  const [privateUpgradeOpen, setPrivateUpgradeOpen] = useState(false);
 
   const { data: fact, isLoading: factLoading, error: factError, refetch: refetchFact } = useGetFact(factId, {
     // A load that failed is retried; an answer saying why the fact is missing is final.
@@ -554,17 +553,9 @@ export default function FactDetail() {
               <p className="flex-1 min-w-[12rem] text-xs text-muted-foreground leading-relaxed">
                 Your memes are <strong className="text-foreground">public by default</strong>, so others can find them. Legendary members can make one private from its ⋮ menu.
               </p>
-              <button
-                type="button"
-                onClick={() => setPrivateUpgradeOpen(true)}
-                className="rounded-sm border border-primary/70 px-2 py-1 font-display text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary/10"
-                data-testid="fact-private-meme-upgrade"
-              >
-                Go Legendary
-              </button>
+              <UpgradeOfferButton context="private-meme" testId="fact-private-meme-upgrade" />
             </div>
           )}
-          {privateUpgradeOpen && <UnifiedUpgradeModal open onClose={() => setPrivateUpgradeOpen(false)} context="private-meme" />}
         </div>
 
         {/* PRIMARY CTA — repeated after the meme grid so deep-scroll visitors keep the affordance */}

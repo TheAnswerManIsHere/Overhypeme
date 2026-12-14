@@ -32,4 +32,4 @@ export const LEGENDARY_CREDITS_PERK = `${CREDITS[0]!.toUpperCase()}${CREDITS.sli
 export const LEGENDARY_GIST_TAIL = "No watermark, no ads, private memes and Overhypes.";
 
 /** The short form: the pricing page's Legendary gist, and the Free plan's nudge. */
-export const LEGENDARY_GIST = `${LEGENDARY_CREDITS_PERK}, no watermark, no ads, private memes and Overhypes.`;
+export const LEGENDARY_GIST = `${LEGENDARY_CREDITS_PERK}. ${LEGENDARY_GIST_TAIL}`;

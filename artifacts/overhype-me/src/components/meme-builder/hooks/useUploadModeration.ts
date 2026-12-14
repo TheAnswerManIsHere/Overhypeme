@@ -125,7 +125,7 @@ export function useUploadModeration() {
       if (res.status === 422) return fail("rejected");
       // Today's photo allowance is used up: said as a limit, never as a dropped connection (Phase 17, increment 5).
       if (res.status === 429) {
-        const limited = await failureFromResponse(res.clone());
+        const limited = await failureFromResponse(res);
         if (limited.code === "upload_limit_reached") return fail("limit", limited);
       }
       if (!res.ok) {

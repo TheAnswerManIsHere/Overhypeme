@@ -41,11 +41,11 @@ function makeApp(): Express {
 
 type Who = { id: string; handle: string };
 
-async function member(tag: string, tier: "registered" | "legendary", isAdmin = false): Promise<Who> {
+async function member(tag: string, tier: "registered" | "legendary", isAdmin = false, membershipValidUntil: Date | null = null): Promise<Who> {
   const id = `${USER_PREFIX}${randomUUID()}`;
   const handle = `pmk${RUN}${tag}`;
   await db.insert(usersTable).values({
-    id, email: `${id}@test.local`, membershipTier: tier, isAdmin, displayName: `Mark ${tag}`, emailVerifiedAt: new Date(), handle,
+    id, email: `${id}@test.local`, membershipTier: tier, isAdmin, displayName: `Mark ${tag}`, emailVerifiedAt: new Date(), handle, membershipValidUntil,
   });
   return { id, handle };
 }
@@ -113,9 +113,16 @@ describe("The Legendary mark follows membership, never the admin role (Phase 17,
 
     // Search's creators.
     const search = await get(app, "/search", { q: `pmk${RUN}`, type: "creators" });
-    const found = search.groups.creators.items as { handle: string; legendary: boolean }[];
+    const found = (search.groups.creators.items as { handle: string; legendary: boolean }[]).filter((c) => expected.has(c.handle));
     assert.equal(found.length, 3);
     for (const c of found) assert.equal(c.legendary, expected.get(c.handle), `search: ${c.handle}`);
+  });
+
+  it("a membership past its end shows no mark, as it grants nothing else (effectiveTierExpr)", async () => {
+    const app = makeApp();
+    const lapsed = await member("z", "legendary", false, new Date(Date.now() - 60_000));
+    const { creator } = await get(app, `/creators/${lapsed.handle}`);
+    assert.equal(creator.legendary, false);
   });
 
   it("says nothing else about a member's billing on the creator page", async () => {

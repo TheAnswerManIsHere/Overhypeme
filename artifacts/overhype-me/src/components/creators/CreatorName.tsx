@@ -18,14 +18,8 @@ export function CreatorName({ name, handle, legendary = false, className, testId
   className?: string;
   testId?: string;
 }) {
-  const mark = legendary ? <LegendaryMark className="ml-1" /> : null;
-  if (!handle) return <><span className={className} data-testid={testId}>{name}</span>{mark}</>;
-  return (
-    <>
-      <Link href={creatorHref(handle)} className={`${className ?? ""} hover:underline`} data-testid={testId}>
-        {name}
-      </Link>
-      {mark}
-    </>
-  );
+  const shown = handle
+    ? <Link href={creatorHref(handle)} className={`${className ?? ""} hover:underline`} data-testid={testId}>{name}</Link>
+    : <span className={className} data-testid={testId}>{name}</span>;
+  return <>{shown}{legendary && <LegendaryMark className="ml-1" />}</>;
 }
