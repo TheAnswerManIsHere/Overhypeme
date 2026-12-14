@@ -9,7 +9,7 @@ import {
   type ItemStatusClassification, type ItemStatusKind, type ItemStatusReason,
 } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
-import { recordActivity, type ActivityKind } from "./activity";
+import { recordActivity, type ActivityKind } from "./activityRecord";
 import { factPublic, rowRestricted } from "./reports/restrictionSql";
 
 /** Anything that can run the record's reads and writes: `db` or a transaction. */

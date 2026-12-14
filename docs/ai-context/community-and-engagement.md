@@ -144,7 +144,7 @@ submit-page preview and the review duplicate verdict in `routes/reviews.ts`).
 increment 6). Both require a session and read only the caller's entries.
 
 **An entry is an occurrence, not a sentence.** `artifacts/api-server/src/lib/activity.ts` is the one
-writer: `recordActivity` inserts `{user, kind, event_key, metadata}` and a
+writer (its insert, `recordActivity`, lives alone in `artifacts/api-server/src/lib/activityRecord.ts` so moderation's item status writer can call it without an import cycle): `recordActivity` inserts `{user, kind, event_key, metadata}` and a
 second delivery of the same `event_key` writes nothing (partial unique index
 `uq_activity_feed_occurrence`, migration 0232). Nothing is worded at write
 time (`message` is null on new rows); `artifacts/api-server/src/lib/activityFormat.ts` words each
