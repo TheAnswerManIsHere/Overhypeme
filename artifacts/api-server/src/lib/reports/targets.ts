@@ -28,6 +28,7 @@ import { memeObjectPaths } from "../storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { commentVisible } from "../comments/visibility";
 import { factPublic, rowRestricted, type Executor } from "./restrictions";
+import { itemHref } from "../itemStatus";
 
 export interface ResolvedTarget {
   exists: boolean;
@@ -65,9 +66,9 @@ function reportedItemPlace(kind: ReportTargetKind, key: string, snapshot: Record
   const s = snapshot ?? {};
   const slug = typeof s["slug"] === "string" ? (s["slug"] as string) : null;
   switch (kind) {
-    case "meme": return slug ? { lookup: slug, href: `/m/${slug}` } : null;
-    case "overhype": return slug ? { lookup: slug, href: `/o/${slug}` } : null;
-    case "fact": return { lookup: key, href: `/facts/${key}` };
+    case "meme":
+    case "overhype": return slug ? { lookup: slug, href: itemHref(kind, slug) } : null;
+    case "fact": return { lookup: key, href: itemHref(kind, key) };
     case "comment": return typeof s["factId"] === "number" ? { lookup: key, href: `/facts/${s["factId"]}` } : null;
     default: return null;
   }
