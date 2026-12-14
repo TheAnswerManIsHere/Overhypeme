@@ -247,8 +247,8 @@ export const VOICE = {
    * member's paid picture are at stake.
    */
   overhypeFactPulled: plain("report", "The fact this Overhype was drawn on was taken off the site. Your Overhype is still yours, and only you can see it now."),
-  overhypeFactRemoved: plain("report", "The fact this Overhype was drawn on was taken off the site after a report, so its words aren't shown. Your Overhype is still yours, and only you can see it now."),
-  overhypeFactHeld: plain("report", "The fact this Overhype was drawn on is being looked at after a report, so its words aren't shown for now. Your Overhype is still yours, and only you can see it until that's settled."),
+  overhypeFactRemoved: plain("report", "The fact this Overhype was drawn on was taken off the site after a report, so we've hidden it here. Your Overhype is still yours, and only you can see it now."),
+  overhypeFactHeld: plain("report", "The fact this Overhype was drawn on is being looked at after a report, so we've hidden it here for now. Your Overhype is still yours, and only you can see it until that's settled."),
 } as const satisfies Record<string, VoiceMessage>;
 
 export type VoiceKey = keyof typeof VOICE;
