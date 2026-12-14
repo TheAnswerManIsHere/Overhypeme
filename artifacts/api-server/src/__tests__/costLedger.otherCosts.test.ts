@@ -246,10 +246,14 @@ describe("entering costs and shares", () => {
     await acceptCurrentLegal(id);
     return { id, token: await createSession({ user: { id } as unknown as SessionData["user"], access_token: "t" }, id) };
   }
-  const thisMonth = utcDay(new Date()).slice(0, 7);
+  // The month is read inside each test, never once when this file loads: the
+  // server judges a month against the day of the request, and a run that
+  // crosses a month boundary would otherwise send last month (Issue #1875).
+  const currentMonth = (): string => utcDay(new Date()).slice(0, 7);
 
   it("adds, changes, ends and removes an entered cost, logging each with who and before/after", async () => {
     const app = createApp();
+    const thisMonth = currentMonth();
     const admin = await sid(true);
     const auth = { authorization: `Bearer ${admin.token}` };
     const added = await request(app).post("/api/admin/costs/entries").set(auth)
@@ -283,6 +287,7 @@ describe("entering costs and shares", () => {
 
   it("refuses what would add to a read bill, out-of-bounds amounts, a bill with no end, and an unknown vendor", async () => {
     const app = createApp();
+    const thisMonth = currentMonth();
     const auth = { authorization: `Bearer ${(await sid(true)).token}` };
     const post = (body: object) => request(app).post("/api/admin/costs/entries").set(auth).send(body);
     const base = { label: "x", amountUsd: 10, period: "month", startDay: `${thisMonth}-01` };
@@ -313,6 +318,7 @@ describe("entering costs and shares", () => {
 
   it("sets a share from this month on, never for an earlier month, and replaces the same month's", async () => {
     const app = createApp();
+    const thisMonth = currentMonth();
     const admin = await sid(true);
     const auth = { authorization: `Bearer ${admin.token}` };
     const last = new Date();
