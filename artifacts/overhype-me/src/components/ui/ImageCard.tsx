@@ -1,5 +1,5 @@
 /**
- * @purpose The one content thumbnail (Phase 17, increment 4; Issue #875): every meme, Overhype, photo and background tile on a member surface shares its look — the whole picture, never cropped, on a dark frame; a lock when private; "Made with AI" on an AI picture — while the surface decides what a tap does (its item page, a selection, or the picture whole in the site's own modal; never a new tab) and ownership decides the controls: a visible Share, and a menu (also by long-press or right-click) of Share, Download, make private or public, Details and Delete, whose Delete asks through the one confirmation dialog.
+ * @purpose The one content thumbnail (Phase 17, increment 4; Issue #875): every meme, Overhype, photo and background tile on a member surface shares its look — the whole picture, never cropped, on a dark square frame; a lock when private; "Made with AI" on an AI picture — while the surface decides what a tap does (its item page, or the picture whole in the site's own modal; never a new tab; the builder's and Profile's pickers keep their own select tiles, drawn the same whole way) and ownership decides the controls: a visible Share, and a menu (also by long-press or right-click) of Share, Download, make private or public, Details and Delete, whose Delete asks through the one confirmation dialog.
  * @subsystem public-site
  */
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
@@ -8,11 +8,9 @@ import { Link } from "wouter";
 import { Download, Globe, Info, Lock, Share2, Trash2, ChevronDown } from "lucide-react";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { activateOnKey } from "@/lib/dialogFocus";
-import { failureCopy, DELETE_REFUSALS } from "@/lib/failure-copy";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
 import { PictureModal } from "@/components/ui/PictureModal";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
@@ -35,14 +33,9 @@ export interface ImageCardProps {
   src: string;
   alt?: string;
   isAuthProtected?: boolean;
-  /** The frame's shape; the picture is drawn whole inside it whatever its own shape. */
-  aspectRatio?: string;
   /** A tap opens this page (the item's own). */
   href?: string;
-  /** A tap selects the picture (a picker). */
-  onSelect?: () => void;
-  selected?: boolean;
-  /** With no `href` and no `onSelect`, a tap opens the picture whole in the site's modal, under this heading. */
+  /** With no `href`, a tap opens the picture whole in the site's modal, under this heading. */
   modalTitle?: string;
   /** What it is, in the menu's name and the share button's: "meme", "Overhype", "photo". */
   noun?: string;
@@ -186,10 +179,7 @@ export function ImageCard({
   src,
   alt,
   isAuthProtected = false,
-  aspectRatio = "aspect-square",
   href,
-  onSelect,
-  selected = false,
   modalTitle = "The picture",
   noun = "picture",
   madeWithAi = false,
@@ -207,23 +197,12 @@ export function ImageCard({
   testId,
 }: ImageCardProps) {
   const displaySrc = useBlobSrc(src, isAuthProtected);
-  const { toast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
   useEffect(() => { setImgError(false); }, [src]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-
-  const runDelete = useCallback(async () => {
-    if (!onDelete) return;
-    try { await onDelete(); }
-    catch (err) {
-      // Worded from the failure-copy table; a refusal the server explains (your profile photo, say) arrives as a code.
-      toast({ variant: "destructive", title: "That didn't delete", description: failureCopy(err, { fallback: "Try again in a moment.", codes: DELETE_REFUSALS }) });
-      throw err;
-    }
-  }, [onDelete, toast]);
 
   const items: MenuItem[] = [];
   if (onShare) items.push({ key: "share", icon: <Share2 className="w-4 h-4" />, label: "Share", action: onShare });
@@ -282,7 +261,7 @@ export function ImageCard({
   );
 
   const frame = (
-    <div className={cn("relative overflow-hidden bg-black", aspectRatio)}>
+    <div className="relative aspect-square overflow-hidden bg-black">
       {imageEl}
       {(isPrivate || badges) && (
         <div className="absolute top-1.5 left-1.5 z-10 flex gap-1">
@@ -299,10 +278,7 @@ export function ImageCard({
     </div>
   );
 
-  const tap = () => {
-    if (onSelect) { onSelect(); return; }
-    setModalOpen(true);
-  };
+  const tap = () => setModalOpen(true);
 
   const clickable = href ? (
     <Link href={href} className="block" {...pressHandlers}>
@@ -312,11 +288,10 @@ export function ImageCard({
     <div
       className="cursor-pointer"
       onClick={tap}
-      // The picture is a control (it selects, or opens whole); the keyboard reaches it too (Issue #1596).
+      // The picture is a control (it opens whole); the keyboard reaches it too (Issue #1596).
       role="button"
       tabIndex={0}
-      aria-label={onSelect ? `Use this ${noun}` : `Open this ${noun} large`}
-      aria-pressed={onSelect ? selected : undefined}
+      aria-label={`Open this ${noun} large`}
       onKeyDown={activateOnKey(tap)}
       {...pressHandlers}
     >
@@ -326,12 +301,7 @@ export function ImageCard({
 
   return (
     <div className={cn("group", className)} data-testid={testId}>
-      <div
-        className={cn(
-          "relative border-2 rounded-sm overflow-hidden transition-colors",
-          selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/60",
-        )}
-      >
+      <div className="relative border-2 border-border rounded-sm overflow-hidden transition-colors hover:border-primary/60">
         {clickable}
 
         {hasMenu && (
@@ -371,11 +341,12 @@ export function ImageCard({
       {footer}
 
       {menuOpen && <ActionMenu items={items} onClose={() => setMenuOpen(false)} anchorRef={menuButtonRef as React.RefObject<HTMLElement | null>} />}
-      {onDelete && deleteKind && (
-        <DeleteConfirmDialog open={confirmingDelete} onOpenChange={setConfirmingDelete} kind={deleteKind} onConfirm={runDelete} />
+      {/* Mounted only while open: a grid of tiles keeps no closed dialogs. */}
+      {confirmingDelete && onDelete && deleteKind && (
+        <DeleteConfirmDialog open onOpenChange={setConfirmingDelete} kind={deleteKind} onConfirm={onDelete} />
       )}
-      {!href && !onSelect && displaySrc && (
-        <PictureModal open={modalOpen} onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} src={displaySrc} alt={alt} testId="tile-modal" />
+      {modalOpen && !href && displaySrc && (
+        <PictureModal open onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} src={displaySrc} alt={alt} testId="tile-modal" />
       )}
     </div>
   );

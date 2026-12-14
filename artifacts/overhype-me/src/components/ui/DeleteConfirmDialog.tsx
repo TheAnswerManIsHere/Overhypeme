@@ -8,23 +8,28 @@ import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { deleteConfirmCopy, type DeleteKind } from "@/lib/deleteConfirm";
+import { useToast } from "@/hooks/use-toast";
+import { failureCopy, DELETE_REFUSALS } from "@/lib/failure-copy";
 
 export function DeleteConfirmDialog({ open, onOpenChange, kind, onConfirm }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   kind: DeleteKind;
-  /** Runs the delete. A rejection keeps the dialog open; the caller says what went wrong. */
+  /** Runs the delete. A rejection is said here, in the failure-copy words, and keeps the dialog open. */
   onConfirm: () => Promise<unknown> | void;
 }) {
   const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
   const copy = deleteConfirmCopy(kind);
   const confirm = async () => {
     setBusy(true);
     try {
       await onConfirm();
       onOpenChange(false);
-    } catch {
-      // The caller has said what went wrong; the dialog stays, so Cancel or another try is one tap.
+    } catch (err) {
+      // A refusal the server explains (your profile photo, say) arrives as a code (F26: never silent).
+      // The dialog stays, so Cancel or another try is one tap.
+      toast({ variant: "destructive", title: "That didn't delete", description: failureCopy(err, { fallback: "Try again in a moment.", codes: DELETE_REFUSALS }) });
     } finally {
       setBusy(false);
     }

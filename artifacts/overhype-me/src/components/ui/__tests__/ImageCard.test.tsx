@@ -1,5 +1,5 @@
 // Phase 17, increment 4 (Issue #875): the one content thumbnail. The picture
-// is drawn whole; a tap does what its surface says (its page, a selection, or
+// is drawn whole; a tap does what its surface says (its page, or
 // the site's own modal — never a new tab); the owner's menu holds Share,
 // Download, private/public, Details and Delete; a photo's holds Delete alone;
 // a long press opens the menu; Delete asks through the one confirmation.
@@ -35,15 +35,7 @@ describe("ImageCard: what a tap does", () => {
     expect(screen.getByRole("link").getAttribute("href")).toBe("/m/x");
   });
 
-  it("with a selection, a tap selects and opens nothing", () => {
-    const onSelect = vi.fn();
-    render(<ImageCard src="/x.jpg" noun="photo" onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole("button", { name: "Use this photo" }));
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId("tile-modal")).toBeNull();
-  });
-
-  it("otherwise, a tap opens the picture whole in the site's modal, never a new tab", () => {
+  it("without one, a tap opens the picture whole in the site's modal, never a new tab", () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     render(<ImageCard src="/x.jpg" alt="Your photo" noun="photo" modalTitle="Your photo" />);
     fireEvent.click(screen.getByRole("button", { name: "Open this photo large" }));

@@ -8,7 +8,8 @@ import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 /** What is being deleted: a meme, an Overhype, an uploaded photo, or an older AI reference background. */
 export type DeleteKind = "meme" | "overhype" | "photo" | "background";
 
-const NOUN: Record<DeleteKind, string> = { meme: "meme", overhype: "Overhype", photo: "photo", background: "background" };
+/** What each kind is called, in every tile, menu and confirmation. */
+export const KIND_NOUN: Record<DeleteKind, string> = { meme: "meme", overhype: "Overhype", photo: "photo", background: "background" };
 
 /** Only what is true of each kind, beyond the restore promise. */
 const EXTRA: Record<DeleteKind, string[]> = {
@@ -26,7 +27,7 @@ export interface DeleteConfirmCopy {
 
 export function deleteConfirmCopy(kind: DeleteKind, windowDays: number = CONTENT_RESTORE_WINDOW_DAYS): DeleteConfirmCopy {
   return {
-    title: `Delete this ${NOUN[kind]}?`,
+    title: `Delete this ${KIND_NOUN[kind]}?`,
     restore: `You can restore it from Recently deleted in your Library for ${windowDays} days.`,
     extra: EXTRA[kind],
   };

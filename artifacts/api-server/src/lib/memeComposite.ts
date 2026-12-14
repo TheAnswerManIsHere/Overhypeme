@@ -18,6 +18,7 @@
  * future tweak to text rendering or asset resolution lands in one place.
  */
 
+import { memeMadeWithAi } from "./madeWithAi";
 import { Buffer } from "node:buffer";
 import { drawnCaption, generateMemeBuffer, type BackgroundSource, type FramingTransform, type TextOptions } from "./memeGenerator";
 import { renderPersonalized, CANONICAL_NAME } from "./renderCanonical";
@@ -281,7 +282,8 @@ export async function composeMeme(
  * (Q40): read from the validated source, never from a request field.
  */
 export function isAiDrawnSource(imageSource: { type: string }): boolean {
-  return imageSource.type === "ai_picture";
+  // One rule for the mark drawn in and the label on every tile (Phase 17, increment 4).
+  return memeMadeWithAi(imageSource);
 }
 
 /**

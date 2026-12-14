@@ -16,16 +16,24 @@ import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { formatShortDate } from "@/lib/formatDate";
+import { KIND_NOUN } from "@/lib/deleteConfirm";
 
 export type OwnedKind = "meme" | "overhype";
 
-const NOUN: Record<OwnedKind, string> = { meme: "meme", overhype: "Overhype" };
-
-/** The item's own page. */
-export const ownedItemHref = (kind: OwnedKind, slug: string) => (kind === "meme" ? `/m/${slug}` : `/o/${slug}`);
-
-/** The picture as its page serves it, for Download: a meme's image, an Overhype's marked copy. */
-const servedImage = (kind: OwnedKind, slug: string, imageUrl: string) => (kind === "meme" ? imageUrl : `/api/overhypes/${slug}/image`);
+/** Everything that differs between the two kinds, in one place. */
+const KIND: Record<OwnedKind, {
+  alt: string;
+  /** The item's own page and its API, by slug. */
+  page: string;
+  api: string;
+  /** Download: the picture as its page serves it (a meme's image, an Overhype's marked copy), and its file type. */
+  download: (slug: string, imageUrl: string) => string;
+  ext: string;
+  upgrade: "private-meme" | "private-overhype";
+}> = {
+  meme: { alt: "Meme", page: "/m/", api: "/api/memes/", download: (_slug, imageUrl) => imageUrl, ext: "jpg", upgrade: "private-meme" },
+  overhype: { alt: "Your Overhype", page: "/o/", api: "/api/overhypes/", download: (slug) => `/api/overhypes/${slug}/image`, ext: "png", upgrade: "private-overhype" },
+};
 
 export interface OwnerItemTileProps {
   kind: OwnedKind;
@@ -40,14 +48,13 @@ export interface OwnerItemTileProps {
   onDelete: () => Promise<void> | void;
   /** Called after its visibility changed, to refresh the lists that show it. */
   onChanged: () => void;
-  aspectRatio?: string;
   askBefore?: AskBefore;
   /** Under the tile: the reaction counts, the admin's details. */
   footer?: ReactNode;
 }
 
 export function OwnerItemTile({
-  kind, slug, imageUrl, isAuthProtected, isPublic, factId, createdAt, madeWithAi, onDelete, onChanged, aspectRatio, askBefore, footer,
+  kind, slug, imageUrl, isAuthProtected, isPublic, factId, createdAt, madeWithAi, onDelete, onChanged, askBefore, footer,
 }: OwnerItemTileProps) {
   const { entitlements } = useAuth();
   const { toast } = useToast();
@@ -55,7 +62,9 @@ export function OwnerItemTile({
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const noun = NOUN[kind];
+  const k = KIND[kind];
+  const noun = KIND_NOUN[kind];
+  const href = `${k.page}${slug}`;
   const canMakePrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
 
   // As the item's own page does: a refusal is worded from its code, never the server's text; a dropped request says so.
@@ -63,7 +72,7 @@ export function OwnerItemTile({
     if (busy) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/${kind === "meme" ? "memes" : "overhypes"}/${encodeURIComponent(slug)}/visibility`, {
+      const res = await fetch(`${k.api}${encodeURIComponent(slug)}/visibility`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -83,7 +92,7 @@ export function OwnerItemTile({
   };
 
   const download = () => {
-    void downloadPicture(servedImage(kind, slug, imageUrl), `overhype-${slug}.${kind === "meme" ? "jpg" : "png"}`).then((ok) => {
+    void downloadPicture(k.download(slug, imageUrl), `overhype-${slug}.${k.ext}`).then((ok) => {
       if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" });
     });
   };
@@ -92,10 +101,9 @@ export function OwnerItemTile({
     <>
       <ImageCard
         src={imageUrl}
-        alt={kind === "meme" ? "Meme" : "Your Overhype"}
+        alt={k.alt}
         isAuthProtected={isAuthProtected}
-        aspectRatio={aspectRatio}
-        href={ownedItemHref(kind, slug)}
+        href={href}
         noun={noun}
         madeWithAi={madeWithAi}
         isPrivate={!isPublic}
@@ -109,18 +117,22 @@ export function OwnerItemTile({
         footer={footer}
         testId={`owner-tile-${kind}`}
       />
-      <MemeShareModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        slug={slug}
-        kind={kind}
-        fallbackPermalink={`${typeof window !== "undefined" ? window.location.origin : ""}${ownedItemHref(kind, slug)}`}
-      />
-      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context={kind === "meme" ? "private-meme" : "private-overhype"} />
-      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+      {/* Mounted only while open: a grid of tiles keeps no closed dialogs. */}
+      {shareOpen && (
+        <MemeShareModal
+          open
+          onClose={() => setShareOpen(false)}
+          slug={slug}
+          kind={kind}
+          fallbackPermalink={`${typeof window !== "undefined" ? window.location.origin : ""}${href}`}
+        />
+      )}
+      {upgradeOpen && <UnifiedUpgradeModal open onClose={() => setUpgradeOpen(false)} context={k.upgrade} />}
+      {detailsOpen && (
+      <Dialog open onOpenChange={setDetailsOpen}>
         <DialogContent className="sm:max-w-sm" data-testid="tile-details">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl uppercase tracking-wide">{kind === "meme" ? "Meme details" : "Overhype details"}</DialogTitle>
+            <DialogTitle className="font-display text-2xl uppercase tracking-wide">{noun} details</DialogTitle>
             <DialogDescription className="sr-only">When it was made, its fact, and who can see it.</DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -134,6 +146,7 @@ export function OwnerItemTile({
           </dl>
         </DialogContent>
       </Dialog>
+      )}
     </>
   );
 }

@@ -22,13 +22,12 @@ import { useToast } from "@/hooks/use-toast";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, ChevronLeft, ChevronRight, Clock,
-  FileText, ImageIcon, Images, Lock, Plus, RotateCcw, Sparkles, ThumbsUp, Trash2,
+  FileText, ImageIcon, Images, Plus, RotateCcw, Sparkles, ThumbsUp, Trash2,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { MemberPicturesSection } from "@/components/library/MemberPicturesSection";
 import { OwnerItemTile } from "@/components/library/OwnerItemTile";
 import { AddPhotoTile } from "@/components/library/AddPhotoTile";
-import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
 import { matchesAllWords } from "@workspace/api-zod";
@@ -87,7 +86,6 @@ interface UploadItem {
 interface AiImageItem {
   id: number;
   factId: number;
-  gender: string;
   storagePath: string;
   imageType: string;
   createdAt: string;
