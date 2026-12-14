@@ -247,6 +247,16 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "id": "what-can-i-do-on-an-overhypes-page",
         "title": "What can I do on an Overhype's page?",
         "depth": 2
+      },
+      {
+        "id": "what-happens-to-my-overhype-if-its-fact-is-taken-off-the-site",
+        "title": "What happens to my Overhype if its fact is taken off the site?",
+        "depth": 2
+      },
+      {
+        "id": "do-i-get-my-credit-back-if-my-overhype-is-removed",
+        "title": "Do I get my credit back if my Overhype is removed?",
+        "depth": 2
       }
     ]
   },
