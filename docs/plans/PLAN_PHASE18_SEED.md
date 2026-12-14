@@ -28,7 +28,7 @@ Workstream: Issue #1705 (sub-issue of #628). Draft v3, approved 2026-12-07; amen
 
 ## Problem
 
-Seed (launch stage one, `docs/ai-context/launch-definition.md`) admits a small trusted group to production. Three things stand between today and that:
+Seed (launch stage one, `docs/ai-context/launch-definition.md`) admits a small trusted group to production. Four things stand between today and that:
 
 - **The invite gate is recorded, not enforced.** `artifacts/api-server/src/lib/seedInvites.ts` (header): "Until launch Phase 18 a sign-up without an invite still succeeds: the consume result is recorded and not enforced." Both account-creation paths call `consumeSeedInvite` inside the account transaction and ignore its result: `routes/localAuth.ts` (`POST /auth/register`) and `routes/auth.ts` (`POST /auth/pending-identity/create`, Google and Apple). Participation is not tied to an invite at all: `lib/eligibility.ts` derives eligibility from suspension, age, deletion, verification, onboarding and legal acceptance only.
 - **Row 8 is unproven.** The fault-injection afternoon was carried here from Phase 16 (Q33: 1). Its run sheet (Issue #1029 comment, 2026-11-20 22:10Z) is a draft from before the spend-recording alert existed, and its "spend not recorded" row is blank.
@@ -145,23 +145,25 @@ The run sheet is rewritten against the candidate build, keeping the original's t
 
 **The pause rows (amendment 2).** The controls are on Admin → Costs (`routes/adminCosts.ts`, `lib/costLedger/pause.ts`).
 
-*Before:* Claude reads, read-only, that paid AI work is running, and records the tripwire level found (expected 25) and today's unpaid figure. No open tripwire error sits in Sentry, so the alert can ring (the "one ring per error" note).
+*Before:* Claude reads, read-only, that paid AI work is running, and records the tripwire level found (expected 25) and today's unpaid figure. No open tripwire error sits in Sentry, so the alert can ring (the "one ring per error" note). As the member, David opens a fact's Overhype screen with a photo that has already passed its check chosen, and sees **Make it** enabled and one credit: a photo cannot be uploaded or checked once the pause is on. He uses that photo for every attempt below.
 
 *Row A, the tripwire.*
 
-1. David, on Admin → Costs, checks that today's unpaid figure is above $0.00. The render rows normally supply it, since admin work counts as unpaid. If it reads $0.00 (a new UTC day began), he makes one admin render first.
-2. He sets the tripwire level to 0.01 and saves. No new paid call is needed: a level cut below what is already spent trips within the minute.
+1. David, on Admin → Costs, reads today's unpaid figure. It must be above one cent: the tripwire trips only when spending is strictly above the day's figure. The render rows normally supply it, since admin work counts as unpaid. If it is not (a new UTC day began), he makes one admin render first.
+2. He sets the tripwire level to 0.01 and saves, then reads the page's line "Unpaid AI spending today: $X of $Y". X must be above Y. No new paid call is needed then: a level cut below what is already spent trips within the minute. If X is not above Y (paid AI work was already resumed once that day, which raises Y), one admin render is made and the line read again.
 3. Within about two minutes the phone rings "Paid AI work paused: the day's unpaid AI spending passed its level", and the page reads "Paid AI work: paused by the tripwire".
-4. As the member, he starts a picture. Expected: "AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.", and the credit count unchanged.
+4. After half a minute (each server re-reads the state about that often), as the member, he presses **Make it**. Expected: a message beginning "AI pictures are paused for a moment. Nothing was taken from your credits.", and the credit count, read again afterwards, unchanged.
 5. He presses **Resume paid AI work**, then sets the level back to the figure found. The page reads running.
+
+If the page has not turned to paused, or the phone has not rung, five minutes after step 2, the row is recorded as failed and stays outstanding: he resumes if paused, sets the level back to the figure found, and row 4 is not met.
 
 *Row B, the stop.*
 
 1. He presses **Stop paid AI work…** and confirms. The page reads "stopped", which also shows the tripwire's pause was lifted: a stop pressed during a pause keeps that pause's reason.
-2. After half a minute (each server re-reads the state about that often), as the member, he tries a picture and an upload of a new photo. Both are refused with the same message, the credit unchanged.
-3. He presses **Resume paid AI work**. As the member, he makes one picture: it completes and takes the one credit.
+2. After half a minute, as the member, he presses **Make it**: refused with the same message, the credit count unchanged. He then tries to upload a new Profile photo: it is refused and no photo is added. The upload's words are recorded as seen, separately from the picture's.
+3. He presses **Resume paid AI work**. After half a minute, as the member, he presses **Make it**: the picture completes and takes the one credit.
 
-*Recorded for each row:* when the push arrived (row A only; the stop rings nothing), the member's words, the credit count before and after, and the page's state after the resume.
+*Recorded for each row:* when the push arrived (row A only; the stop rings nothing), the words the member saw at each refusal, the credit count before and after each one, and the page's state after the resume.
 
 *Left as found:* Claude reads back that paid AI work is running and the level is the figure found; the tripwire error is marked resolved in Sentry; any background job that waited during the pause has run. Two things stay, and the readiness page names them: until midnight UTC the tripwire's figure for that day is the day's unpaid spending at the resume plus one level; and the member account, its picture and the Costs change-log entries, which census two lists for David's decision.
 
