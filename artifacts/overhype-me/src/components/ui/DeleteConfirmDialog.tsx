@@ -21,7 +21,7 @@ export function DeleteConfirmDialog({ open, onOpenChange, kind, onConfirm }: {
   const [busy, setBusy] = useState(false);
   const { toast } = useToast();
   const copy = deleteConfirmCopy(kind);
-  const confirm = async () => {
+  const runDelete = async () => {
     setBusy(true);
     try {
       await onConfirm();
@@ -49,7 +49,7 @@ export function DeleteConfirmDialog({ open, onOpenChange, kind, onConfirm }: {
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy} data-testid="delete-confirm-cancel">Cancel</Button>
           <PausedWhenReadOnly>
-            <Button variant="danger" onClick={() => void confirm()} disabled={busy} data-testid="delete-confirm-delete">
+            <Button variant="danger" onClick={() => void runDelete()} disabled={busy} data-testid="delete-confirm-delete">
               {busy ? <BusyLabel>Deleting…</BusyLabel> : "Delete"}
             </Button>
           </PausedWhenReadOnly>
