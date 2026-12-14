@@ -4,7 +4,8 @@ Workstream: Issue #1566. Plan 3 of three (Q56: 1). Plan 1 is
 `PLAN_PHASE17_UX_POLISH.md`; Plan 2 is `PLAN_PHASE17_HYPIUM_PRICES.md`.
 Approved by David 2026-12-13 ("Approved except for q81", with Q81 amended
 as recorded below), against `main` at `7f6693a`. Amendment 1 (2026-12-14)
-records increment 1's outcome and David's change to the enlargement factor.
+records increment 1's outcome and David's change to the enlargement factor;
+Amendment 2 (2026-12-14) records the head-to-head and the Bria fallback.
 
 ## Summary for David
 
@@ -94,6 +95,38 @@ unusable"); picture 8 Bria, Topaz, Recraft.
 - Still owed at build, from the plan: the recipe is confirmed on stored
   unmarked originals, and SeedVR2's fal page is re-checked for the
   excluded-model mark before the Privacy line is written.
+
+## Amendment 2 — the head-to-head, and what a refusal does (2026-12-14)
+
+- **SeedVR2 is confirmed on quality.** At David's request Bria and SeedVR2
+  were run on four more pictures, names hidden. Q89: "They both look good.
+  If I had to say one was better than the other", SeedVR2 on all four. With
+  Amendment 1's rankings he preferred SeedVR2 on five of the six pictures
+  both enlarged.
+- **SeedVR2's own safety checker refuses some pictures the site made.** It
+  returned `content_policy_violation` for one of the seven pictures it was
+  given (a man throwing a grenade on a battlefield), which the site's own
+  checks had passed and Bria enlarged. David chose to turn the checker off
+  (Q90: 1); tested, the request's `enable_safety_checker: false` is not
+  honoured for this fal account and the picture was refused again (Issue
+  #1566, comment 7687033782). Only fal could lift it.
+- **Q91: 1 (David): a picture SeedVR2 refuses goes to Bria**
+  (`bria/upscale/image/exact`, with the factor set explicitly), so the
+  member always gets a maxed picture. This replaces Q90: 1 for the build.
+  - One "Max it" run may therefore make two paid submissions. Both belong
+    to the one run record (M2, M3); a refusal by SeedVR2 is not a failed
+    run and does not release or consume a second place.
+  - If Bria fails too, the run fails as M4 says and the place is released.
+  - Everything the plan requires of "the upscaler" binds both endpoints: the
+    intended size and ratio (M4), the output check, provenance, the cost
+    kind and price verification (M8), vendor cleanup (M9), the Acceptance
+    recordings, and the excluded-model check before the Privacy line.
+  - **The limit:** increment 3 measures how often the fallback fires on
+    stored originals and sizes the daily cap from the blended cost by the
+    Summary's rule; a share above roughly one picture in ten is reported to
+    David before the cap is set.
+- If fal lifts the check for the account, the fallback stays and simply
+  stops firing.
 
 ## Problem
 
