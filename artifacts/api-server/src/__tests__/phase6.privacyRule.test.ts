@@ -14,7 +14,7 @@ import request from "supertest";
 
 import { db } from "@workspace/db";
 import {
-  accountDeletionRequestsTable, factsTable, factGagsTable, imagePromptAttemptsTable, memesTable,
+  accountDeletionRequestsTable, activityFeedTable, factsTable, factGagsTable, imagePromptAttemptsTable, memesTable,
   reactionsTable, shareIntentsTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { eq, inArray, like, sql } from "drizzle-orm";
@@ -193,6 +193,8 @@ after(async () => {
   await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
   await db.delete(factGagsTable).where(inArray(factGagsTable.factId, factIds));
   await db.delete(factsTable).where(inArray(factsTable.id, factIds));
+  // Status changes tell owners in Activity (Phase 17, increment 6b); their entries go before they do.
+  await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
   await photos.tearDown();
 });

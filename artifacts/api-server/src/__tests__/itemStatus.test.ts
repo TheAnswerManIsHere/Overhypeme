@@ -9,7 +9,7 @@ import express from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { contentReportsTable, contentRestrictionsTable, factsTable, imagePromptAttemptsTable, itemStatusRecordsTable, memesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
+import { activityFeedTable, contentReportsTable, contentRestrictionsTable, factsTable, imagePromptAttemptsTable, itemStatusRecordsTable, memesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -113,6 +113,8 @@ after(async () => {
   if (memeIds.length) await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "meme"), inArray(itemStatusRecordsTable.itemKey, memeIds.map(String))));
   if (factIds.length) await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "fact"), inArray(itemStatusRecordsTable.itemKey, factIds.map(String))));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
+  // Status changes tell owners in Activity (Phase 17, increment 6b); their entries go before they do.
+  await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
   await photos.tearDown();
 });

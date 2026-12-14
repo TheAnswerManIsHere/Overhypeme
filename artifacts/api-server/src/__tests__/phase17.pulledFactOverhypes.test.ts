@@ -10,7 +10,7 @@ import request from "supertest";
 
 import { db, pool } from "@workspace/db";
 import {
-  accountDeletionRequestsTable, contentReportsTable, contentRestrictionsTable, creditLedgerTable, factsTable,
+  accountDeletionRequestsTable, activityFeedTable, contentReportsTable, contentRestrictionsTable, creditLedgerTable, factsTable,
   imagePromptAttemptsTable, itemStatusRecordsTable, memesTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
@@ -133,6 +133,8 @@ after(async () => {
   await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   // The ledger goes with its accounts (its only delete is that cascade).
+  // Status changes tell owners in Activity (Phase 17, increment 6b); their entries go before they do.
+  await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
   await photos.tearDown();
 });
