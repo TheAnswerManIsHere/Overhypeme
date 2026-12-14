@@ -5,9 +5,8 @@
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
  * visibility rule): this page shows what it is given.
  */
-import { RETAINED_LINE } from "@/components/library/OwnerItemTile";
 import { MissingItem, missingOf } from "@/components/MissingItem";
-import { pickVoiceLine } from "@/lib/voiceLines";
+import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
@@ -149,7 +148,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
           // The one renderer every fact screen uses, the name in the brand orange (#1384).
           o.factReading
             ? <HighlightedFactText template={o.factReading.template} name={o.factReading.name} pronouns={o.factReading.pronouns} />
-            : o.factText ?? null
+            : o.factText
         }
         byline={o.ownerName ? <>Overhyped by <CreatorName name={o.ownerName} handle={o.ownerHandle} legendary={o.ownerLegendary === true} className="font-bold text-primary" testId="overhype-creator" /> · {made}</> : made}
         reactions={<ReactionRow targetType="overhype" targetId={o.id} initialCounts={o.reactionCounts} initialViewerReactions={o.viewerReactions} ownContent={o.viewerOwns} size="md" />}

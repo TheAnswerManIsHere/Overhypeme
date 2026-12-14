@@ -2,7 +2,7 @@
  * @purpose An admin's takedown of a member's meme, Overhype or photo (image-surface audit R9, Issue #875; Overhypes: plan PLAN_PHASE7_OVERHYPES.md §2): the content leaves every surface at once, its owner cannot restore it, and the content purger removes it from storage on its next hourly run. Quarantined content (a moderation-scan match, held as evidence) is never taken down here: it is already off every surface and must not be purged. Each takedown is recorded as an admin action. Taking down a member's profile photo also ends Google's automatic picture for them (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q16).
  * @subsystem studio
  */
-import { returnCreditOnTakedown } from "./memberPictures/removalReturn";
+import { returnRemovedPictureCredit } from "./credits/pictures";
 import { withItemStatus } from "./itemStatus";
 import { resolveTarget } from "./reports/targets";
 import { releaseVendorCopiesForUploads } from "./vendorCleanup";
@@ -84,9 +84,9 @@ export async function takeDownContent(
         .update(a)
         .set(ended)
         .where(and(eq(a.permalinkSlug, item.key), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE), takeable(a, now)))
-        .returning({ id: a.id, ownerId: a.userId, factId: a.factId });
+        .returning({ attemptId: a.attemptId, ownerId: a.userId, factId: a.factId });
       // The picture itself is removed: its credit returns, once, with the takedown (Phase 17 plan 1, Amendment 1, C).
-      if (row) await returnCreditOnTakedown(tx, row.id);
+      if (row?.attemptId != null) await returnRemovedPictureCredit(row.attemptId, tx);
       return row ? { status: "ok", ownerId: row.ownerId, factId: row.factId, wasProfile: false } : { status: "not_found" };
     }
 

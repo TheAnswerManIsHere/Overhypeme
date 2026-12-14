@@ -253,6 +253,9 @@ export const VOICE = {
 
 export type VoiceKey = keyof typeof VOICE;
 
+/** The plain line an Overhype's owner reads while its fact is off the site, by why (the page and the tile). */
+export const RETAINED_LINE = { pulled: "overhypeFactPulled", removed: "overhypeFactRemoved", held: "overhypeFactHeld" } as const satisfies Record<string, VoiceKey>;
+
 /** Fills `{name}`-style holes. A hole with no value is left as written, so a missing value is visible in a test. */
 export function fill(line: string, values: Readonly<Record<string, string>> = {}): string {
   return line.replace(/\{(\w+)\}/g, (hole, key: string) => values[key] ?? hole);

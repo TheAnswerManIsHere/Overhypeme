@@ -13,15 +13,13 @@ import { useToast } from "@/hooks/use-toast";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
 import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
-import { pickVoiceLine } from "@/lib/voiceLines";
+import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
+import type { FactOff } from "@/components/ai-picture/pictureApi";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { formatShortDate } from "@/lib/formatDate";
 import { KIND_NOUN } from "@/lib/deleteConfirm";
 
 export type OwnedKind = "meme" | "overhype";
-
-/** The plain line its owner reads while an Overhype's fact is off the site, by why (the page reads the same). */
-export const RETAINED_LINE = { pulled: "overhypeFactPulled", removed: "overhypeFactRemoved", held: "overhypeFactHeld" } as const;
 
 /** Everything that differs between the two kinds, in one place. */
 const KIND: Record<OwnedKind, {
@@ -51,7 +49,7 @@ export interface OwnerItemTileProps {
    * The tile shows the lock and "Only you can see this now", and offers nothing that would put it in front of
    * anyone else (no Share, no visibility switch, no link to the fact).
    */
-  factOff?: "pulled" | "held" | "removed" | null;
+  factOff?: FactOff | null;
   createdAt: string;
   madeWithAi: boolean;
   onDelete: () => Promise<void> | void;

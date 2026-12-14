@@ -90,11 +90,16 @@ export async function spendPictureCredit(userId: string, attemptId: number, tx: 
  * returned. Refused by the database if the picture was delivered.
  */
 export async function returnPictureCredit(attemptId: number, tx: Executor): Promise<boolean> {
+  return writePictureReturn("picture_return", attemptId, tx);
+}
+
+/** Copy this picture's spend rows back to their lots as `kind`, once (`(kind, ref, lot)` is unique). */
+async function writePictureReturn(kind: "picture_return" | "picture_removed_return", attemptId: number, tx: Pick<Executor, "select" | "insert">): Promise<boolean> {
   const spent = await tx.select({ userId: creditLedgerTable.userId, credits: creditLedgerTable.credits, lotId: creditLedgerTable.lotId })
     .from(creditLedgerTable)
     .where(and(eq(creditLedgerTable.kind, "picture_spend"), eq(creditLedgerTable.ref, pictureRef(attemptId))));
   if (spent.length === 0) return false;
-  const rows = spent.map((s) => ({ userId: s.userId, kind: "picture_return" as const, credits: -s.credits, ref: pictureRef(attemptId), lotId: s.lotId! }));
+  const rows = spent.map((s) => ({ userId: s.userId, kind, credits: -s.credits, ref: pictureRef(attemptId), lotId: s.lotId! }));
   const written = await tx.insert(creditLedgerTable).values(rows).onConflictDoNothing().returning({ id: creditLedgerTable.id });
   return written.length > 0;
 }
@@ -108,13 +113,7 @@ export async function returnPictureCredit(attemptId: number, tx: Executor): Prom
  * written now. The caller decides that the picture is removed by a decision (`memberPictures/removalReturn.ts`).
  */
 export async function returnRemovedPictureCredit(attemptId: number, tx: Pick<Executor, "select" | "insert">): Promise<boolean> {
-  const spent = await tx.select({ userId: creditLedgerTable.userId, credits: creditLedgerTable.credits, lotId: creditLedgerTable.lotId })
-    .from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.kind, "picture_spend"), eq(creditLedgerTable.ref, pictureRef(attemptId))));
-  if (spent.length === 0) return false;
-  const rows = spent.map((s) => ({ userId: s.userId, kind: "picture_removed_return" as const, credits: -s.credits, ref: pictureRef(attemptId), lotId: s.lotId! }));
-  const written = await tx.insert(creditLedgerTable).values(rows).onConflictDoNothing().returning({ id: creditLedgerTable.id });
-  return written.length > 0;
+  return writePictureReturn("picture_removed_return", attemptId, tx);
 }
 
 /** Whether this picture's credit was spent and whether it was returned. */

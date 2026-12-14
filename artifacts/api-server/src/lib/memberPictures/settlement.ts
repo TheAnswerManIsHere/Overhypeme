@@ -12,6 +12,7 @@
  */
 import { restrictOnArrival } from "../reports/arrival";
 import { publiclyAvailable } from "../itemStatus";
+import { DECIDED_REMOVAL } from "../reports/restrictionSql";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { asyncJobsTable, db, imagePromptAttemptsTable, userAiImagesTable, type ImagePromptAttempt } from "@workspace/db";
 import { pictureCreditState, pictureHasLedgerRow, returnedPictures, returnPictureCredit } from "../credits/pictures";
@@ -187,8 +188,7 @@ async function recordDeliveryOutcome(tx: Executor, attemptId: number, aiImageId:
   const isPublic = await publiclyAvailable(tx as never, "overhype", aiImageId);
   const { rows } = await tx.execute<{ report_id: string | null }>(sql`
     SELECT cr.report_id FROM content_restrictions cr LEFT JOIN content_reports rr ON rr.id = cr.report_id
-    WHERE cr.target_kind = 'overhype' AND cr.target_key = ${String(aiImageId)} AND cr.lifted_at IS NULL -- the test of removedByDecisionSql
-      AND (rr.resolution IN ('upheld', 'child_safety') OR cr.cause = 'child_safety')
+    WHERE cr.target_kind = 'overhype' AND cr.target_key = ${String(aiImageId)} AND cr.lifted_at IS NULL AND ${DECIDED_REMOVAL}
     ORDER BY cr.id LIMIT 1`);
   const reportId = rows[0]?.report_id == null ? null : Number(rows[0].report_id);
   await tx.update(imagePromptAttemptsTable)

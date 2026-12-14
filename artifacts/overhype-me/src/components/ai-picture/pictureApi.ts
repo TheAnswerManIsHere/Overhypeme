@@ -194,6 +194,9 @@ export function overhypePagePath(factId: string | number, opts: { gagId?: number
 }
 
 /** An Overhype's own page, as `GET /api/overhypes/:slug` answers it. The owner's fields are present only for the owner. */
+/** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): the server's one reading of it. */
+export type FactOff = "pulled" | "held" | "removed";
+
 export interface OverhypeView {
   /** The reaction row's target id. */
   id: number;
@@ -207,7 +210,7 @@ export interface OverhypeView {
    * Why its fact is off the site, when it is (Phase 17 plan 1, Amendment 1): then only its owner gets the
    * page, and nothing on it may put the Overhype in front of anyone else.
    */
-  factOff?: "pulled" | "held" | "removed" | null;
+  factOff?: FactOff | null;
   imageUrl: string;
   /** "Made with AI" is drawn into the picture; false only for one made before marked copies (#1398). */
   marked?: boolean;

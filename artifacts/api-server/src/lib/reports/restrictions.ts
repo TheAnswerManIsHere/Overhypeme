@@ -25,7 +25,7 @@ import {
   type RestrictionCause,
 } from "@workspace/db/schema";
 import { hasStatusRecord, publiclyAvailable, settleFactStatus, settleItemStatus, withFactStatus } from "../itemStatus";
-export { restrictedSql, notRestrictedSql, keyOf, rowRestricted, rowNotRestricted, factPublic, factPublicRaw, removedByDecisionSql, rowRemovedByDecision, factOffSql, type FactOff } from "./restrictionSql";
+export { restrictedSql, notRestrictedSql, keyOf, rowRestricted, rowNotRestricted, factPublic, factPublicRaw, removedByDecisionSql, rowRemovedByDecision, factOffSql, DECIDED_REMOVAL, type FactOff } from "./restrictionSql";
 
 export type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
 

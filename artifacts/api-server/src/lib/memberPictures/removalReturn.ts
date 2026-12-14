@@ -1,15 +1,15 @@
 /**
- * @purpose A removed Overhype returns its credit (Phase 17 plan 1, Amendment 1, C; David's Q61: 1 and Q93: 1): the one place that decides an Overhype's picture is removed by a decision, and writes the return in that decision's own transaction. Called by every writer that can make that so — a restriction placed (`placeRestriction`: a child-safety confirmation, a known copy or same-photo picture under an already decided report), a report closed (`settleDecided`, which covers every Overhype under it, a hold placed before the decision included) and an admin's takedown. Never by the item status record's recalculation, so an unrelated change never refunds an old removal.
+ * @purpose A removed Overhype returns its credit (Phase 17 plan 1, Amendment 1, C; David's Q61: 1 and Q93: 1): the one place that decides an Overhype's picture is removed by a decision, and writes the return in that decision's own transaction. Called by every writer that can make that so — a restriction placed (`placeRestriction`: a child-safety confirmation, a known copy or same-photo picture under an already decided report) and a report closed (`settleDecided`, which covers every Overhype under it, a hold placed before the decision included). An admin's takedown calls `returnRemovedPictureCredit` itself, since a takedown is a removal by definition. Never by the item status record's recalculation, so an unrelated change never refunds an old removal.
  * @subsystem membership
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { contentRestrictionsTable, userAiImagesTable } from "@workspace/db/schema";
 import type { db } from "@workspace/db";
+import { returnRemovedPictureCredit } from "../credits/pictures";
+import { rowRemovedByDecision } from "../reports/restrictionSql";
 
 /** The removal's own transaction (or anything that can read and insert like it). */
 type Executor = Pick<typeof db, "select" | "insert">;
-import { returnRemovedPictureCredit } from "../credits/pictures";
-import { rowRemovedByDecision } from "../reports/restrictionSql";
 
 /**
  * Return each Overhype's credit whose picture a decision now removes: an unlifted restriction that is a
@@ -23,14 +23,6 @@ export async function returnCreditIfRemoved(tx: Executor, aiImageIds: readonly n
   const rows = await tx.select({ attemptId: a.attemptId })
     .from(a)
     .where(and(inArray(a.id, ids), rowRemovedByDecision("overhype")));
-  return returnFor(tx, rows);
-}
-
-/** An admin's takedown removes the picture itself: its credit is returned in the takedown's transaction. */
-export async function returnCreditOnTakedown(tx: Executor, aiImageId: number): Promise<number> {
-  const a = userAiImagesTable;
-  const rows = await tx.select({ attemptId: a.attemptId }).from(a)
-    .where(eq(a.id, aiImageId));
   return returnFor(tx, rows);
 }
 

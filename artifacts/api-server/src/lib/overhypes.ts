@@ -3,7 +3,7 @@
  * @subsystem studio
  */
 import { isSomeoneSubject } from "./imagePrompt/likenessRule";
-import { factOffSql, factPublic, rowRestricted, type FactOff } from "./reports/restrictions";
+import { factOffSql, rowRestricted, type FactOff } from "./reports/restrictions";
 import type { Request } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -95,8 +95,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
     .select({
       id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a), restricted: rowRestricted("overhype"),
       factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt, reactionCounts: a.reactionCounts,
-      factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
-      factOff: factOffSql(),
+      factOff: factOffSql(), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
       memberSubject: imagePromptAttemptsTable.memberSubject,
       ownerName: usersTable.displayName,
@@ -116,8 +115,9 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   const factReading = drawnAs && template ? { template, name: drawnAs.name, pronouns: drawnAs.pronouns ?? "they/them" } : null;
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null, ownerHandle: row.ownerHandle ?? null, ownerLegendary: row.ownerLegendary === true,
-    isPublic: row.isPublic, isLive: row.isLive, restricted: row.restricted, factId: row.factId, factIsActive: row.factIsActive,
-    factOff: row.factOff ?? null,
+    isPublic: row.isPublic, isLive: row.isLive, restricted: row.restricted, factId: row.factId,
+    // Public exactly when it is not off: one reading of the fact's state, not two.
+    factIsActive: row.factOff == null, factOff: row.factOff ?? null,
     storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, reactionCounts: row.reactionCounts, shape: shapeOf(row.renderControls), drawnAs,
     factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),
     factReading,

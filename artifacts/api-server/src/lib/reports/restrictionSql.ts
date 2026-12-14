@@ -31,10 +31,15 @@ export function notRestrictedSql(kind: ReportTargetKind, key: SQL): SQL<boolean>
 export function removedByDecisionSql(kind: ReportTargetKind, key: SQL): SQL<boolean> {
   return sql<boolean>`EXISTS (
     SELECT 1 FROM content_restrictions cr LEFT JOIN content_reports rr ON rr.id = cr.report_id
-    WHERE cr.target_kind = ${kind} AND cr.target_key = (${key})::text AND cr.lifted_at IS NULL
-      AND (rr.resolution IN ('upheld', 'child_safety') OR cr.cause = 'child_safety')
+    WHERE cr.target_kind = ${kind} AND cr.target_key = (${key})::text AND cr.lifted_at IS NULL AND ${DECIDED_REMOVAL}
   )`.mapWith(Boolean);
 }
+
+/**
+ * The one statement of a decided removal, over an unlifted restriction `cr` left-joined to its report `rr`:
+ * the report was upheld or confirmed for child safety, or the restriction is child safety's own.
+ */
+export const DECIDED_REMOVAL = sql`(rr.resolution IN ('upheld', 'child_safety') OR cr.cause = 'child_safety')`;
 
 function qualified(table: PgTable, column: PgColumn): SQL {
   return sql`${sql.identifier(getTableName(table))}.${sql.identifier(column.name)}`;
