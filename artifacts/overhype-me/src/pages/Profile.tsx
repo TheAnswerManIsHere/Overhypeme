@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { SubscriptionPanel } from "@/components/SubscriptionPanel";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
 import { EmailChoicesSection } from "@/components/account/EmailChoicesSection";
-import { Star, X, Pencil, AlertTriangle, CheckCircle, Camera, Loader2, Clock, Crown } from "lucide-react";
+import { Star, X, Pencil, AlertTriangle, CheckCircle, Camera, Loader2, Clock, Crown, ShieldCheck } from "lucide-react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { CreditsCard } from "@/components/account/CreditsCard";
@@ -54,16 +54,12 @@ export default function Profile() {
   // `/profile#<section>` lands at that section once it exists (Issue #1531).
   useProfileSectionLanding();
   // `realRole` is the toggle-INDEPENDENT admin status; `role` is the
-  // preview-aware effective one. Round 6 of PR #425's review found this page
-  // aliasing `isRealAdmin` to `role === "admin"`, which meant every admin
-  // control here — including the only way to leave view-as-user mode — vanished
-  // the moment an admin turned preview on. This page carries the PUBLIC-SITE
-  // Exit/Resume Admin control -- the header avatar navigates here rather than
-  // opening a menu (#565). It is not the only one: AdminLayout's "Viewing as
-  // a user" panel renders its own Resume admin button on every /admin route,
-  // backed by the same toggle endpoint.
+  // preview-aware effective one. The header's Admin Panel button reads
+  // `realRole`, so an admin whose session is still previewing as a user
+  // (the toggle endpoint and AdminLayout's Resume admin remain) can reach the
+  // console and switch back there. Round 6 of PR #425 found this page reading
+  // `role`, which hid every admin control during preview.
   const isRealAdmin = realRole === "admin";
-  const isAdminModeOn = role === "admin";
   const queryClient = useQueryClient();
   const { data: profile, isLoading } = useGetMyProfile({
     query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, retry: false }
@@ -379,11 +375,27 @@ export default function Profile() {
             >
               {profile.displayName ?? profile.email}
             </h1>
+            {/* The email identifies the account, so it sits under the name (David, 2026-12-15). */}
+            {profile.displayName && profile.email && (
+              <p className="mt-3 text-base sm:text-lg text-muted-foreground break-all" data-testid="profile-header-email">
+                {profile.email}
+              </p>
+            )}
           </div>
-          {!isLegendaryMember && (
-            <Button onClick={() => setLocation("/pricing")} className="gap-2 self-start sm:self-auto shrink-0" data-testid="profile-go-legendary">
-              <Crown className="w-4 h-4" /> Go Legendary
-            </Button>
+          {(isRealAdmin || !isLegendaryMember) && (
+            <div className="flex flex-wrap gap-2 self-start sm:self-auto shrink-0">
+              {/* An admin's way into the console, at the top so it needs no scroll (David, 2026-12-15). */}
+              {isRealAdmin && (
+                <Button variant="outline" onClick={() => setLocation("/admin")} className="gap-2 border-primary/40 text-primary hover:text-primary hover:border-primary" data-testid="profile-admin-panel">
+                  <ShieldCheck className="w-4 h-4" /> Admin Panel
+                </Button>
+              )}
+              {!isLegendaryMember && (
+                <Button onClick={() => setLocation("/pricing")} className="gap-2" data-testid="profile-go-legendary">
+                  <Crown className="w-4 h-4" /> Go Legendary
+                </Button>
+              )}
+            </div>
           )}
         </header>
 
@@ -446,7 +458,7 @@ export default function Profile() {
         <ProfileGroup id={PROFILE_SECTIONS.account} title="Account">
           <EmailAddressCard profile={profile} />
           <SignInCard profile={profile} linkSuccess={linkSuccess} linkError={linkError} />
-          <SessionCard email={profile.email} isRealAdmin={isRealAdmin} isAdminModeOn={isAdminModeOn} />
+          <SessionCard email={profile.email} />
         </ProfileGroup>
 
         <ProfileGroup id={PROFILE_SECTIONS.membership} title="Membership and credits">

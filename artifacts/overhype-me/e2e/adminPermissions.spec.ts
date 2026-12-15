@@ -10,8 +10,10 @@
  * photo upload through object storage — and stay manual.
  *
  * Covered here:
- *   - steps 6, 7  — Exit Admin leaves admin mode, drops the Admin row's
- *                   entitlements, and leaves the way back visible
+ *   - steps 6, 7  — preview mode drops the Admin row's entitlements, and
+ *                   Profile's Admin Panel still leads back. Profile's Exit
+ *                   Admin button was removed (David, 2026-12-15), so preview
+ *                   is entered through the toggle endpoint here
  *   - step  8     — /admin while previewing explains itself instead of refusing
  *   - step  9     — Resume admin restores the console
  *   - steps 1-3   — the Admin grid row grants a capability the account's own
@@ -184,42 +186,43 @@ test.describe("Admin · permissions core", () => {
    * session — at the resolver, and on a gated product surface. (Codex, #570
    * round 1.)
    */
-  test("Exit Admin drops the Admin row's entitlements, and leaves a way back", async ({ page }) => {
+  test("preview mode drops the Admin row's entitlements, and Profile's Admin Panel still leads back", async ({ page }) => {
     const storedTier = await establishGridPremise(page);
 
-    // Step 6 starts at the AVATAR, not at /profile. Navigating straight to
-    // the page would assert the button while leaving unproven the one hop the
-    // document tells David to take -- and that hop is load-bearing: the
-    // account-menu dropdown `AccountMenu` renders is mounted nowhere, so the
-    // avatar navigates instead of opening it. Mount that component and this
-    // navigation silently changes under four rewritten UAT steps.
-    // (Codex, #575 round 1.)
+    // Starts at the AVATAR, not at /profile: the avatar navigates to Profile
+    // (no dropdown is mounted, AccountMenu.tsx), and that hop is the one an
+    // admin takes. (Codex, #575 round 1.)
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const avatar = page.getByRole("button", { name: /Open your profile/i });
     await expect(avatar, "an authenticated header should offer the avatar control").toBeVisible({ timeout: 30_000 });
     await avatar.click();
-    await expect(
-      page,
-      "tapping the avatar should land on Profile, which is where Exit Admin lives",
-    ).toHaveURL(/\/profile\/?$/, { timeout: 30_000 });
+    await expect(page, "tapping the avatar should land on Profile").toHaveURL(/\/profile\/?$/, { timeout: 30_000 });
 
-    const exit = page.getByRole("button", { name: /Exit Admin/i });
-    const resume = page.getByRole("button", { name: /Resume Admin/i });
+    const adminPanel = page.getByTestId("profile-admin-panel");
+    await expect(adminPanel, "an admin should be offered the Admin Panel at the top of Profile").toBeVisible({ timeout: 30_000 });
 
-    await expect(exit, "an admin in admin mode should be offered the way out").toBeVisible({ timeout: 30_000 });
-    await expect(resume, "...and not simultaneously the way back in").toHaveCount(0);
+    // The header names the account: the email sits under the display name,
+    // or is the heading itself when there is no display name (David, 2026-12-15).
+    const me = await (await page.context().request.get("/api/users/me")).json();
+    expect(me.email, "the dev admin should have an email to show").toBeTruthy();
+    const header = page.locator("header").filter({ has: page.getByTestId("profile-admin-panel") });
+    if (me.displayName) {
+      await expect(header.getByTestId("profile-header-email"), "the email should sit under the name").toHaveText(me.email);
+    } else {
+      await expect(header.getByRole("heading", { level: 1 }), "with no display name the email is the heading").toHaveText(me.email);
+    }
     expect(
       (await readAuthState(page)).allowed,
       `in admin mode the Admin row should grant ${FEATURE}, which tier "${storedTier}" does not`,
     ).toBe(true);
 
-    await exit.click();
+    await enterPreviewMode(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
 
-    // Step 7 is the anti-lockout property: before PR425 every entry point was
-    // hidden once you left, so this asserts the way back EXISTS, not merely
-    // that the way out stopped rendering.
-    await expect(resume, "leaving admin mode must leave a way back").toBeVisible({ timeout: 30_000 });
-    await expect(exit, "...and the way out should be gone").toHaveCount(0);
+    // Step 7 is the anti-lockout property: a previewing admin must still have
+    // a way back. The Admin Panel reads the real role, so it stays, and the
+    // console it opens carries Resume admin (the tests below).
+    await expect(adminPanel, "a previewing admin must still be offered the way into the console").toBeVisible({ timeout: 30_000 });
 
     // Step 6's substance. The resolver half...
     expect(
@@ -402,7 +405,7 @@ const profileAvatar = (page: Page) => page.locator("img.rounded-full.object-cove
 /**
  * The resolver's answer for one feature, for this session. Read through the
  * context's request client (same session cookie), not an in-page fetch, which
- * a navigation — Resume Admin's, for one — aborts mid-flight.
+ * a navigation — Resume admin's, for one — aborts mid-flight.
  */
 async function allowed(page: Page, feature: string): Promise<boolean> {
   const body = await (await page.context().request.get("/api/auth/user")).json();
@@ -423,11 +426,11 @@ async function adminRowOnlyGrants(page: Page, feature: string): Promise<string> 
 test.describe("7b — Admin permissions on the features the steps name (PR425, PR242, PR472)", () => {
 
   // PR425 steps 6, 10 and 12, and R8.
-  test("Exit Admin hides the Admin Panel and withdraws private memes; Resume Admin on Profile restores them", async ({ page }) => {
+  test("preview mode withdraws private memes; Resume admin in the console restores them", async ({ page }) => {
     await loginAsAdmin(page);
     await adminRowOnlyGrants(page, "meme_private_visibility");
     await page.goto("/profile", { waitUntil: "domcontentloaded" });
-    const adminPanel = page.getByRole("button", { name: "Admin Panel" }).filter({ visible: true });
+    const adminPanel = page.getByTestId("profile-admin-panel");
     await expect(adminPanel, "in admin mode Profile offers the Admin Panel").toBeVisible();
 
     // R8 — the admin's notification preferences are visible and a toggle saves.
@@ -452,16 +455,16 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
     }
 
     expect(await allowed(page, "meme_private_visibility"), "in admin mode the Admin row grants private memes").toBe(true);
-    await page.getByRole("button", { name: /Exit Admin/i }).filter({ visible: true }).click();
-    await expect(page.getByRole("button", { name: /Resume Admin/i }).filter({ visible: true })).toBeVisible({ timeout: 30_000 });
-    await expect(adminPanel, "PR425 step 6: after Exit Admin, Profile should not show the Admin Panel button").toHaveCount(0);
-    expect(await allowed(page, "meme_private_visibility"), "PR425 step 10: after Exit Admin the admin no longer holds private memes").toBe(false);
+    await enterPreviewMode(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(adminPanel, "a previewing admin still reaches the console from Profile, where Resume admin lives").toBeVisible({ timeout: 30_000 });
+    expect(await allowed(page, "meme_private_visibility"), "PR425 step 10: while previewing the admin no longer holds private memes").toBe(false);
 
-    await page.getByRole("button", { name: /Resume Admin/i }).filter({ visible: true }).click();
+    await adminPanel.click();
+    await page.getByTestId("admin-resume").click();
     await expect
-      .poll(() => allowed(page, "meme_private_visibility"), { message: "PR425 step 12: after Resume Admin the admin holds private memes again" })
+      .poll(() => allowed(page, "meme_private_visibility"), { message: "PR425 step 12: after Resume admin the admin holds private memes again" })
       .toBe(true);
-    await expect(page.getByRole("button", { name: /Exit Admin/i }).filter({ visible: true })).toBeVisible({ timeout: 30_000 });
   });
 
   // PR425 step 11 — "nothing you can toggle in Features can cost you console access".

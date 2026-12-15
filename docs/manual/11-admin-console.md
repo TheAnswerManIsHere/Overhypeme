@@ -46,12 +46,14 @@ count that could not be read is simply not shown, so an empty badge is not
 proof that nothing waits — the dashboard, which names a source it could not
 check, is the place to be sure.
 
-An admin can also switch into "view as user" mode to see the product the
-way an ordinary member does — the console stays reachable underneath, and
-a control on the profile page and inside the console itself (labeled
-Resume Admin while previewing) switches back. Access to the console
-itself never depends on this toggle either way: it's a preview of what a
-regular account sees, not a separate permission level.
+The console also knows a "view as user" mode, in which an admin sees the
+product the way an ordinary member does while keeping console access
+underneath. The profile page's Exit Admin button that entered it was
+removed in December 2026, so nothing in the interface enters it any more;
+a session already in it is switched back by the console's own Resume admin
+control, which the profile page's Admin Panel button still reaches. Access
+to the console never depends on this toggle either way: it's a preview of
+what a regular account sees, not a separate permission level.
 
 ### The dashboard: what needs you now
 
