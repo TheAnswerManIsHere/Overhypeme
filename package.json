@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "postgres": "^3.4.8",
-    "stripe": "20.0.0",
+    "stripe": "22.6.2",
     "stripe-replit-sync": "1.0.0"
   },
   "pnpm": {

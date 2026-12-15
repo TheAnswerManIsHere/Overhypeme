@@ -49,6 +49,7 @@
 import type Stripe from "stripe";
 import type { StripeApi } from "./stripeApi.js";
 import type { StripeDriver } from "./stripeDriverTypes.js";
+import { STRIPE_API_VERSION } from "./stripeApiVersion.js";
 import { StripeFakeUnsupportedError } from "./stripeFakeErrors.js";
 import { FAKE_ACCOUNT_ID, FAKE_PRICES, FAKE_PRODUCTS } from "./stripeFakeFixture.js";
 import { getSiteBaseUrl } from "./siteUrl.js";
@@ -509,6 +510,7 @@ export const fakeStripeDriver: StripeDriver = {
     const sync = new StripeSync({
       poolConfig: { connectionString: process.env.DATABASE_URL!, max: 2 },
       stripeSecretKey: secretKey,
+      stripeApiVersion: STRIPE_API_VERSION,
       ...(webhookSecret ? { stripeWebhookSecret: webhookSecret } : {}),
     });
     // The library builds its own SDK client in its constructor, with no way to

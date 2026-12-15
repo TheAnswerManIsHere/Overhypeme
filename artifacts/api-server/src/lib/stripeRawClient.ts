@@ -19,6 +19,7 @@ import {
   STRIPE_MAX_NETWORK_RETRIES,
   STRIPE_REQUEST_TIMEOUT_MS,
 } from "./membershipTiming.js";
+import { STRIPE_API_VERSION } from "./stripeApiVersion.js";
 
 /** The env var holding the secret key for a mode. Exactly one per mode, no fallback. */
 export function stripeSecretVarFor(liveMode: boolean): string {
@@ -37,7 +38,7 @@ export function stripeAccountVarFor(liveMode: boolean): string {
 
 export function createRawStripeClient(secretKey: string): Stripe {
   return new Stripe(secretKey, {
-    apiVersion: "2025-08-27.basil" as Stripe.LatestApiVersion,
+    apiVersion: STRIPE_API_VERSION,
     // The SDK defaults are DEFAULT_TIMEOUT = 80000 with maxNetworkRetries = 2,
     // and this call passed neither — so one degraded retrieval could legitimately
     // run 80 seconds, and with retries nearer four minutes, against a 60-second

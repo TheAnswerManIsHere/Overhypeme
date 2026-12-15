@@ -26,7 +26,7 @@
 import type Stripe from "stripe";
 import type { StripeApi } from "../stripeApi";
 import { logger } from "../logger";
-import { listAllPages } from "../entitlementVerification";
+import { asId, listAllPages } from "../entitlementVerification";
 import { productGrantsMembership } from "../membershipPricing";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import { claimPackLease, readMoney, releasePackLease, type PackPrepared } from "./pack";
@@ -55,7 +55,7 @@ function parseCredits(raw: string | undefined): number | null {
 export function creditPeriodOf(price: Pick<Stripe.Price, "recurring"> | null | undefined): "month" | "year" | null {
   const r = price?.recurring;
   if (!r || r.interval_count !== 1) return null;
-  return r.interval === "month" || r.interval === "year" ? r.interval : null;
+  return r.interval === "month" ? "month" : r.interval === "year" ? "year" : null;
 }
 
 /** The credits a membership product grants per paid period, or null when it grants none. Fails closed. */
@@ -106,7 +106,8 @@ function isFullPeriodSubscriptionLine(line: Line): boolean {
     && (line.quantity ?? 0) === 1;
 }
 
-const priceIdOf = (line: Line): string | null => line.pricing?.price_details?.price ?? null;
+// Expandable since Clover: an id, or the Price itself when a caller expanded it.
+const priceIdOf = (line: Line): string | null => asId(line.pricing?.price_details?.price);
 
 /** The PaymentIntent that paid the invoice, or null when none did; a failed or incomplete read throws. */
 export async function paymentIntentForInvoice(stripe: StripeApi, invoiceId: string): Promise<string | null> {

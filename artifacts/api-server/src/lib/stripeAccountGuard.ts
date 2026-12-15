@@ -23,9 +23,9 @@
  *    (`stripe-replit-sync/dist/index.js:577-604`). A first mismatched boot
  *    therefore stores the wrong account against that key's hash and every later
  *    boot resolves it locally — a guard built on it grows quieter precisely in
- *    the case it exists to catch. `accounts.retrieve()` with no argument maps at
- *    the pinned `stripe@20.0.0` to `{ method: 'GET', fullPath: '/v1/account' }`
- *    (`node_modules/stripe/cjs/resources/Accounts.js:22-27`): non-mutating, and
+ *    the case it exists to catch. `accounts.retrieve(null)` maps at the pinned
+ *    `stripe@22.6.2` to `GET /v1/account` (`node_modules/stripe/cjs/resources/
+ *    Accounts.js:22-28`; 22.x requires the explicit `null`): non-mutating, and
  *    `/v1/account` takes no account parameter so it can only resolve to the
  *    account behind the presented key.
  *
@@ -167,7 +167,7 @@ let retrieveAccountId: (secretKey: string) => Promise<string> = async (secretKey
   const stripe = stripeDriver().createClient(secretKey);
   // No argument: GET /v1/account, which resolves to the account behind THIS
   // key. Never `getAccountId()` — see point 1 in the module header.
-  const account = await stripe.accounts.retrieve();
+  const account = await stripe.accounts.retrieve(null);
   return account.id;
 };
 
