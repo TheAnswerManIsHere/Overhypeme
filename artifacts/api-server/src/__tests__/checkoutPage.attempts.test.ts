@@ -186,7 +186,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       const params = account.sessionParams.get(sessionId)!;
       assert.equal(params.ui_mode, "form");
       assert.deepEqual(params.payment_method_types, ["card"], "card only, in the form the Dahlia version accepts");
-      assert.equal(params.wallet_options?.link?.display, "never", "no Link inside the form");
+      assert.equal(params.wallet_options, undefined, "Link's save-my-information is left on inside the form (David, 2026-12-15)");
       assert.equal(params.subscription_data?.billing_mode?.type, "classic");
       assert.equal(params.success_url, undefined);
       assert.equal(params.cancel_url, undefined);
@@ -202,7 +202,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       const params = account.sessionParams.get(sessionId)!;
       assert.equal(params.ui_mode, "form");
       assert.deepEqual(params.payment_method_types, ["card"]);
-      assert.equal(params.wallet_options?.link?.display, "never");
+      assert.equal(params.wallet_options, undefined);
       assert.deepEqual(res.body.summary, { kind: "pack", name: "Credit pack (fake account)", credits: FAKE_PACK_CREDITS });
     });
 
