@@ -161,7 +161,6 @@ describe("POST /admin/stripe/sync — concurrency", () => {
       async syncSubscriptions() { return { synced: 0 }; },
       async syncInvoices() { return { synced: 0 }; },
       async syncCharges() { return { synced: 0 }; },
-      async syncPaymentMethods() { return { synced: 0 }; },
     };
     runScopedSync(driver);
     assert.equal(isSyncRunning(), true, "test setup: lock should be held");

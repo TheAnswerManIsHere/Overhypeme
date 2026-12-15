@@ -20,8 +20,7 @@ type SyncResource =
   | "customers"
   | "subscriptions"
   | "invoices"
-  | "charges"
-  | "payment_methods";
+  | "charges";
 
 interface SyncResourceStatus {
   resource: SyncResource;
@@ -47,7 +46,6 @@ const RESOURCE_LABELS: Record<SyncResource, string> = {
   subscriptions: "Subscriptions",
   invoices: "Invoices",
   charges: "Charges",
-  payment_methods: "Payment Methods",
 };
 
 // Display order — mirrors the server's SYNC_RESOURCES ordering so the panel
@@ -60,7 +58,6 @@ const RESOURCE_DISPLAY_ORDER: readonly SyncResource[] = [
   "subscriptions",
   "invoices",
   "charges",
-  "payment_methods",
 ];
 
 function formatRelative(iso: string | null): string {
@@ -665,7 +662,7 @@ export default function AdminBilling() {
                 className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 text-xs gap-1.5 text-muted-foreground hover:text-foreground flex-1 sm:flex-none"
                 onClick={() => void fullSyncStripe()}
                 disabled={syncing}
-                title="Full backfill — syncs all resources including customers, subscriptions, and payment methods"
+                title="Full backfill — syncs all resources including customers, subscriptions, invoices and charges"
               >
                 {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 Full sync

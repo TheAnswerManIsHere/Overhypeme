@@ -4,11 +4,27 @@
  */
 import type { SyncObject } from "stripe-replit-sync";
 
+/** Every type the library can backfill on its own. */
+type BackfillableType = Exclude<SyncObject, "all" | "customer_with_entitlements">;
+
 /**
- * Every type the library's `object: "all"` backfill syncs, in its order
- * (`stripe-replit-sync` `syncBackfill`, case "all"). Checkout Sessions last.
+ * Types the start-up backfill deliberately leaves out, each with its reason.
+ *
+ * `payment_method`: Stripe lists payment methods per customer only, so this
+ * stage costs one Stripe call per customer on every run — 100,000 calls at
+ * 100,000 customers, against the rate limit checkout and webhooks share.
+ * Nothing in the product reads `stripe.payment_methods`; the library's
+ * payment-method webhook handlers keep it current at no per-customer cost
+ * (Issue #1923, PLAN_STRIPE_PM_SYNC.md).
  */
-export const BACKFILL_STAGES: readonly Exclude<SyncObject, "all" | "customer_with_entitlements">[] = [
+const SKIPPED_STAGES = ["payment_method"] as const satisfies readonly BackfillableType[];
+
+/**
+ * Every type the start-up backfill syncs, in the library's `object: "all"`
+ * order (`stripe-replit-sync` `syncBackfill`, case "all") minus the skips.
+ * Checkout Sessions last.
+ */
+export const BACKFILL_STAGES = [
   "product",
   "price",
   "plan",
@@ -18,7 +34,6 @@ export const BACKFILL_STAGES: readonly Exclude<SyncObject, "all" | "customer_wit
   "invoice",
   "charge",
   "setup_intent",
-  "payment_method",
   "payment_intent",
   "tax_id",
   "credit_note",
@@ -26,16 +41,17 @@ export const BACKFILL_STAGES: readonly Exclude<SyncObject, "all" | "customer_wit
   "early_fraud_warning",
   "refund",
   "checkout_sessions",
-];
+] as const satisfies readonly Exclude<BackfillableType, (typeof SKIPPED_STAGES)[number]>[];
 
 /**
- * Every type the library can backfill, checked by the compiler: a type a
- * library upgrade adds is a compile error here until it is placed in the
- * order above, so it is never silently left out of the start-up backfill.
+ * Every type the library can backfill is placed, checked by the compiler: a
+ * stage dropped from the list above, or a type a library upgrade adds, is a
+ * compile error here until it is listed as a stage or as a skip with its
+ * reason. A skipped type put back into the stages fails the `satisfies` above.
  */
-const EVERY_TYPE_LISTED: Record<(typeof BACKFILL_STAGES)[number], true> & Record<Exclude<SyncObject, "all" | "customer_with_entitlements">, true> =
-  Object.fromEntries(BACKFILL_STAGES.map((stage) => [stage, true])) as Record<Exclude<SyncObject, "all" | "customer_with_entitlements">, true>;
-void EVERY_TYPE_LISTED;
+type UnplacedType = Exclude<BackfillableType, (typeof BACKFILL_STAGES)[number] | (typeof SKIPPED_STAGES)[number]>;
+const EVERY_TYPE_PLACED: [UnplacedType] extends [never] ? true : UnplacedType = true;
+void EVERY_TYPE_PLACED;
 
 /** A backfill in which some types failed; every other type was synced. */
 export class PartialBackfillError extends Error {
