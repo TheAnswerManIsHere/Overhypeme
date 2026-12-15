@@ -183,8 +183,9 @@ export function scanProse(rel, raw) {
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (/^\s*```/.test(line)) { fenced = !fenced; continue; }
-    if (fenced || !MENTION.test(line)) continue;
-    const prose = allowed(rel, line.replace(/`[^`]*`/g, "").replace(/<!--.*?-->/g, "").replace(/\]\([^)]*\)/g, "]"));
+    // A line that is only an HTML comment (a page's support category, a guard marker) is not read by anyone.
+    if (fenced || !MENTION.test(line) || /^\s*<!--[^]*-->\s*$/.test(line)) continue;
+    const prose = allowed(rel, line.replace(/`[^`]*`/g, "").replace(/\]\([^)]*\)/g, "]"));
     const words = hits(prose);
     if (words.length) out.push({ line: i + 1, word: words[0], text: line.trim().slice(0, 120) });
   }

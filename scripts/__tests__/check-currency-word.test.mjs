@@ -53,6 +53,7 @@ test("help, Manual and legal prose is read outside front matter, code and link t
   assert.deepEqual(prose("---\ntitle: credits\n---\nAll Hypium."), []);
   assert.deepEqual(prose("See `credits` and [the page](credits-and-membership.md).\n```\ncredits\n```"), []);
   assert.deepEqual(prose("Facts stay, credited to a former member."), []);
+  assert.deepEqual(prose("<!-- support-category: credits -->\n# Hypium"), [], "a comment-only line");
 });
 
 test("generated output and test fixtures are outside it", () => {
