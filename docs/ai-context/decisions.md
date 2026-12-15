@@ -13,6 +13,12 @@
 
 ---
 
+### 2026-12-15 · Buying happens on Overhype.me's own checkout page; no purchase leaves the site (Issue #1903; PLAN_OWN_CHECKOUT_PAGE.md)
+- **Decision:** Legendary membership and Hypium packs are bought on `/checkout`, our own page, with Stripe's embedded form (`ui_mode: "form"`) inside it. No purchase path sends a buyer to checkout.stripe.com; Stripe's hosted page is no longer used for purchases. "Manage billing" still opens Stripe's own billing portal, unchanged.
+- **Why:** David's plan, approved 2026-12-15: the hosted page could take only our colours, one font and a logo, so paying felt like leaving the product, and a future phone app needs a purchase page at an address of ours. Both phases merged (PR #1905 — Checkout, Phase 1: move Stripe to the Dahlia API version; PR #1909 — Checkout, Phase 2: the checkout page on overhype.me) and David's UAT on the dev site passed on 2026-12-15: a Legendary purchase, a pack with a bank-verification card and a declined card, none leaving the site.
+- **Reference:** `artifacts/overhype-me/src/pages/Checkout.tsx`; `artifacts/api-server/src/routes/stripe.ts` (both starts create form-mode sessions); `docs/plans/PLAN_OWN_CHECKOUT_PAGE.md`.
+- **Revisit if:** the phone app's purchase flow (the plan's *Next*) needs a different surface, or a custom checkout domain is taken up.
+
 ### 2026-12-15 · Link's "save my information" stays on inside the checkout form (Issue #1906; David, overriding Claude's recommendation)
 - **Decision:** The Checkout Sessions behind our checkout page no longer set `wallet_options.link.display: "never"`, so Stripe's form offers Link's "Save my information for faster checkout" (email and mobile number) under the card fields. Card remains the only payment method (`payment_method_types: ["card"]` at Dahlia); Link's express button stays off on the page.
 - **Why:** David, 2026-12-15, in the Phase 2 UAT session: "Please turn Link on". Claude had turned it off in PR #1909 — Checkout, Phase 2: the checkout page on overhype.me, as a reversible choice, and recommended keeping it off (it is Stripe's branded sign-up inside our page, and the scope said card only). A sandbox payment through the form with Link's sign-up ticked, under the enforced page policy, produced no policy reports and a payment method of `type: "card"` with `card.wallet.type: "link"`, brand and last four present, so card-only, webhooks and the card emails are unaffected.
