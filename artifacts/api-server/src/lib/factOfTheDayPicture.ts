@@ -4,6 +4,7 @@
  */
 import path from "node:path";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts, loadImage, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -16,7 +17,7 @@ import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { loadOverhype } from "./overhypes";
 import { offeredExamplePictures } from "./gags/resolver";
 import { loadFaceMasks } from "./exampleFaceMasks";
-import { ObjectStorageService } from "./objectStorage";
+import { ObjectNotFoundError, ObjectStorageService } from "./objectStorage";
 import { logger } from "./logger";
 import { loadBackgroundImage } from "./memeGenerator";
 
@@ -200,32 +201,32 @@ export function placeholderPicture(): Promise<Buffer> {
 }
 
 /**
- * Drawn cut-outs, by example and placement: a re-placed oval is a new key,
- * never a stale answer. The promise is kept, so concurrent misses (a batch's
- * opens arriving together) share one download and draw; a failure is forgotten.
+ * The example with its cut-out baked in, as a saved copy (#1910; David,
+ * 2026-12-15: "create a copy with the oval baked in that any tool which needs
+ * to share the image can use … If an admin does decide to move the oval,
+ * simply save a new copy"). One file per example and placement, named by both,
+ * so a moved oval is a new file and a copy is never stale. The moderator's
+ * Save writes it (`routes/exampleFaceMasks.ts`); a placement saved before
+ * copies existed gets its copy the first time it is asked for.
  */
-const drawn = new Map<string, Promise<Buffer>>();
-const DRAWN_KEEP = 16;
-
-/** The cut-out composite for an example, drawn at most once per placement in this process. */
-export function cutoutPictureFor(picture: Extract<EmailPicture, { kind: "cutout" }>, storage = new ObjectStorageService()): Promise<Buffer> {
-  const key = `${picture.attemptId}:${JSON.stringify(picture.mask)}`;
-  let bytes = drawn.get(key);
-  if (bytes) drawn.delete(key); // re-set below, so the oldest unused is the one evicted
-  else {
-    bytes = (async () => {
-      const file = await storage.getObjectEntityFile(picture.path);
-      const response = await storage.downloadObject(file, 3600);
-      return drawCutoutPicture(Buffer.from(await response.arrayBuffer()), picture.mask);
-    })();
-    bytes.catch(() => { if (drawn.get(key) === bytes) drawn.delete(key); });
-  }
-  drawn.set(key, bytes);
-  if (drawn.size > DRAWN_KEEP) drawn.delete(drawn.keys().next().value!);
-  return bytes;
+export function cutoutCopyPath(attemptId: number, mask: CutoutMask): string {
+  const placement = createHash("sha256").update(JSON.stringify(mask)).digest("hex").slice(0, 16);
+  return `example-cutouts/${attemptId}/${placement}.jpg`;
 }
 
-/** Tests only: forget drawn cut-outs. */
-export function forgetDrawnCutouts(): void {
-  drawn.clear();
+/** The saved copy for this example and placement, saved now if it is not there yet. */
+export async function cutoutPictureFor(picture: Extract<EmailPicture, { kind: "cutout" }>, storage = new ObjectStorageService()): Promise<Buffer> {
+  const subPath = cutoutCopyPath(picture.attemptId, picture.mask);
+  try {
+    const response = await storage.downloadObject(await storage.getObjectEntityFile(`/objects/${subPath}`), 3600);
+    return Buffer.from(await response.arrayBuffer());
+  } catch (err) {
+    if (!(err instanceof ObjectNotFoundError)) throw err;
+  }
+  const source = await storage.downloadObject(await storage.getObjectEntityFile(picture.path), 3600);
+  const bytes = await drawCutoutPicture(Buffer.from(await source.arrayBuffer()), picture.mask);
+  // Save only creates (`uploadObjectBuffer`): two requests saving the same copy at once leave one, and both answer.
+  await storage.uploadObjectBuffer({ subPath, buffer: bytes, contentType: "image/jpeg" })
+    .catch((err) => logger.warn({ err, attemptId: picture.attemptId }, "[cutout] the copy was drawn but not saved"));
+  return bytes;
 }

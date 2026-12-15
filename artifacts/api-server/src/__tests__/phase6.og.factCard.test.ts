@@ -17,13 +17,16 @@ import express from "express";
 import request from "supertest";
 import { inArray, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { factsTable, factGagsTable, imagePromptAttemptsTable, factGagExamplesTable, exampleFaceMasksTable } from "@workspace/db/schema";
+import { factsTable, factGagsTable, imagePromptAttemptsTable, factGagExamplesTable, exampleFaceMasksTable, usersTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 import ogRouter from "../routes/og.js";
 import { withCast } from "./helpers/gagCast.js";
 import { TEST_PLACEMENT, giveExampleSet } from "./helpers/gagExampleSets.js";
-import { cutoutPictureFor, resolveEmailPicture } from "../lib/factOfTheDayPicture.js";
+import { cutoutCopyPath, cutoutPictureFor, resolveEmailPicture } from "../lib/factOfTheDayPicture.js";
+import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage.js";
+import exampleFaceMasksRouter from "../routes/exampleFaceMasks.js";
+import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { createApp } from "../app.js";
 
@@ -138,20 +141,53 @@ describe("GET /og/facts/:id/image", () => {
     const bare = await request(fullApp).get(`/api/member-pictures/examples/${maleAttempt}/image`);
     assert.equal(bare.status, 200);
     assert.notDeepEqual(card.body, bare.body, "the card is not the bare example");
-    // It is the cut-out the Fact of the Day email draws, by the same code.
+    // It is the copy the Fact of the Day email uses, by the same code.
     const drawn = await cutoutPictureFor((await resolveEmailPicture(id, null)) as Extract<Awaited<ReturnType<typeof resolveEmailPicture>>, { kind: "cutout" }>);
     assert.deepEqual(card.body, drawn);
   });
 
-  it("is drawn again when a moderator moves the oval (#1910)", async () => {
+  /** The saved copy of this example with this placement, or null when there is none. */
+  async function savedCopy(attemptId: number, mask: unknown): Promise<Buffer | null> {
+    const storage = new ObjectStorageService();
+    try {
+      const file = await storage.getObjectEntityFile(`/objects/${cutoutCopyPath(attemptId, mask as never)}`);
+      return Buffer.from(await (await storage.downloadObject(file, 60)).arrayBuffer());
+    } catch (err) {
+      if (err instanceof ObjectNotFoundError) return null;
+      throw err;
+    }
+  }
+
+  it("the moderator's Save saves the copy with the oval baked in; moving the oval saves a new one, which the card serves (#1910)", async () => {
     const { id, maleAttempt } = await pictured();
-    const before = await request(app).get(`/og/facts/${id}/image`);
-    await db.update(exampleFaceMasksTable)
-      .set({ mask: { ...TEST_PLACEMENT, oval: { x: 0.1, y: 0.1, w: 0.25, h: 0.35 } } })
-      .where(eq(exampleFaceMasksTable.attemptId, maleAttempt));
-    const after = await request(app).get(`/og/facts/${id}/image`);
-    assert.equal(after.status, 200);
-    assert.notDeepEqual(after.body, before.body, "the moved oval is in the picture");
+    const adminId = `t-ogcard-${randomUUID()}`;
+    await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(), dateOfBirth: "1990-01-01" });
+    try {
+      const admin = buildTestApp({ kind: "authenticated", userId: adminId }, exampleFaceMasksRouter);
+      const save = (mask: object) => request(admin).put(`/api/admin/example-face-masks/${maleAttempt}`).send(mask);
+
+      assert.equal((await save(TEST_PLACEMENT)).status, 200);
+      const first = await savedCopy(maleAttempt, TEST_PLACEMENT);
+      assert.ok(first, "Save saved the copy");
+      assert.deepEqual((await request(app).get(`/og/facts/${id}/image`)).body, first, "the card is the saved copy");
+
+      const moved = { ...TEST_PLACEMENT, oval: { x: 0.1, y: 0.1, w: 0.25, h: 0.35 } };
+      assert.equal((await save(moved)).status, 200);
+      const second = await savedCopy(maleAttempt, moved);
+      assert.ok(second, "moving the oval saved a new copy");
+      assert.notDeepEqual(second, first, "the moved oval is in the new copy");
+      assert.deepEqual((await request(app).get(`/og/facts/${id}/image`)).body, second, "the card serves the new copy");
+    } finally {
+      await db.delete(usersTable).where(eq(usersTable.id, adminId));
+    }
+  });
+
+  it("a placement saved before copies existed gets its copy the first time it is asked for (#1910)", async () => {
+    const { id, maleAttempt } = await pictured();
+    assert.equal(await savedCopy(maleAttempt, TEST_PLACEMENT), null, "no copy yet");
+    const card = await request(app).get(`/og/facts/${id}/image`);
+    assert.equal(card.status, 200);
+    assert.deepEqual(await savedCopy(maleAttempt, TEST_PLACEMENT), card.body, "saved, and the card is it");
   });
 
   it("an example with no placement yet: the card shows the site card and its picture address answers 404 (#1910)", async () => {
