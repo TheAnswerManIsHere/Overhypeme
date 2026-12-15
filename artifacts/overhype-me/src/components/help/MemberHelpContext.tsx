@@ -3,6 +3,7 @@
  * @subsystem public-site
  */
 import { useSyncExternalStore } from "react";
+import { currentHelpAddress } from "@/components/help/memberHelpMoved";
 import { MemberHelpPanel } from "./MemberHelpPanel";
 
 export interface MemberHelpTarget {
@@ -29,7 +30,7 @@ function subscribe(listener: () => void): () => void {
 
 /** Open help at a page (and a section of it). */
 export function openMemberHelp(page: string, section = ""): void {
-  set({ open: true, target: { page, section } });
+  set({ open: true, target: currentHelpAddress(page, section) });
 }
 
 export function useMemberHelp(): { openMemberHelp: typeof openMemberHelp } {
@@ -45,7 +46,7 @@ export function MemberHelpHost() {
       open={current.open}
       onOpenChange={(open) => set({ ...state, open })}
       target={current.target}
-      onNavigate={(target) => set({ ...state, target })}
+      onNavigate={(target) => set({ ...state, target: currentHelpAddress(target.page, target.section) })}
     />
   );
 }

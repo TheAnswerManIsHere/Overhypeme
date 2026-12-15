@@ -669,7 +669,7 @@ router.get("/admin/credit-purchases", requireAdmin, bounded({
     res.json({ rows, total, page, limit });
   } catch (err) {
     logger.error({ err }, "[admin] credit-purchases error");
-    res.status(500).json({ error: "Failed to load credit purchases" });
+    res.status(500).json({ error: "Failed to load Hypium purchases" });
   }
 });
 

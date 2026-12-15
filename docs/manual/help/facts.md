@@ -11,7 +11,7 @@ Changing the name only changes how facts look to you. Nobody else sees the name 
 
 ## What's the difference between Overhype me and Make a meme?
 
-**Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses credits. **Make a meme** puts the fact as a caption over your own photo or an Overhype you already made.
+**Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. **Make a meme** puts the fact as a caption over your own photo or an Overhype you already made.
 
 See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step. Under these buttons, **See it drawn** shows example pictures of how the fact can look as an Overhype.
 
@@ -37,4 +37,4 @@ You can delete your own comment at any time. Deleting removes it for everyone an
 
 **Community** shows memes other people made from this fact. **Mine** shows the memes you made, each marked **Public** or **Private**. Sort either list by **Top** or **Newest**.
 
-Your memes are public unless you make them private. Making a meme private is part of [Legendary](credits-and-membership.md#what-does-legendary-give-me).
+Your memes are public unless you make them private. Making a meme private is part of [Legendary](hypium-and-membership.md#what-does-legendary-give-me).

@@ -173,7 +173,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
           <div className="flex flex-col gap-2" role="alert" data-testid="costs-pause-paused">
             <p className="text-sm">{pauseSentence(status)}</p>
             <p className="text-xs text-muted-foreground">
-              Members see: “AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.” Uploads that need a safety check are refused; background jobs wait and carry on after the resume.
+              Members see: “AI pictures are paused for a moment. Nothing was taken from your Hypium. Please try again later.” Uploads that need a safety check are refused; background jobs wait and carry on after the resume.
             </p>
             {nextLevel != null && (
               <p className="text-xs text-muted-foreground">
@@ -193,7 +193,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
               {" "}Past that, the tripwire pauses new paid AI work within about a minute and rings your phone.
             </p>
             <p className="text-xs text-muted-foreground">
-              Unpaid means no purchase paid for it: free credits, free accounts, visitors, the site's own jobs and admin work, yours included. Pictures drawn on credits bought in a pack or with a membership never count.
+              Unpaid means no purchase paid for it: free Hypium, free accounts, visitors, the site's own jobs and admin work, yours included. Pictures drawn on Hypium bought in a pack or with a membership never count.
               {status.thresholdTodayUsd !== status.levelUsd && ` Today's figure is higher than the level because AI was resumed today.`}
             </p>
             {confirmStop

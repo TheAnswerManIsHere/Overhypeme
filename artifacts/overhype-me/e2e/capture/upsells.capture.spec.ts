@@ -68,7 +68,7 @@ for (const { name, viewport } of WIDTHS) {
       await expect(offer.getByTestId("out-of-credits-legendary")).toBeVisible();
       await offer.scrollIntoViewIfNeeded();
       saveShot(`upsell-out-of-credits-${name}`, await page.screenshot(), {
-        doc: DOC, step: "T1", shows: `Make it with no credits left at ${name} width: Get credits to make this Overhype, Buy credits and Go Legendary`,
+        doc: DOC, step: "T1", shows: `Make it with no Hypium left at ${name} width: Get Hypium to make this Overhype, Buy Hypium and Go Legendary`,
       });
       await page.getByTestId("watermark-upgrade").click();
       await expectOffer(page, /Overhypes without the watermark/);

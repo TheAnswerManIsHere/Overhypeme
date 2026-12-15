@@ -164,7 +164,7 @@ for (const { name, viewport } of WIDTHS) {
       });
       await page.getByTestId("owner-tile-overhype").first().getByTestId("tile-menu").click();
       await page.getByRole("menuitem", { name: /Delete/ }).click();
-      await expect(page.getByTestId("delete-confirm")).toContainText("Its credit is not returned.");
+      await expect(page.getByTestId("delete-confirm")).toContainText("Its Hypium is not returned.");
       saveShot(`tiles-delete-overhype-${name}`, await page.screenshot(), { doc: DOC, step: "capture", shows: `the one delete confirmation for an Overhype at ${name} width` });
     });
 

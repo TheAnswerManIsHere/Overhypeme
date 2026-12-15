@@ -435,7 +435,7 @@ describe("SubscriptionPanel card text the UAT steps name", () => {
     expect(screen.getByRole("button", { name: "Go Legendary" })).toBeTruthy();
     // The nudge names the pricing page's Legendary list, credits first (#1483).
     expect(screen.getByTestId("free-plan-legendary-gist").textContent).toBe(
-      "Go Legendary. Credits every month. No watermark, no ads, private memes and Overhypes.",
+      "Go Legendary. Hypium every month. No watermark, no ads, private memes and Overhypes.",
     );
   });
 

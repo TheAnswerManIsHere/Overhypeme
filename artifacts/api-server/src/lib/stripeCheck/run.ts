@@ -628,6 +628,6 @@ export async function repairItemAsAdmin(itemId: number, adminId: string): Promis
       .where(and(eq(stripeCheckItemsTable.id, item.id), eq(stripeCheckItemsTable.status, "open")));
     return { outcome: r.outcome };
   }
-  if (r.outcome === "held") return { outcome: "held", reason: "It would remove access or credits, and was not applied." };
+  if (r.outcome === "held") return { outcome: "held", reason: "It would remove access or Hypium, and was not applied." };
   return { outcome: r.outcome, reason: r.reason };
 }

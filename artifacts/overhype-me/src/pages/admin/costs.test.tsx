@@ -132,11 +132,11 @@ describe("Costs page", () => {
     expect(screen.getByTestId("provider-openai").textContent).toContain("not checked against OpenAI's bill");
   });
 
-  it("gives the cost per delivered picture beside a credit's price, and the account's own fees apart", async () => {
+  it("gives the cost per delivered picture beside a Hy's price, and the account's own fees apart", async () => {
     stub(REPORT);
     render(<AdminCosts />);
     expect((await screen.findByTestId("costs-unit")).textContent).toContain("$0.070 per delivered picture");
-    expect(screen.getByTestId("costs-unit").textContent).toContain("a credit");
+    expect(screen.getByTestId("costs-unit").textContent).toContain("$0.50 per Hy");
     expect(screen.getByTestId("costs-revenue").textContent).toContain("that share is not set yet");
     expect(screen.getByTestId("costs-days").textContent).toContain("Not shown complete");
   });

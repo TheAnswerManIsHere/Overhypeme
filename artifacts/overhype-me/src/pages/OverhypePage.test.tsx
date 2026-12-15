@@ -92,7 +92,7 @@ describe("an Overhype's own page", () => {
     fireEvent.click(await screen.findByTestId("overhype-delete"));
     const message = (await screen.findByTestId("delete-confirm-message")).textContent;
     expect(message).toMatch(/Recently deleted/);
-    expect(message).toMatch(/credit is not returned/);
+    expect(message).toMatch(/Hypium is not returned/);
     fireEvent.click(screen.getByTestId("delete-confirm-delete"));
     await waitFor(() => expect(location.history.at(-1)).toBe("/library?tab=deleted"));
     expect(invalidated).toEqual(expect.arrayContaining([

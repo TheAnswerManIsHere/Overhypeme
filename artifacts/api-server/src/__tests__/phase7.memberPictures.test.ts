@@ -828,7 +828,7 @@ describe("Phase 7 inc 2: the member's routes", () => {
     assert.equal((await get(approved.male)).status, 200);
   });
 
-  it("the command answers 202 then 200 for the same id, refuses in words, and a failed picture says its credit was returned", async () => {
+  it("the command answers 202 then 200 for the same id, refuses in words, and a failed picture says its Hy was returned", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const uploadKey = await photos.seed(userId);
@@ -843,7 +843,7 @@ describe("Phase 7 inc 2: the member's routes", () => {
     const broke = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).send({ ...body, requestId: `req-${randomUUID()}` });
     assert.equal(broke.status, 402);
     assert.equal(broke.body.error, "no_credit");
-    assert.match(broke.body.message, /no credits/);
+    assert.match(broke.body.message, /no Hypium/);
 
     const attemptId = first.body.picture.attemptId as number;
     await prompt(attemptId);

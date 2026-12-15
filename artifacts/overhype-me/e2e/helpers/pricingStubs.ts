@@ -14,7 +14,7 @@ export const CATALOGUE = {
       ],
     },
     {
-      id: "prod_pack", name: "Credit pack", description: null,
+      id: "prod_pack", name: "Hypium pack", description: null,
       metadata: { overhype_credit_pack: "true", overhype_credits: "30" },
       prices: [{ id: "price_pack", unit_amount: 499, currency: "usd", recurring: null }],
     },

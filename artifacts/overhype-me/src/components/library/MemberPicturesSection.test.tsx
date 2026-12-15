@@ -48,6 +48,6 @@ describe("MemberPicturesSection", () => {
     expect(screen.getByTestId("my-ai-picture-drawing").getAttribute("href")).toBe("/facts/3/overhype?attempt=1");
     const f = screen.getByTestId("my-ai-picture-failed");
     expect(f.getAttribute("href")).toBe("/facts/5/overhype?attempt=2");
-    expect(f.textContent).toContain("Your credit was returned.");
+    expect(f.textContent).toContain("Your Hypium was returned.");
   });
 });

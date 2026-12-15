@@ -21,7 +21,7 @@ const VIEWPORTS = [
 
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
-const GROUPS = ["You", "Account", "Membership and credits", "Email and notifications", "Delete account"];
+const GROUPS = ["You", "Account", "Membership and Hypium", "Email and notifications", "Delete account"];
 
 const displayName = (page: Page) => page.getByLabel("Display name");
 const firstName = (page: Page) => page.getByLabel("First name");
