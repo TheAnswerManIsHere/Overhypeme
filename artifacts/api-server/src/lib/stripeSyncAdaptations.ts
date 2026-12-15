@@ -30,7 +30,19 @@
  * All three write through the one `upsertCheckoutSessions` method, so the
  * secret is dropped there, from a copy, and nothing else about the row changes.
  * The app never needs it stored: an open session's secret is re-read from Stripe.
+ *
+ * A third adaptation keeps one missing customer from failing the payment-method
+ * sync (2026-12-15, David's admin Billing report: "Sync failed: Payment Methods —
+ * No such customer"). The library's `syncPaymentMethods` asks Stripe for the
+ * payment methods of every customer in the mirror — every account's, since it
+ * does not filter on `_account_id` — and the first one Stripe no longer has
+ * (deleted where no webhook reached this mirror, or another account's) fails
+ * the whole step. The replacement asks only for the current account's
+ * customers, and skips a customer Stripe answers "no such customer" for,
+ * logging it; any other error still fails the step. The rows it writes are the
+ * library's own, through its own `fetchAndUpsert` and `upsertPaymentMethods`.
  */
+import { isStripeResourceMissing } from "./stripeApi";
 import { logger } from "./logger";
 
 type Handler = (event: unknown, accountId: string) => Promise<void>;
@@ -75,14 +87,71 @@ function stripCheckoutSecrets(sync: unknown): void {
     original.call(sync, sessions.map(withoutClientSecret), ...rest);
 }
 
+type PaymentMethodSync = {
+  getAccountId(): Promise<string>;
+  postgresClient: { query(text: string, values: unknown[]): Promise<{ rows: Array<{ id: string }> }> };
+  stripe: { paymentMethods: { list(params: { limit: number; customer: string }): unknown } };
+  fetchAndUpsert(fetch: () => unknown, upsert: (items: unknown[], accountId: string) => Promise<unknown>, accountId: string): Promise<{ synced: number }>;
+  upsertPaymentMethods(items: unknown[], accountId: string, backfill?: boolean): Promise<unknown>;
+  syncPaymentMethods?: (params?: { backfillRelatedEntities?: boolean }) => Promise<{ synced: number }>;
+};
+
+/** Customers asked about at once, as the library does. */
+const PAYMENT_METHOD_CHUNK = 10;
+
 /**
- * Apply both adaptations to this instance: wrap the library's `invoice.upcoming`
- * handler, and strip payment secrets from mirrored Checkout Sessions. Returns
+ * Replace the library's payment-method sync with one scoped to the current
+ * account that skips a customer Stripe no longer has. Throws when the library
+ * has no such method, so a renamed library fails at start-up, not silently.
+ */
+function scopePaymentMethodSync(sync: unknown): void {
+  const target = sync as PaymentMethodSync;
+  if (typeof target.syncPaymentMethods !== "function") {
+    throw new Error("Stripe mirror: syncPaymentMethods not found; the payment-method adaptation cannot apply");
+  }
+  target.syncPaymentMethods = async (params) => {
+    const accountId = await target.getAccountId();
+    const { rows } = await target.postgresClient.query(
+      `select id from "stripe"."customers" where _account_id = $1 and coalesce(deleted, false) <> true`,
+      [accountId],
+    );
+    let synced = 0;
+    const missing: string[] = [];
+    for (let i = 0; i < rows.length; i += PAYMENT_METHOD_CHUNK) {
+      await Promise.all(rows.slice(i, i + PAYMENT_METHOD_CHUNK).map(async ({ id: customer }) => {
+        try {
+          const result = await target.fetchAndUpsert(
+            () => target.stripe.paymentMethods.list({ limit: 100, customer }),
+            (items) => target.upsertPaymentMethods(items, accountId, params?.backfillRelatedEntities),
+            accountId,
+          );
+          synced += result.synced;
+        } catch (err) {
+          if (!isStripeResourceMissing(err)) throw err;
+          missing.push(customer);
+        }
+      }));
+    }
+    if (missing.length > 0) {
+      logger.warn(
+        { accountId, missing },
+        "Stripe mirror: skipped payment methods for customers Stripe no longer has",
+      );
+    }
+    return { synced };
+  };
+}
+
+/**
+ * Apply the adaptations to this instance: wrap the library's `invoice.upcoming`
+ * handler, strip payment secrets from mirrored Checkout Sessions, and scope the
+ * payment-method sync to the current account's customers that still exist. Returns
  * true when the upcoming-invoice handler was present and wrapped; false when
  * the library no longer handles that event at all (then there is nothing to skip).
  */
 export function adaptStripeSync(sync: unknown): boolean {
   stripCheckoutSecrets(sync);
+  scopePaymentMethodSync(sync);
   const handlers = (sync as { eventHandlers?: Record<string, Handler> }).eventHandlers;
   const original = handlers?.[UPCOMING_INVOICE_EVENT];
   if (!handlers || typeof original !== "function") return false;
