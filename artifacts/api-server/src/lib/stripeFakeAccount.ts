@@ -215,7 +215,7 @@ export class FakeStripeAccount {
    * Events, in Stripe's order: `customer.subscription.created`,
    * `invoice.paid`, `checkout.session.completed`.
    */
-  subscribe(customerId: string, userId: string, priceId: string = FAKE_MEMBER_MONTHLY_PRICE_ID): {
+  subscribe(customerId: string, userId: string, priceId: string = FAKE_MEMBER_MONTHLY_PRICE_ID, into?: string): {
     subscription: Stripe.Subscription; session: Stripe.Checkout.Session; invoice: Stripe.Invoice; events: Stripe.Event[];
   } {
     const price = this.expandedPrice(priceId);
@@ -237,14 +237,13 @@ export class FakeStripeAccount {
 
     const { invoice, events: invoiceEvents } = this.invoiceFor(subscription, { paid: true, reason: "subscription_create" });
 
-    const session = {
+    const session = this.completeInto(into, {
       id: this.id("cs"), object: "checkout.session", amount_total: price.unit_amount, created: this.now,
       currency: "usd", customer: customerId, livemode: this.livemode,
       metadata: this.membershipMetadata(userId, price), mode: "subscription", payment_intent: null,
       payment_status: "paid", status: "complete", subscription: subId, invoice: invoice.id,
-    } as unknown as Stripe.Checkout.Session;
-    this.sessions.set(session.id, session);
-    this.sessionLines.set(session.id, [this.lineItem(price)]);
+    } as unknown as Stripe.Checkout.Session);
+    if (!into) this.sessionLines.set(session.id, [this.lineItem(price)]);
     const completed = this.emit("checkout.session.completed", session);
     return { subscription, session, invoice, events: [created, ...invoiceEvents, completed] };
   }
@@ -366,7 +365,7 @@ export class FakeStripeAccount {
    * A one-time purchase at checkout: a credit pack (`kind: "pack"`) or a legacy
    * lifetime membership. Event: `checkout.session.completed`.
    */
-  buyOnce(customerId: string, userId: string, kind: "pack" | "lifetime"): {
+  buyOnce(customerId: string, userId: string, kind: "pack" | "lifetime", into?: string): {
     session: Stripe.Checkout.Session; paymentIntent: Stripe.PaymentIntent; charge: Stripe.Charge; events: Stripe.Event[];
   } {
     const priceId = kind === "pack" ? FAKE_PACK_PRICE_ID : FAKE_LIFETIME_PRICE_ID;
@@ -381,15 +380,95 @@ export class FakeStripeAccount {
         }
       : { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId };
     pi.metadata = { ...metadata };
-    const session = {
+    const session = this.completeInto(into, {
       id: this.id("cs"), object: "checkout.session", amount_total: amount, created: this.now, currency: "usd",
       customer: customerId, livemode: this.livemode, metadata, mode: "payment", payment_intent: pi.id,
       payment_status: "paid", status: "complete", subscription: null,
-    } as unknown as Stripe.Checkout.Session;
-    this.sessions.set(session.id, session);
-    this.sessionLines.set(session.id, [this.lineItem(this.expandedPrice(priceId))]);
+    } as unknown as Stripe.Checkout.Session);
+    if (!into) this.sessionLines.set(session.id, [this.lineItem(this.expandedPrice(priceId))]);
     const events = [this.emit("payment_intent.succeeded", pi), this.emit("checkout.session.completed", session)];
     return { session, paymentIntent: pi, charge, events };
+  }
+
+  // ── Form-mode checkout sessions (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2) ─────
+
+  /** The create parameters each form session was made with, for tests to read. */
+  readonly sessionParams = new Map<string, Stripe.Checkout.SessionCreateParams>();
+  /** Idempotency keys already answered, as Stripe replays a create with the same key. */
+  private readonly idempotent = new Map<string, string>();
+
+  /**
+   * A Checkout Session as `checkout.sessions.create` makes one: open, unpaid,
+   * with a client secret for a form session and a URL for a hosted one. A
+   * repeated idempotency key answers the session it first made.
+   */
+  createSession(params: Stripe.Checkout.SessionCreateParams, idempotencyKey?: string): Stripe.Checkout.Session {
+    const replay = idempotencyKey ? this.idempotent.get(idempotencyKey) : undefined;
+    if (replay) return this.sessions.get(replay)!;
+    const line = params.line_items?.[0];
+    const price = line?.price ? this.expandedPrice(line.price) : null;
+    const id = this.id("cs");
+    const form = params.ui_mode === "form";
+    const session = {
+      id, object: "checkout.session", amount_total: price?.unit_amount ?? 0, created: this.now, currency: "usd",
+      customer: params.customer ?? null, livemode: this.livemode, metadata: { ...(params.metadata ?? {}) },
+      mode: params.mode, payment_intent: null, payment_status: "unpaid", status: "open", subscription: null,
+      ui_mode: form ? "form" : "hosted_page",
+      client_secret: form ? `${id}_secret_fake${this.run}` : null,
+      url: form ? null : `https://checkout.stripe.com/c/pay/${id}`,
+      return_url: params.return_url ?? null,
+      payment_method_types: params.payment_method_types ?? ["card"],
+      expires_at: this.now + DAY,
+    } as unknown as Stripe.Checkout.Session;
+    this.sessions.set(id, session);
+    if (price) this.sessionLines.set(id, [this.lineItem(price)]);
+    this.sessionParams.set(id, clone(params));
+    if (idempotencyKey) this.idempotent.set(idempotencyKey, id);
+    return session;
+  }
+
+  /** The buyer pays an open form session: the purchase it was opened for, completed on that session. */
+  paySession(sessionId: string): { session: Stripe.Checkout.Session; events: Stripe.Event[] } {
+    const open = this.openSession(sessionId);
+    const userId = open.metadata?.userId ?? "";
+    const customer = open.customer as string;
+    const priceId = this.sessionParams.get(sessionId)?.line_items?.[0]?.price ?? "";
+    if (open.mode === "subscription") {
+      const { session, events } = this.subscribe(customer, userId, priceId, sessionId);
+      return { session, events };
+    }
+    const { session, events } = this.buyOnce(customer, userId, "pack", sessionId);
+    return { session, events };
+  }
+
+  /** A form session the buyer submitted whose payment Stripe has not settled: complete, unpaid. */
+  processSession(sessionId: string): Stripe.Checkout.Session {
+    return Object.assign(this.openSession(sessionId), { status: "complete", payment_status: "unpaid" });
+  }
+
+  /** An open session past its expiry, as `checkout.sessions.expire` or the clock leaves it. */
+  expireSession(sessionId: string): Stripe.Checkout.Session {
+    const session = this.openSession(sessionId);
+    Object.assign(session, { status: "expired" });
+    this.emit("checkout.session.expired", session);
+    return session;
+  }
+
+  private openSession(sessionId: string): Stripe.Checkout.Session {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.status !== "open") throw new Error(`fake account: no open session ${sessionId}`);
+    return session;
+  }
+
+  /** A completed session: a new one, or `into`, the open one being paid, keeping its id, secret and terms. */
+  private completeInto(into: string | undefined, fresh: Stripe.Checkout.Session): Stripe.Checkout.Session {
+    if (!into) {
+      this.sessions.set(fresh.id, fresh);
+      return fresh;
+    }
+    const open = this.openSession(into);
+    const { id: _id, metadata: _metadata, created: _created, ...outcome } = fresh;
+    return Object.assign(open, outcome);
   }
 
   /** The charge that paid a PaymentIntent: the latest succeeded one. */

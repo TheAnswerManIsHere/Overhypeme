@@ -424,9 +424,10 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
       assert.deepEqual(ledger, [], "no ledger row");
 
       // The control: the membership price from the same buyer gets past this
-      // refusal, to session creation (which the fake does not do: its 501).
+      // refusal, to session creation, which hands out a form.
       const ok = await post("/stripe/checkout", buyer.sid, { priceId: FAKE_MEMBER_MONTHLY_PRICE_ID, clientRequestId: randomUUID() });
-      assert.equal(ok.status, 501, `the membership price passes the gate: ${ok.status} ${JSON.stringify(ok.body)}`);
+      assert.equal(ok.status, 200, `the membership price passes the gate: ${ok.status} ${JSON.stringify(ok.body)}`);
+      assert.equal(ok.body.state, "open");
     });
   });
 

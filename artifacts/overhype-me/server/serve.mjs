@@ -120,7 +120,13 @@ export const WEB_REPORT_URL = "/api/csp-report/web";
  * in src/ (or index.html): Turnstile (sign-up), Google Analytics 4 and
  * PostHog (src/lib/analytics.ts), Sentry (src/lib/sentry.ts, DSN host
  * supplied at build), AdSense (index.html, only when built with a publisher
- * id). Anything missing here is blocked in the browser and shows up as a
+ * id), Stripe (src/components/checkout/StripeCheckoutForm.tsx: Stripe.js and
+ * its embedded form, loaded on /checkout only; PLAN_OWN_CHECKOUT_PAGE.md,
+ * Phase 2: Stripe.js and the form's frame on js.stripe.com, and nothing
+ * else — measured 2026-12-15 by paying sandbox sessions through the real
+ * form, bank verification included, on the built site under this policy with
+ * no report; the form's own calls and the bank's challenge run inside Stripe's
+ * frames, under Stripe's policy). Anything missing here is blocked in the browser and shows up as a
  * report; a new third-party host is added here, in the same change that
  * starts loading it.
  */
@@ -130,6 +136,7 @@ const THIRD_PARTY = {
     "https://www.googletagmanager.com",
     "https://us-assets.i.posthog.com",
     "https://pagead2.googlesyndication.com",
+    "https://js.stripe.com",
   ],
   connect: [
     "https://us.i.posthog.com",
@@ -150,6 +157,7 @@ const THIRD_PARTY = {
     "https://googleads.g.doubleclick.net",
     "https://tpc.googlesyndication.com",
     "https://www.google.com",
+    "https://js.stripe.com",
   ],
 };
 
@@ -229,6 +237,11 @@ function send(req, res, { file, stat }, base, denyFraming, cacheControl = "priva
   if (contentType.startsWith("text/html")) {
     headers["content-security-policy"] = policyFor(file, stat, denyFraming);
   }
+  // A typeface is public and carries no credentials: any origin may read one.
+  // Stripe's checkout form draws in its own frame and fetches our self-hosted
+  // Inter from there (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2), so no request leaves
+  // for a typeface and the form still sets in the site's font.
+  if (contentType.startsWith("font/")) headers["access-control-allow-origin"] = "*";
   res.writeHead(200, headers);
   if (req.method === "HEAD") return res.end();
   // pipeline, not pipe: when the visitor goes away mid-download, pipe leaves

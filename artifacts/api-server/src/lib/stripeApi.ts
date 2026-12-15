@@ -36,7 +36,8 @@ export interface StripeApi {
   balanceTransactions: Pick<Stripe["balanceTransactions"], "list">;
   billingPortal: { sessions: Pick<Stripe["billingPortal"]["sessions"], "create"> };
   charges: Pick<Stripe["charges"], "list" | "retrieve">;
-  checkout: { sessions: Pick<Stripe["checkout"]["sessions"], "create" | "list" | "listLineItems" | "retrieve"> };
+  /** `expire`: a hosted session still open when the checkout page replaces it is closed before a form is offered (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2). */
+  checkout: { sessions: Pick<Stripe["checkout"]["sessions"], "create" | "expire" | "list" | "listLineItems" | "retrieve"> };
   customers: Pick<Stripe["customers"], "create" | "retrieve">;
   /** `list`: a credit pack's disputes, read when it is reconciled (launch Phase 7, increment 4). */
   disputes: Pick<Stripe["disputes"], "list" | "retrieve">;

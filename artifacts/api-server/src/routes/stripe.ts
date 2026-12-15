@@ -40,6 +40,18 @@ import { applyPack, isPackSession, PACK_SESSION_KEYS, packCreditsOf, preparePack
 import { creditBalance } from "../lib/credits/ledger";
 import { membershipCheckoutRefusal, membershipSnapshotFor } from "../lib/credits/membership";
 import { holdsBillableMembershipSubscription } from "../lib/billableSubscriptions";
+import {
+  answerOf,
+  attemptIdOf,
+  checkoutReturnUrl,
+  kindOfSession,
+  ledgerSessionId,
+  readAttemptSession,
+  stateOfSession,
+  summaryOf,
+  type AttemptState,
+  type PurchaseKind,
+} from "../lib/checkoutAttempt";
 
 const router: IRouter = Router();
 
@@ -288,6 +300,68 @@ async function openPurchase(req: Request, res: Response): Promise<{
   return { stripe, user };
 }
 
+/**
+ * Which purchase start sells a price, by the same rules the two starts apply
+ * (a membership by its product tag and a recurring active price; a pack by an
+ * active one-time price with a positive amount and a credit-pack product), or
+ * null when neither sells it. The starts still apply their own checks.
+ */
+async function kindOfPrice(stripe: StripeApi, price: Stripe.Price): Promise<PurchaseKind | null> {
+  const product = typeof price.product === "object" && !("deleted" in price.product && price.product.deleted) ? price.product as Stripe.Product : null;
+  const isMembership = await priceGrantsMembership(price, { retrieveProduct: async (id) => product?.id === id ? product : stripe.products.retrieve(id) });
+  if (isMembership) return membershipCheckoutRefusal(price) ? null : "membership";
+  const sellable = price.active && price.type === "one_time" && (price.unit_amount ?? 0) > 0;
+  return sellable && product && packCreditsOf(product, { isMembership }) !== null ? "pack" : null;
+}
+
+/** What a purchase start answers when the attempt already has a session that is not an open form. No client secret. */
+type AttemptAnswer = { state: Exclude<AttemptState, "none" | "open">; kind?: PurchaseKind; sessionId?: string };
+
+/**
+ * The session this attempt already opened, resolved BEFORE the permissions
+ * that could refuse a recovery (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2): a
+ * completed, processing or expired attempt is answered as it stands, so a
+ * purchase's own new subscription never blocks its confirmation. An open
+ * form is handed back to the caller, which still applies every purchase
+ * permission before giving out its secret. A hosted session still open from
+ * before the checkout page existed is closed first, so one attempt never has
+ * two ways to pay. Null: the attempt has no session yet.
+ */
+async function priorAttempt(stripe: StripeApi, userId: string, priceId: string, requestKey: string): Promise<
+  { answer: AttemptAnswer } | { open: Stripe.Checkout.Session } | null
+> {
+  const sessionId = await ledgerSessionId(userId, priceId, requestKey);
+  if (!sessionId) return null;
+  const read = await readAttemptSession(stripe, sessionId);
+  if (read.state === "open" && read.session) {
+    if (read.session.ui_mode === "form" && read.session.client_secret) return { open: read.session };
+    try {
+      const closed = await stripe.checkout.sessions.expire(sessionId);
+      return { answer: answerOf({ state: stateOfSession(closed), session: closed }, sessionId, { openIsUnknown: true }) as AttemptAnswer };
+    } catch (err) {
+      // It may have just been paid; the page reads the attempt again.
+      logger.warn({ err, userId, sessionId }, "checkout: a hosted session still open could not be closed");
+      return { answer: { state: "unknown", kind: kindOfSession(read.session) } };
+    }
+  }
+  return { answer: answerOf(read, sessionId, { openIsUnknown: true }) as AttemptAnswer };
+}
+
+/**
+ * The answer that hands out an open form: its client secret, to the signed-in
+ * owner only, in a no-store response (app.ts), never logged and never stored
+ * (the ledger keeps the session id, and a resume re-reads the secret from Stripe).
+ */
+function formAnswer(session: Stripe.Checkout.Session, price: Stripe.Price, reused = false) {
+  return {
+    state: "open" as const,
+    clientSecret: session.client_secret,
+    sessionId: session.id,
+    summary: summaryOf(session, price),
+    ...(reused ? { reused: true } : {}),
+  };
+}
+
 // POST /stripe/checkout — create a Stripe Checkout session
 router.post("/stripe/checkout", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
@@ -324,53 +398,52 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       res.status(400).json({ error: "Invalid price: not a membership plan" });
       return;
     }
-    // Only once the price is known to be sellable: a refused request leaves no customer behind.
-    const customerId = await checkoutCustomerFor(stripe, user);
-
-    // A second membership while one can still bill is refused (launch Phase 10,
-    // section D). Stripe is asked now, never our rows or the tier: a purchase
-    // minutes old may not be recorded yet, and a lifetime or admin-granted
-    // member with no subscription may still subscribe. A read that fails throws
-    // and the checkout fails; it never proceeds unchecked.
-    if (await holdsBillableMembershipSubscription(stripe, customerId)) {
-      // The code is the contract: the client shows "You already have a membership" with Manage billing.
-      res.status(409).json({ error: "You already have a membership.", code: "membership_already_active" });
-      return;
-    }
-
     const base = getSiteBaseUrl();
     const requestKey = resolveCheckoutRequestKey({
       userId: user.id,
       priceId,
       clientRequestId,
     });
+    const attemptId = attemptIdOf(clientRequestId);
 
-    const existing = await db.select().from(stripeCheckoutRequestLedgerTable)
-      .where(and(
-        eq(stripeCheckoutRequestLedgerTable.userId, user.id),
-        eq(stripeCheckoutRequestLedgerTable.priceId, priceId),
-        eq(stripeCheckoutRequestLedgerTable.requestKey, requestKey),
-      ))
-      .orderBy(desc(stripeCheckoutRequestLedgerTable.createdAt))
-      .limit(1);
-    if (existing[0]?.sessionId) {
-      const reusedSession = await stripe.checkout.sessions.retrieve(existing[0].sessionId);
-      if (reusedSession.url) {
-        res.json({ url: reusedSession.url, reused: true });
-        return;
-      }
+    const prior = await priorAttempt(stripe, user.id, priceId, requestKey);
+    if (prior && "answer" in prior) { res.json(prior.answer); return; }
+
+    // Only once the price is known to be sellable: a refused request leaves no customer behind.
+    const customerId = await checkoutCustomerFor(stripe, user);
+
+    // A second membership while one can still bill is refused (launch Phase 10,
+    // section D) — whenever a payable form is handed out, a resumed one as much
+    // as a new one (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2). Stripe is asked now,
+    // never our rows or the tier: a purchase minutes old may not be recorded
+    // yet, and a lifetime or admin-granted member with no subscription may
+    // still subscribe. A read that fails throws and the checkout fails; it
+    // never proceeds unchecked.
+    if (await holdsBillableMembershipSubscription(stripe, customerId)) {
+      // The code is the contract: the client shows "You already have a membership" with Manage billing.
+      res.status(409).json({ error: "You already have a membership.", code: "membership_already_active" });
+      return;
     }
+
+    if (prior) { res.json(formAnswer(prior.open, priceObj, true)); return; }
 
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
+      // Stripe's embedded form on our own checkout page (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2).
+      ui_mode: "form",
+      // Card only. At the pinned Dahlia version this is the parameter; Endive
+      // replaces it with `allowed_payment_method_types`. Link is off too: without
+      // this the form offers Link's "save my information" inside the card form.
       payment_method_types: ["card"],
+      wallet_options: { link: { display: "never" } },
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
       // Pass userId so the webhook handler can link the purchase to the user even
       // if the Stripe customer lookup fails for any reason (safety net). Every object
       // carries the app tag too: the excluded-classes inventory counts only this
-      // app's objects as obligations.
-      metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id },
+      // app's objects as obligations. The credit snapshot is frozen here as well,
+      // so the checkout page's summary reads what was sold, not today's product.
+      metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id, ...membershipSnapshotFor(priceObj) },
       // The credits this price grants per period, frozen at checkout (launch
       // Phase 7, plan §5): a later edit of the product's metadata changes future
       // sign-ups only (lib/credits/membership.ts).
@@ -381,13 +454,13 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
         // bill as they always have (PLAN_OWN_CHECKOUT_PAGE.md, Phase 1).
         billing_mode: { type: "classic" },
       },
-      // {CHECKOUT_SESSION_ID} is a Stripe template substituted at redirect time.
-      // The confirm endpoint uses this ID to verify payment synchronously, so the
-      // frontend can grant Legendary immediately without waiting for the webhook.
-      success_url: `${base}/profile?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${base}/pricing`,
+      // Only a payment that needs a bank's own page leaves ours; it comes back
+      // to the checkout page on the same attempt, which re-reads it.
+      return_url: attemptId ? checkoutReturnUrl(base, priceId, attemptId) : `${base}/pricing`,
     }, {
-      idempotencyKey: requestKey,
+      // Its own key space: a hosted session made under the same request key
+      // before the checkout page had different parameters.
+      idempotencyKey: `form:${requestKey}`,
     });
 
     if (session.id) {
@@ -399,7 +472,7 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       }).onConflictDoNothing();
     }
 
-    res.json({ url: session.url });
+    res.json(formAnswer(session, priceObj));
   } catch (err) {
     paymentErrorResponse({
       req,
@@ -510,22 +583,13 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
     const credits = "deleted" in product && product.deleted ? null : packCreditsOf(product as Stripe.Product, { isMembership });
     if (credits == null) { res.status(400).json({ error: "Invalid price: not a credit pack" }); return; }
 
-    const customerId = await checkoutCustomerFor(stripe, user);
     const base = getSiteBaseUrl();
     const requestKey = resolveCheckoutRequestKey({ userId: user.id, priceId, clientRequestId });
-    const [existing] = await db.select().from(stripeCheckoutRequestLedgerTable)
-      .where(and(
-        eq(stripeCheckoutRequestLedgerTable.userId, user.id),
-        eq(stripeCheckoutRequestLedgerTable.priceId, priceId),
-        eq(stripeCheckoutRequestLedgerTable.requestKey, requestKey),
-      ))
-      .orderBy(desc(stripeCheckoutRequestLedgerTable.createdAt))
-      .limit(1);
-    if (existing?.sessionId) {
-      const reusedSession = await stripe.checkout.sessions.retrieve(existing.sessionId);
-      if (reusedSession.url) { res.json({ url: reusedSession.url, reused: true }); return; }
-    }
+    const attemptId = attemptIdOf(clientRequestId);
+    const prior = await priorAttempt(stripe, user.id, priceId, requestKey);
+    if (prior) { res.json("answer" in prior ? prior.answer : formAnswer(prior.open, priceObj, true)); return; }
 
+    const customerId = await checkoutCustomerFor(stripe, user);
     const terms = {
       [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value,
       userId: user.id,
@@ -536,24 +600,74 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
     };
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
+      // Stripe's embedded form on our own checkout page (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2); card only at Dahlia, Link off.
+      ui_mode: "form",
       payment_method_types: ["card"],
+      wallet_options: { link: { display: "never" } },
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "payment",
       metadata: terms,
       payment_intent_data: { metadata: terms },
-      success_url: `${base}/pricing?pack=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${base}/pricing`,
-    }, { idempotencyKey: `pack:${requestKey}` });
+      return_url: attemptId ? checkoutReturnUrl(base, priceId, attemptId) : `${base}/pricing`,
+    }, { idempotencyKey: `pack:form:${requestKey}` });
 
     if (session.id) {
       await db.insert(stripeCheckoutRequestLedgerTable).values({ userId: user.id, priceId, requestKey, sessionId: session.id }).onConflictDoNothing();
     }
-    res.json({ url: session.url });
+    res.json(formAnswer(session, priceObj));
   } catch (err) {
     paymentErrorResponse({
       req, res, err,
       clientMessage: "Unable to start checkout. Please try again.",
       logMessage: "POST /stripe/credit-pack/checkout error",
+      extra: { userId: req.user.id, priceId },
+    });
+  }
+});
+
+// GET /stripe/checkout/attempt?price=&attempt= — where one purchase attempt on
+// the checkout page stands (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2). Reading it is
+// separate from permission to buy: it creates nothing, hands out no client
+// secret, and is answered for its signed-in owner through every purchase gate,
+// so a paid attempt can always be found and confirmed. `kind` tells the page
+// which purchase start the price belongs to; the server decides it.
+router.get("/stripe/checkout/attempt", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const priceId = typeof req.query.price === "string" ? req.query.price.trim() : "";
+  const attemptId = attemptIdOf(req.query.attempt);
+  if (!/^price_[A-Za-z0-9_]+$/.test(priceId) || !attemptId) {
+    res.status(400).json({ error: "A price and an attempt are required" });
+    return;
+  }
+
+  try {
+    const requestKey = resolveCheckoutRequestKey({ userId: req.user.id, priceId, clientRequestId: attemptId });
+    const sessionId = await ledgerSessionId(req.user.id, priceId, requestKey);
+    if (sessionId) {
+      let stripe: StripeApi;
+      try {
+        stripe = (await getVerifiedStripeClient()).client;
+      } catch (err) {
+        // A session exists, so a payment may have been made: its outcome is unknown, never "none".
+        logger.warn({ err, userId: req.user.id, sessionId }, "checkout attempt: Stripe could not be reached to read it");
+        res.json({ state: "unknown" });
+        return;
+      }
+      res.json(answerOf(await readAttemptSession(stripe, sessionId), sessionId));
+      return;
+    }
+
+    const { client: stripe } = await getVerifiedStripeClient();
+    const kind = await kindOfPrice(stripe, await stripe.prices.retrieve(priceId, { expand: ["product"] }));
+    if (!kind) { res.status(400).json({ error: "Invalid price: not on sale" }); return; }
+    res.json({ state: "none", kind });
+  } catch (err) {
+    paymentErrorResponse({
+      req,
+      res,
+      err,
+      clientMessage: "Unable to load checkout. Please try again.",
+      logMessage: "GET /stripe/checkout/attempt error",
       extra: { userId: req.user.id, priceId },
     });
   }

@@ -10,8 +10,9 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { PackConfirmation, useCheckoutStart, usePackCheckout } from "@/components/pricing/CreditPacks";
-import { AlreadyMember } from "@/components/pricing/AlreadyMember";
+import { PackConfirmation, usePackCheckout } from "@/components/pricing/CreditPacks";
+// Q8's credit-loss line, stated once beneath every purchase control on the page.
+import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
 import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
@@ -23,11 +24,6 @@ import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 type Catalogue = { state: "loading" } | { state: "failed" } | { state: "loaded"; plans: StripePlan[] };
 type Interval = "month" | "year";
 
-/**
- * Q8's purchase-screen line (launch Phase 7, plan §5), stated once beneath
- * every purchase control on the page.
- */
-const CREDITS_NOT_REFUNDED = "Credits are not refunded if you delete your account.";
 
 function useCatalogue() {
   const [catalogue, setCatalogue] = useState<Catalogue>({ state: "loading" });
@@ -163,7 +159,6 @@ export default function Pricing() {
   useCreditsLanding();
   const { catalogue, retry } = useCatalogue();
   const pack = usePackCheckout();
-  const membershipCheckout = useCheckoutStart("/api/stripe/checkout");
   const account = useAccountSummary(pack.confirming.state === "done" ? pack.confirming.balance : undefined);
   const [interval, setBilling] = useState<Interval>("year");
 
@@ -174,7 +169,6 @@ export default function Pricing() {
     : offers.annual ? "year" : offers.monthly ? "month" : undefined;
   const membershipOffer = shownInterval === "year" ? offers?.annual : shownInterval === "month" ? offers?.monthly : undefined;
   const packOffer = offers?.pack;
-  const checkoutError = pack.error ?? membershipCheckout.error;
 
   const freeAction = !isAuthenticated
     ? <Link href={signupHrefHere()} className={LINK_BUTTON} data-testid="pricing-free-signup">Sign up</Link>
@@ -221,13 +215,9 @@ export default function Pricing() {
           </div>
         )}
 
-        {(pack.confirming.state !== "idle" || checkoutError || membershipCheckout.alreadyMember) && (
+        {pack.confirming.state !== "idle" && (
           <div className="mt-3 space-y-2">
             <PackConfirmation confirming={pack.confirming} />
-            {membershipCheckout.alreadyMember && <AlreadyMember />}
-            {checkoutError && (
-              <p className="rounded-[12px] border border-destructive/40 bg-destructive/20 p-3 text-sm text-destructive" role="alert">{checkoutError}</p>
-            )}
           </div>
         )}
 
@@ -264,7 +254,7 @@ export default function Pricing() {
             perOverhype={perLabel(membershipOffer)}
             action={account?.isLegendary
               ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage membership</Link>
-              : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={membershipCheckout.start} busyPriceId={membershipCheckout.loadingPriceId} />}
+              : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
           />
         </div>
 
