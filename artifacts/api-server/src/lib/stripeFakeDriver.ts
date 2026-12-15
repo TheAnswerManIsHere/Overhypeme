@@ -310,14 +310,24 @@ const appSurface: StripeApi = {
   },
   checkout: {
     sessions: {
-      create: () => refuse("checkout.sessions.create"),
+      // Form sessions and their replay by idempotency key (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2).
+      create: (params?: unknown, options?: unknown) => account_
+        ? respond(clone(account_.createSession(params as Stripe.Checkout.SessionCreateParams, (options as { idempotencyKey?: string } | undefined)?.idempotencyKey)))
+        : refuse("checkout.sessions.create"),
+      expire: (id: string) => {
+        if (!account_?.sessions.has(id)) return Promise.reject(resourceMissing("checkout.session", id));
+        return respond(clone(account_.expireSession(id)));
+      },
       list: listFrom((a, p) => a.listSessions(p as Parameters<FakeStripeAccount["listSessions"]>[0])),
       listLineItems: (id: string, params?: unknown) => listFrom((a) => a.sessionLines.get(id) ?? [])(params),
       retrieve: fromAccount("checkout.session", (a) => a.sessions),
     },
   },
   customers: {
-    create: () => refuse("customers.create"),
+    // A buyer's first checkout makes their customer (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2: the purchase starts run for real).
+    create: (params?: unknown) => account_
+      ? respond(clone(account_.createCustomer(String((asParams(params).metadata as Record<string, string> | undefined)?.userId ?? ""))))
+      : refuse("customers.create"),
     retrieve: fromAccount("customer", (a) => a.customers),
   },
   disputes: {

@@ -5,8 +5,8 @@
  * The two purchase starts run for real on the fake Stripe account. A
  * test-owned client, installed through `__setRawClientFactoryForTests`, wraps
  * the fake's and records `customers.create` / `checkout.sessions.create`,
- * answering the latter with a controlled URL (the shared fake refuses both with
- * its 501). Verified-client construction and the strict mode read stay real,
+ * answering the latter with a controlled form session (the shared fake would
+ * need a customer it made). Verified-client construction and the strict mode read stay real,
  * so the mode the gate sees is the mode the session would be created in.
  */
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
@@ -71,7 +71,8 @@ function installRecordingClient(): void {
           create: async (params: Record<string, any>) => {
             recorded.sessions += 1;
             lastSessionParams = params;
-            return { id: `cs_rec_${RUN}_${recorded.sessions}`, url: `https://checkout.stripe.test/${RUN}/${recorded.sessions}` };
+            const id = `cs_rec_${RUN}_${recorded.sessions}`;
+            return { id, object: "checkout.session", status: "open", payment_status: "unpaid", ui_mode: "form", url: null, client_secret: `${id}_secret_rec`, metadata: params.metadata ?? {}, mode: params.mode };
           },
         },
       },
@@ -119,7 +120,8 @@ function assertRefused(res: request.Response, why: string): void {
 
 function assertAdmitted(res: request.Response, why: string): void {
   assert.equal(res.status, 200, `${why}: ${res.status} ${JSON.stringify(res.body)}`);
-  assert.match(String(res.body.url), /^https:\/\/checkout\.stripe\.test\//, why);
+  assert.equal(res.body.state, "open", why);
+  assert.match(String(res.body.clientSecret), new RegExp(`^cs_rec_${RUN}_\\d+_secret_rec$`), why);
 }
 
 async function ledgerRows(userId: string): Promise<number> {
