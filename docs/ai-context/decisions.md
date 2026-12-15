@@ -13,6 +13,13 @@
 
 ---
 
+### 2026-12-15 · Link's "save my information" stays on inside the checkout form (Issue #1906; David, overriding Claude's recommendation)
+- **Decision:** The Checkout Sessions behind our checkout page no longer set `wallet_options.link.display: "never"`, so Stripe's form offers Link's "Save my information for faster checkout" (email and mobile number) under the card fields. Card remains the only payment method (`payment_method_types: ["card"]` at Dahlia); Link's express button stays off on the page.
+- **Why:** David, 2026-12-15, in the Phase 2 UAT session: "Please turn Link on". Claude had turned it off in PR #1909 — Checkout, Phase 2: the checkout page on overhype.me, as a reversible choice, and recommended keeping it off (it is Stripe's branded sign-up inside our page, and the scope said card only). A sandbox payment through the form with Link's sign-up ticked, under the enforced page policy, produced no policy reports and a payment method of `type: "card"` with `card.wallet.type: "link"`, brand and last four present, so card-only, webhooks and the card emails are unaffected.
+- **Dissent:** Claude's recommendation was to keep it off for launch; recorded, not pursued.
+- **Reference:** `artifacts/api-server/src/routes/stripe.ts` (both form-mode starts); `artifacts/api-server/src/__tests__/checkoutPage.attempts.test.ts`.
+- **Revisit if:** Link's sign-up is seen to hurt conversion or confuse buyers, or Link arrives as its own payment method type rather than a card.
+
 ### 2026-12-15 · While a child-safety matter holds a fact, nobody with an Overhype on it is told anything in Activity (Issue #1566; Q95: 1)
 - **Decision:** While a child-safety matter (a `child_safety` cause, or a report about a minor) holds a fact, no Activity entry is written for any Overhype made from it, whoever owns the Overhype and on every branch: not "fact taken off the site", not hidden, removed or back, a takedown included. Owners other than the fact's submitter are treated like the submitter, who is never told, as with the owner's report email.
 - **Why:** David, 2026-12-15, Q95: 1, on PR #1900 — Launch Phase 17, increment 6b: Activity tells you when your content is hidden, removed or back, and when your Overhype's fact goes off and comes back. It confirms the default that PR's round 1 had already taken (its FYI on the issue, 2026-12-14: "the safe default"), which follows the existing rule that an uploader is never told about a child-safety matter, as with the owner's report email.
