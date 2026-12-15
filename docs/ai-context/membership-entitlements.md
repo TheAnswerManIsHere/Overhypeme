@@ -700,14 +700,14 @@ other, save that a paid membership invoice will grant credits (increment 5).
   deciding its grant bill different periods) and `pack_count`, written at
   grant, and a `credit_movement_causes` row beside each `reversal` and
   `reversal_release`, written by the reconciliation from what changed
-  between the stored reading and the new one. `lib/credits/lineFacts.ts`
+  between the stored reading and the new one. `artifacts/api-server/src/lib/credits/lineFacts.ts`
   reads them in one batch for the statement (before its filter, so search
   matches the words shown), the Activity feed (when read) and the admin
   view. The words' maps are total over the ledger kinds, the purchase kinds,
   the plans and the causes, each asserted at compile time equal to the
   database's, so nothing sellable builds without its words; the price-list
   test in `creditHistoryWords.test.ts` checks every sellable offer reads
-  specifically. Older rows are filled daily by `lib/credits/historyFill.ts`
+  specifically. Older rows are filled daily by `artifacts/api-server/src/lib/credits/historyFill.ts`
   (task `credit_history_fill`): packs as one, periods from the original
   invoice, causes only where the complete refund and dispute records allow
   one; the rest keep the plan-not-known and neutral words (Q9, Q7).
