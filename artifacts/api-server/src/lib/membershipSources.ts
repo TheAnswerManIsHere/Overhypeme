@@ -338,6 +338,8 @@ export async function applySubscriptionSource(
   sourceId: number | null;
   /** The status this row carried BEFORE this write, or null when there was no prior row. */
   previousLifecycleStatus: string | null;
+  /** Whether this row was set to end at its period's end BEFORE this write, or null when there was no prior row. */
+  previousCancelAtPeriodEnd: boolean | null;
 }> {
   const token = await nextSourceStateToken(tx);
 
@@ -347,6 +349,7 @@ export async function applySubscriptionSource(
     .select({
       id: membershipEntitlementsTable.id,
       lifecycleStatus: membershipEntitlementsTable.lifecycleStatus,
+      cancelAtPeriodEnd: membershipEntitlementsTable.cancelAtPeriodEnd,
       graceStartedAt: membershipEntitlementsTable.graceStartedAt,
       graceExpiresAt: membershipEntitlementsTable.graceExpiresAt,
       sourceStateAsOf: membershipEntitlementsTable.sourceStateAsOf,
@@ -395,6 +398,7 @@ export async function applySubscriptionSource(
       created: false,
       sourceId: existing.id,
       previousLifecycleStatus: existing.lifecycleStatus,
+      previousCancelAtPeriodEnd: existing.cancelAtPeriodEnd,
     };
   }
 
@@ -422,6 +426,7 @@ export async function applySubscriptionSource(
     created: inserted.length > 0,
     sourceId: inserted[0]?.id ?? null,
     previousLifecycleStatus: null,
+    previousCancelAtPeriodEnd: null,
   };
 }
 

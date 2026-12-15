@@ -70,16 +70,17 @@ export async function recordReaction(exec: Executor, r: {
  * Someone else's meme or Overhype on a member's fact went live publicly (Phase 17 plan 1, increment 6): the
  * fact's submitter is told once per item. The caller has already established that the item is genuinely
  * public (its requested visibility, its fact, any restriction on arrival); a private item is never told.
+ * Returns whether an entry was written now.
  */
 export async function recordMadeFromFact(exec: Executor & Pick<typeof db, "select">, m: {
   factId: number;
   makerId: string | null;
   item: { kind: "meme" | "overhype"; id: number; href: string };
   at?: Date;
-}): Promise<void> {
+}): Promise<boolean> {
   const [f] = await exec.select({ submitter: factsTable.submittedById }).from(factsTable).where(eq(factsTable.id, m.factId)).limit(1);
-  if (!f?.submitter || f.submitter === m.makerId) return;
-  await recordActivity(exec, {
+  if (!f?.submitter || f.submitter === m.makerId) return false;
+  return recordActivity(exec, {
     userId: f.submitter, kind: "made_from_your_fact", key: `made:${m.item.kind}:${m.item.id}`,
     data: { itemKind: m.item.kind, itemId: m.item.id, href: m.item.href, factId: m.factId }, at: m.at,
   });

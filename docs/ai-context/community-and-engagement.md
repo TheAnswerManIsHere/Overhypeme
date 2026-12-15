@@ -200,8 +200,51 @@ the owner's own delete or restore, or a child-safety matter (a
 told, as with the owner's report email. An Overhype inherits its fact's
 child-safety matter: while one holds the fact, no entry is written for any
 of its Overhypes, whoever owns them and on every branch, a takedown
-included (Q95 on Issue #1566 asks David whether owners other than the
-fact's submitter should still be told the fact went off).
+included (David, Q95: 1 on Issue #1566: owners other than the fact's
+submitter are not told the fact went off either; `decisions.md`, 2026-12-15).
+
+**Credits, Overhypes and membership (increment 6c): the recurring pass.**
+These events happen inside payment or rendering transactions, which never
+gain an Activity write, so `runActivityPass`
+(`artifacts/api-server/src/lib/activityPass.ts`, every five minutes,
+recurring task `activity_pass`) reads them from the permanent record after
+commit:
+- **credits added / taken back** (`credits_arrived`, `credits_taken_back`):
+  the member statement's own lines (`memberCreditStatement`: its grouping,
+  its Stripe-mode visibility, its cover lines), keyed
+  `credits:<line kind>:<line id>`, worded with the history's words
+  (`CREDIT_KIND_WORDS`) and opening `/profile#membership`. An Overhype's
+  spend-and-return line is not one of them;
+- **a removed Overhype's returned credit**: its `picture_removed_return`
+  line, as `credits_arrived` with that line kind and the attempt id (so it
+  names the picture after the purge), worded "We removed your Overhype and
+  returned the 1 credit it cost." and opening Library (Amendment 1, D);
+- **Overhype ready** (`overhype_finished`, key `overhype:finished:<attempt>`):
+  the delivery (`member_delivered_at`); one that arrived removed under a
+  decided report is not announced, its returned credit is;
+- **Overhype didn't finish** (`overhype_failed`): the settlement's
+  `picture_return` rows, one entry per picture, opening the fact;
+- **made from your fact, for an Overhype**: only a delivery the settlement
+  record says was public (`member_delivered_public`) and that is still
+  public when the pass reads it, by someone other than the fact's
+  submitter (`recordMadeFromFact`, key `made:overhype:<id>`);
+- **membership** (`membership:<history id>`): started
+  (`subscription_activated`, `lifetime_purchase`, `admin_grant`), renewed
+  (an `invoice_paid` after the same subscription's first), set to end
+  (`subscription_set_to_end`), ending undone (`subscription_end_undone`),
+  ended (`subscription_cancelled`, `admin_revoke`). The two new events are
+  written by `applySubscription` in `artifacts/api-server/src/lib/membershipRefresh.ts`
+  when a running subscription's stored cancel-at-period-end flag changes,
+  so a replay writes nothing. A `refund` row is not "ended" (a subscription
+  invoice's refund is recorded the same way and ends nothing), and nor are
+  disputes, or a membership that lapses with no history row.
+
+The pass reads from `activity_pass_state.scanned_to` (migration 0233) less
+an hour's overlap up to its start, and moves the watermark only after the
+whole span is written; every entry has its occurrence identity, so a span
+read twice writes nothing twice and an interrupted run's entries are written
+by the next. The row was inserted when 6c shipped: nothing earlier is
+reported.
 
 **Retired kinds.** `review_submitted`, `comment_posted` and `vote_cast` (the
 member's own just-done actions) are no longer written, and existing rows are
@@ -226,6 +269,7 @@ matches every entry before paging.
   never called), for context if ever wiring it up.
 - `artifacts/api-server/src/lib/activity.ts` — the one writer
   (`recordActivity`, `recordReaction`, `recordMadeFromFact`);
+  `artifacts/api-server/src/lib/activityPass.ts` — the recurring pass;
   `artifacts/api-server/src/lib/activityFormat.ts` — the one formatter.
 - `lib/db/src/schema/reactions.ts` — the polymorphic table.
 - Frontend: `components/reactions/ReactionRow.tsx` (the full reaction row

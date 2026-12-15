@@ -167,7 +167,7 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
   }
   // Its owner's Activity entry (increment 6): its fact taken off the site, or a moderation outcome — never the
   // maker's own delete, and never while a child-safety matter holds the item or an Overhype's fact, whatever
-  // else hides it: nobody is told about one (Q95 asks David whether other owners of a fact's Overhypes should be).
+  // else hides it: nobody is told about one, the owners of a fact's Overhypes included (David, Q95: 1).
   const byFact = kind === "overhype" && !now.restricted && !now.held && deletedBy !== "takedown" && now.factInactive;
   const told: Gone | null = restrictions?.childSafety || factSays?.childSafety || classification === "maker_deleted" ? null
     : byFact ? { off: "fact" }

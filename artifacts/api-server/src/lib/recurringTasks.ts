@@ -245,6 +245,17 @@ export const RECURRING_TASKS = [
     graceMs: 15 * MINUTE,
   },
   {
+    id: "activity_pass",
+    label: "Activity feed: credits, Overhypes and membership",
+    site: "index.ts",
+    // Phase 17 plan 1, increment 6c: the feed's entries read from the permanent record after commit. Every
+    // five minutes, so a finished Overhype's entry follows its delivery soon; a missed run's entries are
+    // written by the next (lib/activityPass.ts), so a late one costs only latency.
+    cadenceMs: () => 5 * MINUTE,
+    firstRunMs: 2 * MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "fingerprint_fill",
     label: "Duplicate fingerprint fill",
     site: "index.ts",

@@ -2,6 +2,8 @@ export function eventLabel(event: string): string {
   switch (event) {
     case "subscription_activated": return "Subscription Activated";
     case "subscription_cancelled": return "Subscription Cancelled";
+    case "subscription_set_to_end": return "Set to End";
+    case "subscription_end_undone": return "Ending Undone";
     case "invoice_paid": return "Payment Received";
     case "lifetime_purchase": return "Legendary for Life Purchase";
     case "refund": return "Refund";

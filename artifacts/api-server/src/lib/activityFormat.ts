@@ -6,7 +6,7 @@
  * their money), so nothing here rotates (Q11: 3). No wording reveals who reacted, or what was done to whom
  * after a report.
  */
-import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
+import { CREDIT_KIND_WORDS, CREDIT_WORD, CREDITS_WORD, REJECTION_REASON_LABELS, type CreditKind, type RejectionReason } from "@workspace/api-zod";
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
 import { CATEGORY_WORDS } from "./reports/mail";
@@ -41,6 +41,14 @@ const nounOf = (d: Data, k: string): string => NOUN[str(d, k) ?? ""] ?? "post";
 function people(n: number): string {
   return n === 1 ? "1 person" : `${n} people`;
 }
+
+function credits(n: number): string {
+  return `${n} ${n === 1 ? CREDIT_WORD : CREDITS_WORD}`;
+}
+
+/** Where a credit or membership entry opens: Profile's Membership and credits section, which holds the history. */
+const MEMBERSHIP_AND_CREDITS = { href: "/profile#membership", text: "See your history" };
+const MEMBERSHIP = { href: "/profile#membership", text: "See your membership" };
 
 /** The heading of the kinds an entry written before migration 0232 can be, shared with the new wording. */
 const LABEL: Partial<Record<ActivityKind, string>> = {
@@ -126,9 +134,47 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "overhype_fact_back":
       return v("Fact back on the site", "The fact your Overhype is made from is back on the site, so everyone can see your Overhype again.",
         { link: seeYour("Overhype") });
+    case "credits_arrived": {
+      const n = num(d, "credits") ?? 0;
+      if (str(d, "lineKind") === "picture_removed_return") {
+        return v(`${capital(CREDIT_WORD)} returned`, `We removed your Overhype and returned the ${credits(n)} it cost.`,
+          { link: { href: "/library", text: "Open your Library" } });
+      }
+      return v(`${capital(CREDITS_WORD)} added`, `${capital(credits(n))} added to your balance.`,
+        { details: detail("From", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
+    }
+    case "credits_taken_back":
+      return v(`${capital(CREDITS_WORD)} taken back`, `${capital(credits(num(d, "credits") ?? 0))} taken from your balance.`,
+        { details: detail("Why", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
+    case "overhype_finished":
+      return v("Overhype ready", "Your Overhype is ready.", { link: href ? { href, text: "See your Overhype" } : null });
+    case "overhype_failed":
+      return v("Overhype didn't finish", `Your Overhype couldn't be made, so we returned its ${CREDIT_WORD}.`,
+        { link: factLink && { ...factLink, text: "Try the fact again" } });
+    case "membership_started":
+      return v("Membership started", str(d, "event") === "lifetime_purchase"
+        ? "You're Legendary for life."
+        : "Your Legendary membership started.", { link: MEMBERSHIP });
+    case "membership_renewed":
+      return v("Membership renewed", "Your Legendary membership renewed.", { link: MEMBERSHIP });
+    case "membership_set_to_end":
+      return v("Membership set to end", "Your Legendary membership is set to end when this billing period is over.", { link: MEMBERSHIP });
+    case "membership_ending_undone":
+      return v("Membership continues", "Your Legendary membership will keep renewing.", { link: MEMBERSHIP });
+    case "membership_ended":
+      return v("Membership ended", "Your Legendary membership ended.", { link: MEMBERSHIP });
     default:
       return v("Update", "");
   }
+}
+
+function capital(w: string): string {
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+/** A credit line's own words from the member's history, so the entry names it as the history does. */
+function lineWords(kind: string | null): string | null {
+  return kind ? ((CREDIT_KIND_WORDS as Record<string, string>)[kind as CreditKind] ?? null) : null;
 }
 
 /** The words of an entry the filter matches: exactly what the card shows. */

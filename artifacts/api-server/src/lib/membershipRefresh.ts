@@ -791,7 +791,7 @@ async function applySubscription(
     }
   }
 
-  const { applied, created, previousLifecycleStatus } = await applySubscriptionSource(
+  const { applied, created, previousLifecycleStatus, previousCancelAtPeriodEnd } = await applySubscriptionSource(
     tx,
     {
       sourceType: "stripe_subscription",
@@ -855,6 +855,23 @@ async function applySubscription(
     await tx.insert(membershipHistoryTable).values({
       userId: verified.userId,
       event: "subscription_cancelled",
+      plan: verified.plan ?? undefined,
+      stripeSubscriptionId: verified.providerRef,
+    });
+  } else if (
+    applied &&
+    previousLifecycleStatus !== null &&
+    CONTINUING.has(previousLifecycleStatus) &&
+    CONTINUING.has(verified.lifecycleStatus) &&
+    (previousCancelAtPeriodEnd ?? false) !== (verified.cancelAtPeriodEnd ?? false)
+  ) {
+    // A running subscription set to end at its period's end, or that ending undone (Phase 17 plan 1,
+    // increment 6c): a fact about this source, recorded so the Activity feed can read it from history like
+    // every other membership event. Neither moves the tier, so neither waits on `recomputeMembership`.
+    // Only a change of the stored flag writes, so a replay or an unrelated update writes nothing.
+    await tx.insert(membershipHistoryTable).values({
+      userId: verified.userId,
+      event: verified.cancelAtPeriodEnd ? "subscription_set_to_end" : "subscription_end_undone",
       plan: verified.plan ?? undefined,
       stripeSubscriptionId: verified.providerRef,
     });
