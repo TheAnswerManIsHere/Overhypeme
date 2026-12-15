@@ -63,7 +63,7 @@ export async function stubStripeJs(target: Page | BrowserContext): Promise<void>
 }
 
 export const MEMBERSHIP_SUMMARY = { kind: "membership", name: "Legendary", interval: "year", credits: 400 };
-export const PACK_SUMMARY = { kind: "pack", name: "Credit pack", credits: 30 };
+export const PACK_SUMMARY = { kind: "pack", name: "Hypium pack", credits: 30 };
 
 /**
  * A new attempt that opens a form, for either purchase, and a confirm that
