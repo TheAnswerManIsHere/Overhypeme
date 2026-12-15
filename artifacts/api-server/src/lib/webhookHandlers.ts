@@ -37,7 +37,7 @@ import {
 } from "./membershipRefresh";
 import { findSourceByProviderRef } from "./membershipSources";
 import { runBoundedApply } from "./membershipLease";
-import { isAppSubscription, prepareMembershipGrant } from "./credits/membership";
+import { isAppSubscription, paymentIntentForInvoice, prepareMembershipGrant } from "./credits/membership";
 import { applyPack, isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "./credits/pack";
 
 /**
@@ -498,7 +498,6 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
       const inv = event.data.object as unknown as {
         id: string; customer: string | { id: string }; amount_paid: number; currency: string;
         subscription?: string | { id: string } | null;
-        payment_intent?: string | { id: string } | null;
       };
       const paidCustomerId = typeof inv.customer === "string" ? inv.customer : inv.customer.id;
       const paidSubscriptionId =
@@ -533,6 +532,17 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
       }
       if (paidUser) {
         if (paidSubscription) pack = await prepareMembershipGrant(stripe, inv.id, paidSubscription, paidUser.id);
+        // Since basil an invoice carries no payment_intent; its payments name it.
+        // The grant has already read it; otherwise it is read here. History
+        // only: a failed read leaves the field out, never the event.
+        let paidIntentId = pack?.kind === "credit_pack" ? pack.paymentIntentId : undefined;
+        if (!paidIntentId) {
+          try {
+            paidIntentId = (await paymentIntentForInvoice(stripe, inv.id)) ?? undefined;
+          } catch (err) {
+            logger.warn({ err, invoiceId: inv.id }, "invoice.paid: payment intent could not be read for history");
+          }
+        }
         pushHistory(paidUser.id, "invoice_paid", {
           ...(paidSubscriptionId
             ? { plan: (await planLabelForSubscription(paidSubscriptionId)) ?? undefined }
@@ -541,9 +551,7 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
           currency: inv.currency,
           stripeInvoiceId: inv.id,
           stripeSubscriptionId: paidSubscriptionId,
-          stripePaymentIntentId: inv.payment_intent
-            ? (typeof inv.payment_intent === "string" ? inv.payment_intent : inv.payment_intent.id)
-            : undefined,
+          stripePaymentIntentId: paidIntentId,
         });
 
         if (paidSubscriptionId && entitlement.kind === "noop") {

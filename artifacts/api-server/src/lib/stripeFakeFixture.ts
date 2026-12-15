@@ -63,7 +63,9 @@ function price(
     transform_quantity: null,
     type: recurring ? "recurring" : "one_time",
     unit_amount: unitAmount,
-    unit_amount_decimal: String(unitAmount),
+    // The SDK (22.x) parses this field into a Stripe.Decimal; the fake keeps the
+    // wire string, which is what that type serialises to. Nothing in the app reads it.
+    unit_amount_decimal: String(unitAmount) as unknown as Stripe.Decimal,
   };
 }
 

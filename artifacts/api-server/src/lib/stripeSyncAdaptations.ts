@@ -21,10 +21,20 @@
  * Applied where every sync instance is built (`stripeClient.ts`), so live
  * delivery and admin replay share it. David approved this change to live
  * webhook processing as Q40: 1 (2026-11-24, PLAN_REPLAY_MISSED_STRIPE_EVENT.md).
+ *
+ * A second adaptation keeps a Checkout Session's `client_secret` out of the
+ * mirror (PLAN_OWN_CHECKOUT_PAGE.md, Phase 1). An embedded-form session carries
+ * one while open, and it is what lets a browser pay that session. The library
+ * mirrors sessions whole into `_raw_data`, with a generated `client_secret`
+ * column, from three paths: a webhook event, a re-fetch, and a backfill list.
+ * All three write through the one `upsertCheckoutSessions` method, so the
+ * secret is dropped there, from a copy, and nothing else about the row changes.
+ * The app never needs it stored: an open session's secret is re-read from Stripe.
  */
 import { logger } from "./logger";
 
 type Handler = (event: unknown, accountId: string) => Promise<void>;
+type UpsertSessions = (sessions: unknown[], ...rest: unknown[]) => Promise<unknown>;
 
 export const UPCOMING_INVOICE_EVENT = "invoice.upcoming";
 
@@ -43,12 +53,36 @@ export function isIdlessUpcomingInvoice(event: unknown): boolean {
   return !!obj && typeof obj === "object" && (typeof obj.id !== "string" || obj.id.length === 0);
 }
 
+/** A Checkout Session as the mirror may keep it: a copy without its payment secret. */
+export function withoutClientSecret<T>(session: T): T {
+  if (!session || typeof session !== "object" || !("client_secret" in session)) return session;
+  const { client_secret: _secret, ...rest } = session as T & { client_secret?: unknown };
+  return rest as T;
+}
+
 /**
- * Wrap the library's `invoice.upcoming` handler on this instance. Returns true
- * when the handler was present and wrapped; false when the library no longer
- * handles the event at all (then there is nothing to skip).
+ * Wrap the one method every Checkout Session mirror write goes through. Throws
+ * when the library has none: a mirror that might store payment secrets is
+ * refused, never run silently.
+ */
+function stripCheckoutSecrets(sync: unknown): void {
+  const target = sync as { upsertCheckoutSessions?: UpsertSessions };
+  const original = target.upsertCheckoutSessions;
+  if (typeof original !== "function") {
+    throw new Error("Stripe mirror: upsertCheckoutSessions not found; refusing to mirror Checkout Sessions with their client secrets");
+  }
+  target.upsertCheckoutSessions = (sessions, ...rest) =>
+    original.call(sync, sessions.map(withoutClientSecret), ...rest);
+}
+
+/**
+ * Apply both adaptations to this instance: wrap the library's `invoice.upcoming`
+ * handler, and strip payment secrets from mirrored Checkout Sessions. Returns
+ * true when the upcoming-invoice handler was present and wrapped; false when
+ * the library no longer handles that event at all (then there is nothing to skip).
  */
 export function adaptStripeSync(sync: unknown): boolean {
+  stripCheckoutSecrets(sync);
   const handlers = (sync as { eventHandlers?: Record<string, Handler> }).eventHandlers;
   const original = handlers?.[UPCOMING_INVOICE_EVENT];
   if (!handlers || typeof original !== "function") return false;

@@ -490,7 +490,13 @@ router.get("/admin/users/:id/membership", requireAdmin, bounded({
     let stripeSub: Record<string, unknown> | null = null;
     if (appSub?.stripeSubscriptionId) {
       const result = await db.execute(
-        sql`SELECT s.id, s.status, s.current_period_start, s.current_period_end, s.cancel_at_period_end, s.canceled_at, s.created
+        // Since basil the period lives on the subscription item, so the mirror's
+        // subscription-level columns are null for any newer subscription; read
+        // the first item's period when they are (as stripeStorage.ts does).
+        sql`SELECT s.id, s.status,
+              COALESCE(s.current_period_start, (s._raw_data->'items'->'data'->0->>'current_period_start')::integer) AS current_period_start,
+              COALESCE(s.current_period_end, (s._raw_data->'items'->'data'->0->>'current_period_end')::integer) AS current_period_end,
+              s.cancel_at_period_end, s.canceled_at, s.created
             FROM stripe.subscriptions s WHERE s.id = ${appSub.stripeSubscriptionId} LIMIT 1`,
       );
       stripeSub = (result.rows[0] as Record<string, unknown>) ?? null;

@@ -160,3 +160,97 @@ describe("preview-invoice mirror adaptation", () => {
     assert.equal(reached, false);
   });
 });
+
+/** A checkout.session event whose session carries a form's payment secret, as an open embedded-form session does. */
+function sessionEvent(sessionId: string): Stripe.Event {
+  return {
+    id: `evt_test_${randomUUID().slice(0, 8)}`,
+    object: "event",
+    type: "checkout.session.completed",
+    livemode: false,
+    created: 1797312605,
+    api_version: "2026-08-26.dahlia",
+    pending_webhooks: 1,
+    request: { id: null, idempotency_key: null },
+    data: {
+      object: {
+        id: sessionId,
+        object: "checkout.session",
+        mode: "subscription",
+        ui_mode: "form",
+        status: "complete",
+        payment_status: "paid",
+        client_secret: `${sessionId}_secret_never_mirrored`,
+        customer: "cus_adaptation_test",
+        metadata: { userId: "user_adaptation_test" },
+        created: 1797312605,
+        livemode: false,
+      },
+    },
+  } as unknown as Stripe.Event;
+}
+
+describe("form-session secret is kept out of the mirror (PLAN_OWN_CHECKOUT_PAGE.md, Phase 1)", () => {
+  before(async () => {
+    // Mirrored rows reference their account; the library writes it on a real sync.
+    const sync = newSync();
+    await (sync as unknown as { postgresClient: { upsertAccount: (a: { raw_data: { id: string } }, h: string) => Promise<unknown> } })
+      .postgresClient.upsertAccount({ raw_data: { id: ACCOUNT } }, "hash_adaptation_test");
+  });
+
+  it("refuses to adapt a library with no session upsert, rather than mirror secrets silently", () => {
+    assert.throws(() => adaptStripeSync({ eventHandlers: {} }), /upsertCheckoutSessions not found/);
+  });
+
+  async function mirroredRow(sync: StripeSync, sessionId: string) {
+    const pool = (sync as unknown as { postgresClient: { pool: { query: (q: string, v: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> } } }).postgresClient.pool;
+    const { rows } = await pool.query(
+      `SELECT id, client_secret, _raw_data FROM stripe.checkout_sessions WHERE id = $1`,
+      [sessionId],
+    );
+    return rows[0];
+  }
+
+  function quiet(sync: StripeSync): void {
+    // Line items are fetched from Stripe after the session row is written; no network here.
+    (sync as unknown as { fillCheckoutSessionsLineItems: () => Promise<void> }).fillCheckoutSessionsLineItems = async () => {};
+  }
+
+  it("without the adaptation the library stores the secret (the gap, on the real table)", async () => {
+    const sync = newSync();
+    quiet(sync);
+    const id = `cs_test_unadapted_${randomUUID().slice(0, 8)}`;
+    await sync.processEvent(sessionEvent(id));
+    const row = await mirroredRow(sync, id);
+    assert.equal(row.client_secret, `${id}_secret_never_mirrored`);
+  });
+
+  it("with the adaptation a delivered session is mirrored whole except its secret", async () => {
+    const sync = newSync();
+    adaptStripeSync(sync);
+    quiet(sync);
+    const id = `cs_test_adapted_${randomUUID().slice(0, 8)}`;
+    await sync.processEvent(sessionEvent(id));
+    const row = await mirroredRow(sync, id);
+    assert.ok(row, "the session was mirrored");
+    assert.equal(row.client_secret, null);
+    const raw = row._raw_data as Record<string, unknown>;
+    assert.equal("client_secret" in raw, false);
+    assert.equal(raw.mode, "subscription");
+    assert.equal(raw.payment_status, "paid");
+    assert.deepEqual(raw.metadata, { userId: "user_adaptation_test" });
+  });
+
+  it("a backfill write (the list path) drops the secret too, and the caller's object is untouched", async () => {
+    const sync = newSync();
+    adaptStripeSync(sync);
+    quiet(sync);
+    const id = `cs_test_backfill_${randomUUID().slice(0, 8)}`;
+    const session = (sessionEvent(id).data.object as unknown) as Record<string, unknown>;
+    await (sync as unknown as { upsertCheckoutSessions: (s: unknown[], a: string, b: boolean) => Promise<unknown> })
+      .upsertCheckoutSessions([session], ACCOUNT, false);
+    const row = await mirroredRow(sync, id);
+    assert.equal(row.client_secret, null);
+    assert.equal(session.client_secret, `${id}_secret_never_mirrored`);
+  });
+});

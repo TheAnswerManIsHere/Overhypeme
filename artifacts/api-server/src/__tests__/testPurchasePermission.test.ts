@@ -50,6 +50,8 @@ let app: ReturnType<typeof createApp>;
 
 interface Recorded { customers: number; sessions: number }
 let recorded: Recorded = { customers: 0, sessions: 0 };
+/** The parameters of the last session created, so a test can read what Stripe was asked for. */
+let lastSessionParams: Record<string, any> | null = null;
 
 /** The fake's client, with customer and session creation recorded and answered. */
 function installRecordingClient(): void {
@@ -66,8 +68,9 @@ function installRecordingClient(): void {
         ...base.checkout,
         sessions: {
           ...base.checkout.sessions,
-          create: async () => {
+          create: async (params: Record<string, any>) => {
             recorded.sessions += 1;
+            lastSessionParams = params;
             return { id: `cs_rec_${RUN}_${recorded.sessions}`, url: `https://checkout.stripe.test/${RUN}/${recorded.sessions}` };
           },
         },
@@ -179,6 +182,13 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
       const u = await buyer({ mayTestPurchase: true });
       assertAdmitted(await start(route, u.sid), "a tester");
       assert.equal(recorded.sessions, 1);
+      // Card only on both; a membership bills in classic mode, which Checkout no
+      // longer defaults to since Clover (PLAN_OWN_CHECKOUT_PAGE.md, Phase 1).
+      assert.deepEqual(lastSessionParams?.payment_method_types, ["card"]);
+      if (route.name === "membership") {
+        assert.equal(lastSessionParams?.mode, "subscription");
+        assert.deepEqual(lastSessionParams?.subscription_data?.billing_mode, { type: "classic" });
+      }
     });
 
     it(`live mode, ${route.name}: the switch does nothing`, async () => {
