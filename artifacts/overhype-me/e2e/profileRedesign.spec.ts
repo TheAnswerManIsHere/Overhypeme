@@ -69,6 +69,39 @@ for (const vp of VIEWPORTS) {
 
     test.use({ storageState: async ({}, use) => { await use(session); }, viewport: { width: vp.width, height: vp.height } });
 
+    test("the credit history is a fixed box about five lines tall that scrolls inside, with Show more under it (launch Phase 17, increment 7; F56)", async ({ page }) => {
+      const lines = Array.from({ length: 12 }, (_, i) => ({
+        id: 100 - i, kind: "admin_grant", credits: 1, balanceAfter: 12 - i, createdAt: "2026-12-01T12:00:00.000Z", picture: null,
+      }));
+      await page.route(/\/api\/me\/credits(\?.*)?$/, (r) => r.fulfill({
+        status: 200, contentType: "application/json", body: JSON.stringify({ balance: 12, hasOlder: true, matches: null, lines }),
+      }));
+      await openProfile(page);
+      const box = page.getByTestId("profile-credits-lines");
+      await expect(page.getByTestId("profile-credits-line")).toHaveCount(12);
+      const m = await box.evaluate((el) => {
+        const row = el.querySelector("li")!.getBoundingClientRect().height;
+        return { shown: el.clientHeight / row, scrolls: el.scrollHeight > el.clientHeight + 1 };
+      });
+      expect(m.shown, `the box shows about five lines (${m.shown.toFixed(2)})`).toBeGreaterThanOrEqual(4.5);
+      expect(m.shown).toBeLessThanOrEqual(5.5);
+      expect(m.scrolls, "the rest scroll inside the box").toBe(true);
+      await box.focus();
+      await page.keyboard.press("End");
+      await expect.poll(() => box.evaluate((el) => el.scrollTop), { message: "a keyboard scrolls it" }).toBeGreaterThan(0);
+      await expect(page.getByRole("button", { name: "Show more" }), "Show more stays under the box").toBeVisible();
+
+      // A fixed height: two lines sit in a box the same size as twelve do.
+      const tall = await box.evaluate((el) => el.clientHeight);
+      await page.unroute(/\/api\/me\/credits(\?.*)?$/);
+      await page.route(/\/api\/me\/credits(\?.*)?$/, (r) => r.fulfill({
+        status: 200, contentType: "application/json", body: JSON.stringify({ balance: 12, hasOlder: false, matches: null, lines: lines.slice(0, 2) }),
+      }));
+      await page.reload();
+      await expect(page.getByTestId("profile-credits-line")).toHaveCount(2);
+      expect(await box.evaluate((el) => el.clientHeight), "the box keeps its height with two lines").toBe(tall);
+    });
+
     test("five groups in order, every control in place, and no Edit Profile", async ({ page }) => {
       await openProfile(page);
       const headings = page.locator("section[data-testid^='profile-group-'] > h2");

@@ -4,7 +4,9 @@
  * which the worker serves crawlers for /facts/:id. A link naming its
  * recipient gets the fact rendered for them, no-store; a nameless card is
  * public; the picture is the default gag's approved example; an inactive or
- * missing fact gets the generic not-found card.
+ * missing fact gets the generic not-found card. Its picture is served at
+ * GET /og/facts/:id/image (launch Phase 17, increment 7), under the path the
+ * worker strips Google's cookie from and this server sets no CSRF cookie on.
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -19,10 +21,14 @@ import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "
 import ogRouter from "../routes/og.js";
 import { withCast } from "./helpers/gagCast.js";
 import { giveExampleSet } from "./helpers/gagExampleSets.js";
+import { photoBackgrounds } from "./helpers/photoBackground.js";
+import { createApp } from "../app.js";
 
 const RUN = randomUUID().slice(0, 8);
 const factIds: number[] = [];
 const app = express().use(ogRouter);
+const photos = photoBackgrounds();
+const fullApp = createApp();
 const scene = (text: string) => withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: text });
 
 async function fact(text: string, opts: { examples?: boolean } = {}): Promise<{ id: number; maleAttempt: number | null }> {
@@ -37,8 +43,9 @@ async function fact(text: string, opts: { examples?: boolean } = {}): Promise<{ 
 const meta = (html: string, prop: string) => html.match(new RegExp(`<meta property="${prop}" content="([^"]*)"`))?.[1] ?? null;
 
 let savedBase: string | undefined;
-before(() => { savedBase = process.env.SITE_BASE_URL; process.env.SITE_BASE_URL = "https://overhype.me"; });
+before(() => { savedBase = process.env.SITE_BASE_URL; process.env.SITE_BASE_URL = "https://overhype.me"; photos.setUp(); });
 after(async () => {
+  await photos.tearDown();
   if (savedBase === undefined) delete process.env.SITE_BASE_URL; else process.env.SITE_BASE_URL = savedBase;
   if (!factIds.length) return;
   const gagIds = (await db.select({ id: factGagsTable.id }).from(factGagsTable).where(inArray(factGagsTable.factId, factIds))).map((g) => g.id);
@@ -87,7 +94,7 @@ describe("GET /og/facts/:id", () => {
     const res = await request(app).get(`/og/facts/${id}`);
     assert.equal(res.status, 200);
     assert.match(res.headers["x-origin-cache-control"] ?? "", /^public/);
-    assert.equal(meta(res.text, "og:image"), `https://overhype.me/api/member-pictures/examples/${maleAttempt}/image`);
+    assert.equal(meta(res.text, "og:image"), `https://overhype.me/api/og/facts/${id}/image`);
     assert.equal(meta(res.text, "og:image:width"), "1920");
     assert.equal(meta(res.text, "og:image:height"), "1080");
   });
@@ -106,6 +113,45 @@ describe("GET /og/facts/:id", () => {
       assert.equal(res.status, 404, path);
       assert.equal(res.headers["cache-control"], "no-store", path);
       assert.equal(meta(res.text, "og:title"), "Not found · overhype.me", path);
+    }
+  });
+});
+
+describe("GET /og/facts/:id/image", () => {
+  /** A fact whose default gag's approved male example has a stored picture. */
+  async function pictured(): Promise<{ id: number; maleAttempt: number }> {
+    const f = await fact("{NAME} once outran {POSS} own shadow.", { examples: true });
+    await db.update(imagePromptAttemptsTable).set({ generatedImageObjectPath: await photos.seed(null) }).where(eq(imagePromptAttemptsTable.id, f.maleAttempt!));
+    return { id: f.id, maleAttempt: f.maleAttempt! };
+  }
+
+  it("serves the card's picture, public for five minutes, the same bytes as the fact page's example", async () => {
+    const { id, maleAttempt } = await pictured();
+    const card = await request(app).get(`/og/facts/${id}/image`);
+    assert.equal(card.status, 200);
+    assert.match(card.headers["content-type"] ?? "", /^image\//);
+    assert.equal(card.headers["x-origin-cache-control"], "public, max-age=300, s-maxage=300");
+    const page = await request(fullApp).get(`/api/member-pictures/examples/${maleAttempt}/image`);
+    assert.equal(page.status, 200);
+    assert.deepEqual(card.body, page.body);
+  });
+
+  it("carries no cookie through the whole app: a link preview may refuse a picture that sets one", async () => {
+    const { id } = await pictured();
+    const card = await request(fullApp).get(`/api/og/facts/${id}/image`).set("User-Agent", "facebookexternalhit/1.1 Facebot Twitterbot/1.0");
+    assert.equal(card.status, 200);
+    assert.equal(card.headers["set-cookie"], undefined);
+  });
+
+  it("answers 404, no-store, for a fact with no example, an inactive fact, a missing or malformed id", async () => {
+    const bare = await fact("{NAME} once outran {POSS} own shadow.");
+    const { id: off } = await pictured();
+    await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, off));
+    for (const path of [`/og/facts/${bare.id}/image`, `/og/facts/${off}/image`, "/og/facts/999999999/image", "/og/facts/abc/image"]) {
+      const res = await request(app).get(path);
+      assert.equal(res.status, 404, path);
+      assert.equal(res.headers["cache-control"], "no-store", path);
+      assert.equal(res.headers["x-origin-cache-control"], undefined, path);
     }
   });
 });

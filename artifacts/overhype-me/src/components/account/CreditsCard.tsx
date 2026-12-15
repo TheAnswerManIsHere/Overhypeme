@@ -98,7 +98,16 @@ export function CreditsCard() {
               <p className="mt-4 text-sm text-muted-foreground"><VoiceLine k="creditsNoHistory" /></p>
             )
           ) : (
-            <ol className="mt-4 divide-y divide-border border-y border-border" data-testid="profile-credits-lines">
+            // A fixed-height box showing about five lines, scrolling inside for
+            // more (launch Phase 17, increment 7; David's F56): the same height
+            // however few lines there are. Focusable so a keyboard can scroll
+            // it, and named for a screen reader.
+            <ol
+              className="mt-4 h-[18.5rem] overflow-y-auto overscroll-contain divide-y divide-border border-y border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              tabIndex={0}
+              aria-label="Your credit history"
+              data-testid="profile-credits-lines"
+            >
               {data.lines.map((line) => {
                 const words = memberCreditLineWords(line);
                 const slug = line.picture?.slug ?? null;

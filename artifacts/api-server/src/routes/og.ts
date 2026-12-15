@@ -24,7 +24,8 @@ import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
-import { availableGags, exampleImagePath } from "../lib/gags/resolver";
+import { availableGags } from "../lib/gags/resolver";
+import { sendExampleFile } from "../lib/gags/exampleImage";
 import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
@@ -309,17 +310,50 @@ function factCardRecipient(req: Request): { name: string; pronouns: string | nul
   return checked.ok ? { name: checked.value, pronouns: recipientPronouns(req.query["pronouns"]) } : null;
 }
 
-/** The picture a fact card shows: its default gag's approved example at its own shape, else the site card. */
+/** A fact id from a path segment: one to nine digits, else null. */
+function parseFactId(raw: unknown): number | null {
+  return typeof raw === "string" && /^\d{1,9}$/.test(raw) ? Number(raw) : null;
+}
+
+/** The example a fact card shows: its default gag's approved example, if it has one. */
+async function factCardExampleId(factId: number): Promise<number | null> {
+  return (await availableGags(factId))[0]?.examples.male ?? null;
+}
+
+/**
+ * The picture a fact card shows: its default gag's approved example at its
+ * own shape, else the site card. The example is addressed under `/api/og/`
+ * (launch Phase 17, increment 7), not at the fact page's example address:
+ * on overhype.me only `/api/og/*` and the meme and Overhype image paths go
+ * through the worker that strips Google's cookie, and this server issues no
+ * CSRF cookie on `/api/og/*`. A picture answered with a cookie is one a link
+ * preview may refuse to show (app.ts, PUBLIC_ASSET_PATH_PATTERNS).
+ */
 async function factCardImage(factId: number, baseUrl: string): Promise<{ url: string; width: number; height: number }> {
-  const exampleId = (await availableGags(factId))[0]?.examples.male ?? null;
+  const exampleId = await factCardExampleId(factId);
   if (exampleId == null) return { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
   const [attempt] = await db
     .select({ aspect: sql<string | null>`${imagePromptAttemptsTable.requestSettings}->>'aspectRatio'` })
     .from(imagePromptAttemptsTable)
     .where(eq(imagePromptAttemptsTable.id, exampleId))
     .limit(1);
-  return { url: `${baseUrl}${exampleImagePath(exampleId)}`, ...aspectRatioToDims(attempt?.aspect) };
+  return { url: `${baseUrl}/api/og/facts/${factId}/image`, ...aspectRatioToDims(attempt?.aspect) };
 }
+
+/**
+ * A fact card's picture (launch Phase 17, increment 7): the fact's default
+ * gag's approved example, served under the rule the fact page's example
+ * address keeps (an offered gag's approved example right now, which
+ * `availableGags` reads only for a public fact). The card names no recipient, so it is the same
+ * for every link to the fact and may sit in the edge cache for its five
+ * minutes. Anything else is a 404.
+ */
+router.get("/og/facts/:factId/image", async (req: Request, res: Response) => {
+  const factId = parseFactId(req.params["factId"]);
+  const exampleId = factId === null ? null : await factCardExampleId(factId);
+  if (exampleId === null) { setNoStore(res); res.status(404).json({ error: "Not found" }); return; }
+  await sendExampleFile(req, res, exampleId);
+});
 
 /**
  * A fact's preview card (launch Phase 6, increment 2; plan
@@ -339,9 +373,8 @@ router.get("/og/facts/:factId", async (req: Request, res: Response) => {
     setNoStore(res);
     res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect)));
   };
-  const idParam = String(req.params["factId"] ?? "");
-  if (!/^\d{1,9}$/.test(idParam)) return notFound();
-  const factId = Number(idParam);
+  const factId = parseFactId(req.params["factId"]);
+  if (factId === null) return notFound();
   // Independent reads: the picture's comes back empty for an inactive fact.
   const [[fact], image] = await Promise.all([
     db.select({ text: factsTable.text, canonicalText: factsTable.canonicalText })

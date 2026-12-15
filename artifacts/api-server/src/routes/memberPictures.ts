@@ -21,6 +21,7 @@ import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { creditLedgerTable, db, imagePromptAttemptsTable, imageGenerationRequestsTable, userAiImagesTable } from "@workspace/db";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
+import { sendOfferedExample } from "../lib/gags/exampleImage";
 import { creditBalance, nextPictureIsFree } from "../lib/credits/ledger";
 import { readCreditMode } from "../lib/credits/mode";
 import { returnedPictures } from "../lib/credits/pictures";
@@ -32,9 +33,7 @@ import type { MemberPacing } from "../lib/memberPictures/pacing";
 import { typicalTimeForLook } from "../lib/memberPictures/typicalTime";
 import { showOrdinals, showSeed } from "../lib/memberPictures/show";
 import { liveContent } from "../lib/contentVisibility";
-import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
-import { sendStorageBody } from "../lib/sendStorageBody";
-import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
+import { setNoStore } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { countryOf, someoneElseAvailability } from "../lib/memberPictures/someoneElse";
 
@@ -53,7 +52,6 @@ function pictureRefusal(err: MemberPictureError, uploadKey: unknown): Record<str
     ...(err.code === "photo_confirmation_required" ? { uploadKey } : {}),
   };
 }
-const storage = new ObjectStorageService();
 
 const idParam = z.coerce.number().int().positive();
 
@@ -274,26 +272,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
 // example, a removed gag's and an inactive fact's are never reachable here;
 // the short cache bounds how long a just-withdrawn one lingers in a browser.
 router.get("/member-pictures/examples/:attemptId/image", async (req: Request, res: Response) => {
-  setNoStore(res);
   const attemptId = idParam.safeParse(req.params["attemptId"]);
-  if (!attemptId.success) { res.status(400).json({ error: "Invalid example" }); return; }
-  const [attempt] = await db.select({ factId: imagePromptAttemptsTable.factId, path: imagePromptAttemptsTable.generatedImageObjectPath })
-    .from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId.data)).limit(1);
-  // Served only while it is an offered gag's approved example right now.
-  const offered = attempt ? (await availableGags(attempt.factId)).some((g) => Object.values(g.examples).includes(attemptId.data)) : false;
-  if (!attempt?.path || !offered) { res.status(404).json({ error: "Example not found" }); return; }
-  try {
-    const file = await storage.getObjectEntityFile(attempt.path);
-    const response = await storage.downloadObject(file, 3600);
-    res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
-    setPublicCache(res, CACHE.GAG_EXAMPLE);
-    res.status(200);
-    await sendStorageBody(res, response.body, { storagePath: attempt.path });
-  } catch (err) {
-    if (err instanceof ObjectNotFoundError) { res.status(404).json({ error: "Example not found" }); return; }
-    req.log.error({ err, attemptId: attemptId.data }, "[memberPictures] example image could not be read");
-    res.status(503).json({ error: "Example unavailable" });
-  }
+  if (!attemptId.success) { setNoStore(res); res.status(400).json({ error: "Invalid example" }); return; }
+  await sendOfferedExample(req, res, attemptId.data);
 });
 
 router.post("/facts/:factId/member-pictures", async (req: Request, res: Response) => {
