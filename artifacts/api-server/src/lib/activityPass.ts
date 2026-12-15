@@ -2,12 +2,16 @@
  * @purpose The Activity feed's recurring pass (Phase 17 plan 1, increment 6c; Amendment 1, D): the families whose events happen inside payment or rendering transactions are read from the permanent record after commit and written as one entry per occurrence, so no money or picture transaction ever gains an Activity write. Credits arrived and taken back (the credit ledger through the member statement, a removed Overhype's returned credit included), an Overhype finished or failed with its credit returned and "made from your fact" for a public Overhype (the settlement record), and membership started, renewed, set to end, ending undone and ended (membership history; a renewal is a paid invoice after the subscription's first).
  * @subsystem community
  *
- * How it stays complete and quiet:
- * - It reads a span: from a little before the watermark (`activity_pass_state`, migration 0233) to the run's
- *   start. The overlap catches a row whose transaction committed after an earlier run read past its time.
+ * How it stays complete and quiet (two running-state rows in `admin_config`, after `renderApprovalAudit.ts`; the
+ * plan adds no table for increment 6):
+ * - **The cutoff** (`ACTIVITY_PASS_SINCE_KEY`) is set once, at this release's first run, and never moved. No span
+ *   ever starts before it, so nothing that happened before 6c shipped is reported ("no backfill").
+ * - **The watermark** (`ACTIVITY_PASS_SCANNED_TO_KEY`) is how far a complete run has read. Each run reads from the
+ *   later of the cutoff and the watermark less an overlap, up to its own start. The overlap catches a row whose
+ *   transaction committed after an earlier run read past its time.
  * - Every entry has its occurrence identity, so a span read twice writes nothing twice.
  * - The watermark moves only after the whole span is written: an interrupted run's entries are written by the
- *   next one. It started when 6c shipped, so nothing earlier is reported.
+ *   next one.
  *
  * Activity decides nothing: this pass only reads the records, and no caller reads an entry to gate payment,
  * credit, membership or rendering.
@@ -22,9 +26,15 @@ import { resolveCreditMode, visibleInMode } from "./credits/mode";
 import { attemptIdOfRef } from "./credits/pictures";
 import { itemHref, publiclyAvailable } from "./itemStatus";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+// The running-state rows in admin_config, registered in settingsRegistry.ts and refused by the generic setting route.
+import { ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY } from "./activityPassKeys";
+
+export { ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY };
 
 /** How far before the watermark each run starts reading: longer than any transaction that writes these records. */
 export const ACTIVITY_PASS_OVERLAP_MS = 60 * 60 * 1000;
+
+
 
 /** Membership history events, by the Activity family each one is. A renewal is decided per row (`renewalSql`). */
 const MEMBERSHIP_EVENTS: Record<string, ActivityKind> = {
@@ -57,17 +67,36 @@ export interface ActivityPassCounts {
  * read or written, leaving the watermark where it was. Returns how many entries were written now.
  */
 export async function runActivityPass(opts: { users?: readonly string[] } = {}): Promise<ActivityPassCounts> {
-  // Migration 0233 inserts the row; a database that lost it (a schema copied without its rows) starts from
-  // now, as a fresh install would: never earlier.
-  await db.execute(sql`INSERT INTO activity_pass_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
-  const { rows } = await db.execute<{ scanned_to: string; now: string }>(
-    sql`SELECT scanned_to, now() AS now FROM activity_pass_state WHERE id = 1`);
-  const state = rows[0]!;
-  const to = new Date(state.now);
-  const span: Span = { from: new Date(new Date(state.scanned_to).getTime() - ACTIVITY_PASS_OVERLAP_MS), to, users: opts.users };
-  const counts = await recordSpan(span);
-  await db.execute(sql`UPDATE activity_pass_state SET scanned_to = GREATEST(scanned_to, ${to.toISOString()}::timestamptz) WHERE id = 1`);
+  const { rows: [clock] } = await db.execute<{ now: string }>(sql`SELECT now() AS now`);
+  const to = new Date(clock!.now);
+  // The first run of this release sets the cutoff and the watermark to its own start; a later run leaves them.
+  await setStateOnce(ACTIVITY_PASS_SINCE_KEY, to, "Activity pass reports events since",
+    "Set once by the first run of the Activity feed's recurring pass (Phase 17 plan 1, increment 6c): nothing earlier is reported. Not edited.");
+  await setStateOnce(ACTIVITY_PASS_SCANNED_TO_KEY, to, "Activity pass has read up to",
+    "How far the Activity feed's recurring pass has read the permanent record (Phase 17 plan 1, increment 6c). Moved by the pass only. Not edited.");
+  const since = await readState(ACTIVITY_PASS_SINCE_KEY);
+  const scannedTo = await readState(ACTIVITY_PASS_SCANNED_TO_KEY);
+  const from = new Date(Math.max(since.getTime(), scannedTo.getTime() - ACTIVITY_PASS_OVERLAP_MS));
+  const counts = await recordSpan({ from, to, users: opts.users });
+  // Forward only: a slower run that started earlier never moves it back.
+  await db.execute(sql`
+    UPDATE admin_config SET value = ${to.toISOString()}, updated_at = now()
+    WHERE key = ${ACTIVITY_PASS_SCANNED_TO_KEY} AND value::timestamptz < ${to.toISOString()}::timestamptz`);
   return counts;
+}
+
+async function setStateOnce(key: string, at: Date, label: string, description: string): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO admin_config (key, value, data_type, label, description)
+    VALUES (${key}, ${at.toISOString()}, 'text', ${label}, ${description})
+    ON CONFLICT (key) DO NOTHING`);
+}
+
+async function readState(key: string): Promise<Date> {
+  const { rows: [row] } = await db.execute<{ value: string }>(sql`SELECT value FROM admin_config WHERE key = ${key}`);
+  const at = new Date(row?.value ?? "");
+  if (Number.isNaN(at.getTime())) throw new Error(`[activity] running state ${key} is not a time: ${row?.value ?? "missing"}`);
+  return at;
 }
 
 /** Every family's entries for one span. Exported for tests, which choose the span. */

@@ -112,8 +112,6 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   retired_settings_capture: { class: "runtime" },
   transient_renders: { class: "runtime" },
   worker_lane_heartbeats: { class: "runtime" },
-  // How far the Activity pass has read the permanent record (0233, Phase 17 increment 6c).
-  activity_pass_state: { class: "runtime" },
   // The daily maintenance run's record (0185, launch Phase 14 increment 7).
   maintenance_runs: { class: "runtime" },
   // Which fact Fact of the Day sent on each New York day (0195, launch Phase 12 increment 2).

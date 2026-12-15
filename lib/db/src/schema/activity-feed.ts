@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, serial, timestamp, varchar, boolean, jsonb, pgEnum, index, uniqueIndex, smallint } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, varchar, boolean, jsonb, pgEnum, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
 /**
@@ -61,12 +61,3 @@ export const activityFeedTable = pgTable("activity_feed", {
 export type ActivityFeedEntry = typeof activityFeedTable.$inferSelect;
 export type InsertActivityFeedEntry = typeof activityFeedTable.$inferInsert;
 
-/**
- * How far the Activity feed's recurring pass has read the permanent record (migration 0233; Phase 17 plan 1,
- * increment 6c): one row, id 1. Moved only after every entry up to it is written, so an interrupted run's
- * entries are written by the next one. Inserted when 6c shipped, so nothing earlier is reported.
- */
-export const activityPassStateTable = pgTable("activity_pass_state", {
-  id: smallint("id").primaryKey(),
-  scannedTo: timestamp("scanned_to", { withTimezone: true }).notNull().defaultNow(),
-});

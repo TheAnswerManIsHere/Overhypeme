@@ -153,21 +153,41 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
       return v("Overhype didn't finish", `Your Overhype couldn't be made, so we returned its ${CREDIT_WORD}.`,
         { link: factLink && { ...factLink, text: "Try the fact again" } });
     case "membership_started":
-      return v("Membership started", str(d, "event") === "lifetime_purchase"
-        ? "You're Legendary for life."
-        : "Your Legendary membership started.", { link: MEMBERSHIP });
     case "membership_renewed":
-      return v("Membership renewed", "Your Legendary membership renewed.", { link: MEMBERSHIP });
     case "membership_set_to_end":
-      return v("Membership set to end", "Your Legendary membership is set to end when this billing period is over.", { link: MEMBERSHIP });
     case "membership_ending_undone":
-      return v("Membership continues", "Your Legendary membership will keep renewing.", { link: MEMBERSHIP });
-    case "membership_ended":
-      return v("Membership ended", "Your Legendary membership ended.", { link: MEMBERSHIP });
+    case "membership_ended": {
+      // Each entry is a fact about one source (a subscription, a lifetime purchase, a complimentary grant),
+      // written whether or not the member's Legendary access as a whole changed: another source can still hold
+      // it. So it is worded about that source, never as the member gaining or losing Legendary (PR #1902 round 1).
+      const words = MEMBERSHIP_WORDS[str(d, "event") ?? ""] ?? MEMBERSHIP_WORDS_BY_KIND[row.actionType];
+      return words ? v(words[0], words[1], { link: MEMBERSHIP }) : v("Update", "", { link: MEMBERSHIP });
+    }
     default:
       return v("Update", "");
   }
 }
+
+/** A membership entry's heading and words, by the history event that wrote it: always about that one source. */
+const MEMBERSHIP_WORDS: Record<string, readonly [string, string]> = {
+  subscription_activated: ["Subscription started", "Your Legendary subscription started."],
+  lifetime_purchase: ["Legendary for Life", "You bought Legendary for Life."],
+  admin_grant: ["Complimentary Legendary", "Overhype gave you complimentary Legendary."],
+  invoice_paid: ["Subscription renewed", "Your Legendary subscription renewed."],
+  subscription_set_to_end: ["Subscription set to end", "Your Legendary subscription is set to end when this billing period is over."],
+  subscription_end_undone: ["Subscription continues", "Your Legendary subscription will keep renewing."],
+  subscription_cancelled: ["Subscription ended", "Your Legendary subscription ended."],
+  admin_revoke: ["Complimentary Legendary ended", "Your complimentary Legendary ended."],
+};
+
+/** The same words for an entry whose event is missing: the subscription's, the source each family is written from most. */
+const MEMBERSHIP_WORDS_BY_KIND: Partial<Record<ActivityKind, readonly [string, string]>> = {
+  membership_started: MEMBERSHIP_WORDS["subscription_activated"],
+  membership_renewed: MEMBERSHIP_WORDS["invoice_paid"],
+  membership_set_to_end: MEMBERSHIP_WORDS["subscription_set_to_end"],
+  membership_ending_undone: MEMBERSHIP_WORDS["subscription_end_undone"],
+  membership_ended: MEMBERSHIP_WORDS["subscription_cancelled"],
+};
 
 function capital(w: string): string {
   return w.charAt(0).toUpperCase() + w.slice(1);

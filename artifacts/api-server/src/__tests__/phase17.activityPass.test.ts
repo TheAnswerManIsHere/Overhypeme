@@ -21,14 +21,14 @@ import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import {
-  activityFeedTable, activityPassStateTable, creditLedgerTable, factsTable, imagePromptAttemptsTable, userAiImagesTable, usersTable,
+  activityFeedTable, creditLedgerTable, factsTable, imagePromptAttemptsTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { eq, inArray, like, sql } from "drizzle-orm";
 
 import activityRouter from "../routes/activity.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
-import { recordSpan, runActivityPass, ACTIVITY_PASS_OVERLAP_MS } from "../lib/activityPass.js";
+import { recordSpan, runActivityPass, ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY } from "../lib/activityPass.js";
 import { formatActivity } from "../lib/activityFormat.js";
 import { deliverMemberPicture, returnUndeliveredPicture } from "../lib/memberPictures/settlement.js";
 import { returnRemovedPictureCredit } from "../lib/credits/pictures.js";
@@ -107,7 +107,11 @@ before(async () => {
   await cleanup();
   startedAt = new Date();
 });
-after(cleanup);
+after(async () => {
+  await cleanup();
+  // The pass's running state as a database the pass has never run in has it: the next run starts from then.
+  await db.execute(sql`DELETE FROM admin_config WHERE key IN (${ACTIVITY_PASS_SINCE_KEY}, ${ACTIVITY_PASS_SCANNED_TO_KEY})`);
+});
 
 describe("credits, through the statement's lines", () => {
   it("a grant is credits added and a debit credits taken back, each once, worded from the history's own words", async () => {
@@ -208,36 +212,71 @@ describe("a removed Overhype's returned credit (Amendment 1, D)", () => {
   });
 });
 
-describe("the watermark", () => {
-  it("a run moves it to its start; the next run completes what an interrupted one left, and a repeat writes nothing", async () => {
-    const m = await member();
-    await db.execute(sql`INSERT INTO activity_pass_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
-    await db.update(activityPassStateTable).set({ scannedTo: new Date(startedAt.getTime() - 1000 + ACTIVITY_PASS_OVERLAP_MS) }).where(eq(activityPassStateTable.id, 1));
-    // An interrupted run: the grant's entry was never written, and the watermark never moved.
-    const first = await runActivityPass({ users: mine });
-    assert.ok(first.credits >= 1, "the missing entry is written");
-    assert.deepEqual((await entriesOf(m.id)).map((e) => e.metadata?.["lineKind"]).sort(), ["admin_grant", "free_grant"]);
-    const [state] = await db.select().from(activityPassStateTable).where(eq(activityPassStateTable.id, 1));
-    assert.ok(state!.scannedTo.getTime() >= Date.now() - 60_000, "moved to the run's start");
+describe("the cutoff and the watermark (PR #1902 round 1)", () => {
+  const setState = (key: string, at: Date) =>
+    db.execute(sql`UPDATE admin_config SET value = ${at.toISOString()} WHERE key = ${key}`);
+  const readState = async (key: string) =>
+    new Date(((await db.execute<{ value: string }>(sql`SELECT value FROM admin_config WHERE key = ${key}`)).rows[0])!.value);
+  const grant = (userId: string, lot: number, n: number) =>
+    db.insert(creditLedgerTable).values({ userId, kind: "admin_grant", credits: n, ref: `admin_grant-${randomUUID()}`, note: "test", actorLabel: "test" });
 
-    await db.update(activityPassStateTable).set({ scannedTo: new Date(startedAt.getTime() - 1000 + ACTIVITY_PASS_OVERLAP_MS) }).where(eq(activityPassStateTable.id, 1));
+  it("nothing from before the release's first run is reported; what follows is, once, and a missed span is made up", async () => {
+    // A database the pass has never run in: no cutoff, no watermark.
+    await db.execute(sql`DELETE FROM admin_config WHERE key IN (${ACTIVITY_PASS_SINCE_KEY}, ${ACTIVITY_PASS_SCANNED_TO_KEY})`);
+    const before = await member();
     await runActivityPass({ users: mine });
-    assert.equal((await entriesOf(m.id)).length, 2, "the same span again writes nothing");
-    await db.execute(sql`UPDATE activity_pass_state SET scanned_to = now() WHERE id = 1`);
+    assert.deepEqual(await entriesOf(before.id), [], "the member's grants before the first run are not reported");
+    const since = await readState(ACTIVITY_PASS_SINCE_KEY);
+
+    // After the first run: reported, by the next run.
+    await grant(before.id, before.lot, 3);
+    await runActivityPass({ users: mine });
+    assert.deepEqual((await entriesOf(before.id)).map((e) => e.metadata?.["credits"]), [3]);
+    assert.equal((await readState(ACTIVITY_PASS_SINCE_KEY)).getTime(), since.getTime(), "the cutoff never moves");
+    assert.ok((await readState(ACTIVITY_PASS_SCANNED_TO_KEY)).getTime() > since.getTime(), "the watermark moves to the run's start");
+
+    // An interrupted run: an entry inside the overlap was never written. The next run writes it, and only it.
+    await grant(before.id, before.lot, 4);
+    const missed = await runActivityPass({ users: mine });
+    assert.equal(missed.credits, 1);
+    await db.delete(activityFeedTable).where(eq(activityFeedTable.userId, before.id));
+    await runActivityPass({ users: mine });
+    assert.deepEqual((await entriesOf(before.id)).map((e) => e.metadata?.["credits"]).sort(), [3, 4],
+      "both, from within the overlap, and still none from before the cutoff");
+    await runActivityPass({ users: mine });
+    assert.equal((await entriesOf(before.id)).length, 2, "the same span again writes nothing");
+
+    // A watermark whose overlap would reach before the cutoff still starts at the cutoff.
+    await setState(ACTIVITY_PASS_SCANNED_TO_KEY, new Date(since.getTime() + 1000));
+    await db.delete(activityFeedTable).where(eq(activityFeedTable.userId, before.id));
+    await runActivityPass({ users: mine });
+    assert.deepEqual((await entriesOf(before.id)).map((e) => e.metadata?.["credits"]).sort(), [3, 4], "never the grants before the cutoff");
   });
 });
 
-describe("membership entries are worded from their history event", () => {
-  it("started, renewed, set to end, ending undone and ended each say what happened", () => {
-    const at = new Date();
-    const word = (kind: string, event: string) =>
-      formatActivity({ id: 1, actionType: kind as never, message: null, metadata: { event }, read: false, createdAt: at }).text;
-    assert.equal(word("membership_started", "subscription_activated"), "Your Legendary membership started.");
-    assert.equal(word("membership_started", "lifetime_purchase"), "You're Legendary for life.");
-    assert.equal(word("membership_renewed", "invoice_paid"), "Your Legendary membership renewed.");
-    assert.equal(word("membership_set_to_end", "subscription_set_to_end"), "Your Legendary membership is set to end when this billing period is over.");
-    assert.equal(word("membership_ending_undone", "subscription_end_undone"), "Your Legendary membership will keep renewing.");
-    assert.equal(word("membership_ended", "subscription_cancelled"), "Your Legendary membership ended.");
+describe("membership entries are worded about the source that changed (PR #1902 round 1)", () => {
+  const view = (kind: string, event: string) =>
+    formatActivity({ id: 1, actionType: kind as never, message: null, metadata: { event }, read: false, createdAt: new Date() });
+
+  it("a subscription's or a grant's end never says the member lost Legendary: another source can still hold it", () => {
+    for (const [kind, event] of [["membership_ended", "subscription_cancelled"], ["membership_ended", "admin_revoke"],
+      ["membership_set_to_end", "subscription_set_to_end"]] as const) {
+      const v = view(kind, event);
+      assert.doesNotMatch(`${v.label} ${v.text}`, /membership/i, `${event}: names the source, not the membership`);
+    }
+    assert.deepEqual([view("membership_ended", "subscription_cancelled").label, view("membership_ended", "subscription_cancelled").text],
+      ["Subscription ended", "Your Legendary subscription ended."]);
+    assert.deepEqual([view("membership_ended", "admin_revoke").label, view("membership_ended", "admin_revoke").text],
+      ["Complimentary Legendary ended", "Your complimentary Legendary ended."]);
+  });
+
+  it("started, renewed, set to end and ending undone each name their source", () => {
+    const text = (kind: string, event: string) => view(kind, event).text;
+    assert.equal(text("membership_started", "subscription_activated"), "Your Legendary subscription started.");
+    assert.equal(text("membership_started", "lifetime_purchase"), "You bought Legendary for Life.");
+    assert.equal(text("membership_started", "admin_grant"), "Overhype gave you complimentary Legendary.");
+    assert.equal(text("membership_renewed", "invoice_paid"), "Your Legendary subscription renewed.");
+    assert.equal(text("membership_set_to_end", "subscription_set_to_end"), "Your Legendary subscription is set to end when this billing period is over.");
+    assert.equal(text("membership_ending_undone", "subscription_end_undone"), "Your Legendary subscription will keep renewing.");
   });
 });
-

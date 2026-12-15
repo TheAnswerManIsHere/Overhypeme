@@ -480,7 +480,6 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     rules: [{ kind: "job", job: "rate-limit-counters", window: "removed by the cleanup once the counter has expired (windows up to 24 hours, the daily upload limit); hourly while the app runs, daily from outside" }],
   },
   worker_lane_heartbeats: systemKept("worker liveness, pruned by the worker itself"),
-  activity_pass_state: systemKept("one row: how far the Activity pass has read (migration 0233); no person"),
   maintenance_runs: systemKept("90 days: each daily run deletes older records as it records itself (api-server lib/maintenanceRuns.ts)"),
   // Engine cleanup of a member's photo (migration 0215; plan
   // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8): the record outlives the
