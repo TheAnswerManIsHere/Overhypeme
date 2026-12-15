@@ -101,9 +101,12 @@ export function CreditsCard() {
             // A fixed-height box showing about five lines, scrolling inside for
             // more (launch Phase 17, increment 7; David's F56): the same height
             // however few lines there are. Focusable so a keyboard can scroll
-            // it, and named for a screen reader.
+            // it, and named for a screen reader. A fade sits on the box's bottom
+            // edge while there is more below, so it reads as scrollable on a
+            // phone, which hides scrollbars: it sticks to the bottom, and at
+            // the end of the list it lies under the last line, over nothing.
             <ol
-              className="mt-4 h-[18.5rem] overflow-y-auto overscroll-contain divide-y divide-border border-y border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="mt-4 h-[18.5rem] overflow-y-auto overscroll-contain divide-y divide-border border-y border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:pointer-events-none after:sticky after:bottom-0 after:block after:h-16 after:bg-gradient-to-t after:from-card after:to-transparent after:content-['']"
               tabIndex={0}
               aria-label="Your credit history"
               data-testid="profile-credits-lines"
