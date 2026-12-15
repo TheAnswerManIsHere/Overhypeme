@@ -38,7 +38,11 @@ const MEMBERSHIP_EVENTS: Record<string, ActivityKind> = {
   // Not `refund`: a subscription invoice's refund is written as one too, for the record, and ends nothing.
 };
 
-interface Span { from: Date; to: Date }
+/**
+ * One span of the record. `users`, when given, reads only those members' rows: for tests, which run beside other
+ * suites in one database and must not write entries for members they do not own. The recurring run never sets it.
+ */
+interface Span { from: Date; to: Date; users?: readonly string[] }
 
 export interface ActivityPassCounts {
   credits: number;
@@ -52,7 +56,7 @@ export interface ActivityPassCounts {
  * One run: read the span, write what it holds, then move the watermark. Throws when any family could not be
  * read or written, leaving the watermark where it was. Returns how many entries were written now.
  */
-export async function runActivityPass(): Promise<ActivityPassCounts> {
+export async function runActivityPass(opts: { users?: readonly string[] } = {}): Promise<ActivityPassCounts> {
   // Migration 0233 inserts the row; a database that lost it (a schema copied without its rows) starts from
   // now, as a fresh install would: never earlier.
   await db.execute(sql`INSERT INTO activity_pass_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
@@ -60,7 +64,7 @@ export async function runActivityPass(): Promise<ActivityPassCounts> {
     sql`SELECT scanned_to, now() AS now FROM activity_pass_state WHERE id = 1`);
   const state = rows[0]!;
   const to = new Date(state.now);
-  const span: Span = { from: new Date(new Date(state.scanned_to).getTime() - ACTIVITY_PASS_OVERLAP_MS), to };
+  const span: Span = { from: new Date(new Date(state.scanned_to).getTime() - ACTIVITY_PASS_OVERLAP_MS), to, users: opts.users };
   const counts = await recordSpan(span);
   await db.execute(sql`UPDATE activity_pass_state SET scanned_to = GREATEST(scanned_to, ${to.toISOString()}::timestamptz) WHERE id = 1`);
   return counts;
@@ -80,6 +84,8 @@ export async function recordSpan(span: Span): Promise<ActivityPassCounts> {
 
 const inSpan = (column: SQL, s: Span) =>
   sql`${column} >= ${s.from.toISOString()}::timestamptz AND ${column} < ${s.to.toISOString()}::timestamptz`;
+const forUsers = (column: SQL, s: Span) =>
+  s.users ? sql`${column} IN (${sql.join(s.users.map((u) => sql`${u}`), sql`, `)})` : sql`TRUE`;
 
 /**
  * Credits arrived and taken back, and a removed Overhype's returned credit: the statement's own lines, so the
@@ -90,7 +96,7 @@ async function recordCreditLines(span: Span): Promise<number> {
   // Every line dated in the span is among the member's newest, and there is at most one per ledger row written
   // since the span began: that count is the statement's page.
   const { rows: members } = await db.execute<{ user_id: string; n: number }>(sql`
-    SELECT user_id, count(*)::int AS n FROM credit_ledger c WHERE c.created_at >= ${span.from.toISOString()}::timestamptz GROUP BY user_id`);
+    SELECT user_id, count(*)::int AS n FROM credit_ledger c WHERE c.created_at >= ${span.from.toISOString()}::timestamptz AND ${forUsers(sql`c.user_id`, span)} GROUP BY user_id`);
   let written = 0;
   for (const m of members) {
     const statement = await memberCreditStatement(m.user_id, m.n, db);
@@ -130,7 +136,7 @@ async function deliveries(span: Span): Promise<Delivery[]> {
            u.id AS image_id, u.permalink_slug AS slug
     FROM image_prompt_attempts a
     LEFT JOIN user_ai_images u ON u.attempt_id = a.id AND u.image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
-    WHERE a.user_id IS NOT NULL AND ${inSpan(sql`a.member_delivered_at`, span)}
+    WHERE a.user_id IS NOT NULL AND ${inSpan(sql`a.member_delivered_at`, span)} AND ${forUsers(sql`a.user_id`, span)}
     ORDER BY a.id`);
   return rows;
 }
@@ -180,7 +186,7 @@ async function recordOverhypesFailed(span: Span): Promise<number> {
     SELECT a.id AS attempt_id, c.user_id, a.fact_id, min(c.created_at) AS at
     FROM credit_ledger c
     JOIN image_prompt_attempts a ON c.ref = 'picture:' || a.id::text AND a.user_id = c.user_id
-    WHERE c.kind = 'picture_return' AND ${inSpan(sql`c.created_at`, span)} AND ${visibleInMode(live, "c")}
+    WHERE c.kind = 'picture_return' AND ${inSpan(sql`c.created_at`, span)} AND ${forUsers(sql`c.user_id`, span)} AND ${visibleInMode(live, "c")}
     GROUP BY a.id, c.user_id, a.fact_id
     ORDER BY a.id`);
   let written = 0;
@@ -206,7 +212,7 @@ async function recordMembershipEvents(span: Span): Promise<number> {
              SELECT 1 FROM membership_history p
              WHERE p.event = 'invoice_paid' AND p.stripe_subscription_id = h.stripe_subscription_id AND p.id < h.id)) AS renewal
     FROM membership_history h
-    WHERE h.event IN (${sql.join(events.map((e) => sql`${e}`), sql`, `)}) AND ${inSpan(sql`h.created_at`, span)}
+    WHERE h.event IN (${sql.join(events.map((e) => sql`${e}`), sql`, `)}) AND ${inSpan(sql`h.created_at`, span)} AND ${forUsers(sql`h.user_id`, span)}
     ORDER BY h.id`);
   let written = 0;
   for (const r of rows) {

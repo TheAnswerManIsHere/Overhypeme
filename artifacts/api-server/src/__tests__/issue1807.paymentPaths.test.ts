@@ -483,7 +483,8 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
         "no payment transaction wrote an entry");
 
       const { recordSpan } = await import("../lib/activityPass.js");
-      const span = { from: startedAt, to: new Date(Date.now() + 1000) };
+      // This member's rows only: other suites run beside this one in the same database.
+      const span = { from: startedAt, to: new Date(Date.now() + 1000), users: [m.userId] };
       await recordSpan(span);
       await recordSpan(span);
       const told = (await db.select({ kind: activityFeedTable.actionType }).from(activityFeedTable)

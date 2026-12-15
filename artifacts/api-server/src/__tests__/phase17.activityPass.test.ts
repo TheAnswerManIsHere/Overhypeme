@@ -47,6 +47,7 @@ function makeApp(): Express {
 
 async function member(): Promise<{ id: string; bearer: string; lot: number }> {
   const id = `${PREFIX}${randomUUID()}`;
+  mine.push(id);
   await db.insert(usersTable).values({
     id, email: `${id}@test.local`, displayName: "Someone", pronouns: "they/them", membershipTier: "registered",
     emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
@@ -88,9 +89,10 @@ const words = async (userId: string) => (await entriesOf(userId)).map((e) => for
 const feed = (app: Express, bearer: string, q: string) =>
   request(app).get(`/activity-feed?q=${encodeURIComponent(q)}`).set("authorization", `Bearer ${bearer}`);
 
-/** The span this test's records fall in: from just before it began to now. */
+/** The span this test's records fall in, from just before it began to now, for this file's members only (other suites share the database). */
 let startedAt = new Date();
-const span = () => ({ from: new Date(startedAt.getTime() - 1000), to: new Date(Date.now() + 1000) });
+const mine: string[] = [];
+const span = () => ({ from: new Date(startedAt.getTime() - 1000), to: new Date(Date.now() + 1000), users: mine });
 
 async function cleanup() {
   await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
@@ -212,14 +214,14 @@ describe("the watermark", () => {
     await db.execute(sql`INSERT INTO activity_pass_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
     await db.update(activityPassStateTable).set({ scannedTo: new Date(startedAt.getTime() - 1000 + ACTIVITY_PASS_OVERLAP_MS) }).where(eq(activityPassStateTable.id, 1));
     // An interrupted run: the grant's entry was never written, and the watermark never moved.
-    const first = await runActivityPass();
+    const first = await runActivityPass({ users: mine });
     assert.ok(first.credits >= 1, "the missing entry is written");
     assert.deepEqual((await entriesOf(m.id)).map((e) => e.metadata?.["lineKind"]).sort(), ["admin_grant", "free_grant"]);
     const [state] = await db.select().from(activityPassStateTable).where(eq(activityPassStateTable.id, 1));
     assert.ok(state!.scannedTo.getTime() >= Date.now() - 60_000, "moved to the run's start");
 
     await db.update(activityPassStateTable).set({ scannedTo: new Date(startedAt.getTime() - 1000 + ACTIVITY_PASS_OVERLAP_MS) }).where(eq(activityPassStateTable.id, 1));
-    await runActivityPass();
+    await runActivityPass({ users: mine });
     assert.equal((await entriesOf(m.id)).length, 2, "the same span again writes nothing");
     await db.execute(sql`UPDATE activity_pass_state SET scanned_to = now() WHERE id = 1`);
   });

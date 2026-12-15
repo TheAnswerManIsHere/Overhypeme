@@ -670,6 +670,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.emailWebhookEventsTable, "not-catalogue", "the ids of processed email-provider reports, written from 0198 on"),
   exclude(s.factOfTheDaySendsTable, "not-catalogue", "which fact went out on each New York day, written from 0195 on; the committed fixture predates it"),
   exclude(s.activityFeedTable, "telemetry", "per-user notification prose"),
+  exclude(s.activityPassStateTable, "runtime-state", "how far the Activity pass has read (0233, Phase 17 increment 6c); a fresh build starts its own"),
   exclude(s.adminActionsTable, "telemetry", "who did what to which fact: admin identities and their edits, written from 0152 on"),
   exclude(s.factTaxonomyRunsTable, "not-catalogue", "a fact's taxonomy run history, written from 0159 on; the loader derives it from the fixture's facts with 0160's own seed"),
   exclude(s.factReadingsTable, "not-catalogue", "moderation reading runs (paid research and draft notes), written from 0155 on; the committed fixture predates them"),
