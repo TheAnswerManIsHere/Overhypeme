@@ -16,6 +16,7 @@ import {
   creditEntryCount,
 } from "../lib/credits/ledger";
 import { readCreditMode } from "../lib/credits/mode";
+import { creditLineFacts } from "../lib/credits/lineFacts";
 import { pageParams } from "../lib/pageParams";
 import { logger } from "../lib/logger";
 import { adminLabel, requireAdmin } from "./admin";
@@ -49,7 +50,9 @@ router.get("/admin/users/:id/credits", requireAdmin, bounded({
     creditEntryCount(id, db, live),
   ]);
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
-  res.json({ balance, entries, total, offset, limit });
+  // The facts beside each entry, so the admin reads the same words the member does (Issue #1921).
+  const facts = await creditLineFacts(id, entries.map((e) => e.id));
+  res.json({ balance, entries: entries.map((e) => ({ ...e, facts: facts.get(e.id) ?? null })), total, offset, limit });
 });
 
 router.post("/admin/users/:id/credits", requireAdmin, bounded({
