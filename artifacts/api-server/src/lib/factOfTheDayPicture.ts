@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts, loadImage, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { db, imagePromptAttemptsTable, userAiImagesTable } from "@workspace/db";
+import { db, imagePromptAttemptsTable, imageProvenanceTable, userAiImagesTable } from "@workspace/db";
 import { exampleFaceMaskSchema } from "@workspace/api-zod";
 import { drawCutout, LABEL_FONT_FAMILY, type CutoutContext, type CutoutMask } from "@workspace/api-zod/faceCutout";
 import { publiclyListable } from "./memeVisibility";
@@ -19,6 +19,7 @@ import { offeredExamplePictures } from "./gags/resolver";
 import { loadFaceMasks } from "./exampleFaceMasks";
 import { ObjectNotFoundError, ObjectStorageService } from "./objectStorage";
 import { logger } from "./logger";
+import { finishAndStore, SYSTEM_ACTOR, type ProvenanceActor } from "./provenance/records";
 import { loadBackgroundImage } from "./memeGenerator";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -215,18 +216,51 @@ export function cutoutCopyPath(attemptId: number, mask: CutoutMask): string {
 }
 
 /** The saved copy for this example and placement, saved now if it is not there yet. */
-export async function cutoutPictureFor(picture: Extract<EmailPicture, { kind: "cutout" }>, storage = new ObjectStorageService()): Promise<Buffer> {
+export async function cutoutPictureFor(picture: Extract<EmailPicture, { kind: "cutout" }>, storage = new ObjectStorageService(), actor: ProvenanceActor = SYSTEM_ACTOR): Promise<Buffer> {
   const subPath = cutoutCopyPath(picture.attemptId, picture.mask);
+  const saved = await readSavedCopy(storage, subPath);
+  if (saved) return saved;
+  const source = await storage.downloadObject(await storage.getObjectEntityFile(picture.path), 3600);
+  const drawn = await drawCutoutPicture(Buffer.from(await source.arrayBuffer()), picture.mask);
+  // The copy passes the one finishing step like every picture that leaves the
+  // site, as an Overhype's marked copy does (memberPictures/markedCopy.ts): its
+  // own stamped, AI-labelled record, naming the example's record it is made from.
+  const [[original], [attempt]] = await Promise.all([
+    db.select({ id: imageProvenanceTable.id }).from(imageProvenanceTable)
+      .where(and(eq(imageProvenanceTable.attemptId, picture.attemptId), eq(imageProvenanceTable.objectPath, picture.path)))
+      .orderBy(desc(imageProvenanceTable.createdAt)).limit(1),
+    db.select({ factId: imagePromptAttemptsTable.factId }).from(imagePromptAttemptsTable)
+      .where(eq(imagePromptAttemptsTable.id, picture.attemptId)).limit(1),
+  ]);
+  try {
+    const finished = await finishAndStore({
+      store: storage,
+      subPathFor: () => subPath,
+      bytes: drawn,
+      kind: "ai_marked",
+      actor,
+      stamp: true,
+      stampAiGenerated: true,
+      sourceProvenanceId: original?.id ?? null,
+      attemptId: picture.attemptId,
+      factId: attempt?.factId ?? null,
+      snapshot: { marks: { faceCutout: true } },
+    });
+    return finished.bytes;
+  } catch (err) {
+    // Save only creates (`uploadObjectBuffer`): when another request saved the same copy first, that one is the copy.
+    const other = await readSavedCopy(storage, subPath);
+    if (other) return other;
+    throw err;
+  }
+}
+
+async function readSavedCopy(storage: ObjectStorageService, subPath: string): Promise<Buffer | null> {
   try {
     const response = await storage.downloadObject(await storage.getObjectEntityFile(`/objects/${subPath}`), 3600);
     return Buffer.from(await response.arrayBuffer());
   } catch (err) {
-    if (!(err instanceof ObjectNotFoundError)) throw err;
+    if (err instanceof ObjectNotFoundError) return null;
+    throw err;
   }
-  const source = await storage.downloadObject(await storage.getObjectEntityFile(picture.path), 3600);
-  const bytes = await drawCutoutPicture(Buffer.from(await source.arrayBuffer()), picture.mask);
-  // Save only creates (`uploadObjectBuffer`): two requests saving the same copy at once leave one, and both answer.
-  await storage.uploadObjectBuffer({ subPath, buffer: bytes, contentType: "image/jpeg" })
-    .catch((err) => logger.warn({ err, attemptId: picture.attemptId }, "[cutout] the copy was drawn but not saved"));
-  return bytes;
 }
