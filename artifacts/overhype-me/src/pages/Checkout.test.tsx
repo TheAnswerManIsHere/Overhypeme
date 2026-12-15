@@ -12,6 +12,7 @@ const form = vi.hoisted(() => ({ props: null as null | { clientSecret: string; o
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth.value }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/checkout/StripeCheckoutForm", () => ({
+  preloadStripe: () => Promise.resolve(null),
   StripeCheckoutForm: (props: NonNullable<typeof form.props>) => {
     form.props = props;
     return <div data-testid="checkout-stripe-form">{props.clientSecret}</div>;
@@ -148,8 +149,13 @@ describe("the checkout page", () => {
     expect(notice.textContent).toContain("checking whether your payment went through");
     expect(notice.textContent).not.toMatch(/no charge|not charged/i);
     expect(screen.queryByTestId("checkout-stripe-form")).toBeNull();
+    const reads = () => calls.filter((c) => c.url === attemptUrl("price_y")).length;
     await act(async () => { await vi.advanceTimersByTimeAsync(RECHECK_MS + 10); });
+    expect(reads()).toBe(2);
     expect(screen.getByTestId("checkout-unknown")).toBeTruthy();
+    // Less often the longer it takes: the next check waits twice as long.
+    await act(async () => { await vi.advanceTimersByTimeAsync(RECHECK_MS + 10); });
+    expect(reads()).toBe(2);
     await act(async () => { await vi.advanceTimersByTimeAsync(RECHECK_MS + 10); });
     await waitFor(() => expect(window.location.pathname).toBe("/profile"));
     expect(starts()).toHaveLength(0);

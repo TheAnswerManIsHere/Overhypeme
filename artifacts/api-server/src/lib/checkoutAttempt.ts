@@ -8,8 +8,8 @@ import { db } from "@workspace/db";
 import { stripeCheckoutRequestLedgerTable } from "@workspace/db/schema";
 import { isStripeResourceMissing, type StripeApi } from "./stripeApi.js";
 import { logger } from "./logger.js";
-import { creditPeriodOf, MEMBERSHIP_SNAPSHOT_KEYS } from "./credits/membership.js";
-import { isPackSession, PACK_SESSION_KEYS } from "./credits/pack.js";
+import { creditPeriodOf, MEMBERSHIP_SNAPSHOT_KEYS, snapshotCredits } from "./credits/membership.js";
+import { isPackSession, packCreditsOf } from "./credits/pack.js";
 
 /**
  * Where an attempt stands. `none`: no session was ever opened for it.
@@ -22,7 +22,7 @@ export type AttemptState = "none" | "open" | "completed" | "unknown" | "expired"
 export type PurchaseKind = "membership" | "pack";
 
 /** The longest attempt id accepted. The page mints a UUID; anything longer is not one of ours. */
-export const MAX_ATTEMPT_ID_LENGTH = 100;
+const MAX_ATTEMPT_ID_LENGTH = 100;
 
 /** An attempt id as the page sends it, or null when it is missing or malformed. */
 export function attemptIdOf(raw: unknown): string | null {
@@ -81,6 +81,18 @@ export async function readAttemptSession(stripe: StripeApi, sessionId: string): 
   }
 }
 
+/** What a read of an attempt answers: its state, the purchase it is for when known, and the session id of a paid one (never a secret). An open session read where a form must not be handed out is `unknown`. */
+export function answerOf(read: Awaited<ReturnType<typeof readAttemptSession>>, sessionId: string, opts: { openIsUnknown?: boolean } = {}): {
+  state: Exclude<AttemptState, "none">; kind?: PurchaseKind; sessionId?: string;
+} {
+  const state = opts.openIsUnknown && read.state === "open" ? "unknown" : read.state;
+  return {
+    state,
+    ...(read.session ? { kind: kindOfSession(read.session) } : {}),
+    ...(state === "completed" ? { sessionId } : {}),
+  };
+}
+
 /** The order summary: what is being bought, as the server validated and froze it. The amount comes from Stripe's live session on the page. */
 export type CheckoutSummary =
   | { kind: "membership"; name: string; interval: "month" | "year"; credits: number | null }
@@ -91,20 +103,17 @@ function productName(price: Stripe.Price): string {
   return typeof product === "object" && product && !("deleted" in product && product.deleted) ? (product as Stripe.Product).name : "";
 }
 
-function wholeNumber(raw: string | undefined): number | null {
-  return raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : null;
-}
-
 /** The summary of a session, from its frozen metadata and the validated price's product name. */
 export function summaryOf(session: Pick<Stripe.Checkout.Session, "metadata" | "mode">, price: Stripe.Price): CheckoutSummary | null {
   const metadata = session.metadata ?? {};
   if (isPackSession(session)) {
-    const credits = wholeNumber(metadata[PACK_SESSION_KEYS.credits]);
+    // The pack's frozen terms carry the same keys its product does, read by the same rule.
+    const credits = packCreditsOf({ metadata }, { isMembership: false });
     return credits === null ? null : { kind: "pack", name: productName(price), credits };
   }
   const period = creditPeriodOf(price);
   if (!period) return null;
-  return { kind: "membership", name: productName(price), interval: period, credits: wholeNumber(metadata[MEMBERSHIP_SNAPSHOT_KEYS[period].credits]) };
+  return { kind: "membership", name: productName(price), interval: period, credits: snapshotCredits(metadata[MEMBERSHIP_SNAPSHOT_KEYS[period].credits]) };
 }
 
 /**

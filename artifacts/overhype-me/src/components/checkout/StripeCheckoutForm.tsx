@@ -11,7 +11,7 @@ import interSemibold from "@fontsource/inter/files/inter-latin-600-normal.woff2?
  * (#0e0e10), the brand orange (#ff6600), Inter, square corners. The form
  * takes no `rules`, so variables are the whole of it.
  */
-export const CHECKOUT_APPEARANCE = {
+const CHECKOUT_APPEARANCE = {
   theme: "night" as const,
   variables: {
     colorBackground: "#0e0e10",
@@ -28,7 +28,7 @@ export const CHECKOUT_APPEARANCE = {
  * The express buttons the form would otherwise draw: none. Card is the only
  * method on the session; these keep the form itself from offering a wallet.
  */
-export const NO_EXPRESS_CHECKOUT = {
+const NO_EXPRESS_CHECKOUT = {
   applePay: "never",
   googlePay: "never",
   link: "never",
@@ -57,6 +57,23 @@ export interface StripeCheckoutFormProps {
   onLoadError: () => void;
 }
 
+/**
+ * Stripe.js for a publishable key, loaded once. The page starts it as soon as
+ * it has the key, so the script downloads while the attempt is being read
+ * rather than after; the `pure` entry injects nothing until this is called.
+ */
+const stripeLoads = new Map<string, Promise<import("@stripe/stripe-js").Stripe | null>>();
+export function preloadStripe(publishableKey: string): Promise<import("@stripe/stripe-js").Stripe | null> {
+  let load = stripeLoads.get(publishableKey);
+  if (!load) {
+    load = import("@stripe/stripe-js/pure").then(({ loadStripe }) => loadStripe(publishableKey));
+    // A failed load is not kept, so a retry loads again.
+    load.catch(() => stripeLoads.delete(publishableKey));
+    stripeLoads.set(publishableKey, load);
+  }
+  return load;
+}
+
 /** Stripe's form, mounted once per client secret. */
 export function StripeCheckoutForm({ publishableKey, clientSecret, onTotal, onPaid, onLoadError }: StripeCheckoutFormProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -69,9 +86,7 @@ export function StripeCheckoutForm({ publishableKey, clientSecret, onTotal, onPa
     let destroy: (() => void) | null = null;
     (async () => {
       try {
-        // The `pure` entry injects Stripe.js only when called, so it loads on this page alone.
-        const { loadStripe } = await import("@stripe/stripe-js/pure");
-        const stripe = await loadStripe(publishableKey);
+        const stripe = await preloadStripe(publishableKey);
         if (cancelled) return;
         if (!stripe || !container.current) { handlers.current.onLoadError(); return; }
         const sdk = stripe.initCheckoutFormSdk({ clientSecret, appearance: CHECKOUT_APPEARANCE, fonts: interFonts() });

@@ -7,7 +7,7 @@ import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 export type PurchaseKind = "membership" | "pack";
 
 /** The code `POST /api/stripe/checkout` answers when the buyer already holds a subscription that can still bill. */
-export const ALREADY_A_MEMBER_CODE = "membership_already_active";
+const ALREADY_A_MEMBER_CODE = "membership_already_active";
 
 /** What is being bought, as the server validated and froze it on the session. The amount is Stripe's, read live on the page. */
 export type CheckoutSummary =

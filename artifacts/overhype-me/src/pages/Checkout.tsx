@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { AlreadyMember } from "@/components/pricing/AlreadyMember";
 import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
-import { StripeCheckoutForm } from "@/components/checkout/StripeCheckoutForm";
+import { preloadStripe, StripeCheckoutForm } from "@/components/checkout/StripeCheckoutForm";
 import {
   checkoutHref,
   newAttemptId,
@@ -21,8 +21,9 @@ import {
 } from "@/components/checkout/checkoutFlow";
 import { loginHrefHere } from "@/lib/safe-return-to";
 
-/** How long the page waits before checking an unsettled payment again. */
+/** How long the page waits before checking an unsettled payment again: first this, then twice as long each time, up to RECHECK_MAX_MS. */
 export const RECHECK_MS = 4000;
+const RECHECK_MAX_MS = 30_000;
 
 const CHECKING = "We're checking whether your payment went through. This page checks again on its own; there's no need to pay again.";
 
@@ -32,7 +33,11 @@ function usePublishableKey(): { key: string | null; failed: boolean } {
     let cancelled = false;
     fetch("/api/stripe/config", { credentials: "include" })
       .then((r) => r.json() as Promise<{ publishableKey?: string | null }>)
-      .then((d) => { if (!cancelled) setState(d.publishableKey ? { key: d.publishableKey, failed: false } : { key: null, failed: true }); })
+      .then((d) => {
+        // Stripe.js starts downloading now, alongside the attempt read.
+        if (d.publishableKey) void preloadStripe(d.publishableKey).catch(() => undefined);
+        if (!cancelled) setState(d.publishableKey ? { key: d.publishableKey, failed: false } : { key: null, failed: true });
+      })
       .catch(() => { if (!cancelled) setState({ key: null, failed: true }); });
     return () => { cancelled = true; };
   }, []);
@@ -110,10 +115,6 @@ export default function Checkout() {
     if (!authLoading && !isAuthenticated) setLocation(loginHrefHere(), { replace: true });
   }, [authLoading, isAuthenticated, setLocation]);
 
-  // An address opened without an attempt gets one written into it, so a reload resumes the same purchase.
-  useEffect(() => {
-    if (priceId && !attemptId) setLocation(checkoutHref(priceId, newAttemptId()), { replace: true });
-  }, [priceId, attemptId, setLocation]);
 
   const resolve = useCallback((opts: { afterPayment?: boolean } = {}) => {
     if (!priceId || !attemptId) return;
@@ -131,10 +132,12 @@ export default function Checkout() {
     resolve();
   }, [isAuthenticated, priceId, attemptId, resolve]);
 
-  // An outcome not yet known is checked again until it is.
+  // An outcome not yet known is checked again until it is, less often the longer it takes.
+  const rechecks = useRef(0);
   useEffect(() => {
-    if (view.state !== "unknown") return;
-    const timer = setTimeout(() => resolve({ afterPayment: true }), RECHECK_MS);
+    if (view.state !== "unknown") { rechecks.current = 0; return; }
+    const wait = Math.min(RECHECK_MS * 2 ** rechecks.current, RECHECK_MAX_MS);
+    const timer = setTimeout(() => { rechecks.current += 1; resolve({ afterPayment: true }); }, wait);
     return () => clearTimeout(timer);
   }, [view, resolve]);
 
@@ -148,7 +151,12 @@ export default function Checkout() {
     resolve({ afterPayment: true });
   }, [resolve]);
 
-  const startAgain = () => { if (priceId) setLocation(checkoutHref(priceId, newAttemptId()), { replace: true }); };
+  const freshAttempt = useCallback(() => { if (priceId) setLocation(checkoutHref(priceId, newAttemptId()), { replace: true }); }, [priceId, setLocation]);
+  // An address opened without an attempt gets one written into it, so a reload resumes the same purchase.
+  useEffect(() => { if (!attemptId) freshAttempt(); }, [attemptId, freshAttempt]);
+  const retry = (
+    <button type="button" className="font-semibold underline underline-offset-2" onClick={() => { setFormFailed(false); setView({ state: "loading" }); resolve(); }} data-testid="checkout-retry">Try again</button>
+  );
 
   let body: React.ReactNode;
   if (!priceId) {
@@ -160,8 +168,7 @@ export default function Checkout() {
         <section aria-label="Payment" data-testid="checkout-payment">
           {publishable.failed || formFailed ? (
             <Notice testId="checkout-form-failed" tone="alert">
-              The payment form couldn't load.{" "}
-              <button type="button" className="font-semibold underline underline-offset-2" onClick={() => { setFormFailed(false); resolve(); }} data-testid="checkout-retry">Try again</button>
+              The payment form couldn't load. {retry}
             </Notice>
           ) : publishable.key ? (
             <StripeCheckoutForm
@@ -189,7 +196,7 @@ export default function Checkout() {
     body = (
       <Notice testId="checkout-expired">
         <p>This checkout timed out before it was paid, so nothing was charged.</p>
-        <Button size="sm" className="mt-3" onClick={startAgain} data-testid="checkout-start-again">Start again</Button>
+        <Button size="sm" className="mt-3" onClick={freshAttempt} data-testid="checkout-start-again">Start again</Button>
       </Notice>
     );
   } else if (view.state === "already-member") {
@@ -199,8 +206,7 @@ export default function Checkout() {
   } else if (view.state === "failed") {
     body = (
       <Notice testId="checkout-failed" tone="alert">
-        {view.message}{" "}
-        <button type="button" className="font-semibold underline underline-offset-2" onClick={() => { setView({ state: "loading" }); resolve(); }} data-testid="checkout-retry">Try again</button>
+        {view.message} {retry}
       </Notice>
     );
   } else {

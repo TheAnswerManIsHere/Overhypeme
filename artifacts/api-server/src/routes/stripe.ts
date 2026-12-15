@@ -41,6 +41,7 @@ import { creditBalance } from "../lib/credits/ledger";
 import { membershipCheckoutRefusal, membershipSnapshotFor } from "../lib/credits/membership";
 import { holdsBillableMembershipSubscription } from "../lib/billableSubscriptions";
 import {
+  answerOf,
   attemptIdOf,
   checkoutReturnUrl,
   kindOfSession,
@@ -299,6 +300,20 @@ async function openPurchase(req: Request, res: Response): Promise<{
   return { stripe, user };
 }
 
+/**
+ * Which purchase start sells a price, by the same rules the two starts apply
+ * (a membership by its product tag and a recurring active price; a pack by an
+ * active one-time price with a positive amount and a credit-pack product), or
+ * null when neither sells it. The starts still apply their own checks.
+ */
+async function kindOfPrice(stripe: StripeApi, price: Stripe.Price): Promise<PurchaseKind | null> {
+  const product = typeof price.product === "object" && !("deleted" in price.product && price.product.deleted) ? price.product as Stripe.Product : null;
+  const isMembership = await priceGrantsMembership(price, { retrieveProduct: async (id) => product?.id === id ? product : stripe.products.retrieve(id) });
+  if (isMembership) return membershipCheckoutRefusal(price) ? null : "membership";
+  const sellable = price.active && price.type === "one_time" && (price.unit_amount ?? 0) > 0;
+  return sellable && product && packCreditsOf(product, { isMembership }) !== null ? "pack" : null;
+}
+
 /** What a purchase start answers when the attempt already has a session that is not an open form. No client secret. */
 type AttemptAnswer = { state: Exclude<AttemptState, "none" | "open">; kind?: PurchaseKind; sessionId?: string };
 
@@ -322,16 +337,14 @@ async function priorAttempt(stripe: StripeApi, userId: string, priceId: string, 
     if (read.session.ui_mode === "form" && read.session.client_secret) return { open: read.session };
     try {
       const closed = await stripe.checkout.sessions.expire(sessionId);
-      const state = stateOfSession(closed);
-      return { answer: { state: state === "open" ? "unknown" : state, kind: kindOfSession(closed), ...(state === "completed" ? { sessionId } : {}) } };
+      return { answer: answerOf({ state: stateOfSession(closed), session: closed }, sessionId, { openIsUnknown: true }) as AttemptAnswer };
     } catch (err) {
       // It may have just been paid; the page reads the attempt again.
       logger.warn({ err, userId, sessionId }, "checkout: a hosted session still open could not be closed");
       return { answer: { state: "unknown", kind: kindOfSession(read.session) } };
     }
   }
-  const state = read.state === "open" ? "unknown" : read.state;
-  return { answer: { state, ...(read.session ? { kind: kindOfSession(read.session) } : {}), ...(state === "completed" ? { sessionId } : {}) } };
+  return { answer: answerOf(read, sessionId, { openIsUnknown: true }) as AttemptAnswer };
 }
 
 /**
@@ -574,8 +587,7 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
     const requestKey = resolveCheckoutRequestKey({ userId: user.id, priceId, clientRequestId });
     const attemptId = attemptIdOf(clientRequestId);
     const prior = await priorAttempt(stripe, user.id, priceId, requestKey);
-    if (prior && "answer" in prior) { res.json(prior.answer); return; }
-    if (prior) { res.json(formAnswer(prior.open, priceObj, true)); return; }
+    if (prior) { res.json("answer" in prior ? prior.answer : formAnswer(prior.open, priceObj, true)); return; }
 
     const customerId = await checkoutCustomerFor(stripe, user);
     const terms = {
@@ -641,23 +653,14 @@ router.get("/stripe/checkout/attempt", async (req: Request, res: Response) => {
         res.json({ state: "unknown" });
         return;
       }
-      const read = await readAttemptSession(stripe, sessionId);
-      res.json({
-        state: read.state,
-        ...(read.session ? { kind: kindOfSession(read.session) } : {}),
-        ...(read.state === "completed" ? { sessionId } : {}),
-      });
+      res.json(answerOf(await readAttemptSession(stripe, sessionId), sessionId));
       return;
     }
 
     const { client: stripe } = await getVerifiedStripeClient();
-    const priceObj = await stripe.prices.retrieve(priceId, { expand: ["product"] });
-    const isMembership = await priceGrantsMembership(priceObj, { retrieveProduct: (id) => stripe.products.retrieve(id) });
-    const product = typeof priceObj.product === "object" ? priceObj.product : null;
-    const isPack = !isMembership && priceObj.type === "one_time" && !!product && !("deleted" in product && product.deleted)
-      && packCreditsOf(product as Stripe.Product, { isMembership }) !== null;
-    if (!isMembership && !isPack) { res.status(400).json({ error: "Invalid price: not on sale" }); return; }
-    res.json({ state: "none", kind: isMembership ? "membership" : "pack" });
+    const kind = await kindOfPrice(stripe, await stripe.prices.retrieve(priceId, { expand: ["product"] }));
+    if (!kind) { res.status(400).json({ error: "Invalid price: not on sale" }); return; }
+    res.json({ state: "none", kind });
   } catch (err) {
     paymentErrorResponse({
       req,

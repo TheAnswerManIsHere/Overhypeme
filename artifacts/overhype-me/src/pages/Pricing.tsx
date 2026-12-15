@@ -10,7 +10,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { PackConfirmation, useCheckoutStart, usePackCheckout } from "@/components/pricing/CreditPacks";
+import { PackConfirmation, usePackCheckout } from "@/components/pricing/CreditPacks";
 // Q8's credit-loss line, stated once beneath every purchase control on the page.
 import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
 import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
@@ -159,7 +159,6 @@ export default function Pricing() {
   useCreditsLanding();
   const { catalogue, retry } = useCatalogue();
   const pack = usePackCheckout();
-  const membershipCheckout = useCheckoutStart();
   const account = useAccountSummary(pack.confirming.state === "done" ? pack.confirming.balance : undefined);
   const [interval, setBilling] = useState<Interval>("year");
 
@@ -255,7 +254,7 @@ export default function Pricing() {
             perOverhype={perLabel(membershipOffer)}
             action={account?.isLegendary
               ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage membership</Link>
-              : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={membershipCheckout.start} busyPriceId={membershipCheckout.loadingPriceId} />}
+              : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
           />
         </div>
 

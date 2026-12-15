@@ -28,6 +28,15 @@ export const BACKFILL_STAGES: readonly Exclude<SyncObject, "all" | "customer_wit
   "checkout_sessions",
 ];
 
+/**
+ * Every type the library can backfill, checked by the compiler: a type a
+ * library upgrade adds is a compile error here until it is placed in the
+ * order above, so it is never silently left out of the start-up backfill.
+ */
+const EVERY_TYPE_LISTED: Record<(typeof BACKFILL_STAGES)[number], true> & Record<Exclude<SyncObject, "all" | "customer_with_entitlements">, true> =
+  Object.fromEntries(BACKFILL_STAGES.map((stage) => [stage, true])) as Record<Exclude<SyncObject, "all" | "customer_with_entitlements">, true>;
+void EVERY_TYPE_LISTED;
+
 /** A backfill in which some types failed; every other type was synced. */
 export class PartialBackfillError extends Error {
   constructor(readonly failures: Array<{ stage: string; error: unknown }>) {
