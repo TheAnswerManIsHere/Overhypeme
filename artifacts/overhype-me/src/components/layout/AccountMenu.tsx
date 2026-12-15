@@ -9,9 +9,9 @@
  * `ariaLabel` promising a menu that could not open. Profile.tsx's own
  * comment recorded that it never mounted, back at PR #425's round 6.
  *
- * Five of its seven items are on the Profile page the avatar now opens, in
- * BOTH the desktop and mobile action blocks: Edit Profile, Admin Panel,
- * Exit/Resume Admin, Forget Me, Sign Out. The other two are not universally
+ * Edit Profile, Admin Panel and Sign Out are on the Profile page the avatar
+ * now opens. Exit/Resume Admin and Forget Me were removed from Profile
+ * (David, 2026-12-15); a previewing admin resumes from the console. The other two are not universally
  * reachable, and neither gap was created by this deletion — the menu never
  * rendered, so both have been unreachable all along. Recorded on #565:
  *

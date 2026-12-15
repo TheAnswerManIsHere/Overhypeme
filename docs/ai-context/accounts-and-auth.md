@@ -821,8 +821,7 @@ There is no edit mode. Its rules:
   Leave shows the page Back or Forward went to and Keep editing puts Profile's
   address back. A `popstate` listener cannot do this: window listeners run in
   registration order whatever their capture flag, so the router's always runs
-  first, measured in Chromium on PR #1584), Sign Out, Exit/Resume Admin,
-  Forget Me, Manage billing and connecting a sign-in method; reload and close
+  first, measured in Chromium on PR #1584), Sign Out, Manage billing and connecting a sign-in method; reload and close
   get the browser's own question, which iPhone Safari does not show (Q9).
   Account deletion keeps its own confirmation as the only one. Choosing to
   leave lets that one leave through; if it does not happen (the portal
