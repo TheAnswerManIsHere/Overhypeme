@@ -268,7 +268,7 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
 
           {brake?.engaged && (
             <p className="text-sm text-destructive" data-testid="stripe-check-brake">
-              Removals held: the last check would have removed access or credits from {brake.members} members, more than
+              Removals held: the last check would have removed access or Hypium from {brake.members} members, more than
               its limit of {brake.limit} a run, so it removed none. Each is listed below; confirm it in Stripe and press
               Repair from Stripe. The limit is set below, under the check.
             </p>
@@ -286,7 +286,7 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
                 {view.repaired.map((r) => (
                   <li key={`${r.kind}:${r.objectId}`} className="text-xs text-muted-foreground">
                     <span className="text-foreground">{r.title}</span> · {r.member ? r.member.label : "no account"} · {r.sentence}
-                    {r.removed ? " (access or credits removed)" : ""}
+                    {r.removed ? " (access or Hypium removed)" : ""}
                   </li>
                 ))}
               </ul>

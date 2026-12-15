@@ -70,7 +70,7 @@ export const SETTINGS_LEVERS: readonly SettingsLever[] = [
     fallback: String(STRIPE_CHECK_BRAKE_DEFAULT),
     label: "Payment check: members one run may remove",
     description:
-      "The daily check against Stripe always restores access or credits. It removes them only while one run's removals reach this many members or fewer; above that it removes nothing, lists each removal as held on Billing, and alerts. 0 holds every removal for a person.",
+      "The daily check against Stripe always restores access or Hypium. It removes them only while one run's removals reach this many members or fewer; above that it removes nothing, lists each removal as held on Billing, and alerts. 0 holds every removal for a person.",
   },
   {
     key: "stripe_live_mode",

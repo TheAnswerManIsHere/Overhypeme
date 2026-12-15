@@ -3,7 +3,7 @@
  * @subsystem membership
  */
 import { MEME_DAILY_SAVE_CAP_LEGENDARY } from "@workspace/api-zod";
-import { CREDITS } from "@/lib/creditWord";
+import { HYPIUM } from "@/lib/creditWord";
 
 /** Each perk by name, so an offer can lead with the one being unlocked at that moment. */
 export const LEGENDARY_PERK = {
@@ -25,8 +25,8 @@ export const LEGENDARY_PERKS = [
   LEGENDARY_PERK.captcha,
 ] as const;
 
-/** The credits line where no plan's credit count is to hand. */
-export const LEGENDARY_CREDITS_PERK = `${CREDITS[0]!.toUpperCase()}${CREDITS.slice(1)} every month`;
+/** The Hypium line where no plan's Hy count is to hand. */
+export const LEGENDARY_CREDITS_PERK = `${HYPIUM} every month`;
 
 /** The short form after a credits lead: what else Legendary gives, in a few words. */
 export const LEGENDARY_GIST_TAIL = "No watermark, no ads, private memes and Overhypes.";

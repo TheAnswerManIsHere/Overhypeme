@@ -152,7 +152,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "whats-the-difference-between-overhype-me-and-make-a-meme",
     "sectionTitle": "What's the difference between Overhype me and Make a meme?",
-    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses credits. Make a meme puts the fact as a caption over your own photo or an Overhype you already made. See Overhypes and Making memes for each step. Under these buttons, See it drawn shows example pictures of how the fact can look as an Overhype."
+    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. Make a meme puts the fact as a caption over your own photo or an Overhype you already made. See Overhypes and Making memes for each step. Under these buttons, See it drawn shows example pictures of how the fact can look as an Overhype."
   },
   {
     "doc": "facts",
@@ -254,13 +254,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
-    "text": "What does it cost? Making an Overhype uses credits. The Make it step shows the cost and how many credits you'll have left. If you don't have enough, the step offers Buy credits , and Go Legendary if you're not a member yet: Legendary comes with credits every month. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+    "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet: Legendary comes with Hypium every month. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
   },
   {
     "doc": "overhypes",
     "section": "what-happens-while-its-drawing",
     "sectionTitle": "What happens while it's drawing?",
-    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the credit it used is returned to you."
+    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the Hypium it used is returned to you."
   },
   {
     "doc": "overhypes",
@@ -282,9 +282,9 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "overhypes",
-    "section": "do-i-get-my-credit-back-if-my-overhype-is-removed",
-    "sectionTitle": "Do I get my credit back if my Overhype is removed?",
-    "text": "Do I get my credit back if my Overhype is removed? Yes, if we remove the picture itself, for example after a report or a copyright complaint: the credit it cost comes back to your balance, once, and your credit history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its credit."
+    "section": "do-i-get-my-hypium-back-if-my-overhype-is-removed",
+    "sectionTitle": "Do I get my Hypium back if my Overhype is removed?",
+    "text": "Do I get my Hypium back if my Overhype is removed? Yes, if we remove the picture itself, for example after a report or a copyright complaint: the 1 Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hypium."
   },
   {
     "doc": "submitting-facts",
@@ -332,7 +332,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "your-profile",
     "sectionTitle": "Your profile",
-    "text": "Your profile Your profile is where you change your name, photo, handle, sign-in and email choices, and see your credits and membership. It has five groups: You, Account, Membership and credits, Email and notifications, and Delete account. Everything is changed right where it sits. Your public page shows others what you've made public."
+    "text": "Your profile Your profile is where you change your name, photo, handle, sign-in and email choices, and see your Hypium and membership. It has five groups: You, Account, Membership and Hypium, Email and notifications, and Delete account. Everything is changed right where it sits. Your public page shows others what you've made public."
   },
   {
     "doc": "your-profile",
@@ -354,9 +354,9 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "your-profile",
-    "section": "where-can-i-see-my-credits",
-    "sectionTitle": "Where can I see my credits?",
-    "text": "Where can I see my credits? Under Membership and credits , the credits card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page. See Credits and membership ."
+    "section": "where-can-i-see-my-hypium",
+    "sectionTitle": "Where can I see my Hypium?",
+    "text": "Where can I see my Hypium? Under Membership and Hypium , the Hypium card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page. See Hypium and membership ."
   },
   {
     "doc": "your-profile",
@@ -374,55 +374,55 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "how-do-i-leave",
     "sectionTitle": "How do I leave?",
-    "text": "How do I leave? Sign Out signs you out on this device. To cancel a membership, use Membership and credits . To delete your account for good, use Delete account at the bottom. It explains exactly what happens before you confirm. See Your account's status ."
+    "text": "How do I leave? Sign Out signs you out on this device. To cancel a membership, use Membership and Hypium . To delete your account for good, use Delete account at the bottom. It explains exactly what happens before you confirm. See Your account's status ."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "credits-and-membership",
-    "sectionTitle": "Credits and membership",
-    "text": "Credits and membership The pricing page shows what's free, what credits buy, and what Legendary membership adds. Signed in, it also shows your credits and your membership."
+    "doc": "hypium-and-membership",
+    "section": "hypium-and-membership",
+    "sectionTitle": "Hypium and membership",
+    "text": "Hypium and membership The pricing page shows what's free, what Hypium buys, and what Legendary membership adds. Signed in, it also shows your Hypium balance and your membership."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "what-are-credits",
-    "sectionTitle": "What are credits?",
-    "text": "What are credits? Credits are what you spend to make Overhypes. You have one balance, whether you bought a pack or get credits with Legendary, and credits never expire. Your balance shows at the top of every page and on the pricing page. The Credits card on your profile lists every change to it."
+    "doc": "hypium-and-membership",
+    "section": "what-is-hypium",
+    "sectionTitle": "What is Hypium?",
+    "text": "What is Hypium? Hypium is what you spend to make Overhypes, and each Overhype costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire. Hypium is an element. Symbol Hy, atomic number ∞, atomic mass Exaggerated. It occurs naturally only in Legends, which is why it comes as a six-sided coin stamped Hy. Your balance shows at the top of every page and on the pricing page. The Hypium card on your profile lists every change to it."
   },
   {
-    "doc": "credits-and-membership",
+    "doc": "hypium-and-membership",
     "section": "what-can-i-do-for-free",
     "sectionTitle": "What can I do for free?",
     "text": "What can I do for free? You can browse and personalise every fact for anyone you like, react, comment, submit facts, and make memes with your own photo. The pricing page shows what each offer includes, including anything free for new accounts."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "should-i-buy-a-credit-pack-or-go-legendary",
-    "sectionTitle": "Should I buy a credit pack or go Legendary?",
-    "text": "Should I buy a credit pack or go Legendary? A credit pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds credits with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the credits in each offer are shown on the pricing page . Payments are handled securely by Stripe."
+    "doc": "hypium-and-membership",
+    "section": "should-i-buy-a-hypium-pack-or-go-legendary",
+    "sectionTitle": "Should I buy a Hypium pack or go Legendary?",
+    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the Hypium in each offer are shown on the pricing page . Payments are handled securely by Stripe."
   },
   {
-    "doc": "credits-and-membership",
+    "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds credits every month, no Overhype.me watermark on your memes, private memes only you can see, and no CAPTCHAs when you comment. The Made with AI mark on Overhypes always stays."
+    "text": "What does Legendary give me? Legendary adds Hypium every month, no Overhype.me watermark on your memes, private memes only you can see, and no CAPTCHAs when you comment. The Made with AI mark on Overhypes always stays."
   },
   {
-    "doc": "credits-and-membership",
+    "doc": "hypium-and-membership",
     "section": "how-do-i-cancel-or-change-my-membership",
     "sectionTitle": "How do I cancel or change my membership?",
     "text": "How do I cancel or change my membership? Go to Membership on your profile. Cancel Subscription stops renewal, and you keep Legendary until the end of the period you've paid for. You can reactivate any time before then. Open your profile to find it. Manage billing & receipts opens your billing details and past receipts. If it's offered, Switch to Annual moves a monthly membership to annual and shows the cost first."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "what-happens-to-my-credits-if-i-delete-my-account",
-    "sectionTitle": "What happens to my credits if I delete my account?",
-    "text": "What happens to my credits if I delete my account? Credits are not refunded if you delete your account. If you have credits left, consider using them first."
+    "doc": "hypium-and-membership",
+    "section": "what-happens-to-my-hypium-if-i-delete-my-account",
+    "sectionTitle": "What happens to my Hypium if I delete my account?",
+    "text": "What happens to my Hypium if I delete my account? Hypium is not refunded if you delete your account. If you have Hypium left, consider using it first."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "i-paid-but-my-credits-havent-arrived",
-    "sectionTitle": "I paid but my credits haven't arrived",
-    "text": "I paid but my credits haven't arrived Credits arrive as soon as Stripe confirms the payment. If they still haven't arrived after a while, check the Credits card on your profile, then contact us with the details."
+    "doc": "hypium-and-membership",
+    "section": "i-paid-but-my-hypium-hasnt-arrived",
+    "sectionTitle": "I paid but my Hypium hasn't arrived",
+    "text": "I paid but my Hypium hasn't arrived Hypium arrives as soon as Stripe confirms the payment. If it still hasn't arrived after a while, check the Hypium card on your profile, then contact us with the details."
   },
   {
     "doc": "signing-in",

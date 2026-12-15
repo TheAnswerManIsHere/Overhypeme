@@ -116,8 +116,8 @@ describe("the checkout page", () => {
     expect((await screen.findByTestId("checkout-stripe-form")).textContent).toBe("cs_1_secret_a");
     expect(starts()).toEqual([{ url: "/api/stripe/checkout", method: "POST", body: { priceId: "price_y", clientRequestId: ATTEMPT } }]);
     expect(screen.getByTestId("checkout-summary-name").textContent).toBe("Legendary");
-    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("400 credits up front, billed yearly.");
-    expect(screen.getByTestId("checkout-credits-note").textContent).toBe("Credits are not refunded if you delete your account.");
+    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("400 Hy up front, billed yearly.");
+    expect(screen.getByTestId("checkout-credits-note").textContent).toBe("Hypium is not refunded if you delete your account.");
     expect(screen.getByTestId("checkout-back").getAttribute("href")).toBe("/pricing");
     // The amount is Stripe's, read live from the form's session.
     act(() => form.props!.onTotal("$24.99"));
@@ -131,7 +131,7 @@ describe("the checkout page", () => {
     render(<Checkout />);
     await screen.findByTestId("checkout-stripe-form");
     expect(starts().map((c) => c.url)).toEqual(["/api/stripe/credit-pack/checkout"]);
-    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("10 credits, bought once. They never expire.");
+    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("10 Hy, bought once. Hy never expire.");
     act(() => form.props!.onTotal("€2.79"));
     expect(screen.getByTestId("checkout-summary-amount").textContent).toBe("€2.79");
   });

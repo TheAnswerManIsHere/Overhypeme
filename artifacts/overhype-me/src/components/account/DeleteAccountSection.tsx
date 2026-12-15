@@ -159,8 +159,8 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
           <p className="text-foreground font-medium flex items-start gap-2" data-testid="delete-unspent-credits">
             <AlertTriangle className="w-4 h-4 mt-0.5 text-destructive shrink-0" />
             <span>
-              You will lose {unspentPaidCredits} unspent {unspentPaidCredits === 1 ? "credit" : "credits"} you paid for.
-              Credits are not refunded when you delete your account.
+              You will lose {unspentPaidCredits} unspent Hy you paid for.
+              Hypium is not refunded when you delete your account.
             </span>
           </p>
         )}

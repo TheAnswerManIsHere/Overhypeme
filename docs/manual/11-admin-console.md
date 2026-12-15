@@ -117,7 +117,7 @@ nobody until something is typed — a name, an email address, an @handle, a
 member id or a Stripe customer id — so a support question starts from the
 person asking it. A result opens that member in one large window, tabbed by
 the kind of question: Overview (who they are, and every problem worth a
-look, each a link to the tab that deals with it), Billing, Credits, Account,
+look, each a link to the tab that deals with it), Billing, Hypium, Account,
 Sign-in, and Content and safety. Everything from changing a member's role
 to [suspending](../ai-context/glossary.md#suspend) or [removing](../ai-context/glossary.md#remove) them lives in that window, as do the
 things only an admin can do: granting or revoking a lifetime membership
@@ -189,7 +189,7 @@ them: each AI step's model, the parameters its requests actually carry, and
 every system prompt, all read from the code. There is no general settings
 page any more: the Configuration page was removed in December 2026, its two
 remaining levers (the payment check's brake and Stripe live mode) moved to
-Billing, and the upload caps and the AI spend per credit moved into the code
+Billing, and the upload caps and the AI spend per Hy moved into the code
 (the decision log's 2026-12-07 entry). Features is specifically about what each membership tier — including the
 Admin column — is allowed to do: a grid of features against tiers, so
 "can a free user do X" is one clear answer in one place, and a toggle

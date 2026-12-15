@@ -164,8 +164,8 @@ describe("History tab", () => {
     const list = await screen.findByTestId("member-history-list");
     expect(list.textContent).toContain("Member details edited");
     expect(list.textContent).toContain("Display name: Ann → Anne");
-    expect(list.textContent).toContain("Credits added");
-    expect(list.textContent).toContain("+10 credits");
+    expect(list.textContent).toContain("Hypium added");
+    expect(list.textContent).toContain("+10 Hy");
     expect(list.textContent).toContain("@rude replaced");
     expect(list.textContent).toContain("by Ada Admin");
     expect(within(list).getAllByTestId("member-history-entry")).toHaveLength(25);

@@ -7,8 +7,8 @@
  * it is opened.
  */
 export const MEMBER_TIP_IDS = [
-  "credits-and-membership#what-are-credits",
   "getting-started#what-is-my-handle",
+  "hypium-and-membership#what-is-hypium",
   "making-memes#what-is-the-watermark",
   "making-memes#who-can-see-my-meme",
   "overhypes#who-can-see-my-overhype",

@@ -337,7 +337,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     const items = await openItems();
     const byObject = new Map(items.map((i) => [i.objectId, i]));
     assert.equal(byObject.get(unrecorded.session.id)?.kind, "payment_unrecorded", JSON.stringify(items));
-    assert.match(byObject.get(unrecorded.session.id)!.sentence, new RegExp(`${FAKE_PACK_CREDITS} credits`));
+    assert.match(byObject.get(unrecorded.session.id)!.sentence, new RegExp(`${FAKE_PACK_CREDITS} Hy`));
     assert.equal(byObject.get(recorded.paymentIntent.id)?.kind, "credits_not_taken_back", JSON.stringify(items));
     assert.equal(items.length, 2);
   });

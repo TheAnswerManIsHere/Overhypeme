@@ -85,5 +85,4 @@ export type StripeSyncApi = Pick<
   | "syncSubscriptions"
   | "syncInvoices"
   | "syncCharges"
-  | "syncPaymentMethods"
 >;

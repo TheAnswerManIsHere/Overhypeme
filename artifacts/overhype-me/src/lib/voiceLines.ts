@@ -3,7 +3,7 @@
  * @subsystem frontend-shell
  */
 import { useState } from "react";
-import { CREDIT } from "@/lib/creditWord";
+import { HYPIUM } from "@/lib/creditWord";
 
 /** Where a message may rotate (Q13: 2): nothing is at stake. */
 export type RotatingCategory = "empty" | "deadEnd" | "wall" | "popup";
@@ -149,8 +149,8 @@ export const VOICE = {
   ]),
   /** "Your first Overhype is on us." is David's line only for an account that still has its free Overhype, which this list cannot see; it is left out. */
   creditsNoHistory: rotating("empty", [
-    `No ${CREDIT} changes yet. A clean ledger. It won't stay that way.`,
-    `No ${CREDIT} changes yet.`,
+    `No ${HYPIUM} changes yet. A clean ledger. It won't stay that way.`,
+    `No ${HYPIUM} changes yet.`,
   ]),
   hashtagNoFacts: rotating("empty", [
     "No facts under this hashtag yet. An open field. You know what to do.",

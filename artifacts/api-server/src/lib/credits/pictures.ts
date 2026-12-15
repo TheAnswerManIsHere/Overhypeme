@@ -34,8 +34,8 @@ export class NoCreditError extends Error {
   readonly code = "no_credit";
   constructor(readonly balance: number) {
     super(balance < 0
-      ? "Your balance is below zero after a refund, so a new picture has to wait until more credits arrive."
-      : "You have no credits left for a picture.");
+      ? "Your balance is below zero after a refund, so a new picture has to wait until more Hypium arrives."
+      : "You have no Hypium left for a picture.");
     this.name = "NoCreditError";
   }
 }

@@ -19,7 +19,7 @@ import type { Executor } from "../visualConceptOwner";
 export class CreditModeUnreadableError extends Error {
   readonly code = "credit_mode_unreadable";
   constructor(cause: unknown) {
-    super("Your credits can't be checked right now, so nothing was spent. Try again in a minute.");
+    super("Your Hypium can't be checked right now, so nothing was spent. Try again in a minute.");
     this.name = "CreditModeUnreadableError";
     this.cause = cause;
   }

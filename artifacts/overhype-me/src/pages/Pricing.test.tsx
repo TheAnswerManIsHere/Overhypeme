@@ -70,12 +70,12 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$24.99/yr");
     expect(screen.getByTestId("pricing-offer-legendary-per").textContent).toBe("6¢ per Overhype");
     expect(within(card("legendary")).getByText("Save 48%")).toBeTruthy();
-    expect(card("legendary").textContent).toContain("400 credits up front, billed yearly.");
+    expect(card("legendary").textContent).toContain("400 Hy up front, billed yearly.");
 
     fireEvent.click(screen.getByTestId("pricing-interval-month"));
     expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$3.99/mo");
     expect(screen.getByTestId("pricing-offer-legendary-per").textContent).toBe("10¢ per Overhype");
-    expect(card("legendary").textContent).toContain("40 credits every month.");
+    expect(card("legendary").textContent).toContain("40 Hy every month.");
     expect(within(card("legendary")).queryByText(/Save/)).toBeNull();
 
     const dollars = new Set(document.body.textContent!.match(/\$\d+(\.\d\d)?/g));
@@ -161,8 +161,8 @@ describe("Pricing — offers come from the catalogue", () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$11.99"));
     const others = screen.getByTestId("pricing-other-packs");
-    expect(others.textContent).toContain("30 credits, $4.99");
-    expect(others.textContent).toContain("100 credits, $11.99");
+    expect(others.textContent).toContain("30 Hy, $4.99");
+    expect(others.textContent).toContain("100 Hy, $11.99");
     fireEvent.click(within(others).getAllByTestId("credit-pack-buy-other")[0]);
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("price")).toBe("price_pack"));
     expect(window.location.pathname).toBe("/checkout");
@@ -220,7 +220,7 @@ describe("Pricing — the signed-in account", () => {
     signIn("registered");
     routes["/api/member-pictures"] = { body: { pictures: [], credits: 3 } };
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 3 credits"));
+    await waitFor(() => expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 3 Hy"));
     expect(screen.getByTestId("pricing-account-membership").textContent).toBe("Membership: Free");
     expect(screen.getByTestId("pricing-free-current")).toBeTruthy();
     expect(calls.some((c) => c.url === "/api/stripe/subscription")).toBe(false);
@@ -279,8 +279,8 @@ describe("Pricing — the return from a pack checkout", () => {
     routes["/api/member-pictures"] = { body: { credits: 1 } };
     routes["/api/stripe/checkout/confirm"] = { body: { credits: 31 } };
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("credit-pack-confirmed").textContent).toContain("You now have 31 credits."));
-    expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 31 credits");
+    await waitFor(() => expect(screen.getByTestId("credit-pack-confirmed").textContent).toContain("You now have 31 Hy."));
+    expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 31 Hy");
   });
 
   it("a confirmed pack refreshes the shared credits read, so the header chip and the Credits card show it now (#1502)", async () => {

@@ -203,7 +203,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       assert.equal(params.ui_mode, "form");
       assert.deepEqual(params.payment_method_types, ["card"]);
       assert.equal(params.wallet_options, undefined);
-      assert.deepEqual(res.body.summary, { kind: "pack", name: "Credit pack (fake account)", credits: FAKE_PACK_CREDITS });
+      assert.deepEqual(res.body.summary, { kind: "pack", name: "Hypium pack (fake account)", credits: FAKE_PACK_CREDITS });
     });
 
     it("the same attempt resumes the same session; a different attempt is a second session", async () => {

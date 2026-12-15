@@ -20,7 +20,7 @@ import { logger } from "../logger";
 export class MemberSpendRefusedError extends Error {
   readonly code = SPEND_BACKSTOP_ERROR_CODE;
   constructor(readonly endpointId: string) {
-    super("Pictures are temporarily unavailable for this account. Your credit was returned.");
+    super("Pictures are temporarily unavailable for this account. Your Hypium was returned.");
     this.name = "MemberSpendRefusedError";
   }
 }

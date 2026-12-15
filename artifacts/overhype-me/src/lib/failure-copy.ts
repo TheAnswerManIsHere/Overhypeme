@@ -3,7 +3,7 @@
  * @subsystem frontend-shell
  */
 import { READ_ONLY_REFUSED_FULL, isReadOnlyAnswer } from "@/lib/readOnlyCopy";
-import { CREDITS } from "@/lib/creditWord";
+import { HYPIUM } from "@/lib/creditWord";
 
 /** What can be told apart about a failure. Never carries server prose except `memberMessage`. */
 export interface Failure {
@@ -44,7 +44,7 @@ export const TRY_AGAIN: FailureSurface = { fallback: "That didn't work. Try agai
 export const UPLOAD_LIMIT_REACHED = "You've reached today's photo upload limit. Try again tomorrow.";
 
 /** Paid AI work is paused (the stop or the tripwire): one line wherever a paid action is refused. */
-export const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`;
+export const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${HYPIUM}. Try again later.`;
 const AGREE_TO_TERMS = "Agree to the Terms and acknowledge the Privacy Policy to continue.";
 
 /**
@@ -106,7 +106,7 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   daily_cap_reached: "You've saved the most memes allowed today. Try again tomorrow.",
   private_not_allowed: "Keeping it private is a Legendary feature.",
   watermark_required: "Removing the Overhype.me watermark is a Legendary feature.",
-  no_credit: `You have no ${CREDITS} left for a picture.`,
+  no_credit: `You have no ${HYPIUM} left for a picture.`,
   // Money.
   membership_already_active: "You already have a membership.",
   test_purchases_not_allowed: "Buying is open to testers only right now.",

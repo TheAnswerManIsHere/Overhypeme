@@ -3,6 +3,8 @@
  * @subsystem membership
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { HypiumCoin } from "@/components/ui/HypiumCoin";
+import { HY, HYPIUM, HYPIUM_PACK, hy } from "@/lib/creditWord";
 import { Link } from "wouter";
 import { Check, Loader2, Lock } from "lucide-react";
 import { signupHrefHere } from "@/lib/safe-return-to";
@@ -50,6 +52,8 @@ interface OfferCardProps {
   id?: string;
   testId: string;
   name: string;
+  /** The Hypium coin beside the name: a stack on the pack, thick on Legendary (A4). */
+  icon?: ReactNode;
   featured?: boolean;
   badge?: string;
   control?: ReactNode;
@@ -60,7 +64,7 @@ interface OfferCardProps {
 }
 
 /** One offer: a compact row on a phone, a column from tablet width up. */
-function OfferCard({ id, testId, name, featured, badge, control, gist, price, perOverhype, action, tip }: OfferCardProps) {
+function OfferCard({ id, testId, name, icon, featured, badge, control, gist, price, perOverhype, action, tip }: OfferCardProps) {
   return (
     <div
       id={id}
@@ -69,6 +73,7 @@ function OfferCard({ id, testId, name, featured, badge, control, gist, price, pe
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
+          {icon}
           <h2 className={`font-display uppercase tracking-tight text-[20px] leading-none md:text-[28px] ${featured ? "text-primary" : "text-foreground"}`}>{name}</h2>
           {tip}
           {badge && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">{badge}</span>}
@@ -178,8 +183,8 @@ export default function Pricing() {
 
   const credits = membershipOffer?.credits;
   const legendaryLead = shownInterval === "year"
-    ? (credits ? `${credits} credits up front, billed yearly.` : "Billed yearly.")
-    : (credits ? `${credits} credits every month.` : "Billed monthly.");
+    ? (credits ? `${hy(credits)} up front, billed yearly.` : "Billed yearly.")
+    : (credits ? `${hy(credits)} every month.` : "Billed monthly.");
   const legendaryGist = membershipOffer ? `${legendaryLead} ${LEGENDARY_GIST_TAIL}` : LEGENDARY_GIST;
 
   const anyPurchasable = !!packOffer || !!membershipOffer;
@@ -193,7 +198,7 @@ export default function Pricing() {
             Keep <span className="text-primary">Overhyping.</span>
           </h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-snug text-muted-foreground md:text-base">
-            An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. One credit makes one Overhype,{" "}
+            An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. {hy(1)} makes one Overhype,{" "}
             <span className="font-semibold text-foreground" data-testid="pricing-free-line">and your first one is free.</span>
           </p>
         </header>
@@ -204,7 +209,7 @@ export default function Pricing() {
             {account.credits !== null && (
               <span data-testid="pricing-account-credits">
                 You have{" "}
-                <b className="text-foreground">{account.credits === undefined ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : `${account.credits} ${account.credits === 1 ? "credit" : "credits"}`}</b>
+                <b className="text-foreground">{account.credits === undefined ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : hy(account.credits)}</b>
               </span>
             )}
             {account.membership !== null && (
@@ -234,9 +239,10 @@ export default function Pricing() {
           <OfferCard
             id={CREDITS_TARGET_ID}
             testId="pricing-offer-pack"
-            name="Credit pack"
-            tip={<HelpTip passage="credits-and-membership#what-are-credits" label="credits" />}
-            gist={packOffer?.credits ? `${packOffer.credits} credits, bought once. They never expire.` : "Credits, bought once. They never expire."}
+            name={HYPIUM_PACK}
+            icon={<HypiumCoin variant="stack" className="h-6 w-6 md:h-8 md:w-8" />}
+            tip={<HelpTip passage="hypium-and-membership#what-is-hypium" label={HYPIUM} />}
+            gist={`${packOffer?.credits ? hy(packOffer.credits) : HYPIUM}, bought once. ${HY} never expire.`}
             price={packOffer ? formatDollars(packOffer.unitAmount) : placeholder}
             perOverhype={perLabel(packOffer)}
             action={<PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={packOffer} label="Buy" testId="credit-pack-buy" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
@@ -244,6 +250,7 @@ export default function Pricing() {
           <OfferCard
             testId="pricing-offer-legendary"
             name="Legendary"
+            icon={<HypiumCoin variant="thick" className="h-6 w-6 md:h-8 md:w-8" />}
             featured
             badge={shownInterval === "year" && offers?.annualSavingsPct ? `Save ${offers.annualSavingsPct}%` : undefined}
             control={offers?.monthly && offers.annual ? <IntervalSwitch value={interval} onChange={setBilling} /> : undefined}
@@ -270,9 +277,9 @@ export default function Pricing() {
             "Memes with your own photo behind the fact",
             "One free Overhype per verified account",
           ]} />
-          <Details title="Credit pack" items={[
-            "One credit makes one Overhype",
-            "Credits never expire",
+          <Details title={HYPIUM_PACK} items={[
+            `${hy(1)} makes one Overhype`,
+            `${HY} never expire`,
             "One balance, with or without Legendary",
             "Bought once, no subscription",
           ]}>
@@ -282,7 +289,7 @@ export default function Pricing() {
                 {offers.packs.map((o) => (
                   <div key={o.priceId} className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-card px-3 py-2">
                     <span className="text-[13px] text-foreground">
-                      {o.credits} credits, {formatDollars(o.unitAmount)}
+                      {o.credits != null && `${hy(o.credits)}, `}{formatDollars(o.unitAmount)}
                       {perLabel(o) && <span className="ml-1 text-muted-foreground">· {perLabel(o)}</span>}
                     </span>
                     <div className="w-20 shrink-0">
@@ -294,16 +301,16 @@ export default function Pricing() {
             )}
           </Details>
           <Details title="Legendary" items={[
-            ...(offers?.monthly?.credits ? [`${offers.monthly.credits} credits every month on Monthly`] : []),
-            ...(offers?.annual?.credits ? [`${offers.annual.credits} credits up front on Annual`] : []),
-            ...(!offers?.monthly?.credits && !offers?.annual?.credits ? ["Credits with every payment"] : []),
+            ...(offers?.monthly?.credits ? [`${hy(offers.monthly.credits)} every month on Monthly`] : []),
+            ...(offers?.annual?.credits ? [`${hy(offers.annual.credits)} up front on Annual`] : []),
+            ...(!offers?.monthly?.credits && !offers?.annual?.credits ? [`${HYPIUM} with every payment`] : []),
             ...LEGENDARY_PERKS,
           ]} />
         </section>
 
         <p className="mt-8 flex items-center gap-2 text-[12px] text-muted-foreground">
           <Lock className="h-3.5 w-3.5 shrink-0" />
-          One balance for all your credits, and credits never expire. Billed securely by Stripe. Cancel Legendary any time.
+          One balance for all your {HYPIUM}, and {HY} never expire. Billed securely by Stripe. Cancel Legendary any time.
         </p>
       </div>
     </Layout>

@@ -77,7 +77,6 @@ function makeDriver(opts: {
     syncSubscriptions: makeMethod("subscriptions"),
     syncInvoices: makeMethod("invoices"),
     syncCharges: makeMethod("charges"),
-    syncPaymentMethods: makeMethod("payment_methods"),
   };
 }
 
@@ -244,7 +243,7 @@ describe("stripeSyncRunner — in-process lock", () => {
 
     driver.resolvers.plans();
     await waitFor(() => !isSyncRunning());
-    // Scoped run must NOT touch customers/subs/invoices/charges/payment_methods.
+    // Scoped run must NOT touch customers/subs/invoices/charges.
     assert.equal(driver.calls.includes("customers"), false);
     assert.equal(driver.calls.includes("subscriptions"), false);
   });
@@ -266,7 +265,28 @@ describe("stripeSyncRunner — in-process lock", () => {
     }
 
     await waitFor(() => !isSyncRunning());
-    assert.deepEqual(driver.calls, [...SYNC_RESOURCES]);
+    // Written out, not read from SYNC_RESOURCES, so a resource dropped from or
+    // added to the list under test fails here (Issue #1923).
+    assert.deepEqual(driver.calls, ["products", "prices", "plans", "customers", "subscriptions", "invoices", "charges"]);
+  });
+
+  it("a full run never asks Stripe for payment methods (Issue #1923: one call per customer)", async () => {
+    // The driver interface no longer carries the method, so the runner cannot
+    // name it; this records a call anyway, in case a later edit reaches for
+    // the library's method by another route. A throwing stub would not do: the
+    // runner catches a resource's error and releases the lock.
+    let paymentMethodCalls = 0;
+    const driver = Object.assign(makeDriver(), {
+      async syncPaymentMethods() { paymentMethodCalls++; return { synced: 0 }; },
+    });
+    runFullSync(driver);
+    for (const resource of SYNC_RESOURCES) {
+      await waitFor(() => driver.calls.includes(resource));
+      driver.resolvers[resource]();
+    }
+    await waitFor(() => !isSyncRunning());
+    assert.equal(paymentMethodCalls, 0);
+    assert.ok(!driver.calls.includes("payment_methods"));
   });
 });
 
@@ -363,7 +383,11 @@ describe("stripeSyncRunner — readSyncStatus", () => {
     assert.equal(get("invoices").errorMessage, "rate limited");
     assert.equal(get("customers").status, "complete");
     assert.equal(get("subscriptions").status, "complete");
-    assert.equal(get("payment_methods").status, "complete");
+    assert.equal(
+      status.resources.some(x => (x.resource as string) === "payment_methods"),
+      false,
+      "a stored payment_methods row from an earlier run is not a panel row (Issue #1923)",
+    );
 
     // Synced counts must come from actual row counts in the per-resource
     // tables — not from a per-run cache (which is what this task fixed).
@@ -374,7 +398,31 @@ describe("stripeSyncRunner — readSyncStatus", () => {
     assert.equal(get("subscriptions").syncedCount, 2);
     assert.equal(get("invoices").syncedCount, 6);
     assert.equal(get("charges").syncedCount, 7);
-    assert.equal(get("payment_methods").syncedCount, 8);
+  });
+
+  it("a stored payment_methods row left 'running' never holds the panel in progress, while any other running row still does", async () => {
+    // Issue #1923: payment methods are no longer synced, so nothing will ever
+    // clear a 'running' row an interrupted run left behind. Every other running
+    // row keeps its effect — including resources the panel does not list,
+    // which the library tracks while start-up work is still going.
+    if (!(await ensureTestAccountRow())) return;
+    const setRunning = async (resource: string) => db.execute(sql`
+      INSERT INTO stripe._sync_status (resource, status, last_synced_at, error_message, account_id)
+      VALUES (${resource}, 'running', now(), NULL, ${TEST_ACCOUNT})
+      ON CONFLICT (resource, account_id) DO UPDATE SET status = 'running'
+    `);
+
+    await setRunning("payment_methods");
+    assert.equal(isSyncRunning(), false);
+    assert.equal((await readSyncStatus(TEST_ACCOUNT)).inProgress, false, "a retired resource's running row is ignored");
+
+    await setRunning("checkout_sessions");
+    assert.equal((await readSyncStatus(TEST_ACCOUNT)).inProgress, true, "an unlisted library resource's running row still counts");
+
+    await clearStatusRows();
+    await setRunning("payment_methods");
+    await setRunning("charges");
+    assert.equal((await readSyncStatus(TEST_ACCOUNT)).inProgress, true, "a tracked resource's running row still counts");
   });
 
   it("preserves syncedCount across a simulated server restart (regression: counts survive process loss)", async () => {
@@ -521,7 +569,6 @@ describe("stripeSyncRunner — cleanStaleAccountData", () => {
       async syncSubscriptions()  { return { synced: 0 }; },
       async syncInvoices()       { return { synced: 0 }; },
       async syncCharges()        { return { synced: 0 }; },
-      async syncPaymentMethods() { return { synced: 0 }; },
     };
 
     runScopedSync(driver);

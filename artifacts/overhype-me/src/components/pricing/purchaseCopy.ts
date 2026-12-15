@@ -4,4 +4,4 @@
  */
 
 /** Q8's purchase-screen line: deleting an account forfeits unspent paid credits. */
-export const CREDITS_NOT_REFUNDED = "Credits are not refunded if you delete your account.";
+export const CREDITS_NOT_REFUNDED = "Hypium is not refunded if you delete your account.";

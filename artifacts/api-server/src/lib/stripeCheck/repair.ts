@@ -161,7 +161,7 @@ export function isRepairable(kind: StripeCheckKind, objectId: string): boolean {
 }
 
 class Held extends Error {
-  constructor() { super("held: the repair would end access or take credits back"); }
+  constructor() { super("held: the repair would end access or take Hypium back"); }
 }
 
 type HistoryRow = typeof membershipHistoryTable.$inferInsert;
@@ -427,7 +427,7 @@ async function purchaseWork(stripe: StripeApi, paymentIntentId: string, missedDi
   const [purchase] = await db.select({ userId: creditPurchasesTable.userId, disputeOpen: creditPurchasesTable.disputeOpen, disputedCents: creditPurchasesTable.disputedCents })
     .from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, paymentIntentId)).limit(1);
   const pack = await preparePackReconcile(stripe, paymentIntentId);
-  if (pack.kind === "not_pack") return { outcome: "refused", reason: "we hold no credit purchase for this payment" };
+  if (pack.kind === "not_pack") return { outcome: "refused", reason: "we hold no Hypium purchase for this payment" };
   if (pack.kind === "noop") return noop(pack.reason);
   const knewOfDispute = !!purchase && (purchase.disputeOpen || purchase.disputedCents > 0);
   const disputedNow = pack.kind === "credit_pack" && (pack.money.disputeOpen || pack.money.disputedCents > 0);

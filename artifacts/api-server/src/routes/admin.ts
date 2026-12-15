@@ -669,7 +669,7 @@ router.get("/admin/credit-purchases", requireAdmin, bounded({
     res.json({ rows, total, page, limit });
   } catch (err) {
     logger.error({ err }, "[admin] credit-purchases error");
-    res.status(500).json({ error: "Failed to load credit purchases" });
+    res.status(500).json({ error: "Failed to load Hypium purchases" });
   }
 });
 
@@ -1563,7 +1563,7 @@ router.patch("/admin/config/:key", requireAdmin, bounded({
 
   // When stripe_live_mode changes, invalidate the cached Stripe instance and
   // kick off a FULL resync so every mode-scoped resource (products, prices,
-  // plans, customers, subscriptions, invoices, charges, payment methods) lands
+  // plans, customers, subscriptions, invoices, charges) lands
   // for the new mode without waiting for webhook traffic. Shares the same
   // in-process lock as the manual scoped sync, so a concurrent admin click on
   // "Sync Stripe data" will see alreadyRunning and short-circuit with 409.
@@ -1702,7 +1702,7 @@ router.get("/admin/stripe/summary", requireAdmin, bounded(), async (_req: Reques
 
 // POST /admin/stripe/full-sync — trigger a full backfill of every tracked
 // resource (products, prices, plans, customers, subscriptions, invoices,
-// charges, payment_methods). Shares the same in-process lock as the scoped
+// charges; payment methods are left to webhooks, Issue #1923). Shares the same in-process lock as the scoped
 // sync — a concurrent scoped run returns 409 alreadyRunning.
 //
 // This is the same backfill that runs automatically after a live/test mode
@@ -1846,7 +1846,6 @@ router.post("/admin/stripe/sync/_test/simulate", requireAdmin, bounded({
       syncSubscriptions: unreachable,
       syncInvoices: unreachable,
       syncCharges: unreachable,
-      syncPaymentMethods: unreachable,
     };
 
     const result = runScopedSync(stub);

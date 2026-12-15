@@ -574,13 +574,13 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
 
     const priceObj = await stripe.prices.retrieve(priceId, { expand: ["product"] });
     if (!priceObj.active || priceObj.type !== "one_time" || priceObj.unit_amount == null || priceObj.unit_amount <= 0) {
-      res.status(400).json({ error: "Invalid price: not a credit pack" });
+      res.status(400).json({ error: "Invalid price: not a Hypium pack" });
       return;
     }
     const product = typeof priceObj.product === "string" ? await stripe.products.retrieve(priceObj.product) : priceObj.product;
     const isMembership = await priceGrantsMembership(priceObj, { retrieveProduct: (id) => stripe.products.retrieve(id) });
     const credits = "deleted" in product && product.deleted ? null : packCreditsOf(product as Stripe.Product, { isMembership });
-    if (credits == null) { res.status(400).json({ error: "Invalid price: not a credit pack" }); return; }
+    if (credits == null) { res.status(400).json({ error: "Invalid price: not a Hypium pack" }); return; }
 
     const base = getSiteBaseUrl();
     const requestKey = resolveCheckoutRequestKey({ userId: user.id, priceId, clientRequestId });
@@ -752,7 +752,7 @@ router.post("/stripe/checkout/confirm", async (req: Request, res: Response) => {
         res.status(pack.reason === "user_mismatch" ? 403 : 400).json({
           error: pack.reason === "user_mismatch"
             ? "This checkout session belongs to a different account"
-            : "Checkout could not be confirmed yet — your credits will arrive automatically once Stripe confirms payment",
+            : "Checkout could not be confirmed yet — your Hypium will arrive automatically once Stripe confirms payment",
         });
         return;
       }

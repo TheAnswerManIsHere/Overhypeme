@@ -168,7 +168,6 @@ function holdSyncLock(): void {
     async syncSubscriptions() { return { synced: 0 }; },
     async syncInvoices() { return { synced: 0 }; },
     async syncCharges() { return { synced: 0 }; },
-    async syncPaymentMethods() { return { synced: 0 }; },
   };
   runScopedSync(stalled);
   assert.equal(isSyncRunning(), true, "test setup: the sync lock should be held");

@@ -254,8 +254,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "do-i-get-my-credit-back-if-my-overhype-is-removed",
-        "title": "Do I get my credit back if my Overhype is removed?",
+        "id": "do-i-get-my-hypium-back-if-my-overhype-is-removed",
+        "title": "Do I get my Hypium back if my Overhype is removed?",
         "depth": 2
       }
     ]
@@ -318,8 +318,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "where-can-i-see-my-credits",
-        "title": "Where can I see my credits?",
+        "id": "where-can-i-see-my-hypium",
+        "title": "Where can I see my Hypium?",
         "depth": 2
       },
       {
@@ -340,13 +340,13 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
     ]
   },
   {
-    "slug": "credits-and-membership",
-    "title": "Credits and membership",
+    "slug": "hypium-and-membership",
+    "title": "Hypium and membership",
     "supportCategory": "billing",
     "sections": [
       {
-        "id": "what-are-credits",
-        "title": "What are credits?",
+        "id": "what-is-hypium",
+        "title": "What is Hypium?",
         "depth": 2
       },
       {
@@ -355,8 +355,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "should-i-buy-a-credit-pack-or-go-legendary",
-        "title": "Should I buy a credit pack or go Legendary?",
+        "id": "should-i-buy-a-hypium-pack-or-go-legendary",
+        "title": "Should I buy a Hypium pack or go Legendary?",
         "depth": 2
       },
       {
@@ -370,13 +370,13 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "what-happens-to-my-credits-if-i-delete-my-account",
-        "title": "What happens to my credits if I delete my account?",
+        "id": "what-happens-to-my-hypium-if-i-delete-my-account",
+        "title": "What happens to my Hypium if I delete my account?",
         "depth": 2
       },
       {
-        "id": "i-paid-but-my-credits-havent-arrived",
-        "title": "I paid but my credits haven't arrived",
+        "id": "i-paid-but-my-hypium-hasnt-arrived",
+        "title": "I paid but my Hypium hasn't arrived",
         "depth": 2
       }
     ]

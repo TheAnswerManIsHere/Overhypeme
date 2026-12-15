@@ -66,10 +66,10 @@ export function CreditPurchases() {
   return (
     <section className="bg-card border border-border rounded-lg p-4 space-y-3" aria-labelledby="credit-purchases-heading">
       <div>
-        <h2 id="credit-purchases-heading" className="font-display text-lg uppercase tracking-wide text-foreground">Credit purchases</h2>
+        <h2 id="credit-purchases-heading" className="font-display text-lg uppercase tracking-wide text-foreground">Hypium purchases</h2>
         <p className="text-xs text-muted-foreground mt-1">
-          Each payment that bought credits: a pack, or a membership invoice. The suggested refund is the price times the share of its credits still unspent.
-          Issue a refund in Stripe; the credits it covers are taken back when Stripe reports it.
+          Each payment that bought Hypium: a pack, or a membership invoice. The suggested refund is the price times the share of its Hypium still unspent.
+          Issue a refund in Stripe; the Hypium it covers is taken back when Stripe reports it.
         </p>
       </div>
       <form
@@ -80,7 +80,7 @@ export function CreditPurchases() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Email, name or user id"
-          aria-label="Search credit purchases"
+          aria-label="Search Hypium purchases"
           className="flex-1 h-8 px-2 rounded-sm border border-border bg-background text-sm"
         />
         <Button type="submit" size="sm" variant="outline" className="h-8 gap-1"><Search className="w-3.5 h-3.5" /> Search</Button>
@@ -89,7 +89,7 @@ export function CreditPurchases() {
       {loading && rows.length === 0 ? (
         <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No credit purchases{search ? " match that search" : " yet"}.</p>
+        <p className="text-sm text-muted-foreground">No Hypium purchases{search ? " match that search" : " yet"}.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="credit-purchases-table">
@@ -99,7 +99,7 @@ export function CreditPurchases() {
                 <th className="py-2 pr-3">Member</th>
                 <th className="py-2 pr-3">Bought</th>
                 <th className="py-2 pr-3 text-right">Paid</th>
-                <th className="py-2 pr-3 text-right">Credits granted</th>
+                <th className="py-2 pr-3 text-right">Hy granted</th>
                 <th className="py-2 pr-3 text-right">Unspent</th>
                 <th className="py-2 pr-3 text-right">Refunded / disputed</th>
                 <th className="py-2 pr-3 text-right">Suggested refund</th>
@@ -114,7 +114,7 @@ export function CreditPurchases() {
                     <div className="text-foreground">{r.userDisplayName ?? r.userEmail ?? r.userId}</div>
                     {r.userEmail && r.userDisplayName && <div className="text-xs text-muted-foreground">{r.userEmail}</div>}
                   </td>
-                  <td className="py-2 pr-3">{r.kind === "pack" ? "Credit pack" : "Membership"}{!r.livemode && <span className="ml-1 text-xs text-muted-foreground">(test)</span>}</td>
+                  <td className="py-2 pr-3">{r.kind === "pack" ? "Hypium pack" : "Membership"}{!r.livemode && <span className="ml-1 text-xs text-muted-foreground">(test)</span>}</td>
                   <td className="py-2 pr-3 text-right">{money(r.amountCents, r.currency)}</td>
                   <td className="py-2 pr-3 text-right">{r.creditsGranted}</td>
                   <td className="py-2 pr-3 text-right">{r.creditsUnspent}</td>
