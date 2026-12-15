@@ -67,6 +67,8 @@ export interface ActivityPassCounts {
  * read or written, leaving the watermark where it was. Returns how many entries were written now.
  */
 export async function runActivityPass(opts: { users?: readonly string[] } = {}): Promise<ActivityPassCounts> {
+  // The run's end, read to the millisecond: a row stamped later within that millisecond falls past it and is
+  // read by the next run, inside its overlap.
   const { rows: [clock] } = await db.execute<{ now: string }>(sql`SELECT now() AS now`);
   const to = new Date(clock!.now);
   // The first run of this release sets the cutoff and the watermark to its own start; a later run leaves them.

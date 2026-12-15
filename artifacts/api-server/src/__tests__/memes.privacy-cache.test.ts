@@ -22,7 +22,7 @@ import sharp from "sharp";
 
 import { db } from "@workspace/db";
 import { usersTable, factsTable, memesTable } from "@workspace/db/schema";
-import { inArray, like } from "drizzle-orm";
+import { inArray, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag, MEME_ASPECT_RATIOS } from "@workspace/api-zod";
 
@@ -81,6 +81,8 @@ const DEL_PUB_IMG_SLUG = `${SLUG_PREFIX}${randomUUID().slice(0, 8)}`;
 async function cleanup() {
   await db.delete(memesTable).where(like(memesTable.permalinkSlug, `${SLUG_PREFIX}%`));
   await db.delete(factsTable).where(like(factsTable.text, `${PREFIX}%`));
+  // A reaction on the owner's public meme tells the owner in Activity (Phase 17, increment 6a); its entry goes first.
+  await db.execute(sql`DELETE FROM activity_feed WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
 

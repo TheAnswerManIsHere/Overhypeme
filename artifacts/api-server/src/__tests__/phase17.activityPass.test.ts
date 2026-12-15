@@ -217,8 +217,12 @@ describe("the cutoff and the watermark (PR #1902 round 1)", () => {
     db.execute(sql`UPDATE admin_config SET value = ${at.toISOString()} WHERE key = ${key}`);
   const readState = async (key: string) =>
     new Date(((await db.execute<{ value: string }>(sql`SELECT value FROM admin_config WHERE key = ${key}`)).rows[0])!.value);
-  const grant = (userId: string, lot: number, n: number) =>
-    db.insert(creditLedgerTable).values({ userId, kind: "admin_grant", credits: n, ref: `admin_grant-${randomUUID()}`, note: "test", actorLabel: "test" });
+  // A run's end is read to the millisecond and the ledger's times to the microsecond, so a row written in the
+  // same millisecond a run starts is the next run's (its overlap reads it). The pause keeps each step's row in its run.
+  const grant = async (userId: string, lot: number, n: number) => {
+    await db.insert(creditLedgerTable).values({ userId, kind: "admin_grant", credits: n, ref: `admin_grant-${randomUUID()}`, note: "test", actorLabel: "test" });
+    await new Promise((r) => setTimeout(r, 5));
+  };
 
   it("nothing from before the release's first run is reported; what follows is, once, and a missed span is made up", async () => {
     // A database the pass has never run in: no cutoff, no watermark.
