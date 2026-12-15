@@ -6,7 +6,7 @@
  * their money), so nothing here rotates (Q11: 3). No wording reveals who reacted, or what was done to whom
  * after a report.
  */
-import { CREDIT_KIND_WORDS, CREDIT_WORD, CREDITS_WORD, REJECTION_REASON_LABELS, type CreditKind, type RejectionReason } from "@workspace/api-zod";
+import { CREDIT_KIND_WORDS, CREDIT_WORD, CREDITS_WORD, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
 import { CATEGORY_WORDS } from "./reports/mail";
@@ -47,8 +47,9 @@ function credits(n: number): string {
 }
 
 /** Where a credit or membership entry opens: Profile's Membership and credits section, which holds the history. */
-const MEMBERSHIP_AND_CREDITS = { href: "/profile#membership", text: "See your history" };
-const MEMBERSHIP = { href: "/profile#membership", text: "See your membership" };
+const MEMBERSHIP_HREF = "/profile#membership";
+const MEMBERSHIP_AND_CREDITS = { href: MEMBERSHIP_HREF, text: "See your history" };
+const MEMBERSHIP = { href: MEMBERSHIP_HREF, text: "See your membership" };
 
 /** The heading of the kinds an entry written before migration 0232 can be, shared with the new wording. */
 const LABEL: Partial<Record<ActivityKind, string>> = {
@@ -174,7 +175,7 @@ function capital(w: string): string {
 
 /** A credit line's own words from the member's history, so the entry names it as the history does. */
 function lineWords(kind: string | null): string | null {
-  return kind ? ((CREDIT_KIND_WORDS as Record<string, string>)[kind as CreditKind] ?? null) : null;
+  return kind ? ((CREDIT_KIND_WORDS as Record<string, string>)[kind] ?? null) : null;
 }
 
 /** The words of an entry the filter matches: exactly what the card shows. */

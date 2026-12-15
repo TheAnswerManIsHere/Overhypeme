@@ -240,7 +240,9 @@ commit:
   disputes, or a membership that lapses with no history row.
 
 The pass reads from `activity_pass_state.scanned_to` (migration 0233) less
-an hour's overlap up to its start, and moves the watermark only after the
+an hour's overlap up to its start (0233 also indexes the three span columns:
+`credit_ledger.created_at`, `image_prompt_attempts.member_delivered_at`,
+`membership_history.created_at`), and moves the watermark only after the
 whole span is written; every entry has its occurrence identity, so a span
 read twice writes nothing twice and an interrupted run's entries are written
 by the next. The row was inserted when 6c shipped: nothing earlier is

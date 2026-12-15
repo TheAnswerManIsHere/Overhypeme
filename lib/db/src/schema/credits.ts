@@ -62,6 +62,8 @@ export const creditLedgerTable = pgTable("credit_ledger", {
   uniqueIndex("UQ_credit_ledger_kind_ref_lot").on(t.kind, t.ref, sql`(COALESCE(${t.lotId}, 0))`),
   index("IDX_credit_ledger_user").on(t.userId, t.id),
   index("IDX_credit_ledger_lot").on(t.lotId).where(sql`${t.lotId} IS NOT NULL`),
+  // The Activity pass reads one span of the ledger at a time (migration 0233).
+  index("IDX_credit_ledger_created_at").on(t.createdAt),
 ]);
 
 /**

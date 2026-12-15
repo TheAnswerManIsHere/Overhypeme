@@ -25,6 +25,8 @@ export const membershipHistoryTable = pgTable("membership_history", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index("idx_membership_history_user_id").on(table.userId),
+  // The Activity pass reads one span of history at a time (migration 0233).
+  index("idx_membership_history_created_at").on(table.createdAt),
 ]);
 
 export type MembershipHistory = typeof membershipHistoryTable.$inferSelect;

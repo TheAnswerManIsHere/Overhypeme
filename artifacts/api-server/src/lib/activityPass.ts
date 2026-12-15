@@ -12,7 +12,7 @@
  * Activity decides nothing: this pass only reads the records, and no caller reads an entry to gate payment,
  * credit, membership or rendering.
  */
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import type { MemberCreditLine } from "@workspace/api-zod";
 import { recordActivity, type ActivityKind } from "./activityRecord";
@@ -20,14 +20,11 @@ import { recordMadeFromFact } from "./activity";
 import { memberCreditStatement } from "./credits/statement";
 import { resolveCreditMode, visibleInMode } from "./credits/mode";
 import { attemptIdOfRef } from "./credits/pictures";
-import { publiclyAvailable } from "./itemStatus";
+import { itemHref, publiclyAvailable } from "./itemStatus";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 
 /** How far before the watermark each run starts reading: longer than any transaction that writes these records. */
 export const ACTIVITY_PASS_OVERLAP_MS = 60 * 60 * 1000;
-
-/** Where a credit or membership entry opens: Profile's Membership and credits section, which holds the history. */
-export const MEMBERSHIP_AND_CREDITS_HREF = "/profile#membership";
 
 /** Membership history events, by the Activity family each one is. A renewal is decided per row (`renewalSql`). */
 const MEMBERSHIP_EVENTS: Record<string, ActivityKind> = {
@@ -71,17 +68,18 @@ export async function runActivityPass(): Promise<ActivityPassCounts> {
 
 /** Every family's entries for one span. Exported for tests, which choose the span. */
 export async function recordSpan(span: Span): Promise<ActivityPassCounts> {
+  const delivered = await deliveries(span);
   return {
     credits: await recordCreditLines(span),
-    overhypesFinished: await recordOverhypesFinished(span),
+    overhypesFinished: await recordOverhypesFinished(delivered),
     overhypesFailed: await recordOverhypesFailed(span),
-    madeFromFact: await recordOverhypesMadeFromFact(span),
+    madeFromFact: await recordOverhypesMadeFromFact(delivered),
     membership: await recordMembershipEvents(span),
   };
 }
 
-const inSpan = (column: string, s: Span) =>
-  sql`${sql.raw(column)} >= ${s.from.toISOString()}::timestamptz AND ${sql.raw(column)} < ${s.to.toISOString()}::timestamptz`;
+const inSpan = (column: SQL, s: Span) =>
+  sql`${column} >= ${s.from.toISOString()}::timestamptz AND ${column} < ${s.to.toISOString()}::timestamptz`;
 
 /**
  * Credits arrived and taken back, and a removed Overhype's returned credit: the statement's own lines, so the
@@ -89,14 +87,13 @@ const inSpan = (column: string, s: Span) =>
  * An Overhype's spend-and-return line is the Overhype family's, not this one.
  */
 async function recordCreditLines(span: Span): Promise<number> {
+  // Every line dated in the span is among the member's newest, and there is at most one per ledger row written
+  // since the span began: that count is the statement's page.
   const { rows: members } = await db.execute<{ user_id: string; n: number }>(sql`
-    SELECT user_id, count(*)::int AS n FROM credit_ledger c WHERE ${inSpan("c.created_at", span)} GROUP BY user_id`);
+    SELECT user_id, count(*)::int AS n FROM credit_ledger c WHERE c.created_at >= ${span.from.toISOString()}::timestamptz GROUP BY user_id`);
   let written = 0;
   for (const m of members) {
-    // Every line dated in the span is among the newest; a line per ledger row since the span began is a bound.
-    const { rows: [bound] } = await db.execute<{ n: number }>(sql`
-      SELECT count(*)::int AS n FROM credit_ledger c WHERE c.user_id = ${m.user_id} AND c.created_at >= ${span.from.toISOString()}::timestamptz`);
-    const statement = await memberCreditStatement(m.user_id, bound?.n ?? m.n, db);
+    const statement = await memberCreditStatement(m.user_id, m.n, db);
     for (const line of statement.lines) {
       const at = new Date(line.createdAt);
       if (at < span.from || at >= span.to) continue;
@@ -133,7 +130,7 @@ async function deliveries(span: Span): Promise<Delivery[]> {
            u.id AS image_id, u.permalink_slug AS slug
     FROM image_prompt_attempts a
     LEFT JOIN user_ai_images u ON u.attempt_id = a.id AND u.image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
-    WHERE a.user_id IS NOT NULL AND ${inSpan("a.member_delivered_at", span)}
+    WHERE a.user_id IS NOT NULL AND ${inSpan(sql`a.member_delivered_at`, span)}
     ORDER BY a.id`);
   return rows;
 }
@@ -142,13 +139,13 @@ async function deliveries(span: Span): Promise<Delivery[]> {
  * Your Overhype finished: told to its owner at delivery. One that arrived removed under a decided report is
  * not announced as finished: what happened to it is its returned credit, told by the credit family.
  */
-async function recordOverhypesFinished(span: Span): Promise<number> {
+async function recordOverhypesFinished(delivered: Delivery[]): Promise<number> {
   let written = 0;
-  for (const d of await deliveries(span)) {
+  for (const d of delivered) {
     if (d.arrival_report_id !== null) continue;
     if (await recordActivity(db, {
       userId: d.user_id, kind: "overhype_finished", key: `overhype:finished:${d.attempt_id}`,
-      data: { attemptId: d.attempt_id, factId: d.fact_id, href: d.slug ? `/o/${d.slug}` : null },
+      data: { attemptId: d.attempt_id, factId: d.fact_id, href: d.slug ? itemHref("overhype", d.slug) : null },
       at: new Date(d.delivered_at),
     })) written++;
   }
@@ -160,14 +157,14 @@ async function recordOverhypesFinished(span: Span): Promise<number> {
  * that is still public now, so no entry ever points at a private or removed picture. The fact's submitter,
  * when someone else made it, once per Overhype.
  */
-async function recordOverhypesMadeFromFact(span: Span): Promise<number> {
+async function recordOverhypesMadeFromFact(delivered: Delivery[]): Promise<number> {
   let written = 0;
-  for (const d of await deliveries(span)) {
+  for (const d of delivered) {
     if (d.public !== true || d.image_id === null || !d.slug) continue;
     if (!(await publiclyAvailable(db as never, "overhype", d.image_id))) continue;
     if (await recordMadeFromFact(db, {
       factId: d.fact_id, makerId: d.user_id,
-      item: { kind: "overhype", id: d.image_id, href: `/o/${d.slug}` }, at: new Date(d.delivered_at),
+      item: { kind: "overhype", id: d.image_id, href: itemHref("overhype", d.slug) }, at: new Date(d.delivered_at),
     })) written++;
   }
   return written;
@@ -182,8 +179,8 @@ async function recordOverhypesFailed(span: Span): Promise<number> {
   const { rows } = await db.execute<{ attempt_id: number; user_id: string; fact_id: number; at: string }>(sql`
     SELECT a.id AS attempt_id, c.user_id, a.fact_id, min(c.created_at) AS at
     FROM credit_ledger c
-    JOIN image_prompt_attempts a ON a.id = NULLIF(substring(c.ref FROM '^picture:([0-9]+)$'), '')::bigint AND a.user_id = c.user_id
-    WHERE c.kind = 'picture_return' AND ${inSpan("c.created_at", span)} AND ${visibleInMode(live, "c")}
+    JOIN image_prompt_attempts a ON c.ref = 'picture:' || a.id::text AND a.user_id = c.user_id
+    WHERE c.kind = 'picture_return' AND ${inSpan(sql`c.created_at`, span)} AND ${visibleInMode(live, "c")}
     GROUP BY a.id, c.user_id, a.fact_id
     ORDER BY a.id`);
   let written = 0;
@@ -209,7 +206,7 @@ async function recordMembershipEvents(span: Span): Promise<number> {
              SELECT 1 FROM membership_history p
              WHERE p.event = 'invoice_paid' AND p.stripe_subscription_id = h.stripe_subscription_id AND p.id < h.id)) AS renewal
     FROM membership_history h
-    WHERE h.event IN (${sql.join(events.map((e) => sql`${e}`), sql`, `)}) AND ${inSpan("h.created_at", span)}
+    WHERE h.event IN (${sql.join(events.map((e) => sql`${e}`), sql`, `)}) AND ${inSpan(sql`h.created_at`, span)}
     ORDER BY h.id`);
   let written = 0;
   for (const r of rows) {
