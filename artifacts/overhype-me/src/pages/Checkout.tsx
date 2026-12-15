@@ -27,8 +27,10 @@ const RECHECK_MAX_MS = 30_000;
 
 const CHECKING = "We're checking whether your payment went through. This page checks again on its own; there's no need to pay again.";
 
-function usePublishableKey(): { key: string | null; failed: boolean } {
+/** The publishable key, with a retry that asks again: a failed or empty answer is never final for the page. */
+function usePublishableKey(): { key: string | null; failed: boolean; retry: () => void } {
   const [state, setState] = useState<{ key: string | null; failed: boolean }>({ key: null, failed: false });
+  const [asks, setAsks] = useState(0);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/stripe/config", { credentials: "include" })
@@ -40,8 +42,12 @@ function usePublishableKey(): { key: string | null; failed: boolean } {
       })
       .catch(() => { if (!cancelled) setState({ key: null, failed: true }); });
     return () => { cancelled = true; };
+  }, [asks]);
+  const retry = useCallback(() => {
+    setState({ key: null, failed: false });
+    setAsks((n) => n + 1);
   }, []);
-  return state;
+  return { ...state, retry };
 }
 
 /** What is being bought, in our words, and Stripe's live amount beside it. */
@@ -116,7 +122,11 @@ export default function Checkout() {
   }, [authLoading, isAuthenticated, setLocation]);
 
 
-  const resolve = useCallback((opts: { afterPayment?: boolean } = {}) => {
+  // Whether the buyer submitted a payment in this page for this attempt. Kept apart from "the outcome
+  // could not be read": only a submitted payment stops an open session from being offered again.
+  const paymentSubmitted = useRef(false);
+
+  const resolve = useCallback((opts: { afterPayment?: boolean; recheck?: boolean } = {}) => {
     if (!priceId || !attemptId) return;
     const mine = ++run.current;
     void resolveAttempt(priceId, attemptId, opts).then((next) => {
@@ -126,18 +136,24 @@ export default function Checkout() {
 
   useEffect(() => {
     if (!isAuthenticated || !priceId || !attemptId) return;
+    paymentSubmitted.current = false;
     setView({ state: "loading" });
     setAmount(null);
     setFormFailed(false);
     resolve();
   }, [isAuthenticated, priceId, attemptId, resolve]);
 
-  // An outcome not yet known is checked again until it is, less often the longer it takes.
+  // An outcome not yet known is checked again until it is, less often the longer it takes. A re-check
+  // that cannot read Stripe stays here; one that finds an unpaid open session hands its form back
+  // through the purchase start, unless a payment was submitted, which is only ever confirmed.
   const rechecks = useRef(0);
   useEffect(() => {
     if (view.state !== "unknown") { rechecks.current = 0; return; }
     const wait = Math.min(RECHECK_MS * 2 ** rechecks.current, RECHECK_MAX_MS);
-    const timer = setTimeout(() => { rechecks.current += 1; resolve({ afterPayment: true }); }, wait);
+    const timer = setTimeout(() => {
+      rechecks.current += 1;
+      resolve({ recheck: true, afterPayment: paymentSubmitted.current });
+    }, wait);
     return () => clearTimeout(timer);
   }, [view, resolve]);
 
@@ -147,15 +163,24 @@ export default function Checkout() {
   }, [view, setLocation]);
 
   const onPaid = useCallback(() => {
+    paymentSubmitted.current = true;
     setView({ state: "confirming" });
     resolve({ afterPayment: true });
   }, [resolve]);
 
   const freshAttempt = useCallback(() => { if (priceId) setLocation(checkoutHref(priceId, newAttemptId()), { replace: true }); }, [priceId, setLocation]);
-  // An address opened without an attempt gets one written into it, so a reload resumes the same purchase.
-  useEffect(() => { if (!attemptId) freshAttempt(); }, [attemptId, freshAttempt]);
+  // A signed-in visitor's address opened without an attempt gets one written into it, so a reload
+  // resumes the same purchase. A visitor is sent to sign in first (above), and gets theirs on return:
+  // writing one now would replace that navigation.
+  useEffect(() => { if (isAuthenticated && !attemptId) freshAttempt(); }, [isAuthenticated, attemptId, freshAttempt]);
+  // Try again re-runs whatever failed: the key request, the form, the attempt.
   const retry = (
-    <button type="button" className="font-semibold underline underline-offset-2" onClick={() => { setFormFailed(false); setView({ state: "loading" }); resolve(); }} data-testid="checkout-retry">Try again</button>
+    <button
+      type="button"
+      className="font-semibold underline underline-offset-2"
+      onClick={() => { if (publishable.failed) publishable.retry(); setFormFailed(false); setView({ state: "loading" }); resolve(); }}
+      data-testid="checkout-retry"
+    >Try again</button>
   );
 
   let body: React.ReactNode;

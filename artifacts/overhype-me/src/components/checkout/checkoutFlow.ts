@@ -129,22 +129,26 @@ export async function startPurchase(kind: PurchaseKind, priceId: string, attempt
 }
 
 /**
- * Resolve an attempt from scratch: read it (which creates nothing), then
- * confirm it, keep checking it, offer a fresh start, or hand out its form.
- * `afterPayment`: the buyer just paid in the form, so an attempt that still
- * reads open is being settled, never offered a second form.
+ * Resolve an attempt: read it (which creates nothing), then confirm it, keep
+ * checking it, offer a fresh start, or hand out its form.
+ * `afterPayment`: the buyer submitted a payment in the form, so an attempt that
+ * still reads open is being settled, never offered a second form.
+ * `recheck`: the page is re-checking an outcome it could not read. A read that
+ * fails again stays `unknown`; an open, unpaid session goes back to its form
+ * through the purchase start, under every purchase permission.
  */
-export async function resolveAttempt(priceId: string, attemptId: string, opts: { afterPayment?: boolean } = {}, f: Fetch = fetch): Promise<CheckoutView> {
+export async function resolveAttempt(priceId: string, attemptId: string, opts: { afterPayment?: boolean; recheck?: boolean } = {}, f: Fetch = fetch): Promise<CheckoutView> {
+  const stayUnknown = opts.afterPayment || opts.recheck;
   let res: Response;
   try {
     res = await f(`/api/stripe/checkout/attempt?${new URLSearchParams({ price: priceId, attempt: attemptId }).toString()}`, { credentials: "include" });
   } catch (err) {
-    return opts.afterPayment ? { state: "unknown" } : { state: "failed", message: failureCopy(err, TRY_AGAIN) };
+    return stayUnknown ? { state: "unknown" } : { state: "failed", message: failureCopy(err, TRY_AGAIN) };
   }
   const body = await json(res) as AttemptAnswer;
   if (res.status === 401) return { state: "signed-out" };
   if (!res.ok) {
-    if (opts.afterPayment) return { state: "unknown" };
+    if (stayUnknown) return { state: "unknown" };
     if (res.status >= 400 && res.status < 500) return { state: "refused", message: failureCopy(failureOf(res.status, body), { fallback: "This isn't something you can buy here." }) };
     return { state: "failed", message: failureCopy(failureOf(res.status, body), { fallback: FAILED_TO_LOAD }) };
   }

@@ -72,6 +72,28 @@ describe("the checkout page", () => {
     expect(calls.some((c) => c.url.includes("/api/stripe/checkout"))).toBe(false);
   });
 
+  it("sends a visitor at an address without an attempt to sign in, and writes no attempt over that (round 1, finding 4926034701)", async () => {
+    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous" };
+    at("/checkout?price=price_y");
+    render(<Checkout />);
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    // It stays at sign-in, and the return address is the purchase as it was asked for.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(window.location.pathname).toBe("/login");
+    expect(decodeURIComponent(window.location.search)).toContain("/checkout?price=price_y");
+    expect(decodeURIComponent(window.location.search)).not.toContain("attempt=");
+  });
+
+  it("a visitor whose sign-in check finishes after the page opens is still sent to sign in", async () => {
+    auth.value = { isAuthenticated: false, user: null, isLoading: true, role: "anonymous" };
+    at("/checkout?price=price_y");
+    const { rerender } = render(<Checkout />);
+    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous" };
+    rerender(<Checkout />);
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    expect(decodeURIComponent(window.location.search)).not.toContain("attempt=");
+  });
+
   it("writes an attempt into an address opened without one", async () => {
     at("/checkout?price=price_y");
     routes[attemptUrl("price_y")] = { body: { state: "none", kind: "membership" } };
@@ -161,6 +183,39 @@ describe("the checkout page", () => {
     expect(starts()).toHaveLength(0);
   });
 
+  it("an unpaid attempt Stripe could not read comes back to its form, through the purchase start, once Stripe answers (round 1, finding 4926034684)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    at(`/checkout?price=price_y&attempt=${ATTEMPT}`);
+    // First read: Stripe unreachable. Then a re-check that also fails. Then the session reads open and unpaid.
+    routes[attemptUrl("price_y")] = [{ body: { state: "unknown" } }, { status: 503, body: {} }, { body: { state: "open", kind: "membership" } }];
+    routes["/api/stripe/checkout"] = { body: { state: "open", clientSecret: "cs_1_secret_a", sessionId: "cs_1", summary: MEMBERSHIP_SUMMARY } };
+    render(<Checkout />);
+    await screen.findByTestId("checkout-unknown");
+    await act(async () => { await vi.advanceTimersByTimeAsync(RECHECK_MS + 10); });
+    // A re-check that cannot read Stripe stays on checking: no failure, no "no charge" line.
+    expect(screen.getByTestId("checkout-unknown")).toBeTruthy();
+    expect(screen.queryByTestId("checkout-failed")).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2 * RECHECK_MS + 10); });
+    expect(await screen.findByTestId("checkout-stripe-form")).toBeTruthy();
+    expect(starts()).toEqual([{ url: "/api/stripe/checkout", method: "POST", body: { priceId: "price_y", clientRequestId: ATTEMPT } }]);
+  });
+
+  it("after a payment is submitted, an attempt that still reads open is never offered a second form, however many re-checks", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    at(`/checkout?price=price_y&attempt=${ATTEMPT}`);
+    routes[attemptUrl("price_y")] = [{ body: { state: "open", kind: "membership" } }, { body: { state: "open", kind: "membership" } }];
+    routes["/api/stripe/checkout"] = { body: { state: "open", clientSecret: "cs_1_secret_a", sessionId: "cs_1", summary: MEMBERSHIP_SUMMARY } };
+    render(<Checkout />);
+    await screen.findByTestId("checkout-stripe-form");
+    act(() => form.props!.onPaid());
+    await screen.findByTestId("checkout-unknown");
+    await act(async () => { await vi.advanceTimersByTimeAsync(RECHECK_MS + 10); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2 * RECHECK_MS + 10); });
+    expect(screen.getByTestId("checkout-unknown")).toBeTruthy();
+    expect(screen.queryByTestId("checkout-stripe-form")).toBeNull();
+    expect(starts()).toHaveLength(1);
+  });
+
   it("a payment Stripe has not settled when the buyer returns stays unknown rather than failing", async () => {
     at(`/checkout?price=price_y&attempt=${ATTEMPT}`);
     routes[attemptUrl("price_y")] = { body: { state: "completed", kind: "membership", sessionId: "cs_1" } };
@@ -220,6 +275,19 @@ describe("the checkout page", () => {
     await screen.findByTestId("checkout-failed");
     fireEvent.click(screen.getByTestId("checkout-retry"));
     expect(await screen.findByTestId("checkout-stripe-form")).toBeTruthy();
+  });
+
+  it("Try again asks for the publishable key again after it failed, and the form loads (round 1, finding 4926034692)", async () => {
+    at(`/checkout?price=price_y&attempt=${ATTEMPT}`);
+    routes["/api/stripe/config"] = [{ status: 200, body: { publishableKey: null } }, { body: { publishableKey: "pk_test_x" } }];
+    routes[attemptUrl("price_y")] = { body: { state: "open", kind: "membership" } };
+    routes["/api/stripe/checkout"] = { body: { state: "open", clientSecret: "cs_1_secret_a", sessionId: "cs_1", summary: MEMBERSHIP_SUMMARY } };
+    render(<Checkout />);
+    await screen.findByTestId("checkout-form-failed");
+    fireEvent.click(screen.getByTestId("checkout-retry"));
+    expect(await screen.findByTestId("checkout-stripe-form")).toBeTruthy();
+    expect(calls.filter((c) => c.url === "/api/stripe/config")).toHaveLength(2);
+    expect(new URLSearchParams(window.location.search).get("attempt")).toBe(ATTEMPT);
   });
 
   it("a form that cannot load says so and offers a retry", async () => {
