@@ -61,7 +61,7 @@ export function historicalCause(kind: (typeof CREDIT_CAUSED_KINDS)[number], poss
 /** Record causes for ledger rows; refuses any row that is not a take-back or give-back, and never overwrites. */
 async function recordHistoricalCauses(rows: Array<{ ledgerId: number; kind: string; cause: CreditMovementCause }>): Promise<void> {
   for (const r of rows) {
-    if (!(CREDIT_CAUSED_KINDS as readonly string[]).includes(r.kind)) throw new Error(`credit history fill: a cause explains only a take-back or give-back, not ${r.kind}`);
+    if (!(CREDIT_CAUSED_KINDS as readonly string[]).includes(r.kind)) throw new Error(`Hypium history fill: a cause explains only a take-back or give-back, not ${r.kind}`);
   }
   if (rows.length === 0) return;
   await db.insert(creditMovementCausesTable).values(rows.map(({ ledgerId, cause }) => ({ ledgerId, cause }))).onConflictDoNothing();
