@@ -204,7 +204,7 @@ describe("a member's credit statement (Issue #1461)", () => {
     const packLine = unfiltered.lines.find((l) => l.kind === "pack_grant")!;
     assert.equal(unfiltered.matches, null, "no filter, no match count");
 
-    const s = await memberCreditStatement(userId, 10, undefined, undefined, "PACK credit");
+    const s = await memberCreditStatement(userId, 10, undefined, undefined, "hypium PACK");
     assert.deepEqual(s.lines.map((l) => [l.kind, l.balanceAfter]), [["pack_grant", packLine.balanceAfter]], "the older match is found, with the balance it showed unfiltered");
     assert.equal(s.balance, unfiltered.balance, "the account balance does not change");
     assert.equal(s.matches, 1);
@@ -218,7 +218,7 @@ describe("a member's credit statement (Issue #1461)", () => {
     assert.equal((await memberCreditStatement(userId, 10, undefined, undefined, "pack_grant")).lines.length, 0, "the stored kind is not a word the member sees");
 
     const app = buildTestApp({ kind: "authenticated", userId }, memberCreditsRouter);
-    const res = await request(app).get("/api/me/credits").query({ q: "credit pack" });
+    const res = await request(app).get("/api/me/credits").query({ q: "hypium pack" });
     assert.equal(res.status, 200);
     memberCreditStatementSchema.parse(res.body);
     assert.equal(res.body.matches, 1);
