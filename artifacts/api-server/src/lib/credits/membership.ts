@@ -24,6 +24,7 @@
  * names (a plan switched to outside this app) reads the product's metadata.
  */
 import type Stripe from "stripe";
+import type { CreditMembershipPeriod } from "@workspace/db";
 import type { StripeApi } from "../stripeApi";
 import { logger } from "../logger";
 import { asId, listAllPages } from "../entitlementVerification";
@@ -122,14 +123,27 @@ export async function paymentIntentForInvoice(stripe: StripeApi, invoiceId: stri
   return null;
 }
 
-/** Credits per line, decided from retrieved prices; null when a price could not be read (retryable). */
+/**
+ * The period a grant's deciding lines bill: their one period, or `mixed` when
+ * they disagree (Issue #1921). Null when no line decided anything.
+ */
+export function periodOfLines(periods: ReadonlyArray<"month" | "year">): CreditMembershipPeriod | null {
+  if (periods.length === 0) return null;
+  return periods.every((p) => p === periods[0]) ? periods[0]! : "mixed";
+}
+
+/**
+ * Credits per line, decided from retrieved prices, and the period of the lines
+ * that granted them (Issue #1921); null when a price could not be read (retryable).
+ */
 async function creditsOfLines(
   stripe: StripeApi,
   lines: Line[],
   snapshot: Record<string, string>,
-): Promise<{ credits: number; priceId: string | null } | null> {
+): Promise<{ credits: number; priceId: string | null; period: CreditMembershipPeriod | null } | null> {
   let credits = 0;
   let priceId: string | null = null;
+  const periods: Array<"month" | "year"> = [];
   const prices = new Map<string, Stripe.Price>();
   for (const line of lines) {
     if (!isFullPeriodSubscriptionLine(line)) continue;
@@ -154,8 +168,9 @@ async function creditsOfLines(
     if (!lineCredits) continue;
     credits += lineCredits;
     priceId ??= id;
+    periods.push(period);
   }
-  return { credits, priceId };
+  return { credits, priceId, period: periodOfLines(periods) };
 }
 
 /**
@@ -223,6 +238,7 @@ export async function prepareMembershipGrant(
       purchaseKind: "membership", userId, paymentIntentId, ledgerRef: invoiceId,
       sessionId: null, invoiceId, priceId: decided.priceId,
       credits: decided.credits, amountCents: invoice.amount_paid, currency: invoice.currency, livemode: invoice.livemode,
+      membershipPeriod: decided.period, packCount: null,
     },
   };
 }

@@ -1639,6 +1639,13 @@
       "when": 1793504700000,
       "tag": "0233_activity_pass",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1793504800000,
+      "tag": "0234_credit_history_facts",
+      "breakpoints": true
     }
   ]
 }

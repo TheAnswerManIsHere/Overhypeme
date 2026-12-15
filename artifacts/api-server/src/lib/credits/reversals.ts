@@ -17,7 +17,7 @@
  *     lot, nor a live debt by a test lot. A debt outstanding at a switch waits, frozen, in its own mode.
  */
 import { and, eq, inArray, like, sql } from "drizzle-orm";
-import { creditLedgerTable } from "@workspace/db";
+import { creditLedgerTable, creditMovementCausesTable, type CreditMovementCause } from "@workspace/db";
 import { lotsWithRemaining } from "./lots";
 import { resolveCreditMode, visibleInMode } from "./mode";
 import type { Executor } from "../visualConceptOwner";
@@ -145,15 +145,48 @@ async function returnSurplusRepayments(userId: string, tx: Executor, live: boole
   }
 }
 
+/** A purchase's reading of its refunds and disputes: the stored one, or a new one from Stripe. */
+export interface MoneyReading { refundedCents: number; disputedCents: number }
+
+/**
+ * Why a take-back (`take`) or a give-back (`give`) moved, from what changed
+ * between the purchase's stored reading and the new one (Issue #1921; plan
+ * PLAN_CREDIT_HISTORY_WORDS.md, *Recording a cause*). The direction of the
+ * movement is classified first and then explained only by what moved in that
+ * direction, so opposing changes in one reading (a dispute ending while a
+ * partial refund appears) are never mixed. A give-back is a closed dispute
+ * only with the dispute records showing one closed (Q7); a counted dispute
+ * that stopped counting without closing, or both totals falling, is unknown.
+ * An inquiry moves no money (`readDisputes`), so it is never a cause.
+ */
+export function causeOfMovement(
+  direction: "take" | "give",
+  stored: MoneyReading,
+  next: MoneyReading & { disputeClosed: boolean },
+): CreditMovementCause {
+  if (direction === "take") {
+    const refund = next.refundedCents > stored.refundedCents;
+    const dispute = next.disputedCents > stored.disputedCents;
+    return refund && dispute ? "both" : refund ? "refund" : dispute ? "dispute" : "unknown";
+  }
+  const refund = next.refundedCents < stored.refundedCents;
+  const dispute = next.disputedCents < stored.disputedCents;
+  if (refund && !dispute) return "refund_failed";
+  if (dispute && !refund && next.disputeClosed) return "dispute_closed";
+  return "unknown";
+}
+
 /**
  * Bring a purchase's taken-back credits to `target`, appending only the
  * difference as its next numbered reconciliation. Taking more may put its lot
  * in deficit, which other lots then pay; giving back returns repayments first.
  * A target equal to what is applied writes nothing, so a redelivered event is a
- * no-op. Returns the credits moved (positive: taken back).
+ * no-op. Returns the credits moved (positive: taken back). The row it writes
+ * gets its cause, in the same transaction (Issue #1921): `cause` is asked for
+ * the direction that actually moved.
  */
 export async function reconcileTakeback(
-  input: { userId: string; providerRef: string; lotId: number; target: number },
+  input: { userId: string; providerRef: string; lotId: number; target: number; cause: (direction: "take" | "give") => CreditMovementCause },
   tx: Executor,
   live: boolean,
 ): Promise<number> {
@@ -161,11 +194,12 @@ export async function reconcileTakeback(
   const delta = input.target - applied;
   if (delta === 0) return 0;
   const ref = `${input.providerRef}#${await nextSeq(input.providerRef, tx)}`;
-  if (delta > 0) {
-    await tx.insert(creditLedgerTable).values({ userId: input.userId, kind: "reversal", credits: -delta, ref, lotId: input.lotId });
-  } else {
-    await tx.insert(creditLedgerTable).values({ userId: input.userId, kind: "reversal_release", credits: -delta, ref, lotId: input.lotId });
-  }
+  const [row] = await tx.insert(creditLedgerTable)
+    .values({ userId: input.userId, kind: delta > 0 ? "reversal" : "reversal_release", credits: -delta, ref, lotId: input.lotId })
+    .returning({ id: creditLedgerTable.id });
+  await tx.insert(creditMovementCausesTable)
+    .values({ ledgerId: row!.id, cause: input.cause(delta > 0 ? "take" : "give") })
+    .onConflictDoNothing();
   await settleDeficits(input.userId, tx, live);
   return delta;
 }

@@ -647,6 +647,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.stripeCheckCoverageTable, "payment-obligation", "the check against Stripe's coverage and newest run, per Stripe account"),
   exclude(s.entitlementSourceDisputesTable, "payment-obligation", "Stripe dispute ids; the Stripe fake (#566) owns this evidence"),
   exclude(s.creditLedgerTable, "payment-obligation", "credits are payment records (launch Phase 7, migration 0172), and the fixture predates them; a fresh account's free credit comes from the trigger"),
+  exclude(s.creditMovementCausesTable, "payment-obligation", "why a credit pack's or membership payment's Hypium moved (Issue #1921, migration 0234): a payment record, and the fixture predates it"),
   exclude(s.creditPurchasesTable, "payment-obligation", "a credit pack's Stripe purchase (launch Phase 7, migration 0184): a payment record, and the fixture predates it"),
   exclude(s.rateLimitCountersTable, "runtime-state", "IP-keyed abuse counters"),
   exclude(s.exampleFaceMasksTable, "not-catalogue", "a prototype's face cut-out placements on example pictures (Issue #1733, migration 0226); the fixture predates them"),
