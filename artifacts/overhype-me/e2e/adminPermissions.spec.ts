@@ -200,6 +200,17 @@ test.describe("Admin · permissions core", () => {
 
     const adminPanel = page.getByTestId("profile-admin-panel");
     await expect(adminPanel, "an admin should be offered the Admin Panel at the top of Profile").toBeVisible({ timeout: 30_000 });
+
+    // The header names the account: the email sits under the display name,
+    // or is the heading itself when there is no display name (David, 2026-12-15).
+    const me = await (await page.context().request.get("/api/users/me")).json();
+    expect(me.email, "the dev admin should have an email to show").toBeTruthy();
+    const header = page.locator("header").filter({ has: page.getByTestId("profile-admin-panel") });
+    if (me.displayName) {
+      await expect(header.getByTestId("profile-header-email"), "the email should sit under the name").toHaveText(me.email);
+    } else {
+      await expect(header.getByRole("heading", { level: 1 }), "with no display name the email is the heading").toHaveText(me.email);
+    }
     expect(
       (await readAuthState(page)).allowed,
       `in admin mode the Admin row should grant ${FEATURE}, which tier "${storedTier}" does not`,
