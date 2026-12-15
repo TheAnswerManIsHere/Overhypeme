@@ -38,13 +38,17 @@ const drifted: Comparison = {
   matchesDefinition: false,
 };
 
+let targetsNow: Target[] | null = null;
+afterEach(() => { targetsNow = null; });
+
 function stubFetch(compare: Record<string, Comparison | "fail">) {
   const fn = vi.fn(async (url: string) => {
     if (url === "/api/admin/stripe/catalogue") return new Response(JSON.stringify({ targets: TARGETS, offers: OFFERS }), { status: 200 });
     const target = new URL(url, "http://x").searchParams.get("target")!;
     const answer = compare[target];
     if (answer === "fail") return new Response(JSON.stringify({ error: "The comparison could not be made" }), { status: 500 });
-    return new Response(JSON.stringify({ target: TARGETS.find((t) => t.target === target), comparison: answer }), { status: 200 });
+    const info = (targetsNow ?? TARGETS).find((t) => t.target === target);
+    return new Response(JSON.stringify({ target: info, comparison: answer }), { status: 200 });
   });
   vi.stubGlobal("fetch", fn);
   return fn;
@@ -90,5 +94,37 @@ describe("StripeOffersPanel", () => {
     expect(onActive).toHaveBeenCalledWith(true);
     fireEvent.click(screen.getByRole("tab", { name: "Live account (live mode)" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("The comparison could not be made"));
+  });
+
+  it("the active verdict ticks only when the mirror was read and agrees, and 'selling now' follows the server's answer", async () => {
+    const matchingNoMirror: Comparison = { ...drifted, offers: drifted.offers.map((o) => ({ ...o, status: "matches" as const, differing: [] })), extras: [], paymentLinks: [], mirror: null, matchesDefinition: true };
+    // The app switched to live since the accounts were listed: the compare route says so.
+    targetsNow = [{ ...TARGETS[0]!, active: false }, { ...TARGETS[1]!, active: true }];
+    stubFetch({ test: matchingNoMirror, live: { ...matchingNoMirror, mirror: { inStep: true, behind: [] } } });
+    const onActive = vi.fn();
+    render(<StripeOffersPanel onActiveComparison={onActive} />);
+    await screen.findByTestId("stripe-offers-verdict");
+    // Sandbox is no longer selling: its answer neither ticks nor un-ticks the row, and it loses the label.
+    expect(onActive).not.toHaveBeenCalled();
+    expect(screen.getByRole("tab", { name: "Production sandbox (test mode)" })).toBeTruthy();
+    // Nothing says live is selling until live itself is read.
+    fireEvent.click(screen.getByRole("tab", { name: "Live account (live mode)" }));
+    await waitFor(() => expect(onActive).toHaveBeenCalledWith(true));
+    expect(screen.getByRole("tab", { name: "Live account (live mode) · selling now" })).toBeTruthy();
+  });
+
+  it("an answer that lands after the panel is gone (the mode changed) is dropped", async () => {
+    let release!: (r: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/admin/stripe/catalogue") return new Response(JSON.stringify({ targets: TARGETS, offers: OFFERS }), { status: 200 });
+      return new Promise<Response>((r) => { release = r; });
+    }));
+    const onActive = vi.fn();
+    const { unmount } = render(<StripeOffersPanel onActiveComparison={onActive} />);
+    await waitFor(() => expect(release).toBeTypeOf("function"));
+    unmount();
+    release(new Response(JSON.stringify({ target: TARGETS[0], comparison: { ...drifted, matchesDefinition: true, mirror: { inStep: true, behind: [] } } }), { status: 200 }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onActive).not.toHaveBeenCalled();
   });
 });

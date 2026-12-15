@@ -27,9 +27,13 @@ export function catalogueFindings(c: Extract<CatalogueComparison, { readable: tr
     if (o.status === "missing") {
       out.push(finding(catalogueObjectId(o.offer), `${offer.label} is not on sale in this account: no active price has its shape.`));
     } else if (o.status === "differs") {
-      const d = o.differing[0]!;
+      out.push(finding(catalogueObjectId(o.offer), `${offer.label} is not on sale as approved: every price with its shape differs from it.`));
+    }
+    // Each differing price on sale is its own finding, beside a matching price or not:
+    // it is still sellable, so the account does not sell only the approved offers.
+    for (const d of o.differing) {
       const fields = d.fields.map((f) => OFFER_FIELD_WORDS[f]).join(", ");
-      out.push(finding(catalogueObjectId(o.offer), `${offer.label} differs from the approved offer in ${fields} (price ${d.priceId}, ${amountWords(d.unitAmount, d.currency, d.interval)})${o.differing.length > 1 ? `, and ${o.differing.length - 1} more price(s) do too` : ""}.`));
+      out.push(finding(d.priceId, `Price ${d.priceId} ("${d.productName}", ${amountWords(d.unitAmount, d.currency, d.interval)}) is on sale in ${offer.label}'s shape but differs from it in ${fields}.`));
     }
   }
   for (const x of c.extras) {

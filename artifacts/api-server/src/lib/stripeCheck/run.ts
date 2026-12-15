@@ -72,7 +72,7 @@ import { isRepairable, repairFromStripe, type RepairActor, type RepairOutcome } 
 import { endedObjectsAmong, lockCheckObjects, SUPERSEDED_BY_ENDING } from "./endedRecords";
 import { getConfigInt } from "../adminConfig";
 import type { CatalogueComparison } from "../stripeCatalogue/compare";
-import { catalogueFindings } from "../stripeCatalogue/findings";
+import { catalogueFindings, catalogueObjectId } from "../stripeCatalogue/findings";
 
 export const STRIPE_CHECK_QUEUE = "stripe_check";
 /** One run at a time across every server: the job's dedupe key. */
@@ -259,10 +259,13 @@ const CATALOGUE_ONLY: ReadonlySet<string> = new Set([CATALOGUE_KIND]);
 
 /**
  * Resolve the open catalogue findings a readable comparison no longer makes.
- * Called only after a readable comparison: an unreadable one resolves nothing.
+ * Called only after a readable comparison: an unreadable one resolves nothing,
+ * and a comparison that read no mirror leaves the mirror's item as it is.
  */
-async function resolveCatalogue(tx: Executor, accountId: string, live: boolean, found: Finding[], now: Date): Promise<number> {
+async function resolveCatalogue(tx: Executor, accountId: string, live: boolean, found: Finding[], mirrorRead: boolean, now: Date): Promise<number> {
   const still = new Set(found.map((f) => f.objectId));
+  // The mirror's item resolves only on a mirror that was read and agrees; a mirror not read is no evidence.
+  if (!mirrorRead) still.add(catalogueObjectId("mirror"));
   const open = await tx.select({ id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId })
     .from(stripeCheckItemsTable)
     .where(and(itemsOf(accountId, live, true), eq(stripeCheckItemsTable.kind, CATALOGUE_KIND)));
@@ -508,7 +511,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   const { summary, newItems, open } = await fencedTransaction(db, async (tx) => {
     await recordFindings(tx, accountId, live, [...findings, ...catalogueFound], explained, now, actor.kind === "admin" ? [actor.adminId] : []);
     const resolved = (outcome.complete ? await resolveVerified(tx, accountId, live, outcome.examined, stillFound, deferred, now, CATALOGUE_ONLY) : 0)
-      + (catalogue.readable ? await resolveCatalogue(tx, accountId, live, catalogueFound, now) : 0);
+      + (catalogue.readable ? await resolveCatalogue(tx, accountId, live, catalogueFound, !!catalogue.mirror, now) : 0);
     const newItems = await announceNew(tx, accountId, live, now);
     const open = await countOpen(tx, accountId, live);
     const summary = summarize({

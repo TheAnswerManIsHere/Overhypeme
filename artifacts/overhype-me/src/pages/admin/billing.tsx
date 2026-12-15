@@ -139,6 +139,8 @@ export default function AdminBilling() {
   // Whether the account selling now matches the launch offers, from the Offers panel; null until compared or unreadable.
   const [activeOffersMatch, setActiveOffersMatch] = useState<boolean | null>(null);
   const [liveMode, setLiveMode] = useState<boolean | null>(null);
+  // A verdict is about the account selling when it was read: a mode switch makes it unknown until Offers compares again.
+  useEffect(() => { setActiveOffersMatch(null); }, [liveMode]);
   const [toggleLoading, setToggleLoading] = useState(false);
   const [stripeConfig, setStripeConfig] = useState<StripeConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
@@ -799,7 +801,6 @@ export default function AdminBilling() {
                           <div key={price.id} className="flex items-center gap-3 text-sm">
                             <span className="font-medium text-foreground">{amt}{interval}</span>
                             <span className="text-xs text-muted-foreground font-mono">{price.id}</span>
-                            {!price.recurring && <span className="text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-sm">legendary for life</span>}
                           </div>
                         );
                       })}
@@ -961,7 +962,8 @@ export default function AdminBilling() {
           description="Each Stripe account compared with the approved launch offers, read directly from Stripe."
           storageKey="admin_section_billing_offers"
         >
-          <StripeOffersPanel onActiveComparison={setActiveOffersMatch} />
+          {/* Keyed on the mode: a switch reads the accounts again, and the old panel's late answers are dropped. */}
+          <StripeOffersPanel key={String(liveMode)} onActiveComparison={setActiveOffersMatch} />
         </CollapsibleSection>
       </div>
     </AdminLayout>

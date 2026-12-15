@@ -5,7 +5,7 @@
  * A comparison that could not read Stripe says so, never "nothing differs".
  * Making an account match (apply) arrives with increment 2b.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -79,20 +79,29 @@ export function StripeOffersPanel({ onActiveComparison }: { onActiveComparison?:
   const [comparing, setComparing] = useState<Target["target"] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const compare = useCallback(async (target: Target["target"], isActive: boolean) => {
+  // A response that lands after this panel is gone (the mode changed and the page keyed a new one) changes nothing.
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  const compare = useCallback(async (target: Target["target"]) => {
     setComparing(target);
     setError(null);
     try {
       const res = await fetch(`/api/admin/stripe/catalogue/compare?target=${target}`, { credentials: "include", cache: "no-store" });
       const body = await res.json().catch(() => null);
+      if (!mounted.current) return;
       if (!res.ok) { setError(body?.error ?? "The comparison could not be made."); return; }
       const comparison = body.comparison as Comparison;
+      const info = body.target as Target;
       setResults((r) => ({ ...r, [target]: comparison }));
-      if (isActive) onActiveComparison?.(comparison.readable ? comparison.matchesDefinition && comparison.mirror?.inStep !== false : null);
+      // Whether this account is selling now is the server's answer at this read, not the list's from opening.
+      setTargets((ts) => ts?.map((t) => (t.target === info.target ? info : info.active ? { ...t, active: false } : t)) ?? ts);
+      // The account selling now matches only on a readable comparison whose mirror was read and agrees.
+      if (info.active) onActiveComparison?.(comparison.readable ? comparison.matchesDefinition && comparison.mirror?.inStep === true : null);
     } catch {
-      setError("The comparison could not be made. Check your connection and press Compare again.");
+      if (mounted.current) setError("The comparison could not be made. Check your connection and press Compare again.");
     } finally {
-      setComparing(null);
+      if (mounted.current) setComparing(null);
     }
   }, [onActiveComparison]);
 
@@ -109,7 +118,7 @@ export function StripeOffersPanel({ onActiveComparison }: { onActiveComparison?:
         const active = (body.targets as Target[]).find((t) => t.active) ?? body.targets[0];
         if (active) {
           setSelected(active.target);
-          void compare(active.target, active.active);
+          void compare(active.target);
         }
       } catch {
         if (!cancelled) setError("The Stripe accounts could not be listed. Check your connection and reload the page.");
@@ -146,13 +155,13 @@ export function StripeOffersPanel({ onActiveComparison }: { onActiveComparison?:
               size="sm"
               role="tab"
               aria-selected={t.target === selected}
-              onClick={() => { setSelected(t.target); if (!results[t.target]) void compare(t.target, t.active); }}
+              onClick={() => { setSelected(t.target); if (!results[t.target]) void compare(t.target); }}
             >
               {targetWords(t)}{t.active ? " · selling now" : ""}
             </Button>
           ))}
           {target && (
-            <Button variant="outline" size="sm" className="gap-1" onClick={() => void compare(target.target, target.active)} disabled={comparing !== null}>
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => void compare(target.target)} disabled={comparing !== null}>
               <RefreshCw className="w-3 h-3" /> Compare again
             </Button>
           )}

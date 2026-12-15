@@ -99,7 +99,7 @@ export type CatalogueComparison =
       wording: WordingReport[];
       /** Present only for the account the app sells from; null when the mirror could not be read. */
       mirror: MirrorReport | null | undefined;
-      /** True when every offer matches, nothing else tagged is sellable, and no product's wording contradicts a price. The mirror is reported apart. */
+      /** True when every offer matches, no other tagged price is on sale (an extra or a differing one beside a match), and no product's wording contradicts a price. The mirror is reported apart. */
       matchesDefinition: boolean;
     }
   | { readable: false; readAt: string; reason: string };
@@ -147,7 +147,12 @@ function conflictingWords(text: string | null | undefined, offers: readonly { un
     const n = Number(m[1]!.replace(/,/g, ""));
     if (!offers.some((o) => o.hy === n)) found.push(m[0]);
   }
-  if (/\b(eur|gbp|cad|aud|€|£)\b/i.test(text) && CATALOGUE_CURRENCY === "usd") found.push("another currency");
+  for (const m of text.matchAll(/\bUSD\s?(\d+(?:\.\d{1,2})?)/gi)) {
+    const cents = Math.round(Number(m[1]) * 100);
+    if (!offers.some((o) => o.unitAmount === cents)) found.push(m[0]);
+  }
+  // A symbol is no word, so it takes no word boundary; a code does.
+  if (CATALOGUE_CURRENCY === "usd" && (/[€£]/.test(text) || /\b(eur|gbp|cad|aud)\b/i.test(text))) found.push("another currency");
   return found;
 }
 
@@ -233,7 +238,7 @@ export function compareCatalogue(read: {
   const mirror = read.mirror === undefined ? undefined : read.mirror === null ? null : compareMirror(classified, read.mirror);
 
   // What a buyer can meet: every offer as defined, nothing else tagged on sale, no product wording contradicting a price.
-  const matchesDefinition = offers.every((o) => o.status === "matches") && extras.length === 0 && wording.length === 0;
+  const matchesDefinition = offers.every((o) => o.status === "matches") && affected.size === 0 && wording.length === 0;
   return { readable: true, readAt: read.readAt.toISOString(), offers, extras, products, paymentLinks, wording, mirror, matchesDefinition };
 }
 

@@ -190,9 +190,12 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       assert.ok(c.products.every((p) => !p.defaultIsObsolete));
       assert.deepEqual(c.wording, [], "words are checked only against a price that is kept");
       const findings = catalogueFindings(c);
-      assert.deepEqual(findings.map((f) => f.objectId).sort(), ["catalogue:annual", "catalogue:monthly", "catalogue:pack", "price_life"]);
+      assert.deepEqual(findings.map((f) => f.objectId).sort(), [
+        "catalogue:annual", "catalogue:monthly", "catalogue:pack",
+        "price_life", "price_m_new", "price_m_old", "price_p_old", "price_y_old",
+      ]);
       assert.ok(findings.every((f) => f.kind === "catalogue_differs" && f.action === "another_action" && f.userId === null));
-      assert.match(findings.find((f) => f.objectId === "catalogue:pack")!.sentence, /the amount, the product's name, the Hypium it grants/);
+      assert.match(findings.find((f) => f.objectId === "price_p_old")!.sentence, /the amount, the product's name, the Hypium it grants/);
     });
 
     it("a missing offer, a duplicate, an obsolete default on a shared product, and contradicting words are each reported", () => {
@@ -215,7 +218,40 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       assert.deepEqual(c.wording.map((w) => w.says).sort(), ["$4.99", "30 credits"]);
       // The differing $3.99 is reported under monthly, and is retired too.
       assert.deepEqual(byOffer.monthly!.differing.map((d) => [d.priceId, d.fields]), [["price_month_old", ["amount"]]]);
-      assert.deepEqual(catalogueFindings(c).map((f) => f.objectId).sort(), ["catalogue:annual", "price_month_2", "prod_pack"]);
+      // The differing $3.99 beside the match is still on sale: a finding of its own (Codex, PR #1930 round 1).
+      assert.deepEqual(catalogueFindings(c).map((f) => f.objectId).sort(), ["catalogue:annual", "price_month_2", "price_month_old", "prod_pack"]);
+    });
+
+    it("a differing price on sale beside a matching one keeps the account from matching, and is a finding until it goes", () => {
+      const cat = launchCatalogue();
+      cat.prices.push(price("price_pack_old", "prod_pack", 499, null, { created: NOW - 50 }));
+      const c = compareCatalogue({ ...cat, paymentLinks: [], readAt });
+      assert.equal(c.offers.find((o) => o.offer === "pack")!.status, "matches");
+      assert.equal(c.matchesDefinition, false, "an old $4.99 pack still on sale is not 'exactly the approved offers'");
+      const f = catalogueFindings(c);
+      assert.deepEqual(f.map((x) => x.objectId), ["price_pack_old"]);
+      assert.match(f[0]!.sentence, /on sale in Hypium pack's shape but differs from it in the amount/);
+      // Archived, it is no longer on sale, and the account matches again.
+      cat.prices[cat.prices.length - 1] = { ...cat.prices[cat.prices.length - 1]!, active: false };
+      const after = compareCatalogue({ ...cat, paymentLinks: [], readAt });
+      assert.equal(after.matchesDefinition, true);
+      assert.deepEqual(catalogueFindings(after), []);
+    });
+
+    it("wording in another currency's symbol or a USD amount that contradicts the price is caught; correct wording is not", () => {
+      const says = (description: string) => {
+        const cat = launchCatalogue();
+        cat.products[0] = { ...cat.products[0]!, description };
+        return compareCatalogue({ ...cat, paymentLinks: [], readAt }).wording.map((w) => w.says);
+      };
+      assert.deepEqual(says("10 Hy for €2.99"), ["another currency"]);
+      assert.deepEqual(says("10 Hy for £2.99"), ["another currency"]);
+      assert.deepEqual(says("2.99 EUR"), ["another currency"]);
+      assert.deepEqual(says("10 Hy for USD 4.99"), ["USD 4.99"]);
+      assert.deepEqual(says("10 Hy for USD 2.99, or $2.99. One Hypium makes one Overhype."), []);
+      const unit = launchCatalogue();
+      unit.products[0] = { ...unit.products[0]!, unit_label: "€2.99 pack" };
+      assert.deepEqual(compareCatalogue({ ...unit, paymentLinks: [], readAt }).wording.map((w) => [w.field, w.says]), [["unit_label", "another currency"]]);
     });
 
     it("a price on an archived product is not on sale, so it is neither an offer nor extra", () => {
@@ -404,7 +440,19 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
 
       launchValues();
       const fixed = await runStripeCheck({ kind: "schedule" });
+      assert.ok(found.includes("catalogue:mirror"), "the first run found the mirror out of step too");
       assert.equal(fixed.catalogue?.readable, true);
+      // A comparison that reads no mirror leaves the mirror's item open; the rest still resolve (Codex, PR #1930 round 1).
+      const realCatalogue = (await import("../lib/stripeCatalogue/index.js")).compareTarget;
+      __setStripeCheckDepsForTest({ missedEvents: async () => [], catalogue: async (l) => {
+        const c = await realCatalogue(l ? "live" : "test");
+        return c.readable ? { ...c, mirror: null } : c;
+      } });
+      const noMirror = await runStripeCheck({ kind: "schedule" });
+      assert.equal(noMirror.catalogue?.readable && noMirror.catalogue.mirrorInStep, null);
+      assert.deepEqual(await openCatalogue(), ["catalogue:mirror"], "the offers resolve; the mirror's item stays open, unread");
+      __setStripeCheckDepsForTest({ missedEvents: async () => [] });
+
       // Every offer finding resolves. Nothing here synced the fake account into the
       // mirror, so the mirror's finding rightly stays: Pricing would not show these prices.
       assert.deepEqual(await openCatalogue(), ["catalogue:mirror"], "a readable comparison resolves what it no longer finds, and only that");
