@@ -254,8 +254,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "do-i-get-my-hy-back-if-my-overhype-is-removed",
-        "title": "Do I get my Hy back if my Overhype is removed?",
+        "id": "do-i-get-my-hypium-back-if-my-overhype-is-removed",
+        "title": "Do I get my Hypium back if my Overhype is removed?",
         "depth": 2
       }
     ]

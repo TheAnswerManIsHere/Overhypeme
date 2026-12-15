@@ -45,7 +45,7 @@ export function MemberPicturesSection({ drawing, recentlyFailed, list, empty, ch
                   <>
                     <AlertTriangle className="h-6 w-6 text-destructive/70" aria-hidden="true" />
                     <span>{p.reason ?? "This Overhype didn't finish."}</span>
-                    <span className="text-xs text-muted-foreground">{p.creditReturned ? "Your Hy was returned." : "Your Hy will be returned shortly."}</span>
+                    <span className="text-xs text-muted-foreground">{p.creditReturned ? "Your Hypium was returned." : "Your Hypium will be returned shortly."}</span>
                   </>
                 ) : (
                   <span role="status">{p.status === "queued" ? <BusyLabel>Waiting to start drawing…</BusyLabel> : <BusyLabel>Drawing…</BusyLabel>}</span>

@@ -126,7 +126,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "member_picture_settlement",
-    label: "AI picture settlement (Hy returned for pictures that failed)",
+    label: "AI picture settlement (Hypium returned for pictures that failed)",
     site: "index.ts",
     cadenceMs: () => MINUTE,
     firstRunMs: MINUTE,

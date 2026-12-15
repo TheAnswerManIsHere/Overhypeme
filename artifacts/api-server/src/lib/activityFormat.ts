@@ -6,7 +6,7 @@
  * their money), so nothing here rotates (Q11: 3). No wording reveals who reacted, or what was done to whom
  * after a report.
  */
-import { CREDIT_KIND_WORDS, HY, HYPIUM, hy, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
+import { CREDIT_KIND_WORDS, HYPIUM, hy, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
 import { CATEGORY_WORDS } from "./reports/mail";
@@ -138,7 +138,7 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "credits_arrived": {
       const n = num(d, "credits") ?? 0;
       if (str(d, "lineKind") === "picture_removed_return") {
-        return v(`${HY} returned`, `We removed your Overhype and returned the ${credits(n)} it cost.`,
+        return v(`${HYPIUM} returned`, `We removed your Overhype and returned the ${credits(n)} it cost.`,
           { link: { href: "/library", text: "Open your Library" } });
       }
       return v(`${HYPIUM} added`, `${credits(n)} added to your balance.`,
@@ -150,7 +150,7 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "overhype_finished":
       return v("Overhype ready", "Your Overhype is ready.", { link: href ? { href, text: "See your Overhype" } : null });
     case "overhype_failed":
-      return v("Overhype didn't finish", `Your Overhype couldn't be made, so we returned its ${HY}.`,
+      return v("Overhype didn't finish", `Your Overhype couldn't be made, so we returned its ${HYPIUM}.`,
         { link: factLink && { ...factLink, text: "Try the fact again" } });
     case "membership_started":
     case "membership_renewed":

@@ -68,8 +68,8 @@ export function CreditPurchases() {
       <div>
         <h2 id="credit-purchases-heading" className="font-display text-lg uppercase tracking-wide text-foreground">Hypium purchases</h2>
         <p className="text-xs text-muted-foreground mt-1">
-          Each payment that bought Hypium: a pack, or a membership invoice. The suggested refund is the price times the share of its Hy still unspent.
-          Issue a refund in Stripe; the Hy it covers are taken back when Stripe reports it.
+          Each payment that bought Hypium: a pack, or a membership invoice. The suggested refund is the price times the share of its Hypium still unspent.
+          Issue a refund in Stripe; the Hypium it covers is taken back when Stripe reports it.
         </p>
       </div>
       <form

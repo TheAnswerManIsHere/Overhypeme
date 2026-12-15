@@ -41,8 +41,8 @@ export const CREDIT_KIND_WORDS: Record<CreditKind, string> = {
   admin_grant: "Added by Overhype support",
   admin_debit: "Removed by Overhype support",
   picture_spend: "Overhype",
-  picture_return: `${HY} returned for an Overhype`,
-  picture_removed_return: `${HY} returned: Overhype removed`,
+  picture_return: `${HYPIUM} returned for an Overhype`,
+  picture_removed_return: `${HYPIUM} returned: Overhype removed`,
   reversal: "Taken back after a refund or payment dispute",
   reversal_release: "Restored after a payment dispute",
   deficit_repay: "Moved to cover a balance below zero",
@@ -75,7 +75,7 @@ export type MemberPictureCreditState = (typeof MEMBER_PICTURE_STATES)[number];
 export const MEMBER_PICTURE_WORDS: Record<MemberPictureCreditState, string> = {
   in_progress: "Overhype in progress",
   delivered: "Overhype",
-  returned: `Overhype didn't render — ${HY} returned`,
+  returned: `Overhype didn't render — ${HYPIUM} returned`,
 };
 
 /**

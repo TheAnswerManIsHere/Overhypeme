@@ -564,7 +564,7 @@ describe("the Overhype page", () => {
     await screen.findByTestId("ai-picture-drawing-progress", {}, S);
     status = "failed";
     const done = await screen.findByTestId("ai-picture-status", {}, { timeout: 6000 });
-    expect(done.textContent).toContain("This picture took too long to draw, so it was stopped. Your Hy was returned.");
+    expect(done.textContent).toContain("This picture took too long to draw, so it was stopped. Your Hypium was returned.");
     expect(screen.getByTestId("ai-picture-make-another")).toBeTruthy();
     expect(screen.queryByTestId("ai-picture-drawing-progress")).toBeNull();
     expect(screen.queryByText("Overhype complete!")).toBeNull();

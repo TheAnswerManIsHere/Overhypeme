@@ -41,7 +41,7 @@ Every Overhype carries a small **Made with AI** mark, which can't be removed. Le
 
 ## What happens while it's drawing?
 
-You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the Hy it used is returned to you.
+You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the Hypium it used is returned to you.
 
 ## Who can see my Overhype?
 
@@ -59,6 +59,6 @@ On someone else's Overhype, **Make your own** starts one of your own from the sa
 
 It stays yours. You can still open it from **My Overhypes**, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into a meme until the fact comes back, and then it goes back to who could see it before.
 
-## Do I get my Hy back if my Overhype is removed?
+## Do I get my Hypium back if my Overhype is removed?
 
-Yes, if we remove the picture itself, for example after a report or a copyright complaint: the Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hy.
+Yes, if we remove the picture itself, for example after a report or a copyright complaint: the 1 Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hypium.

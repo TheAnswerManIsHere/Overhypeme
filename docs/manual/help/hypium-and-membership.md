@@ -19,7 +19,7 @@ You can browse and personalise every fact for anyone you like, react, comment, s
 
 A Hypium pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices.
 
-Prices and the Hy in each offer are shown on the [pricing page](https://overhype.me/pricing). Payments are handled securely by Stripe.
+Prices and the Hypium in each offer are shown on the [pricing page](https://overhype.me/pricing). Payments are handled securely by Stripe.
 
 ## What does Legendary give me?
 
@@ -35,7 +35,7 @@ Open your [profile](https://overhype.me/profile) to find it.
 
 ## What happens to my Hypium if I delete my account?
 
-Hypium is not refunded if you delete your account. If you have Hy left, consider using them first.
+Hypium is not refunded if you delete your account. If you have Hypium left, consider using it first.
 
 ## I paid but my Hypium hasn't arrived
 

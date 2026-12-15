@@ -260,7 +260,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-happens-while-its-drawing",
     "sectionTitle": "What happens while it's drawing?",
-    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the Hy it used is returned to you."
+    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the Hypium it used is returned to you."
   },
   {
     "doc": "overhypes",
@@ -282,9 +282,9 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "overhypes",
-    "section": "do-i-get-my-hy-back-if-my-overhype-is-removed",
-    "sectionTitle": "Do I get my Hy back if my Overhype is removed?",
-    "text": "Do I get my Hy back if my Overhype is removed? Yes, if we remove the picture itself, for example after a report or a copyright complaint: the Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hy."
+    "section": "do-i-get-my-hypium-back-if-my-overhype-is-removed",
+    "sectionTitle": "Do I get my Hypium back if my Overhype is removed?",
+    "text": "Do I get my Hypium back if my Overhype is removed? Yes, if we remove the picture itself, for example after a report or a copyright complaint: the 1 Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hypium."
   },
   {
     "doc": "submitting-facts",
@@ -398,7 +398,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "should-i-buy-a-hypium-pack-or-go-legendary",
     "sectionTitle": "Should I buy a Hypium pack or go Legendary?",
-    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the Hy in each offer are shown on the pricing page . Payments are handled securely by Stripe."
+    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the Hypium in each offer are shown on the pricing page . Payments are handled securely by Stripe."
   },
   {
     "doc": "hypium-and-membership",
@@ -416,7 +416,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-happens-to-my-hypium-if-i-delete-my-account",
     "sectionTitle": "What happens to my Hypium if I delete my account?",
-    "text": "What happens to my Hypium if I delete my account? Hypium is not refunded if you delete your account. If you have Hy left, consider using them first."
+    "text": "What happens to my Hypium if I delete my account? Hypium is not refunded if you delete your account. If you have Hypium left, consider using it first."
   },
   {
     "doc": "hypium-and-membership",

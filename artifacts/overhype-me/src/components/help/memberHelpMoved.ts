@@ -16,7 +16,7 @@ export const MOVED_HELP_SECTIONS: Readonly<Record<string, Readonly<Record<string
     "what-happens-to-my-credits-if-i-delete-my-account": "what-happens-to-my-hypium-if-i-delete-my-account",
     "i-paid-but-my-credits-havent-arrived": "i-paid-but-my-hypium-hasnt-arrived",
   },
-  overhypes: { "do-i-get-my-credit-back-if-my-overhype-is-removed": "do-i-get-my-hy-back-if-my-overhype-is-removed" },
+  overhypes: { "do-i-get-my-credit-back-if-my-overhype-is-removed": "do-i-get-my-hypium-back-if-my-overhype-is-removed" },
   "your-profile": { "where-can-i-see-my-credits": "where-can-i-see-my-hypium" },
 };
 

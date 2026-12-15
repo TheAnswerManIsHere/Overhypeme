@@ -476,7 +476,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           {picture.status === "failed" && (
             <p className="text-sm text-muted-foreground">
               {picture.reason}
-              {picture.creditReturned ? " Your Hy was returned." : " Your Hy will be returned shortly."}
+              {picture.creditReturned ? " Your Hypium was returned." : " Your Hypium will be returned shortly."}
             </p>
           )}
           {picture.status === "done" && !picture.slug && (

@@ -397,7 +397,7 @@ export default function AdminCosts() {
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">No Hypium pack is on sale in {data.stripeMode} mode, so there is no Hy price to compare.</p>
+            <p className="text-xs text-muted-foreground">No Hypium pack is on sale in {data.stripeMode} mode, so there is no price per Hy to compare.</p>
           )}
         </section>
 

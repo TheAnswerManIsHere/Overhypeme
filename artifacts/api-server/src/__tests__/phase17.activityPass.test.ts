@@ -188,7 +188,7 @@ describe("an Overhype finished, failed, and made from your fact (the settlement 
     const entries = (await entriesOf(owner.id)).filter((e) => !startingGrant(e));
     assert.deepEqual(entries.map((e) => e.actionType), ["overhype_failed"], "no credits entry for the Overhype's own line");
     const v = formatActivity(entries[0]!);
-    assert.equal(v.text, "Your Overhype couldn't be made, so we returned its Hy.");
+    assert.equal(v.text, "Your Overhype couldn't be made, so we returned its Hypium.");
     assert.equal(v.link?.href, `/facts/${f}`);
   });
 });
@@ -206,7 +206,7 @@ describe("a removed Overhype's returned credit (Amendment 1, D)", () => {
     assert.equal(returned.length, 1);
     assert.equal(returned[0]!.metadata?.["attemptId"], a, "kept so the entry still names the picture after the purge");
     const v = formatActivity(returned[0]!);
-    assert.equal(v.label, "Hy returned");
+    assert.equal(v.label, "Hypium returned");
     assert.equal(v.text, "We removed your Overhype and returned the 1 Hy it cost.");
     assert.equal(v.link?.href, "/library");
   });

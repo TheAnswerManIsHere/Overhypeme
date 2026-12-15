@@ -117,7 +117,7 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
             Balance: <span className="font-bold" data-testid="admin-user-credits-balance">{data.balance}</span> Hy
           </p>
           {data.entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No Hypium yet. The free Hy arrives when the email is verified.</p>
+            <p className="text-sm text-muted-foreground">No Hypium yet. The free Hypium arrives when the email is verified.</p>
           ) : (
             <>
             <p className="text-xs text-muted-foreground" data-testid="admin-user-credits-count">Showing {data.entries.length} of {data.total}</p>
@@ -147,8 +147,8 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
           step={1}
           value={amount}
           onChange={(ev) => setAmount(ev.target.value)}
-          placeholder="Hy to add, or a minus number to remove"
-          aria-label="Hy to add or remove"
+          placeholder="Hypium to add, or a minus number to remove"
+          aria-label="Hypium to add or remove"
         />
         <Textarea
           value={note}

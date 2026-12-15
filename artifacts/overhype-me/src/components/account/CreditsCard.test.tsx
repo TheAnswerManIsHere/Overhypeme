@@ -52,7 +52,7 @@ describe("CreditsCard", () => {
     renderCard();
     expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("5 Hy");
     const t = texts();
-    expect(t[0]).toContain("Overhype didn't render — Hy returned");
+    expect(t[0]).toContain("Overhype didn't render — Hypium returned");
     expect(t[0]).toContain("±0");
     expect(t[1]).toContain("Overhype");
     expect(t[1]).not.toContain("Picture");

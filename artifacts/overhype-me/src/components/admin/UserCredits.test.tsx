@@ -67,7 +67,7 @@ describe("UserCredits", () => {
     expect(screen.getByText("Moved to cover a balance below zero")).toBeTruthy();
     // An Overhype's two kinds read "Overhype", never "Picture" (#1491).
     expect(screen.getByText("Overhype")).toBeTruthy();
-    expect(screen.getByText("Hy returned for an Overhype")).toBeTruthy();
+    expect(screen.getByText("Hypium returned for an Overhype")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/pack_grant|deficit_repay|admin_grant|free_grant|picture_spend|picture_return|Picture/);
   });
 
@@ -79,7 +79,7 @@ describe("UserCredits", () => {
     render(<UserCredits userId="u1" />);
     await screen.findByTestId("admin-user-credits-balance");
     const button = screen.getByRole("button", { name: /Adjust Hypium/ });
-    fireEvent.change(screen.getByLabelText("Hy to add or remove"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Hypium to add or remove"), { target: { value: "2" } });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Why this adjustment is made"), { target: { value: "Goodwill" } });
     expect((button as HTMLButtonElement).disabled).toBe(false);

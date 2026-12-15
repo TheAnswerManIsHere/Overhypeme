@@ -115,7 +115,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "PUT /reactions/:targetType/:targetId": { allowed: false, why: "reacts to a fact, meme, Overhype or comment" },
   "DELETE /comments/:id": { allowed: false, why: "deletes a member's own comment" },
   "POST /memes": { allowed: false, why: "makes a meme" },
-  "POST /facts/:factId/member-pictures": { allowed: false, why: "makes an AI picture, spending a Hy" },
+  "POST /facts/:factId/member-pictures": { allowed: false, why: "makes an AI picture, spending 1 Hy" },
   "POST /member-pictures/photo-check": { allowed: false, why: "runs the paid person-or-pet check on a photo" },
   "DELETE /memes/:slug": { allowed: false, why: "deletes a meme" },
   "PATCH /memes/:slug/visibility": { allowed: false, why: "changes who can see a meme" },

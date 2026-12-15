@@ -197,7 +197,7 @@ export default function Pricing() {
             Keep <span className="text-primary">Overhyping.</span>
           </h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-snug text-muted-foreground md:text-base">
-            An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. One Hy makes one Overhype,{" "}
+            An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. 1 Hy makes one Overhype,{" "}
             <span className="font-semibold text-foreground" data-testid="pricing-free-line">and your first one is free.</span>
           </p>
         </header>
@@ -277,7 +277,7 @@ export default function Pricing() {
             "One free Overhype per verified account",
           ]} />
           <Details title="Hypium pack" items={[
-            "One Hy makes one Overhype",
+            "1 Hy makes one Overhype",
             "Hy never expire",
             "One balance, with or without Legendary",
             "Bought once, no subscription",

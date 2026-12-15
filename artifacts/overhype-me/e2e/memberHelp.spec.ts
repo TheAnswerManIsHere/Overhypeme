@@ -261,7 +261,7 @@ test.describe("member help", () => {
     await page.goto("/help/credits-and-membership");
     await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
     await page.goto("/help/overhypes#do-i-get-my-credit-back-if-my-overhype-is-removed");
-    await expect(page).toHaveURL(/\/help\/overhypes#do-i-get-my-hy-back-if-my-overhype-is-removed$/);
+    await expect(page).toHaveURL(/\/help\/overhypes#do-i-get-my-hypium-back-if-my-overhype-is-removed$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
   });

@@ -532,7 +532,7 @@ function Purchases({ member, first }: { member: AdminMember; first: Page<MemberC
                 </p>
               )}
               {p.suggestedRefundCents > 0 && (
-                <p className="text-muted-foreground">A refund of the unspent Hy would be {formatAmount(p.suggestedRefundCents, p.currency)}.</p>
+                <p className="text-muted-foreground">A refund of the unspent Hypium would be {formatAmount(p.suggestedRefundCents, p.currency)}.</p>
               )}
             </li>
           ))}
