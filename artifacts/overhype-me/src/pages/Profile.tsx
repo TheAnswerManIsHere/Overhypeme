@@ -461,7 +461,7 @@ export default function Profile() {
           <SessionCard email={profile.email} />
         </ProfileGroup>
 
-        <ProfileGroup id={PROFILE_SECTIONS.membership} title="Membership and credits">
+        <ProfileGroup id={PROFILE_SECTIONS.membership} title="Membership and Hypium">
           <SubscriptionPanel refetchTrigger={checkoutConfirmed || undefined} hasBillingAccount={profile.hasBillingAccount} />
           <CreditsCard />
         </ProfileGroup>

@@ -126,7 +126,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "member_picture_settlement",
-    label: "AI picture settlement (credits returned for pictures that failed)",
+    label: "AI picture settlement (Hy returned for pictures that failed)",
     site: "index.ts",
     cadenceMs: () => MINUTE,
     firstRunMs: MINUTE,
@@ -246,7 +246,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "activity_pass",
-    label: "Activity feed: credits, Overhypes and membership",
+    label: "Activity feed: Hypium, Overhypes and membership",
     site: "index.ts",
     // Phase 17 plan 1, increment 6c: the feed's entries read from the permanent record after commit. Every
     // five minutes, so a finished Overhype's entry follows its delivery soon; a missed run's entries are

@@ -155,7 +155,7 @@ describe("ImageCard: the one delete confirmation", () => {
     expect(dialog.textContent).toContain("Delete this Overhype?");
     expect(dialog.textContent).toContain("Recently deleted");
     expect(dialog.textContent).toContain("30 days");
-    expect(dialog.textContent).toContain("Its credit is not returned.");
+    expect(dialog.textContent).toContain("Its Hy is not returned.");
     fireEvent.click(screen.getByTestId("delete-confirm-cancel"));
     expect(onDelete).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId("delete-confirm")).toBeNull());
@@ -185,9 +185,9 @@ describe("deleteConfirmCopy", () => {
     expect(meme.title).toBe("Delete this meme?");
     expect(meme.restore).toBe("You can restore it from Recently deleted in your Library for 30 days.");
     expect(meme.extra.join(" ")).toMatch(/up to a day/);
-    expect(meme.extra.join(" ")).not.toMatch(/credit/);
-    expect(deleteConfirmCopy("overhype").extra).toContain("Its credit is not returned.");
-    expect(deleteConfirmCopy("photo").extra.join(" ")).not.toMatch(/credit|up to a day|leaves Overhype/);
+    expect(meme.extra.join(" ")).not.toMatch(/\bHy\b|Hypium/);
+    expect(deleteConfirmCopy("overhype").extra).toContain("Its Hy is not returned.");
+    expect(deleteConfirmCopy("photo").extra.join(" ")).not.toMatch(/\bHy\b|Hypium|up to a day|leaves Overhype/);
     expect(deleteConfirmCopy("background").extra).toEqual([]);
     expect(deleteConfirmCopy("photo", 14).restore).toContain("14 days");
   });

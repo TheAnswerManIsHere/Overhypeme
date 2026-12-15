@@ -323,6 +323,13 @@ jobs:
       - name: Member error text check
         run: node --test scripts/__tests__/check-member-error-text.test.mjs && pnpm run check:member-error-text
 
+      # The currency is Hypium where a person reads it (Phase 17 plan 2,
+      # increment 1): "credit" in client, server or shared text, or in help,
+      # Manual or legal prose, fails unless a non-currency sense is named.
+      # See scripts/check-currency-word.mjs.
+      - name: Currency word check
+        run: node --test scripts/__tests__/check-currency-word.test.mjs && pnpm run check:currency-word
+
       # Nothing opens a new tab or window in member code (Phase 17, increment 4):
       # a member stays inside the product, except the permitted exits (payment,
       # sign-in provider, share target), each named with how it says it leaves.

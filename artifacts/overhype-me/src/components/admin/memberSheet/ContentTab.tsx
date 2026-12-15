@@ -38,9 +38,9 @@ const CASE_STATUS: Record<string, string> = {
   pending: "waiting to be filed", in_progress: "being filed", submitted: "filed", filed_manually: "filed by hand", failed: "filing failed", not_reportable: "not reportable",
 };
 const ATTEMPT_CREDIT: Record<PictureAttempt["credit"], string> = {
-  returned: "Credit returned.",
-  spent: "Credit spent and not returned.",
-  none: "No credit was taken.",
+  returned: "Hy returned.",
+  spent: "Hy spent and not returned.",
+  none: "No Hy was taken.",
 };
 
 /** A link to the page that owns a record, opened beside the console. */

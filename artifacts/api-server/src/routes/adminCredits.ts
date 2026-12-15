@@ -25,7 +25,7 @@ const router: IRouter = Router();
 
 const adjustmentBody = z.object({
   credits: z.number().int().refine((n) => n !== 0 && Math.abs(n) <= ADMIN_ADJUSTMENT_MAX, {
-    message: `Credits must be a whole number between -${ADMIN_ADJUSTMENT_MAX} and ${ADMIN_ADJUSTMENT_MAX}, and not zero.`,
+    message: `Hy must be a whole number between -${ADMIN_ADJUSTMENT_MAX} and ${ADMIN_ADJUSTMENT_MAX}, and not zero.`,
   }),
   note: z.string().trim().min(1, "A note saying why is required.").max(ADMIN_ADJUSTMENT_NOTE_MAX),
   requestId: z.string().uuid(),

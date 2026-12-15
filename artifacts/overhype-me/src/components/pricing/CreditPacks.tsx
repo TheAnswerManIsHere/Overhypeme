@@ -12,7 +12,7 @@ import { accountHrefHere } from "@/lib/account-entry";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { checkoutHref, newAttemptId } from "@/components/checkout/checkoutFlow";
 
-const PENDING = "Your credits will arrive as soon as Stripe confirms the payment.";
+const PENDING = "Your Hypium will arrive as soon as Stripe confirms the payment.";
 
 export type PackConfirming = { state: "idle" } | { state: "confirming" } | { state: "done"; balance: number } | { state: "pending"; message: string };
 
@@ -98,12 +98,12 @@ export function useCheckoutStart() {
 /** What the return from Stripe says, shown above the offers. */
 export function PackConfirmation({ confirming }: { confirming: PackConfirming }) {
   if (confirming.state === "confirming") {
-    return <p className="rounded-[12px] border border-border bg-card p-3 text-sm" role="status" data-testid="credit-pack-confirming"><BusyLabel>Adding your credits…</BusyLabel></p>;
+    return <p className="rounded-[12px] border border-border bg-card p-3 text-sm" role="status" data-testid="credit-pack-confirming"><BusyLabel>Adding your Hypium…</BusyLabel></p>;
   }
   if (confirming.state === "done") {
     return (
       <p className="rounded-[12px] border border-primary/50 bg-primary/10 p-3 text-sm" role="status" data-testid="credit-pack-confirmed">
-        Your credits are in. You now have {confirming.balance} {confirming.balance === 1 ? "credit" : "credits"}.
+        Your Hypium is in. You now have {confirming.balance} Hy.
       </p>
     );
   }

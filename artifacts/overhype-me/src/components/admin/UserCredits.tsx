@@ -56,7 +56,7 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
       }));
     } catch (err) {
       if (signal?.aborted) return;
-      setLoadError(err instanceof Error ? err.message : "Could not load credits");
+      setLoadError(err instanceof Error ? err.message : "Could not load Hypium");
     } finally {
       setLoadingMore(false);
     }
@@ -108,16 +108,16 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
   return (
     <div className="space-y-3" data-testid="admin-user-credits">
       {loadError ? (
-        <p className="text-sm text-destructive">Credits could not be loaded: {loadError}</p>
+        <p className="text-sm text-destructive">Hypium could not be loaded: {loadError}</p>
       ) : !data ? (
-        <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading credits…</p>
+        <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading Hypium…</p>
       ) : (
         <>
           <p className="text-sm">
-            Balance: <span className="font-bold" data-testid="admin-user-credits-balance">{data.balance}</span> {data.balance === 1 ? "credit" : "credits"}
+            Balance: <span className="font-bold" data-testid="admin-user-credits-balance">{data.balance}</span> Hy
           </p>
           {data.entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No credits yet. The free credit arrives when the email is verified.</p>
+            <p className="text-sm text-muted-foreground">No Hypium yet. The free Hy arrives when the email is verified.</p>
           ) : (
             <>
             <p className="text-xs text-muted-foreground" data-testid="admin-user-credits-count">Showing {data.entries.length} of {data.total}</p>
@@ -147,8 +147,8 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
           step={1}
           value={amount}
           onChange={(ev) => setAmount(ev.target.value)}
-          placeholder="Credits to add, or a minus number to remove"
-          aria-label="Credits to add or remove"
+          placeholder="Hy to add, or a minus number to remove"
+          aria-label="Hy to add or remove"
         />
         <Textarea
           value={note}
@@ -159,7 +159,7 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
           maxLength={NOTE_MAX}
         />
         <Button type="button" onClick={() => void submit()} disabled={!canSubmit}>
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Adjust credits
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Adjust Hypium
         </Button>
         {result && (
           <p className={result.type === "success" ? "text-sm text-green-500" : "text-sm text-destructive"} role="status">{result.message}</p>

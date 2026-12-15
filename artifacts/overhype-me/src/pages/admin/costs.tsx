@@ -363,8 +363,8 @@ export default function AdminCosts() {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Nobody paid for {usd(data.ai.unpaidUsd)} of it (free credits, free accounts, visitors, the system's own jobs and admin work);
-            purchased credits paid for {usd(data.ai.paidUsd)}.
+            Nobody paid for {usd(data.ai.unpaidUsd)} of it (free Hypium, free accounts, visitors, the system's own jobs and admin work);
+            purchased Hypium paid for {usd(data.ai.paidUsd)}.
           </p>
         </section>
 
@@ -392,12 +392,12 @@ export default function AdminCosts() {
             <ul className="text-xs text-muted-foreground">
               {data.unit.packs.map((pk) => (
                 <li key={`${pk.name}-${pk.unitAmountMinor}`}>
-                  {pk.name}: {money(pk.unitAmountMinor, pk.currency)} for {pk.credits} credits, so {money(pk.perCreditMinor, pk.currency)} a credit
+                  {pk.name}: {money(pk.unitAmountMinor, pk.currency)} for {pk.credits} Hy, so {money(pk.perCreditMinor, pk.currency)} per Hy
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">No credit pack is on sale in {data.stripeMode} mode, so there is no credit price to compare.</p>
+            <p className="text-xs text-muted-foreground">No Hypium pack is on sale in {data.stripeMode} mode, so there is no Hy price to compare.</p>
           )}
         </section>
 

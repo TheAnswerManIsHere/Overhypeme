@@ -33,7 +33,7 @@ Each one is a different way of picturing the same fact. The examples show someon
 
 ## What does it cost?
 
-Making an Overhype uses credits. The **Make it** step shows the cost and how many credits you'll have left. If you don't have enough, the step offers **Buy credits**, and **Go Legendary** if you're not a member yet: Legendary comes with credits every month.
+Making an Overhype uses Hypium: 1 Hy each. The **Make it** step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers **Buy Hypium**, and **Go Legendary** if you're not a member yet: Legendary comes with Hypium every month.
 
 Prices are on the [pricing page](https://overhype.me/pricing).
 
@@ -41,7 +41,7 @@ Every Overhype carries a small **Made with AI** mark, which can't be removed. Le
 
 ## What happens while it's drawing?
 
-You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the credit it used is returned to you.
+You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the Hy it used is returned to you.
 
 ## Who can see my Overhype?
 
@@ -59,6 +59,6 @@ On someone else's Overhype, **Make your own** starts one of your own from the sa
 
 It stays yours. You can still open it from **My Overhypes**, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into a meme until the fact comes back, and then it goes back to who could see it before.
 
-## Do I get my credit back if my Overhype is removed?
+## Do I get my Hy back if my Overhype is removed?
 
-Yes, if we remove the picture itself, for example after a report or a copyright complaint: the credit it cost comes back to your balance, once, and your credit history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its credit.
+Yes, if we remove the picture itself, for example after a report or a copyright complaint: the Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hy.

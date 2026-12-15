@@ -14,12 +14,19 @@
 ## What it does
 
 Overhype.me has two tiers: **[Registered](../ai-context/glossary.md#registered)** (free — the default for anyone who signs up) and
-**Legendary** (paid — credits every month, no Overhype.me watermark on your
+**Legendary** (paid — Hypium every month, no Overhype.me watermark on your
 memes, private memes and no CAPTCHAs when you comment, the list the pricing
 page shows; your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); its AI identity memes went with PuLID in launch
 Phase 4, ledger [`docs/retired/README.md`](../retired/README.md)).
 Legendary can be bought as a recurring subscription or a one-time "Legendary
 for Life" purchase, and an admin can comp it to someone directly.
+
+Pictures are paid for in **[Hypium](../ai-context/glossary.md#hypium)**, the
+site's currency: "Hypium" on its own, "Hy" after a number, 1 Hy for one
+Overhype. It comes free once, in Hypium packs, or with every Legendary payment,
+and it never expires. Members and admins only ever read that name; the code and
+the data keep an older internal name (`credit_ledger`, `/me/credits`), and a build
+check stops the old word coming back into anything a person reads.
 
 The one thing worth understanding before anything else: **once an account
 exists, nobody sets its tier.** It's computed. At any moment, a user is
@@ -41,7 +48,7 @@ choice, never Legendary; see the deep spec for the mechanics.)
 Buying Legendary, or a Hypium pack, happens on Overhype.me's own checkout
 page, with Stripe's card form embedded in it — pick a plan (monthly or
 annual), pay without leaving the site, land on the profile page as Legendary
-(a pack lands on Pricing with its credits).
+(a pack lands on Pricing with its Hypium).
 Legendary for Life is no longer sold; a lifetime purchase made before that,
 and a lifetime grant from an admin, keep counting exactly as before. From
 there:
@@ -141,9 +148,9 @@ by hand. There is deliberately **no tier dropdown** — an admin cannot type
 account it is talking to, separately for test and live mode. Switching between
 test and live is refused, with the reason, unless the target mode's account
 checks out first, and the dev app refuses live mode outright. After a switch,
-memberships and credits bought in the other mode stop counting, and count
+memberships and Hypium bought in the other mode stop counting, and count
 again if it is switched back; nothing is deleted, and free or admin-granted
-credits count in both. Once an account is confirmed, the server still has to
+Hypium counts in both. Once an account is confirmed, the server still has to
 register the webhook Stripe sends its events to (a subscription starting, a
 refund); until that finishes, the status reads **Account verified — Stripe
 setup not finished**, with the step that failed if one did, rather than an
@@ -155,13 +162,13 @@ Once a day, with nobody starting it, the server reads Stripe, compares it with
 our own records in both directions, and puts right what it can, exactly as
 the lost Stripe message would have: access that should have ended is ended,
 access that should exist is restored, a payment never recorded is recorded,
-and credits are granted or taken back to match what was paid or refunded.
+and Hypium is granted or taken back to match what was paid or refunded.
 It also replays the lost messages it safely can. Every change is in the admin
 History. What it cannot fix waits on the panel, each item saying what is
 wrong, why it was not fixed and what to do; each also raises a phone alert
 once, and keeps the site's health check red until a later check confirms it
 is resolved. One kind waits on purpose: if a single run would end access or
-take credits from more than five members (a setting), none of those removals
+take Hypium from more than five members (a setting), none of those removals
 is made and the admin is asked to confirm, since that many at once is more
 likely a fault than a coincidence. **Check now** and a per-item **Repair from
 Stripe** are there for an admin who wants them, never required. Beside it, the
@@ -252,7 +259,7 @@ down.
 - **No member generates anything that costs per render today**, so nothing new
   reaches a member's spend record: the last such path went with PuLID in
   launch Phase 4 (ledger [`docs/retired/README.md`](../retired/README.md)),
-  and paid generation returns in Phase 7, on credits sold as packs and with
+  and paid generation returns in Phase 7, on Hypium sold as packs and with
   membership ([product strategy](../ai-context/product-strategy.md#what-is-paid)). The two spend limitations below
   describe the record as it stands and the gate as it will run again.
 - **Spend recorded during a past pricing outage is permanently missing, and
@@ -299,7 +306,7 @@ down.
   its original plan.
 - **A lost Stripe message is put right by the next daily check, not at
   once.** If Stripe can never deliver a message (a cancellation, a refund, a
-  purchase), the member's access and credits stay as they were until the
+  purchase), the member's access and Hypium stay as they were until the
   daily check finds it, usually within a day; a check that cannot read all of
   Stripe changes nothing and tries again within the hour. What it leaves for
   a person includes removals over the five-member brake, a payment it cannot

@@ -6,7 +6,7 @@
  * their money), so nothing here rotates (Q11: 3). No wording reveals who reacted, or what was done to whom
  * after a report.
  */
-import { CREDIT_KIND_WORDS, CREDIT_WORD, CREDITS_WORD, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
+import { CREDIT_KIND_WORDS, HY, HYPIUM, hy, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
 import { CATEGORY_WORDS } from "./reports/mail";
@@ -43,7 +43,7 @@ function people(n: number): string {
 }
 
 function credits(n: number): string {
-  return `${n} ${n === 1 ? CREDIT_WORD : CREDITS_WORD}`;
+  return hy(n);
 }
 
 /** Where a credit or membership entry opens: Profile's Membership and credits section, which holds the history. */
@@ -138,19 +138,19 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "credits_arrived": {
       const n = num(d, "credits") ?? 0;
       if (str(d, "lineKind") === "picture_removed_return") {
-        return v(`${capital(CREDIT_WORD)} returned`, `We removed your Overhype and returned the ${credits(n)} it cost.`,
+        return v(`${HY} returned`, `We removed your Overhype and returned the ${credits(n)} it cost.`,
           { link: { href: "/library", text: "Open your Library" } });
       }
-      return v(`${capital(CREDITS_WORD)} added`, `${capital(credits(n))} added to your balance.`,
+      return v(`${HYPIUM} added`, `${credits(n)} added to your balance.`,
         { details: detail("From", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
     }
     case "credits_taken_back":
-      return v(`${capital(CREDITS_WORD)} taken back`, `${capital(credits(num(d, "credits") ?? 0))} taken from your balance.`,
+      return v(`${HYPIUM} taken back`, `${credits(num(d, "credits") ?? 0)} taken from your balance.`,
         { details: detail("Why", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
     case "overhype_finished":
       return v("Overhype ready", "Your Overhype is ready.", { link: href ? { href, text: "See your Overhype" } : null });
     case "overhype_failed":
-      return v("Overhype didn't finish", `Your Overhype couldn't be made, so we returned its ${CREDIT_WORD}.`,
+      return v("Overhype didn't finish", `Your Overhype couldn't be made, so we returned its ${HY}.`,
         { link: factLink && { ...factLink, text: "Try the fact again" } });
     case "membership_started":
     case "membership_renewed":
@@ -188,10 +188,6 @@ const MEMBERSHIP_WORDS_BY_KIND: Partial<Record<ActivityKind, readonly [string, s
   membership_ending_undone: MEMBERSHIP_WORDS["subscription_end_undone"],
   membership_ended: MEMBERSHIP_WORDS["subscription_cancelled"],
 };
-
-function capital(w: string): string {
-  return w.charAt(0).toUpperCase() + w.slice(1);
-}
 
 /** A credit line's own words from the member's history, so the entry names it as the history does. */
 function lineWords(kind: string | null): string | null {

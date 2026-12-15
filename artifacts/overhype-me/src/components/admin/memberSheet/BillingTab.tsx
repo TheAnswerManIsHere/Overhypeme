@@ -307,8 +307,8 @@ function RecheckResult({ summary }: { summary: MemberStripeCheckSummary }) {
   if (summary.complete && summary.repaired.length === 0 && summary.remaining.length === 0 && summary.held.length === 0 && summary.notRepaired.length === 0) {
     lines.push({ tone: "ok", text: "Everything matched Stripe." });
   }
-  for (const r of summary.repaired) lines.push({ tone: "ok", text: `Put right: ${r.sentence}${r.removed ? " (this removed access or credits)" : ""}` });
-  for (const h of summary.held) lines.push({ tone: "warn", text: `Not applied, because it would remove access or credits beyond the limit set in Settings: ${h}` });
+  for (const r of summary.repaired) lines.push({ tone: "ok", text: `Put right: ${r.sentence}${r.removed ? " (this removed access or Hypium)" : ""}` });
+  for (const h of summary.held) lines.push({ tone: "warn", text: `Not applied, because it would remove access or Hypium beyond the limit set in Settings: ${h}` });
   for (const n of summary.notRepaired) lines.push({ tone: "bad", text: `Could not be put right (${n.reason}): ${n.sentence}` });
   const tried = new Set([...summary.held, ...summary.notRepaired.map((n) => n.sentence)]);
   for (const r of summary.remaining.filter((x) => !tried.has(x))) lines.push({ tone: "warn", text: `Needs a person, in Stripe's dashboard: ${r}` });
@@ -509,18 +509,18 @@ function CheckItems({ member, first, onDirty, onChanged }: { member: AdminMember
 function Purchases({ member, first }: { member: AdminMember; first: Page<MemberCreditPurchase> }) {
   const list = usePagedList(first, (offset) => loadPurchasesPage(member.id, offset));
   return (
-    <Section title="Credit purchases" testId="member-billing-purchases">
+    <Section title="Hypium purchases" testId="member-billing-purchases">
       {list.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No credit packs or membership credits bought.</p>
+        <p className="text-sm text-muted-foreground">No Hypium packs or membership Hypium bought.</p>
       ) : (
         <ul className="text-xs divide-y divide-border border border-border rounded-sm">
           {list.rows.map((p) => (
             <li key={p.id} className="px-2 py-1.5 space-y-0.5" data-testid={`member-billing-purchase-${p.id}`}>
               <div className="flex flex-wrap items-center gap-x-3">
                 <span className="text-muted-foreground font-mono">{formatShortDate(p.createdAt)}</span>
-                <span className="font-semibold">{p.kind === "pack" ? "Credit pack" : "Membership credits"}</span>
+                <span className="font-semibold">{p.kind === "pack" ? "Hypium pack" : "Membership Hypium"}</span>
                 <span>{formatAmount(p.amountCents, p.currency)}</span>
-                <span>{p.creditsGranted} credits, {p.creditsUnspent} unspent</span>
+                <span>{p.creditsGranted} Hy, {p.creditsUnspent} unspent</span>
                 {!p.livemode && <span className="text-muted-foreground">test mode</span>}
                 <StripeLink entity="payment_intents" id={p.stripePaymentIntentId} liveMode={p.livemode} />
               </div>
@@ -532,7 +532,7 @@ function Purchases({ member, first }: { member: AdminMember; first: Page<MemberC
                 </p>
               )}
               {p.suggestedRefundCents > 0 && (
-                <p className="text-muted-foreground">A refund of the unspent credits would be {formatAmount(p.suggestedRefundCents, p.currency)}.</p>
+                <p className="text-muted-foreground">A refund of the unspent Hy would be {formatAmount(p.suggestedRefundCents, p.currency)}.</p>
               )}
             </li>
           ))}

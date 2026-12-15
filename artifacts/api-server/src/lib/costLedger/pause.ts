@@ -67,7 +67,7 @@ export const AI_PAUSED_CODE = "AI_PAUSED";
  */
 export const AI_PAUSED_ERROR_CODE = "ai_paused";
 /** What a member reads wherever a paid action is refused (plan, Summary item 2). */
-export const AI_PAUSED_MEMBER_MESSAGE = "AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.";
+export const AI_PAUSED_MEMBER_MESSAGE = "AI pictures are paused for a moment. Nothing was taken from your Hypium. Please try again later.";
 
 /** Why new paid AI work is refused: the stop, the tripwire, or this server could not confirm the state. */
 export type AiPauseReason = "stop" | "tripwire" | "unconfirmed";

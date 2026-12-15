@@ -15,7 +15,7 @@ async function expectLandedOnPack(page: Page): Promise<void> {
   // The landing runs a frame after the page settles.
   await page.waitForTimeout(150);
   const pack = page.getByTestId("pricing-offer-pack");
-  await expectInViewUncovered(page, pack.getByRole("heading", { name: "Credit pack" }), "the pack's name");
+  await expectInViewUncovered(page, pack.getByRole("heading", { name: "Hypium pack" }), "the pack's name");
   await expectInViewUncovered(page, page.getByTestId("pricing-offer-pack-price"), "the pack's price");
   await expectInViewUncovered(page, page.getByTestId("credit-pack-buy"), "the pack's Buy button");
 }
@@ -129,7 +129,7 @@ test.describe("Pricing entry points (#1502)", () => {
     });
   }
 
-  test("phone, free account: Profile shows Go Legendary at the top and Get more credits on the Credits card", async ({ page }) => {
+  test("phone, free account: Profile shows Go Legendary at the top and Get more Hypium on the Hypium card", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await stubPricingReads(page);
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
@@ -140,7 +140,7 @@ test.describe("Pricing entry points (#1502)", () => {
     await expectLandedOnPack(page);
   });
 
-  test("phone, Legendary account: no Go Legendary, and Get more credits is still there", async ({ page }) => {
+  test("phone, Legendary account: no Go Legendary, and Get more Hypium is still there", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await stubPricingReads(page);
     await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);

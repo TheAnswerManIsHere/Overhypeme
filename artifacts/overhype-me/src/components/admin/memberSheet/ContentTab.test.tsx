@@ -60,11 +60,11 @@ describe("Content and safety", () => {
     expect(within(memes).getByText("Safety").closest("a")?.getAttribute("href")).toBe("/admin/safety");
   });
 
-  it("says what happened to a failed attempt's credit and links to its trace", async () => {
+  it("says what happened to a failed attempt's Hy and links to its trace", async () => {
     mount(() => json(CONTENT));
     const attempts = await screen.findByTestId("member-attempts");
     expect(within(attempts).getByText("Failed")).toBeTruthy();
-    expect(within(attempts).getByText("Credit spent and not returned.")).toBeTruthy();
+    expect(within(attempts).getByText("Hy spent and not returned.")).toBeTruthy();
     const trace = within(attempts).getByText("Trace").closest("a")?.getAttribute("href");
     expect(trace).toBe(`/admin/trace?q=${encodeURIComponent("/api/admin/eval/attempts/42/image")}`);
   });

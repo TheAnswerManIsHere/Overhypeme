@@ -37,7 +37,7 @@ const SURFACES: { path: string; page: string }[] = [
   { path: "/facts/1/meme", page: "making-memes" },
   { path: "/facts/1/overhype", page: "overhypes" },
   { path: "/submit", page: "submitting-facts" },
-  { path: "/pricing", page: "credits-and-membership" },
+  { path: "/pricing", page: "hypium-and-membership" },
   { path: "/login", page: "signing-in" },
   { path: "/signup", page: "signing-in" },
   { path: "/forgot-password", page: "signing-in" },
@@ -156,7 +156,7 @@ test.describe("member help", () => {
 
   test("Still stuck chooses the contact category, fresh and from the contact page's own help", async ({ page }) => {
     await seedIdentity(page);
-    await page.goto("/help/credits-and-membership");
+    await page.goto("/help/hypium-and-membership");
     await page.getByTestId("member-help-contact").click();
     await expect(page).toHaveURL(/\/support\?category=billing/);
     await expect(page.getByLabel(/What's it about/i)).toHaveValue("billing");
@@ -230,7 +230,7 @@ test.describe("member help", () => {
   // Review round 1 (Codex 4805508717): sections of a /help page are history entries.
   test("Back moves between the sections chosen on a help page, then leaves it", async ({ page }) => {
     await page.goto("/help");
-    await page.goto("/help/credits-and-membership");
+    await page.goto("/help/hypium-and-membership");
     const body = page.getByTestId("member-help-body");
     await expect(body.locator("h1")).toBeVisible();
     const sections = await body.locator("h2").evaluateAll((hs) => hs.map((h) => h.id));
@@ -242,11 +242,27 @@ test.describe("member help", () => {
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
     }
     await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`/help/credits-and-membership#${sections[0]}$`));
+    await expect(page).toHaveURL(new RegExp(`/help/hypium-and-membership#${sections[0]}$`));
     await expect(body.locator(`h2[id="${sections[0]}"]`)).toBeInViewport();
     await page.goBack();
-    await expect(page).toHaveURL(/\/help\/credits-and-membership$/);
+    await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/help$/);
+  });
+
+  // Phase 17 plan 2, increment 1 (A2): the page and its passages were renamed with the currency;
+  // a link in an old email or support reply still opens its answer, and Back does not bounce through it.
+  test("the old credits page and passage addresses open their Hypium answers", async ({ page }) => {
+    await page.goto("/help");
+    await page.goto("/help/credits-and-membership#what-are-credits");
+    await expect(page).toHaveURL(/\/help\/hypium-and-membership#what-is-hypium$/);
+    const body = page.getByTestId("member-help-body");
+    await expect(body.locator('h2[id="what-is-hypium"]')).toBeInViewport();
+    await page.goto("/help/credits-and-membership");
+    await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
+    await page.goto("/help/overhypes#do-i-get-my-credit-back-if-my-overhype-is-removed");
+    await expect(page).toHaveURL(/\/help\/overhypes#do-i-get-my-hy-back-if-my-overhype-is-removed$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
   });
 });

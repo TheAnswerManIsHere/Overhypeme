@@ -28,9 +28,9 @@ describe("CreditPurchases", () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ rows: [], total: 0 }) }) as Response);
     vi.stubGlobal("fetch", fetchMock);
     render(<CreditPurchases />);
-    fireEvent.change(screen.getByLabelText("Search credit purchases"), { target: { value: "pat" } });
+    fireEvent.change(screen.getByLabelText("Search Hypium purchases"), { target: { value: "pat" } });
     fireEvent.click(screen.getByRole("button", { name: /Search/ }));
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => String((c as unknown[])[0]).includes("search=pat"))).toBe(true));
-    expect(await screen.findByText("No credit purchases match that search.")).toBeTruthy();
+    expect(await screen.findByText("No Hypium purchases match that search.")).toBeTruthy();
   });
 });

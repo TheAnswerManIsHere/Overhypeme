@@ -99,7 +99,7 @@ function checkRunLine(d: Detail): string | null {
 const REPAIR_OUTCOME: Record<string, string> = {
   repaired: "repaired from Stripe",
   nothing_to_change: "nothing to change: already matched Stripe",
-  held: "held: it would remove access or credits, over the run's limit",
+  held: "held: it would remove access or Hypium, over the run's limit",
   refused: "refused",
   failed: "failed",
 };

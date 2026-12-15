@@ -454,7 +454,7 @@ describe("the webhook routes a pack's events", () => {
     const { pi } = stripe.buy(customer, userId);
     stripe.refund(pi, 499);
     const early = event("charge.refunded", { id: "ch_x", payment_intent: pi, amount: 499, amount_refunded: 499, currency: "usd", customer });
-    await assert.rejects(processAuthenticEvent(stripe.api(), early, "webhook"), /retryable prepare failure \(credit pack\): source_unknown/);
+    await assert.rejects(processAuthenticEvent(stripe.api(), early, "webhook"), /retryable prepare failure \(Hypium pack\): source_unknown/);
   });
 
   it("a dispute event for a pack reconciles it", async () => {

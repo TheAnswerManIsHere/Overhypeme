@@ -175,7 +175,7 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
     rows.push({
       key: "disputes", urgency: "today",
       title: `${plural(d.count, "payment dispute needs", "payment disputes need")} a response`,
-      detail: d.source === "records" ? "Stripe not reachable — from our records, no deadlines" : "Memberships and credit packs; Stripe's deadline applies",
+      detail: d.source === "records" ? "Stripe not reachable — from our records, no deadlines" : "Memberships and Hypium packs; Stripe's deadline applies",
       when: d.nextDueBy ? until(d.nextDueBy, now) : d.source === "records" ? "deadline not available" : "",
       hot: !!d.nextDueBy && new Date(d.nextDueBy).getTime() - now.getTime() < 48 * 3_600_000,
       href: "/admin/refunds-disputes", action: "Open disputes",

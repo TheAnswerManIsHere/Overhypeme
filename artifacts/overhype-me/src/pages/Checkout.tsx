@@ -52,12 +52,12 @@ function usePublishableKey(): { key: string | null; failed: boolean; retry: () =
 
 /** What is being bought, in our words, and Stripe's live amount beside it. */
 function OrderSummary({ summary, amount }: { summary: CheckoutSummary | null; amount: string | null }) {
-  const name = summary?.name || (summary?.kind === "pack" ? "Credit pack" : "Legendary");
+  const name = summary?.name || (summary?.kind === "pack" ? "Hypium pack" : "Legendary");
   const detail = !summary ? null
-    : summary.kind === "pack" ? `${summary.credits} credits, bought once. They never expire.`
+    : summary.kind === "pack" ? `${summary.credits} Hy, bought once. Hy never expire.`
     : summary.interval === "year"
-      ? (summary.credits ? `${summary.credits} credits up front, billed yearly.` : "Billed yearly.")
-      : (summary.credits ? `${summary.credits} credits every month, billed monthly.` : "Billed monthly.");
+      ? (summary.credits ? `${summary.credits} Hy up front, billed yearly.` : "Billed yearly.")
+      : (summary.credits ? `${summary.credits} Hy every month, billed monthly.` : "Billed monthly.");
   const per = summary?.kind === "membership" ? (summary.interval === "year" ? " / year" : " / month") : "";
   return (
     <section aria-label="Order summary" className="border border-border bg-card p-4 md:p-6" data-testid="checkout-summary">

@@ -14,7 +14,7 @@ export const KIND_NOUN: Record<DeleteKind, string> = { meme: "meme", overhype: "
 /** Only what is true of each kind, beyond the restore promise. */
 const EXTRA: Record<DeleteKind, string[]> = {
   meme: ["It leaves Overhype.me now.", CACHED_COPY_NOTICE],
-  overhype: ["It leaves Overhype.me now.", CACHED_COPY_NOTICE, "Its credit is not returned."],
+  overhype: ["It leaves Overhype.me now.", CACHED_COPY_NOTICE, "Its Hy is not returned."],
   photo: ["Memes and Overhypes you made with it stay as they are."],
   background: [],
 };

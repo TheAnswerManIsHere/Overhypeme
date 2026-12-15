@@ -239,7 +239,7 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
     granted = inserted.length > 0;
     const [lot] = await tx.select({ id: creditLedgerTable.id, userId: creditLedgerTable.userId }).from(creditLedgerTable)
       .where(and(eq(creditLedgerTable.kind, ledgerKind), eq(creditLedgerTable.ref, g.ledgerRef))).limit(1);
-    if (!lot || lot.userId !== g.userId) throw new Error(`credit ${g.purchaseKind} ${g.ledgerRef}: its grant belongs to another account`);
+    if (!lot || lot.userId !== g.userId) throw new Error(`Hypium ${g.purchaseKind} ${g.ledgerRef}: its grant belongs to another account`);
     await tx.insert(creditPurchasesTable).values({
       userId: g.userId, kind: g.purchaseKind, providerRef: g.paymentIntentId, checkoutSessionId: g.sessionId,
       invoiceId: g.invoiceId, priceId: g.priceId,

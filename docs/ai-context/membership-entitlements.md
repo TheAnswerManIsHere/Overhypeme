@@ -640,6 +640,15 @@ Stripe failure; its reinstatement path re-verified the retained sources.
 
 ## Credits
 
+**What a person reads is Hypium** (Q44; Phase 17 plan 2, increment 1): "Hypium"
+as a mass noun, "Hy" after a number, "Hypium pack". This section, the code and
+the data keep the internal name *credit* (`credit_ledger`, `credit_purchases`,
+the ledger kinds, `/me/credits`, the Stripe metadata keys). The words live in
+`lib/api-zod/src/creditLedger.ts` (`HYPIUM`, `HY`, `hy(n)`, `HYPIUM_PACK`),
+re-exported for the site by `artifacts/overhype-me/src/lib/creditWord.ts`;
+`scripts/check-currency-word.mjs` fails the build on "credit" in text a person
+reads, save the named non-currency senses.
+
 Launch Phase 7 (plan `docs/plans/PLAN_PHASE7_IMAGE_OFFERING.md` §1, approved
 by David 2026-11-25; increment 1, Issue #1295). **Credits are not an
 entitlement and never touch `membership_tier`**: an account's credits pay for

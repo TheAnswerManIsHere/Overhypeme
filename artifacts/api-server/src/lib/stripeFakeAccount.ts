@@ -125,7 +125,7 @@ export class FakeStripeAccount {
       [MEMBERSHIP_CREDITS_KEYS.month]: String(FAKE_MONTHLY_CREDITS),
       [MEMBERSHIP_CREDITS_KEYS.year]: String(FAKE_ANNUAL_CREDITS),
     }));
-    this.products.set(FAKE_PACK_PRODUCT_ID, product(FAKE_PACK_PRODUCT_ID, "Credit pack (fake account)", {
+    this.products.set(FAKE_PACK_PRODUCT_ID, product(FAKE_PACK_PRODUCT_ID, "Hypium pack (fake account)", {
       [CREDIT_PACK_METADATA_KEY]: "true",
       [CREDIT_PACK_CREDITS_KEY]: String(FAKE_PACK_CREDITS),
     }));

@@ -55,7 +55,7 @@ Two senses, told apart by context:
 
 1. **An Overhype (a member's AI picture of a fact)**, since 2026-11-28. It is
    drawn from one of the fact's gags with the member's own photo of themselves
-   or their pet, costs one credit, and is made from the fact page's "Overhype
+   or their pet, costs 1 Hy, and is made from the fact page's "Overhype
    me". It has its own page at `/o/:slug`, public or private like a meme, and
    can be turned into a meme. Stored as a `user_ai_images` row of
    `image_type = 'member_picture'`; the generation attempt is its record of how
@@ -217,6 +217,34 @@ when triage opens a review with no usable verdict, and stores it on the review
 (`pending_reviews.duplicate_outcome`); the submit page shows a preview of the
 same verdict. **Advisory, never a gate.**
 → [architecture-map](./architecture-map.md)
+
+### Hypium
+
+What an AI picture is paid with, written "Hypium" as a mass noun and "Hy"
+after a number: 1 Hy, one picture (Q44, David 2026-12-12; the code calls it a
+[credit](#credit)). Never "Hypiums" or "a Hypium". In the lore it is an element:
+symbol Hy, atomic number ∞, atomic mass Exaggerated, naturally occurring only in
+Legends; its icon is a six-sided coin stamped Hy, drawn soft for the balance,
+thick on Pricing and as a stack on packs (Q52). An account has one balance,
+which never expires: the sum of its `credit_ledger` rows. Hypium comes free
+once (when the account is first verified), in a [Hypium pack](#hypium-pack),
+or with a membership, and an admin can add or remove it with a note. Separate
+from the [membership tier](#membership-tier): Hypium never makes an account
+Legendary, and being Legendary is not a balance. A build check
+(`scripts/check-currency-word.mjs`) refuses "credit" in text a person reads.
+→ [membership-entitlements](./membership-entitlements.md#credits)
+
+### Hypium pack
+
+A one-time purchase of [Hypium](#hypium): $2.99 for 10 Hy at launch prices
+(Q48: 1), with several packs in one checkout (Plan 2, increment 2). Stored as a
+`credit_purchases` row of kind `pack`.
+
+### Redo
+
+A Legendary member's once-a-membership-month return of one Overhype delivered
+that month, for 1 Hy back (David, 2026-12-13; Q64: 2, Q66: 2). Specified in
+Phase 17 plan 2 and built in its increment 3; until then nothing offers it.
 
 ### Ingestion funnel
 
@@ -1113,11 +1141,11 @@ same thing as being signed out or having skipped [onboarding](#onboarding).
 
 ### Legendary
 
-The paid tier: credits every month, no Overhype.me watermark, private memes
+The paid tier: Hypium every month, no Overhype.me watermark, private memes
 and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
 email is free for everyone). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in
-launch Phase 4; Phase 7 brings AI pictures back on credits, which anyone can
+launch Phase 4; Phase 7 brings AI pictures back on Hypium (then called credits), which anyone can
 buy and membership adds monthly: [product strategy](./product-strategy.md#what-is-paid).)
 Bought as a monthly or annual subscription, held from an earlier
 [Legendary for Life](#legendary-for-life) purchase, or comped by an admin.
@@ -1288,21 +1316,17 @@ regardless of what the column says.
 
 ### Credit
 
-What an AI picture is paid with: one credit, one picture (launch Phase 7,
-[product strategy](./product-strategy.md#what-is-paid)). An account has one
-balance, which never expires: the sum of its `credit_ledger` rows. Credits come
-free once (when the account is first verified), in a pack, or with a membership,
-and an admin can add or remove them with a note. Separate from the
-[membership tier](#membership-tier): credits never make an account Legendary,
-and being Legendary is not a balance.
-→ [membership-entitlements](./membership-entitlements.md#credits)
+The code's name for [Hypium](#hypium): tables (`credit_ledger`,
+`credit_purchases`), columns, ledger kinds, routes and Stripe metadata keys keep
+"credit"; nothing a person reads does (Phase 17 plan 2, increment 1).
+→ [Hypium](#hypium)
 
 ### Credit lot
 
-One grant of credits, remembered with its source (the free credit, a pack's
+One grant of [Hypium](#hypium), remembered with its source (the free Hy, a pack's
 payment, a membership invoice, an admin's addition). Spending and removals draw
 on the oldest lots first and name the lot they drew on, so the ledger can say
-how many of a purchase's credits are unspent, which a refund of that purchase
+how many of a purchase's Hy are unspent, which a refund of that purchase
 needs.
 → [membership-entitlements](./membership-entitlements.md#credits)
 

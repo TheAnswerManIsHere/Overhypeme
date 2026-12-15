@@ -81,13 +81,13 @@ export async function isReturnedPicture(attemptId: number, tx: Executor = db): P
 /** Thrown inside a paid call's authorisation when the picture's credit was already returned. */
 export class PictureReturnedError extends Error {
   constructor(readonly attemptId: number) {
-    super(`member picture ${attemptId} was stopped and its credit returned`);
+    super(`member picture ${attemptId} was stopped and its Hy returned`);
     this.name = "PictureReturnedError";
   }
 }
 
 /** The words a returned picture that had no failure of its own is left with. */
-export const RETURNED_MESSAGE = "This picture finished after it had been stopped and its credit returned.";
+export const RETURNED_MESSAGE = "This picture finished after it had been stopped and its Hy returned.";
 
 /**
  * Leave a returned picture reading failed, whatever its error column held:

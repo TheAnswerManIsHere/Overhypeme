@@ -105,7 +105,7 @@ notifications; library tabs.
 and one AI picture per verified account**; no templates, no stock photos, no
 user-facing text-to-image, and no pictures of generic people as meme
 backgrounds. **AI pictures of a real person** (yourself or a friend) cost
-credits, from the engine matched to the look
+Hypium, from the engine matched to the look
 ([product strategy](./product-strategy.md#pictures-and-engines)). Each
 fact shows **an example picture for each approved gag** (its male one; female
 and pet examples are optional and not shown,
@@ -133,13 +133,16 @@ construction — the inventory's D9 boundary); anonymous visitors browse,
 personalise text and see examples but render nothing, and download, save and
 share need a verified account; budget-reached states.
 
-**Paying (no existing purchases to honour):** one **credit** balance that never
-expires; a **credit pack** anyone can buy; and **membership**, monthly or
-annual, which adds credits every month and carries the perks: private memes,
-the branded watermark removed (free downloads carry one) and
-multiple saved reference photos. The balance is shown wherever credits are
-spent. Prices are placeholders until real bills at screen size are read
-([product strategy](./product-strategy.md#what-is-paid)). Early access, ad-free
+**Paying (no existing purchases to honour):** one **Hypium** balance that never
+expires (Hy after a number; the code calls it a credit); a **Hypium pack**
+anyone can buy, $2.99 for 10 Hy, several in one checkout; and **membership**,
+$4.99 a month with 20 Hy or $39.99 a year with 240 Hy up front, which carries
+the perks: private memes, the branded watermark removed (free downloads carry
+one), no ads, the meme limit lifted and a monthly redo. The balance is shown
+wherever Hypium is spent. These are the launch prices adopted on 2026-12-12
+(Q48: 1), built by Phase 17 plan 2
+([product strategy](./product-strategy.md#what-is-paid)); the Seed buys them
+with test cards. Early access, ad-free
 and priority rendering are grid rows with nothing to gate yet; the beta
 opt-in overlay that would give "early access" something to show is
 post-launch (see the cut list). **The entitlement grid is the definition.** Checkout, confirm,
@@ -205,7 +208,7 @@ to throw the baby out with the bathwater"*; the record's shape, David,
 2026-10-21: [decision](./decisions.md#2026-10-21--a-cut-features-record-is-a-ledger-row-plus-a-lessons-page-only-where-a-rebuild-needs-one)).
 
 Video (pipeline, legacy path, PuLID stage, video engines); PuLID everywhere;
-lifetime as a new sale (annual returns at launch, with credits —
+lifetime as a new sale (annual returns at launch, with Hypium —
 [product strategy](./product-strategy.md#what-is-paid)); Zazzle/merch and the Affiliate screen; Video
 Styles; templates; stock photos and **Pexels entirely**; the standalone
 hashtags page; dead admin files; Debug mode; route-visit counters; the tester
@@ -240,7 +243,7 @@ research leads behind them are `docs/plans/research/phase14-compliance/`.
   geolocation (Crimea) are enough.
 - Whether a picture hidden on report counts as removed under the TAKE IT DOWN
   Act (`PLAN_PHASE9_COMMUNITY_TAKEDOWN.md`); Phase 9's report forms.
-- Whether prepaid credits are stored value in any state.
+- Whether prepaid Hypium is stored value in any state.
 - Retention: a support mailbox end date and providers' ceilings; child-safety
   case rows kept after evidence deletion; a deleted account's id and email
   kept indefinitely in provenance records (`PLAN_IMAGE_TRACING.md`, David,

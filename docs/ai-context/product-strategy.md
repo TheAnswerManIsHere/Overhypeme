@@ -5,8 +5,9 @@
 > what Overhype.me sells, to whom, and how. Where an older document disagrees,
 > this one wins until that document is updated; the entry in
 > [`decisions.md`](./decisions.md) of the same date lists what it supersedes.
-> Prices and credit counts are **placeholders** until real bills at screen size
-> are read.
+> The launch prices were adopted on 2026-12-12 (Q48: 1) and the currency
+> renamed Hypium (Q44); both are recorded in [`decisions.md`](./decisions.md)
+> and replace this document's original placeholders.
 
 ## Direction
 
@@ -32,16 +33,18 @@ about a friend, sends it, and the friend arrives and makes one.
 
 ## What is paid
 
-- **Credits** make AI pictures. One credit is one picture. Credits never
+- **Hypium** (Hy) makes AI pictures. 1 Hy is one picture. Hy never
   expire, and there is one balance.
-- **A credit pack**, bought once by anyone.
+- **A Hypium pack**, bought once by anyone.
 - **Membership**, monthly or annual: the perks (no watermark, private memes)
-  plus credits added every month. (The photo avatar left the perks on
+  plus Hypium added every month. (The photo avatar left the perks on
   2026-11-23: a member's own photo is their picture, for everyone; Issue #849, [the rule](accounts-and-auth.md#a-members-picture).)
-- AI pictures are no longer members-only: anyone holding credits can make one.
+- AI pictures are no longer members-only: anyone holding Hypium can make one.
 
-Placeholder prices: pack $4.99 for 30 credits; membership $4.99 a month with 40
-credits, or $34.99 a year with 400.
+Launch prices (Q48: 1, 2026-12-12): a pack is $2.99 for 10 Hy, several packs
+in one checkout; Legendary is $4.99 a month with 20 Hy each paid month, or
+$39.99 a year with 240 Hy up front. Every Legendary member gets one redo each
+membership month (Phase 17 plan 2; it ships with that plan's increment 3).
 
 ## Pictures and engines
 
@@ -148,7 +151,7 @@ cards and merch; insurance. None of them holds the feature back at launch.
 
 ## After launch, in order of intent
 
-1. **Video:** "bring it to life" from a still, priced in credits.
+1. **Video:** "bring it to life" from a still, priced in Hypium.
 2. **Several people in one picture:** each uploaded photo tagged to a character
    in the fact (David's example: a photo of David and one of his dad).
 3. **Printed cards and merch**, the main revenue goal.
@@ -163,7 +166,7 @@ spending by anyone without an account. A signed-out visitor browses, personalise
 
 ## Still to be decided with data
 
-- Final prices and credit counts, from real bills at screen size.
+- Whether the launch prices hold, from real bills at screen size.
 - Which engine draws the per-fact examples.
 
 Counsel's view on a friend's photo waits for revenue, with the rest of the

@@ -13,13 +13,18 @@
 import { z } from "zod";
 
 /**
- * The noun a member reads for the picture currency, in one place for the server's words and the site's
- * (Phase 17 plan 1, Amendment 1): plan 2 of Phase 17 renames it, and every line says it through these.
- * The site's `lib/creditWord.ts` re-exports them.
+ * The currency's name, in one place for the server's words and the site's (Phase 17 plan 2, increment 1;
+ * PLAN_PHASE17_HYPIUM_PRICES.md, A1): "Hypium" as a mass noun, "Hy" after a number ("10 Hy", "1 Hy"),
+ * never "Hypiums" or "a Hypium"; the pack is a "Hypium pack". Internal names keep "credit". The site's
+ * `lib/creditWord.ts` re-exports these.
  */
-export const CREDIT_WORD = "credit";
-export const CREDITS_WORD = "credits";
-const capital = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+export const HYPIUM = "Hypium";
+export const HY = "Hy";
+export const HYPIUM_PACK = "Hypium pack";
+/** An amount of the currency, as a person reads it: "10 Hy", "1 Hy", "-3 Hy". */
+export function hy(n: number): string {
+  return `${n} ${HY}`;
+}
 
 export const CREDIT_KINDS = [
   "free_grant", "admin_grant", "admin_debit", "picture_spend", "picture_return",
@@ -30,14 +35,14 @@ export type CreditKind = (typeof CREDIT_KINDS)[number];
 
 /** Every ledger kind in plain words. The admin view shows these for its raw entries. */
 export const CREDIT_KIND_WORDS: Record<CreditKind, string> = {
-  free_grant: "Free credit for verifying your account",
-  pack_grant: "Credit pack",
-  membership_grant: "Membership credits",
+  free_grant: `Free ${HYPIUM} for verifying your account`,
+  pack_grant: HYPIUM_PACK,
+  membership_grant: `Legendary ${HYPIUM}`,
   admin_grant: "Added by Overhype support",
   admin_debit: "Removed by Overhype support",
   picture_spend: "Overhype",
-  picture_return: "Overhype credit returned",
-  picture_removed_return: `${capital(CREDIT_WORD)} returned: Overhype removed`,
+  picture_return: `${HY} returned for an Overhype`,
+  picture_removed_return: `${HY} returned: Overhype removed`,
   reversal: "Taken back after a refund or payment dispute",
   reversal_release: "Restored after a payment dispute",
   deficit_repay: "Moved to cover a balance below zero",
@@ -70,7 +75,7 @@ export type MemberPictureCreditState = (typeof MEMBER_PICTURE_STATES)[number];
 export const MEMBER_PICTURE_WORDS: Record<MemberPictureCreditState, string> = {
   in_progress: "Overhype in progress",
   delivered: "Overhype",
-  returned: "Overhype didn't render — credit returned",
+  returned: `Overhype didn't render — ${HY} returned`,
 };
 
 /**

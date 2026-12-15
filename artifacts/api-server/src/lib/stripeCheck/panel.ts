@@ -25,9 +25,9 @@ const KIND_TITLE: Record<StripeCheckKind, string> = {
   access_missing: "Access missing that is paid for",
   record_differs: "Membership record out of date",
   payment_unrecorded: "Payment with no record here",
-  credits_missing: "Credits not granted",
-  credits_not_taken_back: "Credits not taken back",
-  credits_owed_back: "Credits owed back",
+  credits_missing: "Hypium not granted",
+  credits_not_taken_back: "Hypium not taken back",
+  credits_owed_back: "Hypium owed back",
   dispute_unrecorded: "Dispute with no record here",
   dispute_differs: "Dispute record out of date",
   two_billable_subscriptions: "Two memberships billing",
@@ -58,9 +58,9 @@ function whatToDo(action: StripeCheckAction, explained: boolean, last: LastAttem
       if (last.kind === "held") {
         return {
           why: last.limit === 0
-            ? "It would remove access or credits, and every removal is held for a person (the limit is 0)."
-            : `It would remove access or credits, and the last check's removals reached ${last.members} members, more than its limit of ${last.limit}. None was applied.`,
-          todo: "Confirm in Stripe's dashboard that this member's access or credits should go, then press Repair from Stripe.",
+            ? "It would remove access or Hypium, and every removal is held for a person (the limit is 0)."
+            : `It would remove access or Hypium, and the last check's removals reached ${last.members} members, more than its limit of ${last.limit}. None was applied.`,
+          todo: "Confirm in Stripe's dashboard that this member's access or Hypium should go, then press Repair from Stripe.",
         };
       }
       if (last.kind === "not_repaired") {

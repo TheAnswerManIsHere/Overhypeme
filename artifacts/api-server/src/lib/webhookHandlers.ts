@@ -1237,7 +1237,7 @@ export async function processAuthenticEvent(stripe: StripeApi, event: Stripe.Eve
       throw new Error(`retryable prepare failure: ${prepared.entitlement.reason}`);
     }
     if (prepared.pack?.kind === "noop" && RETRYABLE_NOOP_REASONS.has(prepared.pack.reason)) {
-      throw new Error(`retryable prepare failure (credit pack): ${prepared.pack.reason}`);
+      throw new Error(`retryable prepare failure (Hypium pack): ${prepared.pack.reason}`);
     }
 
     // Phase B — apply. The claim and every domain write, one transaction, no

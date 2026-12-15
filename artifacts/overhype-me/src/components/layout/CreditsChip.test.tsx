@@ -39,16 +39,16 @@ describe("CreditsChip", () => {
     await waitFor(() => expect(chip.getAttribute("data-state")).toBe("failed"));
     expect(chip.getAttribute("href")).toBe("/pricing#credits");
     expect(chip.textContent).not.toMatch(/\d/);
-    expect(chip.getAttribute("aria-label")).toBe("Your credits. Get more credits");
+    expect(chip.getAttribute("aria-label")).toBe("Your Hypium. Get more Hypium");
   });
 
-  it.each([[7, "7", "7 credits"], [1, "1", "1 credit"], [0, "0", "0 credits"], [-3, "−3", "−3 credits"], [123456, "123456", "123456 credits"]])(
+  it.each([[7, "7", "7 Hy"], [1, "1", "1 Hy"], [0, "0", "0 Hy"], [-3, "−3", "−3 Hy"], [123456, "123456", "123456 Hy"]])(
     "shows a balance of %i as %s, named in its label",
     async (balance, shown, named) => {
       vi.stubGlobal("fetch", vi.fn(async () => ok(balance)));
       renderChip();
       expect((await screen.findByTestId("nav-credits-balance")).textContent).toBe(shown);
-      expect(screen.getByTestId("nav-credits-chip").getAttribute("aria-label")).toBe(`${named}. Get more credits`);
+      expect(screen.getByTestId("nav-credits-chip").getAttribute("aria-label")).toBe(`${named}. Get more Hypium`);
     },
   );
 

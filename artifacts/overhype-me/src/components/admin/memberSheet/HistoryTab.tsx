@@ -44,7 +44,7 @@ export function HistoryTab({ member }: TabProps) {
           />
         )}
       </TabRead>
-      <p className="text-xs text-muted-foreground">History began on 5 December 2026. Earlier admin changes appear only where they were already recorded: Legendary for Life grants, credit adjustments and handle replacements.</p>
+      <p className="text-xs text-muted-foreground">History began on 5 December 2026. Earlier admin changes appear only where they were already recorded: Legendary for Life grants, Hypium adjustments and handle replacements.</p>
     </Section>
   );
 }
