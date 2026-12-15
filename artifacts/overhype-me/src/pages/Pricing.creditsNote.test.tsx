@@ -1,5 +1,5 @@
 /**
- * @purpose The pricing page's credits note (launch Phase 7, increment 5; plan §5, Q8: 1; one layout since #1447): "Credits are not refunded if you delete your account." sits beneath the purchase controls whenever anything is on sale, and is absent when nothing can be bought.
+ * @purpose The pricing page's credits note (launch Phase 7, increment 5; plan §5, Q8: 1; one layout since #1447): "Hypium is not refunded if you delete your account." sits beneath the purchase controls whenever anything is on sale, and is absent when nothing can be bought.
  * @subsystem membership
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,7 +37,7 @@ describe("Pricing — the credits note", () => {
     serve(plan({ overhype_credits_monthly: "40", overhype_credits_annual: "400" }));
     render(<Pricing />);
     await waitFor(() => expect(screen.getAllByTestId("membership-credits-note")).toHaveLength(1));
-    expect(screen.getByTestId("membership-credits-note").textContent).toBe("Credits are not refunded if you delete your account.");
+    expect(screen.getByTestId("membership-credits-note").textContent).toBe("Hypium is not refunded if you delete your account.");
   });
 
   it("is absent when the catalogue offers nothing to buy", async () => {
