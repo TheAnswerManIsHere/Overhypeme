@@ -289,7 +289,7 @@ export default function Pricing() {
                 {offers.packs.map((o) => (
                   <div key={o.priceId} className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-card px-3 py-2">
                     <span className="text-[13px] text-foreground">
-                      {hy(o.credits)}, {formatDollars(o.unitAmount)}
+                      {o.credits != null && `${hy(o.credits)}, `}{formatDollars(o.unitAmount)}
                       {perLabel(o) && <span className="ml-1 text-muted-foreground">· {perLabel(o)}</span>}
                     </span>
                     <div className="w-20 shrink-0">
