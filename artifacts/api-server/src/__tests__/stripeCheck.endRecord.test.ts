@@ -56,6 +56,7 @@ import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setOperationalHealthDepsForTest, evaluateOperationalHealth } from "../lib/operationalHealth.js";
 import { __setStripeCheckDepsForTest, recordFindings, runStripeCheck, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
+import { catalogueInStep } from "./helpers/catalogueInStep.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { endRecordAsAdmin } from "../lib/stripeCheck/endRecord.js";
 import { checkAgainstStripe } from "../lib/stripeCheck/compare.js";
@@ -96,7 +97,7 @@ describe("Issue #1820: End this record, for a membership record Stripe does not 
     const acct = `acct_end_${RUN}_${accountIds.length}`;
     accountIds.push(acct);
     __setStripeCheckAccountForTest(() => acct);
-    __setStripeCheckDepsForTest({ repairs: false });
+    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, repairs: false });
     __setAlertCaptureForTest(() => undefined);
   });
 
@@ -344,7 +345,7 @@ describe("Issue #1820: End this record, for a membership record Stripe does not 
     assert.equal(raw.complete, true, raw.incomplete.join("; "));
     assert.deepEqual(raw.findings.filter((f) => f.objectId === sub.subscription.id), [], "the comparison does not reconsider an ended record");
 
-    __setStripeCheckDepsForTest({ repairs: true });
+    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, repairs: true });
     const after = await check();
     assert.equal(after.complete, true, `the run completes: ${after.incomplete.join("; ")}`);
     const open = await items();
@@ -507,7 +508,7 @@ describe("Issue #1820: End this record, for a membership record Stripe does not 
     assert.equal(raw.complete, true, raw.incomplete.join("; "));
     assert.deepEqual(raw.findings.filter((f) => f.objectId === opened.dispute.id).map((f) => f.kind), ["dispute_differs"], JSON.stringify(raw.findings));
     assert.deepEqual(raw.findings.filter((f) => f.objectId === life.paymentIntent.id), [], "nothing about the ended payment's access");
-    __setStripeCheckDepsForTest({ repairs: true });
+    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, repairs: true });
     const run = await check();
     assert.equal(run.complete, true, run.incomplete.join("; "));
     const [d] = await db.select().from(entitlementSourceDisputesTable).where(eq(entitlementSourceDisputesTable.stripeDisputeId, opened.dispute.id));

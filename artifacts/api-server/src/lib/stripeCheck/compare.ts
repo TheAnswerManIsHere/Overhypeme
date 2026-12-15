@@ -103,6 +103,7 @@ const ACTION_OF: Record<StripeCheckKind, StripeCheckAction> = {
   no_owner: "another_action",
   unverifiable: "another_action",
   unreadable: "reread",
+  catalogue_differs: "another_action",
 };
 
 export interface Finding {

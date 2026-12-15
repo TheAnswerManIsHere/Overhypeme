@@ -36,6 +36,10 @@ export const STRIPE_CHECK_KINDS = [
   "no_owner",
   "unverifiable",
   "unreadable",
+  // The active account's catalogue or its mirror disagrees with the launch
+  // definition (Phase 17, Plan 2, B3; migration 0234). Never repaired by the
+  // check: a person corrects the catalogue.
+  "catalogue_differs",
 ] as const;
 export type StripeCheckKind = typeof STRIPE_CHECK_KINDS[number];
 
@@ -75,7 +79,7 @@ export const stripeCheckItemsTable = pgTable("stripe_check_items", {
   uniqueIndex("stripe_check_items_identity_uq").on(t.accountId, t.livemode, t.objectId, t.kind),
   index("stripe_check_items_open_idx").on(t.accountId, t.livemode).where(sql`status = 'open'`),
   index("stripe_check_items_user_idx").on(t.userId),
-  check("stripe_check_items_kind_chk", sql`${t.kind} IN ('access_kept','access_missing','record_differs','payment_unrecorded','credits_missing','credits_not_taken_back','credits_owed_back','dispute_unrecorded','dispute_differs','two_billable_subscriptions','no_owner','unverifiable','unreadable')`),
+  check("stripe_check_items_kind_chk", sql`${t.kind} IN ('access_kept','access_missing','record_differs','payment_unrecorded','credits_missing','credits_not_taken_back','credits_owed_back','dispute_unrecorded','dispute_differs','two_billable_subscriptions','no_owner','unverifiable','unreadable','catalogue_differs')`),
   check("stripe_check_items_action_chk", sql`${t.action} IN ('repair','another_action','reread')`),
   check("stripe_check_items_status_chk", sql`${t.status} IN ('open','resolved')`),
 ]);
@@ -118,6 +122,12 @@ export interface StripeCheckRunSummary {
   replayFailed?: number;
   /** Missed events left unreplayed because their object's repair was held, failed or refused. */
   replayWithheld?: number;
+  /**
+   * The catalogue's own outcome (Phase 17, Plan 2, B3), apart from the
+   * payments read: unreadable never makes the run incomplete, never stops a
+   * repair, and never resolves a catalogue finding. Absent on runs before it.
+   */
+  catalogue?: { readable: true; findings: number; mirrorInStep: boolean | null } | { readable: false; reason: string };
 }
 
 /** One repaired finding as the panel lists it. */

@@ -817,7 +817,8 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
       const ticks = [
         ["Stripe credentials reachable (publishable key found)", null],
         ["Stripe products configured in dashboard", true],
-        ["Membership prices available (monthly, annual, or legendary for life)", true],
+        // Ticked only once Offers has compared an account that matches; the fake catalog keeps the placeholder prices until Phase 17, Plan 2, increment 2b.
+        ["The launch offers match in the account selling now (compared in Offers below)", null],
         ["Webhook signing secret available (one of the per-mode env vars below)", null],
       ] as const;
       for (const [text, ticked] of ticks) {
