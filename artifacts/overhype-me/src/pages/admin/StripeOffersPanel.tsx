@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { formatAmount } from "@/components/subscriptionHelpers";
 
 export interface Target {
   target: "test" | "live";
@@ -61,7 +62,7 @@ const FIELD_WORDS: Record<string, string> = {
 
 function money(unitAmount: number | null, currency: string, interval: string | null): string {
   if (unitAmount == null) return "no fixed amount";
-  const base = currency.toLowerCase() === "usd" ? `$${(unitAmount / 100).toFixed(2)}` : `${(unitAmount / 100).toFixed(2)} ${currency.toUpperCase()}`;
+  const base = formatAmount(unitAmount, currency);
   return interval ? `${base} a ${interval}` : `${base} once`;
 }
 
@@ -184,7 +185,7 @@ export function StripeOffersPanel({ onActiveComparison }: { onActiveComparison?:
                       {o.status === "matches" ? <CheckCircle className="w-4 h-4 text-green-400 shrink-0 mt-0.5" /> : <XCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />}
                       <div className="min-w-0">
                         <p className="font-semibold text-foreground">
-                          {def?.label ?? o.offer}: {o.status === "matches" ? "matches" : o.status === "missing" ? "missing" : "differs"}
+                          {def?.label ?? o.offer}: {o.status}
                         </p>
                         {def && <p className="text-muted-foreground">Approved: {offerPrice(def)}, {def.hy} Hy.</p>}
                         {o.matched && <p className="font-mono text-xs break-all">{o.matched.priceId} · {o.matched.productName}</p>}

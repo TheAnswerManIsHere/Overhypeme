@@ -75,6 +75,3 @@ export async function compareTarget(target: CatalogueTarget, now: () => Date = (
     return { readable: false, readAt: startedAt.toISOString(), reason: err instanceof Error ? err.message : String(err) };
   }
 }
-
-export { compareCatalogue, readCatalogue, readMirror } from "./compare";
-export type { CatalogueComparison } from "./compare";

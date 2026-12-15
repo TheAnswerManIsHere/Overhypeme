@@ -129,9 +129,3 @@ export function classifyPrice(price: ClassifiablePrice, product: ClassifiablePro
   if (!product.active) fields.push("product_archived");
   return fields.length === 0 ? { kind: "match", offer: slot } : { kind: "differs", offer: slot, fields };
 }
-
-/** "$2.99", "$4.99 a month", "$39.99 a year": an offer's price in words. */
-export function priceWords(o: Pick<OfferDefinition, "unitAmount" | "interval">): string {
-  const amount = `$${(o.unitAmount / 100).toFixed(2)}`;
-  return o.interval === "month" ? `${amount} a month` : o.interval === "year" ? `${amount} a year` : amount;
-}

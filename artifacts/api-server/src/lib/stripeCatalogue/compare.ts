@@ -12,6 +12,7 @@ import type Stripe from "stripe";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import type { StripeCatalogueApi } from "../stripeApi";
+import { listAllPages } from "../entitlementVerification";
 import {
   CATALOGUE_CURRENCY,
   LAUNCH_OFFERS,
@@ -24,9 +25,6 @@ import {
   type OfferKey,
   type OfferTag,
 } from "./definition";
-
-/** How many objects one list may page through before the read is called incomplete (Stripe lists 100 a page). */
-const MAX_LISTED = 2_000;
 
 export interface PriceRef {
   priceId: string;
@@ -106,14 +104,15 @@ export type CatalogueComparison =
     }
   | { readable: false; readAt: string; reason: string };
 
-/** Page a Stripe list to the end, or fail when it is longer than this read will vouch for. */
-async function listAll<T>(page: Stripe.ApiListPromise<T>, what: string): Promise<T[]> {
-  const items: T[] = [];
-  for await (const item of page) {
-    items.push(item);
-    if (items.length > MAX_LISTED) throw new Error(`more than ${MAX_LISTED} ${what}; the comparison does not vouch for a partial read`);
-  }
-  return items;
+/**
+ * Page a Stripe list to the end through the codebase's one bounded loop
+ * (`listAllPages`): a comparison drawn from part of a list is not one, so an
+ * incomplete list fails the whole read.
+ */
+async function listAll<T extends { id: string }>(fetchPage: Parameters<typeof listAllPages<T>>[0], what: string): Promise<T[]> {
+  const r = await listAllPages(fetchPage);
+  if (!r.complete) throw new Error(`the ${what} could not be listed completely: ${r.reason}`);
+  return r.items;
 }
 
 const productIdOf = (p: Stripe.Price) => (typeof p.product === "string" ? p.product : p.product.id);
@@ -130,7 +129,7 @@ function refOf(price: Stripe.Price, product: Stripe.Product | undefined): PriceR
 }
 
 /** Sellable: the price and its product are both active. Nothing else can be bought. */
-const sellable = (price: Stripe.Price, product: Stripe.Product | undefined): boolean => price.active && !!product?.active;
+const sellable = (price: { active: boolean }, product: { active: boolean } | null | undefined): boolean => price.active && !!product?.active;
 
 /**
  * Amounts and Hy counts a product's words state, checked against the offers it
@@ -172,21 +171,23 @@ export function compareCatalogue(read: {
 
   const offers: OfferReport[] = [];
   const extras: ExtraPrice[] = [];
-  const retained = new Set<string>();
+  /** Each kept price, by id, with the offer it is. */
+  const retained = new Map<string, OfferKey>();
   for (const offer of LAUNCH_OFFERS) {
-    const inSlot = classified.filter((x) => x.sellable && (x.c.kind === "match" || x.c.kind === "differs") && x.c.offer === offer.key);
-    const matches = inSlot.filter((x) => x.c.kind === "match");
+    const matches: typeof classified = [];
+    const differing: OfferReport["differing"] = [];
+    for (const x of classified) {
+      if (!x.sellable || (x.c.kind !== "match" && x.c.kind !== "differs") || x.c.offer !== offer.key) continue;
+      if (x.c.kind === "match") matches.push(x);
+      else differing.push({ ...refOf(x.price, x.product), fields: x.c.fields });
+    }
     // The one kept when two match: the product's default price, else the newest.
     const keep = matches.find((x) => x.product?.default_price === x.price.id)
       ?? [...matches].sort((a, b) => b.price.created - a.price.created)[0];
-    if (keep) retained.add(keep.price.id);
+    if (keep) retained.set(keep.price.id, offer.key);
     for (const x of matches) {
       if (x !== keep) extras.push({ ...refOf(x.price, x.product), reason: "duplicate", tag: offer.tag });
     }
-    const differing = inSlot.filter((x) => x.c.kind === "differs").map((x) => ({
-      ...refOf(x.price, x.product),
-      fields: (x.c as Extract<Classification, { kind: "differs" }>).fields,
-    }));
     offers.push({
       offer: offer.key,
       status: keep ? "matches" : differing.length > 0 ? "differs" : "missing",
@@ -201,35 +202,33 @@ export function compareCatalogue(read: {
   // Every sellable tagged price that is not kept is to be retired (2b's apply).
   const affected = new Set(classified.filter((x) => x.sellable && x.c.kind !== "not_offer" && !retained.has(x.price.id)).map((x) => x.price.id));
 
+  const byProduct = new Map<string, typeof classified>();
+  for (const x of classified) if (x.product) byProduct.set(x.product.id, [...(byProduct.get(x.product.id) ?? []), x]);
+
   const products: ProductReport[] = [];
+  const wording: WordingReport[] = [];
   for (const product of read.products) {
     if (!product.active || !tagOf(product)) continue;
-    const own = classified.filter((x) => x.product?.id === product.id);
-    const keeps = own.filter((x) => retained.has(x.price.id));
-    const retires = own.filter((x) => affected.has(x.price.id));
+    const own = byProduct.get(product.id) ?? [];
+    const kept = own.filter((x) => retained.has(x.price.id));
     const def = typeof product.default_price === "string" ? product.default_price : product.default_price?.id ?? null;
     products.push({
       productId: product.id,
       name: product.name,
       defaultPrice: def,
-      defaultIsObsolete: keeps.length > 0 && !!def && !retained.has(def),
-      shared: keeps.length > 0 && retires.length > 0,
+      defaultIsObsolete: kept.length > 0 && !!def && !retained.has(def),
+      shared: kept.length > 0 && own.some((x) => affected.has(x.price.id)),
     });
+    // Words are checked against the offers the product actually sells.
+    const carried = LAUNCH_OFFERS.filter((o) => kept.some((x) => retained.get(x.price.id) === o.key));
+    for (const field of ["description", "unit_label"] as const) {
+      for (const says of conflictingWords(product[field], carried)) wording.push({ productId: product.id, name: product.name, field, says });
+    }
   }
 
   const paymentLinks = read.paymentLinks
     .map((l) => ({ ...l, priceIds: l.priceIds.filter((id) => affected.has(id)) }))
     .filter((l) => l.priceIds.length > 0);
-
-  const wording: WordingReport[] = [];
-  for (const product of read.products) {
-    if (!product.active || !tagOf(product)) continue;
-    const carried = LAUNCH_OFFERS.filter((o) => classified.some((x) => x.product?.id === product.id && retained.has(x.price.id) && (x.c as { offer?: OfferKey }).offer === o.key));
-    if (carried.length === 0) continue;
-    for (const field of ["description", "unit_label"] as const) {
-      for (const says of conflictingWords(product[field], carried)) wording.push({ productId: product.id, name: product.name, field, says });
-    }
-  }
 
   const mirror = read.mirror === undefined ? undefined : read.mirror === null ? null : compareMirror(classified, read.mirror);
 
@@ -258,15 +257,14 @@ function compareMirror(
     seen.add(x.price.id);
     const m = mirror.get(x.price.id);
     const stripeSays = standing(x.c, x.sellable);
-    const mirrorSays = m ? standing(classifyPrice(m.price, m.product), m.price.active && !!m.product?.active) : "absent";
+    const mirrorSays = m ? standing(classifyPrice(m.price, m.product), sellable(m.price, m.product)) : "absent";
     if (mirrorSays !== stripeSays && !(mirrorSays === "absent" && !x.sellable)) behind.push({ priceId: x.price.id, stripe: stripeSays, mirror: mirrorSays });
   }
   // A mirrored price sellable there that Stripe no longer lists at all.
   for (const [priceId, m] of mirror) {
     if (seen.has(priceId)) continue;
     const c = classifyPrice(m.price, m.product);
-    const sellableThere = m.price.active && !!m.product?.active;
-    if (c.kind !== "not_offer" && sellableThere) behind.push({ priceId, stripe: "absent", mirror: standing(c, true) });
+    if (c.kind !== "not_offer" && sellable(m.price, m.product)) behind.push({ priceId, stripe: "absent", mirror: standing(c, true) });
   }
   return { inStep: behind.length === 0, behind };
 }
@@ -280,12 +278,12 @@ export async function readCatalogue(stripe: StripeCatalogueApi): Promise<{
   // Every price and product, archived included: an archived product's price
   // can still be active, and the report must say so rather than miss it.
   const [prices, products, links] = await Promise.all([
-    listAll(stripe.prices.list({ limit: 100 }), "prices"),
-    listAll(stripe.products.list({ limit: 100 }), "products"),
-    listAll(stripe.paymentLinks.list({ active: true, limit: 100 }), "payment links"),
+    listAll((p) => stripe.prices.list(p), "prices"),
+    listAll((p) => stripe.products.list(p), "products"),
+    listAll((p) => stripe.paymentLinks.list({ ...p, active: true }), "payment links"),
   ]);
   const paymentLinks = await Promise.all(links.map(async (l) => {
-    const lines = await listAll(stripe.paymentLinks.listLineItems(l.id, { limit: 100 }), "payment link lines");
+    const lines = await listAll((p) => stripe.paymentLinks.listLineItems(l.id, p), "payment link lines");
     return { id: l.id, url: l.url, priceIds: lines.map((li) => li.price?.id).filter((id): id is string => !!id) };
   }));
   return { prices, products, paymentLinks };

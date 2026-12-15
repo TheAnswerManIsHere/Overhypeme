@@ -444,6 +444,11 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
       .finally(() => { saving = false; });
   };
 
+  // Started now and read after the payments read: independent of it, and the slowest list this run makes.
+  const cataloguePending = deps.catalogue(live).catch((err: unknown): CatalogueComparison => ({
+    readable: false, readAt: deps.now().toISOString(), reason: err instanceof Error ? err.message : String(err),
+  }));
+
   let outcome: CheckOutcome;
   let deferred = new Set<string>();
   let explained = new Set<string>();
@@ -473,9 +478,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   // The catalogue is its own read with its own outcome (Phase 17, Plan 2, B3):
   // whether it could be read changes nothing about the payments read, its
   // repairs or its replay, and an unreadable catalogue resolves no catalogue item.
-  const catalogue = await deps.catalogue(live).catch((err: unknown): CatalogueComparison => ({
-    readable: false, readAt: deps.now().toISOString(), reason: err instanceof Error ? err.message : String(err),
-  }));
+  const catalogue = await cataloguePending;
   const catalogueFound = catalogue.readable ? catalogueFindings(catalogue) : [];
 
   let findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));
