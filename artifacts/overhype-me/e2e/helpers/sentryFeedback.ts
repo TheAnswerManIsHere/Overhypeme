@@ -19,6 +19,9 @@ export async function startSentryFeedback(page: Page): Promise<{ actor: Locator 
       beforeSend: () => null,
       integrations: [Sentry.feedbackIntegration({ colorScheme: "system" })],
     });
+    // What startMonitoring does after its own init, with a DSN.
+    const { guardFeedbackKeysWhenReady } = await import(/* @vite-ignore */ "/src/lib/feedbackKeys.ts");
+    guardFeedbackKeysWhenReady();
   });
   const host = page.locator("#sentry-feedback");
   await expect(host, "Sentry's feedback widget is mounted").toHaveCount(1);
@@ -64,4 +67,14 @@ export async function scrollLevelWith(scroller: Locator, target: Locator, over: 
   const [t, o] = [await target.boundingBox(), await over.boundingBox()];
   if (!t || !o) throw new Error("scrollLevelWith: both elements must be laid out");
   await scroller.evaluate((el, dy) => { el.scrollTop += dy; }, (t.y + t.height / 2) - (o.y + o.height / 2));
+}
+
+/** What holds focus inside Sentry's form: the focused element's tag and label, or null when focus is outside the form. */
+export async function focusInForm(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const root = document.getElementById("sentry-feedback")?.shadowRoot;
+    const el = root?.activeElement as HTMLElement | null | undefined;
+    if (!el || !el.closest("dialog")) return null;
+    return `${el.tagName.toLowerCase()}:${(el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("name") ?? "").trim()}`;
+  });
 }
