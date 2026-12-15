@@ -1971,6 +1971,38 @@ router.post("/admin/stripe/check/run", requireAdmin, bounded(), async (req: Requ
 });
 
 /**
+ * The offers screen (Phase 17, Plan 2, increment 2a, B3): the Stripe accounts
+ * this environment can compare, and one account's catalogue compared with the
+ * launch definition. Read-only: nothing here writes to Stripe, the mirror or
+ * the app's mode. Live is listed only by the published app.
+ */
+router.get("/admin/stripe/catalogue", requireAdmin, bounded(), async (_req: Request, res: Response) => {
+  try {
+    const { catalogueTargets } = await import("../lib/stripeCatalogue");
+    const { LAUNCH_OFFERS } = await import("../lib/stripeCatalogue/definition");
+    res.json({ targets: await catalogueTargets(), offers: LAUNCH_OFFERS });
+  } catch (err) {
+    logger.error({ err }, "[admin] catalogue targets read failed");
+    res.status(500).json({ error: "The Stripe accounts could not be listed" });
+  }
+});
+
+router.get("/admin/stripe/catalogue/compare", requireAdmin, bounded({
+  query: z.strictObject({ target: z.enum(["test", "live"]) }),
+}), async (req: Request, res: Response) => {
+  try {
+    const { catalogueTargets, compareTarget } = await import("../lib/stripeCatalogue");
+    const target = req.query.target as "test" | "live";
+    const info = (await catalogueTargets()).find((t) => t.target === target);
+    if (!info) { res.status(404).json({ error: "This environment cannot reach that Stripe account.", code: "target_unavailable" }); return; }
+    res.json({ target: info, comparison: await compareTarget(target) });
+  } catch (err) {
+    logger.error({ err }, "[admin] catalogue comparison failed");
+    res.status(500).json({ error: "The comparison could not be made" });
+  }
+});
+
+/**
  * Payment history (Issue #1275): every check, replay and repair from Stripe,
  * newest first, a page at a time; `before` is the previous page's
  * `nextBefore`. These actions belong to no fact, so this is the only screen

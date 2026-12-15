@@ -59,6 +59,12 @@ export function stripeCheckLinks(item: {
       : [{ label: `Search this Stripe account for ${item.objectId}`, href: search(item.objectId) }];
   }
 
+  if (item.kind === "catalogue_differs") {
+    // A catalogue finding names an offer, a price or a product; the catalogue page holds all three.
+    const catalogue: StripeCheckLink = { label: "Open the product catalogue in Stripe", href: `${base}/products` };
+    return item.objectId.startsWith("catalogue:") ? [catalogue] : [{ label: `Search Stripe for ${item.objectId}`, href: search(item.objectId) }, catalogue];
+  }
+
   const own: StripeCheckLink = page
     ? { label: `Open this ${page.words} in Stripe`, href: stripeDashboardUrl(page.entity, item.objectId, { liveMode: item.live }) }
     : { label: `Search Stripe for ${item.objectId}`, href: search(item.objectId) };

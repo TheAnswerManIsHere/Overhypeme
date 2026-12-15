@@ -58,6 +58,7 @@ import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setOperationalHealthDepsForTest, evaluateOperationalHealth } from "../lib/operationalHealth.js";
 import { __setStripeCheckDepsForTest, runStripeCheck, scheduledStripeCheck, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
+import { catalogueInStep } from "./helpers/catalogueInStep.js";
 import { JobInvocation, JobOwnershipLostError, runAsInvocation } from "../lib/jobFence.js";
 import { getVerifiedStripeClient } from "../lib/stripeClient.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
@@ -97,7 +98,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     accountIds.push(acct);
     __setStripeCheckAccountForTest(() => acct);
     // The comparison's own proof: every finding is recorded, none repaired (increment 4b's repairs are proven in phase10.stripeRepair.test.ts).
-    __setStripeCheckDepsForTest({ repairs: false });
+    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, repairs: false });
     alerts = [];
     __setAlertCaptureForTest((message, context) => {
       alerts.push({ title: message, extra: ((context as { extra?: Record<string, unknown> })?.extra ?? {}) });
@@ -437,11 +438,11 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     }).returning({ id: asyncJobsTable.id });
     const invocation = new JobInvocation(job!.id, STRIPE_CHECK_QUEUE, token);
     // Stripe answers; then the job is lost (its time limit passed) before the run records anything.
-    __setStripeCheckDepsForTest({ repairs: false, client: async () => { const c = await getVerifiedStripeClient(); invocation.stop("time limit"); return c; } });
+    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, repairs: false, client: async () => { const c = await getVerifiedStripeClient(); invocation.stop("time limit"); return c; } });
     try {
       await assert.rejects(runAsInvocation(invocation, () => runStripeCheck({ kind: "schedule" }, job!.id)), JobOwnershipLostError);
     } finally {
-      __setStripeCheckDepsForTest({ repairs: false });
+      __setStripeCheckDepsForTest({ catalogue: catalogueInStep, repairs: false });
       await db.delete(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
     }
     assert.deepEqual(await openItems(), [], "no finding recorded");

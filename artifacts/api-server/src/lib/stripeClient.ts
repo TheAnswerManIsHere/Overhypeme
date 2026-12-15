@@ -3,7 +3,7 @@ import { logger } from "./logger";
 import { adaptStripeSync } from "./stripeSyncAdaptations";
 import { stripeDriver } from "./stripeDriver.js";
 import { guardPool } from "@workspace/db";
-import type { StripeApi, StripeSyncApi } from "./stripeApi.js";
+import type { StripeApi, StripeCatalogueApi, StripeSyncApi } from "./stripeApi.js";
 import {
   readStripeLiveModeStrict,
   throttledRefusalFor,
@@ -203,6 +203,26 @@ export async function getVerifiedStripeClient(): Promise<{ client: StripeApi; li
  */
 export async function getUncachableStripeClient(): Promise<StripeApi> {
   return (await getVerifiedStripeClient()).client;
+}
+
+/**
+ * A client for one named catalogue target (Phase 17, Plan 2, B2): test mode is
+ * this environment's sandbox, live mode the live account. It is built for the
+ * target asked for, never from the mode the app is selling in, so comparing
+ * live while the published app sells in test mode leaves that mode, the
+ * memberships and the active mirror alone.
+ *
+ * Before any call it verifies that the key belongs to the account this
+ * environment declares for that mode (`verifyStripeAccount`), and live mode
+ * is refused outside the published app, exactly as for every other client.
+ * It can reach the catalogue and the payment links that sell it, and nothing
+ * else (`StripeCatalogueApi`).
+ */
+export async function getCatalogueStripeClient(liveMode: boolean): Promise<StripeCatalogueApi> {
+  const { secretKey } = await getCredentials(liveMode);
+  await verifyStripeAccount({ liveMode, secretKey });
+  const client: StripeApi = rawClientFactory ? (rawClientFactory(secretKey) as unknown as StripeApi) : stripeDriver().createClient(secretKey);
+  return { paymentLinks: client.paymentLinks, prices: client.prices, products: client.products };
 }
 
 export async function getStripePublishableKey(liveMode?: boolean) {
