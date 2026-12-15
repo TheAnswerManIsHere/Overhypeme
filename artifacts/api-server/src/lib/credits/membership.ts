@@ -174,6 +174,53 @@ async function creditsOfLines(
 }
 
 /**
+ * Every line of an invoice, paginated as the grant reads them (Issue #1921's fill): null when the invoice or
+ * a page could not be read, so the caller retries.
+ */
+export async function readInvoiceLines(stripe: StripeApi, invoiceId: string): Promise<Line[] | null> {
+  let invoice: Stripe.Invoice;
+  try {
+    invoice = await stripe.invoices.retrieve(invoiceId);
+  } catch (err) {
+    logger.warn({ err, invoiceId }, "membership credits: invoice could not be retrieved");
+    return null;
+  }
+  if (invoice.id !== invoiceId) return null;
+  if (invoice.lines && !invoice.lines.has_more) return invoice.lines.data;
+  const all = await listAllPages<Line>((p) => stripe.invoices.listLineItems(invoiceId, p));
+  return all.complete ? all.items : null;
+}
+
+/**
+ * The billing period of every qualifying line of an invoice — a full period of a membership price with a
+ * monthly or yearly period, as the grant qualifies them — for filling in a purchase recorded before its
+ * period was (Issue #1921). Null when a price could not be read (retryable).
+ */
+export async function qualifyingPeriods(stripe: StripeApi, lines: Line[]): Promise<Array<"month" | "year"> | null> {
+  const periods: Array<"month" | "year"> = [];
+  const prices = new Map<string, Stripe.Price>();
+  for (const line of lines) {
+    if (!isFullPeriodSubscriptionLine(line)) continue;
+    const id = priceIdOf(line);
+    if (!id) continue;
+    let price = prices.get(id);
+    if (!price) {
+      try {
+        price = await stripe.prices.retrieve(id, { expand: ["product"] });
+      } catch (err) {
+        logger.warn({ err, priceId: id }, "membership credits: price could not be retrieved");
+        return null;
+      }
+      prices.set(id, price);
+    }
+    if (!productGrantsMembership(price.product as Stripe.Product)) continue;
+    const period = creditPeriodOf(price);
+    if (period) periods.push(period);
+  }
+  return periods;
+}
+
+/**
  * Whether a subscription is this app's: the checkout route tags it (the
  * Stripe account is shared, decisions.md 2026-10-28). Used to decide whether
  * an invoice whose account is not linked yet is worth a redelivery.

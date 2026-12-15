@@ -302,6 +302,17 @@ export const RECURRING_TASKS = [
     graceMs: 6 * HOUR,
   },
   {
+    // Issue #1921: the facts a Hypium history line names, filled in for purchases and movements recorded before
+    // they were (lib/credits/historyFill.ts). Daily; a backlog asks for an earlier follow-up, and a purchase
+    // Stripe could not be read for is retried next run, so a late run costs only how specific old lines read.
+    id: "credit_history_fill",
+    label: "Hypium history: filling in older purchases' plans, packs and causes",
+    site: "index.ts",
+    cadenceMs: () => DAY,
+    firstRunMs: 12 * MINUTE,
+    graceMs: 6 * HOUR,
+  },
+  {
     id: "media_backup",
     label: "Media backup",
     site: "index.ts",
