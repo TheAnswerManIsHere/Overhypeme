@@ -13,41 +13,19 @@
  * rendering.
  */
 import { and, eq, sql } from "drizzle-orm";
-import { db, activityTypeEnum, factsTable, memesTable } from "@workspace/db";
+import { db, factsTable, memesTable } from "@workspace/db";
 import { logger } from "./logger";
 import { publiclyListable } from "./memeVisibility";
 
-export type ActivityKind = (typeof activityTypeEnum.enumValues)[number];
+import { recordActivity, type ActivityKind, type ActivityOccurrence } from "./activityRecord";
+
+export type { ActivityKind, ActivityOccurrence };
+export { recordActivity };
 
 /** A member's own just-done actions (Q55: 1): kept in storage, left out of the feed, its totals and its unread count. */
 export const RETIRED_ACTIVITY_KINDS = ["review_submitted", "comment_posted", "vote_cast"] as const satisfies readonly ActivityKind[];
 
 type Executor = Pick<typeof db, "execute">;
-
-export interface ActivityOccurrence {
-  /** Who the entry is for. */
-  userId: string;
-  kind: ActivityKind;
-  /** The occurrence identity: family plus the causing record, e.g. `report:41:outcome`. */
-  key: string;
-  /** What the feed words the entry from. Never shown raw. */
-  data: Record<string, unknown>;
-  /** When it happened; now when omitted. */
-  at?: Date;
-}
-
-/**
- * Record one occurrence in `exec` (the transition's transaction). A second delivery of the same occurrence
- * writes nothing. Returns whether a row was written.
- */
-export async function recordActivity(exec: Executor, o: ActivityOccurrence): Promise<boolean> {
-  const r = await exec.execute(sql`
-    INSERT INTO activity_feed (user_id, action_type, event_key, metadata, created_at)
-    VALUES (${o.userId}, ${o.kind}::activity_type, ${o.key}, ${JSON.stringify(o.data)}::jsonb, ${(o.at ?? new Date()).toISOString()}::timestamptz)
-    ON CONFLICT (user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
-    RETURNING id`);
-  return r.rows.length > 0;
-}
 
 /** Record one occurrence once its decision has committed: logged and swallowed on failure, never thrown. */
 export async function recordActivityAfterCommit(o: ActivityOccurrence): Promise<void> {

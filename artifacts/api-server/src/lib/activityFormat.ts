@@ -9,6 +9,7 @@
 import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
+import { CATEGORY_WORDS } from "./reports/mail";
 
 interface ActivityDetail { label: string; value: string }
 
@@ -70,6 +71,10 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
   const href = str(d, "href");
   const commentLink = factLink && { ...factLink, text: "See the comment" };
   const reportLink = openable && href ? { href, text: "View it" } : null;
+  const noun = nounOf(d, "itemKind");
+  const seeYour = (what: string) => (href ? { href, text: `See your ${what}` } : null);
+  const category = str(d, "category");
+  const reportedAs = detail("Reported as", category ? (CATEGORY_WORDS[category as keyof typeof CATEGORY_WORDS] ?? null) : null);
   const rejection = () => [...detail("Reason", reasonLabel(str(d, "rejectionReason"))), ...detail("Note", str(d, "adminNote"))];
 
   // An entry written before migration 0232 keeps its stored words and how they were shown.
@@ -100,13 +105,27 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
         { link: reportLink });
     case "reactions_received": {
       const n = Array.isArray(d["reactors"]) ? (d["reactors"] as unknown[]).length : 0;
-      return v("Reactions", `${people(n)} reacted to your ${nounOf(d, "itemKind")}.`, { link: href ? { href, text: `See your ${nounOf(d, "itemKind")}` } : null });
+      return v("Reactions", `${people(n)} reacted to your ${nounOf(d, "itemKind")}.`, { link: seeYour(noun) });
     }
     case "comment_on_your_fact":
       return v("New comment", "Someone commented on your fact.", { link: commentLink });
     case "made_from_your_fact":
       return v("Made from your fact", `Someone made ${str(d, "itemKind") === "overhype" ? "an Overhype" : "a meme"} from your fact.`,
         { link: href ? { href, text: "See it" } : null });
+    case "content_hidden":
+      return v("Hidden for review", `Your ${noun} is hidden while we review a report about it.`,
+        { details: reportedAs, link: seeYour(noun) });
+    case "content_removed":
+      return v("Removed", `We removed your ${noun} from the site.`, { details: reportedAs, link: { href: "/library", text: "Open your Library" } });
+    case "content_restored":
+      return v("Back on the site", `Your ${noun} is back on the site.`,
+        { link: seeYour(noun) });
+    case "overhype_fact_off":
+      return v("Fact taken off the site", "The fact your Overhype is made from was taken off the site, so only you can see your Overhype now.",
+        { link: seeYour("Overhype") });
+    case "overhype_fact_back":
+      return v("Fact back on the site", "The fact your Overhype is made from is back on the site, so everyone can see your Overhype again.",
+        { link: seeYour("Overhype") });
     default:
       return v("Update", "");
   }

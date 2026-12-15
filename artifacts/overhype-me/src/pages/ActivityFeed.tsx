@@ -11,7 +11,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import {
   Activity, CheckCircle2, XCircle, ClipboardList, MessageSquare, Flag, Heart, Sparkles,
-  FileText, Bell, Loader2, ChevronLeft, ChevronRight,
+  FileText, Bell, Loader2, ChevronLeft, ChevronRight, Eye, EyeOff,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { AccessGate } from "@/components/AccessGate";
@@ -55,6 +55,11 @@ const KIND_ICON: Record<string, { icon: React.ElementType; color: string }> = {
   report_outcome:       { icon: Flag,          color: "text-primary" },
   reactions_received:   { icon: Heart,         color: "text-primary" },
   made_from_your_fact:  { icon: Sparkles,      color: "text-primary" },
+  content_hidden:       { icon: EyeOff,        color: "text-yellow-500" },
+  content_removed:      { icon: XCircle,       color: "text-red-500" },
+  content_restored:     { icon: Eye,           color: "text-green-500" },
+  overhype_fact_off:    { icon: EyeOff,        color: "text-yellow-500" },
+  overhype_fact_back:   { icon: Eye,           color: "text-green-500" },
 };
 const PLAIN = { icon: Bell, color: "text-muted-foreground" };
 
