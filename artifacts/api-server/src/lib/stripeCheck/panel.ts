@@ -34,6 +34,7 @@ const KIND_TITLE: Record<StripeCheckKind, string> = {
   no_owner: "Payment with no account",
   unverifiable: "Payment that could not be verified",
   unreadable: "Could not be read from Stripe",
+  catalogue_differs: "Offers differ from the approved prices",
 };
 
 /** Why the last run did not repair a remaining item, read from its summary (increment 4b). */
@@ -167,7 +168,12 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
         action: i.action,
         sentence: i.sentence,
         explained: i.explained,
-        ...whatToDo(i.action, i.explained, last, repairable),
+        ...(i.kind === "catalogue_differs"
+          ? {
+              why: "The account's offers do not match the approved launch prices; the check never changes Stripe's catalogue.",
+              todo: "Read Offers on this page for every difference, then correct the catalogue in Stripe's dashboard.",
+            }
+          : whatToDo(i.action, i.explained, last, repairable)),
         repairable,
         heldByBrake: last.kind === "held",
         member: u ? { id: u.id, label: memberLabel(u) } : null,

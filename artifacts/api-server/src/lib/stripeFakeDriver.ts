@@ -254,6 +254,28 @@ function listUnderParent<T extends { id: string }>(
 // Stripe's default omits cancelled subscriptions; `status: "all"` includes them.
 const listSubscriptions = listFrom((a, p) => a.listSubscriptions(p as { customer?: string; status?: string }));
 
+/** A list Stripe fails: awaiting it or paging through it rejects, as the SDK's does. */
+function failingList<T>(err: Error): Stripe.ApiListPromise<T> {
+  const rejected = Promise.reject(err);
+  rejected.catch(() => undefined); // a caller that only iterates must not leave it unhandled
+  return Object.assign(rejected, {
+    [Symbol.asyncIterator]() { return { next: async () => { throw err; } }; },
+    autoPagingEach: async () => { throw err; },
+    autoPagingToArray: async () => { throw err; },
+  }) as unknown as Stripe.ApiListPromise<T>;
+}
+
+/** A catalogue list, filtered by `active` as Stripe filters it. */
+function catalogueList<T extends { id: string; active: boolean }>(
+  kind: string, params: unknown, own: (a: FakeStripeAccount) => T[], fixture: readonly T[],
+): Stripe.ApiListPromise<T> {
+  const failed = fault("catalogue_list", kind);
+  if (failed) return failingList<T>(failed);
+  const active = asParams(params).active;
+  const items = (account_ ? own(account_) : [...fixture]).map(clone);
+  return list(typeof active === "boolean" ? items.filter((i) => i.active === active) : items, params);
+}
+
 /** A price, with its product expanded when the caller asks for `expand: ["product"]`, as Stripe does. */
 async function retrievePrice(id: string, params?: unknown): Promise<Stripe.Response<Stripe.Price>> {
   const failed = fault("price", id);
@@ -356,8 +378,15 @@ const appSurface: StripeApi = {
     retrieve: fromAccount("invoice", (a) => a.invoices),
   },
   paymentIntents: { retrieve: fromAccount("payment_intent", (a) => a.paymentIntents) },
-  prices: { retrieve: retrievePrice },
-  products: { retrieve: retrieveProduct },
+  // The catalogue comparison's reads (Phase 17, Plan 2, B3): the installed
+  // account's catalogue, else the read-path fixture's; a due `catalogue_list`
+  // fault answers Stripe's 500. A fake account sells through no payment link.
+  paymentLinks: {
+    list: (params?: unknown) => account_ ? list([...account_.paymentLinks.values()].map(clone), params) : empty<Stripe.PaymentLink>(params),
+    listLineItems: (id: string, params?: unknown) => list((account_?.paymentLinkLines.get(id) ?? []).map(clone), params),
+  },
+  prices: { list: (params?: unknown) => catalogueList("price", params, (a) => [...a.prices.values()], FAKE_PRICES), retrieve: retrievePrice },
+  products: { list: (params?: unknown) => catalogueList("product", params, (a) => [...a.products.values()], FAKE_PRODUCTS), retrieve: retrieveProduct },
   refunds: { list: listUnderParent("payment_intent", "payment_intent", (a) => a.paymentIntents, (a, p) => a.listRefunds(p as { payment_intent?: string; charge?: string })) },
   subscriptionItems: {
     list: listFrom((a, p) => a.subscriptionItems(String(p.subscription))),

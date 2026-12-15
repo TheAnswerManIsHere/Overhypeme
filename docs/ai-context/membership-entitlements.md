@@ -695,7 +695,7 @@ other, save that a paid membership invoice will grant credits (increment 5).
   because a membership's credits arrive with the `invoice.paid` webhook, after
   the checkout confirmation. Every line's words come from one function,
   `creditLineWords` in `@workspace/api-zod`, over the line's kind and the
-  facts recorded when it happened (Issue #1921, migration 0234): a
+  facts recorded when it happened (Issue #1921, migration 0235): a
   purchase's `membership_period` (month, year, or `mixed` when the lines
   deciding its grant bill different periods) and `pack_count`, written at
   grant, and a `credit_movement_causes` row beside each `reversal` and

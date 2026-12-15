@@ -7,6 +7,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useUploadModeration } from "./useUploadModeration";
 import { UPLOAD_ERROR_COPY } from "../copy";
 import { READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
+import { AI_PAUSED_LINE } from "@/lib/failure-copy";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,6 +21,18 @@ describe("a refused meme-builder upload", () => {
     await act(async () => { await result.current.upload(jpeg()); });
     expect(result.current.error).toBe("paused");
     expect(UPLOAD_ERROR_COPY.paused).toBe(READ_ONLY_REFUSED_FULL);
+  });
+
+  // #1888: paid AI work paused (the stop or the tripwire) refuses the upload's safety check;
+  // the member reads the paused line every other photo upload shows, never "check your connection".
+  it.each(["AI_PAUSED", "ai_paused"])("is 'ai-paused' for the pause's refusal (%s), with the shared paused line", async (code) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code, error: "server words never shown" }), { status: 503 })));
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+    const { result } = renderHook(() => useUploadModeration());
+    await act(async () => { await result.current.upload(jpeg()); });
+    expect(result.current.error).toBe("ai-paused");
+    expect(UPLOAD_ERROR_COPY["ai-paused"]).toBe(AI_PAUSED_LINE);
+    expect(UPLOAD_ERROR_COPY["ai-paused"]).toMatch(/paused for a moment/);
   });
 
   it("is still 'network' for any other server failure", async () => {

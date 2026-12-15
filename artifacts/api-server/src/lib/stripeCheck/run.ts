@@ -71,6 +71,8 @@ import { checkAgainstStripe, type CheckOutcome, type Finding } from "./compare";
 import { isRepairable, repairFromStripe, type RepairActor, type RepairOutcome } from "./repair";
 import { endedObjectsAmong, lockCheckObjects, SUPERSEDED_BY_ENDING } from "./endedRecords";
 import { getConfigInt } from "../adminConfig";
+import type { CatalogueComparison } from "../stripeCatalogue/compare";
+import { catalogueFindings, catalogueObjectId } from "../stripeCatalogue/findings";
 
 export const STRIPE_CHECK_QUEUE = "stripe_check";
 /** One run at a time across every server: the job's dedupe key. */
@@ -117,6 +119,8 @@ export interface RunDeps {
   repairs: boolean;
   /** One repair (a seam, so a test can make one fail). */
   repair: typeof repairFromStripe;
+  /** The active account's catalogue comparison (Phase 17, Plan 2, B3); never throws, an unreadable read is its outcome. */
+  catalogue: (live: boolean) => Promise<CatalogueComparison>;
 }
 const realDeps: RunDeps = {
   client: () => getVerifiedStripeClient(),
@@ -133,6 +137,10 @@ const realDeps: RunDeps = {
   },
   repairs: true,
   repair: repairFromStripe,
+  catalogue: async (live) => {
+    const { compareTarget } = await import("../stripeCatalogue");
+    return compareTarget(live ? "live" : "test");
+  },
 };
 let deps: RunDeps = realDeps;
 /** The seams a run uses, for the member re-check (member.ts), which shares them. */
@@ -238,6 +246,30 @@ export async function resolveVerified(tx: Executor, accountId: string, live: boo
     .where(itemsOf(accountId, live, true));
   const still = new Set(found.map((f) => identity(f.objectId, f.kind)));
   const gone = open.filter((i) => !keepKinds.has(i.kind) && examined.has(i.objectId) && !deferred.has(i.objectId) && !still.has(identity(i.objectId, i.kind)));
+  if (gone.length === 0) return 0;
+  await tx.update(stripeCheckItemsTable)
+    .set({ status: "resolved", resolvedAt: now, lastVerifiedAt: now })
+    .where(and(inArray(stripeCheckItemsTable.id, gone.map((g) => g.id)), eq(stripeCheckItemsTable.status, "open")));
+  return gone.length;
+}
+
+/** The kind the catalogue comparison records, which the payments read never resolves. */
+const CATALOGUE_KIND = "catalogue_differs" as const;
+const CATALOGUE_ONLY: ReadonlySet<string> = new Set([CATALOGUE_KIND]);
+
+/**
+ * Resolve the open catalogue findings a readable comparison no longer makes.
+ * Called only after a readable comparison: an unreadable one resolves nothing,
+ * and a comparison that read no mirror leaves the mirror's item as it is.
+ */
+async function resolveCatalogue(tx: Executor, accountId: string, live: boolean, found: Finding[], mirrorRead: boolean, now: Date): Promise<number> {
+  const still = new Set(found.map((f) => f.objectId));
+  // The mirror's item resolves only on a mirror that was read and agrees; a mirror not read is no evidence.
+  if (!mirrorRead) still.add(catalogueObjectId("mirror"));
+  const open = await tx.select({ id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId })
+    .from(stripeCheckItemsTable)
+    .where(and(itemsOf(accountId, live, true), eq(stripeCheckItemsTable.kind, CATALOGUE_KIND)));
+  const gone = open.filter((i) => !still.has(i.objectId));
   if (gone.length === 0) return 0;
   await tx.update(stripeCheckItemsTable)
     .set({ status: "resolved", resolvedAt: now, lastVerifiedAt: now })
@@ -415,6 +447,11 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
       .finally(() => { saving = false; });
   };
 
+  // Started now and read after the payments read: independent of it, and the slowest list this run makes.
+  const cataloguePending = deps.catalogue(live).catch((err: unknown): CatalogueComparison => ({
+    readable: false, readAt: deps.now().toISOString(), reason: err instanceof Error ? err.message : String(err),
+  }));
+
   let outcome: CheckOutcome;
   let deferred = new Set<string>();
   let explained = new Set<string>();
@@ -441,6 +478,12 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
     outcome = { complete: false, incomplete: ["Stripe could not be reached"], findings: [], examined: new Set(), passedOverDeleted: 0, foreign: [] };
   }
 
+  // The catalogue is its own read with its own outcome (Phase 17, Plan 2, B3):
+  // whether it could be read changes nothing about the payments read, its
+  // repairs or its replay, and an unreadable catalogue resolves no catalogue item.
+  const catalogue = await cataloguePending;
+  const catalogueFound = catalogue.readable ? catalogueFindings(catalogue) : [];
+
   let findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));
   // Every object a deferred change touches, by the findings' own relationships: none of them is replayed this run.
   const inFlight = new Set<string>(deferred);
@@ -466,8 +509,9 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   // The record, the resolutions, the announcement marks, the coverage and the
   // History row commit together, and only while this run still owns its job.
   const { summary, newItems, open } = await fencedTransaction(db, async (tx) => {
-    await recordFindings(tx, accountId, live, findings, explained, now, actor.kind === "admin" ? [actor.adminId] : []);
-    const resolved = outcome.complete ? await resolveVerified(tx, accountId, live, outcome.examined, stillFound, deferred, now) : 0;
+    await recordFindings(tx, accountId, live, [...findings, ...catalogueFound], explained, now, actor.kind === "admin" ? [actor.adminId] : []);
+    const resolved = (outcome.complete ? await resolveVerified(tx, accountId, live, outcome.examined, stillFound, deferred, now, CATALOGUE_ONLY) : 0)
+      + (catalogue.readable ? await resolveCatalogue(tx, accountId, live, catalogueFound, !!catalogue.mirror, now) : 0);
     const newItems = await announceNew(tx, accountId, live, now);
     const open = await countOpen(tx, accountId, live);
     const summary = summarize({
@@ -476,12 +520,15 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
       windowFrom: windowFrom.toISOString(),
       windowTo: windowTo.toISOString(),
       examined: outcome.examined.size,
-      findings: findings.length,
+      findings: findings.length + catalogueFound.length,
       newItems,
       resolved,
       open,
       passedOverDeleted: outcome.passedOverDeleted,
       ...(repairStep?.summary ?? {}),
+      catalogue: catalogue.readable
+        ? { readable: true, findings: catalogueFound.length, mirrorInStep: catalogue.mirror ? catalogue.mirror.inStep : null }
+        : { readable: false, reason: catalogue.reason },
     });
     await writeCoverage(accountId, live, {
       lastRunAt: now,

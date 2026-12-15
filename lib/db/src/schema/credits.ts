@@ -77,10 +77,10 @@ export const CREDIT_PURCHASE_KINDS = ["pack", "membership"] as const;
 export type CreditPurchaseKind = (typeof CREDIT_PURCHASE_KINDS)[number];
 
 /**
- * What a membership payment was for (migration 0234; Issue #1921): the billing
+ * What a membership payment was for (migration 0235; Issue #1921): the billing
  * period of the invoice lines that decided its grant, or `mixed` when those
  * lines bill different periods. Null on a membership purchase means not yet
- * examined (written before 0234 and not yet filled); always null on a pack.
+ * examined (written before 0235 and not yet filled); always null on a pack.
  */
 export const CREDIT_MEMBERSHIP_PERIODS = ["month", "year", "mixed"] as const;
 export type CreditMembershipPeriod = (typeof CREDIT_MEMBERSHIP_PERIODS)[number];
@@ -106,7 +106,7 @@ export const creditPurchasesTable = pgTable("credit_purchases", {
   reconciledAt: timestamp("reconciled_at", { withTimezone: true }),
   /** A membership's billing period, recorded at grant (`CREDIT_MEMBERSHIP_PERIODS`); null on a pack, and on a membership not yet examined. */
   membershipPeriod: varchar("membership_period", { length: 8 }).$type<CreditMembershipPeriod>(),
-  /** How many packs a pack purchase was, recorded at grant; null on a membership, and on a pack not yet filled (migration 0234). */
+  /** How many packs a pack purchase was, recorded at grant; null on a membership, and on a pack not yet filled (migration 0235). */
   packCount: integer("pack_count"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -120,7 +120,7 @@ export const creditPurchasesTable = pgTable("credit_purchases", {
 ]);
 
 /**
- * Why a take-back or a give-back moved (migration 0234; Issue #1921, Q6, Q7,
+ * Why a take-back or a give-back moved (migration 0235; Issue #1921, Q6, Q7,
  * Q10): what changed between a purchase's stored reading of its refunds and
  * disputes and the new one, captured by the reconciliation that wrote the
  * `reversal` or `reversal_release` row, in the same transaction. `unknown` is

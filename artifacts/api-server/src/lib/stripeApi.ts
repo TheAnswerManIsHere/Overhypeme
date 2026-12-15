@@ -50,8 +50,16 @@ export interface StripeApi {
   /** `listLineItems`: a paid membership invoice's lines, which decide its credits (launch Phase 7, increment 5). */
   invoices: Pick<Stripe["invoices"], "createPreview" | "list" | "listLineItems" | "retrieve">;
   paymentIntents: Pick<Stripe["paymentIntents"], "retrieve">;
-  prices: Pick<Stripe["prices"], "retrieve">;
-  products: Pick<Stripe["products"], "retrieve">;
+  /**
+   * `list` and `listLineItems`: the catalogue comparison reads which payment
+   * links sell an affected price (Phase 17, Plan 2, B3). Called only from
+   * `lib/stripeCatalogue/` (`scripts/check-provider-seams.mjs`).
+   */
+  paymentLinks: Pick<Stripe["paymentLinks"], "list" | "listLineItems">;
+  /** `list`: the catalogue comparison's complete read (Phase 17, Plan 2, B3); only `lib/stripeCatalogue/` lists. */
+  prices: Pick<Stripe["prices"], "list" | "retrieve">;
+  /** `list`: as `prices`. */
+  products: Pick<Stripe["products"], "list" | "retrieve">;
   /** `list`: a credit pack's refunds, read when it is reconciled (launch Phase 7, increment 4). */
   refunds: Pick<Stripe["refunds"], "list">;
   subscriptionItems: Pick<Stripe["subscriptionItems"], "list">;
@@ -64,6 +72,14 @@ export interface StripeApi {
    */
   webhookEndpoints: Pick<Stripe["webhookEndpoints"], "retrieve">;
 }
+
+/**
+ * What the catalogue client can reach (Phase 17, Plan 2, B2): reads of the
+ * catalogue and the payment links that sell it, and nothing about a customer,
+ * a payment or a subscription. Built for a named target by
+ * `getCatalogueStripeClient`, never from the active mode.
+ */
+export type StripeCatalogueApi = Pick<StripeApi, "paymentLinks" | "prices" | "products">;
 
 /**
  * What the application may call on a published sync. No `stripe` field, and no

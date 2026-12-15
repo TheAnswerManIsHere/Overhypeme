@@ -72,6 +72,9 @@ export class FakeStripeAccount {
 
   readonly products = new Map<string, Stripe.Product>();
   readonly prices = new Map<string, Stripe.Price>();
+  /** Payment links, and the prices each sells (the catalogue comparison reads both). */
+  readonly paymentLinks = new Map<string, Stripe.PaymentLink>();
+  readonly paymentLinkLines = new Map<string, Stripe.LineItem[]>();
   readonly customers = new Map<string, Stripe.Customer>();
   readonly sessions = new Map<string, Stripe.Checkout.Session>();
   readonly sessionLines = new Map<string, Stripe.LineItem[]>();

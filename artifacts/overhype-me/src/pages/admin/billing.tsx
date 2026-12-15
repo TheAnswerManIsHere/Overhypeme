@@ -5,6 +5,7 @@ import { deriveSyncSummary } from "./syncStatusSummary";
 import { parseToggleErrorBody, type VerificationSnapshot } from "./stripeVerification";
 import { StripeVerificationStatus } from "./StripeVerificationStatus";
 import { StripeRecordPanels } from "./StripeRecordPanels";
+import { StripeOffersPanel } from "./StripeOffersPanel";
 import { Button } from "@/components/ui/Button";
 import {
   CreditCard, Zap, Star, CheckCircle, XCircle, AlertTriangle,
@@ -135,7 +136,11 @@ function CheckRow({ done, label }: { done: boolean; label: string }) {
 }
 
 export default function AdminBilling() {
+  // Whether the account selling now matches the launch offers, from the Offers panel; null until compared or unreadable.
+  const [activeOffersMatch, setActiveOffersMatch] = useState<boolean | null>(null);
   const [liveMode, setLiveMode] = useState<boolean | null>(null);
+  // A verdict is about the account selling when it was read: a mode switch makes it unknown until Offers compares again.
+  useEffect(() => { setActiveOffersMatch(null); }, [liveMode]);
   const [toggleLoading, setToggleLoading] = useState(false);
   const [stripeConfig, setStripeConfig] = useState<StripeConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
@@ -426,10 +431,6 @@ export default function AdminBilling() {
   const hasProducts = plans.length > 0;
   const hasWebhookSecret = summary?.webhookSecretConfigured ?? false;
 
-  const allPrices = plans.flatMap(p => p.prices);
-  const monthlyPrice = allPrices.find(p => p.recurring?.interval === "month");
-  const annualPrice = allPrices.find(p => p.recurring?.interval === "year");
-  const lifetimePrice = allPrices.find(p => !p.recurring);
   const isFakeStripe = summary?.stripeDriver === "fake";
 
   return (
@@ -800,7 +801,6 @@ export default function AdminBilling() {
                           <div key={price.id} className="flex items-center gap-3 text-sm">
                             <span className="font-medium text-foreground">{amt}{interval}</span>
                             <span className="text-xs text-muted-foreground font-mono">{price.id}</span>
-                            {!price.recurring && <span className="text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-sm">legendary for life</span>}
                           </div>
                         );
                       })}
@@ -823,8 +823,8 @@ export default function AdminBilling() {
             <CheckRow done={isConnected} label="Stripe credentials reachable (publishable key found)" />
             <CheckRow done={hasProducts} label="Stripe products configured in dashboard" />
             <CheckRow
-              done={!!(monthlyPrice || annualPrice || lifetimePrice)}
-              label="Membership prices available (monthly, annual, or legendary for life)"
+              done={activeOffersMatch === true}
+              label="The launch offers match in the account selling now (compared in Offers below)"
             />
             <CheckRow done={hasWebhookSecret} label="Webhook signing secret available (one of the per-mode env vars below)" />
           </div>
@@ -955,39 +955,16 @@ export default function AdminBilling() {
           </CollapsibleSection>
         )}
 
-        {/* Price Reference */}
-        {(monthlyPrice || annualPrice || lifetimePrice) && (
-          <CollapsibleSection
-            title="Active Price Mapping"
-            icon={<Lock className="w-4 h-4 text-primary" />}
-            description="Currently resolved monthly, annual, and legendary for life price IDs."
-            storageKey="admin_section_billing_price_mapping"
-          >
-            <div className="space-y-3 text-sm">
-              {monthlyPrice && (
-                <div className="grid grid-cols-[auto_1fr_auto] sm:flex sm:items-center sm:justify-between gap-x-4 gap-y-1">
-                  <span className="text-muted-foreground col-start-1">Monthly</span>
-                  <span className="font-bold text-foreground col-start-3 text-right sm:order-last">${(monthlyPrice.unit_amount / 100).toFixed(2)}/mo</span>
-                  <span className="font-mono text-xs text-foreground col-span-3 break-all sm:col-span-1 sm:flex-1 sm:text-center sm:break-normal sm:truncate">{monthlyPrice.id}</span>
-                </div>
-              )}
-              {annualPrice && (
-                <div className="grid grid-cols-[auto_1fr_auto] sm:flex sm:items-center sm:justify-between gap-x-4 gap-y-1">
-                  <span className="text-muted-foreground col-start-1">Annual</span>
-                  <span className="font-bold text-foreground col-start-3 text-right sm:order-last">${(annualPrice.unit_amount / 100).toFixed(2)}/yr</span>
-                  <span className="font-mono text-xs text-foreground col-span-3 break-all sm:col-span-1 sm:flex-1 sm:text-center sm:break-normal sm:truncate">{annualPrice.id}</span>
-                </div>
-              )}
-              {lifetimePrice && (
-                <div className="grid grid-cols-[auto_1fr_auto] sm:flex sm:items-center sm:justify-between gap-x-4 gap-y-1">
-                  <span className="text-muted-foreground col-start-1">Legendary for Life</span>
-                  <span className="font-bold text-foreground col-start-3 text-right sm:order-last">${(lifetimePrice.unit_amount / 100).toFixed(2)} once</span>
-                  <span className="font-mono text-xs text-foreground col-span-3 break-all sm:col-span-1 sm:flex-1 sm:text-center sm:break-normal sm:truncate">{lifetimePrice.id}</span>
-                </div>
-              )}
-            </div>
-          </CollapsibleSection>
-        )}
+        {/* Offers: each reachable Stripe account compared with the launch offers (Phase 17, Plan 2, increment 2a) */}
+        <CollapsibleSection
+          title="Offers"
+          icon={<Lock className="w-4 h-4 text-primary" />}
+          description="Each Stripe account compared with the approved launch offers, read directly from Stripe."
+          storageKey="admin_section_billing_offers"
+        >
+          {/* Keyed on the mode: a switch reads the accounts again, and the old panel's late answers are dropped. */}
+          <StripeOffersPanel key={String(liveMode)} onActiveComparison={setActiveOffersMatch} />
+        </CollapsibleSection>
       </div>
     </AdminLayout>
   );

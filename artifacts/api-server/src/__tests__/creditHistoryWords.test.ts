@@ -10,7 +10,7 @@ import request from "supertest";
 
 import { db } from "@workspace/db";
 import {
-  CREDIT_MEMBERSHIP_PERIODS, CREDIT_MOVEMENT_CAUSES, CREDIT_PURCHASE_KINDS,
+  CREDIT_MOVEMENT_CAUSES,
   activityFeedTable, creditLedgerTable, creditMovementCausesTable, creditPurchasesTable, usersTable,
   type CreditMovementCause,
 } from "@workspace/db/schema";
@@ -28,6 +28,7 @@ import { createSession, type SessionData } from "../lib/auth.js";
 import { recordActivity } from "../lib/activity.js";
 import { memberCreditStatement } from "../lib/credits/statement.js";
 import { planOfPeriod } from "../lib/credits/lineFacts.js";
+import { LAUNCH_OFFERS } from "../lib/stripeCatalogue/definition.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 
 const PREFIX = "t-chw-";
@@ -49,23 +50,18 @@ function assertHypiumRule(words: string): void {
 const facts = (over: Partial<CreditLineFacts>): CreditLineFacts => ({ purchase: null, plan: null, packs: null, cause: null, ...over });
 
 /**
- * Every offer the grant paths can sell today, enumerated from what the database can record, so a purchase kind
- * or a billing period added there appears here unasked: a pack, and a membership for each period that names one
- * plan. Phase 17 plan 2's catalogue definition (B1) replaces this enumeration once it exists.
+ * Every offer on the price list: Phase 17 plan 2's launch catalogue (`LAUNCH_OFFERS`, B1), the one definition of
+ * what may be sold (David, 2026-12-15: "if a new item is added to the price sheet, we can't merge it until we make
+ * sure we have an appropriate message"). Each offer is read as the facts its sale records: a pack's count, a
+ * membership's plan from its billing period. An offer whose sale the words cannot name maps to no plan and fails
+ * below, so a new offer cannot merge without its words.
  */
 function sellableOffers(): Array<{ name: string; facts: CreditLineFacts; mustName: RegExp }> {
-  const offers: Array<{ name: string; facts: CreditLineFacts; mustName: RegExp }> = [];
-  for (const kind of CREDIT_PURCHASE_KINDS) {
-    if (kind === "pack") offers.push({ name: "a Hypium pack", facts: facts({ purchase: "pack", packs: 1 }), mustName: /Hypium pack/ });
-    else {
-      for (const period of CREDIT_MEMBERSHIP_PERIODS) {
-        if (period === "mixed") continue; // a record of several periods, never something sold
-        const plan = planOfPeriod(period);
-        offers.push({ name: `membership (${period})`, facts: facts({ purchase: kind, plan }), mustName: /Legendary (Monthly|Annual)/ });
-      }
-    }
-  }
-  return offers;
+  return LAUNCH_OFFERS.map((offer) => {
+    if (offer.tag === "pack") return { name: offer.label, facts: facts({ purchase: "pack", packs: 1 }), mustName: /Hypium pack/ };
+    const plan = offer.interval === null ? null : planOfPeriod(offer.interval);
+    return { name: offer.label, facts: facts({ purchase: "membership", plan }), mustName: /Legendary (Monthly|Annual)/ };
+  });
 }
 
 /** Every line an offer's sale can produce, and what is wrong with any that reads generically. */
@@ -136,8 +132,8 @@ describe("Issue #1921: every Hypium history line says what happened", () => {
   // David, 2026-12-15: "if a new item is added to the price sheet, we can't merge it until we make sure we have an
   // appropriate message." Required CI runs this file.
   describe("the price list: every sellable offer has its own words", () => {
-    it("today's offers are a pack, Legendary Monthly and Legendary Annual", () => {
-      assert.deepEqual(sellableOffers().map((o) => o.name), ["a Hypium pack", "membership (month)", "membership (year)"]);
+    it("the price list is the launch catalogue: a pack, Legendary monthly and Legendary annual", () => {
+      assert.deepEqual(sellableOffers().map((o) => o.name), ["Hypium pack", "Legendary monthly", "Legendary annual"]);
     });
 
     it("every offer's grant, take-backs and returns name what was bought, never generically", () => {
