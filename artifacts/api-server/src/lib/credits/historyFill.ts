@@ -83,9 +83,10 @@ async function fillPeriods(stripe: StripeApi, live: boolean, users: Scope): Prom
     SELECT id, invoice_id FROM credit_purchases
     WHERE kind = 'membership' AND membership_period IS NULL AND livemode = ${live} AND invoice_id IS NOT NULL AND ${inScope(sql.raw("user_id"), users)}
     ORDER BY id LIMIT ${FILL_BATCH + 1}`);
+  const prices = new Map<string, Stripe.Price>(); // each price read once per run
   for (const row of rows.slice(0, FILL_BATCH)) {
-    const lines = await readInvoiceLines(stripe, row.invoice_id);
-    const periods = lines && await qualifyingPeriods(stripe, lines);
+    const read = await readInvoiceLines(stripe, row.invoice_id);
+    const periods = "reason" in read ? null : await qualifyingPeriods(stripe, read.lines, prices);
     if (!periods) { counts.failed++; continue; }
     const period: CreditMembershipPeriod = periodOfLines(periods) ?? "mixed";
     await db.execute(sql`UPDATE credit_purchases SET membership_period = ${period} WHERE id = ${Number(row.id)} AND membership_period IS NULL`);
@@ -96,25 +97,33 @@ async function fillPeriods(stripe: StripeApi, live: boolean, users: Scope): Prom
 
 async function fillCauses(stripe: StripeApi, live: boolean, users: Scope): Promise<FillCounts & { more: boolean }> {
   const counts = { filled: 0, unknown: 0, failed: 0 };
-  const { rows: purchases } = await db.execute<{ provider_ref: string; lot_id: string | number }>(sql`
-    SELECT DISTINCT p.provider_ref, p.lot_id
-    FROM credit_purchases p
+  // Every take-back and give-back still without a cause, of the first FILL_BATCH purchases holding any, in one read.
+  const { rows: uncaused } = await db.execute<{ provider_ref: string; lot_id: string | number; id: string | number; kind: string }>(sql`
+    WITH purchases AS (
+      SELECT DISTINCT p.provider_ref, p.lot_id
+      FROM credit_purchases p
+      JOIN credit_ledger l ON l.lot_id = p.lot_id AND l.kind IN ('reversal', 'reversal_release')
+      LEFT JOIN credit_movement_causes mc ON mc.ledger_id = l.id
+      WHERE p.livemode = ${live} AND mc.ledger_id IS NULL AND ${inScope(sql.raw("p.user_id"), users)}
+      ORDER BY p.lot_id LIMIT ${FILL_BATCH + 1}
+    )
+    SELECT p.provider_ref, p.lot_id, l.id, l.kind
+    FROM purchases p
     JOIN credit_ledger l ON l.lot_id = p.lot_id AND l.kind IN ('reversal', 'reversal_release')
     LEFT JOIN credit_movement_causes mc ON mc.ledger_id = l.id
-    WHERE p.livemode = ${live} AND mc.ledger_id IS NULL AND ${inScope(sql.raw("p.user_id"), users)}
-    ORDER BY p.lot_id LIMIT ${FILL_BATCH + 1}`);
-  for (const p of purchases.slice(0, FILL_BATCH)) {
+    WHERE mc.ledger_id IS NULL
+    ORDER BY p.lot_id, l.id`);
+  const byPurchase = new Map<string, { kind: string; id: number }[]>();
+  for (const r of uncaused) byPurchase.set(r.provider_ref, [...(byPurchase.get(r.provider_ref) ?? []), { id: Number(r.id), kind: r.kind }]);
+  const purchases = [...byPurchase.entries()];
+  for (const [providerRef, movements] of purchases.slice(0, FILL_BATCH)) {
     const [refunds, disputes] = await Promise.all([
-      listAllPages<Stripe.Refund>((page) => stripe.refunds.list({ payment_intent: p.provider_ref, ...page })),
-      listAllPages<Stripe.Dispute>((page) => stripe.disputes.list({ payment_intent: p.provider_ref, ...page })),
+      listAllPages<Stripe.Refund>((page) => stripe.refunds.list({ payment_intent: providerRef, ...page })),
+      listAllPages<Stripe.Dispute>((page) => stripe.disputes.list({ payment_intent: providerRef, ...page })),
     ]);
-    const { rows: movements } = await db.execute<{ id: string | number; kind: string }>(sql`
-      SELECT l.id, l.kind FROM credit_ledger l
-      LEFT JOIN credit_movement_causes mc ON mc.ledger_id = l.id
-      WHERE l.lot_id = ${Number(p.lot_id)} AND l.kind IN ('reversal', 'reversal_release') AND mc.ledger_id IS NULL`);
     if (!refunds.complete || !disputes.complete) { counts.failed += movements.length; continue; }
     const possible = possibleCauses(refunds.items, disputes.items);
-    const rows = movements.map((m) => ({ ledgerId: Number(m.id), kind: m.kind, cause: historicalCause(m.kind as (typeof CREDIT_CAUSED_KINDS)[number], possible) }));
+    const rows = movements.map((m) => ({ ledgerId: m.id, kind: m.kind, cause: historicalCause(m.kind as (typeof CREDIT_CAUSED_KINDS)[number], possible) }));
     await recordHistoricalCauses(rows);
     for (const r of rows) if (r.cause === "unknown") counts.unknown++; else counts.filled++;
   }
@@ -172,7 +181,8 @@ export async function scheduledCreditHistoryFill(): Promise<{ followUpMs?: numbe
   const { getVerifiedStripeClient } = await import("../stripeClient");
   const { client, liveMode } = await getVerifiedStripeClient();
   const result = await runCreditHistoryFill({ stripe: client, live: liveMode });
-  const coverage = await creditHistoryCoverage();
+  // What remains, once a backlog has drained: the follow-up runs in between log their counts alone.
+  const coverage = result.more ? undefined : await creditHistoryCoverage();
   logger.info({ result, coverage }, "[credit-history] fill pass");
   if (result.periods.failed > 0 || result.causes.failed > 0) logger.warn({ result }, "[credit-history] some purchases could not be read from Stripe; retried next run");
   return result.more ? { followUpMs: 10 * 60 * 1000 } : {};

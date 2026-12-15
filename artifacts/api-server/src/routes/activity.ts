@@ -12,6 +12,7 @@ import { RETIRED_ACTIVITY_KINDS } from "../lib/activity";
 import { activityWords, formatActivity, type ActivityView } from "../lib/activityFormat";
 import { resolveTarget } from "../lib/reports/targets";
 import { creditLineFacts } from "../lib/credits/lineFacts";
+import { creditLineIdOfEventKey } from "../lib/activityPassKeys";
 import type { CreditLineFacts } from "@workspace/api-zod";
 import { REPORT_TARGET_KINDS, type ReportTargetKind } from "@workspace/db/schema";
 
@@ -30,11 +31,7 @@ const isReportEntry = (r: Pick<ActivityFeedEntry, "actionType" | "message">) =>
  * Whether the item a report entry is about may still be opened by this member, by the same rule its own page
  * uses (lib/reports/targets.ts); a report entry opens nothing otherwise.
  */
-/** A Hypium entry's ledger line, from its occurrence identity `credits:<line kind>:<line id>`. */
-function creditLineIdOf(r: Pick<ActivityFeedEntry, "eventKey">): number | null {
-  const m = /^credits:[a-z_]+:(\d+)$/.exec(r.eventKey ?? "");
-  return m ? Number(m[1]) : null;
-}
+const creditLineIdOf = (r: Pick<ActivityFeedEntry, "eventKey">) => creditLineIdOfEventKey(r.eventKey);
 
 /**
  * The facts of every Hypium entry among `rows`, in one batched read by each entry's own line and owner (Issue

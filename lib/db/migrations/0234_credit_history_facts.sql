@@ -20,6 +20,9 @@
 -- release writes during the deploy window are the same state and are filled by the same pass. The checks hold
 -- for every existing row (all NULL), so adding them validated cannot fail.
 --
+-- Each CHECK is written in the form PostgreSQL prints for the schema's declaration, so a database built by these
+-- migrations and one built from the schema carry the same text (0114's practice; the structure check compares them).
+--
 -- Idempotent: ADD COLUMN IF NOT EXISTS, CREATE TABLE IF NOT EXISTS, constraints dropped and re-added in one block.
 --
 -- Rollback: an application revert. The additive schema and every recorded fact stay — causes captured since
@@ -31,7 +34,7 @@ ALTER TABLE "credit_purchases" ADD COLUMN IF NOT EXISTS "pack_count" integer;
 DO $$ BEGIN
   ALTER TABLE "credit_purchases" DROP CONSTRAINT IF EXISTS "credit_purchases_membership_period_check";
   ALTER TABLE "credit_purchases" ADD CONSTRAINT "credit_purchases_membership_period_check"
-    CHECK ("membership_period" IS NULL OR ("kind" = 'membership' AND "membership_period" IN ('month', 'year', 'mixed')));
+    CHECK (((membership_period IS NULL) OR (((kind)::text = 'membership'::text) AND ((membership_period)::text = ANY ((ARRAY['month'::character varying, 'year'::character varying, 'mixed'::character varying])::text[])))));
   ALTER TABLE "credit_purchases" DROP CONSTRAINT IF EXISTS "credit_purchases_pack_count_check";
   ALTER TABLE "credit_purchases" ADD CONSTRAINT "credit_purchases_pack_count_check"
     CHECK ("pack_count" IS NULL OR ("kind" = 'pack' AND "pack_count" > 0));
@@ -49,5 +52,5 @@ DO $$ BEGIN
     FOREIGN KEY ("ledger_id") REFERENCES "credit_ledger"("id") ON DELETE CASCADE;
   ALTER TABLE "credit_movement_causes" DROP CONSTRAINT IF EXISTS "credit_movement_causes_cause_check";
   ALTER TABLE "credit_movement_causes" ADD CONSTRAINT "credit_movement_causes_cause_check"
-    CHECK ("cause" IN ('refund', 'dispute', 'both', 'refund_failed', 'dispute_closed', 'unknown'));
+    CHECK (((cause)::text = ANY ((ARRAY['refund'::character varying, 'dispute'::character varying, 'both'::character varying, 'refund_failed'::character varying, 'dispute_closed'::character varying, 'unknown'::character varying])::text[])));
 END $$;

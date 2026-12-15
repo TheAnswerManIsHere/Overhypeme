@@ -132,6 +132,44 @@ export function periodOfLines(periods: ReadonlyArray<"month" | "year">): CreditM
   return periods.every((p) => p === periods[0]) ? periods[0]! : "mixed";
 }
 
+/** A line that pays a full period of a membership price billed monthly or yearly, with its retrieved price. */
+interface QualifyingLine { priceId: string; product: Stripe.Product; period: "month" | "year" }
+
+/**
+ * The lines of an invoice that qualify for membership credits, with their
+ * retrieved prices: the one definition the grant and the history fill share
+ * (Issue #1921), so the fill reads lines exactly as the grant read them. Null
+ * when a price could not be read (retryable). `prices` may be shared across
+ * invoices to read each price once.
+ */
+async function qualifyingLines(stripe: StripeApi, lines: Line[], prices = new Map<string, Stripe.Price>()): Promise<QualifyingLine[] | null> {
+  const out: QualifyingLine[] = [];
+  for (const line of lines) {
+    if (!isFullPeriodSubscriptionLine(line)) continue;
+    const id = priceIdOf(line);
+    if (!id) continue;
+    let price = prices.get(id);
+    if (!price) {
+      try {
+        price = await stripe.prices.retrieve(id, { expand: ["product"] });
+      } catch (err) {
+        logger.warn({ err, priceId: id }, "membership credits: price could not be retrieved");
+        return null;
+      }
+      prices.set(id, price);
+    }
+    if (!productGrantsMembership(price.product as Stripe.Product)) continue;
+    const period = creditPeriodOf(price);
+    if (period) out.push({ priceId: id, product: price.product as Stripe.Product, period });
+  }
+  return out;
+}
+
+/** The billing period of every qualifying line of an invoice, for filling in an older purchase (Issue #1921). */
+export async function qualifyingPeriods(stripe: StripeApi, lines: Line[], prices?: Map<string, Stripe.Price>): Promise<Array<"month" | "year"> | null> {
+  return (await qualifyingLines(stripe, lines, prices))?.map((l) => l.period) ?? null;
+}
+
 /**
  * Credits per line, decided from retrieved prices, and the period of the lines
  * that granted them (Issue #1921); null when a price could not be read (retryable).
@@ -141,30 +179,15 @@ async function creditsOfLines(
   lines: Line[],
   snapshot: Record<string, string>,
 ): Promise<{ credits: number; priceId: string | null; period: CreditMembershipPeriod | null } | null> {
+  const qualifying = await qualifyingLines(stripe, lines);
+  if (!qualifying) return null;
   let credits = 0;
   let priceId: string | null = null;
   const periods: Array<"month" | "year"> = [];
-  const prices = new Map<string, Stripe.Price>();
-  for (const line of lines) {
-    if (!isFullPeriodSubscriptionLine(line)) continue;
-    const id = priceIdOf(line);
-    if (!id) continue;
-    let price = prices.get(id);
-    if (!price) {
-      try {
-        price = await stripe.prices.retrieve(id, { expand: ["product"] });
-      } catch (err) {
-        logger.warn({ err, priceId: id }, "membership credits: price could not be retrieved");
-        return null;
-      }
-      prices.set(id, price);
-    }
-    if (!productGrantsMembership(price.product as Stripe.Product)) continue;
-    const period = creditPeriodOf(price);
-    if (!period) continue;
+  for (const { priceId: id, product, period } of qualifying) {
     const slot = MEMBERSHIP_SNAPSHOT_KEYS[period];
     const fromSnapshot = snapshot[slot.price] === id ? snapshotCredits(snapshot[slot.credits]) : null;
-    const lineCredits = fromSnapshot ?? membershipCreditsOf(price.product as Stripe.Product, period);
+    const lineCredits = fromSnapshot ?? membershipCreditsOf(product, period);
     if (!lineCredits) continue;
     credits += lineCredits;
     priceId ??= id;
@@ -174,50 +197,28 @@ async function creditsOfLines(
 }
 
 /**
- * Every line of an invoice, paginated as the grant reads them (Issue #1921's fill): null when the invoice or
- * a page could not be read, so the caller retries.
+ * An invoice and every one of its lines, paginated: the one read the grant and the history fill share (Issue
+ * #1921). A failure names its reason, retryable every time.
  */
-export async function readInvoiceLines(stripe: StripeApi, invoiceId: string): Promise<Line[] | null> {
+export async function readInvoiceLines<R extends string = never>(
+  stripe: StripeApi,
+  invoiceId: string,
+  /** A refusal decided from the invoice alone, before any further page is read. */
+  refuse?: (invoice: Stripe.Invoice) => R | null,
+): Promise<{ invoice: Stripe.Invoice; lines: Line[] } | { reason: R | "retrieval_failed" | "invoice_mismatch" | "incomplete_enumeration" }> {
   let invoice: Stripe.Invoice;
   try {
     invoice = await stripe.invoices.retrieve(invoiceId);
   } catch (err) {
     logger.warn({ err, invoiceId }, "membership credits: invoice could not be retrieved");
-    return null;
+    return { reason: "retrieval_failed" };
   }
-  if (invoice.id !== invoiceId) return null;
-  if (invoice.lines && !invoice.lines.has_more) return invoice.lines.data;
+  if (invoice.id !== invoiceId) return { reason: "invoice_mismatch" };
+  const refused = refuse?.(invoice);
+  if (refused) return { reason: refused };
+  if (invoice.lines && !invoice.lines.has_more) return { invoice, lines: invoice.lines.data };
   const all = await listAllPages<Line>((p) => stripe.invoices.listLineItems(invoiceId, p));
-  return all.complete ? all.items : null;
-}
-
-/**
- * The billing period of every qualifying line of an invoice — a full period of a membership price with a
- * monthly or yearly period, as the grant qualifies them — for filling in a purchase recorded before its
- * period was (Issue #1921). Null when a price could not be read (retryable).
- */
-export async function qualifyingPeriods(stripe: StripeApi, lines: Line[]): Promise<Array<"month" | "year"> | null> {
-  const periods: Array<"month" | "year"> = [];
-  const prices = new Map<string, Stripe.Price>();
-  for (const line of lines) {
-    if (!isFullPeriodSubscriptionLine(line)) continue;
-    const id = priceIdOf(line);
-    if (!id) continue;
-    let price = prices.get(id);
-    if (!price) {
-      try {
-        price = await stripe.prices.retrieve(id, { expand: ["product"] });
-      } catch (err) {
-        logger.warn({ err, priceId: id }, "membership credits: price could not be retrieved");
-        return null;
-      }
-      prices.set(id, price);
-    }
-    if (!productGrantsMembership(price.product as Stripe.Product)) continue;
-    const period = creditPeriodOf(price);
-    if (period) periods.push(period);
-  }
-  return periods;
+  return all.complete ? { invoice, lines: all.items } : { reason: "incomplete_enumeration" };
 }
 
 /**
@@ -241,22 +242,10 @@ export async function prepareMembershipGrant(
   subscription: Pick<Stripe.Subscription, "id" | "metadata">,
   userId: string,
 ): Promise<PackPrepared> {
-  let invoice: Stripe.Invoice;
-  try {
-    invoice = await stripe.invoices.retrieve(invoiceId);
-  } catch (err) {
-    logger.warn({ err, invoiceId }, "membership credits: invoice could not be retrieved");
-    return { kind: "noop", reason: "retrieval_failed" };
-  }
-  if (invoice.id !== invoiceId) return { kind: "noop", reason: "invoice_mismatch" };
-  if (invoice.status !== "paid" || invoice.amount_paid <= 0) return { kind: "noop", reason: "no_paid_amount" };
+  const read = await readInvoiceLines(stripe, invoiceId, (i) => (i.status !== "paid" || i.amount_paid <= 0 ? "no_paid_amount" : null));
+  if ("reason" in read) return { kind: "noop", reason: read.reason };
+  const { invoice, lines } = read;
 
-  let lines: Line[] = invoice.lines?.data ?? [];
-  if (!invoice.lines || invoice.lines.has_more) {
-    const all = await listAllPages<Line>((p) => stripe.invoices.listLineItems(invoiceId, p));
-    if (!all.complete) return { kind: "noop", reason: "incomplete_enumeration" };
-    lines = all.items;
-  }
   const decided = await creditsOfLines(stripe, lines, subscription.metadata ?? {});
   if (!decided) return { kind: "noop", reason: "retrieval_failed" };
   if (decided.credits === 0 || !decided.priceId) return { kind: "noop", reason: "no_membership_credits" };

@@ -194,11 +194,12 @@ export async function reconcileTakeback(
   const delta = input.target - applied;
   if (delta === 0) return 0;
   const ref = `${input.providerRef}#${await nextSeq(input.providerRef, tx)}`;
+  const direction = delta > 0 ? "take" : "give";
   const [row] = await tx.insert(creditLedgerTable)
-    .values({ userId: input.userId, kind: delta > 0 ? "reversal" : "reversal_release", credits: -delta, ref, lotId: input.lotId })
+    .values({ userId: input.userId, kind: direction === "take" ? "reversal" : "reversal_release", credits: -delta, ref, lotId: input.lotId })
     .returning({ id: creditLedgerTable.id });
   await tx.insert(creditMovementCausesTable)
-    .values({ ledgerId: row!.id, cause: input.cause(delta > 0 ? "take" : "give") })
+    .values({ ledgerId: row!.id, cause: input.cause(direction) })
     .onConflictDoNothing();
   await settleDeficits(input.userId, tx, live);
   return delta;
