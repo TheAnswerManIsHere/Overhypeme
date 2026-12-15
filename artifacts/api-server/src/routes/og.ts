@@ -24,8 +24,7 @@ import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
-import { availableGags } from "../lib/gags/resolver";
-import { sendExampleFile } from "../lib/gags/exampleImage";
+import { EMAIL_PICTURE_MAX_WIDTH, cutoutPictureFor, resolveEmailPicture } from "../lib/factOfTheDayPicture";
 import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
@@ -315,44 +314,57 @@ function parseFactId(raw: unknown): number | null {
   return typeof raw === "string" && /^\d{1,9}$/.test(raw) ? Number(raw) : null;
 }
 
-/** The example a fact card shows: its default gag's approved example, if it has one. */
-async function factCardExampleId(factId: number): Promise<number | null> {
-  return (await availableGags(factId))[0]?.examples.male ?? null;
-}
-
 /**
- * The picture a fact card shows: its default gag's approved example at its
- * own shape, else the site card. The example is addressed under `/api/og/`
- * (launch Phase 17, increment 7), not at the fact page's example address:
+ * The picture a fact card shows: the fact's example with the moderator's
+ * "your face here" cut-out drawn on, as the site shows it, else the site card
+ * (#1910). Never the bare example: the site never shows the model's face
+ * uncovered, and a link preview cannot draw the cut-out the way a browser
+ * does, so the server draws it, with the Fact of the Day email's code and
+ * choice of example (`resolveEmailPicture`, `cutoutPictureFor`). An example
+ * with no placement yet gets the site card.
+ *
+ * The picture is addressed under `/api/og/` (launch Phase 17, increment 7):
  * on overhype.me only `/api/og/*` and the meme and Overhype image paths go
  * through the worker that strips Google's cookie, and this server issues no
  * CSRF cookie on `/api/og/*`. A picture answered with a cookie is one a link
  * preview may refuse to show (app.ts, PUBLIC_ASSET_PATH_PATTERNS).
  */
 async function factCardImage(factId: number, baseUrl: string): Promise<{ url: string; width: number; height: number }> {
-  const exampleId = await factCardExampleId(factId);
-  if (exampleId == null) return { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
+  const picture = await resolveEmailPicture(factId, null);
+  if (picture.kind !== "cutout") return { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
   const [attempt] = await db
     .select({ aspect: sql<string | null>`${imagePromptAttemptsTable.requestSettings}->>'aspectRatio'` })
     .from(imagePromptAttemptsTable)
-    .where(eq(imagePromptAttemptsTable.id, exampleId))
+    .where(eq(imagePromptAttemptsTable.id, picture.attemptId))
     .limit(1);
-  return { url: `${baseUrl}/api/og/facts/${factId}/image`, ...aspectRatioToDims(attempt?.aspect) };
+  // The drawn picture is the example's shape, no wider than the email's width.
+  const natural = aspectRatioToDims(attempt?.aspect);
+  const scale = Math.min(1, EMAIL_PICTURE_MAX_WIDTH / natural.width);
+  return { url: `${baseUrl}/api/og/facts/${factId}/image`, width: Math.round(natural.width * scale), height: Math.round(natural.height * scale) };
 }
 
 /**
- * A fact card's picture (launch Phase 17, increment 7): the fact's default
- * gag's approved example, served under the rule the fact page's example
- * address keeps (an offered gag's approved example right now, which
- * `availableGags` reads only for a public fact). The card names no recipient, so it is the same
- * for every link to the fact and may sit in the edge cache for its five
- * minutes. Anything else is a 404.
+ * A fact card's picture (#1910): the fact's example with its cut-out drawn
+ * on, for a public fact whose example has a placement; anything else is a
+ * 404. It is drawn again whenever a moderator moves the oval or its label,
+ * since the drawn copy is kept by placement (`cutoutPictureFor`). The card
+ * names no recipient, so it is the same for every link to the fact and may
+ * sit in the edge cache for its five minutes.
  */
 router.get("/og/facts/:factId/image", async (req: Request, res: Response) => {
   const factId = parseFactId(req.params["factId"]);
-  const exampleId = factId === null ? null : await factCardExampleId(factId);
-  if (exampleId === null) { setNoStore(res); res.status(404).json({ error: "Not found" }); return; }
-  await sendExampleFile(req, res, exampleId);
+  setNoStore(res);
+  try {
+    const picture = factId === null ? null : await resolveEmailPicture(factId, null);
+    if (picture?.kind !== "cutout") { res.status(404).json({ error: "Not found" }); return; }
+    const bytes = await cutoutPictureFor(picture);
+    res.setHeader("Content-Type", "image/jpeg");
+    setPublicCache(res, CACHE.GAG_EXAMPLE);
+    res.status(200).end(bytes);
+  } catch (err) {
+    req.log.error({ err, factId }, "[og] a fact card's picture could not be drawn");
+    if (!res.headersSent) { setNoStore(res); res.status(503).json({ error: "Picture unavailable" }); }
+  }
 });
 
 /**

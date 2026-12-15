@@ -6,7 +6,9 @@
  * public; the picture is the default gag's approved example; an inactive or
  * missing fact gets the generic not-found card. Its picture is served at
  * GET /og/facts/:id/image (launch Phase 17, increment 7), under the path the
- * worker strips Google's cookie from and this server sets no CSRF cookie on.
+ * worker strips Google's cookie from and this server sets no CSRF cookie on,
+ * and it is the example with its face cut-out drawn on, never the bare
+ * example (#1910).
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -15,12 +17,13 @@ import express from "express";
 import request from "supertest";
 import { inArray, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { factsTable, factGagsTable, imagePromptAttemptsTable, factGagExamplesTable } from "@workspace/db/schema";
+import { factsTable, factGagsTable, imagePromptAttemptsTable, factGagExamplesTable, exampleFaceMasksTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 import ogRouter from "../routes/og.js";
 import { withCast } from "./helpers/gagCast.js";
-import { giveExampleSet } from "./helpers/gagExampleSets.js";
+import { TEST_PLACEMENT, giveExampleSet } from "./helpers/gagExampleSets.js";
+import { cutoutPictureFor, resolveEmailPicture } from "../lib/factOfTheDayPicture.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { createApp } from "../app.js";
 
@@ -95,8 +98,9 @@ describe("GET /og/facts/:id", () => {
     assert.equal(res.status, 200);
     assert.match(res.headers["x-origin-cache-control"] ?? "", /^public/);
     assert.equal(meta(res.text, "og:image"), `https://overhype.me/api/og/facts/${id}/image`);
-    assert.equal(meta(res.text, "og:image:width"), "1920");
-    assert.equal(meta(res.text, "og:image:height"), "1080");
+    // The drawn picture: the example's shape, no wider than 1200 (#1910).
+    assert.equal(meta(res.text, "og:image:width"), "1200");
+    assert.equal(meta(res.text, "og:image:height"), "675");
   });
 
   it("a fact with no example falls back to the site card", async () => {
@@ -125,15 +129,39 @@ describe("GET /og/facts/:id/image", () => {
     return { id: f.id, maleAttempt: f.maleAttempt! };
   }
 
-  it("serves the card's picture, public for five minutes, the same bytes as the fact page's example", async () => {
+  it("serves the example with its face cut-out drawn on, never the bare example, public for five minutes (#1910)", async () => {
     const { id, maleAttempt } = await pictured();
     const card = await request(app).get(`/og/facts/${id}/image`);
     assert.equal(card.status, 200);
-    assert.match(card.headers["content-type"] ?? "", /^image\//);
+    assert.equal(card.headers["content-type"], "image/jpeg");
     assert.equal(card.headers["x-origin-cache-control"], "public, max-age=300, s-maxage=300");
-    const page = await request(fullApp).get(`/api/member-pictures/examples/${maleAttempt}/image`);
-    assert.equal(page.status, 200);
-    assert.deepEqual(card.body, page.body);
+    const bare = await request(fullApp).get(`/api/member-pictures/examples/${maleAttempt}/image`);
+    assert.equal(bare.status, 200);
+    assert.notDeepEqual(card.body, bare.body, "the card is not the bare example");
+    // It is the cut-out the Fact of the Day email draws, by the same code.
+    const drawn = await cutoutPictureFor((await resolveEmailPicture(id, null)) as Extract<Awaited<ReturnType<typeof resolveEmailPicture>>, { kind: "cutout" }>);
+    assert.deepEqual(card.body, drawn);
+  });
+
+  it("is drawn again when a moderator moves the oval (#1910)", async () => {
+    const { id, maleAttempt } = await pictured();
+    const before = await request(app).get(`/og/facts/${id}/image`);
+    await db.update(exampleFaceMasksTable)
+      .set({ mask: { ...TEST_PLACEMENT, oval: { x: 0.1, y: 0.1, w: 0.25, h: 0.35 } } })
+      .where(eq(exampleFaceMasksTable.attemptId, maleAttempt));
+    const after = await request(app).get(`/og/facts/${id}/image`);
+    assert.equal(after.status, 200);
+    assert.notDeepEqual(after.body, before.body, "the moved oval is in the picture");
+  });
+
+  it("an example with no placement yet: the card shows the site card and its picture address answers 404 (#1910)", async () => {
+    const { id, maleAttempt } = await pictured();
+    await db.delete(exampleFaceMasksTable).where(eq(exampleFaceMasksTable.attemptId, maleAttempt));
+    const shell = await request(app).get(`/og/facts/${id}`);
+    assert.equal(meta(shell.text, "og:image"), "https://overhype.me/og-default.png");
+    const res = await request(app).get(`/og/facts/${id}/image`);
+    assert.equal(res.status, 404);
+    assert.equal(res.headers["cache-control"], "no-store");
   });
 
   it("carries no cookie through the whole app: a link preview may refuse a picture that sets one", async () => {

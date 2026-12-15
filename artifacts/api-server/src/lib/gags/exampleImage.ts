@@ -1,5 +1,5 @@
 /**
- * @purpose Send an offered gag's approved example picture, the one rule both its addresses share: the fact page's `/api/member-pictures/examples/:attemptId/image` and a fact link preview's `/api/og/facts/:factId/image` (launch Phase 17, increment 7). Served only while the attempt is an offered gag's approved example right now, so a draft example, a removed gag's and an inactive fact's are never reachable.
+ * @purpose Send an offered gag's approved example picture, the one rule both its addresses share: the fact page's `/api/member-pictures/examples/:attemptId/image` (launch Phase 17, increment 7). Served only while the attempt is an offered gag's approved example right now, so a draft example, a removed gag's and an inactive fact's are never reachable.
  * @subsystem visual-pipeline
  */
 import type { Request, Response } from "express";
@@ -22,18 +22,6 @@ export async function sendOfferedExample(req: Request, res: Response, attemptId:
     .from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId)).limit(1);
   const offered = attempt ? (await availableGags(attempt.factId)).some((g) => Object.values(g.examples).includes(attemptId)) : false;
   await streamExample(req, res, attemptId, offered ? attempt?.path ?? null : null);
-}
-
-/**
- * Answer `res` with example `attemptId`'s stored picture, for a caller that
- * has already established it is an offered gag's approved example now (the
- * fact card's picture reads it from `availableGags`, which applies the
- * fact-public rule). No picture is a 404; a storage failure a 503.
- */
-export async function sendExampleFile(req: Request, res: Response, attemptId: number): Promise<void> {
-  const [attempt] = await db.select({ path: imagePromptAttemptsTable.generatedImageObjectPath })
-    .from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId)).limit(1);
-  await streamExample(req, res, attemptId, attempt?.path ?? null);
 }
 
 /** The picture stored at `path`, public for a short while; no path is a 404, a storage failure a 503, both no-store. */
