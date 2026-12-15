@@ -5,7 +5,7 @@
  *   - runScopedSync  → products/prices/plans (the manual "Sync Stripe data"
  *                      button — fast, refreshes only what the Plans block uses).
  *   - runFullSync    → the scoped resources PLUS customers, subscriptions,
- *                      invoices, charges, and payment methods. Used after a
+ *                      invoices and charges. Used after a
  *                      live/test mode toggle (and any future "Sync everything"
  *                      button) so the new mode's data lands without waiting
  *                      for webhooks.
@@ -44,8 +44,7 @@ export type SyncResource =
   | "customers"
   | "subscriptions"
   | "invoices"
-  | "charges"
-  | "payment_methods";
+  | "charges";
 
 /**
  * The full set of resources the UI tracks. Order matters — it's also the
@@ -61,8 +60,8 @@ export const SYNC_RESOURCES: readonly SyncResource[] = [
   "subscriptions",
   "invoices",
   "charges",
-  "payment_methods",
 ] as const;
+
 
 /** Resources synced by the manual "Sync Stripe data" button. */
 const SCOPED_RESOURCES: readonly SyncResource[] = ["products", "prices", "plans"] as const;
@@ -123,7 +122,6 @@ const RESOURCE_TABLES: Readonly<Record<SyncResource, string>> = {
   subscriptions:   "subscriptions",
   invoices:        "invoices",
   charges:         "charges",
-  payment_methods: "payment_methods",
 };
 
 /**
@@ -158,7 +156,6 @@ export async function readSyncedCounts(
       UNION ALL SELECT 'subscriptions',   count(*)::bigint FROM stripe.subscriptions   WHERE _account_id = ${accountId}
       UNION ALL SELECT 'invoices',        count(*)::bigint FROM stripe.invoices        WHERE _account_id = ${accountId}
       UNION ALL SELECT 'charges',         count(*)::bigint FROM stripe.charges         WHERE _account_id = ${accountId}
-      UNION ALL SELECT 'payment_methods', count(*)::bigint FROM stripe.payment_methods WHERE _account_id = ${accountId}
     `);
     for (const row of result.rows as unknown as Array<{ resource: string; n: string | number }>) {
       const resource = row.resource as SyncResource;
@@ -193,7 +190,6 @@ export interface SyncRunnerDriver {
   syncSubscriptions(): Promise<{ synced: number }>;
   syncInvoices(): Promise<{ synced: number }>;
   syncCharges(): Promise<{ synced: number }>;
-  syncPaymentMethods(): Promise<{ synced: number }>;
 }
 
 export interface RunScopedSyncResult {
@@ -227,7 +223,6 @@ function invokeResource(driver: SyncRunnerDriver, resource: SyncResource): Promi
     case "subscriptions":   return driver.syncSubscriptions();
     case "invoices":        return driver.syncInvoices();
     case "charges":         return driver.syncCharges();
-    case "payment_methods": return driver.syncPaymentMethods();
   }
 }
 
@@ -271,66 +266,6 @@ export async function cleanStaleAccountData(currentAccountId: string): Promise<{
 }
 
 /**
- * Resources the library does NOT self-track in stripe._sync_status.
- *
- * `payment_methods` is fetched per-customer inside the library's
- * `syncPaymentMethods`: it calls `fetchAndUpsert` once per customer chunk
- * with no `resourceName` argument, so `markSyncRunning`/`markSyncComplete`
- * are never called and no _sync_status row is ever written. Without a row,
- * the billing UI permanently shows "never synced — use Full sync" even after
- * a successful full backfill. We compensate by writing the status ourselves.
- */
-const LIBRARY_UNTRACKED: ReadonlySet<SyncResource> = new Set(["payment_methods"]);
-
-/**
- * Upsert a stripe._sync_status row for resources the library doesn't track.
- * Mirrors the library's own markSyncRunning / markSyncComplete / markSyncError
- * SQL but written in our Drizzle sql`` helper. Failures are non-fatal so a
- * status-panel glitch never blocks the actual sync.
- */
-async function upsertResourceStatus(
-  accountId: string,
-  resource: SyncResource,
-  status: "running" | "complete" | "error",
-  errorMsg?: string,
-): Promise<void> {
-  try {
-    if (status === "running") {
-      await db.execute(sql`
-        INSERT INTO stripe._sync_status (resource, account_id, status)
-        VALUES (${resource}, ${accountId}, 'running')
-        ON CONFLICT (resource, account_id)
-        DO UPDATE SET status = 'running'
-      `);
-    } else if (status === "complete") {
-      await db.execute(sql`
-        INSERT INTO stripe._sync_status (resource, account_id, status, last_synced_at)
-        VALUES (${resource}, ${accountId}, 'complete', now())
-        ON CONFLICT (resource, account_id)
-        DO UPDATE SET
-          status         = 'complete',
-          last_synced_at = now(),
-          error_message  = NULL
-      `);
-    } else {
-      await db.execute(sql`
-        INSERT INTO stripe._sync_status (resource, account_id, status, last_synced_at, error_message)
-        VALUES (${resource}, ${accountId}, 'error', now(), ${errorMsg ?? "Unknown error"})
-        ON CONFLICT (resource, account_id)
-        DO UPDATE SET
-          status        = 'error',
-          error_message = ${errorMsg ?? "Unknown error"}
-      `);
-    }
-  } catch (err) {
-    logger.warn(
-      { err, resource },
-      "[stripeSyncRunner] upsertResourceStatus failed — status panel may be stale",
-    );
-  }
-}
-
-/**
  * Acquire the single in-process lock and run the given resources sequentially
  * on a detached promise. Returns synchronously after acquiring the lock so
  * the HTTP request can respond immediately.
@@ -356,28 +291,11 @@ function runWithResources(
       // Sequential so the library's _sync_status rows update one-at-a-time
       // and the polling UI can show meaningful progression.
       for (const resource of resources) {
-        // For resources the library doesn't self-track in _sync_status, write
-        // running/complete/error ourselves so the billing status panel reflects
-        // real progress instead of permanently showing "never synced".
-        const untracked = LIBRARY_UNTRACKED.has(resource);
-        if (untracked) await upsertResourceStatus(accountId, resource, "running");
-        try {
-          // The library upserts rows into stripe.<resource> as part of each
-          // sync, which is what readSyncedCounts reads — so the count surfaces
-          // automatically without any extra bookkeeping here.
-          await invokeResource(driver, resource);
-          if (untracked) await upsertResourceStatus(accountId, resource, "complete");
-        } catch (resourceErr) {
-          if (untracked) {
-            await upsertResourceStatus(
-              accountId,
-              resource,
-              "error",
-              resourceErr instanceof Error ? resourceErr.message : "Unknown error",
-            );
-          }
-          throw resourceErr;
-        }
+        // The library records each resource's running/complete/error in
+        // _sync_status and upserts rows into stripe.<resource>, which is what
+        // readSyncedCounts reads — so status and count surface without any
+        // extra bookkeeping here.
+        await invokeResource(driver, resource);
       }
       // After every successful sync, purge catalog rows that belong to a
       // different Stripe account (e.g. a previous test-mode account). This
@@ -533,7 +451,14 @@ export async function readSyncStatus(accountId: string): Promise<SyncStatus> {
   // persisted data, not an in-memory cache.
   const counts = await readSyncedCounts(accountId);
 
-  const inProgress = isSyncRunning() || rows.some(r => r.status === "running");
+  // Every stored running row counts, including resources the panel does not
+  // list (the library tracks payment intents, refunds, checkout sessions…), so
+  // start-up work still running after a mode toggle keeps the panel in
+  // progress. The one exception is payment methods, no longer synced (one
+  // Stripe call per customer, and nothing reads them; Issue #1923): a running
+  // row an interrupted run left behind would never be cleared.
+  const inProgress =
+    isSyncRunning() || rows.some(r => r.status === "running" && r.resource !== "payment_methods");
   const resources: SyncResourceStatus[] = SYNC_RESOURCES.map(resource => {
     const row = byResource.get(resource);
     const lastSyncedAt = row?.last_synced_at

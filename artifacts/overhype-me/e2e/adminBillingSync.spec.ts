@@ -109,7 +109,7 @@ async function expectResourcePending(page: Page, label: ResourceLabel) {
   ).toBe("pending");
 }
 
-/** All eight tracked resources, in the panel's display order. */
+/** All seven tracked resources, in the panel's display order (no Payment Methods since Issue #1923). */
 const ALL_RESOURCES = [
   ["products", "Products"],
   ["prices", "Prices"],
@@ -118,12 +118,12 @@ const ALL_RESOURCES = [
   ["subscriptions", "Subscriptions"],
   ["invoices", "Invoices"],
   ["charges", "Charges"],
-  ["payment_methods", "Payment Methods"],
 ] as const;
 
 interface SyncStatusBody {
   inProgress: boolean;
   resources: Array<{ resource: string; status: string; lastSyncedAt: string | null }>;
+  startedAt: string | null;
 }
 
 function stampOf(status: SyncStatusBody | null, resource: string): number {
@@ -195,7 +195,7 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
       "the sync status panel should render on load",
     ).toBeVisible({ timeout: 15_000 });
 
-    // PR276 step 1, before any click: every one of the eight resources has its
+    // PR276 step 1, before any click: every one of the seven resources has its
     // own row and state, and a coloured summary line heads the panel.
     for (const [key, label] of ALL_RESOURCES) {
       const row = page.getByTestId(`sync-row-${key}`);
@@ -205,6 +205,18 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
         /^(idle|pending|running|complete|error)$/,
       );
     }
+    await expect(
+      page.locator('[data-testid^="sync-row-"][data-status]'),
+      "#1923: the panel lists exactly the seven tracked resources",
+    ).toHaveCount(ALL_RESOURCES.length);
+    await expect(
+      page.getByTestId("sync-row-payment_methods"),
+      "#1923: Payment Methods is no longer a panel row",
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Full sync" }),
+      "#1923: the Full sync hover text no longer promises payment methods",
+    ).not.toHaveAttribute("title", /payment method/i);
     const loadSummary = page.getByTestId("sync-summary");
     await expect(loadSummary, "PR276 step 1: the summary line should carry a tone").toHaveAttribute(
       "data-tone",
@@ -348,11 +360,11 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
       await expect(summary, "PR276 step 3: the reloaded summary should say it synced").toHaveAttribute("data-tone", "ok");
       await expect(summary, "PR276 step 3: the reloaded summary should be green").toHaveClass(/text-green-400/);
       await expect(summary, "PR276 step 3: the reloaded summary should say it synced").toHaveText(
-        /^Last sync completed(?: — \d of 8 resources reported\.| successfully\.) Last synced (just now|\d+s ago)\.$/,
+        /^Last sync completed(?: — \d of 7 resources reported\.| successfully\.) Last synced (just now|\d+s ago)\.$/,
       );
     });
 
-    await test.step("Full sync drives all eight resources to complete", async () => {
+    await test.step("Full sync drives all seven resources to complete", async () => {
       const before = (await (await context.request.get("/api/admin/stripe/sync/status")).json()) as SyncStatusBody;
       const fullSyncResponse = page.waitForResponse(
         r => r.url().endsWith("/api/admin/stripe/full-sync") && r.request().method() === "POST",
@@ -360,15 +372,18 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
       await page.getByRole("button", { name: "Full sync" }).click();
       expect((await fullSyncResponse).ok(), "POST /api/admin/stripe/full-sync should succeed").toBe(true);
 
-      // Payment Methods is touched only by a full run, so a newer stamp on it
-      // is what proves the panel shows the run Full sync started.
+      // A run start later than the server's own pre-click snapshot proves the
+      // panel shows the run Full sync started; both stamps come from the
+      // server's clock, so the browser's clock never enters the comparison.
+      // (Payment Methods' stamp did this job until Issue #1923 retired it.)
+      const startedBefore = before.startedAt ? Date.parse(before.startedAt) : 0;
       await expect
         .poll(
           () => {
             const s = pageStatus.latest;
-            return !!s && !s.inProgress && stampOf(s, "payment_methods") > stampOf(before, "payment_methods");
+            return !!s && !s.inProgress && !!s.startedAt && Date.parse(s.startedAt) > startedBefore;
           },
-          { timeout: 30_000, message: "PR276 R2: the page should read the full run's Payment Methods stamp" },
+          { timeout: 30_000, message: "#1923: the page should read the finished run Full sync started" },
         )
         .toBe(true);
       for (const [key, label] of ALL_RESOURCES) {
