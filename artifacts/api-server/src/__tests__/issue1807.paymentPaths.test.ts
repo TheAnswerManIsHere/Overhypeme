@@ -459,6 +459,41 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
     });
   });
 
+  describe("Phase 17 increment 6c: membership history and the Activity it tells", () => {
+    it("records set to end and ending undone once each, and the pass tells started, renewed, set to end, ending undone and ended once", async () => {
+      const startedAt = new Date(Date.now() - 1000);
+      const m = await monthlyMember();
+      assert.equal((await post("/stripe/subscription/cancel", m.sid)).status, 200);
+      assert.equal((await post("/stripe/subscription/reactivate", m.sid)).status, 200);
+      // Stripe's own echoes of the two changes arrive later: the flag they carry is already stored, so nothing more.
+      await deliver(...double.events);
+      const renewal = account.renew(m.subscriptionId, { paid: true });
+      await deliver(...renewal.events);
+      await deliver(...account.cancel(m.subscriptionId));
+
+      const history = (await db.select({ event: membershipHistoryTable.event }).from(membershipHistoryTable)
+        .where(eq(membershipHistoryTable.userId, m.userId)).orderBy(membershipHistoryTable.id)).map((h) => h.event);
+      const count = (e: string) => history.filter((h) => h === e).length;
+      assert.equal(count("subscription_set_to_end"), 1, JSON.stringify(history));
+      assert.equal(count("subscription_end_undone"), 1, JSON.stringify(history));
+      assert.ok(history.indexOf("subscription_set_to_end") < history.indexOf("subscription_end_undone"));
+      assert.equal(count("invoice_paid"), 2, "the first invoice and the renewal");
+      assert.equal(count("subscription_cancelled"), 1);
+      assert.deepEqual(await db.select().from(activityFeedTable).where(eq(activityFeedTable.userId, m.userId)), [],
+        "no payment transaction wrote an entry");
+
+      const { recordSpan } = await import("../lib/activityPass.js");
+      // This member's rows only: other suites run beside this one in the same database.
+      const span = { from: startedAt, to: new Date(Date.now() + 1000), users: [m.userId] };
+      await recordSpan(span);
+      await recordSpan(span);
+      const told = (await db.select({ kind: activityFeedTable.actionType }).from(activityFeedTable)
+        .where(eq(activityFeedTable.userId, m.userId))).map((e) => e.kind).filter((k) => k.startsWith("membership_")).sort();
+      assert.deepEqual(told, ["membership_ended", "membership_ending_undone", "membership_renewed", "membership_set_to_end", "membership_started"],
+        "each once: the first invoice is the start, not a renewal, and a second run writes nothing");
+    });
+  });
+
   describe("PR287 T29: a member whose payment is failing can cancel", () => {
     it("a past-due member inside the grace window cancels at period end", async () => {
       const now = Math.floor(Date.now() / 1000);

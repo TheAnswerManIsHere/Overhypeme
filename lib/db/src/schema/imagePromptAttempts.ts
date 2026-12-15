@@ -208,6 +208,8 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   index("IDX_ipa_member_friend_upload").on(t.memberFriendUpload).where(sql`${t.memberFriendUpload} IS NOT NULL`),
   index("IDX_ipa_user_id").on(t.userId),
   index("IDX_ipa_created_at").on(t.createdAt.desc()),
+  // The Activity pass reads one span of deliveries at a time (migration 0233).
+  index("IDX_ipa_member_delivered_at").on(t.memberDeliveredAt).where(sql`${t.memberDeliveredAt} IS NOT NULL`),
   index("IDX_ipa_subject_render_mode").on(t.subjectRenderMode),
   // Latest-attempt-per-scenario lookup for the moderation Step-2 grid.
   index("IDX_ipa_review_scenario_created").on(t.reviewId, t.reviewRenderScenarioKey, t.createdAt.desc()),

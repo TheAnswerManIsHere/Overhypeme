@@ -60,3 +60,4 @@ export const activityFeedTable = pgTable("activity_feed", {
 
 export type ActivityFeedEntry = typeof activityFeedTable.$inferSelect;
 export type InsertActivityFeedEntry = typeof activityFeedTable.$inferInsert;
+

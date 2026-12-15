@@ -11,7 +11,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import {
   Activity, CheckCircle2, XCircle, ClipboardList, MessageSquare, Flag, Heart, Sparkles,
-  FileText, Bell, Loader2, ChevronLeft, ChevronRight, Eye, EyeOff,
+  FileText, Bell, Loader2, ChevronLeft, ChevronRight, Eye, EyeOff, Coins, Crown, ImageIcon, RotateCcw,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { AccessGate } from "@/components/AccessGate";
@@ -60,6 +60,15 @@ const KIND_ICON: Record<string, { icon: React.ElementType; color: string }> = {
   content_restored:     { icon: Eye,           color: "text-green-500" },
   overhype_fact_off:    { icon: EyeOff,        color: "text-yellow-500" },
   overhype_fact_back:   { icon: Eye,           color: "text-green-500" },
+  overhype_finished:    { icon: ImageIcon,     color: "text-green-500" },
+  overhype_failed:      { icon: RotateCcw,     color: "text-yellow-500" },
+  credits_arrived:      { icon: Coins,         color: "text-green-500" },
+  credits_taken_back:   { icon: Coins,         color: "text-red-500" },
+  membership_started:   { icon: Crown,         color: "text-primary" },
+  membership_renewed:   { icon: Crown,         color: "text-primary" },
+  membership_set_to_end:    { icon: Crown,     color: "text-yellow-500" },
+  membership_ending_undone: { icon: Crown,     color: "text-primary" },
+  membership_ended:     { icon: Crown,         color: "text-muted-foreground" },
 };
 const PLAIN = { icon: Bell, color: "text-muted-foreground" };
 
