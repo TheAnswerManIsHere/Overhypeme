@@ -28,6 +28,11 @@ maintenance call (below).
   launch Phase 6) never touches the cache, read or write: its shell is fetched
   with those two parameters and no other, so a stray query makes no new key,
   and only the nameless card is stored (`src/route.ts`, `namesRecipient`).
+- **A fact card's picture** is served at `/api/og/facts/<id>/image` (launch
+  Phase 17, increment 7), not at the fact page's example address, so it comes
+  through this path: Google's cookie stripped, kept at the edge for its five
+  minutes like any public answer here, and no new route needed. A picture
+  answered with a cookie is one a link preview may refuse.
 - **A creator card** (`/@handle`, launch Phase 6 increment 5) is fetched from
   `/api/og/creators/<handle lowercased>`; the origin answers it no-store, so
   it is never kept at the edge and a suspended account's card goes with its page.

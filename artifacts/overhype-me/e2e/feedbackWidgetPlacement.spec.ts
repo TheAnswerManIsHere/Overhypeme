@@ -22,6 +22,9 @@
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { seedIdentity } from "./helpers/identity";
+import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { navigateInApp, startSentryFeedback, tappableAcross } from "./helpers/sentryFeedback";
 
 const WIDTHS = [
   { name: "phone", viewport: { width: 390, height: 844 } },
@@ -142,5 +145,43 @@ test.describe("Report a Bug and the first-visit analytics notice", () => {
     const gotItBox = await notice.getByRole("button", { name: "Got it" }).boundingBox();
     expect(gotItBox).not.toBeNull();
     if (gotItBox) expect(await isOnTopAtCentre(page, gotItBox, '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
+  });
+});
+
+/**
+ * The full-screen flows (launch Phase 17, increment 7; David's F49: Sentry's
+ * round button sat over the left end of "Make it" on a phone). While the meme
+ * builder is open, "Report a Bug" is a button in its top bar, Sentry's
+ * floating one is hidden, and the main action is tappable end to end. The
+ * Overhype page's twin of this check is in aiPictureFlow.spec.ts.
+ */
+test.describe("Report a Bug in the meme builder", () => {
+  test.use({ viewport: WIDTHS[0].viewport });
+
+  test("on a phone it moves into the top bar, never over Make my meme, and comes back when the builder closes", async ({ page }) => {
+    const factId = 4242;
+    await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    await seedIdentity(page);
+    await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: "{NAME} out-ran the weekend." })] });
+    await page.goto(`/facts/${factId}`);
+    const { actor } = await startSentryFeedback(page);
+    await expect(actor, "the floating button shows on the fact page").toBeVisible();
+
+    await navigateInApp(page, `/facts/${factId}/meme`);
+    const make = page.getByRole("button", { name: "Make my meme" });
+    await expect(make).toBeVisible();
+    const inBar = page.getByTestId("wizard-report-bug");
+    await expect(inBar, "Report a Bug is in the builder's top bar").toBeVisible();
+    await expect(actor, "the floating button is hidden while the builder is open").toBeHidden();
+    expect(await tappableAcross(page, make), "nothing covers Make my meme").toBe(true);
+
+    await inBar.click();
+    await expect(page.locator("#sentry-feedback form"), "the top bar's button opens the report form").toBeVisible();
+    await page.locator("#sentry-feedback").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.locator("#sentry-feedback form")).toBeHidden();
+
+    await page.getByRole("button", { name: "Close meme builder" }).click();
+    await expect(inBar).toHaveCount(0);
+    await expect(actor, "the floating button is back once the builder closes").toBeVisible();
   });
 });

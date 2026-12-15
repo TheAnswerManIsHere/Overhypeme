@@ -19,6 +19,7 @@ import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helper
 import { seedIdentity } from "./helpers/identity";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 import { anyLineOf } from "./helpers/voiceLines";
+import { navigateInApp, scrollLevelWith, startSentryFeedback, tappableAcross } from "./helpers/sentryFeedback";
 
 const FACT_ID = 1331;
 const FACT_TEXT = "{NAME} out-lifted the forklift.";
@@ -473,4 +474,29 @@ test("on a phone, a long fact shows in full in the share dialog and the name fie
   await expect(next).toBeInViewport();
   await next.click();
   await expect(dialog.getByTestId("share-options")).toBeVisible();
+});
+
+test("on a phone, Report a Bug sits in the Overhype page's top bar and never over Make it (launch Phase 17, increment 7; David's F49)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await stubOverhypes(page);
+  await page.goto(`/facts/${FACT_ID}`);
+  const { actor } = await startSentryFeedback(page);
+  await expect(actor, "the floating button shows on the fact page").toBeVisible();
+
+  await navigateInApp(page, `/facts/${FACT_ID}/overhype`);
+  const flow = page.getByTestId("ai-picture-flow");
+  await expect(flow).toBeVisible();
+  const make = page.getByTestId("ai-picture-confirm");
+  await expect(make).toBeVisible();
+  await expect(page.getByTestId("ai-picture-report-bug"), "Report a Bug is in the top bar").toBeVisible();
+  await expect(actor, "the floating button is hidden while the page is open").toBeHidden();
+  // Make it level with where the floating button sits, which covered its left end.
+  await scrollLevelWith(flow, make, actor);
+  expect(await tappableAcross(page, make), "nothing covers Make it").toBe(true);
+
+  await page.getByTestId("ai-picture-back").click();
+  await expect(flow).toHaveCount(0);
+  await expect(actor, "the floating button is back once the page closes").toBeVisible();
 });
