@@ -228,6 +228,9 @@ describe("the cutoff and the watermark (PR #1902 round 1)", () => {
     // A database the pass has never run in: no cutoff, no watermark.
     await db.execute(sql`DELETE FROM admin_config WHERE key IN (${ACTIVITY_PASS_SINCE_KEY}, ${ACTIVITY_PASS_SCANNED_TO_KEY})`);
     const before = await member();
+    // The member's opening grant must be before the first run, not in the millisecond it starts, or the
+    // overlap reads it as the next run's (the pause `grant` takes, below; #1908).
+    await new Promise((r) => setTimeout(r, 5));
     await runActivityPass({ users: mine });
     assert.deepEqual(await entriesOf(before.id), [], "the member's grants before the first run are not reported");
     const since = await readState(ACTIVITY_PASS_SINCE_KEY);
