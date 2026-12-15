@@ -12,7 +12,7 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "title": "What is my handle?"
   },
   "hypium-and-membership#what-is-hypium": {
-    "text": "Hypium is what you spend to make Overhypes: 1 Hy makes one Overhype. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.",
+    "text": "Hypium is what you spend to make Overhypes, and each Overhype costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.",
     "page": "hypium-and-membership",
     "section": "what-is-hypium",
     "title": "What is Hypium?"

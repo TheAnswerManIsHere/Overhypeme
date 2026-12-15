@@ -5,7 +5,7 @@ The pricing page shows what's free, what Hypium buys, and what Legendary members
 
 ## What is Hypium?
 
-Hypium is what you spend to make Overhypes: 1 Hy makes one Overhype. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.
+Hypium is what you spend to make Overhypes, and each Overhype costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.
 
 Hypium is an element. Symbol Hy, atomic number ∞, atomic mass Exaggerated. It occurs naturally only in Legends, which is why it comes as a six-sided coin stamped Hy.
 
