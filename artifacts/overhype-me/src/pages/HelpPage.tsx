@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { MemberHelpView } from "@/components/help/MemberHelpView";
-import { movedHelpAddress } from "@/components/help/memberHelpMoved";
+import { currentHelpAddress } from "@/components/help/memberHelpMoved";
 import { MEMBER_HELP_INDEX_TITLE, findMemberHelpPage } from "@/generated/memberHelp/manifest";
 import NotFound from "@/pages/not-found";
 
@@ -17,9 +17,13 @@ function sectionFromAddress(): string {
 export default function HelpPage() {
   const [, params] = useRoute("/help/:page");
   const [, setLocation] = useLocation();
-  const page = params?.page ?? "";
+  const [addressSection, setSection] = useState(sectionFromAddress);
+  // An old address (a page or passage renamed with the currency) shows its new answer at once,
+  // and the address bar is rewritten to match below.
+  const asked = params?.page ?? "";
+  const { page, section } = asked === "" ? { page: "", section: addressSection } : currentHelpAddress(asked, addressSection);
+  const moved = page !== asked || section !== addressSection;
   const meta = page === "" ? null : findMemberHelpPage(page);
-  const [section, setSection] = useState(sectionFromAddress);
 
   // The section is the address's fragment, which the router does not watch:
   // follow it on Back, Forward and a hand-edited fragment.
@@ -33,22 +37,17 @@ export default function HelpPage() {
     };
   }, []);
 
-  // An old address (a page or passage renamed with the currency) is replaced by its new one, so a link
-  // in an old email or reply still opens its answer; replace, so Back does not bounce through it.
-  const moved = page === "" ? null : movedHelpAddress(page, section);
+  // Replace, so Back does not bounce through the old address.
   useEffect(() => {
     if (!moved) return;
-    const hash = moved.section ? `#${encodeURIComponent(moved.section)}` : "";
-    setLocation(`/help/${moved.page}`, { replace: true });
-    if (hash) window.history.replaceState(window.history.state, "", `${window.location.pathname}${hash}`);
-    setSection(moved.section);
-  }, [moved?.page, moved?.section]); // eslint-disable-line react-hooks/exhaustive-deps
+    setLocation(`/help/${page}${section ? `#${encodeURIComponent(section)}` : ""}`, { replace: true });
+    setSection(section);
+  }, [moved, page, section, setLocation]);
 
   useEffect(() => {
     document.title = `${meta ? meta.title : MEMBER_HELP_INDEX_TITLE} · Overhype.me`;
   }, [meta]);
 
-  if (moved) return null;
   if (page !== "" && !meta) return <NotFound />;
 
   return (

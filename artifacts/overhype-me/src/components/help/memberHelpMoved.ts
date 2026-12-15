@@ -1,5 +1,5 @@
 /**
- * @purpose Help addresses that moved, so an old link still opens its answer (Phase 17 plan 2, increment 1; PLAN_PHASE17_HYPIUM_PRICES.md, A2): the currency's rename from credits to Hypium renamed one page and four of its passages. Read by the help page before it looks a page up; holds string literals only.
+ * @purpose Help addresses that moved, so an old link still opens its answer (Phase 17 plan 2, increment 1; PLAN_PHASE17_HYPIUM_PRICES.md, A2): the currency's rename from credits to Hypium renamed one page and four of its passages. Read wherever a help address is opened (the help page and the in-app panel); holds string literals only.
  * @subsystem public-site
  */
 
@@ -20,9 +20,10 @@ export const MOVED_HELP_SECTIONS: Readonly<Record<string, Readonly<Record<string
   "your-profile": { "where-can-i-see-my-credits": "where-can-i-see-my-hypium" },
 };
 
-/** Where an address now points: the current page and passage for one that moved, or null when nothing moved. */
-export function movedHelpAddress(page: string, section: string): { page: string; section: string } | null {
+export interface HelpAddress { page: string; section: string }
+
+/** Where an address points now: the current page and passage, the same address when nothing moved. */
+export function currentHelpAddress(page: string, section: string): HelpAddress {
   const to = MOVED_HELP_PAGES[page] ?? page;
-  const sec = MOVED_HELP_SECTIONS[to]?.[section] ?? section;
-  return to === page && sec === section ? null : { page: to, section: sec };
+  return { page: to, section: MOVED_HELP_SECTIONS[to]?.[section] ?? section };
 }

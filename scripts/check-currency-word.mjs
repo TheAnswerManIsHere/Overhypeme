@@ -69,6 +69,8 @@ export const ALLOWLIST = [
 ];
 
 const WORD = /\bcredits?\b/gi;
+/** A cheap test that a text could hold the word at all, before any parse or rewrite. */
+const MENTION = /credit/i;
 const JOINED = /[-_/.'${}]/;
 const LOG_CALLEE = /^(?:logger|log|console|req\.log|res\.log|this\.log|baseLogger)(?:\.\w+)*$/;
 
@@ -85,9 +87,11 @@ function hits(text) {
   return out;
 }
 
+const ALLOWED_WORDS = ALLOWLIST.map((a) => ({ file: a.file, re: new RegExp(a.words.source, "g") }));
+
 function allowed(rel, text) {
   let rest = text;
-  for (const a of ALLOWLIST) if (a.file === rel) rest = rest.replace(new RegExp(a.words.source, "g"), "");
+  for (const a of ALLOWED_WORDS) if (a.file === rel) rest = rest.replace(a.re, "");
   return rest;
 }
 
@@ -95,8 +99,9 @@ export function isExcluded(rel) {
   return EXCLUDED.some((e) => rel.startsWith(e.path));
 }
 
+/** The same skips as the other member-copy checks (check-member-error-text.mjs): tests, stories, demos. */
 function isTestFile(rel) {
-  return /\.test\.[jt]sx?$/.test(rel) || rel.includes("/__tests__/") || rel.includes("/__mocks__/");
+  return /\.(test|draft\.test|stories)\.(ts|tsx)$/.test(rel) || /\/(__tests__|__mocks__|__demo__)\//.test(rel);
 }
 
 function calleeText(call) {
@@ -148,7 +153,7 @@ export function scanSource(rel, raw) {
   const sf = ts.createSourceFile(rel, raw, ts.ScriptTarget.Latest, true, kind);
   const out = [];
   const visit = (node) => {
-    if (TEXT_KINDS.has(node.kind)) {
+    if (TEXT_KINDS.has(node.kind) && MENTION.test(node.getText(sf))) {
       const text = node.kind === ts.SyntaxKind.JsxText ? node.getText() : node.text;
       // A template's text meets its substitutions at `${` and `}`: a word against one is joined, as in a key.
       const open = node.kind === ts.SyntaxKind.TemplateMiddle || node.kind === ts.SyntaxKind.TemplateTail ? "}" : "";
@@ -178,7 +183,7 @@ export function scanProse(rel, raw) {
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (/^\s*```/.test(line)) { fenced = !fenced; continue; }
-    if (fenced) continue;
+    if (fenced || !MENTION.test(line)) continue;
     const prose = allowed(rel, line.replace(/`[^`]*`/g, "").replace(/<!--.*?-->/g, "").replace(/\]\([^)]*\)/g, "]"));
     const words = hits(prose);
     if (words.length) out.push({ line: i + 1, word: words[0], text: line.trim().slice(0, 120) });
@@ -201,7 +206,10 @@ export function scanTree(root = REPO_ROOT) {
     for (const p of walk(join(root, r))) {
       const f = rel(p);
       if (!/\.(ts|tsx)$/.test(f) || f.endsWith(".d.ts") || isTestFile(f) || isExcluded(f)) continue;
-      for (const v of scanSource(f, readFileSync(p, "utf8"))) violations.push({ file: f, ...v });
+      const raw = readFileSync(p, "utf8");
+      // Most files never mention the word: skip the parse for them.
+      if (!MENTION.test(raw)) continue;
+      for (const v of scanSource(f, raw)) violations.push({ file: f, ...v });
     }
   }
   const prose = [

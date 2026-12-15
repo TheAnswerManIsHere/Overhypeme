@@ -42,10 +42,6 @@ function people(n: number): string {
   return n === 1 ? "1 person" : `${n} people`;
 }
 
-function credits(n: number): string {
-  return hy(n);
-}
-
 /** Where a credit or membership entry opens: Profile's Membership and credits section, which holds the history. */
 const MEMBERSHIP_HREF = "/profile#membership";
 const MEMBERSHIP_AND_CREDITS = { href: MEMBERSHIP_HREF, text: "See your history" };
@@ -138,14 +134,14 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "credits_arrived": {
       const n = num(d, "credits") ?? 0;
       if (str(d, "lineKind") === "picture_removed_return") {
-        return v(`${HYPIUM} returned`, `We removed your Overhype and returned the ${credits(n)} it cost.`,
+        return v(`${HYPIUM} returned`, `We removed your Overhype and returned the ${hy(n)} it cost.`,
           { link: { href: "/library", text: "Open your Library" } });
       }
-      return v(`${HYPIUM} added`, `${credits(n)} added to your balance.`,
+      return v(`${HYPIUM} added`, `${hy(n)} added to your balance.`,
         { details: detail("From", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
     }
     case "credits_taken_back":
-      return v(`${HYPIUM} taken back`, `${credits(num(d, "credits") ?? 0)} taken from your balance.`,
+      return v(`${HYPIUM} taken back`, `${hy(num(d, "credits") ?? 0)} taken from your balance.`,
         { details: detail("Why", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
     case "overhype_finished":
       return v("Overhype ready", "Your Overhype is ready.", { link: href ? { href, text: "See your Overhype" } : null });
