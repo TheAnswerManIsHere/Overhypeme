@@ -43,7 +43,8 @@ export const TRY_AGAIN: FailureSurface = { fallback: "That didn't work. Try agai
 /** The day's photo uploads are used up: one line wherever a photo is uploaded. */
 export const UPLOAD_LIMIT_REACHED = "You've reached today's photo upload limit. Try again tomorrow.";
 
-const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`;
+/** Paid AI work is paused (the stop or the tripwire): one line wherever a paid action is refused. */
+export const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`;
 const AGREE_TO_TERMS = "Agree to the Terms and acknowledge the Privacy Policy to continue.";
 
 /**
