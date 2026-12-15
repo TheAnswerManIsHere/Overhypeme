@@ -215,6 +215,11 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    // Vite's own default (this machine's origins), plus Stripe's form frame,
+    // which fetches our self-hosted Inter on the checkout page
+    // (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2); the published server answers fonts
+    // to any origin (server/serve.mjs).
+    cors: { origin: [/^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/, "https://js.stripe.com"] },
     // On Replit, the platform's path router (.replit `router = "path"`) sends
     // /api to the api-server workflow before requests ever reach Vite, so no
     // proxy is needed there (and this block is skipped — REPL_ID is Replit's

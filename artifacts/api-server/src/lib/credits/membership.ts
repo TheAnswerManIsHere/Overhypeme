@@ -79,7 +79,7 @@ export function membershipSnapshotFor(price: Stripe.Price): Record<string, strin
 }
 
 /** A snapshotted credit count: a whole number in range, or 0 for terms sold with none; null when unreadable. */
-function snapshotCredits(raw: string | undefined): number | null {
+export function snapshotCredits(raw: string | undefined): number | null {
   return raw === "0" ? 0 : parseCredits(raw);
 }
 

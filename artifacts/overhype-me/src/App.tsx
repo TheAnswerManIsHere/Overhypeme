@@ -42,6 +42,8 @@ const CreatorPage = lazy(() => import("@/pages/CreatorPage"));
 const FactDetail = lazy(() => import("@/pages/FactDetail"));
 const SubmitFact = lazy(() => import("@/pages/SubmitFact"));
 const Profile = lazy(() => import("@/pages/Profile"));
+// The checkout page (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2): lazy, so Stripe.js loads on /checkout alone.
+const Checkout = lazy(() => import("@/pages/Checkout"));
 const Onboard = lazy(() => import("@/pages/Onboard"));
 const CheckEmail = lazy(() => import("@/pages/CheckEmail"));
 const AccountDeletion = lazy(() => import("@/pages/AccountDeletion"));
@@ -352,6 +354,7 @@ function Router() {
         {/* A creator page, /@handle (launch Phase 6, increment 5): a pattern, since "@:handle" is not a parameter to wouter. */}
         <Route path={/^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/} component={CreatorPage} />
         <Route path="/pricing" component={Pricing} />
+        <Route path="/checkout" component={Checkout} />
         <Route path="/login" component={Login} />
         <Route path="/signup" component={Login} />
         <Route path="/sign-in/connect" component={SignInConnect} />

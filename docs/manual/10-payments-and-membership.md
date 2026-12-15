@@ -38,8 +38,10 @@ choice, never Legendary; see the deep spec for the mechanics.)
 
 ### For the visitor / user
 
-Buying Legendary goes through ordinary Stripe Checkout — pick a plan
-(monthly or annual), pay, land back on the profile page as Legendary.
+Buying Legendary, or a Hypium pack, happens on Overhype.me's own checkout
+page, with Stripe's card form embedded in it — pick a plan (monthly or
+annual), pay without leaving the site, land on the profile page as Legendary
+(a pack lands on Pricing with its credits).
 Legendary for Life is no longer sold; a lifetime purchase made before that,
 and a lifetime grant from an admin, keep counting exactly as before. From
 there:
