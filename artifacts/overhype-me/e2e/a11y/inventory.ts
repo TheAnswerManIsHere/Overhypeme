@@ -6,6 +6,7 @@ import { expect, type Page } from "@playwright/test";
 import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
 import { LEGAL_SLUGS } from "../../src/generated/legal/index";
 import { stubInviteHeld } from "../helpers/seedInvite";
+import { stubCheckoutPurchase, stubStripeJs } from "../helpers/checkoutStubs";
 
 /** Who the scan is signed in as. `visitor` is signed out. */
 export type Account = "visitor" | "free" | "paid" | "admin";
@@ -236,6 +237,13 @@ const customer: ScanEntry[] = [
     prepare: creatorStubs, ready: testId("creator-name"),
   },
   { id: "pricing", declaration: "/pricing", audience: "customer", url: "/pricing", account: "visitor", ready: h1(/keep overhyping/i) },
+  {
+    // The checkout page with its form open (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2). Stripe's own form is drawn in
+    // Stripe's iframe and audited by Stripe; the scan covers our page around it, with a stand-in in its place.
+    id: "checkout", declaration: "/checkout", audience: "customer", url: "/checkout?price=price_y&attempt=11111111-2222-4333-8444-555555555555", account: "free",
+    prepare: async (page) => { await stubStripeJs(page); await stubCheckoutPurchase(page); },
+    ready: testId("stripe-stub-form"),
+  },
   {
     id: "login", declaration: "/login", audience: "customer", url: "/login", account: "visitor", ready: h1(/sign in/i),
     states: [{

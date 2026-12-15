@@ -1,5 +1,5 @@
 /**
- * @purpose The pricing page's behaviour (#1447): every price, credit count and cost per Overhype comes from Stripe's catalogue; the Legendary button submits exactly the price its switch shows; a failed or empty catalogue is unavailable with a retry and enables no purchase; the account strip never shows a value it has not read; the membership label takes the application record over the Stripe mirror; the pack return confirms even when the catalogue fails; the dropped claims are gone.
+ * @purpose The pricing page's behaviour (#1447): every price, credit count and cost per Overhype comes from Stripe's catalogue; the Legendary button goes to the checkout page for exactly the price its switch shows; a failed or empty catalogue is unavailable with a retry and enables no purchase; the account strip never shows a value it has not read; the membership label takes the application record over the Stripe mirror; the pack return confirms even when the catalogue fails; the dropped claims are gone.
  * @subsystem membership
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,57 +89,49 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(screen.queryByTestId("pricing-offer-legendary-per")).toBeNull();
   });
 
-  it("the Legendary button submits the price the switch shows, to the membership route; the pack goes to the pack route", async () => {
+  /** Where a buy button took the browser: the checkout page, its price, and the attempt it minted. */
+  function checkoutTarget(): { path: string; price: string | null; attempt: string | null } {
+    const params = new URLSearchParams(window.location.search);
+    return { path: window.location.pathname, price: params.get("price"), attempt: params.get("attempt") };
+  }
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  it("the Legendary button goes to the checkout page for the price the switch shows, on a new attempt, and starts nothing itself (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2)", async () => {
     signIn("registered");
     routes["/api/member-pictures"] = { body: { credits: 0 } };
-    render(<Pricing />);
+    const { unmount } = render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
     fireEvent.click(screen.getByTestId("pricing-join"));
-    await waitFor(() => expect(calls.find((c) => c.url === "/api/stripe/checkout")?.body).toMatchObject({ priceId: "price_y" }));
+    await waitFor(() => expect(checkoutTarget().path).toBe("/checkout"));
+    expect(checkoutTarget().price).toBe("price_y");
+    const first = checkoutTarget().attempt;
+    expect(first).toMatch(UUID);
+    // A double click is one press.
+    fireEvent.click(screen.getByTestId("pricing-join"));
+    expect(checkoutTarget().attempt).toBe(first);
+    expect(calls.some((c) => c.url.includes("/checkout"))).toBe(false);
+    unmount();
+
+    window.history.replaceState(null, "", "/pricing");
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
     fireEvent.click(screen.getByTestId("pricing-interval-month"));
-    await waitFor(() => expect(screen.getByTestId("pricing-join")).not.toHaveProperty("disabled", true));
     fireEvent.click(screen.getByTestId("pricing-join"));
-    await waitFor(() => expect(calls.filter((c) => c.url === "/api/stripe/checkout").map((c) => (c.body as { priceId: string }).priceId)).toEqual(["price_y", "price_m"]));
+    await waitFor(() => expect(checkoutTarget().price).toBe("price_m"));
+    expect(checkoutTarget().attempt).not.toBe(first);
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("the pack button goes to the checkout page for the pack's price", async () => {
+    signIn("registered");
+    routes["/api/member-pictures"] = { body: { credits: 0 } };
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("credit-pack-buy")).toBeTruthy());
     fireEvent.click(screen.getByTestId("credit-pack-buy"));
-    await waitFor(() => expect(calls.find((c) => c.url === "/api/stripe/credit-pack/checkout")?.body).toMatchObject({ priceId: "price_pack" }));
-    expect(calls.filter((c) => c.url === "/api/stripe/checkout").some((c) => (c.body as { priceId: string }).priceId === "price_pack")).toBe(false);
-  });
-
-  it("a buyer whose subscription can still bill is told they already have a membership, and Manage billing opens the portal in this tab (Phase 10, section D)", async () => {
-    // The page still offers Legendary: the purchase is minutes old and our records lag; Stripe, asked by the server, refuses.
-    signIn("registered");
-    routes["/api/member-pictures"] = { body: { credits: 0 } };
-    routes["/api/stripe/checkout"] = { status: 409, body: { error: "You already have a membership.", code: "membership_already_active" } };
-    routes["/api/stripe/portal"] = { body: { url: "https://billing.stripe.test/session" } };
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, set href(v: string) { assign(v); } });
-    render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
-    fireEvent.click(screen.getByTestId("pricing-join"));
-    const notice = await screen.findByTestId("pricing-already-member");
-    expect(notice.textContent).toContain("You already have a membership.");
-    expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByTestId("pricing-already-member-manage"));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://billing.stripe.test/session"));
-    expect(calls.some((c) => c.url === "/api/stripe/portal")).toBe(true);
-  });
-
-  it("a buyer who is not an allowed tester sees the testers-only line on both purchases, and can try again (Issue #1604, Q17: 1)", async () => {
-    signIn("registered");
-    routes["/api/member-pictures"] = { body: { credits: 0 } };
-    const refusal = { status: 403, body: { error: "Buying is open to testers only right now.", code: "test_purchases_not_allowed" } };
-    routes["/api/stripe/checkout"] = refusal;
-    routes["/api/stripe/credit-pack/checkout"] = refusal;
-    render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
-    for (const [testId, url] of [["pricing-join", "/api/stripe/checkout"], ["credit-pack-buy", "/api/stripe/credit-pack/checkout"]] as const) {
-      fireEvent.click(screen.getByTestId(testId));
-      // The page's one checkout alert, above the offers.
-      await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Buying is open to testers only right now."));
-      await waitFor(() => expect(screen.getByTestId(testId)).not.toHaveProperty("disabled", true));
-      fireEvent.click(screen.getByTestId(testId));
-      await waitFor(() => expect(calls.filter((c) => c.url === url)).toHaveLength(2));
-    }
+    await waitFor(() => expect(checkoutTarget()).toMatchObject({ path: "/checkout", price: "price_pack" }));
+    expect(checkoutTarget().attempt).toMatch(UUID);
+    expect(calls.some((c) => c.url.includes("/checkout"))).toBe(false);
+    window.history.replaceState(null, "", "/");
   });
 
   it("sends a signed-out buyer to sign-up (a device with no sign-in history, Issue #1541), and starts no checkout", async () => {
@@ -172,7 +164,9 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(others.textContent).toContain("30 credits, $4.99");
     expect(others.textContent).toContain("100 credits, $11.99");
     fireEvent.click(within(others).getAllByTestId("credit-pack-buy-other")[0]);
-    await waitFor(() => expect(calls.find((c) => c.url === "/api/stripe/credit-pack/checkout")?.body).toMatchObject({ priceId: "price_pack" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("price")).toBe("price_pack"));
+    expect(window.location.pathname).toBe("/checkout");
+    window.history.replaceState(null, "", "/");
   });
 
   it("with one pack, lists no other packs", async () => {

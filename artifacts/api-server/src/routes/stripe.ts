@@ -419,8 +419,10 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       // Stripe's embedded form on our own checkout page (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2).
       ui_mode: "form",
       // Card only. At the pinned Dahlia version this is the parameter; Endive
-      // replaces it with `allowed_payment_method_types`.
+      // replaces it with `allowed_payment_method_types`. Link is off too: without
+      // this the form offers Link's "save my information" inside the card form.
       payment_method_types: ["card"],
+      wallet_options: { link: { display: "never" } },
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
       // Pass userId so the webhook handler can link the purchase to the user even
@@ -586,9 +588,10 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
     };
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
-      // Stripe's embedded form on our own checkout page (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2); card only at Dahlia.
+      // Stripe's embedded form on our own checkout page (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2); card only at Dahlia, Link off.
       ui_mode: "form",
       payment_method_types: ["card"],
+      wallet_options: { link: { display: "never" } },
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "payment",
       metadata: terms,

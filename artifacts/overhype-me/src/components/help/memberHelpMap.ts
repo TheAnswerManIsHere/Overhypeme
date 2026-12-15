@@ -27,6 +27,7 @@ const BY_ROOT: Record<string, MemberHelpSlug> = {
   submit: "submitting-facts",
   profile: "your-profile",
   pricing: "credits-and-membership",
+  checkout: "credits-and-membership",
   login: "signing-in",
   signup: "signing-in",
   "sign-in": "signing-in",
