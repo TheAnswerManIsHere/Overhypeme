@@ -140,7 +140,10 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
           <p className="text-sm text-muted-foreground" data-testid="payment-history-empty">Nothing yet: no check, replay or repair has been recorded.</p>
         )}
         {entries !== null && entries.length > 0 && (
-          <ul className="divide-y divide-border" data-testid="payment-history-list">
+          <>
+          <p className="text-xs text-muted-foreground mb-2">The newest records show first. Scroll inside the box below for older ones ↓</p>
+          <div className="relative">
+          <ul className="divide-y divide-border max-h-[16.5rem] overflow-y-scroll border border-border rounded-md px-3 pb-6" data-testid="payment-history-list">
             {entries.map((e) => {
               const { title, line, unfinished } = paymentHistoryLine(e);
               const mode = modeOf(e.detail);
@@ -157,6 +160,9 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
               );
             })}
           </ul>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-px bottom-px h-10 rounded-b-md bg-gradient-to-t from-card to-transparent" />
+          </div>
+          </>
         )}
         {nextBefore !== null && (
           <Button variant="outline" size="sm" className="mt-2 h-7 px-2 text-xs gap-1" onClick={() => void more()} disabled={loading} data-testid="payment-history-more">
