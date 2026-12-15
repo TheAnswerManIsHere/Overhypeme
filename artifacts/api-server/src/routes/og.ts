@@ -319,9 +319,9 @@ function parseFactId(raw: unknown): number | null {
  * "your face here" cut-out drawn on, as the site shows it, else the site card
  * (#1910). Never the bare example: the site never shows the model's face
  * uncovered, and a link preview cannot draw the cut-out the way a browser
- * does, so the server draws it, with the Fact of the Day email's code and
- * choice of example (`resolveEmailPicture`, `cutoutPictureFor`). An example
- * with no placement yet gets the site card.
+ * does, so it gets the example's saved copy with the cut-out baked in, the
+ * same one the Fact of the Day email uses (`resolveEmailPicture`,
+ * `cutoutPictureFor`). An example with no placement yet gets the site card.
  *
  * The picture is addressed under `/api/og/` (launch Phase 17, increment 7):
  * on overhype.me only `/api/og/*` and the meme and Overhype image paths go
@@ -346,8 +346,8 @@ async function factCardImage(factId: number, baseUrl: string): Promise<{ url: st
 /**
  * A fact card's picture (#1910): the fact's example with its cut-out drawn
  * on, for a public fact whose example has a placement; anything else is a
- * 404. It is drawn again whenever a moderator moves the oval or its label,
- * since the drawn copy is kept by placement (`cutoutPictureFor`). The card
+ * 404. A moderator moving the oval or its label saves a new copy, which this
+ * serves from then on (`cutoutPictureFor`). The card
  * names no recipient, so it is the same for every link to the fact and may
  * sit in the edge cache for its five minutes.
  */
