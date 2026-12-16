@@ -28,7 +28,12 @@ export const CREDIT_PACK_METADATA_KEY = "overhype_credit_pack";
 /** The product metadata key carrying how many credits one pack grants. */
 export const CREDIT_PACK_CREDITS_KEY = "overhype_credits";
 /** Session and PaymentIntent metadata the checkout route writes: the pack's terms at checkout. */
-export const PACK_SESSION_KEYS = { pack: CREDIT_PACK_METADATA_KEY, credits: CREDIT_PACK_CREDITS_KEY, price: "overhype_price", amount: "overhype_amount" } as const;
+/**
+ * The terms frozen on a pack's checkout session. `currency` is frozen from
+ * Phase 17, Plan 2, increment 2b (B4); a session opened before carries none,
+ * and is granted by the rules it was sold under.
+ */
+export const PACK_SESSION_KEYS = { pack: CREDIT_PACK_METADATA_KEY, credits: CREDIT_PACK_CREDITS_KEY, price: "overhype_price", amount: "overhype_amount", currency: "overhype_currency" } as const;
 
 const MAX_PACK_CREDITS = 10_000;
 
@@ -152,14 +157,15 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
   const amountCents = Number(meta[PACK_SESSION_KEYS.amount]);
   const priceId = meta[PACK_SESSION_KEYS.price] ?? "";
   // What was paid must be exactly the snapshot: one line, the snapshotted price, quantity one, its amount,
-  // in that price's own currency — a price with other currency options never passes charged in one (Phase 17, Plan 2, B4).
+  // and — where the session froze one (B4) — its currency, so an offer is never granted charged in another.
+  const frozenCurrency = meta[PACK_SESSION_KEYS.currency];
   const [line, ...more] = verified.lineItems;
   const paidOk = Number.isInteger(credits) && credits >= 1 && credits <= MAX_PACK_CREDITS
     && Number.isInteger(amountCents) && amountCents > 0
     && line != null && more.length === 0
     && line.price?.id === priceId && (line.quantity ?? 0) === 1
     && verified.amount === amountCents
-    && !!line.price.currency && (verified.currency ?? "").toLowerCase() === line.price.currency.toLowerCase();
+    && (frozenCurrency === undefined || (verified.currency ?? "").toLowerCase() === frozenCurrency);
   if (!paidOk) {
     logger.error({ sessionId, paymentIntentId: verified.providerRef }, "credit pack: what was paid does not match the terms frozen at checkout — nothing granted");
     return { kind: "noop", reason: "terms_mismatch" };

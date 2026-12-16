@@ -440,8 +440,10 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       // information" stays on inside the card form (David, 2026-12-15).
       payment_method_types: ["card"],
       line_items: [{ price: priceId, quantity: 1 }],
-      // The catalogue's currency, named: a price with other currency options is never charged in one (B4).
+      // The catalogue's currency, named, and Adaptive Pricing off (it defaults to the dashboard
+      // setting, on in every account): an offer is charged in the currency it is approved in (B4).
       currency: CATALOGUE_CURRENCY,
+      adaptive_pricing: { enabled: false },
       mode: "subscription",
       // Pass userId so the webhook handler can link the purchase to the user even
       // if the Stripe customer lookup fails for any reason (safety net). Every object
@@ -604,6 +606,7 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
       [PACK_SESSION_KEYS.credits]: String(credits),
       [PACK_SESSION_KEYS.price]: priceObj.id,
       [PACK_SESSION_KEYS.amount]: String(priceObj.unit_amount),
+      [PACK_SESSION_KEYS.currency]: CATALOGUE_CURRENCY,
     };
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -612,6 +615,7 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
       payment_method_types: ["card"],
       line_items: [{ price: priceId, quantity: 1 }],
       currency: CATALOGUE_CURRENCY,
+      adaptive_pricing: { enabled: false },
       mode: "payment",
       metadata: terms,
       payment_intent_data: { metadata: terms },

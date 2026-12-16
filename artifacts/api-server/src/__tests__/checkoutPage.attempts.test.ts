@@ -430,9 +430,11 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
 
       const membership = assertOpenForm(await start(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, randomUUID()), "membership start");
       assert.equal(account.sessionParams.get(membership)!.currency, "usd");
+      assert.equal(account.sessionParams.get(membership)!.adaptive_pricing?.enabled, false, "never charged in a converted local currency");
       const b2 = await buyer();
       const pack = assertOpenForm(await start(b2.sid, FAKE_PACK_PRICE_ID, randomUUID()), "pack start");
       assert.equal(account.sessionParams.get(pack)!.currency, "usd");
+      assert.equal(account.sessionParams.get(pack)!.adaptive_pricing?.enabled, false);
     });
 
     it("a pack paid in another currency than its price grants nothing", async () => {
@@ -444,6 +446,15 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       await deliver(...paid.events);
       await confirm(b.sid, sessionId);
       assert.equal(await packGrants(b.userId), 0);
+    });
+
+    it("a pack sold before the currency was frozen is granted by the rules it was sold under", async () => {
+      const b = await buyer();
+      // A session opened before this increment: its frozen terms name no currency.
+      const old = account.buyOnce(b.customer, b.userId, "pack");
+      account.paymentIntents.get(old.paymentIntent.id)!.currency = "eur";
+      await deliver(...old.events);
+      assert.equal(await packGrants(b.userId), 1);
     });
 
     it("Pricing lists only mirrored prices that match an approved offer", async () => {

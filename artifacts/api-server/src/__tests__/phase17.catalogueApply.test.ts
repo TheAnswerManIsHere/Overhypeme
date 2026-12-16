@@ -28,7 +28,7 @@ import request from "supertest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { db, usersTable } from "@workspace/db";
-import { adminActionsTable } from "@workspace/db/schema";
+import { activityFeedTable, adminActionsTable, membershipHistoryTable, stripeProcessedEventsTable, stripeWebhookAuditTable } from "@workspace/db/schema";
 
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
@@ -135,6 +135,7 @@ describe("Phase 17, Plan 2, increment 2b: apply", () => {
     let app: ReturnType<typeof createApp>;
     let account: FakeStripeAccount;
     const userIds: string[] = [];
+    const accounts: FakeStripeAccount[] = [];
     let n = 0;
 
     before(async () => {
@@ -153,6 +154,7 @@ describe("Phase 17, Plan 2, increment 2b: apply", () => {
       restores.push(__setPartitionReaderForTests(async () => ({ database: "db_fake", testMarked: true, fakeOwned: true })));
       __setAlertCaptureForTest(() => undefined);
       account = new FakeStripeAccount({ run: RUN + String(n++), now: Math.floor(Date.now() / 1000) - 2 * 86_400 });
+      accounts.push(account);
       __setFakeStripeAccountForTests(account);
       await fillFakeCatalogueMirror();
     });
@@ -173,7 +175,26 @@ describe("Phase 17, Plan 2, increment 2b: apply", () => {
 
     after(async () => {
       await db.delete(adminActionsTable).where(eq(adminActionsTable.action, "stripe_catalogue_applied"));
-      if (userIds.length) await db.delete(usersTable).where(inArray(usersTable.id, userIds));
+      // The renewal scenario's member: its webhook events, history and Stripe rows go too, so no later test reads them.
+      const eventIds = accounts.flatMap((a) => a.events.map((e) => e.id));
+      if (eventIds.length) {
+        await db.delete(stripeProcessedEventsTable).where(inArray(stripeProcessedEventsTable.eventId, eventIds));
+        await db.delete(stripeWebhookAuditTable).where(inArray(stripeWebhookAuditTable.eventId, eventIds));
+      }
+      if (userIds.length) {
+        await db.delete(membershipHistoryTable).where(inArray(membershipHistoryTable.userId, userIds));
+        await db.delete(activityFeedTable).where(inArray(activityFeedTable.userId, userIds));
+        await db.delete(usersTable).where(inArray(usersTable.id, userIds));
+      }
+      const tables = await db.execute<{ table_name: string }>(sql`
+        SELECT table_name FROM information_schema.columns
+        WHERE table_schema = 'stripe' AND column_name = 'id' AND table_name NOT LIKE '\\_%'`);
+      for (const { table_name } of tables.rows) {
+        try {
+          await db.execute(sql.raw(`DELETE FROM stripe."${table_name}" WHERE id LIKE '%\\_fk${RUN}%'`));
+        } catch { /* a generated or view column */ }
+      }
+      await db.execute(sql`DELETE FROM membership_leases WHERE scope LIKE ${`%_fk${RUN}%`}`);
       // Leave the fake account's mirror as the fixture fills it.
       await db.execute(sql`DELETE FROM stripe.prices WHERE _account_id = ${FAKE_ACCOUNT_ID} AND id NOT LIKE 'price_fake_%'`);
       await db.execute(sql`DELETE FROM stripe.products WHERE _account_id = ${FAKE_ACCOUNT_ID} AND id NOT LIKE 'prod_fake_%'`);
