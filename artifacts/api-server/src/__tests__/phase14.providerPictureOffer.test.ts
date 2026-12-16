@@ -20,6 +20,8 @@ import usersRouter from "../routes/users.js";
 import { createSession, getSession, type SessionData } from "../lib/auth.js";
 import { __setOfferPictureFetcherForTests, type PictureFetcher } from "../lib/providerPicture.js";
 import { isPhotoConfirmed, PHOTO_CONFIRMATION } from "../lib/photoConfirmation.js";
+import { __setClassifierUploadForTest } from "../lib/moderation/nsfwClassifier.js";
+import { AiPausedError } from "../lib/costLedger/pause.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
@@ -172,6 +174,29 @@ describe("the Google picture offer after sign-in (Q28 → 1)", () => {
     assert.equal((await getSession(sid))?.providerPicture, GOOGLE, "kept until the account is set up");
     await db.update(usersTable).set({ onboardingCompletedAt: new Date() }).where(eq(usersTable.id, id));
     assert.deepEqual((await offer(sid)).body, { offer: true });
+  });
+
+  it("accepted while paid AI work is paused (#1928): answers 'paused', sets no photo, and keeps the offer for after the resume", async () => {
+    const id = await member();
+    const sid = await signedIn(id);
+    // The upload's safety check meets the pause: the copy to the classifier's
+    // storage is refused, which the pipeline answers with the pause's 503.
+    const savedKey = process.env["FAL_KEY"];
+    process.env["FAL_KEY"] = "test-dummy-key";
+    __setClassifierUploadForTest(async () => { throw new AiPausedError("stop"); });
+    try {
+      const paused = await answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version });
+      assert.equal(paused.status, 200);
+      assert.equal(paused.body.outcome, "paused");
+    } finally {
+      __setClassifierUploadForTest(null);
+      if (savedKey === undefined) delete process.env["FAL_KEY"]; else process.env["FAL_KEY"] = savedKey;
+    }
+    assert.equal((await userRow(id)).profileImageUrl, null, "no photo is set");
+    assert.equal((await getSession(sid))?.providerPicture, GOOGLE, "the offer waits for the resume");
+    assert.deepEqual((await offer(sid)).body, { offer: true });
+    const ok = await answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version });
+    assert.equal(ok.body.outcome, "copied", "after the resume the same offer completes");
   });
 
   it("signed out: refused", async () => {
