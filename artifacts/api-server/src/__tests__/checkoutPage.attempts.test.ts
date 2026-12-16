@@ -191,7 +191,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       assert.equal(params.success_url, undefined);
       assert.equal(params.cancel_url, undefined);
       assert.equal(params.return_url, checkoutReturnUrl(getSiteBaseUrl(), FAKE_MEMBER_ANNUAL_PRICE_ID, attempt));
-      assert.deepEqual(res.body.summary, { kind: "membership", name: "Legendary (fake account)", interval: "year", credits: FAKE_ANNUAL_CREDITS });
+      assert.deepEqual(res.body.summary, { kind: "membership", name: "Legendary", interval: "year", credits: FAKE_ANNUAL_CREDITS });
     });
 
     it("credit pack: an open form, card only, with its terms frozen and summarised", async () => {
@@ -203,7 +203,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       assert.equal(params.ui_mode, "form");
       assert.deepEqual(params.payment_method_types, ["card"]);
       assert.equal(params.wallet_options, undefined);
-      assert.deepEqual(res.body.summary, { kind: "pack", name: "Hypium pack (fake account)", credits: FAKE_PACK_CREDITS });
+      assert.deepEqual(res.body.summary, { kind: "pack", name: "Hypium pack", credits: FAKE_PACK_CREDITS });
     });
 
     it("the same attempt resumes the same session; a different attempt is a second session", async () => {

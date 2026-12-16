@@ -31,21 +31,31 @@
  */
 import type Stripe from "stripe";
 import { signFakeStripePayload } from "./stripeFakeSignature.js";
-import { MEMBERSHIP_PRODUCT_METADATA_KEY } from "./membershipPricing.js";
 import { STRIPE_APP_TAG } from "./stripeAppTag.js";
-import { MEMBERSHIP_CREDITS_KEYS, membershipSnapshotFor } from "./credits/membership.js";
-import { CREDIT_PACK_CREDITS_KEY, CREDIT_PACK_METADATA_KEY, PACK_SESSION_KEYS } from "./credits/pack.js";
+import { membershipSnapshotFor } from "./credits/membership.js";
+import { PACK_SESSION_KEYS } from "./credits/pack.js";
+import { offerOf } from "./stripeCatalogue/definition.js";
+import { FAKE_PRICES, FAKE_PRODUCTS } from "./stripeFakeFixture.js";
 
-/** Products and prices the payment journeys sell, beside the read-path fixture's catalog. */
-export const FAKE_MEMBER_PRODUCT_ID = "prod_fake_member";
-export const FAKE_MEMBER_MONTHLY_PRICE_ID = "price_fake_member_monthly";
-export const FAKE_MEMBER_ANNUAL_PRICE_ID = "price_fake_member_annual";
-const FAKE_LIFETIME_PRICE_ID = "price_fake_member_lifetime";
-export const FAKE_PACK_PRODUCT_ID = "prod_fake_pack";
-export const FAKE_PACK_PRICE_ID = "price_fake_pack";
-export const FAKE_MONTHLY_CREDITS = 40;
-export const FAKE_ANNUAL_CREDITS = 400;
-export const FAKE_PACK_CREDITS = 30;
+/**
+ * Products and prices the payment journeys sell: the read-path fixture's own
+ * catalogue (Phase 17, Plan 2, B8), so the mirror the sync backfills from the
+ * fixture and the account a test installs are one catalogue, in step.
+ */
+export const FAKE_MEMBER_PRODUCT_ID = "prod_fake_legendary";
+export const FAKE_MEMBER_MONTHLY_PRICE_ID = "price_fake_legendary_monthly";
+export const FAKE_MEMBER_ANNUAL_PRICE_ID = "price_fake_legendary_annual";
+const FAKE_LIFETIME_PRICE_ID = "price_fake_legendary_lifetime";
+export const FAKE_PACK_PRODUCT_ID = "prod_fake_hypium_pack";
+export const FAKE_PACK_PRICE_ID = "price_fake_hypium_pack";
+/**
+ * The launch catalogue's Hy (Phase 17, Plan 2, B8): the fake account sells the
+ * approved offers, read from `LAUNCH_OFFERS`, so the sale gate passes them and
+ * the daily check's catalogue comparison finds the account in step.
+ */
+export const FAKE_MONTHLY_CREDITS = offerOf("monthly").hy;
+export const FAKE_ANNUAL_CREDITS = offerOf("annual").hy;
+export const FAKE_PACK_CREDITS = offerOf("pack").hy;
 
 const DAY = 86_400;
 
@@ -109,34 +119,19 @@ export class FakeStripeAccount {
   // ── Catalog ────────────────────────────────────────────────────────────────
 
   private addCatalog(): void {
-    const product = (id: string, name: string, metadata: Record<string, string>): Stripe.Product => ({
-      id, object: "product", active: true, created: this.now, default_price: null, description: null,
-      images: [], livemode: this.livemode, marketing_features: [], metadata, name,
-      package_dimensions: null, shippable: null, tax_code: null, type: "service", updated: this.now, url: null,
-    } as unknown as Stripe.Product);
-    const price = (id: string, productId: string, amount: number, interval: "month" | "year" | null): Stripe.Price => ({
-      id, object: "price", active: true, billing_scheme: "per_unit", created: this.now, currency: "usd",
-      custom_unit_amount: null, livemode: this.livemode, lookup_key: null, metadata: {}, nickname: null,
-      product: productId,
-      recurring: interval ? { interval, interval_count: 1, meter: null, trial_period_days: null, usage_type: "licensed" } : null,
-      tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
-      type: interval ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount),
-    } as unknown as Stripe.Price);
-
-    this.products.set(FAKE_MEMBER_PRODUCT_ID, product(FAKE_MEMBER_PRODUCT_ID, "Legendary (fake account)", {
-      [MEMBERSHIP_PRODUCT_METADATA_KEY]: "true",
-      [MEMBERSHIP_CREDITS_KEYS.month]: String(FAKE_MONTHLY_CREDITS),
-      [MEMBERSHIP_CREDITS_KEYS.year]: String(FAKE_ANNUAL_CREDITS),
-    }));
-    this.products.set(FAKE_PACK_PRODUCT_ID, product(FAKE_PACK_PRODUCT_ID, "Hypium pack (fake account)", {
-      [CREDIT_PACK_METADATA_KEY]: "true",
-      [CREDIT_PACK_CREDITS_KEY]: String(FAKE_PACK_CREDITS),
-    }));
-    this.prices.set(FAKE_MEMBER_MONTHLY_PRICE_ID, price(FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 499, "month"));
-    this.prices.set(FAKE_MEMBER_ANNUAL_PRICE_ID, price(FAKE_MEMBER_ANNUAL_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 3499, "year"));
-    this.prices.set(FAKE_LIFETIME_PRICE_ID, price(FAKE_LIFETIME_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 9900, null));
-    this.prices.set(FAKE_PACK_PRICE_ID, price(FAKE_PACK_PRICE_ID, FAKE_PACK_PRODUCT_ID, 499, null));
+    // The fixture's objects, in this account's mode.
+    for (const p of FAKE_PRODUCTS) this.products.set(p.id, { ...structuredClone(p), livemode: this.livemode });
+    for (const p of FAKE_PRICES) this.prices.set(p.id, { ...structuredClone(p), livemode: this.livemode });
+    // Deliberately older terms (B8's exception): the legacy lifetime price, kept so
+    // `buyOnce("lifetime")` can prove a lifetime already sold still grants. It is
+    // archived, as apply leaves it, so nothing can buy it and it is no extra.
+    const monthly = this.prices.get(FAKE_MEMBER_MONTHLY_PRICE_ID)!;
+    this.prices.set(FAKE_LIFETIME_PRICE_ID, {
+      ...structuredClone(monthly), id: FAKE_LIFETIME_PRICE_ID, active: false, recurring: null, type: "one_time",
+      unit_amount: 9900, unit_amount_decimal: "9900" as unknown as Stripe.Decimal,
+    });
   }
+
 
   /** A price with its product expanded, as `expand: ["data.price.product"]` returns it. */
   private expandedPrice(priceId: string): Stripe.Price {
