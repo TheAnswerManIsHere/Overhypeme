@@ -6,6 +6,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { boxOf } from "./box";
 
 export async function expectInViewUncovered(page: Page, locator: Locator, what: string): Promise<void> {
+  await expect(locator, what).toBeVisible();
   const box = await boxOf(locator, what);
   const vp = page.viewportSize()!;
   expect(box.y, `${what} starts on screen`).toBeGreaterThanOrEqual(0);
