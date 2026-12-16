@@ -1141,12 +1141,14 @@ same thing as being signed out or having skipped [onboarding](#onboarding).
 
 ### Legendary
 
-The paid tier: Hypium every month, no Overhype.me watermark, private memes
-and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
+The paid tier: Hypium (every month on Monthly, up front on Annual) and the
+perks Pricing lists from `LEGENDARY_PERKS`: no Overhype.me watermark on memes
+and Overhypes, private memes and Overhypes, a higher daily meme save limit, no
+ads, and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
 email is free for everyone). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in
 launch Phase 4; Phase 7 brings AI pictures back on Hypium (then called credits), which anyone can
-buy and membership adds monthly: [product strategy](./product-strategy.md#what-is-paid).)
+buy and membership adds with every payment: [product strategy](./product-strategy.md#what-is-paid).)
 Bought as a monthly or annual subscription, held from an earlier
 [Legendary for Life](#legendary-for-life) purchase, or comped by an admin.
 → [membership-entitlements](./membership-entitlements.md)

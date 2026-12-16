@@ -117,6 +117,13 @@ doesn't replace review, only automates part of it. See
 [`known-failure-patterns.md`](../ai-context/known-failure-patterns.md#fixing-the-flagged-site-and-leaving-its-siblings)
 for what it still can't do.
 
+**A generated value is not a tuning claim.** A derived region, text that
+`generate:doc-regions` writes into a page from the code
+([`doc-regions.ts`](../../artifacts/overhype-me/scripts/doc-regions.ts)),
+marks each line holding a value with the line-level exception itself. That
+exception is the generator's alone: a hand-written value still belongs in the
+spec, and a hand edit inside a region fails `check:doc-regions`.
+
 ## How the manual grows
 
 Written incrementally by the **`/document` ceremony**

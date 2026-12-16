@@ -14,12 +14,22 @@
 ## What it does
 
 Overhype.me has two tiers: **[Registered](../ai-context/glossary.md#registered)** (free — the default for anyone who signs up) and
-**Legendary** (paid — Hypium every month, no Overhype.me watermark on your
-memes, private memes and no CAPTCHAs when you comment, the list the pricing
-page shows; your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); its AI identity memes went with PuLID in launch
-Phase 4, ledger [`docs/retired/README.md`](../retired/README.md)).
-Legendary can be bought as a recurring subscription or a one-time "Legendary
-for Life" purchase, and an admin can comp it to someone directly.
+**Legendary** (paid). Legendary gives Hypium, every month on Monthly or up
+front on Annual, and the perks the pricing page lists:
+
+<!-- derived: legendary-perks -->
+- No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)
+- Private memes and Overhypes, only you can see them
+- Save up to 200 memes a day <!-- tuning-ok -->
+- No ads
+- No CAPTCHAs when you comment
+<!-- /derived -->
+
+Your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); Legendary's AI identity memes went with PuLID in launch
+Phase 4, ledger [`docs/retired/README.md`](../retired/README.md).
+Legendary is bought as a monthly or annual subscription, and an admin can comp
+it to someone directly. Legendary for Life is no longer sold; a lifetime
+purchase made before that still counts.
 
 Pictures are paid for in **[Hypium](../ai-context/glossary.md#hypium)**, the
 site's currency: "Hypium" on its own, "Hy" after a number, 1 Hy for one

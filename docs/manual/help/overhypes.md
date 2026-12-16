@@ -33,7 +33,7 @@ Each one is a different way of picturing the same fact. The examples show someon
 
 ## What does it cost?
 
-Making an Overhype uses Hypium, 1 Hy for each one. The **Make it** step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers **Buy Hypium**, and **Go Legendary** if you're not a member yet: Legendary comes with Hypium every month.
+Making an Overhype uses Hypium, 1 Hy for each one. The **Make it** step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers **Buy Hypium**, and **Go Legendary** if you're not a member yet: Legendary comes with Hypium, every month on Monthly or up front on Annual.
 
 Prices are on the [pricing page](https://overhype.me/pricing).
 
