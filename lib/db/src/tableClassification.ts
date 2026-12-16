@@ -172,6 +172,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   membership_entitlements: { class: "excluded", excluded: "payments" },
   credit_ledger: { class: "excluded", excluded: "payments" },
   credit_purchases: { class: "excluded", excluded: "payments" },
+  credit_movement_causes: { class: "excluded", excluded: "payments" },
   membership_history: { class: "excluded", excluded: "payments" },
   membership_leases: { class: "excluded", excluded: "payments" },
   stripe_checkout_request_ledger: { class: "excluded", excluded: "payments" },

@@ -10,7 +10,7 @@
  */
 import type Stripe from "stripe";
 import { and, eq } from "drizzle-orm";
-import { creditLedgerTable, creditPurchasesTable, db, type CreditPurchaseKind } from "@workspace/db";
+import { creditLedgerTable, creditPurchasesTable, db, type CreditMembershipPeriod, type CreditPurchaseKind } from "@workspace/db";
 import { isTerminalDisputeStatus } from "@workspace/db/schema";
 import type { StripeApi } from "../stripeApi";
 import type { Executor } from "../visualConceptOwner";
@@ -20,7 +20,7 @@ import { loadMembershipConfig } from "../membershipTiming";
 import { listAllPages, verifyOneTimeMembershipPurchase } from "../entitlementVerification";
 import { makeVerificationDeps } from "../membershipRefresh";
 import { lockAccountForSpend } from "./pictures";
-import { reconcileTakeback, settleDeficits, takebackFor } from "./reversals";
+import { causeOfMovement, reconcileTakeback, settleDeficits, takebackFor } from "./reversals";
 import { readCreditMode } from "./mode";
 
 /** The product metadata key that makes a product a credit pack; its value must be exactly "true". */
@@ -56,6 +56,12 @@ export interface PackMoneyReading {
   refundedCents: number;
   disputedCents: number;
   disputeOpen: boolean;
+  /**
+   * Whether a dispute that took Hypium back has closed without taking it (won,
+   * or otherwise finished without counting): the evidence a give-back's
+   * `dispute_closed` cause needs (Issue #1921, Q7). An inquiry never counts.
+   */
+  disputeClosed: boolean;
 }
 
 /** A refund counts once it has succeeded; a pending, failed or cancelled one moves nothing (plan §1). */
@@ -78,6 +84,11 @@ export function readDisputes(disputes: Stripe.Dispute[]): { disputedCents: numbe
   };
 }
 
+/** A dispute that once could count and has finished without taking anything: won, or another terminal status that does not count. */
+export function isClosedDispute(dispute: Pick<Stripe.Dispute, "status">): boolean {
+  return !dispute.status.startsWith("warning_") && isTerminalDisputeStatus(dispute.status) && dispute.status !== "lost";
+}
+
 export async function readMoney(stripe: StripeApi, paymentIntentId: string): Promise<PackMoneyReading | null> {
   const [refunds, disputes] = await Promise.all([
     listAllPages<Stripe.Refund>((p) => stripe.refunds.list({ payment_intent: paymentIntentId, ...p })),
@@ -87,7 +98,7 @@ export async function readMoney(stripe: StripeApi, paymentIntentId: string): Pro
     logger.warn({ paymentIntentId, refunds: refunds.complete || refunds.reason, disputes: disputes.complete || disputes.reason }, "credit pack: refunds or disputes could not be fully listed");
     return null;
   }
-  return { refundedCents: readRefunds(refunds.items), ...readDisputes(disputes.items) };
+  return { refundedCents: readRefunds(refunds.items), ...readDisputes(disputes.items), disputeClosed: disputes.items.some(isClosedDispute) };
 }
 
 /**
@@ -108,6 +119,10 @@ export interface PackTerms {
   amountCents: number;
   currency: string;
   livemode: boolean;
+  /** A membership's billing period, from the invoice lines that decided its grant; null for a pack (Issue #1921). */
+  membershipPeriod: CreditMembershipPeriod | null;
+  /** How many packs, the verified quantity; null for a membership (Issue #1921). */
+  packCount: number | null;
 }
 
 export type PackPrepared =
@@ -180,6 +195,8 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
       purchaseKind: "pack", userId: verified.userId, paymentIntentId: verified.providerRef,
       ledgerRef: verified.providerRef, sessionId, invoiceId: null, priceId,
       credits, amountCents, currency: verified.currency, livemode: verified.livemode,
+      // The verified quantity: `paidOk` admits exactly one line of quantity one (one pack per checkout until B6).
+      membershipPeriod: null, packCount: 1,
     },
   };
 }
@@ -252,6 +269,7 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
       userId: g.userId, kind: g.purchaseKind, providerRef: g.paymentIntentId, checkoutSessionId: g.sessionId,
       invoiceId: g.invoiceId, priceId: g.priceId,
       credits: g.credits, amountCents: g.amountCents, currency: g.currency, livemode: g.livemode, lotId: lot.id,
+      membershipPeriod: g.membershipPeriod, packCount: g.packCount,
     }).onConflictDoNothing();
   }
   const [purchase] = await tx.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, prepared.paymentIntentId)).limit(1);
@@ -261,7 +279,10 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
   // unreadable mode rolls the whole apply back, and Stripe redelivers.
   const live = await readCreditMode(tx);
   const target = takebackFor(purchase, prepared.money.refundedCents + prepared.money.disputedCents);
-  const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target }, tx, live);
+  // Why it moves, from the stored reading the last reconciliation wrote to the new one (Issue #1921): the
+  // cause is recorded beside the movement, in this transaction.
+  const cause = (direction: "take" | "give") => causeOfMovement(direction, purchase, prepared.money);
+  const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target, cause }, tx, live);
   if (granted && reconciled === 0) await settleDeficits(purchase.userId, tx, live);
   await tx.update(creditPurchasesTable).set({
     refundedCents: prepared.money.refundedCents, disputedCents: prepared.money.disputedCents,

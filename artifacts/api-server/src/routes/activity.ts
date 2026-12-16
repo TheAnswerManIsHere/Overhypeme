@@ -11,6 +11,9 @@ import { parseFilterParam } from "../lib/textMatch";
 import { RETIRED_ACTIVITY_KINDS } from "../lib/activity";
 import { activityWords, formatActivity, type ActivityView } from "../lib/activityFormat";
 import { resolveTarget } from "../lib/reports/targets";
+import { creditLineFacts } from "../lib/credits/lineFacts";
+import { creditLineIdOfEventKey } from "../lib/activityPassKeys";
+import type { CreditLineFacts } from "@workspace/api-zod";
 import { REPORT_TARGET_KINDS, type ReportTargetKind } from "@workspace/db/schema";
 
 const router: IRouter = Router();
@@ -28,7 +31,20 @@ const isReportEntry = (r: Pick<ActivityFeedEntry, "actionType" | "message">) =>
  * Whether the item a report entry is about may still be opened by this member, by the same rule its own page
  * uses (lib/reports/targets.ts); a report entry opens nothing otherwise.
  */
-async function viewsFor(rows: ActivityFeedEntry[], req: AuthenticatedRequest): Promise<ActivityView[]> {
+const creditLineIdOf = (r: Pick<ActivityFeedEntry, "eventKey">) => creditLineIdOfEventKey(r.eventKey);
+
+/**
+ * The facts of every Hypium entry among `rows`, in one batched read by each entry's own line and owner (Issue
+ * #1921): read when the feed is read, so an older entry catches up when its purchase is filled in. Nothing is
+ * copied into the stored entries.
+ */
+async function creditFactsFor(rows: ActivityFeedEntry[], userId: string): Promise<(r: ActivityFeedEntry) => CreditLineFacts | null> {
+  const ids = rows.map(creditLineIdOf).filter((id): id is number => id !== null);
+  const facts = await creditLineFacts(userId, ids);
+  return (r) => { const id = creditLineIdOf(r); return id === null ? null : facts.get(id) ?? null; };
+}
+
+async function viewsFor(rows: ActivityFeedEntry[], req: AuthenticatedRequest, factsOf: (r: ActivityFeedEntry) => CreditLineFacts | null): Promise<ActivityView[]> {
   // One lookup per reported item on the page, however many entries name it.
   const openable = new Map<string, Promise<boolean>>();
   const openableFor = (row: ActivityFeedEntry): Promise<boolean> => {
@@ -40,7 +56,7 @@ async function viewsFor(rows: ActivityFeedEntry[], req: AuthenticatedRequest): P
     if (!openable.has(k)) openable.set(k, resolveTarget(kind as ReportTargetKind, lookup).then((t) => t.exists && t.viewableBy(req)));
     return openable.get(k)!;
   };
-  return Promise.all(rows.map(async (r) => formatActivity(r, isReportEntry(r) ? await openableFor(r) : undefined)));
+  return Promise.all(rows.map(async (r) => formatActivity(r, isReportEntry(r) ? await openableFor(r) : undefined, factsOf(r))));
 }
 
 // GET /activity-feed?page&limit&q — `q` narrows the entries and their total by the words each card shows,
@@ -66,7 +82,7 @@ router.get("/activity-feed", requireAuth, async (req: AuthenticatedRequest, res:
       unreadCount(),
     ]);
     unread = u;
-    entries = await viewsFor(rows, req);
+    entries = await viewsFor(rows, req, await creditFactsFor(rows, req.user.id));
     total = n;
   } else {
     // The words are the formatter's, so the match is made on the worded entries; a report entry's link is
@@ -74,9 +90,10 @@ router.get("/activity-feed", requireAuth, async (req: AuthenticatedRequest, res:
     const [rows, u] = await Promise.all([db.select().from(e).where(mine).orderBy(...order), unreadCount()]);
     unread = u;
     const q = filter.q;
-    const hits = rows.filter((r) => matchesAllWords(q, activityWords(formatActivity(r))));
+    const factsOf = await creditFactsFor(rows, req.user.id);
+    const hits = rows.filter((r) => matchesAllWords(q, activityWords(formatActivity(r, undefined, factsOf(r)))));
     total = hits.length;
-    entries = await viewsFor(hits.slice(offset, offset + limit), req);
+    entries = await viewsFor(hits.slice(offset, offset + limit), req, factsOf);
   }
 
   res.json({ entries, total, unread, page, limit });

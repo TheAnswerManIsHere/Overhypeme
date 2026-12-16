@@ -15,8 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const line = (id: number, kind: MemberCreditLine["kind"], credits: number, balanceAfter: number, picture: MemberCreditLine["picture"] = null): MemberCreditLine =>
-  ({ id, kind, credits, balanceAfter, createdAt: "2026-12-01T12:00:00.000Z", picture });
+const line = (id: number, kind: MemberCreditLine["kind"], credits: number, balanceAfter: number, picture: MemberCreditLine["picture"] = null, facts: MemberCreditLine["facts"] = null): MemberCreditLine =>
+  ({ id, kind, credits, balanceAfter, createdAt: "2026-12-01T12:00:00.000Z", picture, facts });
 
 function renderCard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -45,20 +45,20 @@ describe("CreditsCard", () => {
         line(5, "picture", 0, 5, { state: "returned", slug: null }),
         line(4, "picture", -1, 5, { state: "delivered", slug: "abc123" }),
         line(3, "admin_debit", -1, 6),
-        line(2, "pack_grant", 6, 7),
+        line(2, "pack_grant", 6, 7, null, { purchase: "pack", plan: null, packs: 3, cause: null }),
         line(1, "free_grant", 1, 1),
       ],
     }));
     renderCard();
     expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("5 Hy");
     const t = texts();
-    expect(t[0]).toContain("Overhype didn't render — Hypium returned");
+    expect(t[0]).toContain("Your Overhype couldn't be made, so we returned the 1 Hy it cost");
     expect(t[0]).toContain("±0");
-    expect(t[1]).toContain("Overhype");
+    expect(t[1]).toContain("You generated an Overhype");
     expect(t[1]).not.toContain("Picture");
     expect(t[1]).toContain("−1");
-    expect(t[2]).toContain("Removed by Overhype support");
-    expect(t[3]).toContain("Hypium pack");
+    expect(t[2]).toContain("Overhype support removed Hypium from your account");
+    expect(t[3]).toContain("You bought 3 Hypium packs");
     expect(t[3]).toContain("+6");
     expect(t[3]).toContain("balance 7");
     expect(t[4]).toContain("Free Hypium for verifying your account");
@@ -70,10 +70,14 @@ describe("CreditsCard", () => {
   });
 
   it("explains a balance below zero", async () => {
-    stub(() => ({ balance: -2, hasOlder: false, matches: null, lines: [line(2, "reversal", -5, -2), line(1, "pack_grant", 3, 3)] }));
+    stub(() => ({ balance: -2, hasOlder: false, matches: null, lines: [
+      line(2, "reversal", -5, -2, null, { purchase: "membership", plan: "annual", packs: null, cause: "refund" }),
+      line(1, "membership_grant", 3, 3, null, { purchase: "membership", plan: "annual", packs: null, cause: null }),
+    ] }));
     renderCard();
     expect((await screen.findByTestId("profile-credits-below-zero")).textContent).toMatch(/refund or payment dispute.*a new Overhype waits/);
-    expect(texts()[0]).toContain("Taken back after a refund or payment dispute");
+    expect(texts()[0]).toContain("Taken back because your payment for Legendary Annual was refunded");
+    expect(texts()[1]).toContain("Legendary Annual Hypium from this year's membership payment");
   });
 
   it("says so when there are no changes yet", async () => {
@@ -123,7 +127,7 @@ describe("CreditsCard", () => {
     expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 Hy");
     await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
     await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 Hy"));
-    expect(texts()[0]).toContain("Legendary Hypium");
+    expect(texts()[0]).toContain("Legendary Hypium from a membership payment");
   });
 
   it("offers Get more Hypium, to the Hypium pack, while loading, after a failed read and once loaded (#1502)", async () => {
@@ -157,7 +161,7 @@ describe("CreditsCard", () => {
       expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 Hy");
       await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
       await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 Hy"));
-      expect(texts()[0]).toContain("Legendary Hypium");
+      expect(texts()[0]).toContain("Legendary Hypium from a membership payment");
     } finally {
       window.history.replaceState(null, "", "/");
     }

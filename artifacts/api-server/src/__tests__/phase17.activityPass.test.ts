@@ -127,7 +127,7 @@ describe("credits, through the statement's lines", () => {
     const views = entries.map((e) => formatActivity(e));
     const added = views.find((v) => v.kind === "credits_arrived" && v.text.startsWith("5"))!;
     assert.equal(added.text, "5 Hy added to your balance.");
-    assert.deepEqual(added.details, [{ label: "From", value: "Added by Overhype support" }]);
+    assert.deepEqual(added.details, [{ label: "From", value: "Overhype support added Hypium to your account" }]);
     assert.equal(added.link?.href, "/profile#membership");
     assert.equal(views.find((v) => v.kind === "credits_taken_back")!.text, "2 Hy taken from your balance.");
 

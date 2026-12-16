@@ -27,7 +27,7 @@ import { attemptIdOfRef } from "./credits/pictures";
 import { itemHref, publiclyAvailable } from "./itemStatus";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 // The running-state rows in admin_config, registered in settingsRegistry.ts and refused by the generic setting route.
-import { ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY } from "./activityPassKeys";
+import { ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY, creditEventKey } from "./activityPassKeys";
 
 export { ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY };
 
@@ -151,7 +151,7 @@ async function recordCreditLine(userId: string, line: MemberCreditLine, at: Date
   return recordActivity(db, {
     userId,
     kind: line.credits > 0 ? "credits_arrived" : "credits_taken_back",
-    key: `credits:${line.kind}:${line.id}`,
+    key: creditEventKey(line.kind, line.id),
     data,
     at,
   });
