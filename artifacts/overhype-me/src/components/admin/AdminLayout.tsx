@@ -122,7 +122,8 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   const [location] = useLocation();
   const contentRef = useRef<HTMLDivElement>(null);
   // The dashboard links to a section of a screen; land on it once it renders.
-  useLandOnFragment(location, contentRef);
+  // Help scrolls its own chapters.
+  useLandOnFragment(location, contentRef, location.startsWith("/admin/help"));
   const { isAuthenticated, isLoading, role, realRole } = useAuth();
   const signOut = useSignOut();
   const [menuCounts, setMenuCounts] = useState<Partial<Record<BadgeKey, number | null>>>({});

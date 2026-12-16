@@ -346,7 +346,7 @@ function AlertParts({ verdict }: { verdict: AlertVerdict }) {
         )}
       </div>
 
-      <div>
+      <div id="stuck-jobs" className="scroll-mt-4">
         <h3 className="mb-1 flex items-center gap-2 font-semibold">
           <PartState healthy={jobs.status === "ok" ? jobs.healthy : null} testId="operations-jobs" /> Stuck jobs
         </h3>

@@ -192,7 +192,7 @@ describe("stripTiles", () => {
       site: "/admin/operations#incidents",
       readOnly: "/admin/operations#read-only",
       ai: "/admin/costs#paid-ai-work",
-      background: "/admin/email-queue",
+      background: "/admin/email-queue?status=failed",
       stripe: "/admin/billing#missed-stripe-events",
     });
     expect(hrefs({
@@ -205,9 +205,26 @@ describe("stripTiles", () => {
       site: "/admin/operations#uptime-check",
       readOnly: "/admin/operations#read-only",
       ai: "/admin/costs#paid-ai-work",
-      background: "/admin/queue-health",
+      background: "/admin/operations#stuck-jobs",
       stripe: "/admin/billing#check-against-stripe",
     });
+    // Jobs not checked does not hide a known email failure.
+    expect(hrefs({
+      site: ok({ healthy: true, ongoingIncidents: 0 }),
+      readOnly: ok({ enforcing: "off" as const, status: "ok" as const }),
+      ai: ok({ enforcing: "running" as const, paused: false }),
+      background: ok({ stuckQueues: 0, heldJobs: 0, failedEmails: 2, judged: false }),
+      stripe: ok({ mode: "live" as const, paymentsHealthy: true }),
+    }).background).toBe("/admin/email-queue?status=failed");
+  });
+
+  it("held comments and failed emails open their own view, not the screen's default", () => {
+    const { rows } = needsRows(needs({
+      heldComments: ok({ count: 1, oldest: hoursAgo(3) }),
+      failedEmails: ok({ count: 4, since: hoursAgo(5) }),
+    }), NOW);
+    expect(rows.find((r) => r.key === "comments")!.href).toBe("/admin/moderation?section=comments");
+    expect(rows.find((r) => r.key === "emails")!.href).toBe("/admin/email-queue?status=failed");
   });
 });
 

@@ -112,8 +112,9 @@ export const STRIP_HREFS = {
   readOnly: "/admin/operations#read-only",
   ai: "/admin/costs#paid-ai-work",
   background: "/admin/operations#background-work",
-  stuckJobs: "/admin/queue-health",
-  failedEmails: "/admin/email-queue",
+  stuckJobs: "/admin/operations#stuck-jobs",
+  failedEmails: "/admin/email-queue?status=failed",
+  heldComments: "/admin/moderation?section=comments",
   stripe: "/admin/billing#check-against-stripe",
   webhooksBehind: "/admin/billing#missed-stripe-events",
 } as const;
@@ -141,7 +142,7 @@ export function stripTiles(s: DashboardData["strip"]): StripTile[] {
       // Stuck jobs are the worse news, so they choose the screen; failed emails
       // alone open the email queue.
       const stuck = d.stuckQueues + d.heldJobs > 0;
-      const href = stuck ? STRIP_HREFS.stuckJobs : d.failedEmails > 0 && d.judged ? STRIP_HREFS.failedEmails : undefined;
+      const href = stuck ? STRIP_HREFS.stuckJobs : d.failedEmails > 0 ? STRIP_HREFS.failedEmails : undefined;
       return parts.length ? { text: parts.join(" · "), tone: stuck ? "bad" : "warn", ...(href ? { href } : {}) } : { text: "Running", tone: "good" };
     }),
     tile("stripe", "Stripe", s.stripe, STRIP_HREFS.stripe, (d) => {
@@ -251,11 +252,11 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
   }
   if (n.heldComments.status === "ok" && n.heldComments.data.count > 0) {
     const d = n.heldComments.data;
-    rows.push({ key: "comments", urgency: "free", title: `${plural(d.count, "comment held", "comments held")}`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation", action: "Open" });
+    rows.push({ key: "comments", urgency: "free", title: `${plural(d.count, "comment held", "comments held")}`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: STRIP_HREFS.heldComments, action: "Open" });
   }
   if (n.failedEmails.status === "ok" && n.failedEmails.data.count > 0) {
     const d = n.failedEmails.data;
-    rows.push({ key: "emails", urgency: "free", title: `${plural(d.count, "email failed", "emails failed")} to send`, when: d.since ? `since ${ago(d.since, now)}` : "", href: "/admin/email-queue", action: "Email queue" });
+    rows.push({ key: "emails", urgency: "free", title: `${plural(d.count, "email failed", "emails failed")} to send`, when: d.since ? `since ${ago(d.since, now)}` : "", href: STRIP_HREFS.failedEmails, action: "Email queue" });
   }
   rows.sort((a, b) => NEEDS_ORDER.indexOf(a.key as (typeof NEEDS_ORDER)[number]) - NEEDS_ORDER.indexOf(b.key as (typeof NEEDS_ORDER)[number]));
   return { rows, unavailable, allAnswered: unavailable.length === 0 && partly.length === 0 };

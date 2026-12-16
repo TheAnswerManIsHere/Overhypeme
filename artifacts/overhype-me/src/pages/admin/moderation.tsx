@@ -128,6 +128,11 @@ export function batchViewFromSearch(search: string): ModerationBatchView | null 
   return v === "renders" || v === "publish" ? v : null;
 }
 
+/** `?section=comments` opens Comment Reviews (the dashboard's held-comments row). */
+export function sectionFromSearch(search: string): ModerationSection {
+  return new URLSearchParams(search).get("section") === "comments" ? "comments" : "facts";
+}
+
 export function stageFromSearch(search: string): ModerationStageFilter | null {
   const s = new URLSearchParams(search).get("stage");
   return s && s in STAGE_FILTER_LABELS ? (s as ModerationStageFilter) : null;
@@ -1815,7 +1820,7 @@ const SECTION_TABS: { value: ModerationSection; label: string }[] = [
 ];
 
 export default function AdminModeration() {
-  const [section, setSection] = useState<ModerationSection>("facts");
+  const [section, setSection] = useState<ModerationSection>(() => sectionFromSearch(typeof window === "undefined" ? "" : window.location.search));
 
   return (
     <AdminLayout title="Moderation">
