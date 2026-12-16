@@ -5,7 +5,8 @@
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "wouter";
-import { Download, Globe, Info, Lock, Share2, Trash2, ChevronDown } from "lucide-react";
+import { Download, Globe, Info, Lock, RotateCcw, Share2, Trash2, ChevronDown } from "lucide-react";
+import { hy } from "@/lib/creditWord";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,8 @@ export interface ImageCardProps {
   onDownload?: () => void;
   visibility?: TileVisibility;
   onDetails?: () => void;
+  /** The monthly redo, offered for an Overhype it can return: "Return for 1 Hy". */
+  onRedo?: () => void;
   /** A reversible delete; asked through the one confirmation for `deleteKind`. */
   onDelete?: () => Promise<void> | void;
   deleteKind?: DeleteKind;
@@ -189,6 +192,7 @@ export function ImageCard({
   onDownload,
   visibility,
   onDetails,
+  onRedo,
   onDelete,
   deleteKind,
   footer,
@@ -219,6 +223,7 @@ export function ImageCard({
         }
       : { key: "make-public", icon: <Globe className="w-4 h-4" />, label: "Make public", action: () => visibility.onChange(true), writes: true });
   }
+  if (onRedo) items.push({ key: "redo", icon: <RotateCcw className="w-4 h-4" />, label: `Return for ${hy(1)}`, action: onRedo });
   if (onDetails) items.push({ key: "details", icon: <Info className="w-4 h-4" />, label: "Details", action: onDetails });
   if (onDelete && deleteKind) items.push({ key: "delete", icon: <Trash2 className="w-4 h-4" />, label: "Delete", action: () => setConfirmingDelete(true), writes: true, danger: true });
   const hasMenu = items.length > 0;

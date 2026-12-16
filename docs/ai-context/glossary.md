@@ -243,8 +243,12 @@ A one-time purchase of [Hypium](#hypium): $2.99 for 10 Hy at launch prices
 ### Redo
 
 A Legendary member's once-a-membership-month return of one Overhype delivered
-that month, for 1 Hy back (David, 2026-12-13; Q64: 2, Q66: 2). Specified in
-Phase 17 plan 2 and built in its increment 3; until then nothing offers it.
+that month, for 1 Hy back (David, 2026-12-13; Q64: 2, Q66: 2). The Overhype
+stays, links and all (Q69: 2). The *membership month* runs from the member's
+`users.legendary_since`, the start of their uninterrupted Legendary
+membership. A `redo_grant` lot in `credit_ledger`; the rule is
+`artifacts/api-server/src/lib/credits/redo.ts`. Built in Phase 17 plan 2,
+increment 3.
 
 ### Ingestion funnel
 

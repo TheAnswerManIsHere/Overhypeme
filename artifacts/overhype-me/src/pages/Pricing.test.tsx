@@ -73,14 +73,14 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(screen.getByTestId("pricing-offer-legendary-terms").textContent).toBe("Billed monthly. Cancel any time.");
     expect(within(card("legendary")).getByText("Recommended")).toBeTruthy();
     // Perks first, then the Hy: 20 Hy is two packs' $5.98, so $4.99 saves 17%.
-    expect(card("legendary").textContent).toContain("No watermark, no ads, private memes and Overhypes. 20 Hy every month — twice a pack. Save 17% on included Hy versus packs. Hy never expire.");
+    expect(card("legendary").textContent).toContain("No watermark, no ads, private memes and Overhypes. 20 Hy every month — twice a pack. One redo each membership month. Save 17% on included Hy versus packs. Hy never expire.");
 
     fireEvent.click(screen.getByTestId("pricing-interval-year"));
     expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$39.99/yr");
     expect(screen.getByTestId("pricing-offer-legendary-terms").textContent).toBe("Billed yearly. Cancel any time.");
     // Twelve monthly payments are $59.88, so $39.99 saves 33%.
     expect(within(card("legendary")).getByText("Save 33%")).toBeTruthy();
-    expect(card("legendary").textContent).toContain("240 Hy up front. Save 33% versus 12 monthly payments. Hy never expire.");
+    expect(card("legendary").textContent).toContain("240 Hy up front. One redo each membership month. Save 33% versus 12 monthly payments. Hy never expire.");
 
     expect(document.body.textContent).not.toMatch(/per Overhype|¢/);
     const dollars = new Set(document.body.textContent!.match(/\$\d+(\.\d\d)?/g));
