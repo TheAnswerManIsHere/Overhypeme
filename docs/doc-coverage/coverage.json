@@ -95,7 +95,7 @@
     "help/contacting-us.md#Which topic should I choose?": {
       "covers": [
         "artifacts/overhype-me/src/lib/supportCategories.ts",
-        "artifacts/overhype-me/src/pages/Support.tsx"
+        "artifacts/overhype-me/src/pages/Support.tsx#categoryFrom"
       ]
     },
     "help/contacting-us.md#_intro": {
@@ -336,7 +336,11 @@
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag",
         "artifacts/overhype-me/src/hooks/use-person-name.ts",
         "artifacts/overhype-me/src/components/welcome-prototype/WelcomeScreen.tsx#WelcomeScreen",
-        "artifacts/overhype-me/src/lib/identity.ts",
+        "artifacts/overhype-me/src/lib/identity.ts#shouldAskForIdentity",
+        "artifacts/overhype-me/src/lib/identity.ts#welcomeScreenState",
+        "artifacts/overhype-me/src/lib/identity.ts#isWelcomePath",
+        "artifacts/overhype-me/src/lib/identity.ts#isIdentityComplete",
+        "artifacts/overhype-me/src/lib/identity.ts#FALLBACK_NAME",
         "artifacts/overhype-me/src/components/layout/Navbar.tsx#Navbar",
         "artifacts/overhype-me/src/lib/render-fact.ts"
       ]
@@ -413,7 +417,8 @@
         "artifacts/overhype-me/src/components/account/CreditsCard.tsx",
         "artifacts/overhype-me/src/components/ui/HypiumCoin.tsx",
         "artifacts/overhype-me/src/pages/Pricing.tsx",
-        "artifacts/api-server/src/lib/credits/statement.ts#memberCreditStatement"
+        "artifacts/api-server/src/lib/credits/statement.ts#memberCreditStatement",
+        "lib/api-zod/src/creditLedger.ts#MEMBER_CREDIT_LINE_KINDS"
       ]
     },
     "help/hypium-and-membership.md#_intro": {
@@ -621,7 +626,7 @@
     "help/overhypes.md#_intro": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
-        "artifacts/overhype-me/src/pages/OverhypePage.tsx"
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage"
       ]
     },
     "help/privacy-and-terms.md#How do I report something that breaks the rules?": {
@@ -653,11 +658,7 @@
     "help/privacy-and-terms.md#Which documents are there?": {
       "covers": [
         "artifacts/overhype-me/src/pages/Legal.tsx",
-        "artifacts/overhype-me/src/components/legal/LegalLinks.tsx",
-        "docs/legal/terms.md",
-        "docs/legal/privacy.md",
-        "docs/legal/copyright.md",
-        "docs/legal/guidelines.md"
+        "artifacts/overhype-me/src/components/legal/LegalLinks.tsx"
       ]
     },
     "help/privacy-and-terms.md#_intro": {
@@ -711,7 +712,9 @@
       "covers": [
         "artifacts/overhype-me/src/pages/Report.tsx",
         "artifacts/api-server/src/routes/reports.ts",
-        "artifacts/api-server/src/lib/reports/mail.ts"
+        "artifacts/api-server/src/lib/reports/mail.ts",
+        "artifacts/api-server/src/lib/reports/actions.ts#close",
+        "artifacts/api-server/src/lib/reports/intake.ts#submitReport"
       ]
     },
     "help/reporting.md#_intro": {
@@ -876,7 +879,8 @@
         "artifacts/overhype-me/src/components/account/CreditsCard.tsx",
         "artifacts/api-server/src/routes/memberCredits.ts",
         "artifacts/api-server/src/lib/credits/statement.ts#memberCreditStatement",
-        "artifacts/overhype-me/src/components/layout/CreditsChip.tsx"
+        "artifacts/overhype-me/src/components/layout/CreditsChip.tsx",
+        "lib/api-zod/src/creditLedger.ts#MEMBER_CREDIT_LINE_KINDS"
       ]
     },
     "help/your-profile.md#Which emails will I get?": {
@@ -1333,7 +1337,11 @@
         "artifacts/api-server/src/lib/stripeCheck/panel.ts",
         "artifacts/api-server/src/routes/admin.ts#GET /admin/refunds-disputes",
         "artifacts/overhype-me/src/pages/admin/refundsDisputes.tsx",
-        "artifacts/api-server/src/lib/adminDashboard.ts"
+        "artifacts/api-server/src/lib/adminDashboard.ts",
+        "artifacts/overhype-me/src/pages/admin/StripeOffersPanel.tsx",
+        "artifacts/overhype-me/src/pages/admin/PaymentHistoryPanel.tsx",
+        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#SubscriptionPanel",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel"
       ]
     },
     "manual/10-payments-and-membership.md#How it works > For the visitor / user": {
@@ -1375,7 +1383,9 @@
         "artifacts/api-server/src/lib/membershipState.ts",
         "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts",
         "lib/api-zod/src/dailyLimits.ts#MEME_DAILY_SAVE_CAP_LEGENDARY",
-        "artifacts/api-server/src/lib/credits/membership.ts",
+        "artifacts/api-server/src/lib/credits/membership.ts#membershipCreditsOf",
+        "artifacts/api-server/src/lib/credits/membership.ts#prepareMembershipGrant",
+        "artifacts/api-server/src/lib/credits/membership.ts#MEMBERSHIP_CREDITS_KEYS",
         "artifacts/api-server/src/lib/credits/redo.ts",
         "artifacts/api-server/src/lib/credits/ledger.ts",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant",
@@ -1387,7 +1397,9 @@
         "artifacts/api-server/src/lib/membershipState.ts",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant",
         "artifacts/api-server/src/lib/stripeAccountGuard.ts",
-        "artifacts/api-server/src/lib/stripeInit.ts"
+        "artifacts/api-server/src/lib/stripeInit.ts#runStripeBootVerification",
+        "artifacts/api-server/src/lib/stripeInit.ts#runStripeVerificationRetryOnce",
+        "artifacts/api-server/src/lib/stripeInit.ts#startStripeAfterBoot"
       ]
     },
     "manual/10-payments-and-membership.md#_intro": {
@@ -1445,7 +1457,8 @@
         "artifacts/api-server/src/routes/admin.ts#POST /admin/stripe/check/items/:itemId/repair",
         "artifacts/api-server/src/routes/admin.ts#GET /admin/refunds-disputes",
         "artifacts/api-server/src/lib/adminDashboard.ts#disputesRow",
-        "artifacts/api-server/src/routes/adminCosts.ts"
+        "artifacts/api-server/src/routes/adminCosts.ts",
+        "artifacts/overhype-me/src/pages/admin/StripeOffersPanel.tsx"
       ]
     },
     "manual/11-admin-console.md#How it works > Reading this manual without leaving the console": {
@@ -1458,7 +1471,9 @@
     },
     "manual/11-admin-console.md#How it works > Reviewing content": {
       "covers": [
-        "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+        "artifacts/overhype-me/src/pages/admin/moderation.tsx#ReviewModal",
+        "artifacts/overhype-me/src/pages/admin/moderation.tsx#FactReviewsPanel",
+        "artifacts/overhype-me/src/pages/admin/moderation.tsx#CommentReviewsPanel",
         "artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx",
         "artifacts/overhype-me/src/pages/admin/facts.tsx",
         "artifacts/overhype-me/src/components/admin/factsList/BulkActions.tsx"
@@ -1483,7 +1498,9 @@
         "artifacts/api-server/src/routes/adminDashboard.ts",
         "artifacts/overhype-me/src/pages/admin/dashboardModel.ts",
         "artifacts/overhype-me/src/pages/admin/index.tsx",
-        "artifacts/overhype-me/src/components/admin/SeedInvitesTile.tsx"
+        "artifacts/overhype-me/src/components/admin/SeedInvitesTile.tsx",
+        "artifacts/api-server/src/lib/stripeCheck/panel.ts#readStripeCheckDashboard",
+        "artifacts/api-server/src/lib/stripeCheck/compare.ts"
       ]
     },
     "manual/11-admin-console.md#How it works > Tuning how the product behaves": {
@@ -1507,7 +1524,9 @@
       "covers": [
         "artifacts/overhype-me/src/pages/admin/operations.tsx",
         "artifacts/overhype-me/src/pages/admin/queueHealth.tsx",
-        "artifacts/overhype-me/src/pages/admin/emailQueue.tsx",
+        "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailDetailModal",
+        "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#statusBadgeClass",
+        "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailQueueTable",
         "artifacts/api-server/src/routes/adminOperations.ts",
         "artifacts/api-server/src/lib/operationalHealth.ts"
       ]
@@ -1517,7 +1536,7 @@
         "artifacts/api-server/src/routes/admin.ts#requireAdmin",
         "artifacts/api-server/src/middlewares/tierMiddleware.ts#requireRole",
         "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
-        "artifacts/overhype-me/src/pages/admin/index.tsx"
+        "artifacts/overhype-me/src/pages/admin/index.tsx#AdminDashboard"
       ]
     },
     "manual/11-admin-console.md#Why it works this way": {
@@ -2048,7 +2067,8 @@
         "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage",
         "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug",
         "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId",
-        "artifacts/overhype-me/src/pages/CreatorPage.tsx"
+        "artifacts/overhype-me/src/pages/CreatorPage.tsx",
+        "artifacts/api-server/src/routes/og.ts#factCardImage"
       ]
     },
     "manual/7-public-site-and-sharing.md#Going deeper": {
@@ -2103,7 +2123,10 @@
         "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions",
         "artifacts/overhype-me/src/components/share/MemeShareModal.tsx",
         "artifacts/overhype-me/src/components/share/factShareText.ts",
-        "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage"
+        "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage",
+        "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId/image",
+        "artifacts/api-server/src/routes/og.ts#factCardImage",
+        "artifacts/api-server/src/lib/gags/exampleImage.ts"
       ]
     },
     "manual/7-public-site-and-sharing.md#How it works > Top Facts (the leaderboard)": {
@@ -2111,8 +2134,7 @@
         "artifacts/api-server/src/lib/factTabs.ts",
         "artifacts/api-server/src/lib/reactions.ts#computeWilsonScore",
         "artifacts/api-server/src/routes/facts.ts#GET /facts",
-        "artifacts/overhype-me/src/pages/Home.tsx#FACT_TABS",
-        "artifacts/overhype-me/src/App.tsx"
+        "artifacts/overhype-me/src/pages/Home.tsx#FACT_TABS"
       ]
     },
     "manual/7-public-site-and-sharing.md#How it works > Your library, and your public creator page": {
@@ -2204,14 +2226,16 @@
       "covers": [
         "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId",
         "artifacts/api-server/src/routes/facts.ts#POST /facts/:factId/comments",
-        "artifacts/api-server/src/routes/activity.ts#GET /activity-feed"
+        "artifacts/api-server/src/routes/activity.ts#GET /activity-feed",
+        "artifacts/api-server/src/lib/activityFormat.ts#formatActivity"
       ]
     },
     "manual/8-community-and-engagement.md#Why it works this way": {
       "covers": [
         "artifacts/api-server/src/lib/reactions.ts#toggleReaction",
         "artifacts/api-server/src/lib/comments/lifecycle.ts",
-        "artifacts/api-server/src/routes/activity.ts#GET /activity-feed"
+        "artifacts/api-server/src/routes/activity.ts#GET /activity-feed",
+        "artifacts/api-server/src/lib/activityFormat.ts#formatActivity"
       ]
     },
     "manual/8-community-and-engagement.md#_intro": {
@@ -2334,7 +2358,8 @@
         "artifacts/api-server/src/lib/eligibility.ts#SUSPENDED_MESSAGE",
         "artifacts/api-server/src/lib/auth.ts#createSignInSession",
         "artifacts/overhype-me/src/pages/AccountSuspended.tsx",
-        "artifacts/overhype-me/src/pages/admin/emailQueue.tsx"
+        "artifacts/overhype-me/src/lib/email-queue-status.ts",
+        "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#statusBadgeClass"
       ]
     },
     "manual/9-accounts-and-auth.md#How it works > Who counts as what": {

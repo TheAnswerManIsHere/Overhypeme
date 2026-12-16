@@ -143,8 +143,8 @@ by hand. There is deliberately **no tier dropdown** — an admin cannot type
 - **[Grant Legendary for Life](../ai-context/glossary.md#admin-grant)** creates a recorded grant: who granted it, when,
   and why. It shows up distinctly from a real purchase (no amount, no
   payment id) so nobody mistakes a comp for revenue. It changes nothing at Stripe:
-  a subscription the user already has keeps billing, and its controls leave
-  their card (*For the visitor / user*, above).
+  a subscription the user already has keeps billing, and they can still
+  cancel it from their card (*For the visitor / user*, above).
 - **Revoke** ends that grant. It stays visible in the history, marked
   revoked — a revoke only ends it, never deletes it. History is retained for
   the lifetime of the account. [Deleting the account](../ai-context/glossary.md#account-deletion) — by its owner, after

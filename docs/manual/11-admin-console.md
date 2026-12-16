@@ -71,8 +71,9 @@ bottom:
 - **"Needs you"**, most urgent first, in David's order: child-safety cases
   waiting to be filed; urgent reports (one involving a minor, or an intimate
   picture of the reporter); payment disputes needing a response, with
-  Stripe's deadline; payment mismatches the automatic check against Stripe
-  could not fix; facts needing a first pass at [triage](../ai-context/glossary.md#triage); facts with renders ready to approve;
+  Stripe's deadline; differences the automatic check against Stripe
+  could not fix (payment mismatches, and Stripe's offers differing from the
+  approved prices); facts needing a first pass at [triage](../ai-context/glossary.md#triage); facts with renders ready to approve;
   facts ready to publish; facts stuck in preparation; other reports; held
   comments; and emails that failed to send. Each row says how long its
   oldest item has waited (or when a deadline falls) and has one button to

@@ -15,7 +15,7 @@
 Once a fact exists, this is how people respond to it: reacting to it
 (which is how a fact is rated), leaving a comment, and reacting to a meme,
 an Overhype or a comment someone else made. It's also where you find out what happened to your own submitted
-facts and comments — approved, rejected, or still waiting — through a
+facts and comments — approved or rejected — through a
 personal [activity feed](../ai-context/glossary.md#activity-feed).
 
 ## How it works
