@@ -20,7 +20,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..", "..", "..");
 const coverage = JSON.parse(readFileSync(resolve(ROOT, "docs", "doc-coverage", "coverage.json"), "utf8")) as Coverage;
 
-const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 
 function readerAt(commit: string): Reader {
   const cache = new Map<string, string | null>();
