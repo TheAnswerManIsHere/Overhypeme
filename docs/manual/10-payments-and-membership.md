@@ -92,12 +92,13 @@ there:
   subscription) means cancelling one doesn't touch the other. Access is lost
   only when the *last* qualifying source goes away.
 - **A lifetime source next to a subscription: the subscription keeps
-  billing, and the card no longer offers its controls.** A member who has a
+  billing, and the card still offers its controls.** A member who has a
   lifetime purchase or an admin's lifetime grant, and no subscription, may
   still subscribe. Once they hold both, the Membership card shows Legendary
-  for Life, with no Cancel, Reactivate or Switch to Annual, and the server
-  refuses them, and the switch preview, for them too. The subscription goes on charging
-  until it is cancelled some other way, so an admin who grants lifetime to a
+  for Life and, beneath it, the live subscription with the same Cancel,
+  Reactivate and Switch to Annual a plain subscriber has, and a line saying
+  the lifetime membership already covers them. The subscription goes on
+  charging until it is cancelled, so an admin who grants lifetime to a
   paying subscriber has not stopped that subscriber's billing.
 
 Occasionally the subscription panel shows an amber notice saying its own

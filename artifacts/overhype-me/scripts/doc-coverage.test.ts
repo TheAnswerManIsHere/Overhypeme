@@ -100,6 +100,13 @@ describe("covered sections", () => {
     expect(problemsOf(lock)).toEqual([]);
   });
 
+  it("does not count a JSDoc comment, on a declaration or at the top of a whole-file source, as a change", () => {
+    const covered: Coverage = { sections: { ...COVERAGE.sections, "help/things.md#_intro": { covers: ["api/routes.ts"] } } };
+    const lock = confirmedLock(covered);
+    write("api/routes.ts", "/**\n * @purpose The things routes.\n */\n" + ROUTES.replace("export function cap", "/** At most three. */\nexport function cap"));
+    expect(problemsOf(lock, covered)).toEqual([]);
+  });
+
   it("fails an edit to a covered section's text that is not confirmed, and passes once it is", () => {
     const lock = confirmedLock();
     write("docs/manual/help/things.md", FILES["docs/manual/help/things.md"].replace("Up to three.", "Up to three. You can also get unlimited things."));

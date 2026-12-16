@@ -2068,7 +2068,7 @@
     {
       "doc": "manual/10-payments-and-membership.md",
       "section": "How it works",
-      "text": "A lifetime source next to a subscription: the subscription keeps billing, and the card no longer offers its controls.",
+      "text": "A lifetime source next to a subscription: the subscription keeps billing, and the card still offers its controls.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },

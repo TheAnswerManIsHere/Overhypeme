@@ -155,6 +155,8 @@ function parseUncached(path: string, text: string): ts.SourceFile {
 export function tokenHash(node: ts.Node, sf: ts.SourceFile): string {
   const out: string[] = [];
   const walk = (n: ts.Node) => {
+    // JSDoc is a comment, though the compiler hands it back as a child node.
+    if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return;
     const kids = n.getChildren(sf);
     if (kids.length === 0) {
       if (n.kind === ts.SyntaxKind.EndOfFileToken) return;
