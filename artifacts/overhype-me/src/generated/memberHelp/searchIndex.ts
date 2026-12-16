@@ -32,19 +32,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "how-do-i-see-facts-about-one-topic",
     "sectionTitle": "How do I see facts about one topic?",
-    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts containing those words, on whichever tab you're on. Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs, and Trending Topics sits at the bottom. On a phone, tap # Tags to show them. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more."
+    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts containing those words, on whichever tab you're on. Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs. On a phone, tap # Tags to show them. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more."
   },
   {
     "doc": "home",
     "section": "what-can-i-do-with-a-fact-in-the-list",
     "sectionTitle": "What can I do with a fact in the list?",
-    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. On a phone the list is shorter: each fact shows its words and one line with its reactions and, on Hot Now and G.O.A.T , its number. Tap it to open the full card, with all its actions, where tapping the fact's words opens its page. Collapse closes it again, and opening another fact closes the one before. A comment you started stays where you left it. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
+    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. Each card shows the fact in your name, its hashtags, its picture and, on Hot Now and G.O.A.T , its number, with its actions along the bottom. Tapping the fact's words or its picture opens its page. On a phone the cards come one per swipe. Comments open under the card, and a comment you started stays where you left it. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
   },
   {
     "doc": "home",
     "section": "what-is-the-welcome-back-fact",
     "sectionTitle": "What is the \"Welcome back\" fact?",
-    "text": "What is the \"Welcome back\" fact? When you come back after a week or more away, a slim Welcome back line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap × to close it. It appears at most once each time you visit. We know which facts you've been shown from what this browser has shown you, and, when you're signed in, from your account, so a fact you read on your phone isn't offered again on your computer. Facts you read before this was added can't be counted. The Privacy Policy says what we keep."
+    "text": "What is the \"Welcome back\" fact? When you come back after a week or more away, a slim Welcome back. One you haven't seen line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap × to close it. It appears at most once each time you visit. We know which facts you've been shown from what this browser has shown you, and, when you're signed in, from your account, so a fact you read on your phone isn't offered again on your computer. Facts you read before this was added can't be counted. The Privacy Policy says what we keep."
   },
   {
     "doc": "home",
@@ -152,7 +152,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "whats-the-difference-between-overhype-me-and-make-a-meme",
     "sectionTitle": "What's the difference between Overhype me and Make a meme?",
-    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. Make a meme puts the fact as a caption over your own photo or an Overhype you already made. See Overhypes and Making memes for each step. Under these buttons, See it drawn shows example pictures of how the fact can look as an Overhype."
+    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. Make a meme puts the fact as a caption over your own photo or an Overhype you already made. See Overhypes and Making memes for each step."
   },
   {
     "doc": "facts",
@@ -170,13 +170,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-comments-work",
     "sectionTitle": "How do comments work?",
-    "text": "How do comments work? Write in the comment box under the fact and choose Post . Some comments wait for a quick review before anyone else sees them; until then yours is marked Waiting for review and only you can see it. You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by Top or Newest ."
+    "text": "How do comments work? Write in the comment box under the fact and choose Post . Some comments wait for a quick review before anyone else sees them; until then yours is marked Waiting for review · only you can see this . You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by Top or Newest ."
   },
   {
     "doc": "facts",
     "section": "what-are-the-community-and-mine-tabs",
     "sectionTitle": "What are the Community and Mine tabs?",
-    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made, each marked Public or Private . Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
+    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made; a lock marks a private one. Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
   },
   {
     "doc": "making-memes",
@@ -230,7 +230,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who : Me or Someone Else , and a clear photo of their face. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. Shape , then Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. Shape , then Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
   },
   {
     "doc": "overhypes",

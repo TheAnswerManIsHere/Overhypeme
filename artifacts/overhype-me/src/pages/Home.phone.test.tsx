@@ -144,6 +144,23 @@ describe("the returning-visitor strip", () => {
     expect(screen.queryByTestId("returning-strip")).toBeNull();
   });
 
+  // Member help (home.md, "What is the "Welcome back" fact?") tells a reader to tap ×
+  // to close the strip; the button is an X icon named "Dismiss". This is that
+  // instruction's anchor (docs/doc-coverage/anchors.json, an asserted entry).
+  it("help's × is the strip's Dismiss button, rendered on the Facts page, and closes it", async () => {
+    setPhone(true);
+    lastVisitDaysAgo(8);
+    pickFact = { id: 555, text: "strip fact" };
+    recordToBrowser();
+    renderAt("/hot");
+    await waitFor(() => expect(screen.getByTestId("returning-strip")).toBeTruthy());
+    const close = screen.getByRole("button", { name: "Dismiss" });
+    expect(close.textContent?.trim()).toBe("");
+    expect(close.querySelector("svg")).not.toBeNull();
+    fireEvent.click(close);
+    expect(screen.queryByTestId("returning-strip")).toBeNull();
+  });
+
   it("shows once per session", async () => {
     setPhone(true);
     lastVisitDaysAgo(8);
