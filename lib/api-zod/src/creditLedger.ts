@@ -33,7 +33,7 @@ export function hy(n: number): string {
 export const CREDIT_KINDS = [
   "free_grant", "admin_grant", "admin_debit", "picture_spend", "picture_return",
   "pack_grant", "reversal", "reversal_release", "deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return",
-  "membership_grant", "picture_removed_return",
+  "membership_grant", "picture_removed_return", "redo_grant",
 ] as const;
 export type CreditKind = (typeof CREDIT_KINDS)[number];
 
@@ -133,6 +133,8 @@ const KIND_WORDS: Record<CreditKind, (f: CreditLineFacts) => string> = {
   picture_spend: () => `You spent ${hy(1)} on an Overhype`,
   picture_return: () => MEMBER_PICTURE_WORDS.returned,
   picture_removed_return: () => `We removed your Overhype and returned the ${hy(1)} it cost`,
+  // Phase 17 plan 2, C7: a Legendary member's monthly redo.
+  redo_grant: () => `Redo — ${hy(1)} back for a returned Overhype`,
   reversal: (f) => TAKE_BACK_WORDS[f.cause ?? "unknown"](paymentOf(f)),
   reversal_release: (f) => GIVE_BACK_WORDS[f.cause ?? "unknown"](paymentOf(f)),
   // The two cover lines a member can see, and (admin only) the bookkeeping halves, each naming its direction.
@@ -186,6 +188,8 @@ export const MEMBER_CREDIT_LINE_KINDS = [
   "free_grant", "pack_grant", "membership_grant", "admin_grant", "admin_debit", "reversal", "reversal_release", "picture",
   // A removed Overhype's returned credit: its own line, dated at removal, never grouped with the spend.
   "picture_removed_return",
+  // A Legendary member's monthly redo (Phase 17 plan 2, C7): its own line, dated at the return.
+  "redo_grant",
   ...CREDIT_COVER_LINE_KINDS,
 ] as const;
 export type MemberCreditLineKind = (typeof MEMBER_CREDIT_LINE_KINDS)[number];

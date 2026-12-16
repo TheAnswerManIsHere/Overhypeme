@@ -233,6 +233,51 @@ export interface OverhypeView {
   aiImageId?: number;
   drawnAs?: { name: string; pronouns: string | null } | null;
   canMakePrivate?: boolean;
+  /** The owner's monthly redo for this picture (Phase 17 plan 2, C7): the server's one rule, read as it stands now. */
+  redo?: OverhypeRedo;
+}
+
+/** Why a picture cannot be returned now: the server's reasons (`lib/credits/redo.ts`). */
+export type RedoReason = "not_legendary" | "suspended" | "used" | "not_found" | "before_month" | "request_reused";
+
+export interface OverhypeRedo {
+  eligible: boolean;
+  reason: RedoReason | null;
+  legendary: boolean;
+  available: boolean;
+  /** When the next redo arrives (the member's next membership month); null when not Legendary. */
+  nextAt: string | null;
+}
+
+/** A refused return, with the server's reason and when the next redo arrives. */
+export class RedoRefusedError extends Error {
+  constructor(readonly reason: RedoReason, readonly nextAt: string | null) {
+    super(`redo refused: ${reason}`);
+    this.name = "RedoRefusedError";
+  }
+}
+
+/**
+ * Return this Overhype for 1 Hy. The request id is made once per confirmation, so a retry after a lost answer
+ * is the same return: the server answers it with the original success (`applied: false`).
+ */
+export async function returnOverhypeForRedo(slug: string, requestId: string): Promise<{ applied: boolean; balance: number; nextAt: string | null }> {
+  let r: Response;
+  try {
+    r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/redo`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId }),
+    });
+  } catch {
+    // The request never completed: whether it was made is not known, and the page says to try again (C3).
+    throw new PictureRequestError(failureOf(null, null));
+  }
+  const body = (await r.json().catch(() => null)) as { code?: string; reason?: RedoReason; nextAt?: string | null; applied?: boolean; balance?: number } | null;
+  if (r.status === 409 && body?.code === "REDO_REFUSED" && body.reason) throw new RedoRefusedError(body.reason, body.nextAt ?? null);
+  if (!r.ok) throw new PictureRequestError(failureOf(r.status, body));
+  return { applied: body?.applied === true, balance: body?.balance ?? 0, nextAt: body?.nextAt ?? null };
 }
 
 /** One Overhype's page; `private` when it is someone else's private one; null when there is none. */

@@ -1281,6 +1281,81 @@
       "count": 1
     },
     {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Return for 1 Hy",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Something wrong with this picture?",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Can I return an Overhype I'm not happy with?",
+      "text": "My Overhypes",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Can I return an Overhype I'm not happy with?",
+      "text": "Return for 1 Hy",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Something's wrong with my picture",
+      "text": "It never arrived.",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Something's wrong with my picture",
+      "text": "It arrived, but it's broken.",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Something's wrong with my picture",
+      "text": "Something wrong with this picture?",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Something's wrong with my picture",
+      "text": "It's fine, you just don't like it.",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
       "doc": "help/privacy-and-terms.md",
       "section": "What happens to the photos I upload?",
       "text": "My Photos",

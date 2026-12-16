@@ -20,6 +20,7 @@ front on Annual, and the perks the pricing page lists:
 <!-- derived: legendary-perks -->
 - No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)
 - Private memes and Overhypes, only you can see them
+- One redo each membership month: return an Overhype you're not happy with and get its Hy back
 - Save up to 200 memes a day <!-- tuning-ok -->
 - No ads
 - No CAPTCHAs when you comment

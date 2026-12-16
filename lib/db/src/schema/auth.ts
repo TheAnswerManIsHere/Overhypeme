@@ -65,6 +65,14 @@ export const usersTable = pgTable("users", {
    * scheduled job being healthy; the sweep only converges the stored tier.
    */
   membershipValidUntil: timestamp("membership_valid_until", { withTimezone: true }),
+  /**
+   * The start of the member's uninterrupted Legendary membership (migration
+   * 0236; Phase 17 plan 2, C2): the redo's anniversary. Written only by the
+   * single tier writer, beside `membership_tier`: set when the member becomes
+   * Legendary, cleared when they stop; untouched while a change of source keeps
+   * them Legendary. Null when not Legendary.
+   */
+  legendarySince: timestamp("legendary_since", { withTimezone: true }),
   // No default (launch Phase 5, 0114): null means "not chosen yet", and the
   // onboarding screen fills it. No account is assigned pronouns unseen.
   pronouns: varchar("pronouns", { length: 80 }),

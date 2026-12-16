@@ -753,6 +753,38 @@ other, save that a paid membership invoice will grant credits (increment 5).
   Refunds page is per purchase, from that lot's own rows, so it reads the same
   in either mode.
 
+- **The monthly redo** (Phase 17 plan 2, section C; increment 3, migration
+  0236). A Legendary member, admin-granted and lifetime included (Q64: 2),
+  returns one Overhype delivered in the current *membership month* for 1 Hy;
+  the Overhype stays (Q69: 2). The month runs from `users.legendary_since`,
+  the start of the uninterrupted Legendary membership (Q66: 2), which only
+  `recomputeMembership` writes (`legendarySinceAfter`): kept while Legendary
+  holds, grace included; cleared on any loss, a horizon already passed
+  counting as one; set anew on the next gain. Month k begins on the start's
+  day of the month, clamped to a shorter month's last day, at midnight UTC.
+  The grant is a `redo_grant` lot whose ref is
+  `redo:<user>:<start ISO>:<month index>`, so `(kind, ref, lot)` makes it
+  once a month and a rejoin starts fresh; `UQ_credit_ledger_redo_request`
+  makes a retry with the same request id answer the original success. The lot
+  stores its funding (`lot_paid`, from the sources that qualify at the grant:
+  a bought source is paid, an admin grant unpaid) and its Stripe mode
+  (`lot_livemode`, null when neutral); `visibleInMode` reads that column for
+  a lot with no purchase. `settleDeficits` runs after it, so a redo repays a
+  deficit. Refusals, in order: not found, suspended, not Legendary, used,
+  made before this month. A Legendary member with no recorded start (the
+  deploy window before 0236's initialisation reached them) has it recorded at
+  their first try, so an earlier picture is refused as *before this month*.
+  Routes: `POST /overhypes/:slug/redo` (owner only; 409 `REDO_REFUSED` with
+  the reason and the next date); the owner's `GET /overhypes/:slug` carries
+  `redo`; `GET /users/me/ai-images?imageType=member_picture` carries
+  `redoSince` for the Library tile; `GET /stripe/subscription` carries
+  `redo` for the Profile. Rule: `artifacts/api-server/src/lib/credits/redo.ts`.
+- **A broken picture** (section D) is not the redo: one that never arrived is
+  returned automatically; one that arrived unusable reaches support through
+  "Something wrong with this picture?", which opens the contact form with the
+  bug category and the Overhype's link, and support adds 1 Hy by an admin
+  adjustment after review.
+
 ## The admin surfaces are entitlements, not fake payments or a tier field
 
 **Comping a membership writes an `admin_grant` entitlement** — actor, reason,

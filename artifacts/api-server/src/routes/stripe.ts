@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { redoAllowance } from "../lib/credits/redo";
 import type Stripe from "stripe";
 import { isStripeResourceMissing, type StripeApi } from "../lib/stripeApi.js";
 import { z } from "zod";
@@ -200,17 +201,24 @@ router.get("/stripe/subscription", async (req: Request, res: Response) => {
       ? await stripeStorage.getSubscriptionForUser(userId, appSub.stripeSubscriptionId)
       : null;
 
+    // The monthly redo (Phase 17 plan 2, C7): whether this membership month's is still to use, and when the next arrives.
+    const redo = tier === "legendary" ? await redoAllowance(userId) : null;
+
     res.json({
       subscription: stripeSub,
       appSubscription: appSub,
       membershipTier: tier,
       isLifetime: hasLifetime,
+<<<<<<< HEAD
       // Whether `appSubscription` is a subscription that still grants access, or
       // only the newest retained record kept for display (Issue #1870). The card
       // offers a lifetime member the subscription's controls only when it is the
       // former: beside a lifetime, the tier cannot tell an ended subscription
       // from a live one. From the same snapshot as `isLifetime`.
       subscriptionQualifies: qualifies,
+=======
+      redo: redo?.legendary ? { available: redo.available, nextAt: redo.nextAt?.toISOString() ?? null } : null,
+>>>>>>> origin/main
     });
   } catch (err) {
     const { logger } = await import("../lib/logger");

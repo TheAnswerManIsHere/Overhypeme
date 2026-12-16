@@ -272,7 +272,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
-    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete . Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete , then Return for 1 Hy when your monthly redo can take it, and Something wrong with this picture? . Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+  },
+  {
+    "doc": "overhypes",
+    "section": "can-i-return-an-overhype-im-not-happy-with",
+    "sectionTitle": "Can I return an Overhype I'm not happy with?",
+    "text": "Can I return an Overhype I'm not happy with? If you're Legendary, yes: one redo each membership month. Return an Overhype you're not happy with and get its Hy back. On your Overhype's page, or from its menu in My Overhypes , choose Return for 1 Hy . The Overhype stays in your Library and its links keep working; the 1 Hy goes back to your balance, to spend on any picture. The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your profile shows whether this month's is still available."
+  },
+  {
+    "doc": "overhypes",
+    "section": "somethings-wrong-with-my-picture",
+    "sectionTitle": "Something's wrong with my picture",
+    "text": "Something's wrong with my picture What happens depends on what went wrong: It never arrived. If drawing fails, the Hy it used comes back to you automatically. You don't need to do anything. It arrived, but it's broken. The subject is missing, or the picture is badly corrupted: choose Something wrong with this picture? on your Overhype's page. It opens the contact form with your Overhype's link filled in. We look at it, and if the picture is unusable we add 1 Hy back to your balance. It's fine, you just don't like it. That's what the Legendary monthly redo is for: see Can I return an Overhype I'm not happy with? above."
   },
   {
     "doc": "overhypes",
@@ -404,7 +416,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Save up to 200 memes a day No ads No CAPTCHAs when you comment"
+    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them One redo each membership month: return an Overhype you're not happy with and get its Hy back Save up to 200 memes a day No ads No CAPTCHAs when you comment"
   },
   {
     "doc": "hypium-and-membership",

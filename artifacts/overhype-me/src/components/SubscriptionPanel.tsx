@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { SubscriptionInfo } from "@/components/SubscriptionInfo";
 import { formatAmount, findAnnualPriceId, getAnnualSavingsPercent } from "@/components/subscriptionHelpers";
-import { Star, CreditCard, Zap, ExternalLink, AlertCircle, RefreshCw, ArrowUpCircle, XCircle, CheckCircle2 } from "lucide-react";
+import { Star, CreditCard, Zap, ExternalLink, AlertCircle, RefreshCw, ArrowUpCircle, XCircle, CheckCircle2, RotateCcw } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { planIntervalOf } from "@/lib/membershipPlan";
 import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
@@ -12,6 +12,9 @@ import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { formatShortDate } from "@/lib/formatDate";
+import { HY } from "@/lib/creditWord";
+import { redoUnavailableLine } from "@/components/ai-picture/OverhypeRedo";
 
 // Phase 17, increment 1: every failure here is worded by the failure-copy table, never the server's text.
 const PORTAL_FAILED = { fallback: "The billing page didn't open. Try again in a moment." };
@@ -52,6 +55,7 @@ interface SubscriptionResponse {
   appSubscription: AppSubscription | null;
   membershipTier: "unregistered" | "registered" | "legendary";
   isLifetime: boolean;
+<<<<<<< HEAD
   /**
    * Whether `appSubscription` still grants access, or is only the newest
    * retained record kept for display (Issue #1870). Beside a lifetime the tier
@@ -59,6 +63,17 @@ interface SubscriptionResponse {
    * shown the subscription and its controls.
    */
   subscriptionQualifies?: boolean;
+=======
+  /** The monthly redo (Phase 17 plan 2, C7): this membership month's still to use, and when the next arrives. Null when not Legendary. */
+  redo?: { available: boolean; nextAt: string | null } | null;
+}
+
+/** The Profile's line about the monthly redo. */
+export function redoStatusLine(redo: { available: boolean; nextAt: string | null }): string {
+  const next = redo.nextAt ? formatShortDate(redo.nextAt) : null;
+  if (redo.available) return `This month's redo is available: return an Overhype made this month and get its ${HY} back.${next ? ` It renews on ${next}.` : ""}`;
+  return redoUnavailableLine("used", redo.nextAt)!;
+>>>>>>> origin/main
 }
 
 interface PaymentRecord {
@@ -823,7 +838,23 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
             reactivateButton={!isLifetime && cancelAtPeriodEnd && periodEnd ? reactivateButton : undefined}
           />
 
+<<<<<<< HEAD
           {!isLifetime && priceLine}
+=======
+          {subData?.redo && (
+            <div className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="profile-redo-status">
+              <RotateCcw className="mt-0.5 w-4 h-4 shrink-0 text-primary" />
+              <span>{redoStatusLine(subData.redo)}</span>
+            </div>
+          )}
+
+          {price && !isLifetime && priceAgreesWithPlan && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CreditCard className="w-4 h-4 text-primary" />
+              <span>${(price.unit_amount / 100).toFixed(2)}{price.recurring ? `/${price.recurring.interval}` : " one-time"}</span>
+            </div>
+          )}
+>>>>>>> origin/main
 
           {error && (
             <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-sm p-3">

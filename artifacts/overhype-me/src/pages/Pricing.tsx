@@ -15,7 +15,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PackConfirmation, usePackCheckout } from "@/components/pricing/CreditPacks";
 // Q8's credit-loss line, stated once beneath every purchase control on the page.
 import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
-import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
+import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS, LEGENDARY_REDO_SHORT } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
 import { formatDollars, packMultipleWords, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
@@ -188,8 +188,8 @@ export default function Pricing() {
   const credits = membershipOffer?.credits;
   const hyLine = !credits ? null
     : shownInterval === "year"
-      ? `${hy(credits)} up front.${offers?.annualSavingsPct ? ` Save ${offers.annualSavingsPct}% versus 12 monthly payments.` : ""}`
-      : `${hy(credits)} every month${offers?.monthlyPacks ? ` — ${packMultipleWords(offers.monthlyPacks)}` : ""}.${offers?.monthlySavingsPct ? ` Save ${offers.monthlySavingsPct}% on included ${HY} versus packs.` : ""}`;
+      ? `${hy(credits)} up front. ${LEGENDARY_REDO_SHORT}${offers?.annualSavingsPct ? ` Save ${offers.annualSavingsPct}% versus 12 monthly payments.` : ""}`
+      : `${hy(credits)} every month${offers?.monthlyPacks ? ` — ${packMultipleWords(offers.monthlyPacks)}` : ""}. ${LEGENDARY_REDO_SHORT}${offers?.monthlySavingsPct ? ` Save ${offers.monthlySavingsPct}% on included ${HY} versus packs.` : ""}`;
   const legendaryGist = membershipOffer && hyLine ? `${LEGENDARY_GIST_TAIL} ${hyLine} ${HY} never expire.` : LEGENDARY_GIST;
   const legendaryTerms = shownInterval === "year" ? "Billed yearly. Cancel any time." : shownInterval === "month" ? "Billed monthly. Cancel any time." : undefined;
   const legendaryBadge = shownInterval === "month" ? "Recommended"

@@ -195,6 +195,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     stripeCustomerId: "synthetic:stripe-customer",
     membershipTier: "keep",
     membershipValidUntil: "keep",
+    // 0236: the redo's anniversary; not invented — the first recompute starts it.
+    legendarySince: "null",
     pronouns: "keep",
     emailVerifiedAt: "synthetic:verified-at-created",
     // 0219: when they last signed in with a password; not invented.
