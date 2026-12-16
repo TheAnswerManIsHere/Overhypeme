@@ -16,7 +16,7 @@ vi.mock("../pictureApi", async (orig) => {
 });
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }), toast }));
 
-import { OverhypeRedo, redoUnavailableLine, brokenPictureHref } from "../OverhypeRedo";
+import { OverhypeRedo, redoUnavailableLine, brokenPictureHref, REDO_UNCONFIRMED } from "../OverhypeRedo";
 import { RedoRefusedError } from "../pictureApi";
 
 const NEXT = "2027-01-14T00:00:00.000Z";
@@ -71,12 +71,15 @@ describe("the redo control", () => {
     expect(screen.getByTestId("overhype-redo-upgrade")).toBeTruthy();
   });
 
-  it("a return that didn't go through says nothing changed, and the retry carries the same request id", async () => {
-    returnOverhypeForRedo.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({ applied: true, balance: 3, nextAt: NEXT });
+  it("a return whose answer was lost never claims what happened, and the retry carries the same request id and shows the original success", async () => {
+    returnOverhypeForRedo.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({ applied: false, balance: 3, nextAt: NEXT });
     renderRedo(eligible);
     fireEvent.click(screen.getByTestId("overhype-redo-open"));
     fireEvent.click(screen.getByTestId("overhype-redo-confirm-button"));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining("Nothing was removed") })));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: REDO_UNCONFIRMED.title, description: REDO_UNCONFIRMED.description })));
+    const said = JSON.stringify(toast.mock.calls[0]);
+    expect(said).not.toMatch(/nothing was|no Hy was|didn't go through|wasn't added/i);
+    expect(screen.getByTestId("overhype-redo-confirm")).toBeTruthy();
     fireEvent.click(screen.getByTestId("overhype-redo-confirm-button"));
     await waitFor(() => expect(returnOverhypeForRedo).toHaveBeenCalledTimes(2));
     const [first, second] = returnOverhypeForRedo.mock.calls;

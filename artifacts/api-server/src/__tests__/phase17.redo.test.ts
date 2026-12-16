@@ -448,11 +448,14 @@ describe("the redo (Phase 17 plan 2, C)", () => {
     const migration = readFileSync(fileURLToPath(new URL("../../../../lib/db/migrations/0236_membership_redo.sql", import.meta.url)), "utf8");
     const initialisation = migration.slice(migration.lastIndexOf("DO $$\nDECLARE"));
 
-    it("starts each Legendary member from the first gain after their last loss, else now; a re-run changes nothing", async () => {
+    it("starts each Legendary member from the first gain after their last possible break, else now; a re-run changes nothing", async () => {
       const fromHistory = await member();
       const noRecord = await member();
       const notLegendary = await member();
-      await db.update(usersTable).set({ membershipTier: "legendary", legendarySince: null }).where(inArray(usersTable.id, [fromHistory, noRecord]));
+      const rejoined = await member();
+      const sourceEnded = await member();
+      const ids = [fromHistory, noRecord, notLegendary, rejoined, sourceEnded];
+      await db.update(usersTable).set({ membershipTier: "legendary", legendarySince: null }).where(inArray(usersTable.id, [fromHistory, noRecord, rejoined, sourceEnded]));
       const base = Date.now();
       const t = (days: number) => new Date(base - days * DAY);
       await db.insert(membershipHistoryTable).values([
@@ -460,16 +463,27 @@ describe("the redo (Phase 17 plan 2, C)", () => {
         { userId: fromHistory, event: "grace_expired", createdAt: t(60) },
         { userId: fromHistory, event: "subscription_activated", createdAt: t(30) },
         { userId: fromHistory, event: "lifetime_purchase", createdAt: t(10) },
+        // Cancelled, then rejoined: the start is the rejoin (Codex, PR #1951 round 1).
+        { userId: rejoined, event: "subscription_activated", createdAt: t(90) },
+        { userId: rejoined, event: "subscription_cancelled", createdAt: t(60) },
+        { userId: rejoined, event: "subscription_activated", createdAt: t(20) },
+        // A subscription ended while an admin grant continued: history cannot tell, so starting now (a later
+        // start, never an extra redo).
+        { userId: sourceEnded, event: "admin_grant", createdAt: t(90) },
+        { userId: sourceEnded, event: "subscription_activated", createdAt: t(60) },
+        { userId: sourceEnded, event: "subscription_cancelled", createdAt: t(30) },
       ]);
       const before = Date.now();
       await db.execute(sql.raw(initialisation));
-      const first = await db.select({ id: usersTable.id, s: usersTable.legendarySince }).from(usersTable).where(inArray(usersTable.id, [fromHistory, noRecord, notLegendary]));
+      const first = await db.select({ id: usersTable.id, s: usersTable.legendarySince }).from(usersTable).where(inArray(usersTable.id, ids));
       const of = (id: string) => first.find((r) => r.id === id)!.s;
       assert.equal(of(fromHistory)?.getTime(), t(30).getTime(), "the first gain after the last loss");
       assert.ok(of(noRecord) && of(noRecord)!.getTime() >= before - 1000, "no verifiable record: starting now");
       assert.equal(of(notLegendary), null);
+      assert.equal(of(rejoined)?.getTime(), t(20).getTime(), "a cancellation is a break: the rejoin starts it");
+      assert.ok(of(sourceEnded) && of(sourceEnded)!.getTime() >= before - 1000, "a source ending with no later gain: starting now");
       await db.execute(sql.raw(initialisation));
-      const second = await db.select({ id: usersTable.id, s: usersTable.legendarySince }).from(usersTable).where(inArray(usersTable.id, [fromHistory, noRecord, notLegendary]));
+      const second = await db.select({ id: usersTable.id, s: usersTable.legendarySince }).from(usersTable).where(inArray(usersTable.id, ids));
       assert.deepEqual(second.map((r) => [r.id, r.s?.getTime() ?? null]).sort(), first.map((r) => [r.id, r.s?.getTime() ?? null]).sort(), "twice == once");
     });
   });

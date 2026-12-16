@@ -28,12 +28,16 @@
 --   credit_ledger: no backfill; no redo row exists. Every existing row satisfies the widened checks unchanged
 --     (each old arm is copied and one kind added) and the new check (all four columns NULL on every other kind).
 --   users, stored tier not 'legendary': NULL (not Legendary); never written here.
---   users, stored tier 'legendary', not yet initialised (legendary_since NULL): initialised from the verified
---     history the tier writers record in membership_history — the earliest gain of Legendary (an activation,
---     a lifetime purchase, an admin grant, a mode switch) at or after the latest loss (a grace expiry, an admin
---     revoke, a refund, a lost dispute, a mode switch). "initialised" counts these.
---   users, stored tier 'legendary' with no such record: set to now(), treated as starting at initialisation;
---     "skipped" counts these.
+--   users, stored tier 'legendary', not yet initialised (legendary_since NULL): initialised from the history
+--     the tier writers record in membership_history. That history is kept per source, not per tier: an event
+--     that ends one source (a subscription cancelled, a grace expiry, an admin revoke, a refund, a dispute
+--     opened or lost, a mode switch) is recorded even when another source keeps the member Legendary. So every
+--     such event is read as a possible break, and the start is the earliest gain (an activation, a lifetime
+--     purchase, an admin grant, a dispute won, a mode switch) at or after the latest of them. "initialised"
+--     counts these. Where a source ended while another continued, this gives a later start than the true one,
+--     or none at all (the next case): the error is always a later anniversary, never an extra redo.
+--   users, stored tier 'legendary' with no gain after their latest possible break, or no record at all: set
+--     to now(), treated as starting at initialisation; "skipped" counts these.
 --   users already initialised: untouched, so a re-run changes nothing ("already" counts them). There is no
 --     failed row: one UPDATE per case, inside the migration's own transaction, all or nothing.
 --   A stored 'legendary' whose horizon has passed (lapsed, not yet swept) is initialised like the rest; the
@@ -96,14 +100,16 @@ BEGIN
     SELECT u.id AS user_id,
            (SELECT max(h.created_at) FROM membership_history h
              WHERE h.user_id = u.id
-               AND h.event IN ('grace_expired', 'admin_revoke', 'refund', 'dispute_lost', 'stripe_mode_switch')) AS lost_at
+               AND h.event IN ('grace_expired', 'subscription_cancelled', 'admin_revoke', 'refund',
+                               'dispute_opened', 'dispute_lost', 'stripe_mode_switch')) AS lost_at
       FROM users u
      WHERE u.membership_tier = 'legendary' AND u.legendary_since IS NULL
   ), start AS (
     SELECT b.user_id,
            (SELECT min(h.created_at) FROM membership_history h
              WHERE h.user_id = b.user_id
-               AND h.event IN ('subscription_activated', 'lifetime_purchase', 'admin_grant', 'stripe_mode_switch')
+               AND h.event IN ('subscription_activated', 'lifetime_purchase', 'admin_grant', 'dispute_won',
+                               'stripe_mode_switch')
                AND (b.lost_at IS NULL OR h.created_at >= b.lost_at)) AS since
       FROM boundary b
   )

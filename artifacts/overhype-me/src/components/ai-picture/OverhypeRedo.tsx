@@ -35,6 +35,12 @@ export function brokenPictureHref(slug: string): string {
   return `/support?${new URLSearchParams({ category: "bug", link })}`;
 }
 
+/** A return whose outcome is unknown (no answer, or a failure other than the rule's refusal). */
+export const REDO_UNCONFIRMED = {
+  title: "We couldn't confirm your return",
+  description: "It's safe to try again: the same return can't use a second redo or add a second Hy.",
+} as const;
+
 const newRequestId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}${Math.random().toString(36).slice(2)}`);
 
 export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean }) {
@@ -62,8 +68,10 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
         setConfirming(false);
         requestId.current = null;
       } else {
-        // Not known to have happened: the same request id is kept, so trying again cannot return twice.
-        toast({ variant: "destructive", title: "That didn't go through", description: `Nothing was removed and no ${HY} was added. Try again.` });
+        // The outcome is unknown: the return may have happened and its answer been lost, so the words never
+        // claim either (C3; Codex, PR #1951 round 1). The same request id is kept, so trying again answers
+        // the original success and can never return twice.
+        toast({ variant: "destructive", title: REDO_UNCONFIRMED.title, description: REDO_UNCONFIRMED.description });
       }
     } finally {
       setBusy(false);
