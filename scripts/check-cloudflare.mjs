@@ -205,6 +205,24 @@ async function head(url, init = {}) {
   return fetch(url, { redirect: "manual", ...init });
 }
 
+/**
+ * Which page a probe was served: the worker's OG shell, the app, or neither.
+ * The app's index.html carries link-preview tags of its own since launch
+ * Phase 17, increment 7 (og:site_name among them), so no tag the two share can
+ * tell them apart (Issue #1931). Two can, each held by a test against the real
+ * file: the app mounts into `id="root"`, which the shell never has, and the
+ * shell always names its page in `og:url`, which index.html deliberately
+ * omits. Each kind needs both, so a page carrying both, or neither, is
+ * "neither" and fails both halves of the probe.
+ */
+export function pageKind(html) {
+  const root = html.includes('id="root"');
+  const ogUrl = html.includes('property="og:url"');
+  if (ogUrl && !root) return "shell";
+  if (root && !ogUrl) return "app";
+  return "neither";
+}
+
 async function outsideFailures() {
   const failures = [];
   for (const url of ["https://overhype.me/", "https://overhype.me/api/healthz", "https://www.overhype.me/"]) {
@@ -222,10 +240,10 @@ async function outsideFailures() {
   failures.push(...hstsFailures("api", api.headers.get("strict-transport-security"), EXPECTED_HSTS.api));
 
   const bot = await fetch("https://overhype.me/m/zz-check-cloudflare", { headers: { "user-agent": "Twitterbot/1.0" } });
-  if (!(await bot.text()).includes('property="og:site_name"')) failures.push("a crawler on /m/:slug did not get the OG shell");
+  if (pageKind(await bot.text()) !== "shell") failures.push("a crawler on /m/:slug did not get the OG shell");
   const human = await fetch("https://overhype.me/m/zz-check-cloudflare", { headers: { "user-agent": CHROME_UA } });
   const page = await human.text();
-  if (human.status !== 200 || page.includes('property="og:site_name"')) failures.push("a browser on /m/:slug did not get the app");
+  if (human.status !== 200 || pageKind(page) !== "app") failures.push("a browser on /m/:slug did not get the app");
   if (page.includes("cloudflareinsights") || page.includes("email-decode")) failures.push("Cloudflare is injecting a script into the page");
 
   const originPage = await head("https://overhypeme.replit.app/");

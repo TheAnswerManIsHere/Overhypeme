@@ -246,6 +246,15 @@ describe("GET /og/m/:slug — missing", () => {
     assert.match(res.text, /Not found/);
     assert.match(res.text, /og:type/);
   });
+
+  // The daily Cloudflare check probes exactly this card (a made-up slug) and
+  // must still tell it from the app, which carries preview tags of its own
+  // (Issue #1931). Its classifier is held here to the route's real output.
+  it("is what the Cloudflare check classifies as the shell", async () => {
+    const res = await request(makeApp()).get(`/og/m/${PREFIX}nope404`);
+    const { pageKind } = await import(new URL("../../../../scripts/check-cloudflare.mjs", import.meta.url).href);
+    assert.equal(pageKind(res.text), "shell");
+  });
 });
 
 describe("GET /og/m/:slug — bot-relevant headers", () => {
