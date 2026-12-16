@@ -303,8 +303,8 @@ export const RECURRING_TASKS = [
   },
   {
     // Issue #1921: the facts a Hypium history line names, filled in for purchases and movements recorded before
-    // they were (lib/credits/historyFill.ts). Daily; a backlog asks for an earlier follow-up, and a purchase
-    // Stripe could not be read for is retried next run, so a late run costs only how specific old lines read.
+    // they were (lib/credits/historyFill.ts). Daily; each pass visits every awaiting purchase once, and a purchase
+    // Stripe could not be read for is retried by the next pass, so a late run costs only how specific old lines read.
     id: "credit_history_fill",
     label: "Hypium history: filling in older purchases' plans, packs and causes",
     site: "index.ts",

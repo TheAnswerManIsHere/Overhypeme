@@ -194,6 +194,37 @@ describe("Issue #1921: the credit history fill", () => {
     assert.deepEqual(await causesOf([waiting]), ["refund"]);
   });
 
+  // PR #1929 round 1 (Codex 4937918517): a block of purchases Stripe cannot read never holds back a readable
+  // one behind it. 101 is past the cap the first version had, so this fails on a capped head of the queue.
+  it("a readable purchase behind 101 unreadable ones is filled in one pass, for periods and for causes; the unreadable stay awaiting and recover", async () => {
+    const userId = await member();
+    const stripe = new FakeStripe();
+    const blocked: Array<{ id: number; invoiceId: string; pi: string; reversal: number }> = [];
+    for (let i = 0; i < 101; i++) {
+      const m = await purchase(userId, "membership");
+      stripe.invoice(m.invoiceId, [priceMonthly]);
+      stripe.unreadable.add(m.invoiceId);
+      stripe.unreadable.add(m.pi);
+      blocked.push({ id: m.id, invoiceId: m.invoiceId, pi: m.pi, reversal: await move(userId, m, "reversal", -1, 1) });
+    }
+    const readable = await purchase(userId, "membership");
+    stripe.invoice(readable.invoiceId, [priceAnnual]);
+    stripe.refunds.set(readable.pi, [{ status: "succeeded", amount: 500 }]);
+    const readableReversal = await move(userId, readable, "reversal", -30, 1);
+
+    const first = await runCreditHistoryFill({ stripe: stripe.api(), live: false, users: mine });
+    assert.equal((await factsOf(readable.id)).membershipPeriod, "year", "the readable period is filled past the block");
+    assert.deepEqual(await causesOf([readableReversal]), ["refund"], "the readable cause is filled past the block");
+    assert.equal((await factsOf(blocked[0]!.id)).membershipPeriod, null, "an unreadable purchase stays awaiting");
+    assert.deepEqual(await causesOf([blocked[100]!.reversal]), [null]);
+    assert.ok(first.periods.failed >= 101 && first.causes.failed >= 101, JSON.stringify(first));
+
+    for (const b of blocked) { stripe.unreadable.delete(b.invoiceId); stripe.unreadable.delete(b.pi); stripe.refunds.set(b.pi, [{ status: "succeeded", amount: 500 }]); }
+    await runCreditHistoryFill({ stripe: stripe.api(), live: false, users: mine });
+    assert.equal((await factsOf(blocked[100]!.id)).membershipPeriod, "month", "recovered once Stripe answers");
+    assert.deepEqual(await causesOf([blocked[0]!.reversal]), ["refund"]);
+  });
+
   it("the coverage report counts what remains per mode, read-only", async () => {
     const userId = await member();
     await purchase(userId, "membership", true);
