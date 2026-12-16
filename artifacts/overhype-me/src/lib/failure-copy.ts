@@ -109,6 +109,7 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   no_credit: `You have no ${HYPIUM} left for a picture.`,
   // Money.
   membership_already_active: "You already have a membership.",
+  offer_updating: "This offer is being updated. Refresh the page to see what's on sale. No charge was made.",
   test_purchases_not_allowed: "Buying is open to testers only right now.",
   target_changed: "Your subscription changed since this page loaded. Refresh and try again. Nothing was changed.",
   missing_at_provider: "We couldn't find this subscription at our payment provider. Contact support and we'll sort it out.",

@@ -151,13 +151,15 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
   const credits = Number(meta[PACK_SESSION_KEYS.credits]);
   const amountCents = Number(meta[PACK_SESSION_KEYS.amount]);
   const priceId = meta[PACK_SESSION_KEYS.price] ?? "";
-  // What was paid must be exactly the snapshot: one line, the snapshotted price, quantity one, its amount.
+  // What was paid must be exactly the snapshot: one line, the snapshotted price, quantity one, its amount,
+  // in that price's own currency — a price with other currency options never passes charged in one (Phase 17, Plan 2, B4).
   const [line, ...more] = verified.lineItems;
   const paidOk = Number.isInteger(credits) && credits >= 1 && credits <= MAX_PACK_CREDITS
     && Number.isInteger(amountCents) && amountCents > 0
     && line != null && more.length === 0
     && line.price?.id === priceId && (line.quantity ?? 0) === 1
-    && verified.amount === amountCents;
+    && verified.amount === amountCents
+    && !!line.price.currency && (verified.currency ?? "").toLowerCase() === line.price.currency.toLowerCase();
   if (!paidOk) {
     logger.error({ sessionId, paymentIntentId: verified.providerRef }, "credit pack: what was paid does not match the terms frozen at checkout — nothing granted");
     return { kind: "noop", reason: "terms_mismatch" };
