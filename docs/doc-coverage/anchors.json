@@ -737,17 +737,6 @@
     },
     {
       "doc": "help/hypium-and-membership.md",
-      "section": "What does Legendary give me?",
-      "text": "Made with AI",
-      "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
-      "channel": "text",
-      "count": 1,
-      "testid": "made-with-ai"
-    },
-    {
-      "doc": "help/hypium-and-membership.md",
       "section": "How do I cancel or change my membership?",
       "text": "Membership",
       "kind": "name",
