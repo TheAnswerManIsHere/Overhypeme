@@ -22,7 +22,7 @@ import { HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
 
 export interface PaymentHistoryEntry {
   id: number;
-  action: "stripe_event_replayed" | "stripe_check_run" | "stripe_check_repair";
+  action: "stripe_event_replayed" | "stripe_check_run" | "stripe_check_repair" | "stripe_catalogue_applied";
   /** Who acted, read by the server from what the record stores. */
   by: "automatic" | "admin" | "unknown";
   actorId: string | null;

@@ -1,5 +1,5 @@
 /**
- * @purpose The admin Billing page's Payment history: every replay of a missed Stripe event, every check against Stripe and every repair from Stripe, newest first, a page at a time, read from `admin_actions` with each finished action as one record.
+ * @purpose The admin Billing page's Payment history: every replay of a missed Stripe event, every check against Stripe, every repair from Stripe and every apply of the approved offers (Phase 17, Plan 2, B5), newest first, a page at a time, read from `admin_actions` with each finished action as one record.
  * @subsystem payments
  *
  * Issue #1275 (plan `docs/plans/PLAN_PHASE10_MEMBERSHIP_MONEY.md`, section E:
@@ -29,7 +29,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import type { AdminAction } from "@workspace/api-zod";
 
-export const PAYMENT_HISTORY_ACTIONS = ["stripe_event_replayed", "stripe_check_run", "stripe_check_repair"] as const satisfies readonly AdminAction[];
+export const PAYMENT_HISTORY_ACTIONS = ["stripe_event_replayed", "stripe_check_run", "stripe_check_repair", "stripe_catalogue_applied"] as const satisfies readonly AdminAction[];
 export const PAYMENT_HISTORY_PAGE = 50;
 const PAGE_MAX = 200;
 
