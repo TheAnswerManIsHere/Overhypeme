@@ -87,6 +87,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ matrix.engine }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
+      # Ubuntu's archive only, so a third-party package source being
+      # down cannot fail the install (Issue #1864).
+      - name: Use Ubuntu's package archive only
+        run: sudo bash scripts/apt-ubuntu-sources-only.sh
+
       # Always run: WebKit and Firefox need system libraries the runner image
       # does not ship, and the browser download itself is skipped when cached.
       - name: Install the Playwright browser and its system libraries

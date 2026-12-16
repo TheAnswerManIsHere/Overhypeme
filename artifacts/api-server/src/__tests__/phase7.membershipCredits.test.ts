@@ -29,7 +29,7 @@ import { db, usersTable, creditPurchasesTable, creditLedgerTable } from "@worksp
 import { activityFeedTable, membershipHistoryTable, stripeProcessedEventsTable, stripeWebhookAuditTable } from "@workspace/db/schema";
 import type { StripeApi } from "../lib/stripeApi.js";
 import { applyPack, preparePackReconcile, releasePackPrepared, type PackPrepared } from "../lib/credits/pack.js";
-import { membershipCheckoutRefusal, MEMBERSHIP_CREDITS_KEYS, MEMBERSHIP_SNAPSHOT_KEYS, creditPeriodOf, membershipCreditsOf, membershipSnapshotFor, prepareMembershipGrant } from "../lib/credits/membership.js";
+import { membershipCheckoutRefusal, MEMBERSHIP_CREDITS_KEYS, MEMBERSHIP_SNAPSHOT_KEYS, creditPeriodOf, membershipCreditsOf, membershipSnapshotFor, periodOfLines, prepareMembershipGrant } from "../lib/credits/membership.js";
 import { applyAdminAdjustment, creditBalance } from "../lib/credits/ledger.js";
 import { unspentPaidCredits } from "../lib/credits/reversals.js";
 import { listCreditPurchases, suggestedRefundCents } from "../lib/credits/purchases.js";
@@ -219,6 +219,7 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       assert.equal(await creditBalance(userId), 2 * MONTHLY);
       const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, may.invoiceId));
       assert.deepEqual([p!.kind, p!.providerRef, p!.credits, p!.amountCents, p!.livemode], ["membership", may.pi, MONTHLY, 499, false]);
+      assert.deepEqual([p!.membershipPeriod, p!.packCount], ["month", null], "Issue #1921: a monthly invoice records its period, and no pack count");
       const lots = await db.select({ kind: creditLedgerTable.kind, ref: creditLedgerTable.ref }).from(creditLedgerTable).where(eq(creditLedgerTable.userId, userId));
       assert.deepEqual(lots.map((l) => l.kind), ["membership_grant", "membership_grant"]);
       assert.deepEqual(lots.map((l) => l.ref).sort(), [may.invoiceId, june.invoiceId].sort());
@@ -231,6 +232,22 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const inv = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }]);
       await grant(stripe, inv.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), ANNUAL);
+      const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, inv.invoiceId));
+      assert.equal(p!.membershipPeriod, "year", "Issue #1921: an annual invoice records its period");
+    });
+
+    it("Issue #1921: deciding lines that bill different periods record `mixed`; the grant is unchanged", async () => {
+      assert.equal(periodOfLines([]), null);
+      assert.equal(periodOfLines(["month", "month"]), "month");
+      assert.equal(periodOfLines(["year", "month"]), "mixed");
+      const stripe = new FakeStripe();
+      const { userId, customer } = await account();
+      const sub = stripe.subscribe(customer, userId);
+      const both = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }, { price: priceAnnual, amount: 3499 }]);
+      await grant(stripe, both.invoiceId, sub, userId);
+      assert.equal(await creditBalance(userId), MONTHLY + ANNUAL);
+      const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, both.invoiceId));
+      assert.equal(p!.membershipPeriod, "mixed");
     });
 
     it("a trial invoice of zero, a proration-only invoice and another product's invoice grant nothing", async () => {
@@ -259,6 +276,7 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       assert.equal(await creditBalance(userId), ANNUAL);
       const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, sw.invoiceId));
       assert.equal(p!.amountCents, 3249, "the purchase's terms are what was charged");
+      assert.equal(p!.membershipPeriod, "year", "Issue #1921: an annual switch with prorations records annual");
     });
 
     it("a late monthly payment that lands after a switch grants the monthly amount it paid for", async () => {
@@ -268,6 +286,8 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const late = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }]);
       await grant(stripe, late.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), MONTHLY);
+      const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, late.invoiceId));
+      assert.equal(p!.membershipPeriod, "month", "Issue #1921: a late monthly invoice after an annual switch records monthly");
     });
 
     it("the credits frozen at checkout win over a later edit of the product; a price the snapshot does not name reads the product", async () => {

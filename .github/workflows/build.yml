@@ -342,6 +342,11 @@ jobs:
       - name: Browser test box check
         run: node --test scripts/__tests__/e2e-boxes.test.mjs
 
+      # Every job that installs system packages first narrows the runner to
+      # Ubuntu's archive (Issue #1864); see scripts/apt-ubuntu-sources-only.sh.
+      - name: Package source check
+        run: node --test scripts/__tests__/apt-sources.test.mjs
+
       # Every in-progress status message ("Uploading…", "Checking your
       # photo…") shows a spinner beside it (docs/ai-context/async-ui-status.md).
       # Text alone reads as a frozen screen; see
@@ -470,6 +475,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Ubuntu's archive only, so a third-party package source being
+      # down cannot fail the install (Issue #1864).
+      - name: Use Ubuntu's package archive only
+        run: sudo bash scripts/apt-ubuntu-sources-only.sh
 
       # pg_dump/psql must be >= the pg16 server the runner clones schemas from.
       # Put the v16 bin dir first on PATH so they resolve to v16 even if an older
@@ -678,6 +688,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # Ubuntu's archive only, so a third-party package source being
+      # down cannot fail the install (Issue #1864).
+      - name: Use Ubuntu's package archive only
+        run: sudo bash scripts/apt-ubuntu-sources-only.sh
 
       - name: Install Playwright Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'

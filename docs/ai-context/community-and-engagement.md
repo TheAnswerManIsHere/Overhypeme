@@ -213,7 +213,9 @@ commit:
   the member statement's own lines (`memberCreditStatement`: its grouping,
   its Stripe-mode visibility, its cover lines), keyed
   `credits:<line kind>:<line id>`, worded with the history's words
-  (`CREDIT_KIND_WORDS`) and opening `/profile#membership`. An Overhype's
+  (`creditLineWords`, its facts resolved from that line id when the feed is
+  read, so an older entry catches up when its purchase is filled in; Issue
+  #1921) and opening `/profile#membership`. An Overhype's
   spend-and-return line is not one of them;
 - **a removed Overhype's returned credit**: its `picture_removed_return`
   line, as `credits_arrived` with that line kind and the attempt id (so it

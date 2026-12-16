@@ -697,10 +697,25 @@ other, save that a paid membership invoice will grant credits (increment 5).
   member-safe fields leave the server: never a ref (a pack's is a payment
   id), note, actor or lot. The card re-reads every 30 seconds while on screen,
   because a membership's credits arrive with the `invoice.paid` webhook, after
-  the checkout confirmation. The words for every kind are one list,
-  `CREDIT_KIND_WORDS` in `@workspace/api-zod`, read by the admin Users page
-  too; that file asserts at compile time that its kinds equal
-  `CREDIT_LEDGER_KINDS`. An Overhype's line reads "Overhype" and links to
+  the checkout confirmation. Every line's words come from one function,
+  `creditLineWords` in `@workspace/api-zod`, over the line's kind and the
+  facts recorded when it happened (Issue #1921, migration 0235): a
+  purchase's `membership_period` (month, year, or `mixed` when the lines
+  deciding its grant bill different periods) and `pack_count`, written at
+  grant, and a `credit_movement_causes` row beside each `reversal` and
+  `reversal_release`, written by the reconciliation from what changed
+  between the stored reading and the new one. `artifacts/api-server/src/lib/credits/lineFacts.ts`
+  reads them in one batch for the statement (before its filter, so search
+  matches the words shown), the Activity feed (when read) and the admin
+  view. The words' maps are total over the ledger kinds, the purchase kinds,
+  the plans and the causes, each asserted at compile time equal to the
+  database's, so nothing sellable builds without its words; the price-list
+  test in `creditHistoryWords.test.ts` checks every sellable offer reads
+  specifically. Older rows are filled daily by `artifacts/api-server/src/lib/credits/historyFill.ts`
+  (task `credit_history_fill`): packs as one, periods from the original
+  invoice, causes only where the complete refund and dispute records allow
+  one; the rest keep the plan-not-known and neutral words (Q9, Q7).
+  An Overhype's line reads "You generated an Overhype" and links to
   its own page, `/o/:slug`, only when its owner could open that page — the
   member's own Overhype for that exact attempt, live and of a live fact
   (`overhypeOpenableByOwner` in

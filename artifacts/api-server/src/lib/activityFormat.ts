@@ -6,7 +6,7 @@
  * their money), so nothing here rotates (Q11: 3). No wording reveals who reacted, or what was done to whom
  * after a report.
  */
-import { CREDIT_KIND_WORDS, HYPIUM, hy, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
+import { creditLineWords, HYPIUM, hy, type CreditLineFacts, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import type { ActivityFeedEntry } from "@workspace/db";
 import type { ActivityKind } from "./activity";
 import { CATEGORY_WORDS } from "./reports/mail";
@@ -64,9 +64,11 @@ function detail(label: string, value: string | null): ActivityDetail[] {
 
 /**
  * Word one entry. `openable` says whether the item a report entry is about may still be opened by this
- * member (the feed resolves it for the entries it sends); undefined treats it as not openable.
+ * member (the feed resolves it for the entries it sends); undefined treats it as not openable. `creditFacts`
+ * are a Hypium entry's facts, resolved when the feed is read (Issue #1921, `lib/credits/lineFacts.ts`), so an
+ * entry written before its purchase was filled in reads as the history reads it now.
  */
-export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" | "message" | "metadata" | "read" | "createdAt">, openable?: boolean): ActivityView {
+export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" | "message" | "metadata" | "read" | "createdAt">, openable?: boolean, creditFacts: CreditLineFacts | null = null): ActivityView {
   const d: Data = row.metadata ?? {};
   const base = { id: row.id, kind: row.actionType, read: row.read, createdAt: row.createdAt.toISOString() };
   const v = (label: string, text: string, extra: Partial<Pick<ActivityView, "excerpt" | "details" | "link">> = {}): ActivityView =>
@@ -138,11 +140,11 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
           { link: { href: "/library", text: "Open your Library" } });
       }
       return v(`${HYPIUM} added`, `${hy(n)} added to your balance.`,
-        { details: detail("From", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
+        { details: detail("From", lineWords(str(d, "lineKind"), creditFacts)), link: MEMBERSHIP_AND_CREDITS });
     }
     case "credits_taken_back":
       return v(`${HYPIUM} taken back`, `${hy(num(d, "credits") ?? 0)} taken from your balance.`,
-        { details: detail("Why", lineWords(str(d, "lineKind"))), link: MEMBERSHIP_AND_CREDITS });
+        { details: detail("Why", lineWords(str(d, "lineKind"), creditFacts)), link: MEMBERSHIP_AND_CREDITS });
     case "overhype_finished":
       return v("Overhype ready", "Your Overhype is ready.", { link: href ? { href, text: "See your Overhype" } : null });
     case "overhype_failed":
@@ -185,9 +187,11 @@ const MEMBERSHIP_WORDS_BY_KIND: Partial<Record<ActivityKind, readonly [string, s
   membership_ended: MEMBERSHIP_WORDS["subscription_cancelled"],
 };
 
-/** A credit line's own words from the member's history, so the entry names it as the history does. */
-function lineWords(kind: string | null): string | null {
-  return kind ? ((CREDIT_KIND_WORDS as Record<string, string>)[kind] ?? null) : null;
+/** A credit line's own words from the member's history, by the one function, so the entry names it as the history does. */
+function lineWords(kind: string | null, facts: CreditLineFacts | null): string | null {
+  if (!kind) return null;
+  const words = creditLineWords(kind, facts);
+  return words === kind ? null : words;
 }
 
 /** The words of an entry the filter matches: exactly what the card shows. */

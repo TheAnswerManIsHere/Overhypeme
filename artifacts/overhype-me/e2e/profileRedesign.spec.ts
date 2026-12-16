@@ -71,7 +71,10 @@ for (const vp of VIEWPORTS) {
 
     test("the credit history is a fixed box about five lines tall that scrolls inside, with Show more under it (launch Phase 17, increment 7; F56)", async ({ page }) => {
       const lines = Array.from({ length: 12 }, (_, i) => ({
-        id: 100 - i, kind: "admin_grant", credits: 1, balanceAfter: 12 - i, createdAt: "2026-12-01T12:00:00.000Z", picture: null,
+        // A line that reads on one row at every width ("You bought 1 Hypium pack"), so a row is the box's ruler:
+        // the fuller words of Issue #1921 can wrap, and wrapped lines scroll in the same box.
+        id: 100 - i, kind: "pack_grant", credits: 1, balanceAfter: 12 - i, createdAt: "2026-12-01T12:00:00.000Z", picture: null,
+        facts: { purchase: "pack", plan: null, packs: 1, cause: null },
       }));
       await page.route(/\/api\/me\/credits(\?.*)?$/, (r) => r.fulfill({
         status: 200, contentType: "application/json", body: JSON.stringify({ balance: 12, hasOlder: true, matches: null, lines }),
@@ -100,6 +103,51 @@ for (const vp of VIEWPORTS) {
       await page.reload();
       await expect(page.getByTestId("profile-credits-line")).toHaveCount(2);
       expect(await box.evaluate((el) => el.clientHeight), "the box keeps its height with two lines").toBe(tall);
+    });
+
+    // Issue #1921: a history line says exactly what happened, even when that makes it long. At every width the
+    // sentence wraps inside its line, and the amount and the balance after it stay whole and in view.
+    const LONG = "Given back because the refund for your payment for Legendary Annual didn't go through";
+    async function assertWraps(page: Page, row: ReturnType<Page["getByTestId"]>, sentence: string, keep: string[]) {
+      await expect(row.getByText(sentence)).toBeVisible();
+      const m = await row.evaluate((el, keep) => {
+        const box = el.getBoundingClientRect();
+        const inside = (t: string) => {
+          const node = [...el.querySelectorAll("*")].find((n) => n.children.length === 0 && n.textContent?.includes(t));
+          if (!node) return false;
+          const r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1;
+        };
+        return { overflows: el.scrollWidth > el.clientWidth + 1, kept: keep.map(inside), pageScrolls: document.documentElement.scrollWidth > window.innerWidth + 1 };
+      }, keep);
+      expect(m.overflows, "the line does not overflow sideways").toBe(false);
+      expect(m.pageScrolls, "the page does not scroll sideways").toBe(false);
+      expect(m.kept, `${keep.join(", ")} stay whole inside the line`).toEqual(keep.map(() => true));
+    }
+
+    test("a long Hypium history line wraps on the Profile, keeping its amount and balance (Issue #1921)", async ({ page }) => {
+      const facts = { purchase: "membership", plan: "annual", packs: null, cause: "refund_failed" };
+      await page.route(/\/api\/me\/credits(\?.*)?$/, (r) => r.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ balance: 400, hasOlder: false, matches: null, lines: [
+          { id: 2, kind: "reversal_release", credits: 400, balanceAfter: 400, createdAt: "2026-12-01T12:00:00.000Z", picture: null, facts },
+        ] }),
+      }));
+      await openProfile(page);
+      await assertWraps(page, page.getByTestId("profile-credits-line").first(), LONG, ["+400", "balance 400"]);
+    });
+
+    test("a long Hypium entry wraps on the Activity page (Issue #1921)", async ({ page }) => {
+      await page.route(/\/api\/activity-feed(\?.*)?$/, (r) => r.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ total: 1, unread: 0, page: 1, limit: 20, entries: [{
+          id: 1, kind: "credits_arrived", read: true, createdAt: new Date().toISOString(),
+          label: "Hypium added", text: "400 Hy added to your balance.", excerpt: null,
+          details: [{ label: "From", value: LONG }], link: { href: "/profile#membership", text: "See your Hypium" },
+        }] }),
+      }));
+      await page.goto("/activity");
+      await assertWraps(page, page.getByTestId("activity-entry").first(), LONG, ["400 Hy added to your balance."]);
     });
 
     test("five groups in order, every control in place, and no Edit Profile", async ({ page }) => {
