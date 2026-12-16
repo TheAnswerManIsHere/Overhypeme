@@ -119,6 +119,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Ubuntu's archive only, so a third-party package source being
+      # down cannot fail the install (Issue #1864).
+      - name: Use Ubuntu's package archive only
+        run: sudo bash scripts/apt-ubuntu-sources-only.sh
+
       - name: Install the detector's tools
         run: |
           sudo apt-get update -q
