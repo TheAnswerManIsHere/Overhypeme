@@ -254,7 +254,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
-    "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet: Legendary comes with Hypium every month. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+    "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet: Legendary comes with Hypium, every month on Monthly or up front on Annual. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
   },
   {
     "doc": "overhypes",
@@ -404,7 +404,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds Hypium every month, no Overhype.me watermark on your memes, private memes only you can see, and no CAPTCHAs when you comment. The Made with AI mark on Overhypes always stays."
+    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Save up to 200 memes a day No ads No CAPTCHAs when you comment The Made with AI mark on Overhypes always stays."
   },
   {
     "doc": "hypium-and-membership",

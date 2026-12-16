@@ -23,7 +23,17 @@ Prices and the Hypium in each offer are shown on the [pricing page](https://over
 
 ## What does Legendary give me?
 
-Legendary adds Hypium every month, no Overhype.me watermark on your memes, private memes only you can see, and no CAPTCHAs when you comment. The **Made with AI** mark on Overhypes always stays.
+Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you:
+
+<!-- derived: legendary-perks -->
+- No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)
+- Private memes and Overhypes, only you can see them
+- Save up to 200 memes a day <!-- tuning-ok -->
+- No ads
+- No CAPTCHAs when you comment
+<!-- /derived -->
+
+The **Made with AI** mark on Overhypes always stays.
 
 ## How do I cancel or change my membership?
 

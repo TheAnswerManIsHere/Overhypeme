@@ -295,6 +295,13 @@ jobs:
       # alternative and was rejected: it would force two Postgres boots and a
       # Chromium download onto every prose edit, which is the cost the
       # classifier exists to avoid.
+      # Derived regions (#1933): text in docs/manual/ the code already holds,
+      # written from it by generate:doc-regions. Runs first, so a stale region
+      # is named as such rather than as a stale help bundle. Same reason to live
+      # here as the two checks below: a docs-only PR skips the heavy suites.
+      - name: Check derived regions in docs/manual/ match their source
+        run: pnpm --filter @workspace/overhype-me run check:doc-regions
+
       - name: Check admin help content is in sync with docs/manual/
         run: pnpm --filter @workspace/overhype-me run check:help-content
 
