@@ -18,6 +18,8 @@
     "generate:doc-regions": "tsx scripts/generate-doc-regions.ts",
     "check:doc-regions": "tsx scripts/generate-doc-regions.ts --check",
     "check:doc-anchors": "tsx scripts/check-doc-anchors.ts",
+    "check:doc-coverage": "tsx scripts/check-doc-coverage.ts",
+    "docs:confirm": "tsx scripts/confirm-doc-coverage.ts",
     "e2e": "playwright test",
     "e2e:smoke": "playwright test routeLoadSmoke devColdLoad a11yGuard a11yFoundation a11yKeyboard a11yJourneys a11yAdminJourneys",
     "e2e:surfaces": "playwright test memberHelp inviteOnly feedbackWidgetPlacement moderationKeyboard emailUnsubscribe supportAccessPage supportViewingLock adminEntryGesture adminQueueHealth adminSafetyFiling readOnlyMode readOnlyDisabledActions adminHelp adminPermissions comparisonJudging evalPage moderationHumorNote moderationReading bubbleSpeakers moderationTestRenders submitDuplicate submitHouseStyle dashboardLinks",

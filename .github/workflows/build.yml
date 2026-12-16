@@ -307,6 +307,14 @@ jobs:
       - name: Check help's names match the controls on their screens
         run: pnpm --filter @workspace/overhype-me run check:doc-anchors
 
+      # Covered sections (#1933, Phase 2): every section of member help, admin
+      # help and the legal pages declares the code it describes
+      # (docs/doc-coverage/coverage.json). A change to that code, or to the
+      # section's own text, fails here until the section is re-read and
+      # confirmed by name with docs:confirm.
+      - name: Check help and legal sections are confirmed against the code they describe
+        run: pnpm --filter @workspace/overhype-me run check:doc-coverage
+
       - name: Check admin help content is in sync with docs/manual/
         run: pnpm --filter @workspace/overhype-me run check:help-content
 
