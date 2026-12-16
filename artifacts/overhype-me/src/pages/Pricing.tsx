@@ -137,7 +137,7 @@ const perLabel = (o?: PaidOffer) => (o?.perOverhypeCents !== undefined ? `${form
  * loading (disabled), failed or empty (unavailable, with a retry), loaded
  * without this offer (not on sale), or the purchase itself.
  */
-function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyPriceId }: {
+function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyPriceId, variant = "primary" }: {
   catalogue: Catalogue["state"];
   onRetry: () => void;
   offer?: PaidOffer;
@@ -145,6 +145,8 @@ function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyP
   testId: string;
   onBuy: (priceId: string) => void;
   busyPriceId: string | null;
+  /** Legendary, the featured offer, is the one filled button; a pack's is outlined, like Free's. */
+  variant?: "primary" | "outline";
 }) {
   if (catalogue === "loading") return <Button size="sm" className="w-full" disabled>{label}</Button>;
   if (catalogue === "failed") return <Unavailable text="Unavailable right now." onRetry={onRetry} />;
@@ -152,7 +154,7 @@ function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyP
   const busy = busyPriceId === offer.priceId;
   return (
     <PausedWhenReadOnly className="w-full">
-      <Button size="sm" className="w-full" onClick={() => onBuy(offer.priceId)} disabled={busy} data-testid={testId}>
+      <Button size="sm" variant={variant} className="w-full" onClick={() => onBuy(offer.priceId)} disabled={busy} data-testid={testId}>
         {busy ? <BusyLabel>Loading…</BusyLabel> : label}
       </Button>
     </PausedWhenReadOnly>
@@ -245,7 +247,7 @@ export default function Pricing() {
             gist={`${packOffer?.credits ? hy(packOffer.credits) : HYPIUM}, bought once. ${HY} never expire.`}
             price={packOffer ? formatDollars(packOffer.unitAmount) : placeholder}
             perOverhype={perLabel(packOffer)}
-            action={<PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={packOffer} label="Buy" testId="credit-pack-buy" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
+            action={<PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={packOffer} label="Buy" testId="credit-pack-buy" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} variant="outline" />}
           />
           <OfferCard
             testId="pricing-offer-legendary"
@@ -293,7 +295,7 @@ export default function Pricing() {
                       {perLabel(o) && <span className="ml-1 text-muted-foreground">· {perLabel(o)}</span>}
                     </span>
                     <div className="w-20 shrink-0">
-                      <PurchaseAction catalogue="loaded" onRetry={retry} offer={o} label="Buy" testId="credit-pack-buy-other" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />
+                      <PurchaseAction catalogue="loaded" onRetry={retry} offer={o} label="Buy" testId="credit-pack-buy-other" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} variant="outline" />
                     </div>
                   </div>
                 ))}
