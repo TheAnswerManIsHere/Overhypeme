@@ -1,0 +1,11 @@
+Copyright (c) 2026 Overhype.me. All rights reserved.
+
+This repository is proprietary. No licence is granted to copy, modify,
+distribute, sublicense, sell, or run this software or its documentation, in
+whole or in part, except with the copyright holder's prior written permission.
+
+Viewing this repository on GitHub does not grant any right to use its contents.
+
+Third-party components vendored in this repository (for example under
+.claude/skills/, listed in .claude/skills/VENDORED_SKILLS_NOTICE.md, and the
+packages installed from the npm registry) remain under their own licences.

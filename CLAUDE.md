@@ -73,10 +73,12 @@ Until the product has launched, has real revenue and is at risk of anyone
 caring, the disclosure check and the private path built on it are **not
 applied here to security details**. Those go to the public path as normal,
 and no session spends tokens on leak prevention. Actual secrets and private
-customer data are still never public. Then David makes the repo private or
-adds a private security repo, and the check comes back on (David, 2026-10-12;
-[`decisions.md`](docs/ai-context/decisions.md)). `AGENTS.md` carries the
-same rule for every other agent.
+customer data are still never public. Then the check comes back on (David,
+2026-10-12; [`decisions.md`](docs/ai-context/decisions.md)). `AGENTS.md`
+carries the same rule for every other agent. Separately, for competitive
+reasons, the code is proprietary (`LICENSE`) and the repository goes private
+before Seed (David, 2026-12-16, Q1: 2; readiness row 13 of
+[`launch-definition.md`](docs/ai-context/launch-definition.md)).
 
 Likewise until the seed, a legal page change ships as an editorial version
 that no account re-accepts, and nobody asks David whether accounts should
