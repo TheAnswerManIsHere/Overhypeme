@@ -135,6 +135,13 @@ through the shared draft hook, but no moderation component calls that hook
 | H4 | **An app-initiated reload or remount.** | Low | §2.3 found no resume-time reload or remount path. `lazyWithRetry` is possible only if a chunk fetch fails, which needs dev server trouble (H2). | A `lazy-retry` breadcrumb, or a remount without a document reload. |
 | H5 | **A refetch, not a reload: data reloads with no state lost.** | Possible as a *perception* | `refetchOnReconnect` plus four visibility re-reads. They refresh lists, but local `useState` would survive. | If form state and the selected submission survive, nothing reloaded. That is a perception issue, not this bug. |
 
+**Observation (David, 2026-12-16):** the reload is *instant*. It happens as
+soon as he switches between Claude and Safari, so it does not depend on how
+long Safari was away. This fits H1, which predicts an immediate reload (D5).
+It argues against H2, since the dev app sleeps only after minutes idle, and
+against H3, since iPadOS reclaiming memory would not reliably kill the page
+after a few seconds. It has not yet been checked against the published site.
+
 The key distinguishing test needs no code at all. Run the same Cmd+Tab
 routine (5 s, 30 s, 2 min, 10 min away) on the dev site and on the published
 site.
