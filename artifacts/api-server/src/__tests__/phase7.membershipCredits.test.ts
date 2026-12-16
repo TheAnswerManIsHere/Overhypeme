@@ -40,8 +40,9 @@ const RUN = randomUUID().slice(0, 8);
 const userIds: string[] = [];
 const eventIds: string[] = [];
 
-const MONTHLY = 40;
-const ANNUAL = 400;
+// The launch terms (Phase 17, Plan 2, B8): 20 Hy a month at $4.99, 240 a year at $39.99.
+const MONTHLY = 20;
+const ANNUAL = 240;
 const priceMonthly = `price_m_${RUN}`;
 const priceAnnual = `price_y_${RUN}`;
 const priceOther = `price_o_${RUN}`;
@@ -229,7 +230,7 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const stripe = new FakeStripe();
       const { userId, customer } = await account();
       const sub = stripe.subscribe(customer, userId, priceAnnual);
-      const inv = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }]);
+      const inv = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3999 }]);
       await grant(stripe, inv.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), ANNUAL);
       const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, inv.invoiceId));
@@ -243,7 +244,7 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const stripe = new FakeStripe();
       const { userId, customer } = await account();
       const sub = stripe.subscribe(customer, userId);
-      const both = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }, { price: priceAnnual, amount: 3499 }]);
+      const both = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }, { price: priceAnnual, amount: 3999 }]);
       await grant(stripe, both.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), MONTHLY + ANNUAL);
       const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, both.invoiceId));
@@ -268,14 +269,14 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const { userId, customer } = await account();
       const sub = stripe.subscribe(customer, userId);
       const sw = stripe.invoice(customer, sub, [
-        { price: priceAnnual, amount: 3499 },
+        { price: priceAnnual, amount: 3999 },
         { price: priceMonthly, amount: -250, proration: true },
       ]);
       await grant(stripe, sw.invoiceId, sub, userId);
       await grant(stripe, sw.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), ANNUAL);
       const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.invoiceId, sw.invoiceId));
-      assert.equal(p!.amountCents, 3249, "the purchase's terms are what was charged");
+      assert.equal(p!.amountCents, 3749, "the purchase's terms are what was charged");
       assert.equal(p!.membershipPeriod, "year", "Issue #1921: an annual switch with prorations records annual");
     });
 
@@ -299,8 +300,8 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.year] = "50";
       const monthly = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }]);
       await grant(stripe, monthly.invoiceId, sub, userId);
-      assert.equal(await creditBalance(userId), MONTHLY, "the snapshot's 40, not the product's new 5");
-      const annual = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }]);
+      assert.equal(await creditBalance(userId), MONTHLY, "the snapshot's 20, not the product's new 5");
+      const annual = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3999 }]);
       await grant(stripe, annual.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), MONTHLY + 50);
     });
@@ -308,28 +309,28 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
 
   describe("what deleting loses, and the Refunds page's suggested refund (Q7: 1, Q8: 1)", () => {
     it("the suggested refund is the price times the unspent share, never more than is left to return", () => {
-      assert.equal(suggestedRefundCents({ credits: 400, amountCents: 3499 }, 300, 0), 2624, "annual at $34.99 with 100 of 400 spent suggests $26.24");
-      assert.equal(suggestedRefundCents({ credits: 400, amountCents: 3499 }, 0, 0), 0);
-      assert.equal(suggestedRefundCents({ credits: 400, amountCents: 3499 }, 400, 3000), 499, "capped by what is left to return");
+      assert.equal(suggestedRefundCents({ credits: 240, amountCents: 3999 }, 180, 0), 2999, "annual at $39.99 with 60 of 240 spent suggests $29.99");
+      assert.equal(suggestedRefundCents({ credits: 240, amountCents: 3999 }, 0, 0), 0);
+      assert.equal(suggestedRefundCents({ credits: 240, amountCents: 3999 }, 240, 3500), 499, "capped by what is left to return");
     });
 
     it("counts only paid lots' unspent credits, and lists each purchase with its granted, unspent and suggested refund", async () => {
       const stripe = new FakeStripe();
       const { userId, customer } = await account();
       const sub = stripe.subscribe(customer, userId, priceAnnual);
-      const inv = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }]);
+      const inv = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3999 }]);
       await grant(stripe, inv.invoiceId, sub, userId);
-      await applyAdminAdjustment({ userId, credits: -100, note: "spent in test", requestId: `adm-${randomUUID()}`, admin: { id: "admin-test", label: "Test admin" } });
+      await applyAdminAdjustment({ userId, credits: -60, note: "spent in test", requestId: `adm-${randomUUID()}`, admin: { id: "admin-test", label: "Test admin" } });
       await applyAdminAdjustment({ userId, credits: 7, note: "goodwill", requestId: `adm-${randomUUID()}`, admin: { id: "admin-test", label: "Test admin" } });
-      assert.equal(await unspentPaidCredits(userId, db), 300, "the admin grant is not paid for, so it is not counted");
+      assert.equal(await unspentPaidCredits(userId, db), 180, "the admin grant is not paid for, so it is not counted");
       const { rows } = await listCreditPurchases({ search: userId, page: 1, limit: 10 });
       assert.equal(rows.length, 1);
       assert.deepEqual(
         [rows[0]!.kind, rows[0]!.stripePaymentIntentId, rows[0]!.stripeInvoiceId, rows[0]!.creditsGranted, rows[0]!.creditsUnspent, rows[0]!.suggestedRefundCents],
-        ["membership", inv.pi, inv.invoiceId, 400, 300, 2624],
+        ["membership", inv.pi, inv.invoiceId, 240, 180, 2999],
       );
       // The operator refunds the suggestion in Stripe: the reversal takes exactly the unspent credits.
-      stripe.refund(inv.pi, 2624);
+      stripe.refund(inv.pi, 2999);
       await apply(await preparePackReconcile(stripe.api(), inv.pi));
       assert.equal(await unspentPaidCredits(userId, db), 0);
       assert.equal(await creditBalance(userId), 7, "what was spent stays spent, the goodwill stays, nothing is owed");
@@ -348,11 +349,11 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const late = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }]);
       await grant(stripe, late.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), MONTHLY, "the monthly terms sold at checkout, not the product's 5");
-      const sw = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }, { price: priceMonthly, amount: -250, proration: true }]);
+      const sw = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3999 }, { price: priceMonthly, amount: -250, proration: true }]);
       await grant(stripe, sw.invoiceId, sub, userId);
       await grant(stripe, sw.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), MONTHLY + 50, "the annual terms frozen at the switch, once");
-      const renewal = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }]);
+      const renewal = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3999 }]);
       await grant(stripe, renewal.invoiceId, sub, userId);
       assert.equal(await creditBalance(userId), MONTHLY + 100, "a later product edit does not move the next annual grant");
     });
@@ -385,8 +386,8 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const inv = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 4000 }]);
       await grant(stripe, inv.invoiceId, sub, userId);
       stripe.refund(inv.pi, 1000);
-      assert.equal((await apply(await preparePackReconcile(stripe.api(), inv.pi)))?.reconciled, 100);
-      assert.equal(await creditBalance(userId), 300);
+      assert.equal((await apply(await preparePackReconcile(stripe.api(), inv.pi)))?.reconciled, 60);
+      assert.equal(await creditBalance(userId), 180);
       stripe.dispute(inv.pi, 3000, "lost");
       await apply(await preparePackReconcile(stripe.api(), inv.pi));
       await apply(await preparePackReconcile(stripe.api(), inv.pi));

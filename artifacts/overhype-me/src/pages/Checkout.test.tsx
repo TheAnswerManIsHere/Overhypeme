@@ -7,7 +7,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react";
 
 const auth = vi.hoisted(() => ({ value: { isAuthenticated: true, user: { membershipTier: "registered" } as Record<string, unknown> | null, isLoading: false, role: "registered" } }));
-const form = vi.hoisted(() => ({ props: null as null | { clientSecret: string; onTotal: (a: string | null) => void; onPaid: () => void; onLoadError: () => void } }));
+type Line = { quantity: number; setQuantity: (q: number) => Promise<boolean> } | null;
+const form = vi.hoisted(() => ({ props: null as null | { clientSecret: string; onTotal: (a: string | null) => void; onPaid: () => void; onLoadError: () => void; onLine?: (line: Line) => void } }));
 
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth.value }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -58,8 +59,8 @@ afterEach(() => {
   at("/");
 });
 
-const MEMBERSHIP_SUMMARY = { kind: "membership", name: "Legendary", interval: "year", credits: 400 };
-const PACK_SUMMARY = { kind: "pack", name: "Hypium pack", credits: 10 };
+const MEMBERSHIP_SUMMARY = { kind: "membership", name: "Legendary", interval: "year", credits: 240 };
+const PACK_SUMMARY = { kind: "pack", name: "Hypium pack", credits: 10, maxQuantity: 99 };
 const starts = () => calls.filter((c) => c.method === "POST" && /\/(checkout|credit-pack\/checkout)$/.test(c.url));
 
 describe("the checkout page", () => {
@@ -116,12 +117,12 @@ describe("the checkout page", () => {
     expect((await screen.findByTestId("checkout-stripe-form")).textContent).toBe("cs_1_secret_a");
     expect(starts()).toEqual([{ url: "/api/stripe/checkout", method: "POST", body: { priceId: "price_y", clientRequestId: ATTEMPT } }]);
     expect(screen.getByTestId("checkout-summary-name").textContent).toBe("Legendary");
-    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("400 Hy up front, billed yearly.");
+    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("240 Hy up front, billed yearly.");
     expect(screen.getByTestId("checkout-credits-note").textContent).toBe("Hypium is not refunded if you delete your account.");
     expect(screen.getByTestId("checkout-back").getAttribute("href")).toBe("/pricing");
     // The amount is Stripe's, read live from the form's session.
-    act(() => form.props!.onTotal("$24.99"));
-    expect(screen.getByTestId("checkout-summary-amount").textContent).toBe("$24.99 / year");
+    act(() => form.props!.onTotal("$39.99"));
+    expect(screen.getByTestId("checkout-summary-amount").textContent).toBe("$39.99 / year");
   });
 
   it("a pack attempt starts on the pack route and summarises the pack", async () => {
@@ -131,9 +132,57 @@ describe("the checkout page", () => {
     render(<Checkout />);
     await screen.findByTestId("checkout-stripe-form");
     expect(starts().map((c) => c.url)).toEqual(["/api/stripe/credit-pack/checkout"]);
-    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("10 Hy, bought once. Hy never expire.");
+    expect(screen.getByTestId("checkout-summary-detail").textContent).toBe("10 Hy a pack, bought once. Hy never expire.");
     act(() => form.props!.onTotal("€2.79"));
     expect(screen.getByTestId("checkout-summary-amount").textContent).toBe("€2.79");
+  });
+
+  it("a pack's quantity: − and + ask Stripe, the line and total shown are Stripe's answer, held to the session's range (Phase 17, Plan 2, B6)", async () => {
+    at(`/checkout?price=price_pack&attempt=${ATTEMPT}`);
+    routes[attemptUrl("price_pack")] = { body: { state: "none", kind: "pack" } };
+    routes["/api/stripe/credit-pack/checkout"] = { body: { state: "open", clientSecret: "cs_2_secret_b", sessionId: "cs_2", summary: { ...PACK_SUMMARY, maxQuantity: 3 } } };
+    render(<Checkout />);
+    await screen.findByTestId("checkout-stripe-form");
+    const less = () => screen.getByTestId("checkout-quantity-less") as HTMLButtonElement;
+    const more = () => screen.getByTestId("checkout-quantity-more") as HTMLButtonElement;
+    // Until Stripe's form has loaded, nothing can be asked for.
+    expect([less().disabled, more().disabled]).toEqual([true, true]);
+    const asked: number[] = [];
+    let accept = true;
+    const line = (quantity: number): Line => ({
+      quantity,
+      setQuantity: async (q) => {
+        asked.push(q);
+        if (accept) act(() => form.props!.onLine!(line(q)));
+        return accept;
+      },
+    });
+    act(() => form.props!.onLine!(line(1)));
+    expect(screen.getByTestId("checkout-quantity-value").textContent).toBe("1");
+    expect([less().disabled, more().disabled]).toEqual([true, false]);
+    fireEvent.click(more());
+    await waitFor(() => expect(screen.getByTestId("checkout-quantity-value").textContent).toBe("2"));
+    fireEvent.click(more());
+    await waitFor(() => expect(screen.getByTestId("checkout-quantity-value").textContent).toBe("3"));
+    expect(screen.getByTestId("checkout-quantity-total").textContent).toBe("30 Hy (3 packs of 10). Up to 3 packs in one payment.");
+    expect(more().disabled).toBe(true);
+    act(() => form.props!.onTotal("$8.97"));
+    expect(screen.getByTestId("checkout-summary-amount").textContent).toBe("$8.97");
+    // Stripe refuses: the order stays as Stripe holds it, and says so.
+    accept = false;
+    fireEvent.click(less());
+    await screen.findByTestId("checkout-quantity-failed");
+    expect(screen.getByTestId("checkout-quantity-value").textContent).toBe("3");
+    expect(asked).toEqual([2, 3, 2]);
+  });
+
+  it("a pack session opened before quantity existed shows no quantity control", async () => {
+    at(`/checkout?price=price_pack&attempt=${ATTEMPT}`);
+    routes[attemptUrl("price_pack")] = { body: { state: "none", kind: "pack" } };
+    routes["/api/stripe/credit-pack/checkout"] = { body: { state: "open", clientSecret: "cs_2_secret_b", sessionId: "cs_2", summary: { ...PACK_SUMMARY, maxQuantity: 1 } } };
+    render(<Checkout />);
+    await screen.findByTestId("checkout-stripe-form");
+    expect(screen.queryByTestId("checkout-quantity")).toBeNull();
   });
 
   it("after paying in the form, confirms the purchase and moves on to Profile with today's return", async () => {

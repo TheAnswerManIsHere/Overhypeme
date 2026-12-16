@@ -4,14 +4,14 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { Lock } from "lucide-react";
+import { Lock, Minus, Plus } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { AlreadyMember } from "@/components/pricing/AlreadyMember";
 import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
-import { preloadStripe, StripeCheckoutForm } from "@/components/checkout/StripeCheckoutForm";
+import { preloadStripe, StripeCheckoutForm, type CheckoutLine } from "@/components/checkout/StripeCheckoutForm";
 import {
   checkoutHref,
   newAttemptId,
@@ -50,20 +50,63 @@ function usePublishableKey(): { key: string | null; failed: boolean; retry: () =
   return { ...state, retry };
 }
 
+/**
+ * How many packs, 1 to the session's range (Phase 17, Plan 2, B6): − and +
+ * ask Stripe for the new quantity, and the line and total shown are always
+ * Stripe's answer, so the page never shows an amount Stripe did not accept.
+ */
+function PackQuantity({ line, max, credits }: { line: CheckoutLine | null; max: number; credits: number }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const quantity = line?.quantity ?? 1;
+  const change = async (next: number) => {
+    if (!line || busy || next < 1 || next > max) return;
+    setBusy(true);
+    setFailed(false);
+    const ok = await line.setQuantity(next);
+    setBusy(false);
+    if (!ok) setFailed(true);
+  };
+  const disabled = !line || busy;
+  const step = "flex h-9 w-9 items-center justify-center border border-border text-foreground hover:border-primary hover:text-primary disabled:opacity-40 disabled:hover:border-border disabled:hover:text-foreground";
+  return (
+    <div className="mt-4" data-testid="checkout-quantity">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-semibold text-foreground" id="checkout-quantity-label">Packs</span>
+        <div className="flex items-center" role="group" aria-labelledby="checkout-quantity-label">
+          <button type="button" className={step} onClick={() => void change(quantity - 1)} disabled={disabled || quantity <= 1} aria-label="One pack fewer" data-testid="checkout-quantity-less">
+            <Minus className="h-4 w-4" />
+          </button>
+          <output className="w-12 text-center font-display text-[22px] text-foreground" aria-live="polite" data-testid="checkout-quantity-value">{quantity}</output>
+          <button type="button" className={step} onClick={() => void change(quantity + 1)} disabled={disabled || quantity >= max} aria-label="One pack more" data-testid="checkout-quantity-more">
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <p className="mt-1 text-[12px] text-muted-foreground" data-testid="checkout-quantity-total">
+        {quantity * credits} Hy{quantity > 1 ? ` (${quantity} packs of ${credits})` : ""}. Up to {max} packs in one payment.
+      </p>
+      {failed && <p className="mt-1 text-[12px] text-destructive" role="alert" data-testid="checkout-quantity-failed">That didn't change. Your order is still {quantity} {quantity === 1 ? "pack" : "packs"}; try again.</p>}
+    </div>
+  );
+}
+
 /** What is being bought, in our words, and Stripe's live amount beside it. */
-function OrderSummary({ summary, amount }: { summary: CheckoutSummary | null; amount: string | null }) {
+function OrderSummary({ summary, amount, line }: { summary: CheckoutSummary | null; amount: string | null; line: CheckoutLine | null }) {
   const name = summary?.name || (summary?.kind === "pack" ? "Hypium pack" : "Legendary");
   const detail = !summary ? null
-    : summary.kind === "pack" ? `${summary.credits} Hy, bought once. Hy never expire.`
+    : summary.kind === "pack" ? `${summary.credits} Hy a pack, bought once. Hy never expire.`
     : summary.interval === "year"
       ? (summary.credits ? `${summary.credits} Hy up front, billed yearly.` : "Billed yearly.")
       : (summary.credits ? `${summary.credits} Hy every month, billed monthly.` : "Billed monthly.");
   const per = summary?.kind === "membership" ? (summary.interval === "year" ? " / year" : " / month") : "";
+  const maxPacks = summary?.kind === "pack" ? summary.maxQuantity : 1;
   return (
     <section aria-label="Order summary" className="border border-border bg-card p-4 md:p-6" data-testid="checkout-summary">
       <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">You're buying</p>
       <h2 className="mt-1 font-display text-[28px] uppercase leading-none tracking-tight text-primary md:text-[36px]" data-testid="checkout-summary-name">{name}</h2>
       {detail && <p className="mt-2 text-sm text-muted-foreground" data-testid="checkout-summary-detail">{detail}</p>}
+      {summary?.kind === "pack" && maxPacks > 1 && <PackQuantity line={line} max={maxPacks} credits={summary.credits} />}
       <div className="mt-4 flex items-baseline justify-between border-t border-border pt-3">
         <span className="text-sm font-semibold text-foreground">Total today</span>
         <span className="font-display text-[24px] text-foreground" data-testid="checkout-summary-amount">
@@ -113,6 +156,7 @@ export default function Checkout() {
   const publishable = usePublishableKey();
   const [view, setView] = useState<CheckoutView>({ state: "loading" });
   const [amount, setAmount] = useState<string | null>(null);
+  const [line, setLine] = useState<CheckoutLine | null>(null);
   const [formFailed, setFormFailed] = useState(false);
   const run = useRef(0);
 
@@ -139,6 +183,7 @@ export default function Checkout() {
     paymentSubmitted.current = false;
     setView({ state: "loading" });
     setAmount(null);
+    setLine(null);
     setFormFailed(false);
     resolve();
   }, [isAuthenticated, priceId, attemptId, resolve]);
@@ -189,7 +234,7 @@ export default function Checkout() {
   } else if (view.state === "open") {
     body = (
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:gap-8">
-        <OrderSummary summary={view.summary} amount={amount} />
+        <OrderSummary summary={view.summary} amount={amount} line={line} />
         <section aria-label="Payment" data-testid="checkout-payment">
           {publishable.failed || formFailed ? (
             <Notice testId="checkout-form-failed" tone="alert">
@@ -200,6 +245,7 @@ export default function Checkout() {
               publishableKey={publishable.key}
               clientSecret={view.clientSecret}
               onTotal={setAmount}
+              onLine={setLine}
               onPaid={onPaid}
               onLoadError={() => setFormFailed(true)}
             />

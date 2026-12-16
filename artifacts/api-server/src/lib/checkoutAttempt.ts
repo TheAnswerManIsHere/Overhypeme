@@ -9,7 +9,7 @@ import { stripeCheckoutRequestLedgerTable } from "@workspace/db/schema";
 import { isStripeResourceMissing, type StripeApi } from "./stripeApi.js";
 import { logger } from "./logger.js";
 import { creditPeriodOf, MEMBERSHIP_SNAPSHOT_KEYS, snapshotCredits } from "./credits/membership.js";
-import { isPackSession, packCreditsOf } from "./credits/pack.js";
+import { isPackSession, packCreditsOf, packMaxQuantityOf } from "./credits/pack.js";
 
 /**
  * Where an attempt stands. `none`: no session was ever opened for it.
@@ -96,7 +96,7 @@ export function answerOf(read: Awaited<ReturnType<typeof readAttemptSession>>, s
 /** The order summary: what is being bought, as the server validated and froze it. The amount comes from Stripe's live session on the page. */
 export type CheckoutSummary =
   | { kind: "membership"; name: string; interval: "month" | "year"; credits: number | null }
-  | { kind: "pack"; name: string; credits: number };
+  | { kind: "pack"; name: string; credits: number; maxQuantity: number };
 
 function productName(price: Stripe.Price): string {
   const product = price.product;
@@ -109,7 +109,9 @@ export function summaryOf(session: Pick<Stripe.Checkout.Session, "metadata" | "m
   if (isPackSession(session)) {
     // The pack's frozen terms carry the same keys its product does, read by the same rule.
     const credits = packCreditsOf({ metadata }, { isMembership: false });
-    return credits === null ? null : { kind: "pack", name: productName(price), credits };
+    // `credits` is per pack; `maxQuantity` is the frozen range's top, 1 for a session opened before quantity existed.
+    const maxQuantity = packMaxQuantityOf(metadata);
+    return credits === null || maxQuantity === null ? null : { kind: "pack", name: productName(price), credits, maxQuantity };
   }
   const period = creditPeriodOf(price);
   if (!period) return null;

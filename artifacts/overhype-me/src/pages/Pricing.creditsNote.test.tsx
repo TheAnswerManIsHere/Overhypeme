@@ -22,7 +22,7 @@ const plan = (metadata: Record<string, string>) => [{
   id: "prod_legendary", name: "Legendary", description: null, metadata: { overhype_membership: "true", ...metadata },
   prices: [
     { id: "price_m", unit_amount: 499, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
-    { id: "price_y", unit_amount: 3499, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
+    { id: "price_y", unit_amount: 3999, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
   ],
 }];
 

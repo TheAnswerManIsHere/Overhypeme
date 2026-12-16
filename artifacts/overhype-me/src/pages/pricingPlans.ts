@@ -1,4 +1,4 @@
-import { creditPackOffers, filterMembershipPlans, membershipCreditsOf, type StripePlan } from "@/lib/stripePlans";
+import { creditPackOffers, filterMembershipPlans, membershipCreditsOf, savingPct, type StripePlan } from "@/lib/stripePlans";
 
 export type { StripePlan, StripePlanPrice } from "@/lib/stripePlans";
 
@@ -50,44 +50,55 @@ export interface PaidOffer {
   unitAmount: number;
   /** The credits the charge buys; absent when Stripe carries no count for it. */
   credits?: number;
-  /** The charge divided by the credits it buys, in cents; absent without a credit count. */
-  perOverhypeCents?: number;
 }
 
 export interface PricingOffers {
-  /** The pack shown in the comparison: the cheapest per Overhype. */
+  /** The pack shown in the comparison: the cheapest per Hy. */
   pack?: PaidOffer;
   /** Every pack on sale, fewest credits first. */
   packs: PaidOffer[];
   monthly?: PaidOffer;
   annual?: PaidOffer;
-  /** Annual's saving against twelve months of monthly, as a whole percentage; absent unless it saves. */
+  /** Annual's saving against twelve monthly payments, as a whole percentage; absent unless it saves. */
   annualSavingsPct?: number;
+  /** Monthly's saving on its included Hy against the same Hy bought as packs, as a whole percentage; absent unless it saves. */
+  monthlySavingsPct?: number;
+  /** How many packs' Hy one monthly payment includes, when it is a whole number of packs. */
+  monthlyPacks?: number;
 }
 
+
 function offer(priceId: string, unitAmount: number, credits: number | undefined): PaidOffer {
-  return credits && credits > 0
-    ? { priceId, unitAmount, credits, perOverhypeCents: unitAmount / credits }
-    : { priceId, unitAmount };
+  return credits && credits > 0 ? { priceId, unitAmount, credits } : { priceId, unitAmount };
 }
+
+/** What one Hy costs in an offer, for choosing the cheapest pack; never shown (B7). */
+const perHy = (o: PaidOffer) => (o.credits ? o.unitAmount / o.credits : Infinity);
 
 /**
  * The three offers of the pricing page (#1447), derived from Stripe's plan list
  * and nothing else: a figure the catalogue does not carry is absent, never
- * filled in. Annual's cost per Overhype is the annual charge over the annual
- * grant.
+ * filled in.
  */
 export function pricingOffers(plans: StripePlan[]): PricingOffers {
   const { monthlyPrice, annualPrice, monthlyCredits, annualCredits } = selectPlanPrices(plans);
   const packs = creditPackOffers(plans).map((o) => offer(o.priceId, o.unitAmount, o.credits));
   const pack = packs.reduce<PaidOffer | undefined>(
-    (best, o) => (!best || (o.perOverhypeCents ?? Infinity) < (best.perOverhypeCents ?? Infinity) ? o : best),
+    (best, o) => (!best || perHy(o) < perHy(best) ? o : best),
     undefined,
   );
   const monthly = monthlyPrice ? offer(monthlyPrice.id, monthlyPrice.unit_amount, monthlyCredits) : undefined;
   const annual = annualPrice ? offer(annualPrice.id, annualPrice.unit_amount, annualCredits) : undefined;
-  const savings = monthly && annual ? Math.round((1 - annual.unitAmount / (monthly.unitAmount * 12)) * 100) : 0;
-  return { pack, packs, monthly, annual, ...(savings > 0 ? { annualSavingsPct: savings } : {}) };
+  // Annual against twelve monthly payments; monthly's included Hy against the same Hy bought as the shown pack.
+  const annualSavings = monthly && annual ? savingPct(annual.unitAmount, monthly.unitAmount * 12) : 0;
+  const monthlySavings = monthly?.credits && pack?.credits ? savingPct(monthly.unitAmount, (pack.unitAmount * monthly.credits) / pack.credits) : 0;
+  const packsInMonthly = monthly?.credits && pack?.credits ? monthly.credits / pack.credits : 0;
+  return {
+    pack, packs, monthly, annual,
+    ...(annualSavings > 0 ? { annualSavingsPct: annualSavings } : {}),
+    ...(monthlySavings > 0 ? { monthlySavingsPct: monthlySavings } : {}),
+    ...(Number.isInteger(packsInMonthly) && packsInMonthly >= 1 ? { monthlyPacks: packsInMonthly } : {}),
+  };
 }
 
 /** Dollars and cents from cents: 499 → "$4.99". */
@@ -95,8 +106,7 @@ export function formatDollars(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-/** A cost per Overhype in words: under a dollar in whole cents ("17¢"), otherwise dollars and cents. */
-export function formatPerOverhype(cents: number): string {
-  const rounded = Math.round(cents);
-  return rounded < 100 ? `${Math.max(rounded, 1)}¢` : formatDollars(rounded);
+/** "once a pack", "twice a pack", "3 times a pack": how much of a pack a monthly payment includes, in words. */
+export function packMultipleWords(n: number): string {
+  return n === 1 ? "as much as a pack" : n === 2 ? "twice a pack" : `${n} times a pack`;
 }

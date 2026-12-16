@@ -36,7 +36,7 @@ import { resolveCheckoutRequestKey } from "../lib/checkoutIdempotency";
 import { mayStartPurchase, TEST_PURCHASE_REFUSAL_BODY } from "../lib/testPurchasePermission";
 import { priceGrantsMembership } from "../lib/membershipPricing";
 import { STRIPE_APP_TAG } from "../lib/stripeAppTag";
-import { applyPack, isPackSession, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
+import { applyPack, isPackSession, PACK_QUANTITY, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
 import { creditBalance } from "../lib/credits/ledger";
 import { membershipCheckoutRefusal, membershipSnapshotFor } from "../lib/credits/membership";
 import { OFFER_UPDATING, offerOnSale } from "../lib/stripeCatalogue/gate";
@@ -607,13 +607,16 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
       [PACK_SESSION_KEYS.price]: priceObj.id,
       [PACK_SESSION_KEYS.amount]: String(priceObj.unit_amount),
       [PACK_SESSION_KEYS.currency]: CATALOGUE_CURRENCY,
+      [PACK_SESSION_KEYS.maxQuantity]: String(PACK_QUANTITY.maximum),
     };
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       // Stripe's embedded form on our own checkout page (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2); card only at Dahlia, Link's "save my information" on.
       ui_mode: "form",
       payment_method_types: ["card"],
-      line_items: [{ price: priceId, quantity: 1 }],
+      // 1 to 99 packs in one payment (B6): the buyer changes the quantity on our page through Stripe.js,
+      // Stripe holds it to this range, and the grant checks the paid line against the frozen range.
+      line_items: [{ price: priceId, quantity: 1, adjustable_quantity: { enabled: true, ...PACK_QUANTITY } }],
       currency: CATALOGUE_CURRENCY,
       adaptive_pricing: { enabled: false },
       mode: "payment",
@@ -774,7 +777,12 @@ router.post("/stripe/checkout/confirm", async (req: Request, res: Response) => {
       }
       try {
         const applied = await runBoundedApply((tx) => applyPack(tx, pack));
-        res.json({ source: "credit_pack", result: applied.granted ? "granted" : "already_recorded", credits: await creditBalance(req.user.id) });
+        // `added` is this purchase's Hy, as verified from what was paid — true on a replay and beside any
+        // earlier balance (B6); `credits` is the balance after it.
+        res.json({
+          source: "credit_pack", result: applied.granted ? "granted" : "already_recorded",
+          added: pack.grant?.credits ?? null, credits: await creditBalance(req.user.id),
+        });
       } finally {
         await releasePackPrepared(pack);
       }

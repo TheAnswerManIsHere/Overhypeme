@@ -13,10 +13,10 @@ const CATALOGUE = {
   plans: [
     {
       id: "prod_legendary", name: "Legendary", description: null,
-      metadata: { overhype_membership: "true", overhype_credits_monthly: "40", overhype_credits_annual: "400" },
+      metadata: { overhype_membership: "true", overhype_credits_monthly: "20", overhype_credits_annual: "240" },
       prices: [
-        { id: "price_m", unit_amount: 399, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
-        { id: "price_y", unit_amount: 2499, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
+        { id: "price_m", unit_amount: 499, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
+        { id: "price_y", unit_amount: 3999, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
       ],
     },
   ],
@@ -46,7 +46,7 @@ for (const viewport of [{ name: "phone", width: 390, height: 844 }, { name: "des
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/pricing");
     await page.getByTestId("pricing-join").click();
-    await page.waitForURL(/\/checkout\?price=price_y&attempt=/);
+    await page.waitForURL(/\/checkout\?price=price_m&attempt=/);
 
     const notice = page.getByTestId("pricing-already-member");
     await expect(notice).toBeVisible();
