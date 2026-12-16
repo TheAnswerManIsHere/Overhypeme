@@ -429,6 +429,29 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       assert.equal((await redoRows(owner)).length, 0);
     });
 
+    it("a committed return retried after the picture is purged answers the original success; nothing else at that address grants", async () => {
+      // C3: "even after ... the picture is gone" (Codex, PR #1951 round 2).
+      const id = await legendary();
+      const pic = await overhype(id);
+      const other = await overhype(id);
+      const app = buildTestApp({ kind: "authenticated", userId: id }, overhypesRouter);
+      const requestId = rid();
+      assert.equal((await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId })).status, 200);
+      await db.delete(userAiImagesTable).where(eq(userAiImagesTable.id, pic.id));
+      const retry = await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId });
+      assert.deepEqual([retry.status, retry.body.applied, retry.body.balance], [200, false, 1], JSON.stringify(retry.body));
+      assert.equal((await redoRows(id)).length, 1, "exactly one grant");
+      assert.equal((await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId: rid() })).status, 404, "a fresh id at the dead address");
+      const reused = await request(app).post(`/api/overhypes/${other.slug}/redo`).send({ requestId });
+      assert.deepEqual([reused.status, reused.body.reason], [409, "request_reused"], "the committed id against another own picture");
+      // Someone else's address answers as a dead one does, and grants nothing.
+      const stranger = await legendary();
+      const theirs = buildTestApp({ kind: "authenticated", userId: stranger }, overhypesRouter);
+      assert.equal((await request(theirs).post(`/api/overhypes/${other.slug}/redo`).send({ requestId: rid() })).status, 404);
+      assert.equal((await request(theirs).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId: rid() })).status, 404);
+      assert.equal((await redoRows(stranger)).length, 0);
+    });
+
     it("the Library's list says when this membership month began while its redo is still to use, and nothing once used or when not Legendary", async () => {
       const id = await legendary();
       const pic = await overhype(id);

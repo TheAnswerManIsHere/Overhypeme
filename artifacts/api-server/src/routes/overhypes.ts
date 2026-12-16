@@ -153,10 +153,12 @@ router.post("/overhypes/:slug/redo", async (req: Request, res: Response) => {
   const parsed = redoBody.safeParse(req.body);
   if (!isPermalinkSlugShape(slug) || !parsed.success) { res.status(400).json({ error: "A request id is required" }); return; }
   const o = await loadOverhype(slug);
-  // Only the owner's own, and only while it exists for them: every other answer is not found.
-  if (!o || o.ownerId !== req.user.id) { res.status(404).json({ error: "Overhype not found" }); return; }
+  // Only the caller's own picture is passed. Another's, or one purged since, is none: the rule then answers
+  // a request id it already granted (the retry after a lost response, C3) and anything else as not found,
+  // the same whether or not the address exists.
+  const imageId = o && o.ownerId === req.user.id ? o.id : null;
   try {
-    const result = await returnForRedo({ userId: req.user.id, imageId: o.id, requestId: parsed.data.requestId });
+    const result = await returnForRedo({ userId: req.user.id, imageId, requestId: parsed.data.requestId });
     res.json({ applied: result.applied, balance: result.balance, nextAt: result.nextAt?.toISOString() ?? null });
   } catch (err) {
     if (err instanceof RedoRefusedError) {

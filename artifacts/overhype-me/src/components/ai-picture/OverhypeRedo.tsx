@@ -36,6 +36,8 @@ export function brokenPictureHref(slug: string): string {
 }
 
 /** A return whose outcome is unknown (no answer, or a failure other than the rule's refusal). */
+export const REDO_ALREADY_RECORDED = "Your return was already recorded. Spend it on any picture.";
+
 export const REDO_UNCONFIRMED = {
   title: "We couldn't confirm your return",
   description: "It's safe to try again: the same return can't use a second redo or add a second Hy.",
@@ -58,8 +60,9 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
     if (!requestId.current) requestId.current = newRequestId();
     setBusy(true);
     try {
-      await returnOverhypeForRedo(slug, requestId.current);
-      toast({ title: `${hy(1)} back`, description: "Your Overhype stays in your Library. Spend it on any picture." });
+      const result = await returnOverhypeForRedo(slug, requestId.current);
+      // A retry of a return already recorded says only that: the picture may have been deleted since (C3).
+      toast({ title: `${hy(1)} back`, description: result.applied ? "Your Overhype stays in your Library. Spend it on any picture." : REDO_ALREADY_RECORDED });
       setConfirming(false);
       requestId.current = null;
     } catch (err) {

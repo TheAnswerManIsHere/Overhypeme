@@ -200,12 +200,15 @@ export interface RedoResult {
 /**
  * Return `imageId` for 1 Hy. Under the account lock, so a concurrent spend,
  * grant or redo is serialised with it. A request id this member already used
- * for this picture answers with the original success, whenever it is retried;
- * for another picture it is refused. Everything else is decided here, on the
+ * for this picture answers with the original success, whenever it is retried,
+ * the picture's purge included: the caller passes `imageId: null` when the
+ * address no longer names a picture of the member's own, and a known request
+ * id is answered before any picture is needed (C3; Codex, PR #1951 round 2).
+ * For another picture of their own it is refused. Everything else is decided here, on the
  * server, from stored records (`decide`). The grant settles any deficit at
  * once, as every grant writer does.
  */
-export async function returnForRedo(input: { userId: string; imageId: number; requestId: string }, now = new Date()): Promise<RedoResult> {
+export async function returnForRedo(input: { userId: string; imageId: number | null; requestId: string }, now = new Date()): Promise<RedoResult> {
   // A Legendary member with no recorded start (a row the earlier release wrote): the single tier writer
   // records it first, in its own transaction, so a refusal below does not roll it back (C2).
   const first = await readMember(input.userId, db);
@@ -223,12 +226,13 @@ export async function returnForRedo(input: { userId: string; imageId: number; re
     const [earlier] = await tx.select({ imageId: creditLedgerTable.redoImageId }).from(creditLedgerTable)
       .where(and(eq(creditLedgerTable.userId, input.userId), eq(creditLedgerTable.redoRequestId, input.requestId))).limit(1);
     if (earlier) {
-      if (earlier.imageId !== input.imageId) throw new RedoRefusedError("request_reused", null);
+      if (input.imageId !== null && earlier.imageId !== input.imageId) throw new RedoRefusedError("request_reused", null);
       return { applied: false, balance: await creditBalance(input.userId, tx, live), nextAt: allowance.nextAt };
     }
 
-    const reason = decide(await readPicture(input.imageId, tx), input.userId, allowance, member);
-    if (reason || !since || !month) throw new RedoRefusedError(reason ?? "not_legendary", allowance.nextAt);
+    const picture = input.imageId === null ? null : await readPicture(input.imageId, tx);
+    const reason = decide(picture, input.userId, allowance, member);
+    if (reason || !picture || !since || !month) throw new RedoRefusedError(reason ?? "not_legendary", allowance.nextAt);
 
     const funding = await lotFundingNow(input.userId, tx, now);
     const written = await tx.insert(creditLedgerTable).values({
@@ -236,7 +240,7 @@ export async function returnForRedo(input: { userId: string; imageId: number; re
       kind: "redo_grant",
       credits: REDO_CREDITS,
       ref: redoRef(input.userId, since, month.index),
-      redoImageId: input.imageId,
+      redoImageId: picture.id,
       redoRequestId: input.requestId,
       lotPaid: funding.paid,
       lotLivemode: funding.livemode,

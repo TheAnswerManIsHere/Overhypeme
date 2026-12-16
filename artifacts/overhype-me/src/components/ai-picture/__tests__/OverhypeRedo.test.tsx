@@ -16,7 +16,7 @@ vi.mock("../pictureApi", async (orig) => {
 });
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }), toast }));
 
-import { OverhypeRedo, redoUnavailableLine, brokenPictureHref, REDO_UNCONFIRMED } from "../OverhypeRedo";
+import { OverhypeRedo, redoUnavailableLine, brokenPictureHref, REDO_ALREADY_RECORDED, REDO_UNCONFIRMED } from "../OverhypeRedo";
 import { RedoRefusedError } from "../pictureApi";
 
 const NEXT = "2027-01-14T00:00:00.000Z";
@@ -86,7 +86,7 @@ describe("the redo control", () => {
     expect(first![0]).toBe("abc123");
     expect(first![1]).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     expect(second![1]).toBe(first![1]);
-    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: "1 Hy back" })));
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: "1 Hy back", description: REDO_ALREADY_RECORDED })));
   });
 
   it("a refusal shows the server's reason", async () => {
