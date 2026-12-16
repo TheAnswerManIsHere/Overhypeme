@@ -131,7 +131,7 @@ increment 2; David, 2026-12-03). Top to bottom:
    and **one render window with a subject choice — male, female or pet, male
    by default**. Switching the choice shows that kind's latest render of the
    current content, or "Not drawn yet"; it never draws.
-   - **"Save" draws nothing.** **"Save and draw"** saves the edit, then asks
+   - **"Save change" draws nothing.** **"Save and draw"** saves the edit, then asks
      for a render of the chosen kind; the render draws exactly the saved
      content. With nothing unsaved the button reads "Draw" or "Draw again".
    - **The first "Save and draw" on a review at `gags`** passes today's gate

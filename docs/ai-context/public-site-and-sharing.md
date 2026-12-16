@@ -53,8 +53,8 @@ at its own address, all reading `GET /facts` with a different `sort`:
   filter changes and tab switches. A missing or invalid seed (not an integer
   from 1 to 2³¹−1) is a 400, never an unseeded shuffle.
 - **Filters.** One filter (`components/ui/ListFilter.tsx`, debounced;
-  `search`, the shared matching rule below) and the hashtag rail and Trending
-  Topics strip (`hashtag`, every picked tag) narrow whichever tab is open. The
+  `search`, the shared matching rule below) and the hashtag rail
+  (`hashtag`, every picked tag) narrow whichever tab is open. The
   words and tags live in the address with the tab (`?q=` and `?tags=`,
   `artifacts/overhype-me/src/lib/facts-view.ts`), so the tab links keep them, a filtered view can be
   shared, and Back and reload restore it; picking a tag is a history entry,

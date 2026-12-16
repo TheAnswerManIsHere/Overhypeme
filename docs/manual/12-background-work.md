@@ -50,9 +50,7 @@ pattern rather than inventing a new one. The full contract, including why
 "skipped" and "still running" are first-class states and why the UI never
 imposes a timeout on a legitimately long job, is
 [`async-ui-status.md`](../ai-context/async-ui-status.md) — this chapter
-doesn't restate it. The **[Bulk Media Backfill](../ai-context/glossary.md#bulk-media-backfill)** panel (Admin → Taxonomy
-Health) is a second reference implementation of the same [two-altitude](../ai-context/glossary.md#two-altitudes)
-contract, for the corpus-wide AI-meme backfill queue.
+doesn't restate it.
 
 ### The machinery
 
@@ -130,7 +128,7 @@ X is still ticking lane Y, N jobs in flight" — because the queue table alone
 can't tell you a worker has died: a `pending` row looks identical whether a
 worker is about to claim it or every worker crashed an hour ago. Admin →
 **[Queue Health](../ai-context/glossary.md#queue-health)** is the fleet-wide view built on those heartbeats, and it's a
-**third** reference implementation of the two-altitude contract above — this
+**second** reference implementation of the two-altitude contract above — this
 time at the level of "is the whole background-work system alive," not one
 queue's items:
 

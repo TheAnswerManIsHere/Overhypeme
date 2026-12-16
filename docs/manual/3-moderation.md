@@ -21,7 +21,7 @@
 Every fact entering the system — a user submission or an admin/API [bulk import](../ai-context/glossary.md#bulk-import) — lands
 in a [review queue](../ai-context/glossary.md#review-queue), not the live catalogue. There is no other way in: a fact
 cannot be created directly. A moderator takes it through four steps —
-**[Triage](../ai-context/glossary.md#triage)**, **Reading**, **Gags and renders**
+**[Triage](../ai-context/glossary.md#triage)**, **Analysis**, **Gags and renders**
 and **Approved Renders** — and only a fact that clears them goes live. The
 whole design answers two questions cheaply and in order: *does this fact
 deserve to exist?*, then *does its joke work as a picture?* Nothing is drawn
@@ -47,7 +47,7 @@ increment 2):
    is no AI suggestion here. Provisional approval is the moment the paid
    **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin.
 
-2. **Reading.** The fact is read: research, then a draft humor note saying
+2. **Analysis.** The fact is read: research, then a draft humor note saying
    what the joke is. The moderator edits the note if needed and approves it,
    which starts the gag ideas.
 
@@ -57,7 +57,7 @@ increment 2):
    as a gag. Below, one card per [visual gag](../ai-context/glossary.md#visual-gag): its scene and
    speech bubbles, its one-line description, and **one render window** with a
    choice of subject — male, female or pet, opening on male. Switching the
-   choice never draws. **"Save" stores the gag and draws nothing; "Save and
+   choice never draws. **"Save change" stores the gag and draws nothing; "Save and
    draw" saves it and asks for one render of the chosen subject.** The first
    "Save and draw" also checks that the gag ideas are written and a scene is
    saved, and only then moves the fact into testing renders. **"Approve this

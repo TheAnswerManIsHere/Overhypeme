@@ -95,9 +95,10 @@ next-page/previous-page navigation rather than a single fixed list.
 - **A reaction you receive is counted, never attributed.** The feed says
   how many people reacted to an item that day, never who, and a 👎 or a
   reaction on a comment tells you nothing.
-- **Comments don't get any automated pre-screening** — every approval or
-  rejection is a human admin decision, with no AI assist in the loop the
-  way fact submissions have.
+- **Comments are screened, and a person decides what is held** — a new
+  member's comments wait for an admin; a trusted member's comment posts
+  unless the AI screen holds it or cannot answer, and every held comment
+  waits for an admin to approve or reject it.
 
 ## Going deeper
 

@@ -64,9 +64,9 @@ Legendary for Life is no longer sold; a lifetime purchase made before that,
 and a lifetime grant from an admin, keep counting exactly as before. From
 there:
 
-- **Cancel** ends the subscription at the end of the current billing period —
+- **Cancel Subscription** ends the subscription at the end of the current billing period —
   access continues until then, exactly as you'd expect.
-- **[Reactivate](../ai-context/glossary.md#reactivate)** undoes a pending cancellation before it takes effect.
+- **[Reactivate Subscription](../ai-context/glossary.md#reactivate)** undoes a pending cancellation before it takes effect.
 - **[Switch to Annual](../ai-context/glossary.md#switch-to-annual)** moves a monthly subscriber to the annual plan with a
   prorated charge shown before confirming — reliably so for the common case
   of a subscription with a single item. See *Boundaries & known limitations*
@@ -135,7 +135,7 @@ may already have gone through.
 
 ### For the admin
 
-**Admin → Users → a user's Membership screen** is where membership is managed
+**Admin → Users → a user → Billing** is where membership is managed
 by hand. There is deliberately **no tier dropdown** — an admin cannot type
 "Legendary" into a field. Instead:
 
