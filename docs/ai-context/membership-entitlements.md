@@ -160,7 +160,11 @@ shows these two as synced again hands production the dev keys, and the guard
 then refuses to boot it. Live mode is one account,
 shared. The catalog read (`stripeStorage.listProductsWithPrices`) filters by
 the declared account as well as by mode, because the synced `stripe` schema
-keeps a previous account's rows until an admin sync purges them. Withholding the client is the safety mechanism.
+keeps a previous account's rows until an admin sync purges them, and it lists
+only prices the launch catalogue's one classification calls a match
+(`stripeCatalogue/definition.ts`; the sale gate, Phase 17, Plan 2, B4, whose
+purchase half refuses any other price at both checkouts and the annual
+switch). Withholding the client is the safety mechanism.
 Everything else here is operator signal. **One client exists before
 verification, and it does one thing:** `verifyStripeAccount` builds a raw
 client (`createRawStripeClient`) solely to call `stripe.accounts.retrieve()`

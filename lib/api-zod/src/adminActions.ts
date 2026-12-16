@@ -81,6 +81,10 @@ export const ADMIN_ACTION_VALUES = [
   "stripe_check_run",
   // One repair from Stripe of a finding of that check: an attempt row before, an outcome row after; by the check itself or an admin (launch Phase 10, increment 4b)
   "stripe_check_repair",
+  // An apply of the approved launch catalogue to one Stripe account, from admin
+  // Billing's Offers (Phase 17, Plan 2, B5): who, which account and mode, and
+  // every change it made in Stripe.
+  "stripe_catalogue_applied",
   // A look's site-wide sample set from an engine-evaluation picture (launch Phase 7, increment 6)
   "look_sample_set",
   // An admin change to a member, from Admin → Users (PLAN_ADMIN_USERS_SUPPORT.md,

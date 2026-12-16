@@ -3,7 +3,9 @@
  * Impact): names the account and its mode in words, compares the account
  * selling now on opening, shows matches, missing, differs and extra, says an
  * unreadable account could not be read rather than reporting a difference,
- * and reports the app's copy of the catalogue.
+ * and reports the app's copy of the catalogue. Apply (increment 2b, B5) says
+ * what it will do before it asks for the account's name, and says what it
+ * did, or where it stopped.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -66,7 +68,7 @@ describe("StripeOffersPanel", () => {
     expect(within(screen.getByTestId("stripe-offer-monthly")).getByText(/differs in: amount, Hypium granted/)).toBeTruthy();
     expect(within(screen.getByTestId("stripe-offer-annual")).getByText(/Legendary annual: missing/)).toBeTruthy();
     expect(screen.getByText(/not one of the launch offers/)).toBeTruthy();
-    expect(screen.getByText(/plink_1/)).toBeTruthy();
+    expect(screen.getByText(/sells price_life\./)).toBeTruthy();
     expect(within(screen.getByTestId("stripe-offers-mirror")).getByText(/the app's copy says differs from monthly/)).toBeTruthy();
     expect(onActive).toHaveBeenCalledWith(false);
     // Only the account selling now is read on opening.
@@ -126,5 +128,98 @@ describe("StripeOffersPanel", () => {
     release(new Response(JSON.stringify({ target: TARGETS[0], comparison: { ...drifted, matchesDefinition: true, mirror: { inStep: true, behind: [] } } }), { status: 200 }));
     await new Promise((r) => setTimeout(r, 0));
     expect(onActive).not.toHaveBeenCalled();
+  });
+});
+
+describe("StripeOffersPanel: Apply (increment 2b, B5)", () => {
+  const matching: Comparison = { ...drifted, offers: drifted.offers.map((o) => ({ ...o, status: "matches" as const, matched: ref(`price_${o.offer}`, 1, null), differing: [] })), extras: [], paymentLinks: [], mirror: { inStep: true, behind: [] }, matchesDefinition: true };
+
+  /** Compare answers `drifted` until an apply lands, then `matching`; apply answers `applyAnswer`. */
+  function stubApply(applyAnswer: { status: number; body: unknown }) {
+    let applied = false;
+    const fn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/admin/stripe/catalogue") return new Response(JSON.stringify({ targets: TARGETS, offers: OFFERS }), { status: 200 });
+      if (url === "/api/admin/stripe/catalogue/apply") {
+        applied = applyAnswer.status === 200;
+        return new Response(JSON.stringify(applyAnswer.body), { status: applyAnswer.status });
+      }
+      const target = new URL(url, "http://x").searchParams.get("target")!;
+      return new Response(JSON.stringify({ target: TARGETS.find((t) => t.target === target), comparison: applied ? matching : drifted }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fn);
+    return fn;
+  }
+
+  it("says what Apply will do, asks for the account's name exactly, posts only the target and that name, and shows what changed", async () => {
+    const fetchFn = stubApply({ status: 200, body: { target: TARGETS[0], result: {
+      status: "applied",
+      changes: [{ kind: "price_created", id: "price_new_year", words: "Created Legendary annual at $39.99 a year (price_new_year) on \"Legendary\"." }, { kind: "product_archived", id: "prod_life", words: "Archived the product \"Overhype.me Legendary Lifetime\" (prod_life); its metadata is kept." }],
+      mirror: { refreshed: ["prod_life", "price_new_year"], failed: [], after: { inStep: true, behind: [] } },
+      leftForAPerson: [],
+    } } });
+    render(<StripeOffersPanel />);
+    const section = await screen.findByTestId("stripe-offers-apply");
+    expect(section.textContent).toContain("Create Legendary monthly");
+    expect(section.textContent).toContain("Legendary annual");
+    expect(section.textContent).toContain("price_m_old");
+    expect(section.textContent).toContain("price_life");
+    expect(section.textContent).toContain("plink_1");
+    expect(section.textContent).toContain("never touches a subscription");
+    expect(section.textContent).toContain("Refresh the app's copy");
+
+    const button = screen.getByTestId("stripe-offers-apply-button") as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/To apply, type/), { target: { value: "Live account" } });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/To apply, type/), { target: { value: "Production sandbox" } });
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+
+    const outcome = await screen.findByTestId("stripe-offers-apply-outcome");
+    expect(outcome.textContent).toContain("Applied to Production sandbox (test mode).");
+    expect(outcome.textContent).toContain("Created Legendary annual");
+    expect(outcome.textContent).toContain("It is now in step with Stripe.");
+    const post = fetchFn.mock.calls.find((c) => c[0] === "/api/admin/stripe/catalogue/apply")!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ target: "test", confirm: "Production sandbox" });
+    // The account is read afresh: it now matches, and there is nothing left to apply.
+    expect(await screen.findByText(/sells exactly the approved offers/)).toBeTruthy();
+    expect(screen.queryByTestId("stripe-offers-apply")).toBeNull();
+  });
+
+  it("the live account warns that real buyers are affected", async () => {
+    stubApply({ status: 200, body: {} });
+    render(<StripeOffersPanel />);
+    await screen.findByTestId("stripe-offers-apply");
+    fireEvent.click(screen.getByRole("tab", { name: "Live account (live mode)" }));
+    expect((await screen.findByTestId("stripe-offers-apply-live")).textContent).toContain("real buyers");
+    expect(screen.getByText(/not selling from this account now/)).toBeTruthy();
+  });
+
+  it("an apply that stopped part-way says where, what it did, and that pressing again is safe", async () => {
+    stubApply({ status: 200, body: { target: TARGETS[0], result: { status: "failed", step: "archive price_m_old", reason: "Stripe did not answer.", changes: [{ kind: "price_created", id: "price_new_year", words: "Created Legendary annual." }], mirror: null, after: null } } });
+    render(<StripeOffersPanel />);
+    await screen.findByTestId("stripe-offers-apply");
+    fireEvent.change(screen.getByLabelText(/To apply, type/), { target: { value: "Production sandbox" } });
+    fireEvent.click(screen.getByTestId("stripe-offers-apply-button"));
+    const outcome = await screen.findByTestId("stripe-offers-apply-outcome");
+    expect(outcome.textContent).toContain("Apply stopped part-way, while trying to archive price_m_old: Stripe did not answer.");
+    expect(outcome.textContent).toContain("What it did before stopping:");
+    expect(outcome.textContent).toContain("It is safe to press Apply again");
+  });
+
+  it("a refused apply shows the server's reason", async () => {
+    stubApply({ status: 409, body: { error: "An apply to this account is already running. Wait for it, then compare again.", code: "apply_running" } });
+    render(<StripeOffersPanel />);
+    await screen.findByTestId("stripe-offers-apply");
+    fireEvent.change(screen.getByLabelText(/To apply, type/), { target: { value: "Production sandbox" } });
+    fireEvent.click(screen.getByTestId("stripe-offers-apply-button"));
+    expect((await screen.findByTestId("stripe-offers-apply-outcome")).textContent).toContain("already running");
+  });
+
+  it("an account that matches, with its copy in step, offers nothing to apply", async () => {
+    stubFetch({ test: matching });
+    render(<StripeOffersPanel />);
+    await screen.findByText(/sells exactly the approved offers/);
+    expect(screen.queryByTestId("stripe-offers-apply")).toBeNull();
   });
 });

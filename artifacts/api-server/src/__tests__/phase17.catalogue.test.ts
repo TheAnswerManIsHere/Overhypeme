@@ -61,32 +61,12 @@ import { compareTarget } from "../lib/stripeCatalogue/index.js";
 import { catalogueFindings } from "../lib/stripeCatalogue/findings.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { CATALOGUE_NOW as NOW, MEMBER_META, PACK_META, price, product } from "./helpers/stripeCatalogueObjects.js";
+import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
-const NOW = 1797300000;
 
 // ── Builders ─────────────────────────────────────────────────────────────────
-
-function product(id: string, name: string, metadata: Record<string, string>, extra: Partial<Stripe.Product> = {}): Stripe.Product {
-  return {
-    id, object: "product", active: true, created: NOW, default_price: null, description: null, images: [], livemode: false,
-    marketing_features: [], metadata, name, package_dimensions: null, shippable: null, tax_code: null, type: "service",
-    updated: NOW, url: null, unit_label: null, ...extra,
-  } as unknown as Stripe.Product;
-}
-
-function price(id: string, productId: string, amount: number, interval: "month" | "year" | null, extra: Partial<Stripe.Price> = {}): Stripe.Price {
-  return {
-    id, object: "price", active: true, billing_scheme: "per_unit", created: NOW, currency: "usd", custom_unit_amount: null,
-    livemode: false, lookup_key: null, metadata: {}, nickname: null, product: productId,
-    recurring: interval ? { interval, interval_count: 1, meter: null, trial_period_days: null, usage_type: "licensed" } : null,
-    tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
-    type: interval ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount), ...extra,
-  } as unknown as Stripe.Price;
-}
-
-const PACK_META = { overhype_credit_pack: "true", overhype_credits: "10" };
-const MEMBER_META = { overhype_membership: "true", overhype_credits_monthly: "20", overhype_credits_annual: "240" };
 
 /** The launch catalogue as the three accounts hold it (read 2026-12-15): one pack product, one Legendary product with two prices. */
 function launchCatalogue(): { prices: Stripe.Price[]; products: Stripe.Product[] } {
@@ -344,16 +324,23 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       for (const id of mirrorAccounts) await db.execute(sql`DELETE FROM stripe.accounts WHERE id = ${id}`);
     });
 
-    /** Give the installed fake account the launch values (increment 2b does this to the fake itself, B8). */
-    function launchValues(): void {
+    /** Put the placeholder catalogue the fake held before increment 2b back on the installed account (B8). */
+    function placeholderValues(): void {
       const member = account.products.get(FAKE_MEMBER_PRODUCT_ID)!;
-      account.products.set(FAKE_MEMBER_PRODUCT_ID, { ...member, name: "Legendary", metadata: { ...member.metadata, overhype_credits_monthly: "20", overhype_credits_annual: "240" } });
+      account.products.set(FAKE_MEMBER_PRODUCT_ID, { ...member, name: "Legendary (fake account)", metadata: { ...member.metadata, overhype_credits_monthly: "40", overhype_credits_annual: "400" } });
       const pack = account.products.get(FAKE_PACK_PRODUCT_ID)!;
-      account.products.set(FAKE_PACK_PRODUCT_ID, { ...pack, name: "Hypium pack", metadata: { ...pack.metadata, overhype_credits: "10" } });
-      account.prices.set(FAKE_PACK_PRICE_ID, { ...account.prices.get(FAKE_PACK_PRICE_ID)!, unit_amount: 299 });
-      account.prices.set(FAKE_MEMBER_ANNUAL_PRICE_ID, { ...account.prices.get(FAKE_MEMBER_ANNUAL_PRICE_ID)!, unit_amount: 3999 });
-      // The lifetime price stays on the membership product: archive it, as the launch accounts have.
-      for (const [id, p] of account.prices) if (!p.recurring && p.product === FAKE_MEMBER_PRODUCT_ID) account.prices.set(id, { ...p, active: false });
+      account.products.set(FAKE_PACK_PRODUCT_ID, { ...pack, name: "Hypium pack (fake account)", metadata: { ...pack.metadata, overhype_credits: "30" } });
+      account.prices.set(FAKE_PACK_PRICE_ID, { ...account.prices.get(FAKE_PACK_PRICE_ID)!, unit_amount: 499 });
+      account.prices.set(FAKE_MEMBER_ANNUAL_PRICE_ID, { ...account.prices.get(FAKE_MEMBER_ANNUAL_PRICE_ID)!, unit_amount: 3499 });
+      // The legacy lifetime price on sale again, as the placeholder catalogue had it.
+      for (const [id, p] of account.prices) if (!p.recurring && p.product === FAKE_MEMBER_PRODUCT_ID) account.prices.set(id, { ...p, active: true });
+    }
+
+    /** The fake account's own launch catalogue back, as a fresh account holds it. */
+    function launchValues(): void {
+      const fresh = new FakeStripeAccount({ run: RUN + "fresh", now: Math.floor(Date.now() / 1000) });
+      for (const [id, p] of fresh.products) account.products.set(id, p);
+      for (const [id, p] of fresh.prices) account.prices.set(id, p);
     }
 
     async function admin(isAdmin = true): Promise<string> {
@@ -372,7 +359,15 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       .where(and(eq(stripeCheckItemsTable.accountId, accountIds[accountIds.length - 1]!), eq(stripeCheckItemsTable.status, "open"), eq(stripeCheckItemsTable.kind, "catalogue_differs"))))
       .map((r) => r.objectId).sort();
 
-    it("compares the fake account through the catalogue client: the placeholder catalogue differs, the launch values match", async () => {
+    it("compares the fake account through the catalogue client: its launch catalogue matches, the placeholder catalogue differs", async () => {
+      const launch = await compareTarget("test");
+      assert.equal(launch.readable && launch.matchesDefinition, true, JSON.stringify(launch));
+      if (launch.readable) {
+        assert.deepEqual(launch.offers.map((o) => o.matched?.priceId), [FAKE_PACK_PRICE_ID, FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_MEMBER_ANNUAL_PRICE_ID]);
+        assert.deepEqual(launch.extras, [], "the archived legacy lifetime price is no extra");
+      }
+
+      placeholderValues();
       const before = await compareTarget("test");
       assert.equal(before.readable, true, JSON.stringify(before));
       if (!before.readable) return;
@@ -417,6 +412,9 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
 
     it("the daily check records the differences as one kind, repairs none, and resolves them once a readable comparison stops making them", async () => {
       __setStripeCheckDepsForTest({ missedEvents: async () => [] });
+      // The mirror holds the launch catalogue, as start-up fills it; the account then drifts from it.
+      await fillFakeCatalogueMirror();
+      placeholderValues();
       const first = await runStripeCheck({ kind: "schedule" });
       assert.equal(first.complete, true, "the catalogue never makes the payments read incomplete");
       assert.equal(first.catalogue?.readable, true);
@@ -438,10 +436,9 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       assert.equal(blind.catalogue?.readable, false);
       assert.deepEqual(await openCatalogue(), found, "an unreadable catalogue resolves nothing");
 
-      launchValues();
-      const fixed = await runStripeCheck({ kind: "schedule" });
       assert.ok(found.includes("catalogue:mirror"), "the first run found the mirror out of step too");
-      assert.equal(fixed.catalogue?.readable, true);
+
+      launchValues();
       // A comparison that reads no mirror leaves the mirror's item open; the rest still resolve (Codex, PR #1930 round 1).
       const realCatalogue = (await import("../lib/stripeCatalogue/index.js")).compareTarget;
       __setStripeCheckDepsForTest({ missedEvents: async () => [], catalogue: async (l) => {
@@ -453,10 +450,10 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       assert.deepEqual(await openCatalogue(), ["catalogue:mirror"], "the offers resolve; the mirror's item stays open, unread");
       __setStripeCheckDepsForTest({ missedEvents: async () => [] });
 
-      // Every offer finding resolves. Nothing here synced the fake account into the
-      // mirror, so the mirror's finding rightly stays: Pricing would not show these prices.
-      assert.deepEqual(await openCatalogue(), ["catalogue:mirror"], "a readable comparison resolves what it no longer finds, and only that");
-      assert.equal(fixed.catalogue?.readable && fixed.catalogue.mirrorInStep, false);
+      // The account back at the launch catalogue the mirror holds: a readable comparison that reads the mirror resolves the rest.
+      const fixed = await runStripeCheck({ kind: "schedule" });
+      assert.equal(fixed.catalogue?.readable && fixed.catalogue.mirrorInStep, true);
+      assert.deepEqual(await openCatalogue(), [], "a readable comparison resolves what it no longer finds");
     });
 
     it("the admin routes list the targets and compare one; a non-admin and an unreachable target are refused", async () => {

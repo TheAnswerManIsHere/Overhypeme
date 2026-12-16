@@ -276,6 +276,20 @@ function catalogueList<T extends { id: string; active: boolean }>(
   return list(typeof active === "boolean" ? items.filter((i) => i.active === active) : items, params);
 }
 
+const idempotencyKeyOf = (options: unknown): string | undefined => (options as { idempotencyKey?: string } | undefined)?.idempotencyKey;
+
+/** A catalogue write on the installed account (apply, B5); a due `catalogue_write` fault is Stripe's 500. */
+function catalogueWrite<T>(member: string, write: (a: FakeStripeAccount) => T): Promise<Stripe.Response<T>> {
+  if (!account_) return refuse(member);
+  const failed = fault("catalogue_write", member);
+  if (failed) return Promise.reject(failed);
+  try {
+    return respond(clone(write(account_)));
+  } catch (err) {
+    return Promise.reject(err);
+  }
+}
+
 /** A price, with its product expanded when the caller asks for `expand: ["product"]`, as Stripe does. */
 async function retrievePrice(id: string, params?: unknown): Promise<Stripe.Response<Stripe.Price>> {
   const failed = fault("price", id);
@@ -385,8 +399,20 @@ const appSurface: StripeApi = {
     list: (params?: unknown) => account_ ? list([...account_.paymentLinks.values()].map(clone), params) : empty<Stripe.PaymentLink>(params),
     listLineItems: (id: string, params?: unknown) => list((account_?.paymentLinkLines.get(id) ?? []).map(clone), params),
   },
-  prices: { list: (params?: unknown) => catalogueList("price", params, (a) => [...a.prices.values()], FAKE_PRICES), retrieve: retrievePrice },
-  products: { list: (params?: unknown) => catalogueList("product", params, (a) => [...a.products.values()], FAKE_PRODUCTS), retrieve: retrieveProduct },
+  // Apply's writes (B5): on the installed account, a due `catalogue_write` fault answering Stripe's 500;
+  // with no account installed they refuse, as every other mutation does.
+  prices: {
+    create: (params?: unknown, options?: unknown) => catalogueWrite("prices.create", (a) => a.createPrice(params as Stripe.PriceCreateParams, idempotencyKeyOf(options))),
+    list: (params?: unknown) => catalogueList("price", params, (a) => [...a.prices.values()], FAKE_PRICES),
+    retrieve: retrievePrice,
+    update: (id: string, params?: unknown) => catalogueWrite("prices.update", (a) => a.updatePrice(id, (params ?? {}) as Stripe.PriceUpdateParams)),
+  },
+  products: {
+    create: (params?: unknown, options?: unknown) => catalogueWrite("products.create", (a) => a.createProduct(params as Stripe.ProductCreateParams, idempotencyKeyOf(options))),
+    list: (params?: unknown) => catalogueList("product", params, (a) => [...a.products.values()], FAKE_PRODUCTS),
+    retrieve: retrieveProduct,
+    update: (id: string, params?: unknown) => catalogueWrite("products.update", (a) => a.updateProduct(id, (params ?? {}) as Stripe.ProductUpdateParams)),
+  },
   refunds: { list: listUnderParent("payment_intent", "payment_intent", (a) => a.paymentIntents, (a, p) => a.listRefunds(p as { payment_intent?: string; charge?: string })) },
   subscriptionItems: {
     list: listFrom((a, p) => a.subscriptionItems(String(p.subscription))),
@@ -415,8 +441,9 @@ const librarySurface = {
   // Signature verification of a delivery, as the SDK does it: pure crypto with
   // the configured signing secret (`stripeFakeAccount.ts`), never a network call.
   webhooks: { constructEventAsync: constructFakeEvent },
-  products: { list: (params?: unknown) => list(FAKE_PRODUCTS, params) },
-  prices: { list: (params?: unknown) => list(FAKE_PRICES, params) },
+  products: { list: (params?: unknown) => list(FAKE_PRODUCTS, params), retrieve: (id: string) => retrieveProduct(id) },
+  // `retrieve`: the mirror's refresh of one price or product after apply (`syncSingleEntity`, B5).
+  prices: { list: (params?: unknown) => list(FAKE_PRICES, params), retrieve: (id: string) => retrievePrice(id) },
   plans: { list: empty },
   customers: { list: listFrom((a) => [...a.customers.values()]) },
   subscriptions: { list: listSubscriptions },

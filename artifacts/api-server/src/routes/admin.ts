@@ -2003,6 +2003,37 @@ router.get("/admin/stripe/catalogue/compare", requireAdmin, bounded({
 });
 
 /**
+ * Apply (Phase 17, Plan 2, B5): make one account's catalogue match the
+ * approved offers. The admin types the account's name exactly as the screen
+ * shows it (`confirm`), checked here, so a press can never reach an account
+ * the admin did not name. The request carries no price, amount or product:
+ * what to sell is the definition in code. Audited in `admin_actions`.
+ * Applying to live is on David's irreversible list, asked of him each time
+ * before anyone presses it; live is reachable only from the published app.
+ */
+router.post("/admin/stripe/catalogue/apply", requireAdmin, bounded({
+  body: z.strictObject({ target: z.enum(["test", "live"]), confirm: z.string().max(100) }),
+}), async (req: Request, res: Response) => {
+  try {
+    const { catalogueTargets } = await import("../lib/stripeCatalogue");
+    const { applyCatalogue } = await import("../lib/stripeCatalogue/apply");
+    const { target, confirm } = req.body as { target: "test" | "live"; confirm: string };
+    const info = (await catalogueTargets()).find((t) => t.target === target);
+    if (!info) { res.status(404).json({ error: "This environment cannot reach that Stripe account.", code: "target_unavailable" }); return; }
+    if (confirm.trim() !== info.label) {
+      res.status(400).json({ error: `Type "${info.label}" exactly to apply to that account.`, code: "confirmation_mismatch" });
+      return;
+    }
+    const result = await applyCatalogue(target === "live", req.user!.id);
+    if (result.status === "busy") { res.status(409).json({ error: "An apply to this account is already running. Wait for it, then compare again.", code: "apply_running" }); return; }
+    res.json({ target: info, result });
+  } catch (err) {
+    logger.error({ err }, "[admin] catalogue apply failed");
+    res.status(500).json({ error: "The apply could not be run. Compare again to see what, if anything, changed." });
+  }
+});
+
+/**
  * Payment history (Issue #1275): every check, replay and repair from Stripe,
  * newest first, a page at a time; `before` is the previous page's
  * `nextBefore`. These actions belong to no fact, so this is the only screen

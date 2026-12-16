@@ -170,8 +170,8 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
         explained: i.explained,
         ...(i.kind === "catalogue_differs"
           ? {
-              why: "The account's offers do not match the approved launch prices; the check never changes Stripe's catalogue.",
-              todo: "Read Offers on this page for every difference, then correct the catalogue in Stripe's dashboard.",
+              why: "The account's offers do not match the approved launch prices, so the app refuses to sell any offer that differs; the check itself never changes Stripe's catalogue.",
+              todo: "Read Offers on this page for every difference, then press Apply there to make the account match. Wording on a product is the one thing to change by hand, in Stripe's dashboard.",
             }
           : whatToDo(i.action, i.explained, last, repairable)),
         repairable,

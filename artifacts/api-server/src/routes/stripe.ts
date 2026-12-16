@@ -39,6 +39,8 @@ import { STRIPE_APP_TAG } from "../lib/stripeAppTag";
 import { applyPack, isPackSession, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
 import { creditBalance } from "../lib/credits/ledger";
 import { membershipCheckoutRefusal, membershipSnapshotFor } from "../lib/credits/membership";
+import { OFFER_UPDATING, offerOnSale } from "../lib/stripeCatalogue/gate";
+import { CATALOGUE_CURRENCY } from "../lib/stripeCatalogue/definition";
 import { holdsBillableMembershipSubscription } from "../lib/billableSubscriptions";
 import {
   answerOf,
@@ -398,6 +400,8 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       res.status(400).json({ error: "Invalid price: not a membership plan" });
       return;
     }
+    // The sale gate (Phase 17, Plan 2, B4): only an approved offer, exactly as defined, is sold.
+    if (!offerOnSale(priceObj, ["monthly", "annual"])) { res.status(409).json(OFFER_UPDATING); return; }
     const base = getSiteBaseUrl();
     const requestKey = resolveCheckoutRequestKey({
       userId: user.id,
@@ -436,6 +440,10 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       // information" stays on inside the card form (David, 2026-12-15).
       payment_method_types: ["card"],
       line_items: [{ price: priceId, quantity: 1 }],
+      // The catalogue's currency, named, and Adaptive Pricing off (it defaults to the dashboard
+      // setting, on in every account): an offer is charged in the currency it is approved in (B4).
+      currency: CATALOGUE_CURRENCY,
+      adaptive_pricing: { enabled: false },
       mode: "subscription",
       // Pass userId so the webhook handler can link the purchase to the user even
       // if the Stripe customer lookup fails for any reason (safety net). Every object
@@ -581,6 +589,8 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
     const isMembership = await priceGrantsMembership(priceObj, { retrieveProduct: (id) => stripe.products.retrieve(id) });
     const credits = "deleted" in product && product.deleted ? null : packCreditsOf(product as Stripe.Product, { isMembership });
     if (credits == null) { res.status(400).json({ error: "Invalid price: not a Hypium pack" }); return; }
+    // The sale gate (Phase 17, Plan 2, B4): only the approved pack, exactly as defined, is sold.
+    if (!offerOnSale(priceObj, ["pack"], product)) { res.status(409).json(OFFER_UPDATING); return; }
 
     const base = getSiteBaseUrl();
     const requestKey = resolveCheckoutRequestKey({ userId: user.id, priceId, clientRequestId });
@@ -596,6 +606,7 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
       [PACK_SESSION_KEYS.credits]: String(credits),
       [PACK_SESSION_KEYS.price]: priceObj.id,
       [PACK_SESSION_KEYS.amount]: String(priceObj.unit_amount),
+      [PACK_SESSION_KEYS.currency]: CATALOGUE_CURRENCY,
     };
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -603,6 +614,8 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
       ui_mode: "form",
       payment_method_types: ["card"],
       line_items: [{ price: priceId, quantity: 1 }],
+      currency: CATALOGUE_CURRENCY,
+      adaptive_pricing: { enabled: false },
       mode: "payment",
       metadata: terms,
       payment_intent_data: { metadata: terms },
@@ -656,8 +669,11 @@ router.get("/stripe/checkout/attempt", async (req: Request, res: Response) => {
     }
 
     const { client: stripe } = await getVerifiedStripeClient();
-    const kind = await kindOfPrice(stripe, await stripe.prices.retrieve(priceId, { expand: ["product"] }));
+    const price = await stripe.prices.retrieve(priceId, { expand: ["product"] });
+    const kind = await kindOfPrice(stripe, price);
     if (!kind) { res.status(400).json({ error: "Invalid price: not on sale" }); return; }
+    // The page learns before it starts that the offer is not on sale as approved (B4).
+    if (!offerOnSale(price, kind === "pack" ? ["pack"] : ["monthly", "annual"])) { res.status(409).json(OFFER_UPDATING); return; }
     res.json({ state: "none", kind });
   } catch (err) {
     paymentErrorResponse({
@@ -1118,6 +1134,8 @@ router.get("/stripe/subscription/switch-preview", async (req: Request, res: Resp
       res.status(400).json({ error: "Target plan must be an annual price" });
       return;
     }
+    // The sale gate (Phase 17, Plan 2, B4): a switch commits a new sale of the annual offer.
+    if (!offerOnSale(priceObj, ["annual"])) { res.status(409).json(OFFER_UPDATING); return; }
 
     // Retrieve proration preview via invoice preview
     const upcoming = await stripe.invoices.createPreview({
@@ -1200,6 +1218,8 @@ router.post("/stripe/subscription/switch-plan", async (req: Request, res: Respon
       res.status(400).json({ error: "Target plan must be an annual price" });
       return;
     }
+    // The sale gate (Phase 17, Plan 2, B4), as the preview: only the approved annual offer.
+    if (!offerOnSale(priceObj, ["annual"])) { res.status(409).json(OFFER_UPDATING); return; }
 
     const updated = await stripe.subscriptions.update(sub.id, {
       items: [{ id: currentItem.id, price: targetPriceId }],

@@ -244,7 +244,7 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
       // not offered; a one-line note says why (#671 round 1).
       await expect(page.getByTestId("stripe-fake-test-event-note")).toBeVisible();
       await expect(page.getByText("Send Test Webhook Event", { exact: true })).toHaveCount(0);
-      await expect(page.getByText("Legendary (fake)").first(), "the fake fixture product should be listed").toBeVisible({
+      await expect(page.getByText("Fake Legendary membership", { exact: false }).first(), "the fake fixture product should be listed").toBeVisible({
         timeout: 10_000,
       });
     }
@@ -328,22 +328,28 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
       ).toHaveText("· Last synced: just now");
 
       // PR276 R4/R5: the count and the product list match the fake fixture's
-      // one product and its three prices. Gated like the fixture check above:
-      // a local run against the real driver lists that account's own catalog.
+      // catalogue — the launch offers since Phase 17, Plan 2, increment 2b:
+      // a Legendary product with its monthly and annual prices, and a Hypium
+      // pack. Gated like the fixture check above: a local run against the
+      // real driver lists that account's own catalog.
       if (summaryBody.stripeDriver === "fake") {
         await expect(page.getByTestId("plans-count"), "PR276 R4: the product count should be accurate").toHaveText(
-          "1 product found",
+          "2 products found",
         );
-        const productCard = page.getByText("Legendary (fake)", { exact: true }).locator("xpath=..");
-        await expect(
-          productCard.getByText("Fake Legendary membership", { exact: false }),
-          "PR276 R5: the product's description should render",
-        ).toBeVisible();
-        for (const price of ["$4.99/month", "$49.00/year", "$99.00 one-time"]) {
-          await expect(
-            productCard.getByText(price, { exact: true }),
-            `PR276 R5: the price ${price} should render`,
-          ).toBeVisible();
+        const cards: Array<[string, string, string[]]> = [
+          ["Fake Legendary membership", "Legendary", ["$4.99/month", "$39.99/year"]],
+          ["Fake Hypium pack", "Hypium pack", ["$2.99 one-time"]],
+        ];
+        for (const [description, name, prices] of cards) {
+          // The card is the description's parent: its name, description and prices.
+          const productCard = page.getByText(description, { exact: false }).first().locator("xpath=..");
+          await expect(productCard.getByText(name, { exact: true }), `PR276 R5: ${name} should render`).toBeVisible();
+          for (const price of prices) {
+            await expect(
+              productCard.getByText(price, { exact: true }),
+              `PR276 R5: the price ${price} should render`,
+            ).toBeVisible();
+          }
         }
       }
     });

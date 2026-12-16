@@ -63,13 +63,13 @@ import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setOperationalHealthDepsForTest, evaluateOperationalHealth } from "../lib/operationalHealth.js";
 import { __setStripeCheckDepsForTest, runStripeCheck, scheduledStripeCheck, STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
-import { catalogueInStep } from "./helpers/catalogueInStep.js";
 import { __setDisputeNoticeForTest, repairFromStripe } from "../lib/stripeCheck/repair.js";
 import { eventObjectIds } from "../lib/stripeEventObjects.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
 const DAY = 86_400;
@@ -104,7 +104,8 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const acct = `acct_repair_${RUN}_${accountIds.length}`;
     accountIds.push(acct);
     __setStripeCheckAccountForTest(() => acct);
-    __setStripeCheckDepsForTest({ catalogue: catalogueInStep });
+    __setStripeCheckDepsForTest({});
+    await fillFakeCatalogueMirror();
     alerts = [];
     __setAlertCaptureForTest((message, context) => {
       alerts.push({ title: message, extra: ((context as { extra?: Record<string, unknown> })?.extra ?? {}) });
@@ -284,7 +285,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const m = await member();
     const bought = account.subscribe(m.customer, m.userId); // withheld
     const pack = account.buyOnce(m.customer, m.userId, "pack"); // withheld
-    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, missedEvents: async () => [] }); // no replay: the events arrive late instead
+    __setStripeCheckDepsForTest({ missedEvents: async () => [] }); // no replay: the events arrive late instead
     await check();
     assert.deepEqual(await openItems(), []);
     const ledger = await db.select().from(creditLedgerTable).where(eq(creditLedgerTable.userId, m.userId));
@@ -390,7 +391,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const p = account.buyOnce(m.customer, m.userId, "pack");
     await deliver(...p.events);
     const d = account.openDispute(p.paymentIntent.id); // withheld, and past the replay window
-    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, missedEvents: async () => [] });
+    __setStripeCheckDepsForTest({ missedEvents: async () => [] });
     await check();
     assert.deepEqual(sent, [d.dispute.id], "the repair raised the alert the webhook would have");
     await check();
@@ -400,7 +401,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const q = account.buyOnce(m.customer, m.userId, "pack");
     await deliver(...q.events);
     const e = account.openDispute(q.paymentIntent.id); // withheld
-    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, missedEvents: async () => [{ id: e.events[0]!.id, type: e.events[0]!.type, objectIds: eventObjectIds(e.events[0]!) }], replay: async () => ({ outcome: "processed" }) });
+    __setStripeCheckDepsForTest({ missedEvents: async () => [{ id: e.events[0]!.id, type: e.events[0]!.type, objectIds: eventObjectIds(e.events[0]!) }], replay: async () => ({ outcome: "processed" }) });
     await check();
     assert.deepEqual(sent, [d.dispute.id], "no second alert from the repair");
 
@@ -410,7 +411,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     await deliver(...r.events);
     const f = account.openDispute(r.paymentIntent.id); // withheld
     const updated = { ...f.events[0]!, id: `${f.events[0]!.id}_upd`, type: "charge.dispute.updated" } as Stripe.Event;
-    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, missedEvents: async () => [{ id: updated.id, type: updated.type, objectIds: eventObjectIds(updated) }], replay: async () => ({ outcome: "processed" }) });
+    __setStripeCheckDepsForTest({ missedEvents: async () => [{ id: updated.id, type: updated.type, objectIds: eventObjectIds(updated) }], replay: async () => ({ outcome: "processed" }) });
     await check();
     assert.deepEqual(sent, [d.dispute.id, f.dispute.id], "a missed update does not stand in for the creation alert");
   });
@@ -475,7 +476,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     account.advance(60);
     const cancel = account.cancel(sub.subscription.id); // withheld
     const pack = account.buyOnce(m.customer, m.userId, "pack"); // withheld
-    __setStripeCheckDepsForTest({ catalogue: catalogueInStep,
+    __setStripeCheckDepsForTest({ 
       repair: async (req, opts) => req.objectId === sub.subscription.id
         ? { outcome: "failed", reason: "Stripe did not answer" }
         : repairFromStripe(req, opts),

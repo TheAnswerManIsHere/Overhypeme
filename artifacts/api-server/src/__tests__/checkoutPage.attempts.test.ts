@@ -38,6 +38,7 @@ import {
   FAKE_ANNUAL_CREDITS,
   FAKE_MEMBER_ANNUAL_PRICE_ID,
   FAKE_MEMBER_MONTHLY_PRICE_ID,
+  FAKE_MEMBER_PRODUCT_ID,
   FAKE_MONTHLY_CREDITS,
   FAKE_PACK_CREDITS,
   FAKE_PACK_PRICE_ID,
@@ -53,6 +54,7 @@ import { getSiteBaseUrl } from "../lib/siteUrl.js";
 import { clearStripeEnv, setStoredMode } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
+import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
 const userIds: string[] = [];
@@ -191,7 +193,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       assert.equal(params.success_url, undefined);
       assert.equal(params.cancel_url, undefined);
       assert.equal(params.return_url, checkoutReturnUrl(getSiteBaseUrl(), FAKE_MEMBER_ANNUAL_PRICE_ID, attempt));
-      assert.deepEqual(res.body.summary, { kind: "membership", name: "Legendary (fake account)", interval: "year", credits: FAKE_ANNUAL_CREDITS });
+      assert.deepEqual(res.body.summary, { kind: "membership", name: "Legendary", interval: "year", credits: FAKE_ANNUAL_CREDITS });
     });
 
     it("credit pack: an open form, card only, with its terms frozen and summarised", async () => {
@@ -203,7 +205,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       assert.equal(params.ui_mode, "form");
       assert.deepEqual(params.payment_method_types, ["card"]);
       assert.equal(params.wallet_options, undefined);
-      assert.deepEqual(res.body.summary, { kind: "pack", name: "Hypium pack (fake account)", credits: FAKE_PACK_CREDITS });
+      assert.deepEqual(res.body.summary, { kind: "pack", name: "Hypium pack", credits: FAKE_PACK_CREDITS });
     });
 
     it("the same attempt resumes the same session; a different attempt is a second session", async () => {
@@ -389,6 +391,106 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       assert.equal(res.body.state, "expired");
       assert.equal(res.body.clientSecret, undefined);
       assert.equal(account.sessions.get(hosted.id)!.status, "expired", "only one way to pay is ever open");
+    });
+  });
+
+  // ── The sale gate (Phase 17, Plan 2, increment 2b, B4) ──────────────────
+
+  describe("the sale gate", () => {
+    const OFFER_UPDATING = "offer_updating";
+
+    it("a pack price that is not the approved offer is refused at the attempt read and the start; no session is made", async () => {
+      const b = await buyer();
+      account.prices.set(FAKE_PACK_PRICE_ID, { ...account.prices.get(FAKE_PACK_PRICE_ID)!, unit_amount: 499 });
+      const r = await read(b.sid, FAKE_PACK_PRICE_ID, randomUUID());
+      assert.equal(r.status, 409, JSON.stringify(r.body));
+      assert.equal(r.body.code, OFFER_UPDATING);
+      const s = await start(b.sid, FAKE_PACK_PRICE_ID, randomUUID());
+      assert.equal(s.status, 409, JSON.stringify(s.body));
+      assert.equal(s.body.code, OFFER_UPDATING);
+      assert.equal(account.sessionParams.size, 0, "nothing is sold at terms the definition does not name");
+    });
+
+    it("the right nominal amount on a transformed quantity is refused", async () => {
+      const b = await buyer();
+      account.prices.set(FAKE_PACK_PRICE_ID, { ...account.prices.get(FAKE_PACK_PRICE_ID)!, transform_quantity: { divide_by: 10, round: "up" } });
+      const s = await start(b.sid, FAKE_PACK_PRICE_ID, randomUUID());
+      assert.equal(s.status, 409);
+      assert.equal(s.body.code, OFFER_UPDATING);
+    });
+
+    it("a membership price whose product grants other Hy is refused; the approved offers start with the catalogue's currency named", async () => {
+      const b = await buyer();
+      const product = account.products.get(FAKE_MEMBER_PRODUCT_ID)!;
+      account.products.set(FAKE_MEMBER_PRODUCT_ID, { ...product, metadata: { ...product.metadata, overhype_credits_monthly: "40" } });
+      const refused = await start(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, randomUUID());
+      assert.equal(refused.status, 409, JSON.stringify(refused.body));
+      assert.equal(refused.body.code, OFFER_UPDATING);
+      account.products.set(FAKE_MEMBER_PRODUCT_ID, product);
+
+      const membership = assertOpenForm(await start(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, randomUUID()), "membership start");
+      assert.equal(account.sessionParams.get(membership)!.currency, "usd");
+      assert.equal(account.sessionParams.get(membership)!.adaptive_pricing?.enabled, false, "never charged in a converted local currency");
+      const b2 = await buyer();
+      const pack = assertOpenForm(await start(b2.sid, FAKE_PACK_PRICE_ID, randomUUID()), "pack start");
+      assert.equal(account.sessionParams.get(pack)!.currency, "usd");
+      assert.equal(account.sessionParams.get(pack)!.adaptive_pricing?.enabled, false);
+    });
+
+    it("a pack paid in another currency than its price grants nothing", async () => {
+      const b = await buyer();
+      const sessionId = assertOpenForm(await start(b.sid, FAKE_PACK_PRICE_ID, randomUUID()), "pack start");
+      const paid = account.paySession(sessionId);
+      const pi = paid.session.payment_intent as string;
+      account.paymentIntents.get(pi)!.currency = "eur";
+      await deliver(...paid.events);
+      await confirm(b.sid, sessionId);
+      assert.equal(await packGrants(b.userId), 0);
+    });
+
+    it("a pack sold before the currency was frozen is granted by the rules it was sold under", async () => {
+      const b = await buyer();
+      // A session opened before this increment: its frozen terms name no currency.
+      const old = account.buyOnce(b.customer, b.userId, "pack");
+      account.paymentIntents.get(old.paymentIntent.id)!.currency = "eur";
+      await deliver(...old.events);
+      assert.equal(await packGrants(b.userId), 1);
+    });
+
+    it("Pricing lists only mirrored prices that match an approved offer", async () => {
+      await fillFakeCatalogueMirror();
+      const listed = async () => {
+        const res = await request(app).get("/api/stripe/plans");
+        assert.equal(res.status, 200);
+        return (res.body.plans as Array<{ prices: Array<{ id: string }> }>).flatMap((p) => p.prices.map((x) => x.id)).sort();
+      };
+      assert.deepEqual(await listed(), [FAKE_MEMBER_ANNUAL_PRICE_ID, FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_PACK_PRICE_ID].sort());
+      try {
+        await db.execute(sql`UPDATE stripe.prices SET _raw_data = jsonb_set(_raw_data, '{unit_amount}', '499') WHERE id = ${FAKE_PACK_PRICE_ID}`);
+        await db.execute(sql`UPDATE stripe.prices SET _raw_data = jsonb_set(_raw_data, '{transform_quantity}', '{"divide_by": 10, "round": "up"}') WHERE id = ${FAKE_MEMBER_ANNUAL_PRICE_ID}`);
+        assert.deepEqual(await listed(), [FAKE_MEMBER_MONTHLY_PRICE_ID], "a changed amount and a transformed quantity are not listed");
+      } finally {
+        await db.execute(sql`UPDATE stripe.prices SET _raw_data = jsonb_set(_raw_data, '{unit_amount}', '299') WHERE id = ${FAKE_PACK_PRICE_ID}`);
+        await db.execute(sql`UPDATE stripe.prices SET _raw_data = jsonb_set(_raw_data, '{transform_quantity}', 'null') WHERE id = ${FAKE_MEMBER_ANNUAL_PRICE_ID}`);
+      }
+    });
+
+    it("the switch to annual is refused, at its preview and its commitment, when the annual price is not the approved offer", async () => {
+      const b = await buyer();
+      const bought = account.subscribe(b.customer, b.userId);
+      await deliver(...bought.events);
+      const preview = () => request(app).get("/api/stripe/subscription/switch-preview").query({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID }).set("authorization", `Bearer ${b.sid}`);
+      const commit = () => request(app).post("/api/stripe/subscription/switch-plan").set("authorization", `Bearer ${b.sid}`).send({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID });
+
+      // The approved annual offer passes the gate (the fake then refuses the preview and the update themselves).
+      assert.notEqual((await preview()).status, 409);
+      assert.notEqual((await commit()).status, 409);
+
+      account.prices.set(FAKE_MEMBER_ANNUAL_PRICE_ID, { ...account.prices.get(FAKE_MEMBER_ANNUAL_PRICE_ID)!, unit_amount: 3499 });
+      for (const res of [await preview(), await commit()]) {
+        assert.equal(res.status, 409, JSON.stringify(res.body));
+        assert.equal(res.body.code, OFFER_UPDATING);
+      }
     });
   });
 });

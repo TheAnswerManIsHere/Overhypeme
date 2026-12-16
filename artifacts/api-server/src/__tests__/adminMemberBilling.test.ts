@@ -56,7 +56,6 @@ import { __endCachedSyncForTests, getVerifiedStripeClient } from "../lib/stripeC
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setStripeCheckDepsForTest, STRIPE_CHECK_BRAKE_KEY } from "../lib/stripeCheck/run.js";
-import { catalogueInStep } from "./helpers/catalogueInStep.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
 import { __setDisputeNoticeForTest, repairFromStripe } from "../lib/stripeCheck/repair.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
@@ -116,7 +115,7 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
     accountIds.push(acct);
     __setStripeCheckAccountForTest(() => acct);
     // No missed events: the member re-check replays nothing, and the health check's comparison is not under test here.
-    __setStripeCheckDepsForTest({ catalogue: catalogueInStep, missedEvents: async () => [] });
+    __setStripeCheckDepsForTest({ missedEvents: async () => [] });
     __setDisputeNoticeForTest(async () => undefined);
     __setAlertCaptureForTest(() => undefined);
   });
