@@ -146,7 +146,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-i-make-a-fact-about-someone-else",
     "sectionTitle": "How do I make a fact about someone else?",
-    "text": "How do I make a fact about someone else? Use the name tag at the top of the page: beside As: on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose Apply . Every fact then reads as if it were written about them. Signed in, change the name on your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
+    "text": "How do I make a fact about someone else? To make a fact about a friend, share it with them: tap Share and type their name and pronouns. The link we make puts their name in the fact when they open it. See How do I share a fact with a friend? To read facts about someone else yourself, use the name tag at the top of the page: beside As: on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose Apply . Every fact then reads as if it were written about them. Signed in, change the name on your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
   },
   {
     "doc": "facts",

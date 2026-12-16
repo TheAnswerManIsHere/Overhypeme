@@ -113,6 +113,16 @@
     {
       "doc": "help/facts.md",
       "section": "How do I make a fact about someone else?",
+      "text": "Share",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
+      "channel": "label",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do I make a fact about someone else?",
       "text": "As:",
       "kind": "name",
       "screen": "/facts/:id",
