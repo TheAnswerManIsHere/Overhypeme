@@ -792,6 +792,17 @@
     },
     {
       "doc": "help/hypium-and-membership.md",
+      "section": "How do I cancel or change my membership?",
+      "text": "Your subscription",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "testid": "membership-lifetime-subscription",
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
       "section": "I paid but my Hypium hasn't arrived",
       "text": "Hypium",
       "kind": "name",
@@ -2068,7 +2079,14 @@
     {
       "doc": "manual/10-payments-and-membership.md",
       "section": "How it works",
-      "text": "A lifetime source next to a subscription: the subscription keeps billing, and the card still offers its controls.",
+      "text": "A lifetime source next to a subscription: the member manages the subscription from their card",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Every member action names the subscription the card showed.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },

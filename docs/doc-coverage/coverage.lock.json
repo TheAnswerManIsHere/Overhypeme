@@ -395,14 +395,14 @@
       }
     },
     "help/hypium-and-membership.md#How do I cancel or change my membership?": {
-      "text": "d8b81f449f34dc943c4cd011ef10330063d8ab1459c1be88ae8c7cfb0336d5a7",
+      "text": "a23c45818426e75025f1dbcd683ffddf2d9eec6df08e21a56472852319f0e867",
       "sources": {
-        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "62e49c4f659c2cf91ba33d8570da33690511d95bd7626794c3e2dbf026b91dcd",
+        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "16f6e216f0da07719065690ceeeaa810208250fcb7278b48470b1313250febe9",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/portal": "40049de84a7c646dce9fe1b96e38765c6a6baf46048ff6edde7f3af9239d079f",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "9e7addd90ea0e1a0ea50abd6cd9ec59c58c1f71c76bd4bfe49b7f2ccfd6ee6b8",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/reactivate": "37fbf16412038871b2e6e49199a0d92cbc9dddcd8e126e5806678d75c79d0171",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/switch-plan": "a398301a000ef92b1f0da281cf814362a379d128eacf207a299f6296b096d877",
-        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#SubscriptionPanel": "fbdb3b87ebfa699c9a55f7e2efe8df1f747b03a692d425e3db63baf02a87d220"
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/reactivate": "eba3e6b8efaaab3a7b02209742e67262ea729e403499e19aa16a5685ac361e0e",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/switch-plan": "4d4007d250cd0c04957b967b0b8166c2ed25e29258fbf141f5548cb3fbae2687",
+        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#SubscriptionPanel": "770fff4ea853fb820f61ac974502473ec66a869541536116215cc37c1d5c7a4d"
       }
     },
     "help/hypium-and-membership.md#I paid but my Hypium hasn't arrived": {
@@ -1331,7 +1331,7 @@
         "artifacts/api-server/src/lib/stripeCatalogue/definition.ts#LAUNCH_OFFERS": "fa6460b9460d494e0c4d37fbab9bbcf7d23c9f92223bee5b24cc041a0610f5c8",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout": "b8f06200eb7cc71142c5abddfbd5eb42e8050e70e672c9ef4c2a0bf992a0160f",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/credit-pack/checkout": "eee72d64ad459a9fc13d85d0ed382f3f809fc4a40e4cf90cd75603d4e166bdcc",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "9e7addd90ea0e1a0ea50abd6cd9ec59c58c1f71c76bd4bfe49b7f2ccfd6ee6b8",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
         "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "e75f23ee4b96cd844ecb41ae6f27be05313d69df80282a3d2816251d73ae123b"
       }
     },
@@ -1457,10 +1457,10 @@
         "artifacts/api-server/src/lib/stripeCheck/panel.ts": "76ce7e39caf550042e603d634463091a4b62472b52c5692c006090e44829cea5",
         "artifacts/api-server/src/lib/stripeCheck/run.ts": "61569d1f4911fc8bfa68c3ee1175c3c92ee751a1ea717998f1aeef71b7b14916",
         "artifacts/api-server/src/routes/admin.ts#PATCH /admin/users/:id": "4b1bde1259fcd40ce69c4da64a3b51a0dfbaaf6b85c7032c42f235cc1a94d7b1",
-        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "62e49c4f659c2cf91ba33d8570da33690511d95bd7626794c3e2dbf026b91dcd",
+        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "16f6e216f0da07719065690ceeeaa810208250fcb7278b48470b1313250febe9",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/portal": "40049de84a7c646dce9fe1b96e38765c6a6baf46048ff6edde7f3af9239d079f",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/switch-plan": "a398301a000ef92b1f0da281cf814362a379d128eacf207a299f6296b096d877",
-        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx": "0a11b9f696c14d6c8236a215c9f88df39a1cbd0496b9b1797d3a095a38765560",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/switch-plan": "4d4007d250cd0c04957b967b0b8166c2ed25e29258fbf141f5548cb3fbae2687",
+        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx": "eb8e700b01fe680c92431e85a6041d1f43185d9526c14b697fd8f5bae36069e0",
         "artifacts/overhype-me/src/pages/admin/refundsDisputes.tsx": "9ad34f143f70705a0f3883076c9d2c67c1d558b103c9c94e44b1f4c0c2d42fd8",
         "artifacts/overhype-me/src/pages/admin/users.tsx": "fbde9e22c70a6667335624e06b2290f33877fbf24302a4a22192f7ff594aaa66"
       }
@@ -1497,8 +1497,8 @@
         "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/grant-lifetime": "a41050042f1790ecc16a9862d7fa340642b735ee5fbfab2588b8655e8e5b8691",
         "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/revoke-lifetime": "1a6320e2b6cbc7b07cf5e29c6b48ff392727c49cf16ab3001b5930c7f266ce81",
         "artifacts/api-server/src/routes/adminMemberBilling.ts": "acb45231b00185a3e1219c1dc696d62fd75a48dff3c06a7f80880b1e71fcda30",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "9e7addd90ea0e1a0ea50abd6cd9ec59c58c1f71c76bd4bfe49b7f2ccfd6ee6b8",
-        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#SubscriptionPanel": "fbdb3b87ebfa699c9a55f7e2efe8df1f747b03a692d425e3db63baf02a87d220",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
+        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#SubscriptionPanel": "770fff4ea853fb820f61ac974502473ec66a869541536116215cc37c1d5c7a4d",
         "artifacts/overhype-me/src/pages/admin/PaymentHistoryPanel.tsx": "3f4c1522468f2577b95040032016973a70ff6ac0294567b2b51dbb21bf0022d8",
         "artifacts/overhype-me/src/pages/admin/StripeOffersPanel.tsx": "e09ae1c2aa26ee5e994e9b8318949c196b49c01814e16a93d65b5a0b3bedebb3",
         "artifacts/overhype-me/src/pages/admin/billing.tsx": "34901f6881fc933f1fd081c8d49c27b59eb68b2afda92a961a6349f80b10e18c",
@@ -1507,7 +1507,7 @@
       }
     },
     "manual/10-payments-and-membership.md#How it works > For the visitor / user": {
-      "text": "583d4b60a8e3fff0ca2d0013c521808ae405260fe98fa433a72bc14ad84bb3db",
+      "text": "0c1cdc2816104fcae1ffbe5ccc0a235d0ecd5c5883ddc1a1abca2d03ad86a46d",
       "sources": {
         "artifacts/api-server/src/lib/billableSubscriptions.ts": "4332bbcee47d51fec0af693b232661bd627102cc6da4bb7b11bb47291e5e7d5d",
         "artifacts/api-server/src/lib/membershipSources.ts#hasQualifyingLifetimeSource": "601c9313881d2fae02efa624ae8830c69e11aeb37c5b8fabc4d43a8ab554dd1a",
@@ -1517,15 +1517,15 @@
         "artifacts/api-server/src/lib/paymentErrorResponse.ts": "6c3a3ca22734fd6ad187805745a6d6d1bde907b6d7f893f2172c46ed1e9c1d9a",
         "artifacts/api-server/src/lib/stripeAccountGuard.ts": "48b3ba57bcf88ecfce2e964e74186fd71b50a698f16163ecf80f20a08a80829d",
         "artifacts/api-server/src/routes/stripe.ts#GET /stripe/checkout/attempt": "c44d2337f03f59c94dc5ce84d1456b7a526c49225df4e4d485f420a6cd656d2d",
-        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription": "f4d66930e9a9df1d078ce77663492dd3f84384294fcd68fb450f215a664d6d8a",
-        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "62e49c4f659c2cf91ba33d8570da33690511d95bd7626794c3e2dbf026b91dcd",
+        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription": "4a03aba03e06ef289da58ef9b4eb2cc3d406c197c3c375f65d3a2bd1e4ddc62f",
+        "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "16f6e216f0da07719065690ceeeaa810208250fcb7278b48470b1313250febe9",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout": "b8f06200eb7cc71142c5abddfbd5eb42e8050e70e672c9ef4c2a0bf992a0160f",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout/confirm": "198843bc579af763b94105ded789c67fd56e770af8483252735a7534604f47f1",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/credit-pack/checkout": "eee72d64ad459a9fc13d85d0ed382f3f809fc4a40e4cf90cd75603d4e166bdcc",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "9e7addd90ea0e1a0ea50abd6cd9ec59c58c1f71c76bd4bfe49b7f2ccfd6ee6b8",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/reactivate": "37fbf16412038871b2e6e49199a0d92cbc9dddcd8e126e5806678d75c79d0171",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/switch-plan": "a398301a000ef92b1f0da281cf814362a379d128eacf207a299f6296b096d877",
-        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx": "0a11b9f696c14d6c8236a215c9f88df39a1cbd0496b9b1797d3a095a38765560",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/reactivate": "eba3e6b8efaaab3a7b02209742e67262ea729e403499e19aa16a5685ac361e0e",
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/switch-plan": "4d4007d250cd0c04957b967b0b8166c2ed25e29258fbf141f5548cb3fbae2687",
+        "artifacts/overhype-me/src/components/SubscriptionPanel.tsx": "eb8e700b01fe680c92431e85a6041d1f43185d9526c14b697fd8f5bae36069e0",
         "artifacts/overhype-me/src/components/pricing/AlreadyMember.tsx": "b518a6d07faa988845beab581b52019be919ef0f2826a9824091606cd692ccde",
         "artifacts/overhype-me/src/pages/Checkout.tsx": "f4b1e8cf0994325322a9a9f0ecbc26606a783d6eb99b98861fdac9cce3344523"
       }
