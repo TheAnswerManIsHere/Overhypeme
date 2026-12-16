@@ -49,8 +49,8 @@ and the computed answer changes on its own. There is no button, script, or
 admin field that sets "Legendary" directly. (The one designed exception,
 [reinstating](../ai-context/glossary.md#reinstate) a [deactivated](../ai-context/glossary.md#deactivate) account, was retired in launch
 Phase 5 with deactivation itself.) (Account creation itself is a separate,
-one-time case — a new account starts Registered or [Unregistered](../ai-context/glossary.md#unregistered) by direct
-choice, never Legendary; see the deep spec for the mechanics.)
+one-time case — every new account starts Registered, never Legendary; see the
+deep spec for the mechanics.)
 
 ## How it works
 

@@ -34,6 +34,15 @@ register with email and password or change your email address, and a reset
 link if you've forgotten your password. Neither is a standing way to log
 in.
 
+For now Overhype.me is invite-only: creating an account, by any of the
+three doors, uses the invite an admin emailed (chapter 11,
+[*Seed invites*](./11-admin-console.md#seed-invites)). A sign-up without a
+working invite is refused, and nothing of it is kept. Signing in to an
+account that already exists needs no invite. An account that exists but
+never came in by an invite can look around, keep or delete its account,
+ask for help and stop paying, but can't contribute until an admin admits
+it.
+
 Google and Apple tell us whether they have confirmed your email. If they
 have, your account counts as verified. If they haven't, and the email
 already belongs to an account here, the sign-in is refused and you're
@@ -106,12 +115,9 @@ same photo confirmation every upload carries; it is brought in only if you
 confirm, and you can replace it like any other. Apple sends no picture. (Decided 2026-11-21 and 2026-11-23, Issue #849; the rule is [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture).)
 
 There's no separate "guest" or "anonymous" tier of account — every account
-you can sign in as is a full account, not a lighter stand-in. (Admin-created
-accounts are a separate case — an [admin](../ai-context/glossary.md#admin) can
-create an account that starts genuinely
-[unregistered](../ai-context/glossary.md#unregistered) rather than at the
-normal default, which is a membership state, not something onboarding
-controls.)
+you can sign in as is a full account, not a lighter stand-in. Members sign
+up themselves; an [admin](../ai-context/glossary.md#admin) can't create an
+account.
 
 A sign-up that never finishes onboarding is cleaned up: after a month or
 so it is scheduled for deletion and its owner is emailed, with the usual
@@ -233,8 +239,8 @@ change it yourself), a suspension, and a request to delete the account.
 
 ### Who counts as what
 
-Overhype.me distinguishes a handful of standing [roles](../ai-context/glossary.md#role) — signed-out visitor,
-[Unregistered](../ai-context/glossary.md#unregistered) (an admin-created starting state, not the normal default),
+Overhype.me distinguishes a handful of standing [roles](../ai-context/glossary.md#role) — signed-out visitor
+(the [Unregistered](../ai-context/glossary.md#unregistered) role),
 [registered](../ai-context/glossary.md#registered) user, [Legendary](../ai-context/glossary.md#legendary) member, admin — and which one applies to you is
 always figured out fresh from your actual account state, never something
 stored on your session that could go stale or be tampered with. The same is
@@ -243,11 +249,11 @@ standard admin gate the product relies on almost everywhere, an admin who
 temporarily views the site "[as a regular user](../ai-context/glossary.md#view-as-regular-user)" (to check what a member
 actually sees) never actually loses their admin permissions on the backend
 while doing it — that toggle only changes what the interface shows them.
-A handful of narrower, more mechanical endpoints (scheduled-job triggers
-and similar) check the toggle directly rather than going through that
-standard gate, so those specifically would treat a viewing-as-user admin
-as a non-admin for as long as the toggle stays on — a known inconsistency
-in a small corner, not how authorization works generally.
+Operational actions such as running a scheduled job by hand check the real
+admin standing too, so they still work while the toggle is on. A few
+member-facing behaviours do follow the toggle — what the Features grid
+allows, and the admin exemption from the comment limit — so the admin meets
+them as a member would, which is what the preview is for.
 
 ### Rate limits
 
@@ -314,8 +320,9 @@ How each limit is set is in
   images as adult, and record an adult verification, but nothing uses
   either yet. The old opt-in for NSFW images is withdrawn, so a photo the
   classifier flags is refused for everyone.
-- **A member can't yet delete one of their own comments.** That comes in
-  Phase 9, before launch.
+- **Deleting your own comment is for good.** A member can delete one of
+  their own comments, for everyone; it can't be brought back. Nobody can
+  delete someone else's comment this way.
 - **A suspended member who had asked to delete their account can't keep
   it**, since keeping is an action a suspended account can't take.
 - **A change that lands in the very instant a suspension does** — a reset's

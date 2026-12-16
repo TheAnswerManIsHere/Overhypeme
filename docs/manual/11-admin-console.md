@@ -118,7 +118,7 @@ member id or a Stripe customer id — so a support question starts from the
 person asking it. A result opens that member in one large window, tabbed by
 the kind of question: Overview (who they are, and every problem worth a
 look, each a link to the tab that deals with it), Billing, Hypium, Account,
-Sign-in, and Content and safety. Everything from changing a member's role
+Sign-in, Email and support, Content and safety, and History. Everything from changing a member's role
 to [suspending](../ai-context/glossary.md#suspend) or [removing](../ai-context/glossary.md#remove) them lives in that window, as do the
 things only an admin can do: granting or revoking a lifetime membership
 independent of any payment, and marking an email verified. A switch saves
@@ -127,7 +127,7 @@ when there is something to save, and leaving with one unsaved asks first.
 
 Beside the search sit two more tabs: the deletion panel — every account
 deletion in progress, with "Purge now" and keep-on-the-owner's-behalf (see
-[`9-accounts-and-auth.md`](./9-accounts-and-auth.md#when-an-account-is-suspended)) — and the administrators, with
+[`9-accounts-and-auth.md`](./9-accounts-and-auth.md#when-an-account-is-deleted)) — and the administrators, with
 their notification switches. Admins no longer create accounts or set a
 member's password: members sign up, and reset a forgotten password
 themselves. Each change an admin makes to a member is recorded with who made
@@ -156,9 +156,15 @@ and keeps it for sign-up; following the link only marks it opened, so a
 mail scanner can't use it up. Creating an account — by password, Google or
 Apple — uses the invite in the same step that creates the account (the
 mechanics are in
-[`accounts-and-auth.md`](../ai-context/accounts-and-auth.md#seed-invites-consumed-at-account-creation)).
+[`accounts-and-auth.md`](../ai-context/accounts-and-auth.md#seed-invites-consumed-at-account-creation)),
+and a sign-up without a working invite is refused, with nothing of it kept.
 A used, withdrawn or expired link explains itself and offers ordinary
-sign-in, and the page never says who an invite was sent to.
+sign-in, which helps only someone who already has an account, and the page
+never says who an invite was sent to.
+
+An account registered before invites were required can look around but
+can't contribute. The Invites screen's Admit box lets it in: an admin enters the
+account's email address, and it is recorded as joined, with no email sent.
 
 The dashboard's Seed invites tile is deliberately temporary: it is one
 self-contained piece, so removing it after launch is a deletion.
@@ -192,12 +198,10 @@ remaining levers (the payment check's brake and Stripe live mode) moved to
 Billing, and the upload caps and the AI spend per Hy moved into the code
 (the decision log's 2026-12-07 entry). Features is specifically about what each membership tier — including the
 Admin column — is allowed to do: a grid of features against tiers, so
-"can a free user do X" is one clear answer in one place, and a toggle
-takes effect with no deploy (see the deep spec for the per-process
-window before every server picks it up). Nearly every product feature
-gate reads this grid rather than picking a tier or role apart on its
-own; one documented exception remains (an admin-only engine catalogue
-filter), tracked to close in a later phase. A separate, smaller set of
+"can a free user do X" is one clear answer in one place, and the grid
+is part of the site's code, so it changes only with a release and nothing
+on the screen can be switched. Product feature gates read this grid rather
+than picking a tier or role apart on their own. A separate, smaller set of
 console-access and moderation privileges (who can reach this console at
 all, who can act on other people's content) is deliberately **not** on
 this grid — keeping those two kinds of permission apart is what makes it
