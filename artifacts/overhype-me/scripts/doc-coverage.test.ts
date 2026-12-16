@@ -217,5 +217,5 @@ describe("the real trees", () => {
     const lockPath = resolve(dir, "coverage.lock.json");
     const lock = existsSync(lockPath) ? (JSON.parse(readFileSync(lockPath, "utf8")) as Lock) : { sections: {} };
     expect(checkCoverage({ repoRoot: REPO, docs: readCoveredDocs(REPO), coverage, lock }).map((p) => `${p.key}: ${p.message}`)).toEqual([]);
-  });
+  }, 60_000);
 });

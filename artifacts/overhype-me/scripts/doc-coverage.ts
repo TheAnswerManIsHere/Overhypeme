@@ -133,7 +133,20 @@ export type Resolved = { ok: true; hash: string } | { ok: false; message: string
 
 const isCode = (p: string) => /\.(c|m)?[jt]sx?$/.test(p);
 
+/** Parsed files, by path and content: one section after another names the same few files. */
+const parsed = new Map<string, ts.SourceFile>();
+
 function parse(path: string, text: string): ts.SourceFile {
+  const key = `${path}\u0000${sha(text)}`;
+  const hit = parsed.get(key);
+  if (hit) return hit;
+  const sf = parseUncached(path, text);
+  if (parsed.size > 2000) parsed.clear();
+  parsed.set(key, sf);
+  return sf;
+}
+
+function parseUncached(path: string, text: string): ts.SourceFile {
   const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : path.endsWith(".jsx") ? ts.ScriptKind.JSX : /\.(c|m)?js$/.test(path) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
   return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
 }
