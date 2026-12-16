@@ -411,7 +411,8 @@ describe("SubscriptionPanel card text the UAT steps name", () => {
     renderPanel();
 
     await screen.findByRole("button", { name: /Manage billing/i });
-    expect(screen.getByText("Legendary for Life — access never expires", { selector: "span" })).toBeTruthy();
+    // Said once, in the badge: the separate note under it repeated it (UAT of PR #1952, T1).
+    expect(screen.getAllByText(/access never expires/i)).toHaveLength(1);
     expect(screen.getByText("legendary for life")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Reactivate Subscription/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Switch to Annual/i })).toBeNull();
