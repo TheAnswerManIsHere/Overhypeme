@@ -314,7 +314,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "submitting-facts",
     "section": "why-is-there-a-verification-step",
     "sectionTitle": "Why is there a verification step?",
-    "text": "Why is there a verification step? Before you can write, there's a quick check that you're a person, not a bot. You complete it once and then the writing box opens."
+    "text": "Why is there a verification step? There's a quick check that you're a person, not a bot. You complete it once, when you set up your account. If you haven't yet, it appears here before the writing box opens."
   },
   {
     "doc": "submitting-facts",
@@ -464,7 +464,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "i-forgot-my-password",
     "sectionTitle": "I forgot my password",
-    "text": "I forgot my password Choose Forgot password? on the sign-in page and enter your email. If an account with that email has a password, we send a link to set a new one. The link expires, so use it soon. If you only ever signed in with Google or Apple, you don't have a password. Sign in with Google or Apple, then set one under Sign-in Methods on your profile if you'd like one."
+    "text": "I forgot my password Choose Forgot password? on the sign-in page and enter your email. If an account uses that email, we send a link to set a new password. The link expires, so use it soon. If you only ever signed in with Google or Apple, you don't have a password yet. The same link sets your first one, or sign in with Google or Apple and set one under Sign-in Methods on your profile."
   },
   {
     "doc": "signing-in",
@@ -578,7 +578,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "contacting-us",
     "section": "should-i-contact-you-or-report-something",
     "sectionTitle": "Should I contact you or report something?",
-    "text": "Should I contact you or report something? To tell us about a meme, Overhype, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of every page. See Reporting something ."
+    "text": "Should I contact you or report something? To tell us about a meme, Overhype, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of the site's pages. See Reporting something ."
   },
   {
     "doc": "contacting-us",
@@ -596,7 +596,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "reporting",
     "section": "how-do-i-report-something",
     "sectionTitle": "How do I report something?",
-    "text": "How do I report something? Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report . The Report something link is at the bottom of every page."
+    "text": "How do I report something? Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report . The Report something link is at the bottom of the site's pages."
   },
   {
     "doc": "reporting",
@@ -626,13 +626,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "reporting",
     "section": "what-if-something-of-mine-was-reported",
     "sectionTitle": "What if something of mine was reported?",
-    "text": "What if something of mine was reported? While a report about your item is reviewed, it stays in your Library marked Hidden while we review a report . It can't be shared or reused then, but you can still delete it. If something of yours was removed for copyright and you believe that was a mistake, the email we sent you has a link to a Counter-notice form. It's made under penalty of perjury, and we pass it, with your name and contact details, to the person who complained. Read the Copyright Policy first."
+    "text": "What if something of mine was reported? Some reports, such as one about a minor or an intimate picture, hide your item while we review them. It stays in your Library marked Hidden while we review a report . It can't be shared or reused then, but you can still delete it. If something of yours was removed for copyright and you believe that was a mistake, the email we sent you has a link to a Counter-notice form. It's made under penalty of perjury, and we pass it, with your name and contact details, to the person who complained. Read the Copyright Policy first."
   },
   {
     "doc": "privacy-and-terms",
     "section": "privacy-and-terms",
     "sectionTitle": "Privacy and terms",
-    "text": "Privacy and terms Our legal pages say what you agree to when you use Overhype.me, what we do with your information, and what's allowed. Links to all of them are at the bottom of every page."
+    "text": "Privacy and terms Our legal pages say what you agree to when you use Overhype.me, what we do with your information, and what's allowed. Links to all of them are at the bottom of the site's pages."
   },
   {
     "doc": "privacy-and-terms",
@@ -644,7 +644,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "privacy-and-terms",
     "section": "what-happens-when-a-document-changes",
     "sectionTitle": "What happens when a document changes?",
-    "text": "What happens when a document changes? If the Terms of Service or Privacy Policy change, we ask you once to agree to the new version before you post, vote or make memes again. You can keep browsing in the meantime."
+    "text": "What happens when a document changes? If the Terms of Service or Privacy Policy change in a way you need to agree to, we ask you once to agree to the new version before you post, vote or make memes again. You can keep browsing in the meantime."
   },
   {
     "doc": "privacy-and-terms",
@@ -662,6 +662,6 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "privacy-and-terms",
     "section": "how-do-i-report-something-that-breaks-the-rules",
     "sectionTitle": "How do I report something that breaks the rules?",
-    "text": "How do I report something that breaks the rules? Use Report something , linked at the bottom of every page. Go to the report page , or see Reporting something for how it works."
+    "text": "How do I report something that breaks the rules? Use Report something , linked at the bottom of the site's pages. Go to the report page , or see Reporting something for how it works."
   }
 ];

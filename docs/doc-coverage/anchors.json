@@ -2674,13 +2674,6 @@
     {
       "doc": "manual/11-admin-console.md",
       "section": "Why it works this way",
-      "text": "Product-wide settings and tier-specific permissions are split into two screens because they answer different questions.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/11-admin-console.md",
-      "section": "Why it works this way",
       "text": "The enrichment field reference is generated instead of hand-written",
       "kind": "not-a-name",
       "reason": "emphasis"
@@ -2724,13 +2717,6 @@
       "doc": "manual/11-admin-console.md",
       "section": "Boundaries & known limitations",
       "text": "There's no dedicated screen for browsing or managing every meme the way there is for facts.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/11-admin-console.md",
-      "section": "Boundaries & known limitations",
-      "text": "A small handful of settings tied to legal/safety reporting are visible in the general settings screen but can't actually be changed yet",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -2950,14 +2936,7 @@
     {
       "doc": "manual/12-background-work.md",
       "section": "Boundaries & known limitations",
-      "text": "A crashed job is recovered, but on a deliberate delay.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/12-background-work.md",
-      "section": "Boundaries & known limitations",
-      "text": "on a deliberate delay",
+      "text": "A crashed job is recovered, but not the moment it goes quiet.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -3026,34 +3005,6 @@
     {
       "doc": "manual/2-content-lifecycle.md",
       "section": "How it works",
-      "text": "From the admin console",
-      "kind": "not-a-name",
-      "reason": "description"
-    },
-    {
-      "doc": "manual/2-content-lifecycle.md",
-      "section": "How it works",
-      "text": "Via API key",
-      "kind": "not-a-name",
-      "reason": "description"
-    },
-    {
-      "doc": "manual/2-content-lifecycle.md",
-      "section": "How it works",
-      "text": "dedupe by exact (normalized) text",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/2-content-lifecycle.md",
-      "section": "How it works",
-      "text": "Importing only loads the review queue — it never publishes anything.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/2-content-lifecycle.md",
-      "section": "How it works",
       "text": "moderation-prep pipeline",
       "kind": "not-a-name",
       "reason": "term"
@@ -3111,13 +3062,6 @@
     {
       "doc": "manual/2-content-lifecycle.md",
       "section": "Why it works this way",
-      "text": "Bulk import's dedupe is exact-text and silent, because there's no judgment call to make on an exact match.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/2-content-lifecycle.md",
-      "section": "Why it works this way",
       "text": "Grammar normalization runs again at the server, even though the client already showed a preview of it.",
       "kind": "not-a-name",
       "reason": "emphasis"
@@ -3126,20 +3070,6 @@
       "doc": "manual/2-content-lifecycle.md",
       "section": "Boundaries & known limitations",
       "text": "Duplicate detection is advisory, not a gate.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/2-content-lifecycle.md",
-      "section": "Boundaries & known limitations",
-      "text": "Bulk import's dedupe only catches exact, post-normalization text.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/2-content-lifecycle.md",
-      "section": "Boundaries & known limitations",
-      "text": "Bulk import's dedupe is a same-request guard, not a database constraint.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -3902,14 +3832,7 @@
     {
       "doc": "manual/5-visual-pipeline.md",
       "section": "Boundaries & known limitations",
-      "text": "The AI's read on how well a fact suits its identity material is advisory only — it never blocks a render.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/5-visual-pipeline.md",
-      "section": "Boundaries & known limitations",
-      "text": "The admin preview of the compiled prompt runs through the same code as a real render, but isn't guaranteed to produce byte-identical output",
+      "text": "The admin preview of the compiled prompt runs through the same code as a real render, and makes no AI call",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -3930,7 +3853,7 @@
     {
       "doc": "manual/6-meme-and-video-studio.md",
       "section": "Why it works this way",
-      "text": "Saving a recipe instead of a picture keeps a meme current.",
+      "text": "Storing the finished picture at save keeps a meme as it was made.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4014,14 +3937,14 @@
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Boundaries & known limitations",
-      "text": "There's no public profile page for any user",
+      "text": "A creator page lists only what its member has made public",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Boundaries & known limitations",
-      "text": "Rich link previews only exist for meme links.",
+      "text": "Rich link previews exist only for memes, Overhypes, facts and creator pages.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4073,7 +3996,7 @@
     {
       "doc": "manual/8-community-and-engagement.md",
       "section": "Why it works this way",
-      "text": "Comments get a lighter review process than facts, but still always a human one.",
+      "text": "Comments get a lighter review process than facts, and a person still decides every comment that is held.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4094,7 +4017,7 @@
     {
       "doc": "manual/8-community-and-engagement.md",
       "section": "Boundaries & known limitations",
-      "text": "You can't edit or delete your own comment once it's posted.",
+      "text": "You can't edit your own comment once it's posted.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4374,7 +4297,7 @@
     {
       "doc": "manual/9-accounts-and-auth.md",
       "section": "Boundaries & known limitations",
-      "text": "A member can't yet delete one of their own comments.",
+      "text": "Deleting your own comment is for good.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
