@@ -13,56 +13,55 @@
 
 Once a fact exists, these are the surfaces that let anyone actually find
 it, read it personalized to them, rank it against others, and pass it
-along. Browsing, searching, and sharing a *fact* all work without an
-account. Sharing a *meme* — beyond a plain copy-link — and saving anything
-to your own library both require being signed in.
+along. Browsing, searching, and sharing a *fact*, a meme or an Overhype all
+work without an account (only a signed-in share is recorded). Saving
+anything to your own library requires being signed in.
 
 ## How it works
 
 ### Home
 
-The home page shows two things: one fact at a time in a rotating
-[spotlight](../ai-context/glossary.md#spotlight), and a scrolling grid of the newest facts underneath. Both are
-drawn from the same shared pool every visitor sees — nobody gets a
+The home page is the [Facts page](../ai-context/glossary.md#facts-page): the public catalogue four ways, each a
+tab at its own address — Hot Now (the facts getting attention now), G.O.A.T
+(the best-[rated](../ai-context/glossary.md#rating) of all time), Freshly Minted (the newest) and Discover
+(a shuffled order). The bare address opens Hot Now once enough facts are hot,
+and G.O.A.T until then. Every tab is drawn from the same shared pool every
+visitor sees — nobody gets a
 different set of facts because of who they are. What *does* change per
 visitor is purely cosmetic: once you've typed a name (and Overhype.me has
 inferred or you've picked pronouns for it), every fact on the page
 re-renders with that name and those pronouns substituted in. The
 underlying set of facts you're looking at never changes based on that.
 
-The spotlight isn't a strict "best fact first" — it favors facts with a
-better [rating](../ai-context/glossary.md#rating), but leans random rather than always showing the single
-top-rated fact, so repeat visits (and hitting "next") don't just show the
-same handful of facts over and over. There's no infinite scroll or "load
-more" anywhere on the public site — what loads on first visit is what you
-get.
+A Hot Now or G.O.A.T card carries the fact's real rank in that tab. Every
+tab ends in a "Load more" button rather than scrolling on forever.
 
 ### Search
 
-Typing into search looks for those words anywhere in a fact's text — a
-straightforward text match, not a smarter relevance search, so results
-always come back newest-first rather than "best match first." Typing a
-hashtag (with a `#`) searches for exactly that tag instead, and this is
-one of two ways hashtag browsing actually happens day to day: a hashtag
-pill on a [fact card](../ai-context/glossary.md#fact-card) sends you to a search for that tag, while the
-hashtag rail on the home page filters the home
-feed itself in place, without leaving the page. There's no dedicated
+Typing into search looks for those words in facts and their hashtags — a
+straightforward text match, not a smarter relevance search — and also finds
+creators, hashtags, memes and Overhypes, with the results grouped by type.
+Facts where every word you typed starts a word come first, then the
+better-rated ones; memes and Overhypes come back newest-first. A search of
+only hashtags (with a `#`) takes you to the Facts page filtered by those
+tags instead, and that filter is how hashtag browsing actually happens day
+to day: a hashtag pill on a [fact card](../ai-context/glossary.md#fact-card) and the hashtag rail on the
+Facts page both filter the Facts page by tag. There's no dedicated
 hashtag directory page.
 
 ### Top Facts (the leaderboard)
 
-The [Top Facts](../ai-context/glossary.md#top-facts) page ranks facts by their rating, all time. There's
+The old [Top Facts](../ai-context/glossary.md#top-facts) page is now the Facts page's G.O.A.T tab, which
+ranks facts by their rating, all time, and the old address leads there. There's
 no ranking of *people* anywhere on the site — no user leaderboard, only a
 fact leaderboard.
 
-### Your library, not a public profile
+### Your library, and your public creator page
 
-There's no page where you can see a list of everything a particular
-person has made — Overhype.me doesn't have public profile pages. That
-doesn't mean someone else's public memes are hidden from you: you can
-still see a public meme wherever it's shared or attached to a fact, the
-same as anyone. What's missing is a single page that rounds all of one
-person's activity up in one place — that view exists only for your own
+Every member has a public creator page at their handle (`/@handle`): their
+name, how long they've been a member, and what they've made public — memes,
+Overhypes and approved facts — newest first. Nothing private is listed
+there. The fuller view of one person's activity exists only for your own
 account, as your private library: the facts you've submitted or liked,
 the memes and images you've made, and your search history, visible only
 to you, when you're signed in. Your account settings (name, sign-in
@@ -76,13 +75,13 @@ meme's own image, a title, a description, not just a bare link. A private
 meme's link doesn't get that treatment for anyone who can't already see
 it — the preview machinery respects the same privacy rule the meme itself
 does, rather than leaking a look at something private through the
-preview. Either way, this is specific to meme links; sharing a link to a
-fact, a search, or the home page itself doesn't currently produce a rich
-preview at all.
+preview. Overhypes, facts and creator pages get a rich preview too (a fact
+link that names a friend shows the fact written for them); a link to a
+search or to the home page itself doesn't produce one.
 
 Sharing itself works a few ways depending on where you start: copying a
-link, tapping a platform's share button, or (on a fact specifically)
-sending an invite by email, which links the friend to that fact on
+link, tapping a platform's share button, or sending an invite by email,
+which links the friend to what you shared on
 Overhype.me's own address (see Boundaries below). Sharing a meme is deliberately different
 from sharing a fact: a meme is a finished, already-rendered thing you're
 passing along as-is, while sharing a *fact* rewrites the link so the
@@ -92,7 +91,7 @@ them.
 ### Counting the friends who open a share
 
 Every link Overhype.me hands out for sharing — a fact, a meme, an
-[Overhype](../ai-context/glossary.md#overhype), the emailed invite to a fact, copied or sent through a
+[Overhype](../ai-context/glossary.md#overhype), an emailed invite, copied or sent through a
 platform's share button — carries one small marker that says only "this
 link was shared". When a page loads with that marker, it tells the server
 once per browser session and then takes the marker out of the address bar,
@@ -114,7 +113,7 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
 
 - **The feed is the same for everyone on purpose.** If different visitors
   saw different facts, "the fact everyone's talking about right now" would
-  stop being a shared thing — the spotlight and the leaderboard only work
+  stop being a shared thing — Hot Now and G.O.A.T only work
   as social objects because everyone is looking at the same pool, just
   reading it with their own name in it.
 - **Search is a plain text match today, not a smarter relevance search.**
@@ -147,16 +146,15 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   before launch (the record is in [`docs/retired/`](../retired/README.md)).
 - **"Send by email" sends a link on Overhype.me's own address.** Until
   2026-11-21 every email invite failed because of placeholder settings
-  (#374). Now the email always points at the home page or the fact being
-  shared, personalised with the friend's name, on the site's own address,
-  whatever page address the sender's browser was on.
-- **There's no public profile page for any user** — nowhere can you see a
-  rounded-up view of everything a particular person has made, yours
-  included. This doesn't mean everyone's content is invisible to
-  everyone else: a public meme is still visible wherever it's shared or
-  attached to a fact, the same as any public meme.
-- **[Rich link previews](../ai-context/glossary.md#rich-preview) only exist for meme links.** Sharing a fact page,
-  a search result, or the home page itself doesn't produce a preview
+  (#374). Now the email always points at the home page, a fact, a meme or an
+  Overhype, on the site's own address, whatever page address the sender's
+  browser was on; a link to the home page or a fact is personalised with the
+  friend's name.
+- **A creator page lists only what its member has made public** — public
+  memes, Overhypes and approved facts. Everything else, private items
+  included, is visible only to its maker, in their own library.
+- **[Rich link previews](../ai-context/glossary.md#rich-preview) exist only for memes, Overhypes, facts and creator pages.**
+  Sharing a search result or the home page itself doesn't produce a preview
   image/description the way sharing a meme does.
 - **"Friend links opened" is approximate, and has no history before it began.** One
   friend opening a link in two browsers counts twice; a shared link opened

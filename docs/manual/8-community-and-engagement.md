@@ -12,9 +12,9 @@
 
 ## What it does
 
-Once a fact exists, this is how people respond to it: rating it up or
-down, leaving a comment, and hearting a meme or a comment someone else
-made. It's also where you find out what happened to your own submitted
+Once a fact exists, this is how people respond to it: reacting to it
+(which is how a fact is rated), leaving a comment, and reacting to a meme,
+an Overhype or a comment someone else made. It's also where you find out what happened to your own submitted
 facts and comments — approved, rejected, or still waiting — through a
 personal [activity feed](../ai-context/glossary.md#activity-feed).
 
@@ -22,30 +22,34 @@ personal [activity feed](../ai-context/glossary.md#activity-feed).
 
 ### Rating a fact
 
-Rating is a simple up or down, not a star scale — and it's a toggle:
-tapping your existing rating again removes it, tapping the other one
-flips it. You can only have one active rating on a given fact at a time.
-Ratings feed directly into that fact's overall standing the moment you
-cast one — there's no waiting for a batch process — which is what
-determines where it lands on the leaderboard and how often it turns up
-in the rotating [spotlight](../ai-context/glossary.md#spotlight) on the home page. Search doesn't currently
-factor rating in at all — it's always newest-first, regardless of how a
-fact is rated (see [`7-public-site-and-sharing.md`](./7-public-site-and-sharing.md)).
+Rating a fact means reacting to it, not a star scale: five counted
+reactions (👍 🔥 😂 ❤️ 🤯), which you can hold together, and a small 👎 you
+can only hold on its own — turning it on clears the others, and turning any
+of the five on clears it. Each one is a toggle: tap it again to remove it.
+Holding any of the five counts as a vote up and holding 👎 as a vote down,
+and these feed directly into that fact's overall standing the moment you
+react — there's no waiting for a batch process — which is what determines
+where it lands on the G.O.A.T tab and, among equally good matches, how high
+it comes in search (see [`7-public-site-and-sharing.md`](./7-public-site-and-sharing.md)).
 
 ### Leaving a comment
 
 Writing a comment asks you to prove you're a person (a quick
 verification step) before it's accepted, unless your account is
-exempted from that. Every comment goes into a [review queue](../ai-context/glossary.md#review-queue) and only
-becomes visible to other readers once a human moderator approves it —
-there's no way to skip that step, and once a comment is posted you can't
-edit or take it back yourself.
+exempted from that. A new member's comments go into a [review queue](../ai-context/glossary.md#review-queue) and only
+become visible to other readers once a moderator approves them. Once a
+person has approved a few of a member's comments, that member is trusted:
+their comments are checked by an AI screen and post at once unless it holds
+them, and a held one waits for a moderator. An admin's comments post at
+once. You can't edit a comment once it's posted, but you can delete your
+own, for everyone; that can't be undone.
 
 ### Hearting something
 
-Hearting a meme and hearting a comment are the exact same action under
-the hood, just pointed at different things — one mechanism handles both.
-Tap to heart, tap again to un-heart.
+A heart is one of those same reactions. The one reaction row — the five
+counted reactions and 👎 — sits under facts, memes, Overhypes and comments
+alike, just pointed at different things, and one mechanism handles them
+all. Tap a reaction to turn it on, tap it again to turn it off.
 
 ### Your activity feed
 
@@ -62,8 +66,8 @@ child-safety matter, including the owners of Overhypes made from such a
 fact. A member's own
 just-done actions (posting, submitting, voting) are not listed: they
 already know. Each entry is stored as structured data and worded when the
-feed is read, so the filter finds exactly the words on the card. Unlike most of the public site, this page has real
-next-page/previous-page navigation rather than a single fixed list.
+feed is read, so the filter finds exactly the words on the card. Unlike the site's other lists, which end in a "Load more" button, this page has real
+next-page/previous-page navigation.
 
 ## Why it works this way
 
@@ -72,12 +76,13 @@ next-page/previous-page navigation rather than a single fixed list.
   point of rating something is to move it up or down in what other
   people see next — if that took a while to take effect, the connection
   between casting a vote and its visible impact would be lost.
-- **Comments get a lighter review process than facts, but still always a
-  human one.** A comment doesn't carry the same weight as a whole new
+- **Comments get a lighter review process than facts, and a person still
+  decides every comment that is held.** A comment doesn't carry the same weight as a whole new
   fact entering the product — it doesn't need the fuller review a
   submitted fact goes through (see [`3-moderation.md`](./3-moderation.md))
-  — but it's still text anyone can write and everyone can read, so it
-  still gets a person's eyes on it before it's public.
+  — but it's still text anyone can write and everyone can read, so a new
+  member's comments get a person's eyes on them before they're public, and
+  a trusted member's are screened first.
 - **Hearting a meme and hearting a comment share one mechanism because
   they're the same underlying act** — approving of something with a
   single tap — aimed at two different kinds of content. Building that
@@ -90,8 +95,8 @@ next-page/previous-page navigation rather than a single fixed list.
 
 ## Boundaries & known limitations
 
-- **You can't edit or delete your own comment once it's posted.** If you
-  need to correct or remove one, there's currently no self-service way.
+- **You can't edit your own comment once it's posted.** You can delete
+  it, for everyone, but that can't be undone.
 - **A reaction you receive is counted, never attributed.** The feed says
   how many people reacted to an item that day, never who, and a 👎 or a
   reaction on a comment tells you nothing.
@@ -108,8 +113,8 @@ next-page/previous-page navigation rather than a single fixed list.
   types.
 - Related: [`3-moderation.md`](./3-moderation.md) (the separate, fuller fact
   moderation pipeline), [`7-public-site-and-sharing.md`](./7-public-site-and-sharing.md)
-  (how a fact's rating feeds the leaderboard and the home spotlight —
-  not search).
+  (how a fact's rating feeds the G.O.A.T tab and the order of search
+  results).
 
 **Next:** chapter 9 — [`9-accounts-and-auth.md`](./9-accounts-and-auth.md),
 sign-in methods, the account lifecycle, verification and password
