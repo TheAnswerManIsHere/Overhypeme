@@ -111,17 +111,6 @@ const STALE_LOCAL_STATE_MESSAGE =
   "The membership details below may be out of date for a minute or two — they'll correct themselves automatically.";
 
 /**
- * How long we keep re-checking after a stale response, in ms from the mutation.
- *
- * The tail has to outlast the BACKGROUND work, not the caller's deadline. When
- * the server abandons its wait at 10s the refresh keeps going — lease
- * acquisition, then a bounded retrieval phase, then the apply — so a fixed set
- * of rechecks ending at 20s could see nothing but the old projection and leave
- * the banner up forever even though the state converged at 40s. These cover the
- * server's own worst case with room to spare, and stop as soon as the mutation's
- * settled predicate holds.
- */
-/**
  * A re-read of the membership failed (Issue #1870). The card keeps what it last
  * knew rather than drawing a failed read as a downgrade to Free, and says so
  * without claiming that any change was accepted, which the stale-state notice
@@ -152,6 +141,17 @@ interface ConfirmTarget {
   lifetime: boolean;
 }
 
+/**
+ * How long we keep re-checking after a stale response, in ms from the mutation.
+ *
+ * The tail has to outlast the BACKGROUND work, not the caller's deadline. When
+ * the server abandons its wait at 10s the refresh keeps going — lease
+ * acquisition, then a bounded retrieval phase, then the apply — so a fixed set
+ * of rechecks ending at 20s could see nothing but the old projection and leave
+ * the banner up forever even though the state converged at 40s. These cover the
+ * server's own worst case with room to spare, and stop as soon as the mutation's
+ * settled predicate holds.
+ */
 const STALE_RECHECK_DELAYS_MS = [2000, 5000, 10000, 20000, 35000, 50000, 70000, 90000];
 
 interface ConfirmDialogProps {
@@ -381,6 +381,20 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
     setPortalLoading(false);
   }
 
+  /**
+   * A refused confirmation: a changed target discards the dialog and re-reads
+   * (the server has already repaired its own state, so a second click is
+   * deliberate); any other refusal is said inside the dialog, which stays open.
+   */
+  function refuseConfirmation(message: string, targetChanged: boolean | undefined) {
+    if (targetChanged) {
+      discardConfirmation(message);
+      void fetchSubData();
+    } else {
+      setDialogError(message);
+    }
+  }
+
   async function handleCancel() {
     const target = confirmTarget;
     if (!target) return;
@@ -397,15 +411,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       });
       const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
       if (!resp.ok) {
-        // The server refused because the subscription it would have acted on is
-        // not the one we were showing — it has already repaired its own state,
-        // so refetching makes the panel truthful and a second click deliberate.
-        if (data.targetChanged) {
-          discardConfirmation(actionFailure(resp.status, data));
-          void fetchSubData();
-        } else {
-          setDialogError(actionFailure(resp.status, data));
-        }
+        refuseConfirmation(actionFailure(resp.status, data), data.targetChanged);
       } else {
         // Optimistically flip cancelAtPeriodEnd so the button hides immediately
         // without waiting for the Stripe webhook to update the sync table.
@@ -484,8 +490,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
     setError(null);
     setDialogError(null);
     setProrationPreview(null);
-    if (!displayedSubscriptionId) return;
-    const target: ConfirmTarget = { subscriptionId: displayedSubscriptionId, lifetime: isLifetime };
+    const target = captureTarget();
+    if (!target) return;
 
     // Find annual price from plans
     const annualPriceId = findAnnualPriceId(plans, price?.id);
@@ -505,10 +511,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       const data = (await resp.json().catch(() => null)) as (ProrationPreview & { targetChanged?: boolean }) | null;
       // A failure is said in the dialog the member opened, which stays open (Issue #1820),
       // except a changed target: that preview priced nothing the member is looking at.
-      if (!resp.ok && data?.targetChanged) {
-        discardConfirmation(failureCopy(failureOf(resp.status, data), PREVIEW_FAILED));
-        void fetchSubData();
-      } else if (!resp.ok || !data) setDialogError(failureCopy(failureOf(resp.status, data), PREVIEW_FAILED));
+      if (!resp.ok || !data) refuseConfirmation(failureCopy(failureOf(resp.status, data), PREVIEW_FAILED), data?.targetChanged);
       else setProrationPreview(data);
     } catch (err) {
       setDialogError(failureCopy(err, PREVIEW_FAILED));
@@ -534,15 +537,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
       });
       const data = (await resp.json().catch(() => ({}))) as { subscription?: unknown; localStateStale?: boolean; targetChanged?: boolean };
       if (!resp.ok) {
-        // The server refused because the subscription it would have acted on is
-        // not the one we were showing — it has already repaired its own state,
-        // so refetching makes the panel truthful and a second click deliberate.
-        if (data.targetChanged) {
-          discardConfirmation(actionFailure(resp.status, data));
-          void fetchSubData();
-        } else {
-          setDialogError(actionFailure(resp.status, data));
-        }
+        refuseConfirmation(actionFailure(resp.status, data), data.targetChanged);
       } else {
         setShowSwitchDialog(false);
         setConfirmTarget(null);
@@ -623,15 +618,13 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   // amount is the honest answer until the sync catches up.
   const priceAgreesWithPlan = price?.recurring?.interval === planInterval;
 
-  const planLabel = isLifetime
-    ? "Legendary for Life"
-    : planInterval === "year" ? "Annual"
-    : planInterval === "month" ? "Monthly"
-    : "Legendary";
+  const intervalLabel = planInterval === "year" ? "Annual" : planInterval === "month" ? "Monthly" : "Legendary";
+  const planLabel = isLifetime ? "Legendary for Life" : intervalLabel;
 
-  // isMonthly: on a monthly plan. A lifetime member reaches the switch only through
-  // `showSubscriptionControls`, which needs a qualifying subscription (Issue #1870).
-  const isMonthly = isLegendary && planInterval === "month";
+  // The subscription shown is on a monthly plan. Says nothing about who may switch:
+  // the switch sits inside `subscriptionControls`, which `showSubscriptionControls`
+  // gates for every member, lifetime included (Issue #1870).
+  const onMonthlyPlan = planInterval === "month";
   const annualPriceAvailable = findAnnualPriceId(plans, price?.id) !== null;
   const savingsPercent = getAnnualSavingsPercent(plans, price);
 
@@ -671,12 +664,18 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
     if (!unchanged) discardConfirmation(DETAILS_CHANGED_MESSAGE);
   }, [confirmTarget, displayedSubscriptionId, isLifetime, discardConfirmation]);
 
+  /** What a confirmation opened now is opened on, or null with no subscription shown. */
+  function captureTarget(): ConfirmTarget | null {
+    return displayedSubscriptionId ? { subscriptionId: displayedSubscriptionId, lifetime: isLifetime } : null;
+  }
+
   function openCancelDialog() {
-    if (!displayedSubscriptionId) return;
+    const target = captureTarget();
+    if (!target) return;
     setError(null);
     setDialogError(null);
     setCancelSuccessMessage(null);
-    setConfirmTarget({ subscriptionId: displayedSubscriptionId, lifetime: isLifetime });
+    setConfirmTarget(target);
     setShowCancelDialog(true);
   }
 
@@ -698,7 +697,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   const subscriptionControls = showSubscriptionControls && !cancelAtPeriodEnd && (
     <div className="flex flex-col gap-3 pt-1">
       {/* Monthly-to-annual switch */}
-      {isMonthly && annualPriceAvailable && (
+      {onMonthlyPlan && annualPriceAvailable && (
         <PausedWhenReadOnly>
         <Button
           variant="outline"
@@ -840,7 +839,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
               <p className="font-bold text-sm text-foreground">
                 Your subscription
                 <span className="font-normal text-muted-foreground">
-                  {" · "}{planInterval === "year" ? "Annual" : planInterval === "month" ? "Monthly" : "Legendary"}
+                  {" · "}{intervalLabel}
                 </span>
               </p>
               {priceLine}

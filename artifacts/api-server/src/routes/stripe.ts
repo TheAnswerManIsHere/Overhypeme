@@ -21,7 +21,7 @@ import {
   runNotifications,
 } from "../lib/membershipRefresh";
 import { runBoundedApply } from "../lib/membershipLease";
-import { hasQualifyingLifetimeSource, loadSourceSnapshots } from "../lib/membershipSources";
+import { loadSourceSnapshots } from "../lib/membershipSources";
 import {
   QUALIFIABLE_SUBSCRIPTION_STATUSES,
   getEffectiveMembership,
@@ -883,8 +883,9 @@ router.post("/stripe/portal", async (req: Request, res: Response) => {
  * and tells the client to refetch.
  */
 type MutationTarget =
-  | { kind: "subscription"; subscription: Stripe.Subscription }
-  | { kind: "none" }
+  /** `hasLifetime` is from the same selection as the target (Issue #1870), so the two never disagree. */
+  | { kind: "subscription"; subscription: Stripe.Subscription; hasLifetime: boolean }
+  | { kind: "none"; hasLifetime: boolean }
   | { kind: "target_changed" }
   /** Stripe confirmed it does not have the subscription our record names (Issue #1820). */
   | { kind: "missing_at_provider" };
@@ -928,7 +929,7 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   // and mutated through the other. One client per request means one mode
   // snapshot across selection, price validation, mutation and refresh.
   const selected = await selectMembershipSubscription(userId);
-  if (!selected.qualifies || !selected.source?.providerRef) return { kind: "none" };
+  if (!selected.qualifies || !selected.source?.providerRef) return { kind: "none", hasLifetime: selected.hasLifetime };
 
   const live = await retrieveSubscription(stripe, userId, selected.source.providerRef);
   if (live === "missing") return { kind: "missing_at_provider" };
@@ -942,7 +943,7 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   // an OLDER, actually-qualifying subscription kept billing. Asking the
   // qualification question means this gate and the derivation agree by
   // construction.
-  if (QUALIFIABLE_SUBSCRIPTION_STATUSES.has(live.status)) return { kind: "subscription", subscription: live };
+  if (QUALIFIABLE_SUBSCRIPTION_STATUSES.has(live.status)) return { kind: "subscription", subscription: live, hasLifetime: selected.hasLifetime };
 
   // Local state was stale. Repair it authoritatively, then reselect ONCE — one
   // retry, not a loop: if the second selection is also stale, something is
@@ -954,7 +955,7 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   await refreshSubscriptionSourceAfterMutation(stripe, live.id);
 
   const reselected = await selectMembershipSubscription(userId);
-  if (!reselected.qualifies || !reselected.source?.providerRef) return { kind: "none" };
+  if (!reselected.qualifies || !reselected.source?.providerRef) return { kind: "none", hasLifetime: reselected.hasLifetime };
 
   // A DIFFERENT subscription is now the right target — but it is not the one the
   // user was looking at when they clicked, so acting on it would be acting
@@ -965,8 +966,8 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   const fresh = await retrieveSubscription(stripe, userId, reselected.source.providerRef);
   if (fresh === "missing") return { kind: "missing_at_provider" };
   return QUALIFIABLE_SUBSCRIPTION_STATUSES.has(fresh.status)
-    ? { kind: "subscription", subscription: fresh }
-    : { kind: "none" };
+    ? { kind: "subscription", subscription: fresh, hasLifetime: reselected.hasLifetime }
+    : { kind: "none", hasLifetime: reselected.hasLifetime };
 }
 
 /** The 409 a route answers when its target moved out from under the click. */
@@ -1029,19 +1030,15 @@ async function resolveRequestedTarget(
   requested: { subscriptionId: unknown; lifetimeAssured?: boolean | null },
 ): Promise<Stripe.Subscription | null> {
   const target = await getMutationTarget(stripe, userId);
-  if (target.kind === "none" && (await hasQualifyingLifetimeSource(userId))) {
+  if (target.kind === "none" && target.hasLifetime) {
     res.status(400).json({ error: `Legendary for Life members do not have a recurring subscription to ${verb}` });
     return null;
   }
   if (respondUnactionable(res, target)) return null;
-  if (requested.subscriptionId !== target.subscription.id) { respondTargetChanged(res); return null; }
-  if (
-    requested.lifetimeAssured !== undefined &&
-    requested.lifetimeAssured !== (await hasQualifyingLifetimeSource(userId))
-  ) {
-    respondTargetChanged(res);
-    return null;
-  }
+  const stale =
+    requested.subscriptionId !== target.subscription.id ||
+    (requested.lifetimeAssured !== undefined && requested.lifetimeAssured !== target.hasLifetime);
+  if (stale) { respondTargetChanged(res); return null; }
   return target.subscription;
 }
 
