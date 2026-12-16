@@ -13,7 +13,6 @@ import { readSupportCredential, SUPPORT_VIEWING_HEADER } from "./lib/supportView
 import { inspectForSupportRefusal } from "./lib/supportViewingState";
 import { startMonitoring } from "./lib/sentry";
 import { recordLastSignIn } from "./lib/lastSignIn";
-import { installDevReloadHold } from "./lib/devReloadHold";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "@fontsource/inter/400.css";
@@ -28,11 +27,6 @@ import "./index.css";
 // A sign-in that just succeeded marks its method for this device's "Last used"
 // badge (Issue #846): every sign-in ends in a full page load, so once is enough.
 recordLastSignIn();
-
-// Development only: a lost live-update link (iPad Safari after Cmd+Tab) leaves
-// the page alone, as production does, instead of Vite reloading it
-// (lib/devReloadHold.ts). `import.meta.hot` is absent in a build.
-if (import.meta.hot) installDevReloadHold(import.meta.hot);
 
 // ---------------------------------------------------------------------------
 // Global fetch interceptor — attaches Authorization: Bearer <token> to every
