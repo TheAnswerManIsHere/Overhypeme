@@ -27,6 +27,7 @@ import { ANALYTICS_NOTICE_STORAGE } from "./helpers/dismissedNotices";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { focusInForm, navigateInApp, scrollLevelWith, startSentryFeedback, tappableAcross } from "./helpers/sentryFeedback";
 import { FACT_ID, FACT_TEXT, stubOverhypes } from "./helpers/overhypeStubs";
+import { boxOf } from "./helpers/box";
 
 const WIDTHS = [
   { name: "phone", viewport: { width: 390, height: 844 } },
@@ -72,11 +73,8 @@ for (const { name, viewport } of WIDTHS) {
         const { actor } = await mountFeedbackWidget(page);
         await expect(actor, "Sentry's feedback button is shown").toBeVisible();
 
-        const helpBox = await help.boundingBox();
-        const actorBox = await actor.boundingBox();
-        expect(helpBox).not.toBeNull();
-        expect(actorBox).not.toBeNull();
-        if (!helpBox || !actorBox) return;
+        const helpBox = await boxOf(help, "the help button");
+        const actorBox = await boxOf(actor, "Sentry's feedback button");
 
         expect(actorBox.x + actorBox.width, "Report a Bug is on the left half").toBeLessThanOrEqual(viewport.width / 2);
         expect(helpBox.x, "help is on the right half").toBeGreaterThanOrEqual(viewport.width / 2);
@@ -127,9 +125,8 @@ test.describe("Report a Bug and the first-visit analytics notice", () => {
     await expect(actor, "hidden while the notice is open").toBeHidden();
 
     const gotIt = notice.getByRole("button", { name: "Got it" });
-    const gotItBox = await gotIt.boundingBox();
-    expect(gotItBox).not.toBeNull();
-    if (gotItBox) expect(await isOnTopAtCentre(page, gotItBox, '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
+    const gotItBox = await boxOf(gotIt, "Got it");
+    expect(await isOnTopAtCentre(page, gotItBox, '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
 
     await gotIt.click();
     await expect(notice).toBeHidden();
@@ -144,9 +141,8 @@ test.describe("Report a Bug and the first-visit analytics notice", () => {
     await expect(notice).toBeVisible();
     const { actor } = await mountFeedbackWidget(page);
     await expect(actor).toBeVisible();
-    const gotItBox = await notice.getByRole("button", { name: "Got it" }).boundingBox();
-    expect(gotItBox).not.toBeNull();
-    if (gotItBox) expect(await isOnTopAtCentre(page, gotItBox, '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
+    const gotItBox = await boxOf(notice.getByRole("button", { name: "Got it" }), "Got it");
+    expect(await isOnTopAtCentre(page, gotItBox, '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
   });
 });
 

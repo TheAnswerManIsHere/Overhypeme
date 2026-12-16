@@ -40,6 +40,7 @@
  */
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { boxOf } from "./helpers/box";
 
 const RESOURCE_LABELS = ["Products", "Prices", "Plans"] as const;
 type ResourceLabel = (typeof RESOURCE_LABELS)[number];
@@ -678,8 +679,8 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
         modePanel.getByTestId("stripe-verification"),
         "PR577 step 1: the box should sit in the Stripe Mode panel with the toggle",
       ).toBeVisible();
-      const toggleBox = (await modeToggle.boundingBox())!;
-      const verificationBox = (await verification.boundingBox())!;
+      const toggleBox = (await boxOf(modeToggle));
+      const verificationBox = (await boxOf(verification));
       expect(
         verificationBox.y,
         "PR577 step 1: the box should sit beneath the mode toggle",

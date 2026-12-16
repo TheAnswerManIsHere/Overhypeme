@@ -14,6 +14,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { csrfToken } from "./helpers/testAccounts";
 import { HELP_CHAPTERS } from "../src/generated/help/manifest";
+import { boxOf } from "./helpers/box";
 
 const CHAPTER = "11-admin-console";
 const FRAGMENT = "managing-people";
@@ -137,13 +138,12 @@ test.describe("Admin · Help", () => {
     );
 
     // "Down the left on a wide screen": the nav ends before the content starts.
-    const navBox = await chapterNav.boundingBox();
-    const articleBox = await main.locator("article").boundingBox();
-    expect(navBox && articleBox, "the chapter list and the content should both have layout boxes").toBeTruthy();
+    const navBox = await boxOf(chapterNav, "the chapter list");
+    const articleBox = await boxOf(main.locator("article"), "the content");
     expect(
-      navBox!.x + navBox!.width,
-      `PR472 step 1: the chapter list (x=${navBox!.x}) should sit left of the content (x=${articleBox!.x})`,
-    ).toBeLessThanOrEqual(articleBox!.x);
+      navBox.x + navBox.width,
+      `PR472 step 1: the chapter list (x=${navBox.x}) should sit left of the content (x=${articleBox.x})`,
+    ).toBeLessThanOrEqual(articleBox.x);
   });
 
   // PR472 step 2.
@@ -204,15 +204,14 @@ test.describe("Admin · Help", () => {
 
     // ...and it must have landed ON the heading, near the top of the pane
     // rather than merely somewhere on screen.
-    const box = await heading.boundingBox();
-    expect(box, "the target heading should have a layout box").not.toBeNull();
+    const box = await boxOf(heading, "the target heading");
     const viewport = page.viewportSize();
     expect(viewport, "viewport size should be known").not.toBeNull();
     expect(
-      box!.y,
-      `the heading should be parked near the top (y=${box!.y}, viewport=${viewport!.height})`,
+      box.y,
+      `the heading should be parked near the top (y=${box.y}, viewport=${viewport!.height})`,
     ).toBeLessThan(viewport!.height / 2);
-    expect(box!.y, `the heading should not be scrolled off the top (y=${box!.y})`).toBeGreaterThan(-1);
+    expect(box.y, `the heading should not be scrolled off the top (y=${box.y})`).toBeGreaterThan(-1);
   });
 
   // PR472 step 13. "Tidily" is the recovery, not just the absence of a blank
@@ -429,10 +428,10 @@ test.describe("Admin · Help", () => {
       ).toHaveText(String(pending));
 
       // R3: collapse narrows the sidebar; each icon keeps a tooltip naming its page.
-      const wide = (await sidebar.boundingBox())!.width;
+      const wide = (await boxOf(sidebar)).width;
       await sidebar.getByRole("button", { name: /Collapse sidebar/i }).click();
       await expect
-        .poll(async () => (await sidebar.boundingBox())!.width, { message: `PR472 R3: the sidebar (was ${wide}px) should collapse` })
+        .poll(async () => (await boxOf(sidebar)).width, { message: `PR472 R3: the sidebar (was ${wide}px) should collapse` })
         .toBeLessThan(wide / 2);
       await expect(sidebar.locator("nav a span.flex-1"), "PR472 R3: collapsed, the labels should be gone").toHaveCount(0);
       const tooltips = await sidebar.locator("nav a > div").evaluateAll((ds) => ds.map((d) => d.getAttribute("title")));
@@ -458,7 +457,7 @@ test.describe("Admin · Help", () => {
       const signOut = header.getByRole("button", { name: "Sign Out" });
       await expect(viewSite, "PR472 R5: View Site should be in the top bar").toBeVisible();
       await expect(signOut, "PR472 R5: Sign Out should be in the top bar").toBeVisible();
-      expect((await viewSite.boundingBox())!.x, "PR472 R5: View Site should sit left of Sign Out").toBeLessThan((await signOut.boundingBox())!.x);
+      expect((await boxOf(viewSite)).x, "PR472 R5: View Site should sit left of Sign Out").toBeLessThan((await boxOf(signOut)).x);
       await viewSite.click();
       await expect
         .poll(() => new URL(page.url()).pathname, { message: "PR472 R5: View Site should go to the home page" })
