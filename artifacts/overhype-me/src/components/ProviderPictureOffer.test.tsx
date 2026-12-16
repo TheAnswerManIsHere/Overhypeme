@@ -5,6 +5,7 @@ import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-
 
 import { ProviderPictureOffer } from "./ProviderPictureOffer";
 import { PhotoConfirmationProvider } from "./PhotoConfirmationProvider";
+import { AI_PAUSED_LINE } from "@/lib/failure-copy";
 
 const refreshUser = vi.fn(async () => true);
 vi.mock("@workspace/replit-auth-web", () => ({
@@ -97,6 +98,16 @@ describe("ProviderPictureOffer (Q28 → 1)", () => {
     await screen.findByTestId("photo-confirmation-text");
     fireEvent.click(screen.getByTestId("photo-confirmation-confirm"));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Your Google picture could not be used." })));
+    expect(refreshUser).not.toHaveBeenCalled();
+  });
+
+  it("accepted while paid AI work is paused, says AI is paused, not to upload from the profile (#1928)", async () => {
+    serve(true, "paused");
+    renderWithHeader();
+    await screen.findByTestId("photo-confirmation-text");
+    fireEvent.click(screen.getByTestId("photo-confirmation-confirm"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: AI_PAUSED_LINE })));
+    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Your Google picture could not be used." }));
     expect(refreshUser).not.toHaveBeenCalled();
   });
 

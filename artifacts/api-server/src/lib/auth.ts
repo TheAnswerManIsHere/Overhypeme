@@ -271,6 +271,17 @@ export async function takeProviderPicture(sid: string): Promise<string | null> {
   return row?.picture ?? null;
 }
 
+/**
+ * Puts an offered provider picture back on a session whose answer could not be
+ * carried out yet (paid AI work paused, #1928), unless a newer one is there.
+ */
+export async function returnProviderPicture(sid: string, picture: string): Promise<void> {
+  await db.execute(sql`
+    UPDATE ${sessionsTable}
+       SET sess = jsonb_set(sess, '{providerPicture}', to_jsonb(${picture}::text))
+     WHERE sid = ${sid} AND NOT (sess ? 'providerPicture')`);
+}
+
 export async function deleteSession(sid: string): Promise<void> {
   await db.delete(sessionsTable).where(eq(sessionsTable.sid, sid));
 }

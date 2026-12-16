@@ -7,7 +7,7 @@ import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { copyProviderPictureIn, offerPictureFetcher, offerWaits, providerPictureCheck } from "../lib/providerPicture";
-import { FRESH_SIGN_IN_MS, takeProviderPicture } from "../lib/auth";
+import { FRESH_SIGN_IN_MS, returnProviderPicture, takeProviderPicture } from "../lib/auth";
 import {
   checkConfirmationVersion,
   confirmedPhotoPaths,
@@ -785,6 +785,9 @@ router.post("/users/me/provider-picture-offer", async (req: Request, res: Respon
   if (!picture) { res.status(404).json({ error: "no_offer" }); return; }
   if (!accept) { res.json({ outcome: "not_now" }); return; }
   const outcome = await copyProviderPictureIn(req.user.id, picture, offerPictureFetcher(), { confirmation: req.body.version });
+  // Paid AI work paused under the copy (#1928): the offer is put back, so it is
+  // made again once the pause lifts, as the paused line's "try again later" says.
+  if (outcome === "paused" && req.authSessionId) await returnProviderPicture(req.authSessionId, picture);
   res.json({ outcome });
 });
 

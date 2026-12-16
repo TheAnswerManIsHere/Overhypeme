@@ -16,6 +16,7 @@ import { legalAcceptedExpr } from "./legalAcceptance";
 import { invitedExpr } from "./seedParticipation";
 import { userLeaving } from "./contentVisibility";
 import { effectiveTierForRow } from "./membershipState";
+import { AI_PAUSED_CODE } from "./costLedger/pause";
 
 /** The most a provider picture may weigh: the photo upload route's own cap. */
 export const PROVIDER_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
@@ -34,6 +35,7 @@ export type CopyOutcome =
   | "refused_url"
   | "fetch_failed"
   | "rejected"
+  | "paused"
   | "failed";
 
 /**
@@ -82,8 +84,9 @@ export function __setOfferPictureFetcherForTests(fake: PictureFetcher): () => vo
  * its request is the member's and its response only records whether it
  * refused.
  */
-function pipelineContext(user: typeof usersTable.$inferSelect): { req: Request; res: Response; refused: () => number | null } {
+function pipelineContext(user: typeof usersTable.$inferSelect): { req: Request; res: Response; refused: () => { status: number | null; code: unknown } } {
   let status: number | null = null;
+  let code: unknown = null;
   const child = logger.child({ route: "provider-picture", userId: user.id });
   const req = {
     isAuthenticated: () => true,
@@ -95,18 +98,19 @@ function pipelineContext(user: typeof usersTable.$inferSelect): { req: Request; 
   } as unknown as Request;
   const res = {
     status(code: number) { status = code; return res; },
-    json() { return res; },
+    json(body: unknown) { code = (body as { code?: unknown } | null)?.code ?? null; return res; },
     setHeader() { return res; },
   } as unknown as Response;
-  return { req, res, refused: () => status };
+  return { req, res, refused: () => ({ status, code }) };
 }
 
 /**
  * Reasons an offer waits rather than ends: the account is still being set up
- * (onboarding, the Terms) or the check itself failed. Every other reason means
- * the picture can no longer become the member's photo.
+ * (onboarding, the Terms), the check itself failed, or paid AI work is paused
+ * (the stop or the tripwire), which the upload's safety check needs (#1928).
+ * Every other reason means the picture can no longer become the member's photo.
  */
-const OFFER_WAITS: ReadonlySet<CopyOutcome> = new Set(["not_eligible", "failed"]);
+const OFFER_WAITS: ReadonlySet<CopyOutcome> = new Set(["not_eligible", "failed", "paused"]);
 export function offerWaits(outcome: CopyOutcome): boolean { return OFFER_WAITS.has(outcome); }
 
 type Blocked = { blocked: CopyOutcome };
@@ -167,8 +171,11 @@ export async function copyProviderPictureIn(
     const { req, res, refused } = pipelineContext(user);
     const stored = await processAndStoreUserUpload(req, res, picture.bytes, picture.contentType, { variant: "avatar", confirmation: opts.confirmation });
     if (!stored) {
-      logger.info({ userId, status: refused() }, "[provider-picture] the upload pipeline refused the provider picture");
-      return "rejected";
+      const refusal = refused();
+      logger.info({ userId, status: refusal.status, code: refusal.code }, "[provider-picture] the upload pipeline refused the provider picture");
+      // The pause's refusal is not the picture's fault and passes (#1928):
+      // the member is told AI is paused, and the offer waits for the resume.
+      return refusal.code === AI_PAUSED_CODE ? "paused" : "rejected";
     }
     // Set only if the member still has no photo and has not turned the
     // default off: a choice made while this was being fetched wins (plan Q13:
