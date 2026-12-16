@@ -13,7 +13,7 @@
     {
       "doc": "help/account-status.md",
       "section": "Why am I asked to agree to the Terms again?",
-      "text": "Not now — just look around",
+      "text": "Not now \u2014 just look around",
       "kind": "name",
       "screen": "/account/terms",
       "render": "artifacts/overhype-me/src/pages/AcceptTerms.tsx",
@@ -183,7 +183,7 @@
     {
       "doc": "help/facts.md",
       "section": "How do comments work?",
-      "text": "Waiting for review · only you can see this",
+      "text": "Waiting for review \u00b7 only you can see this",
       "kind": "name",
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/components/facts/FactComments.tsx",
@@ -691,7 +691,7 @@
     {
       "doc": "help/home.md",
       "section": "What is the \"Welcome back\" fact?",
-      "text": "×",
+      "text": "\u00d7",
       "kind": "asserted",
       "screen": "/",
       "test": "artifacts/overhype-me/src/pages/Home.phone.test.tsx"
@@ -708,16 +708,6 @@
         "component": "ProfileCard",
         "name": "title"
       },
-      "count": 1
-    },
-    {
-      "doc": "help/hypium-and-membership.md",
-      "section": "What does Legendary give me?",
-      "text": "Made with AI",
-      "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
-      "channel": "text",
       "count": 1
     },
     {
@@ -1553,7 +1543,7 @@
     {
       "doc": "help/submitting-facts.md",
       "section": "What is the Advanced template option?",
-      "text": "Advanced — view & edit template",
+      "text": "Advanced \u2014 view & edit template",
       "kind": "name",
       "screen": "/submit",
       "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",

@@ -33,8 +33,6 @@ Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gi
 - No CAPTCHAs when you comment
 <!-- /derived -->
 
-The **Made with AI** mark on Overhypes always stays.
-
 ## How do I cancel or change my membership?
 
 Go to **Membership** on your profile. **Cancel Subscription** stops renewal, and you keep Legendary until the end of the period you've paid for. You can reactivate any time before then.

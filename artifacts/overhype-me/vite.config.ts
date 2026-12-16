@@ -211,6 +211,12 @@ export default defineConfig({
     strictPort: true,
     host: "0.0.0.0",
     allowedHosts: true,
+    // No live-update link, as in production: the page is never updated or
+    // reloaded by the dev server, and you reload it yourself to pick up a code
+    // change. With the link on, iPad Safari dropped it on every app switch and
+    // Vite then reloaded the page (docs/investigations/ipados-app-switch-reload.md;
+    // David, 2026-12-16: "How does it work in production? Just do that!").
+    ws: false,
     fs: {
       strict: true,
       deny: ["**/.*"],
