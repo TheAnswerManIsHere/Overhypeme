@@ -56,10 +56,14 @@ export interface StripeApi {
    * `lib/stripeCatalogue/` (`scripts/check-provider-seams.mjs`).
    */
   paymentLinks: Pick<Stripe["paymentLinks"], "list" | "listLineItems">;
-  /** `list`: the catalogue comparison's complete read (Phase 17, Plan 2, B3); only `lib/stripeCatalogue/` lists. */
-  prices: Pick<Stripe["prices"], "list" | "retrieve">;
-  /** `list`: as `prices`. */
-  products: Pick<Stripe["products"], "list" | "retrieve">;
+  /**
+   * `list`: the catalogue comparison's complete read (Phase 17, Plan 2, B3).
+   * `create` and `update` (archive): apply (B5). Only `lib/stripeCatalogue/`
+   * lists or writes (`scripts/check-provider-seams.mjs`).
+   */
+  prices: Pick<Stripe["prices"], "create" | "list" | "retrieve" | "update">;
+  /** `list`: as `prices`. `create` and `update` (archive, move the default price): apply (B5), as `prices`. */
+  products: Pick<Stripe["products"], "create" | "list" | "retrieve" | "update">;
   /** `list`: a credit pack's refunds, read when it is reconciled (launch Phase 7, increment 4). */
   refunds: Pick<Stripe["refunds"], "list">;
   subscriptionItems: Pick<Stripe["subscriptionItems"], "list">;
@@ -74,9 +78,9 @@ export interface StripeApi {
 }
 
 /**
- * What the catalogue client can reach (Phase 17, Plan 2, B2): reads of the
- * catalogue and the payment links that sell it, and nothing about a customer,
- * a payment or a subscription. Built for a named target by
+ * What the catalogue client can reach (Phase 17, Plan 2, B2): the catalogue —
+ * read, and from increment 2b written by apply (B5) — and the payment links
+ * that sell it, and nothing about a customer, a payment or a subscription. Built for a named target by
  * `getCatalogueStripeClient`, never from the active mode.
  */
 export type StripeCatalogueApi = Pick<StripeApi, "paymentLinks" | "prices" | "products">;
@@ -96,6 +100,8 @@ export type StripeSyncApi = Pick<
   | "processEvent"
   | "syncProducts"
   | "syncPrices"
+  /** One price or product re-read into the mirror after apply (Phase 17, Plan 2, B5). */
+  | "syncSingleEntity"
   | "syncPlans"
   | "syncCustomers"
   | "syncSubscriptions"

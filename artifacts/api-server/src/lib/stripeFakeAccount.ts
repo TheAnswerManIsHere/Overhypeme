@@ -517,6 +517,83 @@ export class FakeStripeAccount {
     return [this.emit("charge.dispute.closed", dispute, { status: before })];
   }
 
+  // ── The catalogue's writes (Phase 17, Plan 2, B5: apply) ─────────────────
+
+  /** Creates already answered, by idempotency key, as Stripe replays a create with the same key. */
+  private readonly catalogueIdempotent = new Map<string, string>();
+  /** Every catalogue write made, in order, for tests to read. */
+  readonly catalogueWrites: Array<{ op: string; id: string; params: Record<string, unknown> }> = [];
+
+  private invalid(message: string): Error {
+    return Object.assign(new Error(message), { type: "StripeInvalidRequestError", rawType: "invalid_request_error", statusCode: 400 });
+  }
+
+  createProduct(params: Stripe.ProductCreateParams, idempotencyKey?: string): Stripe.Product {
+    const replay = idempotencyKey ? this.catalogueIdempotent.get(idempotencyKey) : undefined;
+    if (replay) return this.products.get(replay)!;
+    const id = this.id("prod");
+    const product = {
+      id, object: "product", active: params.active ?? true, created: this.now, default_price: null,
+      description: params.description ?? null, images: [], livemode: this.livemode, marketing_features: [],
+      metadata: { ...(params.metadata as Record<string, string> | undefined) }, name: params.name,
+      package_dimensions: null, shippable: null, tax_code: null, type: "service", unit_label: null, updated: this.now, url: null,
+    } as unknown as Stripe.Product;
+    this.products.set(id, product);
+    if (idempotencyKey) this.catalogueIdempotent.set(idempotencyKey, id);
+    this.catalogueWrites.push({ op: "products.create", id, params: params as unknown as Record<string, unknown> });
+    return product;
+  }
+
+  createPrice(params: Stripe.PriceCreateParams, idempotencyKey?: string): Stripe.Price {
+    const replay = idempotencyKey ? this.catalogueIdempotent.get(idempotencyKey) : undefined;
+    if (replay) return this.prices.get(replay)!;
+    const productId = params.product as string;
+    if (!this.products.has(productId)) throw this.invalid(`No such product: '${productId}'`);
+    const id = this.id("price");
+    const r = params.recurring;
+    const amount = params.unit_amount ?? 0;
+    const price = {
+      id, object: "price", active: params.active ?? true, billing_scheme: "per_unit", created: this.now,
+      currency: params.currency, custom_unit_amount: null, livemode: this.livemode, lookup_key: null, metadata: {},
+      nickname: null, product: productId,
+      recurring: r ? { interval: r.interval, interval_count: r.interval_count ?? 1, meter: null, trial_period_days: null, usage_type: r.usage_type ?? "licensed" } : null,
+      tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
+      type: r ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount),
+    } as unknown as Stripe.Price;
+    this.prices.set(id, price);
+    if (idempotencyKey) this.catalogueIdempotent.set(idempotencyKey, id);
+    this.catalogueWrites.push({ op: "prices.create", id, params: params as unknown as Record<string, unknown> });
+    return price;
+  }
+
+  /** Archive or restore a price; Stripe refuses to archive a product's default price. */
+  updatePrice(id: string, params: Stripe.PriceUpdateParams): Stripe.Price {
+    const price = this.prices.get(id);
+    if (!price) throw Object.assign(this.invalid(`No such price: '${id}'`), { statusCode: 404, code: "resource_missing" });
+    if (params.active === false) {
+      const product = this.products.get(price.product as string);
+      if (product?.default_price === id) throw this.invalid("This price cannot be archived because it is the default price of its product.");
+    }
+    if (typeof params.active === "boolean") price.active = params.active;
+    this.catalogueWrites.push({ op: "prices.update", id, params: params as unknown as Record<string, unknown> });
+    return price;
+  }
+
+  /** Archive a product, or move its default price, which must be an active price of the product. */
+  updateProduct(id: string, params: Stripe.ProductUpdateParams): Stripe.Product {
+    const product = this.products.get(id);
+    if (!product) throw Object.assign(this.invalid(`No such product: '${id}'`), { statusCode: 404, code: "resource_missing" });
+    if (typeof params.default_price === "string") {
+      const price = this.prices.get(params.default_price);
+      if (!price || price.product !== id || !price.active) throw this.invalid(`The default price must be an active price of product '${id}'.`);
+      product.default_price = params.default_price;
+    }
+    if (typeof params.active === "boolean") product.active = params.active;
+    product.updated = this.now;
+    this.catalogueWrites.push({ op: "products.update", id, params: params as unknown as Record<string, unknown> });
+    return product;
+  }
+
   // ── Reads, as the application's Stripe client answers them ─────────────────
 
   /**
