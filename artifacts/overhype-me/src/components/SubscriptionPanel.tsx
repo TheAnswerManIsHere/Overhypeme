@@ -55,7 +55,6 @@ interface SubscriptionResponse {
   appSubscription: AppSubscription | null;
   membershipTier: "unregistered" | "registered" | "legendary";
   isLifetime: boolean;
-<<<<<<< HEAD
   /**
    * Whether `appSubscription` still grants access, or is only the newest
    * retained record kept for display (Issue #1870). Beside a lifetime the tier
@@ -63,7 +62,6 @@ interface SubscriptionResponse {
    * shown the subscription and its controls.
    */
   subscriptionQualifies?: boolean;
-=======
   /** The monthly redo (Phase 17 plan 2, C7): this membership month's still to use, and when the next arrives. Null when not Legendary. */
   redo?: { available: boolean; nextAt: string | null } | null;
 }
@@ -73,7 +71,6 @@ export function redoStatusLine(redo: { available: boolean; nextAt: string | null
   const next = redo.nextAt ? formatShortDate(redo.nextAt) : null;
   if (redo.available) return `This month's redo is available: return an Overhype made this month and get its ${HY} back.${next ? ` It renews on ${next}.` : ""}`;
   return redoUnavailableLine("used", redo.nextAt)!;
->>>>>>> origin/main
 }
 
 interface PaymentRecord {
@@ -838,9 +835,6 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
             reactivateButton={!isLifetime && cancelAtPeriodEnd && periodEnd ? reactivateButton : undefined}
           />
 
-<<<<<<< HEAD
-          {!isLifetime && priceLine}
-=======
           {subData?.redo && (
             <div className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="profile-redo-status">
               <RotateCcw className="mt-0.5 w-4 h-4 shrink-0 text-primary" />
@@ -848,13 +842,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
             </div>
           )}
 
-          {price && !isLifetime && priceAgreesWithPlan && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CreditCard className="w-4 h-4 text-primary" />
-              <span>${(price.unit_amount / 100).toFixed(2)}{price.recurring ? `/${price.recurring.interval}` : " one-time"}</span>
-            </div>
-          )}
->>>>>>> origin/main
+          {!isLifetime && priceLine}
 
           {error && (
             <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-sm p-3">

@@ -209,16 +209,13 @@ router.get("/stripe/subscription", async (req: Request, res: Response) => {
       appSubscription: appSub,
       membershipTier: tier,
       isLifetime: hasLifetime,
-<<<<<<< HEAD
       // Whether `appSubscription` is a subscription that still grants access, or
       // only the newest retained record kept for display (Issue #1870). The card
       // offers a lifetime member the subscription's controls only when it is the
       // former: beside a lifetime, the tier cannot tell an ended subscription
       // from a live one. From the same snapshot as `isLifetime`.
       subscriptionQualifies: qualifies,
-=======
       redo: redo?.legendary ? { available: redo.available, nextAt: redo.nextAt?.toISOString() ?? null } : null,
->>>>>>> origin/main
     });
   } catch (err) {
     const { logger } = await import("../lib/logger");
