@@ -13,7 +13,7 @@ Changing the name only changes how facts look to you. Nobody else sees the name 
 
 **Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. **Make a meme** puts the fact as a caption over your own photo or an Overhype you already made.
 
-See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step. Under these buttons, **See it drawn** shows example pictures of how the fact can look as an Overhype.
+See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step.
 
 ## How do reactions work?
 
@@ -29,12 +29,12 @@ You can also send it by email straight from the share options.
 
 ## How do comments work?
 
-Write in the comment box under the fact and choose **Post**. Some comments wait for a quick review before anyone else sees them; until then yours is marked **Waiting for review** and only you can see it.
+Write in the comment box under the fact and choose **Post**. Some comments wait for a quick review before anyone else sees them; until then yours is marked **Waiting for review · only you can see this**.
 
 You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by **Top** or **Newest**.
 
 ## What are the Community and Mine tabs?
 
-**Community** shows memes other people made from this fact. **Mine** shows the memes you made, each marked **Public** or **Private**. Sort either list by **Top** or **Newest**.
+**Community** shows memes other people made from this fact. **Mine** shows the memes you made; a lock marks a private one. Sort either list by **Top** or **Newest**.
 
 Your memes are public unless you make them private. Making a meme private is part of [Legendary](hypium-and-membership.md#what-does-legendary-give-me).

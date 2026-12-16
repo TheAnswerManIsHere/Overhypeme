@@ -9,7 +9,7 @@ Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how th
 
 The steps, in order:
 
-- **Who**: **Me** or **Someone Else**, and a clear photo of their face.
+- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style.
 - **Shape**, then **Sharing**: who can see it and the watermark.

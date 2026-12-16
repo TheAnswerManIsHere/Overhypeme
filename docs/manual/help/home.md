@@ -28,7 +28,7 @@ On **Hot Now** and **G.O.A.T**, the number is the fact's place among all facts o
 
 Type in **Filter these facts** to show only facts containing those words, on whichever tab you're on.
 
-Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs, and **Trending Topics** sits at the bottom. On a phone, tap **# Tags** to show them.
+Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs. On a phone, tap **# Tags** to show them.
 
 Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more.
 
@@ -36,13 +36,13 @@ Your filter stays as you move between tabs. If nothing matches, the page says so
 
 Each fact card has the same actions as a fact's own page: reactions, comments, **Share**, **Overhype me** and **Make a meme**. Tap the fact itself to open its page.
 
-On a phone the list is shorter: each fact shows its words and one line with its reactions and, on **Hot Now** and **G.O.A.T**, its number. Tap it to open the full card, with all its actions, where tapping the fact's words opens its page. **Collapse** closes it again, and opening another fact closes the one before. A comment you started stays where you left it.
+Each card shows the fact in your name, its hashtags, its picture and, on **Hot Now** and **G.O.A.T**, its number, with its actions along the bottom. Tapping the fact's words or its picture opens its page. On a phone the cards come one per swipe. Comments open under the card, and a comment you started stays where you left it.
 
 See [A fact's page](facts.md) for what each one does. When you reach the end of the list, **Load more** brings in the next facts.
 
 ## What is the "Welcome back" fact?
 
-When you come back after a week or more away, a slim **Welcome back** line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap **×** to close it. It appears at most once each time you visit.
+When you come back after a week or more away, a slim **Welcome back. One you haven't seen** line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap **×** to close it. It appears at most once each time you visit.
 
 We know which facts you've been shown from what this browser has shown you, and, when you're signed in, from your account, so a fact you read on your phone isn't offered again on your computer. Facts you read before this was added can't be counted. The [Privacy Policy](https://overhype.me/privacy) says what we keep.
 

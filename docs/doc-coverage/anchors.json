@@ -1,0 +1,1799 @@
+{
+  "entries": [
+    {
+      "doc": "help/account-status.md",
+      "section": "Why am I asked to agree to the Terms again?",
+      "text": "Agree and continue",
+      "kind": "name",
+      "screen": "/account/terms",
+      "render": "artifacts/overhype-me/src/pages/AcceptTerms.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/account-status.md",
+      "section": "Why am I asked to agree to the Terms again?",
+      "text": "Not now — just look around",
+      "kind": "name",
+      "screen": "/account/terms",
+      "render": "artifacts/overhype-me/src/pages/AcceptTerms.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/account-status.md",
+      "section": "Your account is scheduled for deletion",
+      "text": "Keep my account",
+      "kind": "name",
+      "screen": "/account/deletion",
+      "render": "artifacts/overhype-me/src/pages/AccountDeletion.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/account-status.md",
+      "section": "I changed my mind about deleting",
+      "text": "Keep my account",
+      "kind": "name",
+      "screen": "/account/deletion",
+      "render": "artifacts/overhype-me/src/pages/AccountDeletion.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/contacting-us.md",
+      "section": "How do I send a message?",
+      "text": "Send message",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/pages/Support.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/contacting-us.md",
+      "section": "Which topic should I choose?",
+      "text": "My account",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/pages/Support.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/contacting-us.md",
+      "section": "Which topic should I choose?",
+      "text": "Billing or membership",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/pages/Support.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/contacting-us.md",
+      "section": "Which topic should I choose?",
+      "text": "Something isn't working",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/pages/Support.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/contacting-us.md",
+      "section": "Which topic should I choose?",
+      "text": "A fact, meme or comment",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/pages/Support.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/contacting-us.md",
+      "section": "Which topic should I choose?",
+      "text": "Something else",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/pages/Support.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/contacting-us.md",
+      "section": "Should I contact you or report something?",
+      "text": "Report something",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/components/layout/Layout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do I make a fact about someone else?",
+      "text": "As:",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/NameTag.tsx",
+      "channel": "text",
+      "count": 3
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do I make a fact about someone else?",
+      "text": "Apply",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/NameTag.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "What's the difference between Overhype me and Make a meme?",
+      "text": "Overhype me",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "What's the difference between Overhype me and Make a meme?",
+      "text": "Make a meme",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do reactions work?",
+      "text": "Not for me",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/reactions/ReactionRow.tsx",
+      "channel": "label",
+      "count": 2
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do I share a fact with a friend?",
+      "text": "Share",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
+      "channel": "label",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do comments work?",
+      "text": "Post",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/facts/FactComments.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do comments work?",
+      "text": "Waiting for review · only you can see this",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/facts/FactComments.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do comments work?",
+      "text": "Top",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/facts/FactComments.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do comments work?",
+      "text": "Newest",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/facts/FactComments.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "What are the Community and Mine tabs?",
+      "text": "Community",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "What are the Community and Mine tabs?",
+      "text": "Mine",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "What are the Community and Mine tabs?",
+      "text": "Top",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "What are the Community and Mine tabs?",
+      "text": "Newest",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "How do I search?",
+      "text": "Load more",
+      "kind": "name",
+      "screen": "/search",
+      "render": "artifacts/overhype-me/src/components/ui/LoadMore.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "How do I search?",
+      "text": "Search History",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "Where did Top Facts go?",
+      "text": "G.O.A.T",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "My Overhypes",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "My Memes",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "My Photos",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "Liked Facts",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "Submissions",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "Search History",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "Recently Deleted",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "Submit a Fact",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What do the Submissions statuses mean?",
+      "text": "Facts",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/components/library/SubmissionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What do the Submissions statuses mean?",
+      "text": "Comments",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/components/library/SubmissionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What is Recently Deleted?",
+      "text": "Restore",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What is Recently Deleted?",
+      "text": "Delete",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What is the Activity feed?",
+      "text": "Mark all read",
+      "kind": "name",
+      "screen": "/activity",
+      "render": "artifacts/overhype-me/src/pages/ActivityFeed.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What is the Activity feed?",
+      "text": "Activity",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What is the Activity feed?",
+      "text": "Hidden while we review a report",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/components/library/HiddenForReviewCard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/getting-started.md",
+      "section": "What am I agreeing to?",
+      "text": "Fact of the Day",
+      "kind": "asserted",
+      "screen": "/onboard",
+      "test": "artifacts/overhype-me/src/pages/Onboard.test.tsx"
+    },
+    {
+      "doc": "help/getting-started.md",
+      "section": "What am I agreeing to?",
+      "text": "Product news",
+      "kind": "asserted",
+      "screen": "/onboard",
+      "test": "artifacts/overhype-me/src/pages/Onboard.test.tsx"
+    },
+    {
+      "doc": "help/getting-started.md",
+      "section": "Should I add a photo?",
+      "text": "Skip for now",
+      "kind": "name",
+      "screen": "/onboard",
+      "render": "artifacts/overhype-me/src/pages/Onboard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "Why does every fact have a name in it?",
+      "text": "As:",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/components/NameTag.tsx",
+      "channel": "text",
+      "count": 3
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+      "text": "Hot Now",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+      "text": "G.O.A.T",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+      "text": "Freshly Minted",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+      "text": "Discover",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+      "text": "Hot Now",
+      "occurrence": 2,
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+      "text": "G.O.A.T",
+      "occurrence": 2,
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What does the number on a fact mean?",
+      "text": "Hot Now",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What does the number on a fact mean?",
+      "text": "G.O.A.T",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What does the number on a fact mean?",
+      "text": "G.O.A.T",
+      "occurrence": 2,
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "How do I see facts about one topic?",
+      "text": "Filter these facts",
+      "kind": "name",
+      "screen": "/",
+      "render": "artifacts/overhype-me/src/components/ui/ListFilter.tsx",
+      "channel": "placeholder",
+      "parts": [
+        {
+          "render": "artifacts/overhype-me/src/pages/Home.tsx",
+          "component": "ListFilter",
+          "prop": "listName"
+        }
+      ],
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "How do I see facts about one topic?",
+      "text": "# Tags",
+      "kind": "name",
+      "screen": "/",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What can I do with a fact in the list?",
+      "text": "Share",
+      "kind": "name",
+      "screen": "/",
+      "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
+      "channel": "label",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What can I do with a fact in the list?",
+      "text": "Overhype me",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What can I do with a fact in the list?",
+      "text": "Make a meme",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What can I do with a fact in the list?",
+      "text": "Hot Now",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What can I do with a fact in the list?",
+      "text": "G.O.A.T",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/pages/Home.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What can I do with a fact in the list?",
+      "text": "Load more",
+      "kind": "name",
+      "screen": "/goat",
+      "render": "artifacts/overhype-me/src/components/ui/LoadMore.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What is the \"Welcome back\" fact?",
+      "text": "Welcome back. One you haven't seen",
+      "kind": "name",
+      "screen": "/",
+      "render": "artifacts/overhype-me/src/components/facts/ReturningStrip.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/home.md",
+      "section": "What is the \"Welcome back\" fact?",
+      "text": "×",
+      "kind": "asserted",
+      "screen": "/",
+      "test": "artifacts/overhype-me/src/pages/Home.phone.test.tsx"
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
+      "section": "What is Hypium?",
+      "text": "Hypium",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/account/CreditsCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
+      "section": "What does Legendary give me?",
+      "text": "Made with AI",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
+      "section": "How do I cancel or change my membership?",
+      "text": "Membership",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
+      "section": "How do I cancel or change my membership?",
+      "text": "Cancel Subscription",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
+      "section": "How do I cancel or change my membership?",
+      "text": "Manage billing & receipts",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
+      "section": "How do I cancel or change my membership?",
+      "text": "Switch to Annual",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
+      "section": "I paid but my Hypium hasn't arrived",
+      "text": "Hypium",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/account/CreditsCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/invites.md",
+      "section": "How do I accept an invite?",
+      "text": "Create my account",
+      "kind": "name",
+      "screen": "/invite",
+      "render": "artifacts/overhype-me/src/pages/Invite.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/invites.md",
+      "section": "How do I accept an invite?",
+      "text": "I already have an account",
+      "kind": "name",
+      "screen": "/invite",
+      "render": "artifacts/overhype-me/src/pages/Invite.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/invites.md",
+      "section": "It says \"You're already in\"",
+      "text": "Go to Home",
+      "kind": "name",
+      "screen": "/invite",
+      "render": "artifacts/overhype-me/src/pages/Invite.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I make a meme?",
+      "text": "Make a meme",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I make a meme?",
+      "text": "Make my meme",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "WizardPrimaryAction",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I make a meme?",
+      "text": "Photos",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I make a meme?",
+      "text": "Overhypes",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "Whose name goes in the caption?",
+      "text": "Me",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/CaptionWhoControl.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "Whose name goes in the caption?",
+      "text": "Someone Else",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/CaptionWhoControl.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I change how the text looks?",
+      "text": "Adjust the text",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AdjustTextSheet.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I change how the text looks?",
+      "text": "Advanced options",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AdvancedOptionsSheet.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I change how the text looks?",
+      "text": "Ratio",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What is the watermark?",
+      "text": "Include Overhype.me watermark",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/parts/WatermarkCheckbox.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What is the watermark?",
+      "text": "LEGENDARY",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/parts/WatermarkCheckbox.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What is the watermark?",
+      "text": "Made with AI",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Share",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Make it public to share",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Download",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Delete",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Overhype it",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Make your own",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Recently Deleted",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Overhype me",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Make it",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Who are we Overhyping?",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Me",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Someone Else",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Fact Visual Interpretations",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Stylize it",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/StylePicker.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Shape",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Sharing",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Make it",
+      "occurrence": 2,
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Can I Overhype a friend or my pet?",
+      "text": "Someone Else",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Can I Overhype a friend or my pet?",
+      "text": "Me",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "Why do I have to tick a permission box?",
+      "text": "Make it",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What does it cost?",
+      "text": "Make it",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What does it cost?",
+      "text": "Buy Hypium",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What does it cost?",
+      "text": "Go Legendary",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What does it cost?",
+      "text": "Made with AI",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What happens while it's drawing?",
+      "text": "My Overhypes",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Share",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Make it public to share",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Turn this into a meme",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Download",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Delete",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Recently Deleted",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Make your own",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What happens to my Overhype if its fact is taken off the site?",
+      "text": "My Overhypes",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/privacy-and-terms.md",
+      "section": "What happens to the photos I upload?",
+      "text": "My Photos",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/privacy-and-terms.md",
+      "section": "How do I report something that breaks the rules?",
+      "text": "Report something",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/components/layout/Layout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/reporting.md",
+      "section": "How do I report something?",
+      "text": "Send report",
+      "kind": "name",
+      "screen": "/report",
+      "render": "artifacts/overhype-me/src/pages/Report.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/reporting.md",
+      "section": "How do I report something?",
+      "text": "Report something",
+      "kind": "name",
+      "screen": "/support",
+      "render": "artifacts/overhype-me/src/components/layout/Layout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/reporting.md",
+      "section": "How do I report copyright?",
+      "text": "Copyright",
+      "kind": "name",
+      "screen": "/report",
+      "render": "artifacts/overhype-me/src/pages/Report.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/reporting.md",
+      "section": "What if something of mine was reported?",
+      "text": "Hidden while we review a report",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/components/library/HiddenForReviewCard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/reporting.md",
+      "section": "What if something of mine was reported?",
+      "text": "Counter-notice",
+      "kind": "name",
+      "screen": "/copyright/counter-notice",
+      "render": "artifacts/overhype-me/src/pages/CounterNotice.tsx",
+      "channel": "text",
+      "count": 3
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "How do I create an account?",
+      "text": "Create account",
+      "kind": "name",
+      "screen": "/signup",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "How do I create an account?",
+      "text": "Continue with Google",
+      "kind": "name",
+      "screen": "/signup",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "How do I create an account?",
+      "text": "Continue with Apple",
+      "kind": "name",
+      "screen": "/signup",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "How do I create an account?",
+      "text": "Create account",
+      "occurrence": 2,
+      "kind": "name",
+      "screen": "/signup",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "How do I create an account?",
+      "text": "Sign in",
+      "kind": "name",
+      "screen": "/login",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "How do I create an account?",
+      "text": "Create account",
+      "occurrence": 3,
+      "kind": "name",
+      "screen": "/signup",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "Why do I need to verify my email?",
+      "text": "Check your email",
+      "kind": "name",
+      "screen": "/check-email",
+      "render": "artifacts/overhype-me/src/pages/CheckEmail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "Why do I need to verify my email?",
+      "text": "I've clicked the link",
+      "kind": "name",
+      "screen": "/check-email",
+      "render": "artifacts/overhype-me/src/pages/CheckEmail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "Why do I need to verify my email?",
+      "text": "Send the link again",
+      "kind": "name",
+      "screen": "/check-email",
+      "render": "artifacts/overhype-me/src/pages/CheckEmail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "Why am I asked \"Already have an account?\"",
+      "text": "Sign in and connect it",
+      "kind": "name",
+      "screen": "/sign-in/connect",
+      "render": "artifacts/overhype-me/src/pages/SignInConnect.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "Why am I asked \"Already have an account?\"",
+      "text": "Create a new account",
+      "kind": "name",
+      "screen": "/sign-in/connect",
+      "render": "artifacts/overhype-me/src/pages/SignInConnect.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "I forgot my password",
+      "text": "Forgot password?",
+      "kind": "name",
+      "screen": "/login",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "I forgot my password",
+      "text": "Sign-in Methods",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/SignInCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "My verification or reset link didn't work",
+      "text": "Send the link again",
+      "kind": "name",
+      "screen": "/check-email",
+      "render": "artifacts/overhype-me/src/pages/CheckEmail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "My verification or reset link didn't work",
+      "text": "Forgot password?",
+      "kind": "name",
+      "screen": "/login",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/submitting-facts.md",
+      "section": "How do I write a fact?",
+      "text": "Preview",
+      "kind": "name",
+      "screen": "/submit",
+      "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/submitting-facts.md",
+      "section": "How do I write a fact?",
+      "text": "Discard and start over",
+      "kind": "name",
+      "screen": "/submit",
+      "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/submitting-facts.md",
+      "section": "What does Preview check?",
+      "text": "Edit",
+      "kind": "name",
+      "screen": "/submit",
+      "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/submitting-facts.md",
+      "section": "What is the Advanced template option?",
+      "text": "Advanced — view & edit template",
+      "kind": "name",
+      "screen": "/submit",
+      "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/submitting-facts.md",
+      "section": "What happens after I submit?",
+      "text": "Submissions",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I change my name, pronouns or email?",
+      "text": "Name and pronouns",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/IdentityCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I change my name, pronouns or email?",
+      "text": "You",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I change my name, pronouns or email?",
+      "text": "Save",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/IdentityCard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I change my name, pronouns or email?",
+      "text": "Your real name",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/IdentityCard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I change my name, pronouns or email?",
+      "text": "Email address",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I change my name, pronouns or email?",
+      "text": "Account",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "What is my profile picture for?",
+      "text": "Your picture",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "What is my profile picture for?",
+      "text": "You",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "What is my handle and public page?",
+      "text": "Your handle",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/creators/HandleCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "Where can I see my Hypium?",
+      "text": "Membership and Hypium",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I manage how I sign in?",
+      "text": "Sign-in methods",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/SignInCard.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileCard",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I manage how I sign in?",
+      "text": "Account",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "Which emails will I get?",
+      "text": "Email and notifications",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "Which emails will I get?",
+      "text": "Fact of the Day",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/account/EmailChoicesSection.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "Which emails will I get?",
+      "text": "Product news",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/account/EmailChoicesSection.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I leave?",
+      "text": "Sign Out",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/SessionCard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I leave?",
+      "text": "Membership and Hypium",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "How do I leave?",
+      "text": "Delete account",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "ProfileGroup",
+        "name": "title"
+      },
+      "count": 1
+    }
+  ]
+}
