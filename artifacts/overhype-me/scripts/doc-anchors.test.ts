@@ -67,6 +67,8 @@ const BASE: Record<string, string> = {
         <p>{statusWord(stage)}</p>
         {ACTIONS.map((a) => <button key={a}>{WORDS[a].label}</button>)}
         <button>Send by email</button>
+        <button data-testid="gag-save">Save change</button>
+        <button data-testid="gag-create">Save gag</button>
       </div>);
     }`,
   "src/lib/consoleWords.ts": `
@@ -78,7 +80,7 @@ const BASE: Record<string, string> = {
     "",
     "## Moving around",
     "",
-    "Open **Console → Money → Billing**. The **Triage** step, the **Renders to review** view, **Tags**, the **Re-run taxonomy** button and **Account verified**.",
+    "Press **Save change** to keep an edit. Open **Console → Money → Billing**. The **Triage** step, the **Renders to review** view, **Tags**, the **Re-run taxonomy** button and **Account verified**.",
     "",
     "- **\"Send by email\" sends a link on our own address.** Every time.",
     "",
@@ -119,6 +121,7 @@ function CONSOLE_ENTRIES(): Entry[] {
       { text: "Money", screen: "/console", render: CONSOLE, channel: "text", count: 1 },
       { text: "Billing", screen: "/console", render: CONSOLE, channel: "text", count: 1 },
     ] } as Entry,
+    { ...at, text: "Save change", kind: "name", screen: "/console", render: CONSOLE, channel: "text", count: 1, testid: "gag-save" } as Entry,
     c("Triage"), c("Renders to review"), c("Tags"), c("Re-run taxonomy"), c("Account verified"),
     { ...at, text: "\"Send by email\" sends a link on our own address.", kind: "not-a-name", reason: "emphasis" },
     { ...at, text: "Send by email", plain: true, kind: "name", screen: "/console", render: CONSOLE, channel: "text", count: 1 } as Entry,
@@ -289,6 +292,13 @@ describe("the admin console's names (Phase 1c)", () => {
   it("counts a const-held element once, not again in the element that renders it", () => {
     expect(check()).toEqual([]);
     expect(check(edit(CONSOLE, "<button>Tags</button>", "<button>Topics</button>")).join("\n")).toMatch(/\*\*Tags\*\*: expected 1 use/);
+  });
+
+  it("fails a swap of wording between two controls when the entry names its control's data-testid", () => {
+    const swapped = BASE[CONSOLE]
+      .replace(`<button data-testid="gag-save">Save change</button>`, `<button data-testid="gag-save">Save</button>`)
+      .replace(`<button data-testid="gag-create">Save gag</button>`, `<button data-testid="gag-create">Save change</button>`);
+    expect(check({ [CONSOLE]: swapped }).join("\n")).toMatch(/\*\*Save change\*\*: expected 1 use\(s\) of "Save change" in src\/pages\/Console.tsx \(text, inside data-testid="gag-save"\), found 0/);
   });
 
   it("resolves a keyed read over a const list's keys", () => {

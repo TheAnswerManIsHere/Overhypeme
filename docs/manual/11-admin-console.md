@@ -320,10 +320,6 @@ section.
   chapter — the nearest relevant explanation, but not a description of
   that screen. A real gap in this manual, recorded rather than papered
   over.
-- **The "flagged comments" review tab's own description overstates what
-  populates it** — see
-  [`8-community-and-engagement.md`](./8-community-and-engagement.md#boundaries--known-limitations)
-  for the underlying gap.
 
 ## Going deeper
 

@@ -8,7 +8,8 @@
       "screen": "/account/terms",
       "render": "artifacts/overhype-me/src/pages/AcceptTerms.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "accept-terms-submit"
     },
     {
       "doc": "help/account-status.md",
@@ -18,7 +19,8 @@
       "screen": "/account/terms",
       "render": "artifacts/overhype-me/src/pages/AcceptTerms.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "accept-terms-not-now"
     },
     {
       "doc": "help/account-status.md",
@@ -108,7 +110,8 @@
       "screen": "/support",
       "render": "artifacts/overhype-me/src/components/layout/Layout.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "footer-report"
     },
     {
       "doc": "help/facts.md",
@@ -138,7 +141,8 @@
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-overhype-me"
     },
     {
       "doc": "help/facts.md",
@@ -148,7 +152,8 @@
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-make-meme"
     },
     {
       "doc": "help/facts.md",
@@ -258,7 +263,8 @@
       "screen": "/search",
       "render": "artifacts/overhype-me/src/components/ui/LoadMore.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "load-more"
     },
     {
       "doc": "help/finding-facts.md",
@@ -282,7 +288,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/finding-facts.md",
@@ -430,7 +437,8 @@
       "screen": "/library",
       "render": "artifacts/overhype-me/src/pages/Library.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "deleted-item-confirm-delete"
     },
     {
       "doc": "help/finding-facts.md",
@@ -460,7 +468,8 @@
       "screen": "/library",
       "render": "artifacts/overhype-me/src/components/library/HiddenForReviewCard.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "library-hidden-for-review"
     },
     {
       "doc": "help/getting-started.md",
@@ -506,7 +515,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -516,7 +526,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -526,7 +537,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -536,7 +548,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -547,7 +560,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -558,7 +572,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -568,7 +583,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -578,7 +594,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -589,7 +606,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -606,7 +624,8 @@
           "prop": "listName"
         }
       ],
-      "count": 1
+      "count": 1,
+      "testid": "list-filter"
     },
     {
       "doc": "help/home.md",
@@ -636,7 +655,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-card-overhype"
     },
     {
       "doc": "help/home.md",
@@ -646,7 +666,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-card-make-meme"
     },
     {
       "doc": "help/home.md",
@@ -656,7 +677,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -666,7 +688,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/pages/Home.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-tabs"
     },
     {
       "doc": "help/home.md",
@@ -676,7 +699,8 @@
       "screen": "/goat",
       "render": "artifacts/overhype-me/src/components/ui/LoadMore.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "load-more"
     },
     {
       "doc": "help/home.md",
@@ -686,7 +710,8 @@
       "screen": "/",
       "render": "artifacts/overhype-me/src/components/facts/ReturningStrip.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "returning-strip"
     },
     {
       "doc": "help/home.md",
@@ -718,7 +743,8 @@
       "screen": "/o/:slug",
       "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "made-with-ai"
     },
     {
       "doc": "help/hypium-and-membership.md",
@@ -752,7 +778,8 @@
       "screen": "/profile",
       "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "membership-manage-billing"
     },
     {
       "doc": "help/hypium-and-membership.md",
@@ -816,7 +843,8 @@
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-make-meme"
     },
     {
       "doc": "help/making-memes.md",
@@ -880,7 +908,8 @@
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AdjustTextSheet.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "adjust-text-trigger"
     },
     {
       "doc": "help/making-memes.md",
@@ -890,7 +919,8 @@
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AdvancedOptionsSheet.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "advanced-options-trigger"
     },
     {
       "doc": "help/making-memes.md",
@@ -910,7 +940,8 @@
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/parts/WatermarkCheckbox.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "watermark-checkbox"
     },
     {
       "doc": "help/making-memes.md",
@@ -920,7 +951,8 @@
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/parts/WatermarkCheckbox.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "watermark-upgrade"
     },
     {
       "doc": "help/making-memes.md",
@@ -930,7 +962,8 @@
       "screen": "/o/:slug",
       "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "made-with-ai"
     },
     {
       "doc": "help/making-memes.md",
@@ -1014,7 +1047,8 @@
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "fact-overhype-me"
     },
     {
       "doc": "help/overhypes.md",
@@ -1155,7 +1189,8 @@
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "ai-picture-buy-credits"
     },
     {
       "doc": "help/overhypes.md",
@@ -1165,7 +1200,8 @@
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "out-of-credits-legendary"
     },
     {
       "doc": "help/overhypes.md",
@@ -1175,7 +1211,8 @@
       "screen": "/o/:slug",
       "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "made-with-ai"
     },
     {
       "doc": "help/overhypes.md",
@@ -1301,7 +1338,8 @@
       "screen": "/support",
       "render": "artifacts/overhype-me/src/components/layout/Layout.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "footer-report"
     },
     {
       "doc": "help/reporting.md",
@@ -1311,7 +1349,8 @@
       "screen": "/report",
       "render": "artifacts/overhype-me/src/pages/Report.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "report-submit"
     },
     {
       "doc": "help/reporting.md",
@@ -1321,7 +1360,8 @@
       "screen": "/support",
       "render": "artifacts/overhype-me/src/components/layout/Layout.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "footer-report"
     },
     {
       "doc": "help/reporting.md",
@@ -1341,7 +1381,8 @@
       "screen": "/library",
       "render": "artifacts/overhype-me/src/components/library/HiddenForReviewCard.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "library-hidden-for-review"
     },
     {
       "doc": "help/reporting.md",
@@ -1599,7 +1640,8 @@
       "screen": "/profile",
       "render": "artifacts/overhype-me/src/components/profile/IdentityCard.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "profile-identity-save"
     },
     {
       "doc": "help/your-profile.md",
@@ -1765,7 +1807,8 @@
       "screen": "/profile",
       "render": "artifacts/overhype-me/src/components/profile/SessionCard.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "profile-sign-out"
     },
     {
       "doc": "help/your-profile.md",
@@ -1917,7 +1960,8 @@
       "screen": "/checkout",
       "render": "artifacts/overhype-me/src/components/pricing/AlreadyMember.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "pricing-already-member-manage"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2001,7 +2045,8 @@
       "screen": "/admin/users",
       "render": "artifacts/overhype-me/src/components/admin/memberSheet/BillingTab.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "member-lifetime-confirm"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2041,7 +2086,8 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/StripeVerificationStatus.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "stripe-verification"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2067,7 +2113,8 @@
           "screen": "/admin/billing",
           "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
           "channel": "text",
-          "count": 1
+          "count": 1,
+          "testid": "stripe-check-panel"
         }
       ]
     },
@@ -2079,7 +2126,8 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "stripe-check-run"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2089,7 +2137,8 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "stripe-check-repair"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2099,7 +2148,8 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/MissedStripeEventsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "missed-stripe-events"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2137,7 +2187,8 @@
       "screen": "/checkout",
       "render": "artifacts/overhype-me/src/components/pricing/AlreadyMember.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "pricing-already-member"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2148,7 +2199,8 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/MissedStripeEventsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "missed-stripe-events"
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2160,7 +2212,23 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/MissedStripeEventsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "missed-stripe-events"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Needs you",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "Card",
+        "name": "title"
+      }
     },
     {
       "doc": "manual/10-payments-and-membership.md",
@@ -2373,7 +2441,8 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "stripe-check-run"
     },
     {
       "doc": "manual/11-admin-console.md",
@@ -2383,7 +2452,8 @@
       "screen": "/admin/billing",
       "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "stripe-check-repair"
     },
     {
       "doc": "manual/11-admin-console.md",
@@ -2416,7 +2486,8 @@
       "screen": "/admin",
       "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "admin-resume"
     },
     {
       "doc": "manual/11-admin-console.md",
@@ -2427,7 +2498,8 @@
       "screen": "/profile",
       "render": "artifacts/overhype-me/src/pages/Profile.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "profile-admin-panel"
     },
     {
       "doc": "manual/11-admin-console.md",
@@ -2438,7 +2510,8 @@
       "screen": "/admin",
       "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "needs-you-empty"
     },
     {
       "doc": "manual/11-admin-console.md",
@@ -2591,13 +2664,6 @@
       "doc": "manual/11-admin-console.md",
       "section": "Boundaries & known limitations",
       "text": "One screen's ? points at a neighbouring chapter rather than its own.",
-      "kind": "not-a-name",
-      "reason": "emphasis"
-    },
-    {
-      "doc": "manual/11-admin-console.md",
-      "section": "Boundaries & known limitations",
-      "text": "The \"flagged comments\" review tab's own description overstates what populates it",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -2927,7 +2993,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/DuplicateVerdict.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "duplicate-verdict"
     },
     {
       "doc": "manual/2-content-lifecycle.md",
@@ -2938,7 +3005,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/DuplicateVerdict.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "duplicate-verdict"
     },
     {
       "doc": "manual/2-content-lifecycle.md",
@@ -2949,7 +3017,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/DuplicateVerdict.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "duplicate-verdict"
     },
     {
       "doc": "manual/2-content-lifecycle.md",
@@ -3122,7 +3191,7 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "How it works",
-      "text": "\"Save\" stores the gag and draws nothing; \"Save and draw\" saves it and asks for one render of the chosen subject.",
+      "text": "\"Save change\" stores the gag and draws nothing; \"Save and draw\" saves it and asks for one render of the chosen subject.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -3134,7 +3203,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-approve-render"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3168,7 +3238,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "approve-for-production"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3226,7 +3297,8 @@
       "screen": "/admin/facts",
       "render": "artifacts/overhype-me/src/components/admin/factSheet/FactSheet.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "reactivate-fact-button"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3269,7 +3341,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-save-and-draw"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3281,7 +3354,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-save-and-draw"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3293,7 +3367,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-save-and-draw"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3305,7 +3380,35 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-save-and-draw"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Save change",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+      "channel": "text",
+      "count": 1,
+      "testid": "gag-save"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Needs you",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "Card",
+        "name": "title"
+      }
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3316,7 +3419,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-version-use"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3328,7 +3432,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-version-use"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3507,7 +3612,8 @@
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "gag-save-and-draw"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3566,7 +3672,8 @@
       "screen": "/admin/facts",
       "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "taxonomy-rerun"
     },
     {
       "doc": "manual/4-taxonomy-and-enrichment.md",
@@ -3586,7 +3693,8 @@
       "screen": "/admin/facts",
       "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "taxonomy-run"
     },
     {
       "doc": "manual/4-taxonomy-and-enrichment.md",
@@ -3596,7 +3704,8 @@
       "screen": "/admin/facts",
       "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "taxonomy-run"
     },
     {
       "doc": "manual/4-taxonomy-and-enrichment.md",
@@ -3606,7 +3715,8 @@
       "screen": "/admin/facts",
       "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "taxonomy-run"
     },
     {
       "doc": "manual/4-taxonomy-and-enrichment.md",
@@ -3864,7 +3974,8 @@
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "share-modal-email"
     },
     {
       "doc": "manual/7-public-site-and-sharing.md",
@@ -3875,7 +3986,8 @@
       "screen": "/m/:slug",
       "render": "artifacts/overhype-me/src/pages/MemePage.tsx",
       "channel": "text",
-      "count": 1
+      "count": 1,
+      "testid": "meme-private"
     },
     {
       "doc": "manual/8-community-and-engagement.md",
@@ -3922,7 +4034,7 @@
     {
       "doc": "manual/8-community-and-engagement.md",
       "section": "Boundaries & known limitations",
-      "text": "Comments don't get any automated pre-screening",
+      "text": "Comments are screened, and a person decides what is held",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4102,6 +4214,17 @@
       "text": "Narrow limits where a request costs something.",
       "kind": "not-a-name",
       "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Delete my account",
+      "plain": true,
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx",
+      "channel": "text",
+      "count": 1
     },
     {
       "doc": "manual/9-accounts-and-auth.md",

@@ -57,7 +57,7 @@ increment 2):
    as a gag. Below, one card per [visual gag](../ai-context/glossary.md#visual-gag): its scene and
    speech bubbles, its one-line description, and **one render window** with a
    choice of subject — male, female or pet, opening on male. Switching the
-   choice never draws. **"Save" stores the gag and draws nothing; "Save and
+   choice never draws. **"Save change" stores the gag and draws nothing; "Save and
    draw" saves it and asks for one render of the chosen subject.** The first
    "Save and draw" also checks that the gag ideas are written and a scene is
    saved, and only then moves the fact into testing renders. **"Approve this
