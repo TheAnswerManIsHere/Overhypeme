@@ -11,7 +11,8 @@
 ## What it does
 
 Once you've found a fact you want to make into a meme, the [studio](../ai-context/glossary.md#studio) is where
-you actually build it. You build a meme from your own photo: the studio
+you actually build it. You build a meme from your own photo, or from one of
+your own [Overhypes](../ai-context/glossary.md#overhype) of the fact: the studio
 composes that [background](../ai-context/glossary.md#background) with the fact's text and
 saves it as your meme.
 
@@ -33,25 +34,27 @@ keep it that way: a fact's example pictures show its gag but are never meme
 backgrounds, and the one free Overhype (an AI picture of you or your pet) needs a verified account
 ([product strategy](../ai-context/product-strategy.md#what-is-free)).
 
-There are no AI-generated memes and no video memes. Both were deleted before
-launch, to be rebuilt later on stronger models: the AI image of you in the
-fact's scene (PuLID) and video
+There are no video memes. Video and the old AI image of you in the fact's
+scene (PuLID) were deleted before launch, to be rebuilt later on stronger
+models
 ([decisions](../ai-context/decisions.md#2026-10-05--launch-scope-video-deferred-the-share-loop-and-open-graph-previews-launch-critical-and-the-rest-of-the-feature-walk); the record is in
-[`docs/retired/`](../retired/README.md)).
+[`docs/retired/`](../retired/README.md)). AI pictures have since come back as
+Overhypes: the builder also offers your own finished Overhypes of the fact as
+backgrounds, and a meme made from one is labelled as made with AI.
 
 You build memes in one of two places. On a fact's page, the builder opens
-straight onto the image you'll make. On a shared meme's page, "make this about me" opens a
-single-screen builder that remakes that meme for you; a visitor who isn't signed in sees a
-card asking them to sign up first, which brings them back to the meme. An older studio that used to
+straight onto the image you'll make. On a shared meme's page, the "Make your own" button
+opens that same builder on the meme's fact; a visitor who isn't signed in is sent to sign up
+first, which brings them to the builder rather than back to the meme. An older studio that used to
 sit behind the fact page was deleted before launch
 ([decisions](../ai-context/decisions.md#2026-10-22--the-legacy-meme-studio-is-deleted-the-user-generate-route-survives-photo-only-until-pulid-goes)).
 
 ### What actually gets saved
 
-A meme you build from your own photo isn't
-stored as a finished picture — it's saved as a **[recipe](../ai-context/glossary.md#recipe)**: which
-background you chose and what text goes with it. The actual image is
-composed fresh every time someone views it, not generated once and stored.
+A meme you build is saved as a **[recipe](../ai-context/glossary.md#recipe)**: which
+background you chose and what text goes with it. When you save it, the
+picture is drawn from that recipe once and stored as a file, and that file is
+what everyone who views the meme is shown from then on.
 Like any meme, it's public unless you turn the privacy option on yourself.
 
 ### Where your media lives
@@ -61,12 +64,15 @@ content on Overhype.me is stored, and the recipe points at it.
 
 ## Why it works this way
 
-- **Saving a recipe instead of a picture keeps a meme current.** If Overhype.me improves how memes are composed — better text
-  placement, a rendering fix — a recipe-based meme picks that improvement
-  up automatically the next time anyone views it, instead of being frozen
-  at whatever quality existed the moment it was made.
+- **Storing the finished picture at save keeps a meme as it was made.** The
+  meme no longer depends on its photo, so it looks the same whatever happens
+  to that photo afterwards; the trade-off is that a later improvement to how
+  memes are composed — better text placement, a rendering fix — doesn't
+  change memes already saved.
 - **Making a meme is free for everyone signed in.** Building from your own
-  photo costs Overhype.me nothing extra per meme. What Legendary adds here is keeping a meme private
+  photo costs Overhype.me nothing extra per meme. What Legendary adds here is keeping a meme private,
+  leaving the Overhype.me watermark off, and a higher daily limit on how many
+  memes you can save
   ([chapter 10](./10-payments-and-membership.md)).
 
 ## Boundaries & known limitations

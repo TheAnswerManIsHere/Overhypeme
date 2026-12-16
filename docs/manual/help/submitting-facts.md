@@ -11,7 +11,7 @@ You need to be signed in and to have finished set-up. Your writing is saved as y
 
 ## Why is there a verification step?
 
-Before you can write, there's a quick check that you're a person, not a bot. You complete it once and then the writing box opens.
+There's a quick check that you're a person, not a bot. You complete it once, when you set up your account. If you haven't yet, it appears here before the writing box opens.
 
 ## What does Preview check?
 

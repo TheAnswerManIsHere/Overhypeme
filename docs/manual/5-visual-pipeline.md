@@ -3,7 +3,7 @@
 > How a fact becomes an AI-rendered image, whoever it's personalized for —
 > the shared pipeline behind moderation's [test renders](../ai-context/glossary.md#test-renders) and the admin
 > renders. (End users' AI image memes went with PuLID in launch Phase 4 and
-> return in Phase 7; ledger [`docs/retired/README.md`](../retired/README.md).)
+> came back in Phase 7 as [Overhypes](../ai-context/glossary.md#overhype), drawn by this same pipeline; ledger [`docs/retired/README.md`](../retired/README.md).)
 > It isn't the only way Overhype.me produces a meme;
 > [`6-meme-and-video-studio.md`](./6-meme-and-video-studio.md) covers the other
 > paths. The
@@ -18,11 +18,12 @@
 
 Every render starts from one thing: a **Visual Concept** — a plain-English
 description of the scene, authored by a moderator (or picked from an
-AI-drafted option) and stored on the fact. From there, the pipeline is
-mechanical and the same for every fact: a [planner](../ai-context/glossary.md#visual-planner) turns the concept and the
-fact's other details into a structured scene plan, a [compiler](../ai-context/glossary.md#compiler) turns that
-plan into the actual instructions sent to the image engine, and the engine
-renders it. The concept is the contract: what the picture is *of* is fixed
+AI-drafted option) and stored as one of the fact's [gags](../ai-context/glossary.md#gag), with its
+speech bubbles and its cast. From there, the pipeline is mechanical and the
+same for every fact, with no AI step in between: a [compiler](../ai-context/glossary.md#compiler) takes the
+selected gag's scene, bubbles and cast straight into the actual instructions
+sent to the image engine, adding wording that is the same for every fact,
+and the engine renders it. Nothing else about the fact reaches the picture. The concept is the contract: what the picture is *of* is fixed
 the moment a concept exists, and the rest of the pipeline exists to carry
 it faithfully into a real image — though, like any AI-generated image, the
 exact rendered result can still vary a little between one run and the next.
@@ -33,24 +34,26 @@ exact rendered result can still vary a little between one run and the next.
 
 The [compiled prompt](../ai-context/glossary.md#compiled-prompt) sent to the image engine always opens with the Visual
 Concept, verbatim (once [tokenized](../ai-context/glossary.md#tokenize) for whoever the fact is being personalized
-for). Everything the pipeline adds after it — identity handling, role
-details, environment, lighting, style, the engine's safety rules — is either
-mechanical setup or an *additive* detail that earns its place only by adding
-something the Concept didn't already say. If a later section would just
-restate the Concept in different words, it's left out rather than sent
-twice. This is why a moderator authoring a scene doesn't need to think about
+for). Everything the pipeline adds after it — identity handling, an
+instruction to fill in whatever the Concept leaves unstated, the bubbles,
+room for the caption, the look, the engine's safety rules — is fixed wording,
+the same for every fact. A sentence a later section would just repeat is
+left out rather than sent twice. This is why a moderator authoring a scene doesn't need to think about
 the rest of the prompt at all — they're writing the description that
 actually drives the picture, in plain language, the same way they'd describe
 the joke to another person.
 
 ### Candidate concepts, so no moderator starts from a blank page
 
-Once a fact's reading is approved, the pipeline starts drafting
-[candidate scenes](../ai-context/glossary.md#candidate-visual-concepts) in the background for a moderator to consider — full
+As soon as the AI's reading of a submitted fact is ready, the pipeline starts drafting
+[candidate scenes](../ai-context/glossary.md#candidate-visual-concepts) — gag ideas — in the background for a moderator to consider, and
+drafts fresh ones when the moderator saves a changed humor note. They are full
 concepts, not just fragments, each usable regardless of which [render mode](../ai-context/glossary.md#render-mode)
-the fact ends up using. Picking one adopts it whole; nothing from a
-candidate gets partially merged into what's already there, so a moderator
-is never left guessing which half of a scene came from where. See
+the fact ends up using, and the first one pre-fills the fact's first gag
+when it has none. Using one on a gag replaces that gag's scene and bubbles
+whole; nothing from a candidate gets partially merged into what's already
+there, so a moderator is never left guessing which half of a scene came
+from where. See
 [`3-moderation.md`](./3-moderation.md#for-the-moderator-four-steps) for what
 picking, editing, or writing a concept actually looks like from the review
 screen.
@@ -79,10 +82,12 @@ misplaced balloon is not a regression; a pattern across renders is.
 
 Not every fact renders the same way. Depending on what image material is
 available for whoever the fact is personalized for, the pipeline asks the
-engine to preserve a real uploaded likeness, preserve a pet (a picture's
+engine to preserve a real uploaded likeness or preserve a pet (a picture's
 subject is a person or a pet, never a car or other object; [the
-rule](../ai-context/decisions.md#2026-11-15--a-pictures-subject-is-a-person-or-a-pet-vehicles-objects-and-mascots-are-not-subjects)) from a [reference image](../ai-context/glossary.md#reference-image), or render from description alone with no reference
-at all. Which mode applies is inferred automatically from the available
+rule](../ai-context/decisions.md#2026-11-15--a-pictures-subject-is-a-person-or-a-pet-vehicles-objects-and-mascots-are-not-subjects)) from a [reference image](../ai-context/glossary.md#reference-image). Every picture starts from a
+photo: rendering from description alone, with no reference, is retired, and
+a photo with no usable person or pet is refused with a request for a better
+one. Which mode applies is inferred automatically from the available
 image material, with room for a human override when the automatic read is
 wrong.
 
@@ -113,8 +118,8 @@ it for a given fact.
 - **A human writes the description that actually matters, and the machine
   handles everything else.** Cultural nuance, phrasing, and knowing what
   makes a joke *land visually* are all things a moderator judges far better
-  than a model — so the pipeline hands the AI planner and compiler a fixed,
-  human-authored anchor and lets them handle only the mechanical parts:
+  than a model — so the pipeline hands the compiler a fixed,
+  human-authored anchor and lets it handle only the mechanical parts:
   identity preservation, layout, style, and the engine's own operational
   rules. Splitting the work this way is also what makes approving the scene
   (see [`3-moderation.md`](./3-moderation.md)) a meaningful human checkpoint
@@ -145,31 +150,25 @@ it for a given fact.
 
 ## Boundaries & known limitations
 
-- **The AI's read on how well a fact suits its identity material is
-  advisory only — it never blocks a render.** Facts are curated by hand
-  already, so a render proceeds even when the pipeline itself would have
-  rated the fit poorly; the rating exists for a moderator to notice, not to
-  gate anything automatically.
 - **The admin preview of the compiled prompt runs through the same code as
-  a real render, but isn't guaranteed to produce byte-identical output** —
-  the underlying model call isn't fully deterministic, so a preview is a
-  faithful preview of the *shape* of what will be sent, not a promise that
-  the exact wording will match a subsequent real render word for word.
+  a real render, and makes no AI call** — so for the same gag, photo, look,
+  controls and wording it is exactly the prompt a render sends. What the
+  engine then draws from that prompt can still vary between runs.
 - **A candidate concept being pickable doesn't guarantee it will still fit
   once actually saved** — a candidate is checked against its own scene and
   bubbles in isolation; whether it fits alongside everything else already
-  on that fact's [Visual Strategy](../ai-context/glossary.md#visual-strategy-override) is checked again, separately, at the
+  on that gag's [Visual Strategy](../ai-context/glossary.md#visual-strategy-override) is checked again, separately, at the
   moment of saving.
 
 ## Going deeper
 
 - Spec: [`visual-pipeline.md`](../ai-context/visual-pipeline.md) — the
-  planner, the compiler's section-by-section assembly, the prompt budget,
+  compiler's section-by-section assembly, the prompt budget,
   render-mode resolution, frozen-input mechanics, and the full list of
   retired mistakes this pipeline must not reintroduce.
 - Related: [`3-moderation.md`](./3-moderation.md) (the Gags and renders step and
   the moderator's review experience), [`4-taxonomy-and-enrichment.md`](./4-taxonomy-and-enrichment.md)
-  ([enrichment](../ai-context/glossary.md#enrichment) as a planner *input*, never the prompt itself),
+  ([enrichment](../ai-context/glossary.md#enrichment) as the gag writer's *input*, never the picture's),
   [`token-rendering-and-grammar.md`](../ai-context/token-rendering-and-grammar.md)
   (the same tokenizer core that personalizes both facts and authored
   Visual Concepts).

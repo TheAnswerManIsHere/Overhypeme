@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-15.2
+version: 2026-12-16
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -52,7 +52,7 @@ We share personal information only with the providers that run parts of the Serv
 | Replit (with Google Cloud) | Hosts the site, database and stored files | Everything the Service stores |
 | Cloudflare | Network, security, bot checks, and forwarding email sent to our addresses | Your IP address and requests, and the email you send us |
 | fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you, your pet or someone else you choose | Your photo, for the safety check at upload and to draw an Overhype from it; the prompt for each picture it makes |
-| OpenAI | Writing aids and content checks | Fact and comment text, a first name when suggesting pronouns, and in some checks a photo |
+| OpenAI | Writing aids and content checks | Fact and comment text, and in some checks a photo |
 | Project Arachnid (Canadian Centre for Child Protection) | Detects known child sexual abuse material | Uploaded images |
 | Stripe | Payments, and fraud prevention on the checkout page | Your email, account reference and purchases; on the checkout page, the device and activity information its form collects |
 | Resend | Sends email | Your email address and the message |
@@ -77,7 +77,7 @@ Where a provider's period depends on its plan or our settings, we give the longe
 ## Your choices and rights
 
 - **Delete your account** from your profile at any time.
-- **Delete any photo, meme or picture** from "My content".
+- **Delete any photo, meme or picture** from your Library.
 - **Marketing emails**: you choose each list at sign-up, and can change your choices at any time in the Email section of your Profile page. There are two: "Fact of the Day" and "Product news". "Fact of the Day" goes only to members who chose it, and every one carries a link that stops it without signing in. Account, billing and safety emails are not marketing and are sent whatever you choose.
 - **Ask us** to tell you what we hold about you or to correct it: write to privacy@overhype.me. We will verify that the request comes from you and answer within the time the law of your state requires.
 - **California residents**: you have the rights above. We do not sell or share personal information as California law defines those terms. You will not be treated differently for asking about your information.

@@ -5,7 +5,7 @@ Use [Report something](https://overhype.me/report) to tell us about a meme, Over
 
 ## How do I report something?
 
-Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose **Send report**. The **Report something** link is at the bottom of every page.
+Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose **Send report**. The **Report something** link is at the bottom of the site's pages.
 
 ## Do I need to be signed in?
 
@@ -27,6 +27,6 @@ Our [Copyright Policy](https://overhype.me/copyright) explains the process.
 
 ## What if something of mine was reported?
 
-While a report about your item is reviewed, it stays in your Library marked **Hidden while we review a report**. It can't be shared or reused then, but you can still delete it.
+Some reports, such as one about a minor or an intimate picture, hide your item while we review them. It stays in your Library marked **Hidden while we review a report**. It can't be shared or reused then, but you can still delete it.
 
 If something of yours was removed for copyright and you believe that was a mistake, the email we sent you has a link to a **Counter-notice** form. It's made under penalty of perjury, and we pass it, with your name and contact details, to the person who complained. Read the [Copyright Policy](https://overhype.me/copyright) first.

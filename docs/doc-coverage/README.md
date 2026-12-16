@@ -30,3 +30,45 @@ The rules, including how wording is resolved and the three kinds of entry, are
 fails, look at the screen: if the control changed, update help to what it now says; if
 help is right and the control only moved, update the entry. A new bold needs an entry
 in the same pull request.
+
+## `coverage.json` and `coverage.lock.json` — the code each section describes
+
+One entry per section of member help (`help/<page>.md`), the admin Manual
+(`manual/<file>.md`, README included) and the four legal pages (`legal/<page>.md`):
+each `##` heading with everything under it, keyed `<doc>#<heading>`, and `<doc>#_intro`
+for the text before the first heading (a legal page's front matter is not part of it).
+A section whose `###` parts describe unrelated behaviour is subdivided: once any entry
+names `<doc>#<heading> > <subheading>`, every `###` under that heading is its own section.
+Each entry is either
+
+- `{ "covers": [ … ] }`: the code whose behaviour the section describes, each source a
+  whole file (`artifacts/api-server/src/lib/seedInvites.ts`), a top-level declaration
+  (`…/seedInvites.ts#admitBySeedInvite`), or an Express route registration as written in
+  its file (`artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout`, which
+  reaches an inline handler no name can); or
+- `{ "none": "<one line>" }`: why the section makes no claim about code.
+
+`coverage.lock.json` is written by `docs:confirm`, never by hand: each section's text and
+each declared source, fingerprinted at its last confirmation (a declaration or route over
+its tokens, so comments and formatting don't count). `pnpm --filter @workspace/overhype-me run check:doc-coverage`
+runs in the Build job and fails when:
+
+- a section has no entry, or an entry names a section that no longer exists;
+- a declared source is missing, or a route is registered more than once in its file;
+- a section's text or any of its sources differs from the lock. The failure names the
+  section, what changed, and the command to confirm it.
+
+When it fails, read each section it names against the change. If it is still true,
+confirm it; if not, correct it first. Confirmation names sections one by one, with no
+wildcard and no "all":
+
+    pnpm --filter @workspace/overhype-me run docs:confirm 'help/facts.md#How do comments work?'
+
+It writes only `coverage.lock.json`, so confirming a legal section never changes the
+legal page, its generated module or `docs/legal/versions.lock.json`. Editing a section's
+text also needs a confirmation: new prose can't bring in a claim whose sources were never
+considered. Changing a declaration (adding or dropping a source) needs one too.
+
+`scripts/replay-doc-coverage.ts <sha>…` replays the declarations over past squash commits
+and lists the sections each would have asked to be confirmed; Phase 2's pull request
+measured the burden with it.
