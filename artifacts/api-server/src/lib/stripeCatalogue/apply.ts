@@ -40,7 +40,8 @@ import { expectedAccountIdFor } from "../stripeAccountGuard";
 import { MEMBERSHIP_PRODUCT_METADATA_KEY } from "../membershipPricing";
 import { CREDIT_PACK_METADATA_KEY } from "../credits/pack";
 import { logger } from "../logger";
-import { CATALOGUE_CURRENCY, LAUNCH_OFFERS, tagOf, type OfferDefinition, type OfferKey, type OfferTag } from "./definition";
+import { asId } from "../entitlementVerification";
+import { CATALOGUE_CURRENCY, LAUNCH_OFFERS, tagOf, type OfferDefinition, type OfferTag } from "./definition";
 import { compareCatalogue, readCatalogue, readMirror, type CatalogueComparison, type MirrorReport } from "./compare";
 
 type ReadableComparison = Extract<CatalogueComparison, { readable: true }>;
@@ -112,8 +113,7 @@ function fitsOffer(product: Stripe.Product, offer: OfferDefinition): boolean {
     && (product.metadata?.[offer.hyKey] ?? "") === String(offer.hy);
 }
 
-const idOf = (x: string | { id: string } | null | undefined): string | null => (x == null ? null : typeof x === "string" ? x : x.id);
-const productIdOf = (p: Stripe.Price) => idOf(p.product)!;
+const productIdOf = (p: Stripe.Price) => asId(p.product)!;
 
 /** A step of the retirement, planned from one complete read and its comparison. */
 export type RetireStep =
@@ -133,7 +133,6 @@ export function planRetirement(read: Pick<Catalogue, "prices" | "products">, c: 
     ...c.extras.map((x) => x.priceId),
     ...c.offers.flatMap((o) => o.differing.map((d) => d.priceId)),
   ]);
-  const kept = new Map<string, OfferKey>(c.offers.flatMap((o) => (o.matched ? [[o.matched.priceId, o.offer] as const] : [])));
   const priceById = new Map(read.prices.map((p) => [p.id, p]));
   const byProduct = new Map<string, string[]>();
   for (const id of affected) {
@@ -146,9 +145,9 @@ export function planRetirement(read: Pick<Catalogue, "prices" | "products">, c: 
   for (const product of read.products) {
     const toRetire = byProduct.get(product.id);
     if (!toRetire || !tagOf(product)) continue; // an untagged product is never touched
-    const def = idOf(product.default_price);
-    // The kept offer prices this product carries, in the definition's order.
-    const keptHere = LAUNCH_OFFERS.flatMap((o) => [...kept].filter(([pid, k]) => k === o.key && productIdOf(priceById.get(pid)!) === product.id).map(([pid]) => pid));
+    const def = asId(product.default_price);
+    // The kept offer prices this product carries, in the definition's order (the comparison's).
+    const keptHere = c.offers.flatMap((o) => (o.matched?.productId === product.id ? [o.matched.priceId] : []));
     const defaultRetires = !!def && toRetire.includes(def);
     if (defaultRetires && keptHere.length > 0) steps.push({ op: "move_default", productId: product.id, from: def!, to: keptHere[0]! });
     const wholly = defaultRetires && keptHere.length === 0;
@@ -186,14 +185,12 @@ async function createMissing(stripe: StripeCatalogueApi, read: Catalogue, c: Rea
   for (const offer of LAUNCH_OFFERS) {
     if (c.offers.find((o) => o.offer === offer.key)?.status === "matches") continue;
     let product = products.find((p) => fitsOffer(p, offer));
-    let created = false;
     if (!product) {
       product = await step(`create the ${offer.productName} product`, () => stripe.products.create(
         { name: offer.productName, description: productDescription(offer.tag), metadata: productMetadata(offer.tag) },
         { idempotencyKey: `catalogue-apply:${runId}:product:${offer.tag}` },
       ));
       products.push(product);
-      created = true;
       changes.push({ kind: "product_created", id: product.id, words: `Created the product "${product.name}" (${product.id}).` });
     }
     const productId = product.id;
@@ -208,7 +205,7 @@ async function createMissing(stripe: StripeCatalogueApi, read: Catalogue, c: Rea
     ));
     changes.push({ kind: "price_created", id: price.id, words: `Created ${offer.label} at ${money(offer)} (${price.id}) on "${product.name}".` });
     // A product apply made names its first offer as its default, as the dashboard does.
-    if (created || !idOf(product.default_price)) {
+    if (!asId(product.default_price)) {
       const updated = await step(`set the ${offer.productName} product's default price`, () => stripe.products.update(productId, { default_price: price.id }));
       products[products.findIndex((p) => p.id === productId)] = updated;
       changes.push({ kind: "default_moved", id: productId, words: `Made ${price.id} the default price of "${product.name}".` });
@@ -237,15 +234,24 @@ async function retire(stripe: StripeCatalogueApi, steps: RetireStep[], read: Cat
  * changed, and every price the comparison found out of step with its product,
  * re-read from Stripe by id through the sync library. Its list sync reads
  * active prices only, so an archive whose event was missed would otherwise
- * leave an obsolete active row (B5).
+ * leave an obsolete active row (B5). With nothing to refresh it only reports
+ * the mirror it was handed.
  */
-async function refreshMirror(live: boolean, ids: string[], read: Catalogue, now: Date): Promise<MirrorRefresh> {
+async function refreshMirror(live: boolean, changes: ApplyChange[], read: Catalogue, now: Date): Promise<MirrorRefresh> {
   const accountId = expectedAccountIdFor(live)!;
+  const mirrorNow = () => readMirror(accountId, live).catch((err: unknown) => {
+    logger.warn({ err }, "[catalogue] the mirror could not be read");
+    return null;
+  });
+  const compareTo = (mirror: Awaited<ReturnType<typeof readMirror>> | null) => (mirror ? compareCatalogue({ ...read, mirror, readAt: now }).mirror ?? null : null);
+  const before = await mirrorNow();
+  const ids = idsToRefresh(changes, read, compareTo(before)?.behind ?? []);
+  if (ids.length === 0) return { refreshed: [], failed: [], after: compareTo(before) };
+
   const sync = await getStripeSync();
   // The sync client follows the app's mode; refuse rather than write another account's objects.
-  const syncAccount = await sync.getAccountId();
-  if (syncAccount !== accountId) {
-    return { refreshed: [], failed: ids.map((id) => ({ id, reason: "the app's Stripe sync is not on this account now" })), after: null };
+  if ((await sync.getAccountId()) !== accountId) {
+    return { refreshed: [], failed: ids.map((id) => ({ id, reason: "the app's Stripe sync is not on this account now" })), after: compareTo(before) };
   }
   const refreshed: string[] = [];
   const failed: MirrorRefresh["failed"] = [];
@@ -257,54 +263,43 @@ async function refreshMirror(live: boolean, ids: string[], read: Catalogue, now:
       failed.push({ id, reason: err instanceof Error ? err.message : String(err) });
     }
   }
-  const mirror = await readMirror(accountId, live).catch((err: unknown) => {
-    logger.warn({ err }, "[catalogue] the mirror could not be read after apply");
-    return null;
-  });
-  const after = mirror ? compareCatalogue({ ...read, mirror, readAt: now }).mirror ?? null : null;
-  return { refreshed, failed, after };
+  return { refreshed, failed, after: compareTo(await mirrorNow()) };
 }
 
-/** The ids a mirror refresh re-reads: what changed, and each stale price with its product. */
+/** The ids a mirror refresh re-reads, products first: what changed and each stale price, with every such price's product. */
 function idsToRefresh(changes: ApplyChange[], read: Catalogue, behind: MirrorReport["behind"]): string[] {
-  const ids = new Set(changes.map((c) => c.id));
   const priceById = new Map(read.prices.map((p) => [p.id, p]));
-  for (const b of behind) {
-    ids.add(b.priceId);
-    const price = priceById.get(b.priceId);
+  const ids = new Set([...changes.map((c) => c.id), ...behind.map((b) => b.priceId)]);
+  for (const id of [...ids]) {
+    const price = priceById.get(id);
     if (price) ids.add(productIdOf(price));
   }
-  for (const c of changes) {
-    // An archived or created price's product is re-read too, so the join Pricing reads is whole.
-    const price = priceById.get(c.id);
-    if (price) ids.add(productIdOf(price));
-  }
-  return [...ids].sort((a, b) => (a.startsWith("prod_") === b.startsWith("prod_") ? a.localeCompare(b) : a.startsWith("prod_") ? -1 : 1));
+  const isProduct = (id: string) => id.startsWith("prod_");
+  return [...[...ids].filter(isProduct).sort(), ...[...ids].filter((id) => !isProduct(id)).sort()];
 }
 
-/** Apply's audit row: who, when, which account and mode, and what changed (B5). */
-async function audit(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  adminId: string,
-  live: boolean,
-  result: ApplyResult,
-): Promise<void> {
-  const r = result as Partial<Extract<ApplyResult, { status: "applied" | "nothing_to_do" | "failed" }>>;
-  await tx.insert(adminActionsTable).values({
-    actorId: adminId,
-    action: "stripe_catalogue_applied" satisfies AdminAction,
-    detail: {
-      by: "admin",
-      mode: live ? "live" : "test",
-      accountId: expectedAccountIdFor(live) ?? null,
+/**
+ * Apply's audit (B5): who, when, which account and mode, and what changed —
+ * an attempt row before Stripe is touched and an outcome row after, each
+ * written on its own (never inside the lock's transaction), so a run that
+ * dies part-way still leaves its trail. Payment history shows the pair as one
+ * record (`stripeCheck/history.ts`, the attempt/outcome phases).
+ */
+async function audit(adminId: string, live: boolean, phase: "attempt" | "outcome", result?: Exclude<ApplyResult, { status: "busy" }>): Promise<void> {
+  const base = { by: "admin", phase, objectId: `catalogue:${live ? "live" : "test"}`, mode: live ? "live" : "test", accountId: expectedAccountIdFor(live) ?? null };
+  let outcome: Record<string, unknown> = {};
+  if (result?.status === "unreadable") outcome = { status: result.status, changes: [], reason: result.reason };
+  else if (result) {
+    outcome = {
       status: result.status,
-      changes: r.changes ?? [],
-      ...(result.status === "failed" ? { step: result.step, reason: result.reason } : {}),
-      ...(result.status === "unreadable" ? { reason: result.reason } : {}),
-      mirror: r.mirror ? { refreshed: r.mirror.refreshed, failed: r.mirror.failed, inStep: r.mirror.after?.inStep ?? null } : null,
-      matchesDefinition: r.after && r.after.readable ? r.after.matchesDefinition : null,
-    },
-  });
+      changes: result.changes,
+      mirror: result.mirror ? { refreshed: result.mirror.refreshed, failed: result.mirror.failed, inStep: result.mirror.after?.inStep ?? null } : null,
+      ...(result.status === "failed"
+        ? { step: result.step, reason: result.reason, matchesDefinition: result.after?.readable ? result.after.matchesDefinition : null }
+        : { matchesDefinition: result.after.matchesDefinition }),
+    };
+  }
+  await db.insert(adminActionsTable).values({ actorId: adminId, action: "stripe_catalogue_applied" satisfies AdminAction, detail: { ...base, ...outcome } });
 }
 
 /**
@@ -315,67 +310,53 @@ async function audit(
 export async function applyCatalogue(live: boolean, adminId: string, now: () => Date = () => new Date()): Promise<ApplyResult> {
   const runId = randomUUID();
   return db.transaction(async (tx) => {
+    // The transaction holds only the lock; the audit rows are written apart from it (`audit`).
     const lock = await tx.execute(sql`SELECT pg_try_advisory_xact_lock(hashtext('stripe_catalogue_apply'), ${live ? 1 : 0}) AS got`);
     if (!(lock.rows[0] as { got: boolean }).got) return { status: "busy" } as const;
-
-    const changes: ApplyChange[] = [];
-    let result: ApplyResult;
-    let stripe: StripeCatalogueApi;
-    let first: { read: Catalogue; c: ReadableComparison };
-    try {
-      stripe = await getCatalogueStripeClient(live);
-      first = await readAndCompare(stripe, now());
-    } catch (err) {
-      result = { status: "unreadable", reason: err instanceof Error ? err.message : String(err) };
-      await audit(tx, adminId, live, result);
-      return result;
-    }
-
-    const active = (await readStripeLiveModeStrict().catch(() => null)) === live && !!expectedAccountIdFor(live);
-    let latest: { read: Catalogue; c: ReadableComparison } = first;
-    try {
-      // 1. Create what is missing, then verify every offer is on sale as defined before retiring anything.
-      if (first.c.offers.some((o) => o.status !== "matches")) {
-        await createMissing(stripe, first.read, first.c, runId, changes);
-        latest = await step("read the catalogue again to verify the new offers", () => readAndCompare(stripe, now()));
-        const unverified = latest.c.offers.filter((o) => o.status !== "matches").map((o) => o.offer);
-        if (unverified.length > 0) throw new StepFailed("verify the new offers", new Error(`not on sale as defined after creating them: ${unverified.join(", ")}; nothing was retired`));
-      }
-      // 2. Retire every other tagged price on sale.
-      const steps = planRetirement(latest.read, latest.c);
-      if (steps.length > 0) {
-        await retire(stripe, steps, latest.read, changes);
-        latest = await step("read the catalogue again after retiring", () => readAndCompare(stripe, now()));
-      }
-    } catch (err) {
-      const failure = err instanceof StepFailed ? err : new StepFailed("apply", err);
-      logger.error({ err, live, changes: changes.length }, "[catalogue] apply stopped part-way");
-      const after = await readAndCompare(stripe, now()).then((x) => x.c).catch(() => null);
-      let mirror: MirrorRefresh | null = null;
-      if (active && changes.length > 0) {
-        const read = await readCatalogue(stripe).catch(() => latest.read);
-        mirror = await refreshMirror(live, idsToRefresh(changes, read, []), read, now()).catch(() => null);
-      }
-      result = { status: "failed", changes, step: failure.step, reason: failure.message, after, mirror };
-      await audit(tx, adminId, live, result);
-      return result;
-    }
-
-    // 3. The mirror, for the account the app sells from only (B2): what changed and whatever is stale.
-    let mirror: MirrorRefresh | null = null;
-    if (active) {
-      const accountId = expectedAccountIdFor(live)!;
-      const before = await readMirror(accountId, live).catch(() => null);
-      const behind = before ? compareCatalogue({ ...latest.read, mirror: before, readAt: now() }).mirror?.behind ?? [] : [];
-      const ids = idsToRefresh(changes, latest.read, behind);
-      mirror = ids.length > 0 || !before
-        ? await refreshMirror(live, ids, latest.read, now())
-        : { refreshed: [], failed: [], after: compareCatalogue({ ...latest.read, mirror: before, readAt: now() }).mirror ?? null };
-    }
-
-    const leftForAPerson = latest.c.wording.map((w) => `"${w.name}" says "${w.says}" in its ${w.field === "unit_label" ? "unit label" : "description"}; edit it in Stripe's dashboard.`);
-    result = { status: changes.length > 0 ? "applied" : "nothing_to_do", changes, after: latest.c, mirror, leftForAPerson };
-    await audit(tx, adminId, live, result);
+    await audit(adminId, live, "attempt");
+    const result = await run(live, runId, now);
+    await audit(adminId, live, "outcome", result);
     return result;
   });
+}
+
+/** One apply, start to finish, under the caller's lock. */
+async function run(live: boolean, runId: string, now: () => Date): Promise<Exclude<ApplyResult, { status: "busy" }>> {
+  let stripe: StripeCatalogueApi;
+  let latest: { read: Catalogue; c: ReadableComparison };
+  try {
+    stripe = await getCatalogueStripeClient(live);
+    latest = await readAndCompare(stripe, now());
+  } catch (err) {
+    return { status: "unreadable", reason: err instanceof Error ? err.message : String(err) };
+  }
+  // The app's mirror is this account's only when the app sells from it now (B2).
+  const active = (await readStripeLiveModeStrict().catch(() => null)) === live && !!expectedAccountIdFor(live);
+  const changes: ApplyChange[] = [];
+  try {
+    // 1. Create what is missing, then verify every offer is on sale as defined before retiring anything.
+    if (latest.c.offers.some((o) => o.status !== "matches")) {
+      await createMissing(stripe, latest.read, latest.c, runId, changes);
+      latest = await step("read the catalogue again to verify the new offers", () => readAndCompare(stripe, now()));
+      const unverified = latest.c.offers.filter((o) => o.status !== "matches").map((o) => o.offer);
+      if (unverified.length > 0) throw new StepFailed("verify the new offers", new Error(`not on sale as defined after creating them: ${unverified.join(", ")}; nothing was retired`));
+    }
+    // 2. Retire every other tagged price on sale.
+    const steps = planRetirement(latest.read, latest.c);
+    if (steps.length > 0) {
+      await retire(stripe, steps, latest.read, changes);
+      latest = await step("read the catalogue again after retiring", () => readAndCompare(stripe, now()));
+    }
+  } catch (err) {
+    const failure = err instanceof StepFailed ? err : new StepFailed("apply", err);
+    logger.error({ err, live, changes: changes.length }, "[catalogue] apply stopped part-way");
+    const after = await readAndCompare(stripe, now()).catch(() => null);
+    const mirror = active ? await refreshMirror(live, changes, after?.read ?? latest.read, now()).catch(() => null) : null;
+    return { status: "failed", changes, step: failure.step, reason: failure.message, after: after?.c ?? null, mirror };
+  }
+
+  // 3. The mirror, for the account the app sells from only (B2): what changed and whatever is stale.
+  const mirror = active ? await refreshMirror(live, changes, latest.read, now()) : null;
+  const leftForAPerson = latest.c.wording.map((w) => `"${w.name}" says "${w.says}" in its ${w.field === "unit_label" ? "unit label" : "description"}; edit it in Stripe's dashboard.`);
+  return { status: changes.length > 0 ? "applied" : "nothing_to_do", changes, after: latest.c, mirror, leftForAPerson };
 }

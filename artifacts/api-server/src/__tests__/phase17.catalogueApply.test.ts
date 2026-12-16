@@ -54,31 +54,11 @@ import { applyCatalogue, planRetirement, type ApplyResult } from "../lib/stripeC
 import { creditBalance } from "../lib/credits/ledger.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { CATALOGUE_NOW as NOW, MEMBER_META, PACK_META, price, product } from "./helpers/stripeCatalogueObjects.js";
 import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
-const NOW = 1797300000;
 
-function product(id: string, name: string, metadata: Record<string, string>, extra: Partial<Stripe.Product> = {}): Stripe.Product {
-  return {
-    id, object: "product", active: true, created: NOW, default_price: null, description: null, images: [], livemode: false,
-    marketing_features: [], metadata, name, package_dimensions: null, shippable: null, tax_code: null, type: "service",
-    updated: NOW, url: null, unit_label: null, ...extra,
-  } as unknown as Stripe.Product;
-}
-
-function price(id: string, productId: string, amount: number, interval: "month" | "year" | null, extra: Partial<Stripe.Price> = {}): Stripe.Price {
-  return {
-    id, object: "price", active: true, billing_scheme: "per_unit", created: NOW, currency: "usd", custom_unit_amount: null,
-    livemode: false, lookup_key: null, metadata: {}, nickname: null, product: productId,
-    recurring: interval ? { interval, interval_count: 1, meter: null, trial_period_days: null, usage_type: "licensed" } : null,
-    tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
-    type: interval ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount), ...extra,
-  } as unknown as Stripe.Price;
-}
-
-const PACK_META = { overhype_credit_pack: "true", overhype_credits: "10" };
-const MEMBER_META = { overhype_membership: "true", overhype_credits_monthly: "20", overhype_credits_annual: "240" };
 const readAt = new Date(NOW * 1000);
 
 function applied(r: ApplyResult): Extract<ApplyResult, { status: "applied" | "nothing_to_do" }> {
@@ -272,7 +252,9 @@ describe("Phase 17, Plan 2, increment 2b: apply", () => {
       assert.equal(account.catalogueWrites.length, writes, "a second apply makes no Stripe write");
 
       // Audited: who, which account and mode, what changed.
-      const rows = await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.action, "stripe_catalogue_applied"), eq(adminActionsTable.actorId, userId)));
+      const all = await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.action, "stripe_catalogue_applied"), eq(adminActionsTable.actorId, userId)));
+      assert.equal(all.filter((x) => (x.detail as { phase: string }).phase === "attempt").length, 2, "each apply records its attempt before Stripe is touched");
+      const rows = all.filter((x) => (x.detail as { phase: string }).phase === "outcome");
       assert.equal(rows.length, 2);
       const detail = rows.find((x) => (x.detail as { status: string }).status === "applied")!.detail as Record<string, unknown>;
       assert.equal(detail.mode, "test");
@@ -341,7 +323,7 @@ describe("Phase 17, Plan 2, increment 2b: apply", () => {
       const r = applied(await applyCatalogue(false, userId));
       assert.equal(r.after.matchesDefinition, true);
       const audit = await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.action, "stripe_catalogue_applied"), eq(adminActionsTable.actorId, userId)));
-      assert.deepEqual(audit.map((a) => (a.detail as { status: string }).status).sort(), ["applied", "failed"]);
+      assert.deepEqual(audit.filter((a) => (a.detail as { phase: string }).phase === "outcome").map((a) => (a.detail as { status: string }).status).sort(), ["applied", "failed"]);
     });
 
     it("an old sale renews after apply with the terms frozen at its sale", async () => {

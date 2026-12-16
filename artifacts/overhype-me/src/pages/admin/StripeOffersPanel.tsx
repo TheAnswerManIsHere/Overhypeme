@@ -381,7 +381,7 @@ function ApplySection({ target, comparison, offers, applying, disabled, onApply 
               {" "}Where one is its product's default price and nothing approved is on that product, the product is archived instead, keeping its name and details, because Stripe will not archive a default price.
             </li>
           )}
-          {(toCreate.length > 0 || toRetire.length > 0 || mirrorBehind) && target.active && (
+          {target.active && (
             <li>Refresh the app's copy of this catalogue from Stripe, so Pricing shows exactly what is on sale.</li>
           )}
         </ol>

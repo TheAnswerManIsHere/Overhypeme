@@ -61,33 +61,12 @@ import { compareTarget } from "../lib/stripeCatalogue/index.js";
 import { catalogueFindings } from "../lib/stripeCatalogue/findings.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { CATALOGUE_NOW as NOW, MEMBER_META, PACK_META, price, product } from "./helpers/stripeCatalogueObjects.js";
 import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
-const NOW = 1797300000;
 
 // ── Builders ─────────────────────────────────────────────────────────────────
-
-function product(id: string, name: string, metadata: Record<string, string>, extra: Partial<Stripe.Product> = {}): Stripe.Product {
-  return {
-    id, object: "product", active: true, created: NOW, default_price: null, description: null, images: [], livemode: false,
-    marketing_features: [], metadata, name, package_dimensions: null, shippable: null, tax_code: null, type: "service",
-    updated: NOW, url: null, unit_label: null, ...extra,
-  } as unknown as Stripe.Product;
-}
-
-function price(id: string, productId: string, amount: number, interval: "month" | "year" | null, extra: Partial<Stripe.Price> = {}): Stripe.Price {
-  return {
-    id, object: "price", active: true, billing_scheme: "per_unit", created: NOW, currency: "usd", custom_unit_amount: null,
-    livemode: false, lookup_key: null, metadata: {}, nickname: null, product: productId,
-    recurring: interval ? { interval, interval_count: 1, meter: null, trial_period_days: null, usage_type: "licensed" } : null,
-    tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
-    type: interval ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount), ...extra,
-  } as unknown as Stripe.Price;
-}
-
-const PACK_META = { overhype_credit_pack: "true", overhype_credits: "10" };
-const MEMBER_META = { overhype_membership: "true", overhype_credits_monthly: "20", overhype_credits_annual: "240" };
 
 /** The launch catalogue as the three accounts hold it (read 2026-12-15): one pack product, one Legendary product with two prices. */
 function launchCatalogue(): { prices: Stripe.Price[]; products: Stripe.Product[] } {
