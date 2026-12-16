@@ -68,6 +68,17 @@ test.describe("Admin dashboard links land on their section", () => {
     await expectParkedOn(page.locator("#incidents"), "incidents after the retry");
   });
 
+  test("a link opened in a new tab lands even when the sign-in answer comes after the screen", async ({ page }) => {
+    // Hold the sign-in answer until the destination has rendered its loading screen.
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    await page.route("**/api/auth/user", async (route) => { await held; await route.continue(); });
+    await page.goto("/admin/operations#incidents", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Loading…")).toBeVisible();
+    release();
+    await expectParkedOn(page.locator("#incidents"), "incidents after a late sign-in");
+  });
+
   test("held comments open Comment Reviews, and failed emails open the queue filtered to them", async ({ page }) => {
     await page.goto("/admin/moderation?section=comments");
     await expect(page.getByTestId("moderation-section-comments")).toHaveAttribute("aria-selected", "true");

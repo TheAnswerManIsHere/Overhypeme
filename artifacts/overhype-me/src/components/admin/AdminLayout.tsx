@@ -118,12 +118,24 @@ export function isAdminNavItemActive(location: string, href: string, exact?: boo
   return location === href || location.startsWith(`${href}/`);
 }
 
+/**
+ * The scrolling pane, and the landing on a `#section` that belongs to it.
+ *
+ * The landing lives HERE, not in AdminLayout, because the pane mounts only
+ * once sign-in has answered: AdminLayout renders a loading screen first, so a
+ * hook there would find no pane on a full page load (a new tab, a bookmark)
+ * and never start (PR #1958, round 2). Mounting with the pane makes the pane's
+ * existence the hook's precondition by construction. Help scrolls its own
+ * chapters, so the landing is off there.
+ */
+function ContentPane({ path, children }: { path: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLandOnFragment(path, ref, path.startsWith("/admin/help"));
+  return <div ref={ref} className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto">{children}</div>;
+}
+
 export function AdminLayout({ children, title }: AdminLayoutProps) {
   const [location] = useLocation();
-  const contentRef = useRef<HTMLDivElement>(null);
-  // The dashboard links to a section of a screen; land on it once it renders.
-  // Help scrolls its own chapters.
-  useLandOnFragment(location, contentRef, location.startsWith("/admin/help"));
   const { isAuthenticated, isLoading, role, realRole } = useAuth();
   const signOut = useSignOut();
   const [menuCounts, setMenuCounts] = useState<Partial<Record<BadgeKey, number | null>>>({});
@@ -410,7 +422,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             </button>
           </div>
         </header>
-        <div ref={contentRef} className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto">{children}</div>
+        <ContentPane path={location}>{children}</ContentPane>
       </main>
     </div>
   );
