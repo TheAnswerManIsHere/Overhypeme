@@ -766,6 +766,17 @@
     },
     {
       "doc": "help/hypium-and-membership.md",
+      "section": "How do I cancel or change my membership?",
+      "text": "Your subscription",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "testid": "membership-lifetime-subscription",
+      "count": 1
+    },
+    {
+      "doc": "help/hypium-and-membership.md",
       "section": "I paid but my Hypium hasn't arrived",
       "text": "Hypium",
       "kind": "name",

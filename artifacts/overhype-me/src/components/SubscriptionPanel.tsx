@@ -837,7 +837,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           {showsLifetimeSubscription && (
             <div className="flex flex-col gap-2 p-4 rounded-sm border border-border bg-secondary/40" data-testid="membership-lifetime-subscription">
               <p className="font-bold text-sm text-foreground">
-                Your subscription
+                <span>Your subscription</span>
                 <span className="font-normal text-muted-foreground">
                   {" · "}{intervalLabel}
                 </span>
