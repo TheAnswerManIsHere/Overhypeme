@@ -567,7 +567,7 @@ export default function AdminOperations() {
 
         {data && (
           <>
-            <section>
+            <section id="read-only" className="scroll-mt-4">
               <h2 className="mb-2 text-lg font-semibold">Read-only mode</h2>
               <ReadOnlyPanel state={data.readOnly} onChanged={(readOnly) => setData((d) => (d ? { ...d, readOnly } : d))} />
             </section>
@@ -577,7 +577,7 @@ export default function AdminOperations() {
               <SomeoneElsePanel reading={data.someoneElse} onChanged={(someoneElse) => setData((d) => (d ? { ...d, someoneElse } : d))} />
             </section>
 
-            <section>
+            <section id="background-work" className="scroll-mt-4">
               <h2 className="mb-2 text-lg font-semibold">Background work</h2>
               {data.lanes.status === "unavailable" ? (
                 <p className="text-sm text-destructive" data-testid="operations-lanes-unavailable">
@@ -600,7 +600,7 @@ export default function AdminOperations() {
               <p className="mt-1 text-xs text-muted-foreground">Checked {formatTime(data.checkedAt)}.</p>
             </section>
 
-            <section>
+            <section id="uptime-check" className="scroll-mt-4">
               <h2 className="mb-2 text-lg font-semibold">What the uptime check reads</h2>
               {!data.alerts || data.alerts.status !== "ok" ? (
                 <p className="text-sm text-destructive" data-testid="operations-alerts-unavailable">
@@ -616,7 +616,7 @@ export default function AdminOperations() {
               <HealthRecordPanel reading={data.healthRecord} />
             </section>
 
-            <section>
+            <section id="incidents" className="scroll-mt-4">
               <h2 className="mb-2 text-lg font-semibold">Recent incidents (last 7 days, live site, open and resolved)</h2>
               {data.incidents.status === "unavailable" ? (
                 <p className="text-sm text-amber-600" data-testid="operations-incidents-unavailable">

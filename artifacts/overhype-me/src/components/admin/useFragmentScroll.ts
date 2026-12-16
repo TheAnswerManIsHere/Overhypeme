@@ -75,6 +75,36 @@ export function useFragmentScroll(
 }
 
 /**
+ * Land on a `#fragment` when an admin screen is opened at one — the
+ * dashboard's links point at a section ("/admin/operations#incidents"), and the
+ * section usually renders only once the screen's own data has loaded. So keep
+ * looking for a few seconds, then stop; never scroll when there is no
+ * fragment, so a screen opened plainly behaves as it always did.
+ *
+ * Runs again whenever the path changes, since the admin shell stays mounted
+ * across admin screens only in tests; in the app each screen mounts its own.
+ */
+export function useLandOnFragment(path: string, scopeRef: RefObject<HTMLElement | null>, waitMs = 8000): void {
+  useEffect(() => {
+    const hash = currentHash();
+    if (!hash) return;
+    let cancelled = false;
+    const deadline = Date.now() + waitMs;
+    const attempt = (): void => {
+      if (cancelled) return;
+      const el = findById(scopeRef.current, hash);
+      if (el) {
+        el.scrollIntoView({ block: "start" });
+        return;
+      }
+      if (Date.now() < deadline) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+    return () => { cancelled = true; };
+  }, [path, scopeRef, waitMs]);
+}
+
+/**
  * `getElementById` restricted to a subtree.
  *
  * Compared by PROPERTY rather than by building a `#id` selector: heading ids

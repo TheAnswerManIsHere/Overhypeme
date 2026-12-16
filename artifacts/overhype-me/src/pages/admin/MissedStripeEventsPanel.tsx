@@ -142,7 +142,7 @@ export function MissedStripeEventsPanel({ onReplayed, reloadKey = 0 }: { onRepla
   const shownResultOffList = result && !events.some((e) => e.id === result.id);
 
   return (
-    <div ref={root} className="bg-card border border-border rounded-lg overflow-hidden" data-testid="missed-stripe-events">
+    <div ref={root} id="missed-stripe-events" className="bg-card border border-border rounded-lg overflow-hidden scroll-mt-4" data-testid="missed-stripe-events">
       <div className="px-5 py-4 border-b border-border flex items-center gap-3 flex-wrap">
         <History className="w-4 h-4 text-primary shrink-0" />
         <h2 className="font-display font-bold uppercase tracking-wide text-sm text-foreground">

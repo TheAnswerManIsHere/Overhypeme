@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { helpHrefFor } from "./helpMap";
+import { useLandOnFragment } from "./useFragmentScroll";
 import {
   LayoutDashboard,
   FileText,
@@ -119,6 +120,9 @@ export function isAdminNavItemActive(location: string, href: string, exact?: boo
 
 export function AdminLayout({ children, title }: AdminLayoutProps) {
   const [location] = useLocation();
+  const contentRef = useRef<HTMLDivElement>(null);
+  // The dashboard links to a section of a screen; land on it once it renders.
+  useLandOnFragment(location, contentRef);
   const { isAuthenticated, isLoading, role, realRole } = useAuth();
   const signOut = useSignOut();
   const [menuCounts, setMenuCounts] = useState<Partial<Record<BadgeKey, number | null>>>({});
@@ -405,7 +409,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             </button>
           </div>
         </header>
-        <div className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto">{children}</div>
+        <div ref={contentRef} className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto">{children}</div>
       </main>
     </div>
   );

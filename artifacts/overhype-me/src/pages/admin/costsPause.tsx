@@ -139,7 +139,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
 
   if (!status) {
     return (
-      <section className="p-4 rounded-lg border flex flex-col gap-2" data-testid="costs-pause" aria-busy={!error}>
+      <section id="paid-ai-work" className="p-4 rounded-lg border flex flex-col gap-2 scroll-mt-4" data-testid="costs-pause" aria-busy={!error}>
         <h2 className="text-sm font-semibold">Paid AI work</h2>
         {error
           ? (
@@ -160,7 +160,8 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <section
-      className={`p-4 rounded-lg border flex flex-col gap-3 ${state.paused ? "bg-destructive/10 border-destructive/40" : ""}`}
+      id="paid-ai-work"
+      className={`p-4 rounded-lg border flex flex-col gap-3 scroll-mt-4 ${state.paused ? "bg-destructive/10 border-destructive/40" : ""}`}
       data-testid="costs-pause"
     >
       <h2 className="text-sm font-semibold flex items-center gap-2">
