@@ -29,9 +29,9 @@ import "./index.css";
 // badge (Issue #846): every sign-in ends in a full page load, so once is enough.
 recordLastSignIn();
 
-// Development only: a live-update link lost while the page was in the
-// background (iPad Safari after Cmd+Tab) asks before reloading, instead of
-// Vite reloading at once (lib/devReloadHold.ts). `import.meta.hot` is absent in a build.
+// Development only: a lost live-update link (iPad Safari after Cmd+Tab) leaves
+// the page alone, as production does, instead of Vite reloading it
+// (lib/devReloadHold.ts). `import.meta.hot` is absent in a build.
 if (import.meta.hot) installDevReloadHold(import.meta.hot);
 
 // ---------------------------------------------------------------------------
