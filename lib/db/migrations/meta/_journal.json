@@ -1653,6 +1653,13 @@
       "when": 1793504900000,
       "tag": "0235_credit_history_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1793505000000,
+      "tag": "0236_membership_redo",
+      "breakpoints": true
     }
   ]
 }

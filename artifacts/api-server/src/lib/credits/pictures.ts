@@ -137,9 +137,13 @@ const PURCHASED_LOT_KINDS = new Set(["pack_grant", "membership_grant"]);
 
 /**
  * Whether the lot a picture drew on was bought: "paid" for a pack's or a
- * membership's credits, "unpaid" for a free or an admin-granted one.
+ * membership's credits, "unpaid" for a free or an admin-granted one; a redo's,
+ * as stored at its grant.
  */
 export async function pictureFunding(lotId: number, tx: Executor): Promise<"paid" | "unpaid"> {
-  const [lot] = await tx.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, lotId)).limit(1);
-  return lot && PURCHASED_LOT_KINDS.has(lot.kind) ? "paid" : "unpaid";
+  const [lot] = await tx.select({ kind: creditLedgerTable.kind, lotPaid: creditLedgerTable.lotPaid }).from(creditLedgerTable).where(eq(creditLedgerTable.id, lotId)).limit(1);
+  if (!lot) return "unpaid";
+  // A redo lot's funding was fixed at its grant (migration 0236; Phase 17 plan 2, C4).
+  if (lot.kind === "redo_grant") return lot.lotPaid ? "paid" : "unpaid";
+  return PURCHASED_LOT_KINDS.has(lot.kind) ? "paid" : "unpaid";
 }

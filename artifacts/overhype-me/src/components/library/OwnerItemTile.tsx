@@ -3,7 +3,7 @@
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -52,6 +52,8 @@ export interface OwnerItemTileProps {
   factOff?: FactOff | null;
   createdAt: string;
   madeWithAi: boolean;
+  /** An Overhype the monthly redo can return now (Phase 17 plan 2, C7): its menu offers "Return for 1 Hy". */
+  redoable?: boolean;
   onDelete: () => Promise<void> | void;
   /** Called after its visibility changed, to refresh the lists that show it. */
   onChanged: () => void;
@@ -61,8 +63,9 @@ export interface OwnerItemTileProps {
 }
 
 export function OwnerItemTile({
-  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, onDelete, onChanged, askBefore, footer,
+  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, redoable = false, onDelete, onChanged, askBefore, footer,
 }: OwnerItemTileProps) {
+  const [, setLocation] = useLocation();
   const { entitlements } = useAuth();
   const { toast } = useToast();
   const [shareOpen, setShareOpen] = useState(false);
@@ -118,6 +121,8 @@ export function OwnerItemTile({
         onShare={retained ? undefined : () => setShareOpen(true)}
         onDownload={download}
         visibility={retained ? undefined : { isPublic, canMakePrivate, onChange: (next) => void setPublic(next), onUpgrade: () => setUpgradeOpen(true) }}
+        // The monthly redo opens on the Overhype's own page, which holds its confirmation and its answer.
+        onRedo={redoable ? () => setLocation(`${href}?redo=1`) : undefined}
         onDetails={() => setDetailsOpen(true)}
         onDelete={onDelete}
         deleteKind={kind}
