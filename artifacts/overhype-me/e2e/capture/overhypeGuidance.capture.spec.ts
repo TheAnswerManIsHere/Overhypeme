@@ -17,6 +17,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { FIXTURES, saveShot } from "./captureKit";
 import { NO_REACTIONS, factDetail, stubPublicFacts } from "../helpers/apiStubs";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "../helpers/testAccounts";
+import { boxOf } from "../helpers/box";
 
 const DOC = "OVERHYPE_GUIDANCE_UAT";
 const FACT_ID = 1458;
@@ -92,7 +93,7 @@ for (const { name, viewport } of VIEWPORTS) {
       await expect(sample.getByTestId("ai-picture-example-mark")).toHaveAttribute("data-angle", "-36.9");
       await expect(page.getByTestId("ai-picture-style-sample-caption")).toContainText("not a preview of this fact");
       // The sample spans the column on a phone, and is held to a readable width on an iPad.
-      const box = (await sample.boundingBox())!;
+      const box = (await boxOf(sample));
       expect(box.width).toBeGreaterThan(name === "phone" ? 330 : 370);
       await page.getByTestId("ai-picture-style").scrollIntoViewIfNeeded();
       saveShot(`overhype-guidance-sample-${name}`, await page.locator("section", { has: sample }).screenshot(), {

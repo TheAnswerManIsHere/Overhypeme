@@ -20,6 +20,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, type FactGagsView, type GagView, type RenderHistoryEntry, type RenderScenarioCard } from "@workspace/api-zod";
 import { enrichmentWithConcept } from "./helpers/adminStubs";
+import { boxOf } from "./helpers/box";
 
 const REVIEW_ID = 9461;
 const FACT_ID = 9462;
@@ -114,9 +115,9 @@ test.describe("Admin · moderation · Gags and renders", () => {
     await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
 
     await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
-    const ideas = await page.getByTestId("visual-concepts").boundingBox();
-    const panel = await page.getByTestId("gags-panel").boundingBox();
-    expect(ideas && panel && ideas.y < panel.y, "the gag ideas sit above the visual gags").toBe(true);
+    const ideas = await boxOf(page.getByTestId("visual-concepts"), "the gag ideas");
+    const panel = await boxOf(page.getByTestId("gags-panel"), "the visual gags");
+    expect(ideas.y < panel.y, "the gag ideas sit above the visual gags").toBe(true);
 
     const cards = page.getByTestId("gag-card");
     await expect(cards).toHaveCount(2);

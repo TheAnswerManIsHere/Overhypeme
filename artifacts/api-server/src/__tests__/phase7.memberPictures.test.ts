@@ -1334,9 +1334,14 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const { factId } = await liveFact();
     const { attemptId } = await requestMemberPicture(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone() }));
     await deliverIt(attemptId);
-    const [prov] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.attemptId, attemptId));
-    assert.ok(prov, "a provenance record");
-    assert.ok(!("memberConsent" in ((prov!.snapshot as { attempt: Record<string, unknown> }).attempt)), "no consent in the provenance snapshot");
+    // Every provenance row of the attempt, in no particular order: the picture's own (`ai_render`,
+    // which snapshots the attempt) and its marked copy's (`ai_marked`, which snapshots only the marks).
+    // Reading whichever came back first read the marked copy's now and then (Issue #1853).
+    const provs = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.attemptId, attemptId));
+    const render = provs.find((p) => p.kind === "ai_render");
+    assert.ok(render, "the picture's provenance record");
+    assert.ok((render!.snapshot as { attempt?: Record<string, unknown> }).attempt, "it snapshots the attempt");
+    for (const p of provs) assert.ok(!JSON.stringify(p.snapshot).includes("memberConsent"), `no consent in the ${p.kind} provenance snapshot`);
 
     const fks = await db.execute(sql`SELECT count(*)::int AS n FROM pg_constraint WHERE conrelid = 'someone_permission_events'::regclass AND contype = 'f'`);
     assert.equal((fks.rows[0] as { n: number }).n, 0, "no foreign key to cascade through");

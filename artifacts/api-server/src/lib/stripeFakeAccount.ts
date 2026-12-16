@@ -56,6 +56,8 @@ export const FAKE_PACK_PRICE_ID = "price_fake_hypium_pack";
 export const FAKE_MONTHLY_CREDITS = offerOf("monthly").hy;
 export const FAKE_ANNUAL_CREDITS = offerOf("annual").hy;
 export const FAKE_PACK_CREDITS = offerOf("pack").hy;
+/** One pack's price in cents, at the launch value. */
+export const FAKE_PACK_AMOUNT = offerOf("pack").unitAmount;
 
 const DAY = 86_400;
 
@@ -246,10 +248,11 @@ export class FakeStripeAccount {
     return { subscription, session, invoice, events: [created, ...invoiceEvents, completed] };
   }
 
-  private lineItem(price: Stripe.Price): Stripe.LineItem {
+  private lineItem(price: Stripe.Price, quantity = 1): Stripe.LineItem {
+    const amount = (price.unit_amount ?? 0) * quantity;
     return {
-      id: this.id("li"), object: "item", amount_subtotal: price.unit_amount, amount_total: price.unit_amount,
-      currency: "usd", description: (price.product as Stripe.Product).name, price, quantity: 1,
+      id: this.id("li"), object: "item", amount_subtotal: amount, amount_total: amount,
+      currency: "usd", description: (price.product as Stripe.Product).name, price, quantity,
     } as unknown as Stripe.LineItem;
   }
 
@@ -368,13 +371,15 @@ export class FakeStripeAccount {
   } {
     const priceId = kind === "pack" ? FAKE_PACK_PRICE_ID : FAKE_LIFETIME_PRICE_ID;
     const price = this.prices.get(priceId)!;
-    const amount = price.unit_amount ?? 0;
+    // An open session being paid charges for the quantity its one line holds (B6).
+    const quantity = (into ? this.sessionLines.get(into)?.[0]?.quantity : undefined) ?? 1;
+    const amount = (price.unit_amount ?? 0) * quantity;
     const { pi, charge } = this.charge(customerId, amount, true);
     const metadata: Record<string, string> = kind === "pack"
       ? {
           [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId, [PACK_SESSION_KEYS.pack]: "true",
           [PACK_SESSION_KEYS.credits]: String(FAKE_PACK_CREDITS), [PACK_SESSION_KEYS.price]: priceId,
-          [PACK_SESSION_KEYS.amount]: String(amount),
+          [PACK_SESSION_KEYS.amount]: String(price.unit_amount ?? 0),
         }
       : { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId };
     pi.metadata = { ...metadata };
@@ -423,6 +428,24 @@ export class FakeStripeAccount {
     this.sessionParams.set(id, clone(params));
     if (idempotencyKey) this.idempotent.set(idempotencyKey, id);
     return session;
+  }
+
+  /**
+   * The buyer changes the quantity of an open form session's one line, as
+   * Stripe.js `updateLineItemQuantity` does: refused outside the line's
+   * adjustable range (a line that is not adjustable keeps its quantity), and
+   * the session's total follows.
+   */
+  setSessionQuantity(sessionId: string, quantity: number): Stripe.Checkout.Session {
+    const open = this.openSession(sessionId);
+    const line = this.sessionParams.get(sessionId)?.line_items?.[0];
+    const range = line?.adjustable_quantity;
+    if (!range?.enabled || !Number.isInteger(quantity) || quantity < (range.minimum ?? 0) || quantity > (range.maximum ?? 99)) {
+      throw new Error(`fake account: quantity ${quantity} is not allowed on ${sessionId}`);
+    }
+    const price = this.expandedPrice(line!.price!);
+    this.sessionLines.set(sessionId, [this.lineItem(price, quantity)]);
+    return Object.assign(open, { amount_total: (price.unit_amount ?? 0) * quantity });
   }
 
   /** The buyer pays an open form session: the purchase it was opened for, completed on that session. */

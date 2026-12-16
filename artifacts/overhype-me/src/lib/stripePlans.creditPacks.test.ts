@@ -14,10 +14,10 @@ describe("creditPackOffers", () => {
   it("offers each tagged pack's one-time price, fewest credits first", () => {
     const offers = creditPackOffers([
       plan("big", { overhype_credit_pack: "true", overhype_credits: "100" }, [once("price_big", 1299)]),
-      plan("small", { overhype_credit_pack: "true", overhype_credits: "30" }, [once("price_small", 499)]),
+      plan("small", { overhype_credit_pack: "true", overhype_credits: "10" }, [once("price_small", 299)]),
     ]);
     expect(offers).toEqual([
-      { priceId: "price_small", credits: 30, unitAmount: 499 },
+      { priceId: "price_small", credits: 10, unitAmount: 299 },
       { priceId: "price_big", credits: 100, unitAmount: 1299 },
     ]);
   });

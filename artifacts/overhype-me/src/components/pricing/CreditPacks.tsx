@@ -14,7 +14,8 @@ import { checkoutHref, newAttemptId } from "@/components/checkout/checkoutFlow";
 
 const PENDING = "Your Hypium will arrive as soon as Stripe confirms the payment.";
 
-export type PackConfirming = { state: "idle" } | { state: "confirming" } | { state: "done"; balance: number } | { state: "pending"; message: string };
+/** `added` is this purchase's Hy as the server verified it (null from a server that does not say); `balance` is the balance after it. */
+export type PackConfirming = { state: "idle" } | { state: "confirming" } | { state: "done"; added: number | null; balance: number } | { state: "pending"; message: string };
 
 /**
  * A pack purchase needs an account: a signed-out visitor is sent to sign in.
@@ -46,11 +47,12 @@ export function usePackCheckout() {
             method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ sessionId: returnedSession }),
           });
-          const body = (await r.json().catch(() => ({}))) as { credits?: number };
+          const body = (await r.json().catch(() => ({}))) as { credits?: number; added?: number | null };
           if (r.ok && typeof body.credits === "number") {
             // The header chip and the Credits card read the new balance now, not at their next interval (#1502).
             void queryClient.invalidateQueries({ queryKey: MY_CREDITS_QUERY_KEY });
-            if (!cancelled) setConfirming({ state: "done", balance: body.credits });
+            const added = typeof body.added === "number" ? body.added : null;
+            if (!cancelled) setConfirming({ state: "done", added, balance: body.credits });
             return;
           }
           message = PENDING;
@@ -103,7 +105,7 @@ export function PackConfirmation({ confirming }: { confirming: PackConfirming })
   if (confirming.state === "done") {
     return (
       <p className="rounded-[12px] border border-primary/50 bg-primary/10 p-3 text-sm" role="status" data-testid="credit-pack-confirmed">
-        Your Hypium is in. You now have {confirming.balance} Hy.
+        {confirming.added !== null ? `${confirming.added} Hy added. ` : "Your Hypium is in. "}You now have {confirming.balance} Hy.
       </p>
     );
   }

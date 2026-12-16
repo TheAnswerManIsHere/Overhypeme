@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatPerOverhype, pricingOffers, selectPlanPrices, type StripePlan, type StripePlanPrice } from "./pricingPlans";
+import { packMultipleWords, pricingOffers, selectPlanPrices, type StripePlan, type StripePlanPrice } from "./pricingPlans";
 
 function price(overrides: Partial<StripePlanPrice> & { id: string; unit_amount: number }): StripePlanPrice {
   return { currency: "usd", recurring: null, ...overrides };
@@ -110,13 +110,13 @@ describe("selectPlanPrices", () => {
   it("reads each plan's picture credits from its membership product, and none when undefined or not a whole number (Phase 7, increment 5)", () => {
     const recurring = [
       price({ id: "price_month", unit_amount: 499, recurring: { interval: "month", interval_count: 1 } }),
-      price({ id: "price_year", unit_amount: 3499, recurring: { interval: "year", interval_count: 1 } }),
+      price({ id: "price_year", unit_amount: 3999, recurring: { interval: "year", interval_count: 1 } }),
     ];
     const withCredits = selectPlanPrices([plan({
       id: "prod_legendary", name: "Legendary", prices: recurring,
-      metadata: { overhype_membership: "true", overhype_credits_monthly: "40", overhype_credits_annual: "400" },
+      metadata: { overhype_membership: "true", overhype_credits_monthly: "20", overhype_credits_annual: "240" },
     })]);
-    expect([withCredits.monthlyCredits, withCredits.annualCredits]).toEqual([40, 400]);
+    expect([withCredits.monthlyCredits, withCredits.annualCredits]).toEqual([20, 240]);
     const without = selectPlanPrices([plan({
       id: "prod_legendary", name: "Legendary", prices: recurring,
       metadata: { overhype_membership: "true", overhype_credits_monthly: "4.5" },
@@ -153,7 +153,26 @@ describe("pricingOffers (#1447)", () => {
     expect(pricingOffers([])).toEqual({ packs: [] });
   });
 
-  it("writes a cost per Overhype in cents under a dollar, dollars and cents above", () => {
-    expect([formatPerOverhype(16.63), formatPerOverhype(0.2), formatPerOverhype(99.6), formatPerOverhype(125)]).toEqual(["17¢", "1¢", "$1.00", "$1.25"]);
+  // Phase 17, Plan 2, B7: savings computed from the catalogue, whole percent, none when nothing is saved.
+  const launch = (monthly: number, annual: number, packCents = 299) => pricingOffers([
+    plan({ id: "l", name: "L", metadata: { overhype_membership: "true", overhype_credits_monthly: "20", overhype_credits_annual: "240" }, prices: [
+      price({ id: "m", unit_amount: monthly, recurring: { interval: "month", interval_count: 1 } }),
+      price({ id: "y", unit_amount: annual, recurring: { interval: "year", interval_count: 1 } }),
+    ] }),
+    packPlan("pack", "10", packCents),
+  ]);
+
+  it("at the launch values: monthly saves 17% on its Hy versus two packs, annual 33% versus twelve monthly payments", () => {
+    const offers = launch(499, 3999);
+    expect([offers.monthlySavingsPct, offers.annualSavingsPct, offers.monthlyPacks]).toEqual([17, 33, 2]);
+  });
+
+  it("claims no monthly saving where packs cost the same or less", () => {
+    expect(launch(598, 3999)).not.toHaveProperty("monthlySavingsPct");
+    expect(launch(700, 3999)).not.toHaveProperty("monthlySavingsPct");
+  });
+
+  it("names the pack multiple in words", () => {
+    expect([packMultipleWords(1), packMultipleWords(2), packMultipleWords(3)]).toEqual(["as much as a pack", "twice a pack", "3 times a pack"]);
   });
 });

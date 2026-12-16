@@ -13,6 +13,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { boxOf } from "./helpers/box";
 
 const WIDE_VIEWPORTS = [
   { name: "iPad landscape", width: 1180, height: 820 },
@@ -31,11 +32,7 @@ async function openBuilder(page: Page, factId: number): Promise<void> {
   await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
 }
 
-async function box(locator: Locator) {
-  const b = await locator.boundingBox();
-  expect(b, "element should be laid out").not.toBeNull();
-  return b!;
-}
+const box = (locator: Locator) => boxOf(locator);
 
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 

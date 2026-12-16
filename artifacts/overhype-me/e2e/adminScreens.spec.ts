@@ -19,6 +19,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { adminFactRow, enrichmentWithConcept, stubAdminFacts, stubConceptReview } from "./helpers/adminStubs";
 import { brandOrangeRgb } from "./helpers/brandTokens";
+import { boxOf } from "./helpers/box";
 
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -241,10 +242,10 @@ test.describe("Admin described screens", () => {
     expect(before[0]).toMatch(/^submitted fact/i);
     expect(before[1]).toBe("Writing gags");
     // The gag ideas come before the gags; in the gag, the concept sits above its bubbles.
-    const cardTop = (await card.boundingBox())!.y;
+    const cardTop = (await boxOf(card)).y;
     const gag = page.getByTestId("gag-card").first();
-    const bubbles = (await gag.getByText(/speech & thought bubbles/i).first().boundingBox())!.y;
-    const ideas = (await page.getByTestId("visual-concepts").getByText(/^gag ideas$/i).boundingBox())!.y;
+    const bubbles = (await boxOf(gag.getByText(/speech & thought bubbles/i).first())).y;
+    const ideas = (await boxOf(page.getByTestId("visual-concepts").getByText(/^gag ideas$/i))).y;
     expect(ideas).toBeLessThan(cardTop);
     expect(cardTop).toBeLessThan(bubbles);
   });
@@ -368,10 +369,9 @@ test.describe("Admin described screens", () => {
     await page.goto("/admin/facts");
     await page.getByTestId("fact-row-97102").click();
     const sheet = page.getByTestId("fact-sheet");
-    const box = await sheet.boundingBox();
-    expect(box, "the sheet is on screen").not.toBeNull();
-    expect(Math.round(box!.width), "full width").toBe(390);
-    expect(Math.round(box!.height), "full height").toBe(844);
+    const box = await boxOf(sheet, "the sheet");
+    expect(Math.round(box.width), "full width").toBe(390);
+    expect(Math.round(box.height), "full height").toBe(844);
     const scrollWidth = await sheet.evaluate((el) => el.scrollWidth);
     expect(scrollWidth, "nothing in the sheet runs off the side").toBeLessThanOrEqual(390);
     for (const t of ["reading", "gags", "renders", "history", "overview"]) {
@@ -395,14 +395,14 @@ test.describe("Admin described screens", () => {
     const sheet = page.getByTestId("fact-sheet");
     const tabRow = sheet.getByRole("tablist");
     await expect(sheet.getByTestId("sheet-panel-overview")).toBeVisible();
-    const sheetTop = (await sheet.boundingBox())!.y;
-    const tabsTop = (await tabRow.boundingBox())!.y;
+    const sheetTop = (await boxOf(sheet)).y;
+    const tabsTop = (await boxOf(tabRow)).y;
     expect(sheetTop, "the sheet sits near the top, not centred").toBeLessThan(1366 * 0.1);
     for (const t of ["history", "reading", "renders", "gags", "overview"]) {
       await sheet.getByTestId(`sheet-tab-${t}`).click();
       await expect(sheet.getByTestId(`sheet-panel-${t}`)).toBeVisible();
-      expect((await sheet.boundingBox())!.y, `sheet top on ${t}`).toBe(sheetTop);
-      expect((await tabRow.boundingBox())!.y, `tab row on ${t}`).toBe(tabsTop);
+      expect((await boxOf(sheet)).y, `sheet top on ${t}`).toBe(sheetTop);
+      expect((await boxOf(tabRow)).y, `tab row on ${t}`).toBe(tabsTop);
     }
   });
 
@@ -425,8 +425,8 @@ test.describe("Admin described screens", () => {
       await expect(sheet.getByTestId(`sheet-tab-${t}`), `tab ${t} is on screen`).toBeInViewport({ ratio: 1 });
     }
     await expect(sheet.getByTestId("deactivate-fact-button"), "Deactivate is on screen").toBeInViewport({ ratio: 1 });
-    const panel = await sheet.getByTestId("sheet-panel-overview").boundingBox();
-    expect(panel!.height, "the panel keeps a workable height").toBeGreaterThan(300);
+    const panel = await boxOf(sheet.getByTestId("sheet-panel-overview"), "the overview panel");
+    expect(panel.height, "the panel keeps a workable height").toBeGreaterThan(300);
     // The whole wording is readable: its box scrolls.
     const scroll = await wording.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
     expect(scroll.sh, "the wording scrolls inside its box").toBeGreaterThan(scroll.ch);

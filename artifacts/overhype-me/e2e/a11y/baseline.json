@@ -410,21 +410,7 @@
       "entry": "pricing",
       "state": "default",
       "rule": "color-contrast",
-      "element": "button[data-testid=\"pricing-interval-year\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "pricing",
-      "state": "default",
-      "rule": "color-contrast",
       "element": "span \"Join\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "pricing",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "span \"Save #%\"",
       "deadline": "full-us"
     },
     {
