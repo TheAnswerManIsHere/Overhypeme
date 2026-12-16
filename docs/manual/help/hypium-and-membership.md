@@ -39,6 +39,8 @@ The **Made with AI** mark on Overhypes always stays.
 
 Go to **Membership** on your profile. **Cancel Subscription** stops renewal, and you keep Legendary until the end of the period you've paid for. You can reactivate any time before then.
 
+If you have Legendary for Life and a subscription as well, your subscription shows under **Your subscription** with the same buttons. Cancelling it doesn't touch your lifetime access. You keep the Hypium you have, but you won't get more from that subscription's renewals.
+
 Open your [profile](https://overhype.me/profile) to find it.
 
 **Manage billing & receipts** opens your billing details and past receipts. If it's offered, **Switch to Annual** moves a monthly membership to annual and shows the cost first.

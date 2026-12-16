@@ -90,14 +90,35 @@ there:
 - Holding **two** sources of Legendary at once (say, a lifetime purchase and a
   subscription) means cancelling one doesn't touch the other. Access is lost
   only when the *last* qualifying source goes away.
-- **A lifetime source next to a subscription: the subscription keeps
-  billing, and the card no longer offers its controls.** A member who has a
-  lifetime purchase or an admin's lifetime grant, and no subscription, may
-  still subscribe. Once they hold both, the Membership card shows Legendary
-  for Life, with no Cancel, Reactivate or Switch to Annual, and the server
-  refuses them, and the switch preview, for them too. The subscription goes on charging
-  until it is cancelled some other way, so an admin who grants lifetime to a
-  paying subscriber has not stopped that subscriber's billing.
+- **A lifetime source next to a subscription: the member manages the
+  subscription from their card** (Issue #1870). A member who has a lifetime
+  purchase or an admin's lifetime grant, and no subscription, may still
+  subscribe. Once they hold both, the Membership card still reads Legendary
+  for Life, and below it a *Your subscription* section shows the subscription's
+  plan, price and renewal or end date, the line "Your lifetime membership
+  already covers you. Cancelling this subscription won't change your access.",
+  and the same Cancel, Reactivate and Switch to Annual a plain subscriber has.
+  Its cancel wording says the subscription ends and lifetime access continues;
+  it also says the member keeps the Hypium they have but gets no more from
+  that subscription's renewals, since lifetime itself brings none. The section
+  shows only while the subscription still counts toward membership: once it
+  has ended, or a dispute has disqualified it, the card is the plain Legendary
+  for Life card again, and the server refuses the four actions with the
+  lifetime wording. A subscription a dispute disqualified can still charge at
+  Stripe with no control on anyone's card; that gap is every member's, not a
+  lifetime one. An admin who grants lifetime to a paying subscriber still has
+  not stopped that subscriber's billing; the member can now stop it themselves.
+- **Every member action names the subscription the card showed.** Cancel,
+  Reactivate, the switch preview and the switch each carry it, and a cancel
+  also carries whether its dialog showed the lifetime wording. When either no
+  longer matches what the server selects (a second subscription, a lifetime
+  granted or revoked meanwhile), the server changes nothing and answers
+  "changed", and the card closes the dialog, re-reads, and asks again. A read
+  that changes either while a dialog is open closes it the same way.
+
+If the panel cannot read the membership at all, it says so with a Try again
+button and keeps showing what it last knew; a failed read is never drawn as
+the Free plan.
 
 Occasionally the subscription panel shows an amber notice saying its own
 records "haven't caught up yet" after a change. That's not an error — the
