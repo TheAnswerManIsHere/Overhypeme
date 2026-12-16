@@ -61,6 +61,7 @@ import { compareTarget } from "../lib/stripeCatalogue/index.js";
 import { catalogueFindings } from "../lib/stripeCatalogue/findings.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
 const NOW = 1797300000;
@@ -432,6 +433,8 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
 
     it("the daily check records the differences as one kind, repairs none, and resolves them once a readable comparison stops making them", async () => {
       __setStripeCheckDepsForTest({ missedEvents: async () => [] });
+      // The mirror holds the launch catalogue, as start-up fills it; the account then drifts from it.
+      await fillFakeCatalogueMirror();
       placeholderValues();
       const first = await runStripeCheck({ kind: "schedule" });
       assert.equal(first.complete, true, "the catalogue never makes the payments read incomplete");
@@ -454,10 +457,9 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       assert.equal(blind.catalogue?.readable, false);
       assert.deepEqual(await openCatalogue(), found, "an unreadable catalogue resolves nothing");
 
-      launchValues();
-      const fixed = await runStripeCheck({ kind: "schedule" });
       assert.ok(found.includes("catalogue:mirror"), "the first run found the mirror out of step too");
-      assert.equal(fixed.catalogue?.readable, true);
+
+      launchValues();
       // A comparison that reads no mirror leaves the mirror's item open; the rest still resolve (Codex, PR #1930 round 1).
       const realCatalogue = (await import("../lib/stripeCatalogue/index.js")).compareTarget;
       __setStripeCheckDepsForTest({ missedEvents: async () => [], catalogue: async (l) => {
@@ -469,10 +471,10 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       assert.deepEqual(await openCatalogue(), ["catalogue:mirror"], "the offers resolve; the mirror's item stays open, unread");
       __setStripeCheckDepsForTest({ missedEvents: async () => [] });
 
-      // Every offer finding resolves. Nothing here synced the fake account into the
-      // mirror, so the mirror's finding rightly stays: Pricing would not show these prices.
-      assert.deepEqual(await openCatalogue(), ["catalogue:mirror"], "a readable comparison resolves what it no longer finds, and only that");
-      assert.equal(fixed.catalogue?.readable && fixed.catalogue.mirrorInStep, false);
+      // The account back at the launch catalogue the mirror holds: a readable comparison that reads the mirror resolves the rest.
+      const fixed = await runStripeCheck({ kind: "schedule" });
+      assert.equal(fixed.catalogue?.readable && fixed.catalogue.mirrorInStep, true);
+      assert.deepEqual(await openCatalogue(), [], "a readable comparison resolves what it no longer finds");
     });
 
     it("the admin routes list the targets and compare one; a non-admin and an unreachable target are refused", async () => {
