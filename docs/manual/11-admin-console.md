@@ -103,8 +103,7 @@ public — covered in full in [`3-moderation.md`](./3-moderation.md) and
 [`8-community-and-engagement.md`](./8-community-and-engagement.md). Beyond
 that [review queue](../ai-context/glossary.md#review-queue), there's a separate, broader facts screen for directly
 searching, editing, or removing any fact already in the system, plus
-tools for [bulk-importing](../ai-context/glossary.md#bulk-import) a batch of new facts at once and for
-re-running classification on facts that predate it. The review queue can be
+a tool for re-running classification on facts that predate it. The review queue can be
 worked from the keyboard: keys step between facts, accept, reject (a reject
 key must be pressed twice), save and draw a gag, approve a render and
 publish; each key is shown beside its button, and `?` lists them. Keys do
@@ -270,11 +269,6 @@ section.
   whoever holds the link use it once (rather than only the invited address)
   keeps real invitees from being turned away when Apple hides their
   address or they sign in with a different Google account (plan Q11).
-- **Product-wide settings and tier-specific permissions are split into
-  two screens because they answer different questions.** One is "how does
-  the product behave in general," the other is "what does this
-  particular membership unlock" — keeping them apart means changing one
-  doesn't risk quietly touching the other.
 - **The enrichment field reference is generated instead of hand-written**
   because those fields are technical, numerous, and change as the
   [taxonomy](../ai-context/glossary.md#taxonomy) evolves — a hand-maintained version would drift the moment
@@ -313,11 +307,6 @@ section.
   way there is for facts.** The only meme-facing admin surfaces today
   are the ones tied to moderation and to a [legal/safety](../ai-context/glossary.md#legalsafety-moderation) review path that
   doesn't yet have a purpose-built interface of its own.
-- **A small handful of settings tied to legal/safety reporting are
-  visible in the general settings screen but can't actually be changed
-  yet** — the machinery they'd configure isn't live, so those particular
-  fields exist ahead of what they control. They look like any other
-  setting in the list; nothing currently marks them as different.
 - **One screen's `?` points at a neighbouring chapter rather than its
   own.** The Eval page (the prompt tuner) has no chapter of its own yet,
   so its `?` opens the [visual pipeline](./5-visual-pipeline.md)

@@ -248,9 +248,10 @@ true of whether you're verified, onboarded, suspended or leaving. For the
 standard admin gate the product relies on almost everywhere, an admin who
 temporarily views the site "[as a regular user](../ai-context/glossary.md#view-as-regular-user)" (to check what a member
 actually sees) never actually loses their admin permissions on the backend
-while doing it — that toggle only changes what the interface shows them.
-Operational actions such as running a scheduled job by hand check the real
-admin standing too, so they still work while the toggle is on. A few
+while doing it — that toggle changes what they see, not what they may do
+as an admin. Operational actions such as running a scheduled job by hand
+check the real admin standing too, so they still work while the toggle is
+on. A few
 member-facing behaviours do follow the toggle — what the Features grid
 allows, and the admin exemption from the comment limit — so the admin meets
 them as a member would, which is what the preview is for.

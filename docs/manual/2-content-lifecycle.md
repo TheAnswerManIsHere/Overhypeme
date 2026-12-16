@@ -167,7 +167,7 @@ for the funnel itself.
 - Spec: [`moderation-workflow.md`](../ai-context/moderation-workflow.md) — the
   [ingestion funnel](../ai-context/glossary.md#ingestion-funnel), the activation chokepoint, and everything that happens
   to a fact after it's queued.
-- Related: [`3-moderation.md`](./3-moderation.md) (the three-gate review a
+- Related: [`3-moderation.md`](./3-moderation.md) (the four-step review a
   queued fact goes through), [`4-taxonomy-and-enrichment.md`](./4-taxonomy-and-enrichment.md)
   (what a fact's classification means and how it's produced), and
   [`architecture-map.md`](../ai-context/architecture-map.md#async-jobs-and-queues)
@@ -175,8 +175,8 @@ for the funnel itself.
 - Rationale: the fact-lifecycle entries in
   [`decisions.md`](../ai-context/decisions.md).
 
-**Next:** chapter 3 — [`3-moderation.md`](./3-moderation.md), the three human
-gates a queued fact walks through before it can go live.
+**Next:** chapter 3 — [`3-moderation.md`](./3-moderation.md), the four steps a
+queued fact walks through before it can go live.
 
 *Verified against `b720d6f` (2026-08-08) · claim inventory in PR #355. The
 near-duplicate section rewritten when the link between facts was retired

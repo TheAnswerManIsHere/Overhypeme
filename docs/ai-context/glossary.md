@@ -151,9 +151,9 @@ by [rendering](#rendering) itself, based on whichever
 
 ### Submitter
 
-The account credited with submitting a fact. Not always a real end user: an
-admin-console [bulk import](#bulk-import) attributes the acting admin as
-submitter, and an API-key import has **no** submitter at all.
+The account credited with submitting a fact: the signed-in member who wrote
+it. Facts that came in through the removed [bulk import](#bulk-import) may
+credit the admin who ran it, or, from an API-key import, no submitter at all.
 → [2-content-lifecycle](../manual/2-content-lifecycle.md)
 
 ### Preview
@@ -188,21 +188,18 @@ sign in and browse, and every write is refused.
 
 ### Bulk import
 
-Turning a batch of fact texts into pending reviews in one action — from the
-admin console (JSON, CSV, or one per line) or programmatically via API key
-(with an optional dry-run). **Importing only loads the review queue; it never
-publishes anything.**
-→ [2-content-lifecycle](../manual/2-content-lifecycle.md#for-the-admin-bulk-import)
+**Removed.** Turning a batch of fact texts into pending reviews in one action,
+from the admin console or programmatically via API key. A signed-in member's
+submission is now the only way a fact comes in; facts imported before the
+removal remain.
+→ [2-content-lifecycle](../manual/2-content-lifecycle.md#what-it-does)
 
 ### Exact-text dedupe
 
-The check both [bulk import](#bulk-import) paths run before inserting: skip any
-text that, after normalization, already exists as a fact row or a pending
-review. Deliberately narrower and stricter than
-[duplicate detection](#duplicate-detection) — it catches identical text, not a
-reworded near-match, and it skips silently rather than flagging a human,
-because an exact match leaves nothing to judge.
-→ [2-content-lifecycle](../manual/2-content-lifecycle.md#for-the-admin-bulk-import)
+**Removed with [bulk import](#bulk-import)**, whose two paths skipped any text
+that already existed after normalization. Submission now refuses identical
+wording outright instead (see [duplicate detection](#duplicate-detection)).
+→ [2-content-lifecycle](../manual/2-content-lifecycle.md#for-the-submitter-writing-a-fact)
 
 ### Duplicate detection
 
