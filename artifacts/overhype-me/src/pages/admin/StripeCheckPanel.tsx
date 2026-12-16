@@ -197,7 +197,7 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
   const brake = view?.lastRun?.complete ? view.lastRun.brake : undefined;
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden" data-testid="stripe-check-panel">
+    <div id="check-against-stripe" className="bg-card border border-border rounded-lg overflow-hidden scroll-mt-4" data-testid="stripe-check-panel">
       <div className="px-5 py-4 border-b border-border flex items-center gap-3 flex-wrap">
         <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
         <h2 className="font-display font-bold uppercase tracking-wide text-sm text-foreground">
