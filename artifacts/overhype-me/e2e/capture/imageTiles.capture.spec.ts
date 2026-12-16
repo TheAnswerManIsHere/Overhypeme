@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { FIXTURES, factIdByText, saveShot, ensureFreeSession, FREE_SESSION } from "./captureKit";
+import { boxOf } from "../helpers/box";
 
 const DOC = "PHASE17_INC4_IMAGE_SURFACES";
 const FACT = "Firearms carry {NAME} for protection.";
@@ -127,7 +128,7 @@ for (const { name, viewport } of WIDTHS) {
       // "Made with AI" legible at the tile's real size: whole inside the tile, at least 10 px.
       const label = page.getByTestId("made-with-ai").first();
       await expect(label).toBeVisible();
-      const [l, t] = [(await label.boundingBox())!, (await tile.nth(2).boundingBox())!];
+      const [l, t] = [(await boxOf(label)), (await boxOf(tile.nth(2)))];
       expect(l.x >= t.x && l.x + l.width <= t.x + t.width, "the label sits whole inside its tile").toBe(true);
       expect(parseFloat(await label.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(10);
       saveShot(`tiles-memes-${name}`, await page.screenshot({ fullPage: true }), {

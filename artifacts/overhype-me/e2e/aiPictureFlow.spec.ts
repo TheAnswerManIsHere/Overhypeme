@@ -20,6 +20,7 @@ import { seedIdentity } from "./helpers/identity";
 import { FACT_ID, FACT_TEXT, SLUG, PIXEL, SOMEONE_ELSE_OFFERED, TICK, json, overhypePage, stubOverhypes, upload } from "./helpers/overhypeStubs";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 import { anyLineOf } from "./helpers/voiceLines";
+import { boxOf } from "./helpers/box";
 
 
 async function wizardDraft(page: Page): Promise<Record<string, unknown>> {
@@ -341,8 +342,8 @@ test("an older Overhype's \"Made with AI\" label sits on the picture's lower-lef
       await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(shape.w);
       const label = page.getByTestId("made-with-ai");
       await expect(label).toBeVisible();
-      const pic = (await image.boundingBox())!;
-      const tag = (await label.boundingBox())!;
+      const pic = (await boxOf(image));
+      const tag = (await boxOf(label));
       const where = `${viewport.width}px wide, a ${shape.w}×${shape.h} picture`;
       expect(tag.y, `the label is inside the picture, ${where}`).toBeGreaterThanOrEqual(pic.y);
       expect(tag.y + tag.height, `the label's foot is on the picture, ${where}`).toBeLessThanOrEqual(pic.y + pic.height);

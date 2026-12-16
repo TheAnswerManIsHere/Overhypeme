@@ -24,6 +24,7 @@ import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { stubInviteHeld } from "./helpers/seedInvite";
+import { boxOf } from "./helpers/box";
 
 const EXPLANATION =
   "Overhype.me is undergoing maintenance. Real men get pedicures. Keep browsing but the site is read-only until we're done waiting for our toes to dry.";
@@ -184,8 +185,8 @@ test("read-only mode: the picture menu's Delete explains itself above the menu; 
     // The desktop profile photo: the paused control has the photo's box, and hovering it explains.
     const pausedPhoto = page.getByTestId("read-only-paused").filter({ has: desktopPhoto });
     await expect(pausedPhoto).toBeVisible();
-    const box = await pausedPhoto.boundingBox();
-    expect(box && Math.round(box.width) >= 118 && Math.round(box.height) >= 118, `paused photo box ${JSON.stringify(box)}`).toBe(true);
+    const box = await boxOf(pausedPhoto, "the paused photo");
+    expect(Math.round(box.width) >= 118 && Math.round(box.height) >= 118, `paused photo box ${JSON.stringify(box)}`).toBe(true);
     // The open password form can leave the photo under the sticky header; bring it into view so the hover reaches it.
     await page.evaluate(() => window.scrollTo(0, 0));
     await desktopPhoto.hover({ force: true });

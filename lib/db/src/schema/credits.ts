@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
 /**
@@ -76,6 +76,15 @@ export const creditLedgerTable = pgTable("credit_ledger", {
 export const CREDIT_PURCHASE_KINDS = ["pack", "membership"] as const;
 export type CreditPurchaseKind = (typeof CREDIT_PURCHASE_KINDS)[number];
 
+/**
+ * What a membership payment was for (migration 0235; Issue #1921): the billing
+ * period of the invoice lines that decided its grant, or `mixed` when those
+ * lines bill different periods. Null on a membership purchase means not yet
+ * examined (written before 0235 and not yet filled); always null on a pack.
+ */
+export const CREDIT_MEMBERSHIP_PERIODS = ["month", "year", "mixed"] as const;
+export type CreditMembershipPeriod = (typeof CREDIT_MEMBERSHIP_PERIODS)[number];
+
 export const creditPurchasesTable = pgTable("credit_purchases", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
@@ -95,11 +104,39 @@ export const creditPurchasesTable = pgTable("credit_purchases", {
   disputedCents: integer("disputed_cents").notNull().default(0),
   disputeOpen: boolean("dispute_open").notNull().default(false),
   reconciledAt: timestamp("reconciled_at", { withTimezone: true }),
+  /** A membership's billing period, recorded at grant (`CREDIT_MEMBERSHIP_PERIODS`); null on a pack, and on a membership not yet examined. */
+  membershipPeriod: varchar("membership_period", { length: 8 }).$type<CreditMembershipPeriod>(),
+  /** How many packs a pack purchase was, recorded at grant; null on a membership, and on a pack not yet filled (migration 0235). */
+  packCount: integer("pack_count"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
+  check("credit_purchases_membership_period_check", sql`${t.membershipPeriod} IS NULL OR (${t.kind} = 'membership' AND ${t.membershipPeriod} IN ('month', 'year', 'mixed'))`),
+  check("credit_purchases_pack_count_check", sql`${t.packCount} IS NULL OR (${t.kind} = 'pack' AND ${t.packCount} > 0)`),
   uniqueIndex("UQ_credit_purchases_provider_ref").on(t.providerRef),
   uniqueIndex("UQ_credit_purchases_lot").on(t.lotId),
   uniqueIndex("UQ_credit_purchases_invoice").on(t.invoiceId).where(sql`${t.invoiceId} IS NOT NULL`),
   index("IDX_credit_purchases_user").on(t.userId),
   index("IDX_credit_purchases_dispute_open").on(t.userId).where(sql`${t.disputeOpen}`),
+]);
+
+/**
+ * Why a take-back or a give-back moved (migration 0235; Issue #1921, Q6, Q7,
+ * Q10): what changed between a purchase's stored reading of its refunds and
+ * disputes and the new one, captured by the reconciliation that wrote the
+ * `reversal` or `reversal_release` row, in the same transaction. `unknown` is
+ * a cause the records cannot attribute. One row per explained ledger row,
+ * never overwritten (the fill pass inserts `ON CONFLICT DO NOTHING`); the
+ * ledger itself is untouched. Written only by `artifacts/api-server/src/lib/credits/`.
+ */
+export const CREDIT_MOVEMENT_CAUSES = ["refund", "dispute", "both", "refund_failed", "dispute_closed", "unknown"] as const;
+export type CreditMovementCause = (typeof CREDIT_MOVEMENT_CAUSES)[number];
+/** The ledger kinds a cause explains. */
+export const CREDIT_CAUSED_KINDS = ["reversal", "reversal_release"] as const;
+
+export const creditMovementCausesTable = pgTable("credit_movement_causes", {
+  ledgerId: bigint("ledger_id", { mode: "number" }).primaryKey().references(() => creditLedgerTable.id, { onDelete: "cascade" }),
+  cause: varchar("cause", { length: 16 }).$type<CreditMovementCause>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("credit_movement_causes_cause_check", sql`${t.cause} IN ('refund', 'dispute', 'both', 'refund_failed', 'dispute_closed', 'unknown')`),
 ]);

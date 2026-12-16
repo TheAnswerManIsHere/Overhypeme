@@ -20,6 +20,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, memeItem, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
+import { boxOf } from "./helpers/box";
 
 const FACT = 5421;
 const TESS = "e2e-tess";
@@ -83,8 +84,8 @@ test("an open picture menu: nothing beneath answers, and Exit by keyboard leaves
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   const copy = menu.getByRole("menuitem", { name: /details/i });
-  const box = (await copy.boundingBox())!;
-  const link = (await page.getByRole("link", { name: "#weather" }).first().boundingBox())!;
+  const box = (await boxOf(copy));
+  const link = (await boxOf(page.getByRole("link", { name: "#weather" }).first()));
 
   await endIt(page, state);
   const before = page.url();
@@ -107,7 +108,7 @@ test("an open dialog: nothing beneath answers, and Exit by pointer still works o
   await page.goto(`/facts/${FACT}?share=1`);
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const box = (await dialog.boundingBox())!;
+  const box = (await boxOf(dialog));
 
   await endIt(page, state);
   const before = page.url();
@@ -132,7 +133,7 @@ test("on a touch screen, with the dialog open, a tap beneath does nothing and a 
   await phone.goto(`/facts/${FACT}?share=1`);
   const dialog = phone.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const box = (await dialog.boundingBox())!;
+  const box = (await boxOf(dialog));
 
   await endIt(phone, state);
   const before = phone.url();

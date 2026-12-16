@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
-import { creditKindWords } from "@workspace/api-zod";
+import { creditLineWords, type CreditLineFacts } from "@workspace/api-zod";
 
 export interface CreditEntry {
   id: number;
@@ -16,6 +16,8 @@ export interface CreditEntry {
   note: string | null;
   actorLabel: string | null;
   createdAt: string;
+  /** What the entry names (Issue #1921): its purchase's plan or packs, and why Hypium moved. */
+  facts?: CreditLineFacts | null;
 }
 
 /** The server's `ADMIN_ADJUSTMENT_NOTE_MAX`; the server enforces it, this only stops typing past it. */
@@ -126,7 +128,7 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
                 <li key={e.id} className="px-2 py-1.5 flex flex-wrap gap-x-3">
                   <span className="text-muted-foreground">{new Date(e.createdAt).toLocaleString()}</span>
                   <span className={e.credits > 0 ? "text-green-500 font-bold" : "text-destructive font-bold"}>{e.credits > 0 ? `+${e.credits}` : e.credits}</span>
-                  <span>{creditKindWords(e.kind)}</span>
+                  <span>{creditLineWords(e.kind, e.facts ?? null)}</span>
                   {e.actorLabel && <span className="text-muted-foreground">by {e.actorLabel}</span>}
                   {e.note && <span className="w-full text-muted-foreground">“{e.note}”</span>}
                 </li>
