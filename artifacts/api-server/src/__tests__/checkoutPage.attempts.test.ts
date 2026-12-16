@@ -40,6 +40,7 @@ import {
   FAKE_MEMBER_MONTHLY_PRICE_ID,
   FAKE_MEMBER_PRODUCT_ID,
   FAKE_MONTHLY_CREDITS,
+  FAKE_PACK_AMOUNT,
   FAKE_PACK_CREDITS,
   FAKE_PACK_PRICE_ID,
   FakeStripeAccount,
@@ -205,7 +206,10 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       assert.equal(params.ui_mode, "form");
       assert.deepEqual(params.payment_method_types, ["card"]);
       assert.equal(params.wallet_options, undefined);
-      assert.deepEqual(res.body.summary, { kind: "pack", name: "Hypium pack", credits: FAKE_PACK_CREDITS });
+      assert.deepEqual(res.body.summary, { kind: "pack", name: "Hypium pack", credits: FAKE_PACK_CREDITS, maxQuantity: 99 });
+      // B6: the one line is adjustable from 1 to 99 and the range is frozen beside the per-pack terms.
+      assert.deepEqual(params.line_items, [{ price: FAKE_PACK_PRICE_ID, quantity: 1, adjustable_quantity: { enabled: true, minimum: 1, maximum: 99 } }]);
+      assert.equal(params.metadata?.overhype_max_quantity, "99");
     });
 
     it("the same attempt resumes the same session; a different attempt is a second session", async () => {
@@ -375,6 +379,26 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       const awayPaid = account.paySession(awayId);
       assert.deepEqual(await deliver(...awayPaid.events), awayPaid.events.map(() => 200));
       assert.equal(await packGrants(b.userId), 2, "the webhook alone grants the buyer who never came back");
+    });
+
+    it("three packs bought in one checkout: one payment, 30 Hy once, and the confirmation says this purchase's Hy beside the balance (B6)", async () => {
+      const b = await buyer();
+      const sessionId = assertOpenForm(await start(b.sid, FAKE_PACK_PRICE_ID, randomUUID()), "pack");
+      assert.throws(() => account.setSessionQuantity(sessionId, 100), /not allowed/, "Stripe holds the line to the range");
+      assert.throws(() => account.setSessionQuantity(sessionId, 0), /not allowed/);
+      account.setSessionQuantity(sessionId, 3);
+      const paid = account.paySession(sessionId);
+      assert.equal(paid.session.amount_total, 3 * FAKE_PACK_AMOUNT);
+      const first = await confirm(b.sid, sessionId);
+      assert.equal(first.status, 200, JSON.stringify(first.body));
+      assert.deepEqual([first.body.result, first.body.added], ["granted", 3 * FAKE_PACK_CREDITS]);
+      await deliver(...paid.events);
+      const again = await confirm(b.sid, sessionId);
+      assert.deepEqual([again.body.result, again.body.added], ["already_recorded", 3 * FAKE_PACK_CREDITS], "a replay still reports this purchase's Hy");
+      assert.equal(again.body.credits, first.body.credits, "the balance moved once");
+      assert.equal(await packGrants(b.userId), 1, "one grant for the three packs");
+      const rows = await db.select().from(creditLedgerTable).where(eq(creditLedgerTable.userId, b.userId));
+      assert.equal(rows.find((r) => r.kind === "pack_grant")!.credits, 3 * FAKE_PACK_CREDITS);
     });
 
     it("a hosted session still open from before the page is closed, and the attempt must start again", async () => {

@@ -33,7 +33,29 @@ export const CREDIT_PACK_CREDITS_KEY = "overhype_credits";
  * Phase 17, Plan 2, increment 2b (B4); a session opened before carries none,
  * and is granted by the rules it was sold under.
  */
-export const PACK_SESSION_KEYS = { pack: CREDIT_PACK_METADATA_KEY, credits: CREDIT_PACK_CREDITS_KEY, price: "overhype_price", amount: "overhype_amount", currency: "overhype_currency" } as const;
+export const PACK_SESSION_KEYS = { pack: CREDIT_PACK_METADATA_KEY, credits: CREDIT_PACK_CREDITS_KEY, price: "overhype_price", amount: "overhype_amount", currency: "overhype_currency", maxQuantity: "overhype_max_quantity" } as const;
+
+/**
+ * How many packs one checkout may buy (Phase 17, Plan 2, B6; David's Q68: 2).
+ * The pack session's one line is adjustable within this range, and the range
+ * is frozen on the session (`PACK_SESSION_KEYS.maxQuantity`) beside the
+ * per-pack terms. A session opened before carries no range, and its rule was
+ * exactly one pack.
+ */
+export const PACK_QUANTITY = { minimum: 1, maximum: 99 } as const;
+
+/**
+ * The most packs a session's frozen terms allow: its frozen range, one for a
+ * session opened before quantity existed, or null when the frozen value is not
+ * a range this server writes (nothing is sold or granted on it).
+ */
+export function packMaxQuantityOf(metadata: Record<string, string> | null | undefined): number | null {
+  const raw = metadata?.[PACK_SESSION_KEYS.maxQuantity];
+  if (raw === undefined) return 1;
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= PACK_QUANTITY.minimum && n <= PACK_QUANTITY.maximum ? n : null;
+}
 
 const MAX_PACK_CREDITS = 10_000;
 
@@ -153,18 +175,23 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
   // veto a paid pack (plan §4: a later metadata change affects future sales
   // only; Codex, PR #1413 round 6).
   if (!isPackSession(verified.session)) return { kind: "noop", reason: "not_credit_pack" };
+  // The frozen terms are per pack; the purchase is the paid quantity of them (B6).
   const credits = Number(meta[PACK_SESSION_KEYS.credits]);
   const amountCents = Number(meta[PACK_SESSION_KEYS.amount]);
   const priceId = meta[PACK_SESSION_KEYS.price] ?? "";
-  // What was paid must be exactly the snapshot: one line, the snapshotted price, quantity one, its amount,
-  // and — where the session froze one (B4) — its currency, so an offer is never granted charged in another.
+  const maxQuantity = packMaxQuantityOf(meta);
+  // What was paid must be exactly the snapshot: one line, the snapshotted price, a quantity within the
+  // frozen range (exactly one for a session opened before quantity existed), an amount of price times
+  // quantity, and — where the session froze one (B4) — its currency, so an offer is never granted charged in another.
   const frozenCurrency = meta[PACK_SESSION_KEYS.currency];
   const [line, ...more] = verified.lineItems;
+  const quantity = line?.quantity ?? 0;
   const paidOk = Number.isInteger(credits) && credits >= 1 && credits <= MAX_PACK_CREDITS
     && Number.isInteger(amountCents) && amountCents > 0
     && line != null && more.length === 0
-    && line.price?.id === priceId && (line.quantity ?? 0) === 1
-    && verified.amount === amountCents
+    && line.price?.id === priceId
+    && maxQuantity !== null && Number.isInteger(quantity) && quantity >= PACK_QUANTITY.minimum && quantity <= maxQuantity
+    && verified.amount === amountCents * quantity
     && (frozenCurrency === undefined || (verified.currency ?? "").toLowerCase() === frozenCurrency);
   if (!paidOk) {
     logger.error({ sessionId, paymentIntentId: verified.providerRef }, "credit pack: what was paid does not match the terms frozen at checkout — nothing granted");
@@ -179,7 +206,7 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
     grant: {
       purchaseKind: "pack", userId: verified.userId, paymentIntentId: verified.providerRef,
       ledgerRef: verified.providerRef, sessionId, invoiceId: null, priceId,
-      credits, amountCents, currency: verified.currency, livemode: verified.livemode,
+      credits: credits * quantity, amountCents: amountCents * quantity, currency: verified.currency, livemode: verified.livemode,
     },
   };
 }
