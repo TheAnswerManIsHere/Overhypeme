@@ -4,8 +4,9 @@
  * On a phone, an iPad in portrait and a desktop, everything the plan puts on
  * the first screen is inside the viewport and uncovered by the site header or
  * the bottom navigation, without scrolling: the headline, the free-Overhype
- * line, the three offers with their prices and buttons, the Monthly/Annual
- * switch, the credits note and, signed in, the account strip. It is checked
+ * line, the three offers with their prices, billing terms and buttons,
+ * Monthly's Recommended mark and saving (Phase 17, Plan 2, B7), the
+ * Monthly/Annual switch, the credits note and, signed in, the account strip. It is checked
  * signed out and with the longest signed-in strip (Legendary, Annual). The
  * catalogue and the account reads are typed stubs; the session is real.
  * Whether the page reads clearly is David's UAT.
@@ -25,16 +26,16 @@ const CATALOGUE = {
   plans: [
     {
       id: "prod_legendary", name: "Legendary", description: null,
-      metadata: { overhype_membership: "true", overhype_credits_monthly: "40", overhype_credits_annual: "400" },
+      metadata: { overhype_membership: "true", overhype_credits_monthly: "20", overhype_credits_annual: "240" },
       prices: [
-        { id: "price_m", unit_amount: 399, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
-        { id: "price_y", unit_amount: 2499, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
+        { id: "price_m", unit_amount: 499, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
+        { id: "price_y", unit_amount: 3999, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
       ],
     },
     {
       id: "prod_pack", name: "Hypium pack", description: null,
-      metadata: { overhype_credit_pack: "true", overhype_credits: "30" },
-      prices: [{ id: "price_pack", unit_amount: 499, currency: "usd", recurring: null }],
+      metadata: { overhype_credit_pack: "true", overhype_credits: "10" },
+      prices: [{ id: "price_pack", unit_amount: 299, currency: "usd", recurring: null }],
     },
   ],
 };
@@ -50,7 +51,7 @@ async function stubPricingReads(page: Page): Promise<void> {
 
 async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   await page.goto("/pricing");
-  await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$4.99");
+  await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$2.99");
   if (signedIn) await expect(page.getByTestId("pricing-account-membership")).toHaveText("Membership: Legendary · Annual");
   // Scrolling is never the way to reach these.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -60,8 +61,11 @@ async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   for (const offer of ["free", "pack", "legendary"]) {
     await expectInViewUncovered(page, page.getByTestId(`pricing-offer-${offer}-price`), `the ${offer} price`);
   }
-  await expectInViewUncovered(page, page.getByTestId("pricing-offer-pack-per"), "the pack's cost per Overhype");
-  await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary-per"), "Legendary's cost per Overhype");
+  // Phase 17, Plan 2, B7: billing terms in place of a cost per picture, and Legendary's Hy and saving in its card.
+  await expectInViewUncovered(page, page.getByTestId("pricing-offer-pack-terms"), "the pack's billing terms");
+  await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary-terms"), "Legendary's billing terms");
+  await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary").getByText("Recommended"), "Monthly's Recommended mark");
+  await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary").getByText(/Save 17% on included Hy versus packs/), "Monthly's saving");
   await expectInViewUncovered(page, page.getByRole("radiogroup", { name: "Billing" }), "the Monthly/Annual switch");
   await expectInViewUncovered(page, page.getByTestId("credit-pack-buy"), "the pack's Buy button");
   await expectInViewUncovered(page, page.getByTestId("membership-credits-note"), "the credits note");

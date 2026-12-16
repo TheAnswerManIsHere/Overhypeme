@@ -74,3 +74,15 @@ export function creditPackOffers(plans: StripePlan[]): CreditPackOffer[] {
     .filter((o) => o.credits > 0)
     .sort((a, b) => a.credits - b.credits);
 }
+
+/**
+ * A saving as a whole percentage — what is paid against what it would
+ * otherwise cost — or 0 when nothing is saved (Phase 17, Plan 2, B7: computed
+ * from the catalogue, never typed). Pricing's badges and Profile's
+ * switch-to-annual line share this one rule.
+ */
+export function savingPct(paid: number, against: number): number {
+  if (!(against > 0) || !(paid >= 0)) return 0;
+  const pct = Math.round((1 - paid / against) * 100);
+  return pct > 0 ? pct : 0;
+}

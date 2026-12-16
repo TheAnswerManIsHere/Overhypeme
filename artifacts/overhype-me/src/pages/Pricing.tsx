@@ -1,5 +1,5 @@
 /**
- * @purpose The pricing page (#1447): what an Overhype is and that the first one is free, the three offers (Free, a credit pack, Legendary monthly or annual) with their prices and cost per Overhype from Stripe's catalogue, and the signed-in account's balance and membership, all on the first screen of a phone or a desktop.
+ * @purpose The pricing page (#1447): what an Overhype is and that the first one is free, the three offers (Free, a Hypium pack, Legendary monthly or annual — monthly first and recommended) with their prices, billing terms and savings computed from Stripe's catalogue (Phase 17, Plan 2, B7: no cost per picture), and the signed-in account's balance and membership, all on the first screen of a phone or a desktop.
  * @subsystem membership
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -18,7 +18,7 @@ import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
 import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
-import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
+import { formatDollars, packMultipleWords, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
@@ -59,12 +59,13 @@ interface OfferCardProps {
   control?: ReactNode;
   gist: ReactNode;
   price: ReactNode;
-  perOverhype?: string;
+  /** How it is billed and ended, in plain words, under the price. */
+  terms?: string;
   action: ReactNode;
 }
 
 /** One offer: a compact row on a phone, a column from tablet width up. */
-function OfferCard({ id, testId, name, icon, featured, badge, control, gist, price, perOverhype, action, tip }: OfferCardProps) {
+function OfferCard({ id, testId, name, icon, featured, badge, control, gist, price, terms, action, tip }: OfferCardProps) {
   return (
     <div
       id={id}
@@ -76,7 +77,8 @@ function OfferCard({ id, testId, name, icon, featured, badge, control, gist, pri
           {icon}
           <h2 className={`font-display uppercase tracking-tight text-[20px] leading-none md:text-[28px] ${featured ? "text-primary" : "text-foreground"}`}>{name}</h2>
           {tip}
-          {badge && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">{badge}</span>}
+          {/* Orange on the dark card, never white on orange, which fails colour contrast (e2e/a11y/baseline.json cannot grow). */}
+          {badge && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary ring-1 ring-primary">{badge}</span>}
         </div>
         {control && <div className="mt-2">{control}</div>}
         <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground md:text-sm">{gist}</p>
@@ -84,7 +86,7 @@ function OfferCard({ id, testId, name, icon, featured, badge, control, gist, pri
       <div className="flex w-[118px] shrink-0 flex-col items-end justify-between gap-1.5 text-right md:w-full md:items-stretch md:text-left">
         <div>
           <div className="font-display text-[24px] leading-none text-foreground md:text-[40px]" data-testid={`${testId}-price`}>{price}</div>
-          {perOverhype && <div className="mt-1 text-[11px] font-semibold text-primary md:text-[13px]" data-testid={`${testId}-per`}>{perOverhype}</div>}
+          {terms && <div className="mt-1 text-[11px] font-semibold text-muted-foreground md:text-[13px]" data-testid={`${testId}-terms`}>{terms}</div>}
         </div>
         <div className="w-full">{action}</div>
       </div>
@@ -101,7 +103,7 @@ function IntervalSwitch({ value, onChange }: { value: Interval; onChange: (v: In
       tabIndex={rovingTabIndex(value === v)}
       onClick={() => onChange(v)}
       data-testid={`pricing-interval-${v}`}
-      className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition-colors ${value === v ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+      className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition-colors ${value === v ? "bg-primary/15 text-primary ring-1 ring-primary" : "text-muted-foreground hover:text-foreground"}`}
     >
       {label}
     </button>
@@ -129,8 +131,6 @@ function Unavailable({ text, onRetry }: { text: string; onRetry?: () => void }) 
     </div>
   );
 }
-
-const perLabel = (o?: PaidOffer) => (o?.perOverhypeCents !== undefined ? `${formatPerOverhype(o.perOverhypeCents)} per Overhype` : undefined);
 
 /**
  * The button for a paid offer, through every state the catalogue can be in:
@@ -167,7 +167,8 @@ export default function Pricing() {
   const { catalogue, retry } = useCatalogue();
   const pack = usePackCheckout();
   const account = useAccountSummary(pack.confirming.state === "done" ? pack.confirming.balance : undefined);
-  const [interval, setBilling] = useState<Interval>("year");
+  // Monthly is shown first and recommended (Phase 17, Plan 2, Product Intent 4).
+  const [interval, setBilling] = useState<Interval>("month");
 
   const offers = useMemo(() => (catalogue.state === "loaded" ? pricingOffers(catalogue.plans) : null), [catalogue]);
   // The switch's choice, or the one interval on sale when only one is.
@@ -183,11 +184,16 @@ export default function Pricing() {
       ? <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-xs" data-testid="pricing-free-current">Your current plan</span>
       : null;
 
+  // Legendary leads with the perks, then its Hy and the saving, every figure computed from the catalogue (B7).
   const credits = membershipOffer?.credits;
-  const legendaryLead = shownInterval === "year"
-    ? (credits ? `${hy(credits)} up front, billed yearly.` : "Billed yearly.")
-    : (credits ? `${hy(credits)} every month.` : "Billed monthly.");
-  const legendaryGist = membershipOffer ? `${legendaryLead} ${LEGENDARY_GIST_TAIL}` : LEGENDARY_GIST;
+  const hyLine = !credits ? null
+    : shownInterval === "year"
+      ? `${hy(credits)} up front.${offers?.annualSavingsPct ? ` Save ${offers.annualSavingsPct}% versus 12 monthly payments.` : ""}`
+      : `${hy(credits)} every month${offers?.monthlyPacks ? ` — ${packMultipleWords(offers.monthlyPacks)}` : ""}.${offers?.monthlySavingsPct ? ` Save ${offers.monthlySavingsPct}% on included ${HY} versus packs.` : ""}`;
+  const legendaryGist = membershipOffer && hyLine ? `${LEGENDARY_GIST_TAIL} ${hyLine} ${HY} never expire.` : LEGENDARY_GIST;
+  const legendaryTerms = shownInterval === "year" ? "Billed yearly. Cancel any time." : shownInterval === "month" ? "Billed monthly. Cancel any time." : undefined;
+  const legendaryBadge = shownInterval === "month" ? "Recommended"
+    : shownInterval === "year" && offers?.annualSavingsPct ? `Save ${offers.annualSavingsPct}%` : undefined;
 
   const anyPurchasable = !!packOffer || !!membershipOffer;
 
@@ -235,7 +241,7 @@ export default function Pricing() {
             name="Free"
             gist="Browse and personalise every fact, and make memes with your own photo."
             price="$0"
-            perOverhype="First Overhype free"
+            terms="First Overhype free"
             action={freeAction}
           />
           <OfferCard
@@ -246,7 +252,7 @@ export default function Pricing() {
             tip={<HelpTip passage="hypium-and-membership#what-is-hypium" label={HYPIUM} />}
             gist={`${packOffer?.credits ? hy(packOffer.credits) : HYPIUM}, bought once. ${HY} never expire.`}
             price={packOffer ? formatDollars(packOffer.unitAmount) : placeholder}
-            perOverhype={perLabel(packOffer)}
+            terms={packOffer ? "One payment, no subscription." : undefined}
             action={<PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={packOffer} label="Buy" testId="credit-pack-buy" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} variant="outline" />}
           />
           <OfferCard
@@ -254,13 +260,13 @@ export default function Pricing() {
             name="Legendary"
             icon={<HypiumCoin variant="thick" className="h-6 w-6 md:h-8 md:w-8" />}
             featured
-            badge={shownInterval === "year" && offers?.annualSavingsPct ? `Save ${offers.annualSavingsPct}%` : undefined}
+            badge={legendaryBadge}
             control={offers?.monthly && offers.annual ? <IntervalSwitch value={interval} onChange={setBilling} /> : undefined}
             gist={legendaryGist}
             price={membershipOffer
               ? <>{formatDollars(membershipOffer.unitAmount)}<span className="ml-0.5 font-sans text-[11px] text-muted-foreground md:text-sm">/{shownInterval === "year" ? "yr" : "mo"}</span></>
               : placeholder}
-            perOverhype={perLabel(membershipOffer)}
+            terms={legendaryTerms}
             action={account?.isLegendary
               ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage membership</Link>
               : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
@@ -284,6 +290,7 @@ export default function Pricing() {
             `${HY} never expire`,
             "One balance, with or without Legendary",
             "Bought once, no subscription",
+            "Up to 99 packs in one payment",
           ]}>
             {offers && offers.packs.length > 1 && (
               <div className="mt-4 space-y-2" data-testid="pricing-other-packs">
@@ -292,7 +299,6 @@ export default function Pricing() {
                   <div key={o.priceId} className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-card px-3 py-2">
                     <span className="text-[13px] text-foreground">
                       {o.credits != null && `${hy(o.credits)}, `}{formatDollars(o.unitAmount)}
-                      {perLabel(o) && <span className="ml-1 text-muted-foreground">· {perLabel(o)}</span>}
                     </span>
                     <div className="w-20 shrink-0">
                       <PurchaseAction catalogue="loaded" onRetry={retry} offer={o} label="Buy" testId="credit-pack-buy-other" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} variant="outline" />

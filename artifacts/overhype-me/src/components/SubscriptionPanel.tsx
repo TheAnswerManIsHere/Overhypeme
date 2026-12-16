@@ -538,7 +538,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   // isMonthly: active recurring monthly legendary subscriber (not lifetime).
   const isMonthly = isLegendary && !isLifetime && planInterval === "month";
   const annualPriceAvailable = findAnnualPriceId(plans, price?.id) !== null;
-  const savingsPercent = getAnnualSavingsPercent(plans, price?.id);
+  const savingsPercent = getAnnualSavingsPercent(plans, price);
 
 
   // Show cancel/reactivate/switch controls for active recurring legendary

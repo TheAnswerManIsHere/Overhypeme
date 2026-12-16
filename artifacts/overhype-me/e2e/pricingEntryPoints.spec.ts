@@ -11,7 +11,7 @@ import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } 
 /** The credit pack's name, price and Buy action are all in view and uncovered. */
 async function expectLandedOnPack(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/pricing#credits$/);
-  await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$4.99");
+  await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$2.99");
   // The landing runs a frame after the page settles.
   await page.waitForTimeout(150);
   const pack = page.getByTestId("pricing-offer-pack");
