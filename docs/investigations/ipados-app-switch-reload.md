@@ -140,7 +140,10 @@ soon as he switches between Claude and Safari, so it does not depend on how
 long Safari was away. This fits H1, which predicts an immediate reload (D5).
 It argues against H2, since the dev app sleeps only after minutes idle, and
 against H3, since iPadOS reclaiming memory would not reliably kill the page
-after a few seconds. It has not yet been checked against the published site.
+after a few seconds. **The published site does not do it** (David, 2026-12-16). That confirms
+H1's distinguishing prediction (§9.1). The fix is the reload hold in
+`src/lib/devReloadHold.ts`, which is a variant of DM1 that switches on
+automatically.
 
 The key distinguishing test needs no code at all. Run the same Cmd+Tab
 routine (5 s, 30 s, 2 min, 10 min away) on the dev site and on the published
