@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 2026-12-15
+version: 2026-12-16
 editorial: true
 summary: The agreement between you and the company that runs Overhype.me.
 ---
@@ -83,7 +83,7 @@ These Terms are governed by the laws of the State of New York and the federal la
 
 ## 13. Changes to these Terms
 
-We may change these Terms. When we do, we will update the version at the top of this page and ask you to accept the new version before you continue using your account. If you do not accept it, you can delete your account.
+We may change these Terms. When we do, we will update the version at the top of this page. When a change is more than a matter of wording, we will ask you to accept the new version before you continue using your account. If you do not accept it, you can delete your account.
 
 ## 14. Contact
 

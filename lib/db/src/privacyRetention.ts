@@ -76,7 +76,7 @@ export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
     mechanism: "provider setting",
   },
   openai: {
-    holds: "text sent for writing aids and checks, a first name for pronouns, a photo in some checks",
+    holds: "text sent for writing aids and checks, a photo in some checks",
     period: "up to 30 days (OpenAI's API data controls)",
     mechanism: "provider default",
   },
