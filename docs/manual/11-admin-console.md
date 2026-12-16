@@ -77,7 +77,7 @@ bottom:
   comments; and emails that failed to send. Each row says how long its
   oldest item has waited (or when a deadline falls) and has one button to
   the screen that clears it. A row appears only when it has something in
-  it, and "Nothing needs you right now" appears only when every source
+  it, and "Nothing needs you right now." appears only when every source
   answered — a source that could not be read is named as unchecked instead.
 - **The moderation pipeline** — how many facts sit at each stage and how
   long the oldest has waited, the stuck count, and the facts that went live
@@ -305,8 +305,6 @@ section.
   day the counter began — a week before then reads "not yet collected"
   rather than zero (see
   [`7-public-site-and-sharing.md`](./7-public-site-and-sharing.md#counting-the-friends-who-open-a-share)).
-- **An invite doesn't yet gate sign-up.** Until launch Phase 18, signing
-  up without one still works; the invite records who joined with it.
 - **There's no dedicated screen for browsing or managing every meme the
   way there is for facts.** The only meme-facing admin surfaces today
   are the ones tied to moderation and to a [legal/safety](../ai-context/glossary.md#legalsafety-moderation) review path that
@@ -322,10 +320,6 @@ section.
   chapter — the nearest relevant explanation, but not a description of
   that screen. A real gap in this manual, recorded rather than papered
   over.
-- **The "flagged comments" review tab's own description overstates what
-  populates it** — see
-  [`8-community-and-engagement.md`](./8-community-and-engagement.md#boundaries--known-limitations)
-  for the underlying gap.
 
 ## Going deeper
 

@@ -268,7 +268,7 @@ The staged, cost-gated approval workflow for submissions, living in
 `pending_reviews` with a `review_workflow_stage`. Four steps (migration 0155;
 plan `docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md`, 1D): `triage → reading →
 gags → test_renders`, ending `approved` or `rejected`; Reject is on every step
-until a fact goes live. The Reading step shows the reading's draft humor note
+until a fact goes live. The `reading` stage's step, labelled Analysis on screen, shows the reading's draft humor note
 and the reference research it was written from; the taxonomy runs beside
 moderation and gates nothing. No render runs in triage or reading.
 From the Gags step on, each saved gag version gets one male render
@@ -561,7 +561,7 @@ outcome: `ok` (its output became the fact's taxonomy), `failed`, or
 `discarded` (the fact changed while the call ran). A run starts at
 [provisional approval](#provisional-approval), or when an admin asks: a
 **Re-run** on one fact's sheet, or a bulk **Re-run taxonomy** over a
-selection in the Facts list. A run replaces the taxonomy whole. The fact sheet's *Reading and taxonomy* tab
+selection in the Facts list. A run replaces the taxonomy whole. The fact sheet's *Analysis and taxonomy* tab
 shows the taxonomy read-only, with the run history.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
@@ -1002,8 +1002,7 @@ Tags on a fact, AI-suggested at submission and editable by the submitter —
 the only place they are generated; moderation edits them by hand and
 generates none (David, 2026-11-24).
 Browsing them happens two ways — a [hashtag pill](#hashtag-pill) on a fact card
-runs a search, and the [Facts page](#facts-page)'s hashtag rail and [Trending
-Topics](#trending-topics) strip filter the open tab in place. There is **no
+runs a search, and the [Facts page](#facts-page)'s hashtag rail filters the open tab in place. There is **no
 dedicated hashtag directory page**; the unreachable one in the code was
 deleted in launch Phase 4, removal 7 (ledger [`docs/retired/README.md`](../retired/README.md)).
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md), [public-site-and-sharing](./public-site-and-sharing.md)
@@ -1510,9 +1509,8 @@ flight. The queue table alone can't distinguish "about to be claimed" from
 
 ### Bulk Media Backfill
 
-The admin panel (under Taxonomy Health) driving the corpus-wide AI-meme
-backfill queue (its stock-image half went with Pexels, launch Phase 4) — a second reference implementation of the
-[two-altitude](#two-altitudes) contract.
+**Retired** (it went with Taxonomy Health). It was the admin panel driving the
+corpus-wide AI-meme backfill queue. Kept so older links resolve.
 → [architecture-map](./architecture-map.md#async-jobs-and-queues)
 
 ### Skipped

@@ -317,15 +317,6 @@ and every other page's fields aren't covered by it.
 
 - **Comment review lives in Moderation.** `moderation.tsx` carries the
   comment-review panel; `/admin/comments` redirects there.
-- **The "Flagged comments" tab's own UI copy is misleading, corroborating
-  a gap already documented in
-  [`community-and-engagement.md`](./community-and-engagement.md).** Its
-  copy describes flagged comments as ones "later flagged by AI for spam
-  or abuse," but `moderateComment()` (the LLM-based comment classifier)
-  is never called anywhere in the codebase — the only live path that
-  sets `flagged: true` is an admin's own manual reject action. Not a new
-  finding — cited here because it directly explains why this admin tab's
-  own description doesn't match what actually populates it.
 
 ## Files to inspect before admin-console work
 
