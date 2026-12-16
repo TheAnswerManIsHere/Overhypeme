@@ -212,14 +212,6 @@ export function SubscriptionInfo({ data, variant, liveMode = false, reactivateBu
         </div>
       )}
 
-      {/* Lifetime note */}
-      {isLifetime && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Crown className="w-4 h-4 text-amber-400" />
-          <span className="text-amber-400 font-medium">Legendary for Life — access never expires</span>
-        </div>
-      )}
-
       {/* Renewal date (active, not cancelling) */}
       {hasSubscriptionInfo && !isLifetime && periodEnd && !cancelAtPeriodEnd && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
