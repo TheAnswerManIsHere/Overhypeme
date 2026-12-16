@@ -404,7 +404,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Save up to 200 memes a day No ads No CAPTCHAs when you comment The Made with AI mark on Overhypes always stays."
+    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Save up to 200 memes a day No ads No CAPTCHAs when you comment"
   },
   {
     "doc": "hypium-and-membership",
