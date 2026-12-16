@@ -59,7 +59,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken, signInThroughForm } from "./helpers/testAccounts";
-import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { factDetail, pathIs, stubPublicFacts } from "./helpers/apiStubs";
 
 /**
  * The feature this file uses to observe the resolver: the comment form's
@@ -386,7 +386,7 @@ const FIXTURE_PHOTO = fs.readFileSync(
 /** Fills in a stored photo on the account's real profile read, and serves its bytes. */
 async function withStoredPhoto(page: Page) {
   await page.route(
-    (url) => url.pathname === "/api/users/me",
+    pathIs("/api/users/me"),
     async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const real = await route.fetch();

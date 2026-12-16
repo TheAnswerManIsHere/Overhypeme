@@ -130,6 +130,19 @@ export const PIXEL = Buffer.from(
   "base64",
 );
 
+/**
+ * Matches one exact path on any origin, with or without a query, as a regular
+ * expression. Use it in place of a `(url) => url.pathname === path` predicate:
+ * Playwright cannot hand a function to the browser, so a predicate route
+ * intercepts every request the page makes (every dev-server module included)
+ * to test it in Node. Under that load WebKit's network process can crash and
+ * the page never finishes loading (Issue #1863); a pattern is matched in the
+ * browser, so only the one request is intercepted.
+ */
+export function pathIs(path: string): RegExp {
+  return new RegExp(`^[a-z]+://[^/]+${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[?#].*)?$`);
+}
+
 export function json(route: Route, body: unknown, status = 200): Promise<void> {
   return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
@@ -194,7 +207,7 @@ export async function stubPublicFacts(page: Page, stubs: PublicFactStubs): Promi
     return meme ? json(route, meme) : json(route, { error: "Meme not found" }, 404);
   });
   for (const image of stubs.images ?? []) {
-    await page.route((url) => url.pathname === image, (route) => {
+    await page.route(pathIs(image), (route) => {
       requested.push(route.request().url());
       return route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
     });

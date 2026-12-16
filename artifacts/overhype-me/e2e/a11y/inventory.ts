@@ -3,7 +3,7 @@
  * @subsystem public-site
  */
 import { expect, type Page } from "@playwright/test";
-import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
+import { factDetail, json, memeDetail, memeItem, pathIs, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
 import { LEGAL_SLUGS } from "../../src/generated/legal/index";
 import { stubInviteHeld } from "../helpers/seedInvite";
 import { stubCheckoutPurchase, stubStripeJs } from "../helpers/checkoutStubs";
@@ -106,7 +106,7 @@ async function creatorStubs(page: Page): Promise<void> {
     kind: "memes", next: null,
     items: [{ id: 9001, permalinkSlug: MEME_SLUG, imageUrl: `/api/memes/${MEME_SLUG}/image`, factId: 501, aspectRatio: "landscape", createdAt: "2026-11-01T00:00:00Z", ...NO_REACTIONS }],
   }));
-  await page.route((url) => url.pathname === `/api/memes/${MEME_SLUG}/image`, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await page.route(pathIs(`/api/memes/${MEME_SLUG}/image`), (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
 }
 
 /** The signed-in account as the server describes it, with `patch` applied — for a state the seeded accounts are not in. */

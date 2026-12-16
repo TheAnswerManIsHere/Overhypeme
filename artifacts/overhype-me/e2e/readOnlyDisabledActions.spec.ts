@@ -20,7 +20,7 @@
  * every write goes to the real server, whose read-only gate refuses it.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { factDetail, pathIs, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { stubInviteHeld } from "./helpers/seedInvite";
@@ -148,7 +148,7 @@ async function stubMyMeme(page: Page): Promise<void> {
     body: JSON.stringify({ memes: [{ id: 9101, factId: FACT.id, templateId: "t", imageUrl: image, permalinkSlug: "e2e-toes", isPublic: true,
       createdAt: new Date().toISOString(), originalWidth: 1, originalHeight: 1, uploadFileSizeBytes: 1, reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReactions: [] }], nextCursor: null }),
   }));
-  await page.route((url) => url.pathname === image, (route) => route.fulfill({ status: 200, contentType: "image/png",
+  await page.route(pathIs(image), (route) => route.fulfill({ status: 200, contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=", "base64") }));
 }
 

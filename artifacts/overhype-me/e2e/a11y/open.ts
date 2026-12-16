@@ -17,6 +17,7 @@ export async function signedIn(page: Page, account: "free" | "paid"): Promise<vo
   if (saved) { await page.context().addCookies(saved); return; }
   const who = account === "free" ? FREE_ACCOUNT : PAID_ACCOUNT;
   await signInThroughForm(page, who.email, TEST_ACCOUNT_PASSWORD);
+  await page.waitForLoadState("networkidle");
   sessions.set(account, await page.context().cookies());
 }
 

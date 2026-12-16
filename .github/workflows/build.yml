@@ -337,6 +337,13 @@ jobs:
       - name: New tab check
         run: node --test scripts/__tests__/check-no-new-tab.test.mjs && pnpm run check:no-new-tab
 
+      # Browser tests route by pattern, never by function (Issue #1863): a
+      # function cannot run in the browser, so it intercepts every request the
+      # page makes, and under that load WebKit's network process can crash.
+      # See scripts/check-route-patterns.mjs.
+      - name: Route pattern check
+        run: node --test scripts/__tests__/check-route-patterns.test.mjs && pnpm run check:route-patterns
+
       # Every in-progress status message ("Uploading…", "Checking your
       # photo…") shows a spinner beside it (docs/ai-context/async-ui-status.md).
       # Text alone reads as a frozen screen; see
