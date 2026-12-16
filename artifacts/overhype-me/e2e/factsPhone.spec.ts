@@ -40,6 +40,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { boxOf } from "./helpers/box";
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
@@ -83,12 +84,12 @@ async function seen(page: Page): Promise<number[]> {
 async function expectFirstCardWhole(page: Page) {
   const card = page.getByTestId("hero-fact-card").first();
   await expect(card).toBeVisible();
-  const box = (await card.boundingBox())!;
-  const tabs = (await page.getByTestId("fact-tabs").boundingBox())!;
+  const box = (await boxOf(card));
+  const tabs = (await boxOf(page.getByTestId("fact-tabs")));
   expect(box.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
   expect(box.y + box.height).toBeLessThanOrEqual(PHONE.height);
   expect(box.height).toBeGreaterThan(PHONE.height * 0.4);
-  const next = (await page.getByTestId("hero-fact-card").nth(1).boundingBox())!;
+  const next = (await boxOf(page.getByTestId("hero-fact-card").nth(1)));
   expect(next.y).toBeLessThan(PHONE.height - 24);
 }
 
@@ -278,8 +279,8 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect(card(9100)).toHaveAttribute("data-picture-source", "own");
     await expect(card(9101)).toHaveAttribute("data-picture-source", "example");
     await expect(card(9102)).toHaveAttribute("data-picture-source", "placeholder");
-    const pic = (await card(9100).getByTestId("hero-picture").boundingBox())!;
-    const box = (await card(9100).boundingBox())!;
+    const pic = (await boxOf(card(9100).getByTestId("hero-picture")));
+    const box = (await boxOf(card(9100)));
     expect(pic.x).toBeGreaterThan(box.x + box.width / 2 - 1);
     expect(pic.height).toBeGreaterThan(box.height * 0.6);
     await card(9100).getByRole("link", { name: /Raena phone fact 1,/ }).click();
@@ -314,8 +315,8 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
           await expect(card(9101)).toHaveAttribute("data-picture-side", "bottom");
           await expect(card(9100)).toHaveAttribute("data-picture-side", "right");
           // Square: on the right, most of the card's height.
-          const sq = (await card(9100).getByTestId("hero-picture").boundingBox())!;
-          const sqBox = (await card(9100).boundingBox())!;
+          const sq = (await boxOf(card(9100).getByTestId("hero-picture")));
+          const sqBox = (await boxOf(card(9100)));
           expect(sq.x).toBeGreaterThan(sqBox.x + sqBox.width / 2 - 1);
           expect(sq.height).toBeGreaterThan(sqBox.height * 0.6);
           // Landscape: full width, under the fact, above the action row, 16:9.
@@ -326,10 +327,10 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
           }
           await swipe(page, size.height - 120, size.height - 260);
           await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
-          const pic = (await card(9101).getByTestId("hero-picture").boundingBox())!;
-          const box = (await card(9101).boundingBox())!;
-          const text = (await card(9101).getByRole("heading").boundingBox())!;
-          const actions = (await card(9101).getByRole("button").first().boundingBox())!;
+          const pic = (await boxOf(card(9101).getByTestId("hero-picture")));
+          const box = (await boxOf(card(9101)));
+          const text = (await boxOf(card(9101).getByRole("heading")));
+          const actions = (await boxOf(card(9101).getByRole("button").first()));
           expect(pic.width).toBeGreaterThan(box.width - 4);
           // 16:9 where the screen has the room; on a short phone, shorter and
           // letterboxed -- never cropped.
@@ -344,7 +345,7 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
             .filter((n) => getComputedStyle(n).position === "fixed").map((n) => n.getBoundingClientRect().top), innerHeight));
           expect(box.y + box.height).toBeLessThanOrEqual(navTop);
           expect(box.height).toBeLessThan(size.height * 0.75);
-          const next = (await card(9102).boundingBox())!;
+          const next = (await boxOf(card(9102)));
           expect(next.y).toBeLessThan(navTop - 8);
           await page.screenshot({ path: info.outputPath(`landscape-${size.width}${withStrip ? "-strip" : ""}.png`) });
         });
@@ -501,7 +502,7 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
       const header = page.locator("header").first();
       await expect(header.locator('[data-action="edit-name"]')).toBeVisible();
       // The top bar is one row: nothing under it but the page.
-      expect((await header.boundingBox())!.height).toBeLessThanOrEqual(60);
+      expect((await boxOf(header)).height).toBeLessThanOrEqual(60);
       await header.locator('[data-action="edit-name"]').click();
       await page.getByPlaceholder("Your name").fill("Marisol");
       await page.getByRole("button", { name: "Apply" }).click();
@@ -521,7 +522,7 @@ for (const width of [320, 360, 390]) {
     await page.locator("header").first().locator('[data-action="edit-name"]').click();
     const field = page.getByPlaceholder("Your name");
     const panel = field.locator("xpath=ancestor::div[contains(@class,'shadow-lg')][1]");
-    const box = (await panel.boundingBox())!;
+    const box = (await boxOf(panel));
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     await field.fill("Marisol");
@@ -622,8 +623,8 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
 
   test("every fact is a hero card in one centred column, and Trending Topics is gone", async ({ page }, info) => {
     await expect(page.getByTestId("fact-card")).toHaveCount(0);
-    const a = (await page.getByTestId("hero-fact-card").nth(0).boundingBox())!;
-    const b = (await page.getByTestId("hero-fact-card").nth(1).boundingBox())!;
+    const a = (await boxOf(page.getByTestId("hero-fact-card").nth(0)));
+    const b = (await boxOf(page.getByTestId("hero-fact-card").nth(1)));
     expect(b.y).toBeGreaterThan(a.y + a.height - 1);
     expect(Math.abs(a.x + a.width / 2 - DESKTOP.width / 2)).toBeLessThan(4);
     expect(a.width).toBeLessThanOrEqual(680);
@@ -849,18 +850,18 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
 
   test("a wheel inside an open Share dialog, at its scroll limit, leaves the fact behind it in place", async ({ page }) => {
     const first = page.getByTestId("hero-fact-card").first();
-    const top0 = (await first.boundingBox())!.y;
+    const top0 = (await boxOf(first)).y;
     await first.getByTitle("Share").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    const box = (await dialog.boundingBox())!;
+    const box = (await boxOf(dialog));
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 200);
     await page.waitForTimeout(500);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await page.waitForTimeout(400);
-    expect(Math.abs((await first.boundingBox())!.y - top0)).toBeLessThan(2);
+    expect(Math.abs((await boxOf(first)).y - top0)).toBeLessThan(2);
   });
 });
 
@@ -876,7 +877,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await stubHeroPictures(page);
     await page.goto("/goat");
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
-    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    const col = (await boxOf(page.getByTestId("hero-fact-list")));
     expect(col.x).toBeGreaterThan(100); // a margin wide enough to swipe in
     const swipeAt = async (x: number) => {
       const cdp = await page.context().newCDPSession(page);
@@ -923,7 +924,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await page.goto("/goat");
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBe(0);
-    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    const col = (await boxOf(page.getByTestId("hero-fact-list")));
     await swipeAt(page, col.x + col.width / 2, 650, 400);
     await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
     // The next swipe carries on one card, and one back returns to the first.
@@ -944,14 +945,14 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await stubHeroPictures(page);
     await page.goto("/goat");
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
-    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    const col = (await boxOf(page.getByTestId("hero-fact-list")));
     const mid = col.x + col.width / 2;
     for (const next of ["9101", "9102"]) { // the first card is in view at load (Issue #1778)
       await swipeAt(page, mid, 650, 400);
       await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(next);
     }
-    const bar = (await page.locator("[data-facts-bar]").boundingBox())!;
-    const tabs = (await page.getByTestId("fact-tabs").boundingBox())!;
+    const bar = (await boxOf(page.locator("[data-facts-bar]")));
+    const tabs = (await boxOf(page.getByTestId("fact-tabs")));
     expect(bar.y).toBeGreaterThan(100); // the top bar and the row above it
     /** The page's farthest travel either way, frame by frame, until it rests. */
     const travel = () => page.evaluate(() => new Promise<{ min: number; max: number }>((done) => {
@@ -990,7 +991,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await stubPublicFacts(page, { facts: FACTS });
     await stubHeroPictures(page);
     await page.goto("/goat");
-    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    const col = (await boxOf(page.getByTestId("hero-fact-list")));
     await swipeAt(page, col.x + col.width / 2, 650, 400);
     await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101"); // the first card is in view at load (Issue #1778)
     const first = page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]');
@@ -1016,7 +1017,7 @@ test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)",
     await expect(page.getByTestId("hero-fact-card")).toHaveCount(3);
     const foot = await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); return scrollY; });
     await page.waitForTimeout(400);
-    const list = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    const list = (await boxOf(page.getByTestId("hero-fact-list")));
     const x = list.x / 2;
     const y = Math.max(list.y + list.height + 20, 500); // below the list's box
     expect(y).toBeLessThan(800);
@@ -1071,12 +1072,12 @@ test.describe("The Facts page in a short window that is not a phone (Issue #1738
       await expect(page.getByTestId("facts-slim-row")).toBeVisible();
       await expect(page.locator("[data-phone-header]")).toBeHidden();
       await expect(page.getByTestId("member-help-control")).toBeHidden();
-      const bar = (await page.locator("[data-facts-bar]").boundingBox())!;
+      const bar = (await boxOf(page.locator("[data-facts-bar]")));
       expect(bar.height).toBeLessThan(80);
       const actionsInView = async (id: string) => {
         const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${id}"]`);
-        const share = (await card.getByTitle("Share").boundingBox())!;
-        const nav = (await page.locator("[data-bottom-nav]").boundingBox())!;
+        const share = (await boxOf(card.getByTitle("Share")));
+        const nav = (await boxOf(page.locator("[data-bottom-nav]")));
         const hidden = await page.evaluate(() => document.documentElement.dataset.chrome === "hidden");
         expect(share.y).toBeGreaterThanOrEqual(0);
         expect(share.y + share.height).toBeLessThanOrEqual(hidden ? SIDEWAYS.height : nav.y);
@@ -1086,7 +1087,7 @@ test.describe("The Facts page in a short window that is not a phone (Issue #1738
       await swipe(page, 300, 180);
       await expect.poll(() => restingShort(page), { timeout: 3000 }).toBe("9101");
       expect(await page.evaluate(() => document.documentElement.dataset.chrome)).toBe("hidden");
-      await expect.poll(async () => (await page.locator("[data-facts-bar]").boundingBox())!.y + bar.height, { timeout: 2000 }).toBeLessThanOrEqual(1);
+      await expect.poll(async () => (await boxOf(page.locator("[data-facts-bar]"))).y + bar.height, { timeout: 2000 }).toBeLessThanOrEqual(1);
       await actionsInView("9101");
       await page.screenshot({ path: info.outputPath(`sideways-${shape}-hidden.png`) });
       await swipe(page, 150, 270);
@@ -1143,7 +1144,7 @@ test.describe("The Facts page in a short window that is not a phone (Issue #1738
     // The fact stays on screen through each turn: its top within the screen.
     const inView = async (h: number) => {
       await page.waitForTimeout(500);
-      const top = (await card.boundingBox())!.y;
+      const top = (await boxOf(card)).y;
       expect(top).toBeGreaterThanOrEqual(0);
       expect(top).toBeLessThan(h / 2);
     };
@@ -1177,7 +1178,7 @@ test.describe("A short screen is a phone on every page (Issue #1738)", () => {
     await stubHeroPictures(page);
     await page.goto("/goat");
     await page.getByTestId("hero-fact-card").first().getByTitle("Share").click();
-    const box = (await page.getByRole("dialog").boundingBox())!;
+    const box = (await boxOf(page.getByRole("dialog")));
     expect(Math.round(box.y)).toBe(16);
   });
 });
@@ -1224,18 +1225,18 @@ test.describe("The Facts page on a phone held sideways: turn your phone upright 
     const cards = page.getByTestId("hero-fact-card");
     await expect(cards.first()).toBeVisible();
     // Upright-size: the portrait card's body is 44% of the phone's upright height (844), not of the sideways screen.
-    const body = (await cards.first().getByTestId("hero-body").boundingBox())!;
+    const body = (await boxOf(cards.first().getByTestId("hero-body")));
     expect(body.height).toBeGreaterThan(360);
     // A phone-width column.
-    expect((await cards.first().boundingBox())!.width).toBeLessThanOrEqual(390);
+    expect((await boxOf(cards.first())).width).toBeLessThanOrEqual(390);
     // The fact's text ends above its hashtags and its actions, on both picture shapes.
     for (const id of ["9100", "9101"]) {
       const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${id}"]`);
-      const h3 = (await card.locator("h3").boundingBox())!;
-      const share = (await card.getByTitle("Share").boundingBox())!;
+      const h3 = (await boxOf(card.locator("h3")));
+      const share = (await boxOf(card.getByTitle("Share")));
       expect(h3.y + h3.height).toBeLessThanOrEqual(share.y);
     }
-    const wideText = (await page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]').getByTestId("hero-text").boundingBox())!;
+    const wideText = (await boxOf(page.locator('[data-testid="hero-fact-card"][data-fact-id="9101"]').getByTestId("hero-text")));
     expect(wideText.height).toBeGreaterThan(190); // 24% of 844, not of 390
     await page.screenshot({ path: info.outputPath("rotate-anyway.png") });
     // The page follows the finger and stays where it is put: no snap.

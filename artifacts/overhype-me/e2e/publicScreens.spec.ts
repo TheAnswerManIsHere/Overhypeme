@@ -24,6 +24,7 @@ import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helper
 import { seedIdentity } from "./helpers/identity";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 import { ANALYTICS_NOTICE_STORAGE } from "./helpers/dismissedNotices";
+import { boxOf } from "./helpers/box";
 
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -236,7 +237,7 @@ test.describe("Public described screens", () => {
     // Who made it sits beside the picture, on its right.
     const byline = page.getByTestId("meme-byline");
     await expect(byline).toContainText("David Franklin");
-    const [img, c] = await Promise.all([picture, byline].map(async (l) => (await l.boundingBox())!));
+    const [img, c] = await Promise.all([picture, byline].map(async (l) => (await boxOf(l))));
     expect(c.x).toBeGreaterThan(img.x + img.width);
     await expect(page.getByText(/\{NAME\}/)).toHaveCount(0);
   });
@@ -265,7 +266,7 @@ test.describe("Public described screens", () => {
         await expect.poll(() => page.getByTestId("meme-image").evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(shape.h);
         await expectPictureFillsItsSpace(page, "meme", shape, where);
         // The same order on every width: who made it, the primary, the next step.
-        const ys = await Promise.all(["meme-byline", "make-your-own", "meme-share"].map(async (id) => (await page.getByTestId(id).boundingBox())!.y));
+        const ys = await Promise.all(["meme-byline", "make-your-own", "meme-share"].map(async (id) => (await boxOf(page.getByTestId(id))).y));
         expect(ys, `the right column's order, ${where}`).toEqual([...ys].sort((a, b) => a - b));
       }
     }

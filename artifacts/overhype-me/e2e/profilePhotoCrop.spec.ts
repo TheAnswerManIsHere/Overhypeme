@@ -6,6 +6,7 @@ import { passingTurnstile } from "./helpers/turnstile";
 import { confirmPhoto } from "./helpers/photoConfirmation";
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { boxOf } from "./helpers/box";
 
 type RGB = [number, number, number];
 
@@ -247,7 +248,7 @@ async function zoomInAndDragToTopLeft(page: Page): Promise<void> {
   await thumb.focus();
   await page.keyboard.press("End");
   await expect(thumb).toHaveAttribute("aria-valuenow", "4");
-  const box = (await page.getByTestId("photo-crop-stage").boundingBox())!;
+  const box = (await boxOf(page.getByTestId("photo-crop-stage")));
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   await page.mouse.move(cx, cy);
@@ -388,7 +389,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await expect(page.getByTestId("photo-crop-confirm")).toBeEnabled();
 
     // Two fingers spreading apart on the stage.
-    const box = (await page.getByTestId("photo-crop-stage").boundingBox())!;
+    const box = (await boxOf(page.getByTestId("photo-crop-stage")));
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     const cdp = await context.newCDPSession(page);

@@ -10,6 +10,7 @@
  * an in-bar button attaches when it mounts.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
+import { boxOf } from "./box";
 
 export async function startSentryFeedback(page: Page): Promise<{ actor: Locator }> {
   await page.evaluate(async () => {
@@ -64,8 +65,7 @@ export async function tappableAcross(page: Page, locator: Locator): Promise<bool
  * floating button is shown now.
  */
 export async function scrollLevelWith(scroller: Locator, target: Locator, over: Locator): Promise<void> {
-  const [t, o] = [await target.boundingBox(), await over.boundingBox()];
-  if (!t || !o) throw new Error("scrollLevelWith: both elements must be laid out");
+  const [t, o] = [await boxOf(target, "the target"), await boxOf(over, "the element it is levelled with")];
   await scroller.evaluate((el, dy) => { el.scrollTop += dy; }, (t.y + t.height / 2) - (o.y + o.height / 2));
 }
 

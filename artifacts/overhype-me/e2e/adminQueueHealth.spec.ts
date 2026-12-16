@@ -13,6 +13,7 @@
  */
 
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { boxOf } from "./helpers/box";
 
 /** Every lane `runAsyncJobsWorker` registers (asyncJobs.ts ALL_LANES). */
 const LANES = ["fast", "render", "bulk"] as const;
@@ -156,14 +157,12 @@ test.describe("Admin · Queue Health", () => {
     const firstCard = page
       .locator("div.bg-card")
       .filter({ has: page.getByText(LANES[0], { exact: true }) });
-    const summaryBox = await summary.boundingBox();
-    const cardBox = await firstCard.boundingBox();
-    expect(summaryBox, "the summary should have a layout box").not.toBeNull();
-    expect(cardBox, "the lane cards should have a layout box").not.toBeNull();
+    const summaryBox = await boxOf(summary, "the summary");
+    const cardBox = await boxOf(firstCard, "the lane cards");
     expect(
-      summaryBox!.y,
-      `the summary (y=${summaryBox!.y}) should sit above the lane cards (y=${cardBox!.y})`,
-    ).toBeLessThan(cardBox!.y);
+      summaryBox.y,
+      `the summary (y=${summaryBox.y}) should sit above the lane cards (y=${cardBox.y})`,
+    ).toBeLessThan(cardBox.y);
   });
 
   // PR288 steps 5 and 6.
@@ -308,8 +307,8 @@ test.describe("Admin · Queue Health", () => {
     const header = page.locator("main header");
     const help = header.getByTestId("admin-help-link");
     await expect(help, "PR472 step 10: the ? should sit in the top bar").toBeVisible();
-    expect((await help.boundingBox())!.x, "PR472 step 10: the ? should sit beside View Site").toBeLessThan(
-      (await header.getByText("View Site", { exact: true }).boundingBox())!.x,
+    expect((await boxOf(help)).x, "PR472 step 10: the ? should sit beside View Site").toBeLessThan(
+      (await boxOf(header.getByText("View Site", { exact: true }))).x,
     );
     await help.click();
     await expect
