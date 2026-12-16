@@ -4,7 +4,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 
 /** The amount the stand-in form reports as Stripe's live total. */
-export const STUB_TOTAL = "$24.99";
+export const STUB_TOTAL = "$39.99";
 
 /**
  * A stand-in for Stripe.js's embedded form: `Stripe(pk).initCheckoutFormSdk()`
@@ -18,12 +18,24 @@ const STRIPE_JS_STUB = `
     return {
       initCheckoutFormSdk: function () {
         var changeHandlers = [];
-        var session = { total: { total: { amount: ${JSON.stringify(STUB_TOTAL)}, minorUnitsAmount: 2499 } }, status: { type: "open" } };
+        // One line, adjustable as a pack's is (Phase 17, Plan 2, B6); the total follows its quantity at the unit price a spec sets.
+        var unit = window.__checkoutStubUnitCents || 3999;
+        var session = { total: { total: { amount: ${JSON.stringify(STUB_TOTAL)}, minorUnitsAmount: unit } }, lineItems: [{ id: "li_stub", quantity: 1 }], status: { type: "open" } };
         return {
           on: function (event, fn) { if (event === "change") { changeHandlers.push(fn); setTimeout(function () { fn(session); }, 0); } },
           loadActions: function () {
             return Promise.resolve({ type: "success", actions: {
               getSession: function () { return session; },
+              updateLineItemQuantity: function (args) {
+                var q = args.quantity;
+                if (args.lineItem !== "li_stub" || q < 1 || q > 99) return Promise.resolve({ type: "error", error: { message: "not allowed" } });
+                session = Object.assign({}, session, {
+                  lineItems: [{ id: "li_stub", quantity: q }],
+                  total: { total: { amount: "$" + ((unit * q) / 100).toFixed(2), minorUnitsAmount: unit * q } },
+                });
+                changeHandlers.forEach(function (fn) { fn(session); });
+                return Promise.resolve({ type: "success", session: session });
+              },
               confirm: function () {
                 // The spec learns of the payment before the page re-reads the attempt, as Stripe records it before answering.
                 return Promise.resolve(window.__checkoutStubPaid ? window.__checkoutStubPaid() : null).then(function () { return { type: "success", session: session }; });
@@ -62,8 +74,8 @@ export async function stubStripeJs(target: Page | BrowserContext): Promise<void>
   await target.route("https://js.stripe.com/**", (r) => r.fulfill({ contentType: "application/javascript", body: STRIPE_JS_STUB }));
 }
 
-export const MEMBERSHIP_SUMMARY = { kind: "membership", name: "Legendary", interval: "year", credits: 400 };
-export const PACK_SUMMARY = { kind: "pack", name: "Hypium pack", credits: 30 };
+export const MEMBERSHIP_SUMMARY = { kind: "membership", name: "Legendary", interval: "year", credits: 240 };
+export const PACK_SUMMARY = { kind: "pack", name: "Hypium pack", credits: 10, maxQuantity: 99 };
 
 /**
  * A new attempt that opens a form, for either purchase, and a confirm that
@@ -85,7 +97,7 @@ export async function stubCheckoutPurchase(page: Page, opts: { kind?: "membershi
   });
   await page.route("**/api/stripe/checkout/confirm", (r) => {
     confirms.push(r.request().postDataJSON());
-    return r.fulfill({ json: kind === "pack" ? { source: "credit_pack", result: "granted", credits: 30 } : { source: "subscription", result: "granted", tier: "legendary" } });
+    return r.fulfill({ json: kind === "pack" ? { source: "credit_pack", result: "granted", added: 10, credits: 10 } : { source: "subscription", result: "granted", tier: "legendary" } });
   });
   await page.exposeFunction("__checkoutStubPaid", () => { paid = true; });
   return { starts, confirms };

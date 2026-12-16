@@ -12,7 +12,8 @@ const ALREADY_A_MEMBER_CODE = "membership_already_active";
 /** What is being bought, as the server validated and froze it on the session. The amount is Stripe's, read live on the page. */
 export type CheckoutSummary =
   | { kind: "membership"; name: string; interval: "month" | "year"; credits: number | null }
-  | { kind: "pack"; name: string; credits: number };
+  /** `credits` is one pack's Hy; `maxQuantity` is how many packs the session allows (1 for one opened before quantity existed). */
+  | { kind: "pack"; name: string; credits: number; maxQuantity: number };
 
 /**
  * Every state the page can show. `unknown` never says no charge was made and

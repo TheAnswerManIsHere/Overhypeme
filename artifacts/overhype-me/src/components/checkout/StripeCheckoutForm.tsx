@@ -55,6 +55,19 @@ export interface StripeCheckoutFormProps {
   onPaid: () => void;
   /** The form could not be loaded at all. */
   onLoadError: () => void;
+  /**
+   * The session's one line as Stripe holds it, whenever it changes, with a way
+   * to ask Stripe for another quantity (a pack's 1 to 99, Phase 17, Plan 2,
+   * B6). Stripe enforces the session's range and recomputes the total; the
+   * answer is whether Stripe accepted it. Null until the form has loaded.
+   */
+  onLine?: (line: CheckoutLine | null) => void;
+}
+
+/** The order's one line, and the request that changes how many. */
+export interface CheckoutLine {
+  quantity: number;
+  setQuantity: (quantity: number) => Promise<boolean>;
 }
 
 /**
@@ -75,11 +88,11 @@ export function preloadStripe(publishableKey: string): Promise<import("@stripe/s
 }
 
 /** Stripe's form, mounted once per client secret. */
-export function StripeCheckoutForm({ publishableKey, clientSecret, onTotal, onPaid, onLoadError }: StripeCheckoutFormProps) {
+export function StripeCheckoutForm({ publishableKey, clientSecret, onTotal, onPaid, onLoadError, onLine }: StripeCheckoutFormProps) {
   const container = useRef<HTMLDivElement>(null);
   // The latest callbacks, so the form is never remounted because a parent re-rendered.
-  const handlers = useRef({ onTotal, onPaid, onLoadError });
-  handlers.current = { onTotal, onPaid, onLoadError };
+  const handlers = useRef({ onTotal, onPaid, onLoadError, onLine });
+  handlers.current = { onTotal, onPaid, onLoadError, onLine };
 
   useEffect(() => {
     let cancelled = false;
@@ -90,7 +103,22 @@ export function StripeCheckoutForm({ publishableKey, clientSecret, onTotal, onPa
         if (cancelled) return;
         if (!stripe || !container.current) { handlers.current.onLoadError(); return; }
         const sdk = stripe.initCheckoutFormSdk({ clientSecret, appearance: CHECKOUT_APPEARANCE, fonts: interFonts() });
-        sdk.on("change", (session) => handlers.current.onTotal(session.total?.total?.amount ?? null));
+        // Set once the actions load: until then a quantity cannot be asked for.
+        let setQuantity: ((lineId: string, quantity: number) => Promise<boolean>) | null = null;
+        // Reported only when the line or the ability to change it does: a total-only change re-renders nothing.
+        let reported: string | null = null;
+        const reportLine = (lineItems: ReadonlyArray<{ id: string; quantity: number }> | undefined) => {
+          const line = lineItems?.length === 1 ? lineItems[0] : undefined;
+          const set = setQuantity;
+          const key = line && set ? `${line.id}:${line.quantity}` : "";
+          if (key === reported) return;
+          reported = key;
+          handlers.current.onLine?.(line && set ? { quantity: line.quantity, setQuantity: (q) => set(line.id, q) } : null);
+        };
+        sdk.on("change", (session) => {
+          handlers.current.onTotal(session.total?.total?.amount ?? null);
+          reportLine(session.lineItems);
+        });
         const form = sdk.createForm({ layout: "expanded", expressCheckout: { paymentMethods: NO_EXPRESS_CHECKOUT } });
         form.mount(container.current);
         destroy = () => form.destroy();
@@ -98,7 +126,15 @@ export function StripeCheckoutForm({ publishableKey, clientSecret, onTotal, onPa
         if (cancelled) return;
         if (loaded.type !== "success") { handlers.current.onLoadError(); return; }
         const { actions } = loaded;
+        setQuantity = async (lineItem, quantity) => {
+          try {
+            return (await actions.updateLineItemQuantity({ lineItem, quantity })).type === "success";
+          } catch {
+            return false;
+          }
+        };
         handlers.current.onTotal(actions.getSession().total?.total?.amount ?? null);
+        reportLine(actions.getSession().lineItems);
         form.on("confirm", async (event) => {
           try {
             // A card needs no redirect; a bank's own page returns to this attempt's address.
