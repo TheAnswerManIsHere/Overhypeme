@@ -302,6 +302,11 @@ jobs:
       - name: Check derived regions in docs/manual/ match their source
         run: pnpm --filter @workspace/overhype-me run check:doc-regions
 
+      # Anchored names (#1933): every name member help tells a reader to find is
+      # checked against the control that renders it on the screen it names.
+      - name: Check help's names match the controls on their screens
+        run: pnpm --filter @workspace/overhype-me run check:doc-anchors
+
       - name: Check admin help content is in sync with docs/manual/
         run: pnpm --filter @workspace/overhype-me run check:help-content
 

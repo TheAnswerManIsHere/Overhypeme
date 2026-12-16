@@ -288,7 +288,7 @@ makes none (David, 2026-11-24) — see the glossary's
 
 Two live browsing surfaces: `GET /hashtags` (`hashtags.ts:9-20`, ordered
 `desc(hashtagsTable.factCount)`, optional `?search=` via `ilike`) feeds
-the Facts page's rail and Trending Topics strip (ordered by heat,
+the Facts page's hashtag rail (ordered by heat,
 `trendingHashtags` in `artifacts/api-server/src/lib/heat.ts`), and `GET /facts?hashtag=X` (exact
 match; several comma-separated tags must all be carried) feeds both those
 selections and every `FactCard` hashtag pill.

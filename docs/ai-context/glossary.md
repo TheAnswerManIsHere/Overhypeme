@@ -1011,16 +1011,18 @@ deleted in launch Phase 4, removal 7 (ledger [`docs/retired/README.md`](../retir
 ### Hashtag pill
 
 A tappable hashtag on a [fact card](#fact-card). Tapping one leaves the page
-for a search on that tag — unlike [Trending Topics](#trending-topics), which
-filters in place.
+for a search on that tag — unlike the Facts page's hashtag rail
+([Trending Topics](#trending-topics)), which filters in place.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Trending Topics
 
-The [Facts page](#facts-page)'s strip (with the hashtag rail) that filters
-whichever tab is open **in place**, without navigating away. The other half of hashtag browsing, beside
-the [hashtag pill](#hashtag-pill)'s search. Its tags are ordered by the summed
-[heat](#heat) of their live facts, fact count breaking ties.
+The retired name of the [Facts page](#facts-page)'s separate hashtag strip;
+the strip is gone. The hashtag rail under the tabs (behind **# Tags** on a
+phone) now does its job: it filters whichever tab is open **in place**, without
+navigating away, its tags ordered by the summed [heat](#heat) of their live
+facts, fact count breaking ties. The other half of hashtag browsing, beside the
+[hashtag pill](#hashtag-pill)'s search.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Library
@@ -1086,7 +1088,7 @@ earns a fact credit once per item and kind. The [Facts page](#facts-page)'s
 Hot Now tab (`sort=trending`) lists only facts whose stored heat is above zero,
 by heat now, Wilson breaking ties — a fact credited once stays, sinking as it
 decays, and an unheated fact is not on it; ten such facts make Hot Now the tab
-the bare Facts address opens. [Trending Topics](#trending-topics) follow it
+the bare Facts address opens. The hashtag rail ([Trending Topics](#trending-topics)) follows it
 too, falling back to fact count where nothing has heat; [Wilson](#wilson-score)
 stays the all-time ranking. The admin Facts list shows each fact's heat now and the
 credited reactions, shares and makes behind it, and can be ordered hottest

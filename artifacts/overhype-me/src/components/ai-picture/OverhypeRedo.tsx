@@ -14,6 +14,7 @@ import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
 import { useToast } from "@/hooks/use-toast";
 import { formatShortDate } from "@/lib/formatDate";
 import { HY, hy } from "@/lib/creditWord";
+import { RETURN_FOR_HY } from "@/lib/redoWords";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { pictureKeys, returnOverhypeForRedo, RedoRefusedError, type OverhypeRedo as Redo, type RedoReason } from "./pictureApi";
 
@@ -77,7 +78,7 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
       {redo?.eligible && (
         <PausedWhenReadOnly className="w-full">
           <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-redo-open">
-            <RotateCcw className="h-4 w-4" /> Return for {hy(1)}
+            <RotateCcw className="h-4 w-4" /> {RETURN_FOR_HY}
           </Button>
         </PausedWhenReadOnly>
       )}
@@ -106,7 +107,7 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
             <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy} data-testid="overhype-redo-cancel">Cancel</Button>
             <PausedWhenReadOnly>
               <Button variant="primary" onClick={() => void returnIt()} disabled={busy} data-testid="overhype-redo-confirm-button">
-                {busy ? <BusyLabel>Returning…</BusyLabel> : `Return for ${hy(1)}`}
+                {busy ? <BusyLabel>Returning…</BusyLabel> : RETURN_FOR_HY}
               </Button>
             </PausedWhenReadOnly>
           </DialogFooter>

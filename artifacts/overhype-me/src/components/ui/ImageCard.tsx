@@ -6,7 +6,7 @@ import { useState, useEffect, useRef, useCallback, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { Link } from "wouter";
 import { Download, Globe, Info, Lock, RotateCcw, Share2, Trash2, ChevronDown } from "lucide-react";
-import { hy } from "@/lib/creditWord";
+import { RETURN_FOR_HY } from "@/lib/redoWords";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -223,7 +223,7 @@ export function ImageCard({
         }
       : { key: "make-public", icon: <Globe className="w-4 h-4" />, label: "Make public", action: () => visibility.onChange(true), writes: true });
   }
-  if (onRedo) items.push({ key: "redo", icon: <RotateCcw className="w-4 h-4" />, label: `Return for ${hy(1)}`, action: onRedo });
+  if (onRedo) items.push({ key: "redo", icon: <RotateCcw className="w-4 h-4" />, label: RETURN_FOR_HY, action: onRedo });
   if (onDetails) items.push({ key: "details", icon: <Info className="w-4 h-4" />, label: "Details", action: onDetails });
   if (onDelete && deleteKind) items.push({ key: "delete", icon: <Trash2 className="w-4 h-4" />, label: "Delete", action: () => setConfirmingDelete(true), writes: true, danger: true });
   const hasMenu = items.length > 0;
