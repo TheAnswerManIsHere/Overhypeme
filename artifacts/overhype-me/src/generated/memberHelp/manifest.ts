@@ -249,6 +249,16 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
+        "id": "can-i-return-an-overhype-im-not-happy-with",
+        "title": "Can I return an Overhype I'm not happy with?",
+        "depth": 2
+      },
+      {
+        "id": "somethings-wrong-with-my-picture",
+        "title": "Something's wrong with my picture",
+        "depth": 2
+      },
+      {
         "id": "what-happens-to-my-overhype-if-its-fact-is-taken-off-the-site",
         "title": "What happens to my Overhype if its fact is taken off the site?",
         "depth": 2

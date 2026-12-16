@@ -10,8 +10,9 @@ import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
+import { OverhypeRedo } from "@/components/ai-picture/OverhypeRedo";
 import { useState } from "react";
-import { Link, useLocation, useRoute } from "wouter";
+import { Link, useLocation, useRoute, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
@@ -76,6 +77,7 @@ export default function OverhypePage() {
 
 function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signedIn: boolean }) {
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [shareOpen, setShareOpen] = useState(false);
@@ -133,6 +135,8 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
   const retained = o.isOwner && !!o.factOff;
   const actions = itemActions({ kind: "overhype", viewer, isPublic: o.isPublic, retained });
   const made = formatShortDate(o.createdAt);
+  // The Library tile's "Return for 1 Hy" lands here with the confirmation open.
+  const redoOnLoad = new URLSearchParams(search).get("redo") === "1";
 
   return (
     <Layout>
@@ -153,6 +157,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
         byline={o.ownerName ? <>Overhyped by <CreatorName name={o.ownerName} handle={o.ownerHandle} legendary={o.ownerLegendary === true} className="font-bold text-primary" testId="overhype-creator" /> · {made}</> : made}
         reactions={<ReactionRow targetType="overhype" targetId={o.id} initialCounts={o.reactionCounts} initialViewerReactions={o.viewerReactions} ownContent={o.viewerOwns} size="md" />}
         actions={
+          <>
           <ItemActionsPanel
             prefix="overhype"
             actions={actions}
@@ -188,6 +193,9 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
               onDelete: () => remove(),
             }}
           />
+          {/* Its maker's monthly redo and the way to report a broken picture (Phase 17, plan 2, C7 and D). */}
+          {o.isOwner && <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad} />}
+          </>
         }
         footer={
           <div className="flex items-center gap-4">

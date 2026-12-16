@@ -146,6 +146,8 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
     moreFailed: query.isFetchNextPageError,
     /** With a filter, how many items match, as the first page says; null without one. */
     matches: (query.data?.pages[0]?.matches as number | null | undefined) ?? null,
+    /** The first page as the server sent it, for a list-wide field beside its items. */
+    first: query.data?.pages[0],
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMore: () => { void query.fetchNextPage(); },
@@ -237,6 +239,8 @@ export default function Library() {
     "my-member-pictures", withFilter(`${BASE_URL}api/users/me/ai-images?imageType=member_picture`, filter),
     (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "overhypes",
   );
+  // While this membership month's redo is still to use, when that month began (Phase 17 plan 2, C7).
+  const redoSince = (memberPictures.first?.redoSince as string | null | undefined) ?? null;
   const { data: drawingData } = useQuery<{ pictures: MemberPictureState[] }>({
     queryKey: ["my-member-pictures-drawing"],
     queryFn: async () => {
@@ -522,6 +526,7 @@ export default function Library() {
                       factOff={img.factOff ?? null}
                       createdAt={img.createdAt}
                       madeWithAi
+                      redoable={!!redoSince && new Date(img.createdAt) >= new Date(redoSince)}
                       onDelete={() => deleteAiImage(img.id)}
                       onChanged={() => void queryClient.invalidateQueries({ queryKey: ["my-member-pictures"] })}
                       footer={<><OwnCounts targetType="overhype" targetId={img.id} counts={img.reactionCounts} total={img.reactionTotal} />{admin}</>}

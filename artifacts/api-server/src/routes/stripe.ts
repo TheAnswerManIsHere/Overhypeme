@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { redoAllowance } from "../lib/credits/redo";
 import type Stripe from "stripe";
 import { isStripeResourceMissing, type StripeApi } from "../lib/stripeApi.js";
 import { z } from "zod";
@@ -200,11 +201,15 @@ router.get("/stripe/subscription", async (req: Request, res: Response) => {
       ? await stripeStorage.getSubscriptionForUser(userId, appSub.stripeSubscriptionId)
       : null;
 
+    // The monthly redo (Phase 17 plan 2, C7): whether this membership month's is still to use, and when the next arrives.
+    const redo = tier === "legendary" ? await redoAllowance(userId) : null;
+
     res.json({
       subscription: stripeSub,
       appSubscription: appSub,
       membershipTier: tier,
       isLifetime: hasLifetime,
+      redo: redo?.legendary ? { available: redo.available, nextAt: redo.nextAt?.toISOString() ?? null } : null,
     });
   } catch (err) {
     const { logger } = await import("../lib/logger");
