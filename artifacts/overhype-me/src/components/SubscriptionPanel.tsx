@@ -219,6 +219,8 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   const [error, setError] = useState<string | null>(null);
   const [localStateWarning, setLocalStateWarning] = useState<string | null>(null);
   const staleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  /** Which switch-dialog opening a preview answer belongs to; a discard or a reopening moves it on. */
+  const previewSeqRef = useRef(0);
 
   // Cancel dialog state
   const [showCancelDialog, setShowCancelDialog] = useState(false);
@@ -271,6 +273,10 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
    * and when the server answers `target_changed`.
    */
   const discardConfirmation = useCallback((message: string) => {
+    // A preview still in flight belongs to the confirmation being discarded: its
+    // answer must never reach a later one (PR #1952, Codex).
+    previewSeqRef.current += 1;
+    setPreviewLoading(false);
     setShowCancelDialog(false);
     setShowSwitchDialog(false);
     setProrationPreview(null);
@@ -487,6 +493,10 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   }
 
   async function openSwitchDialog() {
+    // Each opening owns its preview; anything it hears back after a later opening
+    // or a discard is dropped whole: result, refusal, error and loading reset.
+    const seq = ++previewSeqRef.current;
+    const current = () => seq === previewSeqRef.current;
     setError(null);
     setDialogError(null);
     setProrationPreview(null);
@@ -509,14 +519,15 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
         { credentials: "include" },
       );
       const data = (await resp.json().catch(() => null)) as (ProrationPreview & { targetChanged?: boolean }) | null;
+      if (!current()) return;
       // A failure is said in the dialog the member opened, which stays open (Issue #1820),
       // except a changed target: that preview priced nothing the member is looking at.
       if (!resp.ok || !data) refuseConfirmation(failureCopy(failureOf(resp.status, data), PREVIEW_FAILED), data?.targetChanged);
       else setProrationPreview(data);
     } catch (err) {
-      setDialogError(failureCopy(err, PREVIEW_FAILED));
+      if (current()) setDialogError(failureCopy(err, PREVIEW_FAILED));
     } finally {
-      setPreviewLoading(false);
+      if (current()) setPreviewLoading(false);
     }
   }
 
@@ -945,7 +956,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           // a failed preview leaves the dialog open with its error and nothing to confirm.
           ready={prorationPreview !== null}
           onConfirm={handleSwitchPlan}
-          onCancel={() => { setShowSwitchDialog(false); setProrationPreview(null); setConfirmTarget(null); setDialogError(null); }}
+          onCancel={() => { previewSeqRef.current += 1; setPreviewLoading(false); setShowSwitchDialog(false); setProrationPreview(null); setConfirmTarget(null); setDialogError(null); }}
           error={dialogError}
         >
           {previewLoading && <p><BusyLabel>Loading proration preview...</BusyLabel></p>}

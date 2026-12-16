@@ -211,6 +211,56 @@ describe("SubscriptionPanel: a lifetime member's subscription (Issue #1870)", ()
     expect(srv.sentTo("/subscription/cancel")).toEqual([]);
   });
 
+  for (const order of ["old answer first", "new answer first"] as const) {
+    it(`a preview still loading when its subscription is swapped never reaches the next switch (${order})`, async () => {
+      // PR #1952, Codex: the discarded preview's late answer must not enable,
+      // fill or close the replacement confirmation, whichever answer lands first.
+      const srv = server();
+      const pending: Array<(body: unknown) => void> = [];
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes("/api/stripe/subscription/switch-preview")) {
+          srv.calls.push({ url: String(input), method: "GET" });
+          return new Promise<Response>((resolve) => {
+            pending.push((body) => resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as Response));
+          });
+        }
+        return srv.fetchMock(input, init);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const view = renderPanel();
+      fireEvent.click(await screen.findByRole("button", { name: /Switch to Annual/ }));
+      await waitFor(() => expect(pending).toHaveLength(1));
+      srv.state.subscriptionId = "sub_b";
+      view.rerender(<Router hook={memoryLocation({ path: "/profile" }).hook}><SubscriptionPanel hasBillingAccount refetchTrigger={1} /></Router>);
+      await screen.findByText(/Your subscription details changed while that was open/);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      fireEvent.click(await screen.findByRole("button", { name: /Switch to Annual/ }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      expect(srv.calls.filter((c) => c.url.includes("switch-preview"))[1].url).toContain("subscriptionId=sub_b");
+
+      const stale = { amountDue: 9999, currency: "usd", lines: [{ description: "Stale breakdown", amount: 9999 }] };
+      if (order === "old answer first") {
+        pending[0](stale);
+        await new Promise((r) => setTimeout(r, 20));
+        expect(screen.getByRole("dialog")).toBeTruthy();
+        expect(screen.queryByText("Stale breakdown")).toBeNull();
+        // The replacement is still waiting on its own preview: nothing to confirm yet.
+        expect(screen.getByText(/Loading proration preview/)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /Confirm Switch/ })).toBeNull();
+        pending[1](PREVIEW);
+      } else {
+        pending[1](PREVIEW);
+        await screen.findByText("Remaining time on Legendary annual");
+        pending[0](stale);
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await screen.findByText("Remaining time on Legendary annual");
+      expect(screen.queryByText("Stale breakdown")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Confirm Switch/ }));
+      await waitFor(() => expect(srv.sentTo("/subscription/switch-plan")).toEqual([{ targetPriceId: ANNUAL_PRICE_ID, subscriptionId: "sub_b" }]));
+    });
+  }
+
   it("a preview the server refuses as changed closes the dialog and re-reads", async () => {
     const srv = server();
     srv.answers["/api/stripe/subscription/switch-preview"] = () => ({ status: 409, body: { error: "changed", targetChanged: true, code: "target_changed" } });
