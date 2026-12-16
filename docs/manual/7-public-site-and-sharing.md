@@ -45,7 +45,7 @@ always come back newest-first rather than "best match first." Typing a
 hashtag (with a `#`) searches for exactly that tag instead, and this is
 one of two ways hashtag browsing actually happens day to day: a hashtag
 pill on a [fact card](../ai-context/glossary.md#fact-card) sends you to a search for that tag, while the
-hashtag rail and "[Trending Topics](../ai-context/glossary.md#trending-topics)" strip on the home page filter the home
+hashtag rail on the home page filters the home
 feed itself in place, without leaving the page. There's no dedicated
 hashtag directory page.
 
@@ -145,7 +145,7 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   one: hashtag browsing happens through search or the home page's own
   filtering. An unreachable page that once existed in the code was deleted
   before launch (the record is in [`docs/retired/`](../retired/README.md)).
-- **"Send via Email" sends a link on Overhype.me's own address.** Until
+- **"Send by email" sends a link on Overhype.me's own address.** Until
   2026-11-21 every email invite failed because of placeholder settings
   (#374). Now the email always points at the home page or the fact being
   shared, personalised with the friend's name, on the site's own address,

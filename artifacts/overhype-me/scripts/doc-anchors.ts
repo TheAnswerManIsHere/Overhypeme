@@ -32,6 +32,11 @@
  *               icon-only button). `test` is a focused test that renders the
  *               control through the screen's route component and names the
  *               wording; the check verifies both.
+ *   path        { steps }
+ *               a route through the console written as one bold, "Admin →
+ *               Billing → Check against Stripe": its steps, joined by " → ",
+ *               are its words, and each step is a name checked as above, or
+ *               words naming no single control, with a one-word reason.
  *   not-a-name  { reason }  emphasis, a term or structure; one word.
  *
  * Wording is resolved with the repository's own TypeScript compiler: literals,
@@ -58,9 +63,13 @@ import { parseMarkdown } from "./help-markdown";
 export type Channel = "text" | "placeholder" | "label" | "prop";
 
 interface EntryKey { doc: string; section: string; text: string; occurrence?: number; plain?: boolean }
+export interface NameSpec { screen: string; render: string; channel: Channel; count: number; testid?: string; prop?: { component: string; name: string }; parts?: Part[] }
+/** One step of a path: a name checked like any other, or words that name no single control (`Admin`), with a one-word reason. */
+export type Step = { text: string } & (NameSpec | { reason: string });
 export type Entry = EntryKey & (
-  | { kind: "name"; screen: string; render: string; channel: Channel; count: number; testid?: string; prop?: { component: string; name: string }; parts?: Part[] }
+  | ({ kind: "name" } & NameSpec)
   | { kind: "asserted"; screen: string; test: string }
+  | { kind: "path"; steps: Step[] }
   | { kind: "not-a-name"; reason: string }
 );
 /** A caller-supplied value: the prop `prop` of `<component>` as the call site in `render` passes it. */
@@ -75,13 +84,16 @@ export interface Instruction { doc: string; section: string; text: string; occur
 export const COUNT = "\u0000";
 
 /**
- * Case, whitespace and quote styles never distinguish a name; neither does a
- * count shown beside it: "Community 12" and "Liked Facts (3)" are the controls
+ * Case, whitespace and quote styles never distinguish a name, nor do quotation
+ * marks around it or a full stop or colon ending it; neither does a count
+ * shown beside it: "Community 12" and "Liked Facts (3)" are the controls
  * help calls **Community** and **Liked Facts**. Only a number-typed value is a
  * count; any other unresolved part still makes the wording unresolvable.
  */
 export const normalise = (s: string) =>
-  s.replace(/\(\s*\u0000\s*\)|[·•]\s*\u0000|\u0000/g, " ").replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+  s.replace(/\(\s*\u0000\s*\)|[·•]\s*\u0000|\u0000/g, " ").replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, " ").trim()
+    // A name quoted, or run into its sentence ("2. **Triage.** The cheap first pass"), is still the name.
+    .replace(/^"(.*)"$/, "$1").replace(/[.:]$/, "").trim().toLowerCase();
 
 const keyOf = (k: { doc: string; section: string; text: string; occurrence?: number; plain?: boolean }) =>
   `${k.doc} § ${k.section} § ${k.plain ? "plain:" : ""}${normalise(k.text)} § ${k.occurrence ?? 1}`;
@@ -94,7 +106,9 @@ const isChapterFooter = (text: string) => text === "Next:";
  * and its occurrence among same-worded bolds in that section. Parsed with the
  * help generators' own markdown stack, so a bold spanning lines counts.
  * Plain-text names the manifest classifies are located too, by occurrence of
- * their exact words in the section's text outside bold.
+ * their exact words anywhere in the section's text — inside a bold too, so a
+ * control quoted within a bolded statement ("Send by email" sends a link …)
+ * is checked while the statement itself is not a name.
  */
 export function instructionsOf(doc: string, src: string, plainNames: string[] = []): Instruction[] {
   const tree = parseMarkdown(src) as { children: unknown[] };
@@ -115,6 +129,7 @@ export function instructionsOf(doc: string, src: string, plainNames: string[] = 
     if (node.type === "heading" && node.depth === 2) { flushPlain(); section = mdastToString(node); seen.clear(); return; }
     if (node.type === "strong") {
       const text = mdastToString(node).replace(/\s+/g, " ").trim();
+      sectionPlain += ` ${text}`;
       if (!isChapterFooter(text)) {
         const k = normalise(text);
         const occurrence = (seen.get(k) ?? 0) + 1;
@@ -123,7 +138,7 @@ export function instructionsOf(doc: string, src: string, plainNames: string[] = 
       }
       return;
     }
-    if ((node.type === "text" || node.type === "inlineCode") && !inStrong) sectionPlain += ` ${node.value}`;
+    if (node.type === "text" || node.type === "inlineCode") sectionPlain += ` ${node.value}`;
     for (const c of node.children ?? []) walk(c, inStrong);
   };
   for (const c of tree.children) walk(c, false);
@@ -283,6 +298,8 @@ export class AppModel {
     const r = (e: ts.Expression) => this.resolve(e, depth + 1);
     if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return [expr.text];
     if (ts.isNumericLiteral(expr)) return [expr.text];
+    // React renders null and undefined as nothing: `heading: null` beside named headings.
+    if (expr.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(expr) && expr.text === "undefined")) return [""];
     if (ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr) || ts.isSatisfiesExpression(expr) || ts.isNonNullExpression(expr) || ts.isTypeAssertionExpression(expr)) return r(expr.expression);
     if (ts.isTemplateExpression(expr)) {
       let acc: string[] | null = [expr.head.text];
@@ -299,6 +316,16 @@ export class AppModel {
       const viaDecl = this.resolveSymbol(expr, depth);
       if (viaDecl) return viaDecl;
     }
+    // A call to a module function whose every return the compiler can pin: each return is a possible wording.
+    if (ts.isCallExpression(expr) && (ts.isIdentifier(expr.expression) || ts.isPropertyAccessExpression(expr.expression))) {
+      const fn = this.declarationOf(expr.expression);
+      const returns = fn && functionReturns(fn);
+      if (returns) {
+        let acc: string[] | null = [];
+        for (const ret of returns) acc = union(acc, r(ret));
+        if (acc) return acc;
+      }
+    }
     return this.literalType(expr) ?? this.countType(expr);
   }
 
@@ -312,11 +339,12 @@ export class AppModel {
     // A property is read structurally from the object(s) its receiver can be;
     // its symbol alone would name one array element's property for all of them.
     if (ts.isPropertyAccessExpression(expr) || ts.isElementAccessExpression(expr)) {
-      const name = this.propertyName(expr, depth);
-      const objs = name === null ? null : this.objectsOf(expr.expression, depth + 1);
+      // A key the compiler can only narrow to a set (`WORDS[action]`) reads every one of them.
+      const names = this.propertyNames(expr, depth);
+      const objs = names === null ? null : this.objectsOf(expr.expression, depth + 1);
       if (!objs) return null;
       let acc: string[] | null = [];
-      for (const o of objs) acc = union(acc, this.propertyValue(o, name!, depth + 1));
+      for (const o of objs) for (const name of names!) acc = union(acc, this.propertyValue(o, name, depth + 1));
       return acc;
     }
     const decl = this.declarationOf(expr as ts.Identifier);
@@ -333,6 +361,7 @@ export class AppModel {
     }
     const bound = this.boundProp(decl, depth);
     if (bound) return bound;
+    if (ts.isBindingElement(decl) && ts.isArrayBindingPattern(decl.parent)) return this.tupleElement(decl, depth + 1);
     if (ts.isBindingElement(decl)) {
       const objs = this.objectsOfBindingParent(decl, depth + 1);
       const key = (decl.propertyName ?? decl.name).getText();
@@ -374,11 +403,12 @@ export class AppModel {
     return sym?.valueDeclaration ?? sym?.declarations?.[0];
   }
 
-  private propertyName(expr: ts.PropertyAccessExpression | ts.ElementAccessExpression, depth: number): string | null {
-    if (ts.isPropertyAccessExpression(expr)) return expr.name.text;
+  private propertyNames(expr: ts.PropertyAccessExpression | ts.ElementAccessExpression, depth: number): string[] | null {
+    if (ts.isPropertyAccessExpression(expr)) return [expr.name.text];
     const k = this.resolve(expr.argumentExpression, depth + 1);
-    return k && k.length === 1 ? k[0] : null;
+    return k && k.length ? k : null;
   }
+
 
   /** The value of one property across an object literal, or null when it is computed, spread or absent. */
   private propertyValue(o: ts.ObjectLiteralExpression, name: string, depth: number): string[] | null {
@@ -395,11 +425,11 @@ export class AppModel {
     e = strip(e);
     if (ts.isObjectLiteralExpression(e)) return [e];
     if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
-      const name = this.propertyName(e, depth);
-      const outer = name === null ? null : this.objectsOf(e.expression, depth + 1);
+      const names = this.propertyNames(e, depth);
+      const outer = names === null ? null : this.objectsOf(e.expression, depth + 1);
       if (!outer) return null;
       const out: ts.ObjectLiteralExpression[] = [];
-      for (const o of outer) {
+      for (const o of outer) for (const name of names!) {
         const p = o.properties.find((q) => ts.isPropertyAssignment(q) && q.name.getText().replace(/^["']|["']$/g, "") === name) as ts.PropertyAssignment | undefined;
         const inner = p && this.objectsOf(p.initializer, depth + 1);
         if (!inner) return null;
@@ -430,6 +460,24 @@ export class AppModel {
     if (ts.isVariableDeclaration(decl) && decl.initializer && (ts.getCombinedNodeFlags(decl) & ts.NodeFlags.Const)) return this.objectsOf(decl.initializer, depth + 1);
     if (ts.isParameter(decl)) return this.elementsOfCallbackArray(decl, depth + 1);
     return null;
+  }
+
+  /** `list.map(([key, label]) => …)` over a const list of array literals: the element at the binding's position in each. */
+  private tupleElement(b: ts.BindingElement, depth: number): string[] | null {
+    const pattern = b.parent as ts.ArrayBindingPattern;
+    const index = pattern.elements.indexOf(b);
+    if (!ts.isParameter(pattern.parent)) return null;
+    const items = this.callbackItems(pattern.parent, depth);
+    if (!items) return null;
+    let acc: string[] | null = [];
+    for (const it of items) {
+      const t = strip(it);
+      if (!ts.isArrayLiteralExpression(t) || t.elements.some(ts.isSpreadElement)) return null;
+      const el = t.elements[index];
+      if (!el) return null;
+      acc = union(acc, this.resolve(el, depth + 1));
+    }
+    return acc;
   }
 
   private objectsOfBindingParent(b: ts.BindingElement, depth: number): ts.ObjectLiteralExpression[] | null {
@@ -520,7 +568,19 @@ export class AppModel {
     if (ts.isConditionalExpression(e)) return union(this.resolveChild(e.whenTrue), this.resolveChild(e.whenFalse));
     if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) { const v = this.resolveChild(e.right); return v && [...v, ""]; }
     if (ts.isParenthesizedExpression(e)) return this.resolveChild(e.expression);
+    // `const content = (<>…</>)` rendered as `{content}`: the JSX it holds.
+    if (ts.isIdentifier(e)) {
+      const init = this.constJsx(e);
+      if (init) return this.resolveChild(init);
+    }
     return this.resolve(e);
+  }
+
+  /** The JSX a `const` identifier holds, if that is what it holds. */
+  constJsx(id: ts.Identifier): ts.JsxElement | ts.JsxFragment | ts.JsxSelfClosingElement | null {
+    const decl = this.declarationOf(id);
+    const init = decl && ts.isVariableDeclaration(decl) && (ts.getCombinedNodeFlags(decl) & ts.NodeFlags.Const) && decl.initializer ? strip(decl.initializer) : null;
+    return init && (ts.isJsxElement(init) || ts.isJsxFragment(init) || ts.isJsxSelfClosingElement(init)) ? init : null;
   }
 }
 
@@ -677,9 +737,15 @@ function usesInFile(model: AppModel, file: string, channel: Channel, wording: st
 
 function containsMatchingElement(model: AppModel, e: ts.Expression, hit: (v: string[] | null) => boolean): boolean {
   let found = false;
+  const followed = new Set<ts.Node>();
   const visit = (n: ts.Node) => {
     if (found) return;
     if (ts.isJsxElement(n) && hit(model.childrenText(n.children))) { found = true; return; }
+    // `{tagsButton}`: the element a const holds is inside this one, not a second use of its words.
+    if (ts.isIdentifier(n)) {
+      const init = model.constJsx(n);
+      if (init && !followed.has(init)) { followed.add(init); visit(init); }
+    }
     ts.forEachChild(n, visit);
   };
   visit(e);
@@ -728,10 +794,9 @@ export function checkAnchors({ model, docs, manifest, repoRoot }: CheckInput): P
       if (!e.reason || /\s/.test(e.reason.trim())) say(e, "a not-a-name entry gives a one-word reason");
       continue;
     }
-    const route = model.routeFor(e.screen);
-    if (!route || !route.component) { say(e, `screen ${e.screen} is not a page the app router renders`); continue; }
-
     if (e.kind === "asserted") {
+      const route = model.routeFor(e.screen);
+      if (!route || !route.component) { say(e, `screen ${e.screen} is not a page the app router renders`); continue; }
       const test = resolve(repoRoot, e.test);
       if (!existsSync(test)) { say(e, `asserted by ${e.test}, which does not exist`); continue; }
       if (!isTestFile(test)) { say(e, `asserted by ${e.test}, which is not a test file`); continue; }
@@ -743,29 +808,45 @@ export function checkAnchors({ model, docs, manifest, repoRoot }: CheckInput): P
       continue;
     }
 
-    const render = resolve(repoRoot, e.render);
-    if (!existsSync(render)) { say(e, `render file ${e.render} does not exist`); continue; }
-    if (isTestFile(render)) { say(e, `render file ${e.render} is a test, not the shipped screen`); continue; }
-    if (!render.startsWith(model.layout.srcDir + "/")) { say(e, `render file ${e.render} is outside the app's shipped source`); continue; }
-    if (!model.reaches(route.component, render)) { say(e, `${e.render} is not reachable from ${e.screen}'s page (${relative(repoRoot, route.component)}): the screen no longer renders it`); continue; }
-    if (e.channel === "prop" && !e.prop) { say(e, "a prop-channel entry names its component and prop"); continue; }
-    const parts: { file: string; component: string; prop: string }[] = [];
-    let partsOk = true;
-    for (const p of e.parts ?? []) {
-      const f = resolve(repoRoot, p.render);
-      if (!existsSync(f) || isTestFile(f) || !model.reaches(route.component, f)) { say(e, `part ${p.render} (${p.component}.${p.prop}) is missing, a test, or not reachable from ${e.screen}'s page`); partsOk = false; continue; }
-      parts.push({ file: f, component: p.component, prop: p.prop });
+    if (e.kind === "path") {
+      if (!e.steps?.length || normalise(e.steps.map((st) => st.text).join(" → ")) !== normalise(e.text)) {
+        say(e, "a path entry's steps, joined by \" → \", are its words");
+        continue;
+      }
+      for (const st of e.steps) {
+        if ("reason" in st) { if (!st.reason || /\s/.test(st.reason.trim())) say(e, `step "${st.text}" gives a one-word reason`); continue; }
+        checkName(model, repoRoot, st.text, st, (m) => say(e, `step "${st.text}": ${m}`));
+      }
+      continue;
     }
-    if (!partsOk) continue;
-    const { uses, unresolved } = usesIn(model, render, e.channel, e.text, { testid: e.testid, prop: e.prop, parts });
-    if (uses.length !== e.count) {
-      const hint = uses.length === 0 && unresolved
-        ? ` ${unresolved} candidate(s) in that channel could not be resolved statically: use an \`asserted\` entry`
-        : "";
-      say(e, `expected ${e.count} use(s) of "${e.text}" in ${e.render} (${e.channel}${e.testid ? `, inside data-testid="${e.testid}"` : ""}), found ${uses.length}${uses.length ? ` at line(s) ${uses.map((u) => u.line).join(", ")}` : ""}.${hint} Update help if the screen changed, or the entry after checking the screen`);
-    }
+    checkName(model, repoRoot, e.text, e, (m) => say(e, m));
   }
   return problems;
+}
+
+/** One name: its render file belongs to its screen, and the uses of its words in the declared channel are as many as recorded. */
+function checkName(model: AppModel, repoRoot: string, words: string, e: NameSpec, say: (message: string) => void): void {
+  const route = model.routeFor(e.screen);
+  if (!route || !route.component) { say(`screen ${e.screen} is not a page the app router renders`); return; }
+  const render = resolve(repoRoot, e.render);
+  if (!existsSync(render)) { say(`render file ${e.render} does not exist`); return; }
+  if (isTestFile(render)) { say(`render file ${e.render} is a test, not the shipped screen`); return; }
+  if (!render.startsWith(model.layout.srcDir + "/")) { say(`render file ${e.render} is outside the app's shipped source`); return; }
+  if (!model.reaches(route.component, render)) { say(`${e.render} is not reachable from ${e.screen}'s page (${relative(repoRoot, route.component)}): the screen no longer renders it`); return; }
+  if (e.channel === "prop" && !e.prop) { say("a prop-channel entry names its component and prop"); return; }
+  const parts: { file: string; component: string; prop: string }[] = [];
+  for (const p of e.parts ?? []) {
+    const f = resolve(repoRoot, p.render);
+    if (!existsSync(f) || isTestFile(f) || !model.reaches(route.component, f)) { say(`part ${p.render} (${p.component}.${p.prop}) is missing, a test, or not reachable from ${e.screen}'s page`); return; }
+    parts.push({ file: f, component: p.component, prop: p.prop });
+  }
+  const { uses, unresolved } = usesIn(model, render, e.channel, words, { testid: e.testid, prop: e.prop, parts });
+  if (uses.length !== e.count) {
+    const hint = uses.length === 0 && unresolved
+      ? ` ${unresolved} candidate(s) in that channel could not be resolved statically: use an \`asserted\` entry`
+      : "";
+    say(`expected ${e.count} use(s) of "${words}" in ${e.render} (${e.channel}${e.testid ? `, inside data-testid="${e.testid}"` : ""}), found ${uses.length}${uses.length ? ` at line(s) ${uses.map((u) => u.line).join(", ")}` : ""}.${hint} Update help if the screen changed, or the entry after checking the screen`);
+  }
 }
 
 /** A test may render the page through a helper; static imports of the test are followed like any module. */

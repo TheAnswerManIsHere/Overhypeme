@@ -1794,6 +1794,2911 @@
         "name": "title"
       },
       "count": 1
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "How it works",
+      "text": "conversion",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "How it works",
+      "text": "rendering",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "Why it works this way",
+      "text": "A guaranteed correction pass matters more than a good prompt.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "Why it works this way",
+      "text": "Splitting conversion from rendering means a bug can only be in one place at a time.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "Why it works this way",
+      "text": "A fact and a moderator's Visual Concept share the exact same conversion, on purpose.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "Boundaries & known limitations",
+      "text": "A small set of older placeholder forms still render correctly for backward compatibility",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "Boundaries & known limitations",
+      "text": "Article agreement (\"a\" vs \"an\") is fixed for a reader's actual name at render time",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/1-personalization-and-grammar.md",
+      "section": "Boundaries & known limitations",
+      "text": "The system only ever fills in the placeholders a template actually has",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "What it does",
+      "text": "Registered",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "What it does",
+      "text": "Legendary",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "What it does",
+      "text": "Hypium",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "What it does",
+      "text": "once an account exists, nobody sets its tier.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Cancel Subscription",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Reactivate Subscription",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Switch to Annual",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Manage billing",
+      "kind": "name",
+      "screen": "/checkout",
+      "render": "artifacts/overhype-me/src/components/pricing/AlreadyMember.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "bounded grace window",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "lifetime purchase",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "partial",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "two",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "A lifetime source next to a subscription: the subscription keeps billing, and the card no longer offers its controls.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Admin → Users → a user → Billing",
+      "kind": "path",
+      "steps": [
+        {
+          "text": "Admin",
+          "reason": "console"
+        },
+        {
+          "text": "Users",
+          "kind": "name",
+          "screen": "/admin/users",
+          "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+          "channel": "text",
+          "count": 1
+        },
+        {
+          "text": "a user",
+          "reason": "row"
+        },
+        {
+          "text": "Billing",
+          "kind": "name",
+          "screen": "/admin/users",
+          "render": "artifacts/overhype-me/src/components/admin/memberSheet/MemberSheet.tsx",
+          "channel": "text",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "no tier dropdown",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Grant Legendary for Life",
+      "kind": "name",
+      "screen": "/admin/users",
+      "render": "artifacts/overhype-me/src/components/admin/memberSheet/BillingTab.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Revoke",
+      "kind": "name",
+      "screen": "/admin/users",
+      "render": "artifacts/overhype-me/src/components/admin/memberSheet/BillingTab.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Admin → Billing",
+      "kind": "path",
+      "steps": [
+        {
+          "text": "Admin",
+          "reason": "console"
+        },
+        {
+          "text": "Billing",
+          "kind": "name",
+          "screen": "/admin/billing",
+          "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+          "channel": "text",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Account verified — Stripe setup not finished",
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/StripeVerificationStatus.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Admin → Billing → Check against Stripe",
+      "kind": "path",
+      "steps": [
+        {
+          "text": "Admin",
+          "reason": "console"
+        },
+        {
+          "text": "Billing",
+          "kind": "name",
+          "screen": "/admin/billing",
+          "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+          "channel": "text",
+          "count": 1
+        },
+        {
+          "text": "Check against Stripe",
+          "kind": "name",
+          "screen": "/admin/billing",
+          "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
+          "channel": "text",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Check now",
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Repair from Stripe",
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Missed Stripe events",
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/MissedStripeEventsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Admin → Refunds & Disputes",
+      "kind": "path",
+      "steps": [
+        {
+          "text": "Admin",
+          "reason": "console"
+        },
+        {
+          "text": "Refunds & Disputes",
+          "kind": "name",
+          "screen": "/admin/refunds-disputes",
+          "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+          "channel": "text",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "entitlement sources",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "You already have a membership.",
+      "plain": true,
+      "kind": "name",
+      "screen": "/checkout",
+      "render": "artifacts/overhype-me/src/components/pricing/AlreadyMember.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Replay",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/MissedStripeEventsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "How it works",
+      "text": "Replay",
+      "occurrence": 2,
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/MissedStripeEventsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Why it works this way",
+      "text": "the tier was assigned, not derived, so it could be assigned wrong.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Why it works this way",
+      "text": "Every deployment names the Stripe account it expects, and the server checks it before doing anything with payments.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "No member generates anything that costs per render today",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "Spend recorded during a past pricing outage is permanently missing, and is not reconstructed.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "A spend history is a good estimate, not a bill.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "The grace window's deadline can go unset, in one rare case — but only the first time.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "Switch to Annual assumes the membership item is the subscription's first item.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "A lost Stripe message is put right by the next daily check, not at once.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "The stored tier column itself can lag reality between background sweeps — a failed or delayed sweep run stretches that lag further — and it can surface on the admin screen, though never in a way that affects access.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "Right after a plan switch, the panel can show the old plan if our own update didn't complete.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/10-payments-and-membership.md",
+      "section": "Boundaries & known limitations",
+      "text": "The customer portal (managed by Stripe) still uses Stripe's default configuration",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Review",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "People",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Money",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "System",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Reference",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "A status strip",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "\"Needs you\"",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "Card",
+        "name": "title"
+      }
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "The moderation pipeline",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "The numbers",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "Card",
+        "name": "title"
+      }
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "A Seed invites tile",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Email counts and spending today",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Resend",
+      "kind": "name",
+      "screen": "/admin/invites",
+      "render": "artifacts/overhype-me/src/pages/admin/invites.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Revoke",
+      "kind": "name",
+      "screen": "/admin/invites",
+      "render": "artifacts/overhype-me/src/pages/admin/invites.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Check now",
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Repair from Stripe",
+      "kind": "name",
+      "screen": "/admin/billing",
+      "render": "artifacts/overhype-me/src/pages/admin/StripeCheckPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "not",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Eval page",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "?",
+      "kind": "asserted",
+      "screen": "/admin/invites",
+      "test": "artifacts/overhype-me/src/pages/admin/adminHelpLink.test.tsx"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Resume admin",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Admin Panel",
+      "plain": true,
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/pages/Profile.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Nothing needs you right now",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Moderation pipeline",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
+      "channel": "prop",
+      "count": 2,
+      "prop": {
+        "component": "Card",
+        "name": "title"
+      }
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Spending today",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/pages/admin/index.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "Card",
+        "name": "title"
+      }
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Purge now",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/users",
+      "render": "artifacts/overhype-me/src/components/admin/AccountDeletionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Evaluate Models",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/eval",
+      "render": "artifacts/overhype-me/src/pages/admin/evalDashboard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Evaluate Prompts",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/eval",
+      "render": "artifacts/overhype-me/src/pages/admin/evalDashboard.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Why it works this way",
+      "text": "Centralizing admin work in one gated place, rather than scattering it, keeps oversight legible.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Why it works this way",
+      "text": "One place says what needs you, and it reads the same functions as the screens that clear it.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Why it works this way",
+      "text": "Invites are single-use and tracked, not a shared code.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Why it works this way",
+      "text": "Product-wide settings and tier-specific permissions are split into two screens because they answer different questions.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Why it works this way",
+      "text": "The enrichment field reference is generated instead of hand-written",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Why it works this way",
+      "text": "The in-console manual is built from the source files rather than copied into the app",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Why it works this way",
+      "text": "Being able to read the manual in the console is not a claim that it's private.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Boundaries & known limitations",
+      "text": "The dashboard reads only what is already recorded, with named exceptions",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Boundaries & known limitations",
+      "text": "Some rows count only the oldest reviews.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Boundaries & known limitations",
+      "text": "\"Friend links opened\" counts opens, not people",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Boundaries & known limitations",
+      "text": "There's no dedicated screen for browsing or managing every meme the way there is for facts.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Boundaries & known limitations",
+      "text": "A small handful of settings tied to legal/safety reporting are visible in the general settings screen but can't actually be changed yet",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Boundaries & known limitations",
+      "text": "One screen's ? points at a neighbouring chapter rather than its own.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "Boundaries & known limitations",
+      "text": "The \"flagged comments\" review tab's own description overstates what populates it",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "What it does",
+      "text": "background work",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "What it does",
+      "text": "Most",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "What it does",
+      "text": "admin",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "two altitudes",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "The gag-fold panel (artifacts/overhype-me/src/components/admin/GagFoldPanel.tsx) is the reference implementation",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "one real database table",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "independent scheduling lanes",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "who is waiting, and how much each job costs to run",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "fast",
+      "kind": "not-a-name",
+      "reason": "code"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "render",
+      "kind": "not-a-name",
+      "reason": "code"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "bulk",
+      "kind": "not-a-name",
+      "reason": "code"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "A rejected API key stops further delivery attempts process-wide",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "not",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "An abandoned email can alert the admins — if that alert is switched on.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "configuration- dependent",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "That alert is exempt from the usual cleanup.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "newly sent",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "never queued",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "already in the queue",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "heartbeat",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "Queue Health",
+      "kind": "name",
+      "screen": "/admin/queue-health",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "second",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "Aggregate altitude",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "Per-item altitude",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "A public liveness probe",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "How it works",
+      "text": "HTTP status code itself",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Why it works this way",
+      "text": "all",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Boundaries & known limitations",
+      "text": "No priority within a lane.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Boundaries & known limitations",
+      "text": "The lanes and ordinary site traffic share one database connection pool.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Boundaries & known limitations",
+      "text": "A crashed job is recovered, but on a deliberate delay.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Boundaries & known limitations",
+      "text": "on a deliberate delay",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Boundaries & known limitations",
+      "text": "can",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Boundaries & known limitations",
+      "text": "Retention is not an audit log.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Boundaries & known limitations",
+      "text": "A done job can still mean \"skipped.\"",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/12-background-work.md",
+      "section": "Going deeper",
+      "text": "retry ceiling",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "write",
+      "kind": "name",
+      "screen": "/submit",
+      "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "preview",
+      "kind": "name",
+      "screen": "/submit",
+      "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "duplicate check",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "required, blocking",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "From the admin console",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "Via API key",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "dedupe by exact (normalized) text",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "Importing only loads the review queue — it never publishes anything.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "moderation-prep pipeline",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "Couldn't check",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/DuplicateVerdict.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "Not a duplicate",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/DuplicateVerdict.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "How it works",
+      "text": "Not checked yet",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/DuplicateVerdict.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Why it works this way",
+      "text": "One funnel, so \"every fact gets reviewed\" is actually true.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Why it works this way",
+      "text": "The duplicate check at submission warns; it doesn't refuse.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Why it works this way",
+      "text": "Bulk import's dedupe is exact-text and silent, because there's no judgment call to make on an exact match.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Why it works this way",
+      "text": "Grammar normalization runs again at the server, even though the client already showed a preview of it.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Boundaries & known limitations",
+      "text": "Duplicate detection is advisory, not a gate.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Boundaries & known limitations",
+      "text": "Bulk import's dedupe only catches exact, post-normalization text.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Boundaries & known limitations",
+      "text": "Bulk import's dedupe is a same-request guard, not a database constraint.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/2-content-lifecycle.md",
+      "section": "Boundaries & known limitations",
+      "text": "A submitter's own pending facts are protected from flooding the review queue",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "_intro",
+      "text": "Overhype.me has two separate moderation systems",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "What it does",
+      "text": "Triage",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "What it does",
+      "text": "Analysis",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 3
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "What it does",
+      "text": "Gags and renders",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "What it does",
+      "text": "Approved Renders",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Triage.",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "rejects",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "provisionally approves",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "moderation prep",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Analysis.",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 3
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Gags and renders.",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "gag ideas",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "one render window",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "\"Save\" stores the gag and draws nothing; \"Save and draw\" saves it and asks for one render of the chosen subject.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "\"Approve this render\"",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "drawn versions",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Approved Renders.",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "hero render",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Approve for Production",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Reject, with a reason, is on every step until the fact goes live",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Working in batches.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Renders to review",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Ready to publish",
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Approving renders never publishes anything",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Working from the keyboard.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Reactivate",
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/factSheet/FactSheet.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "workflow stage",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "inactive \"staging fact\"",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "matched to their input",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Gags and renders",
+      "occurrence": 2,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Save and draw",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Save and draw",
+      "occurrence": 2,
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Save and draw",
+      "occurrence": 3,
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Save and draw",
+      "occurrence": 4,
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Use this version",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "How it works",
+      "text": "Use this version",
+      "occurrence": 2,
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "is this content illegal?",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "Those controls are not all the same thing, and the difference is worth stating plainly.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "quarantined",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "Preservation isn't currently universal, though.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "one-way door",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "Working today:",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "Not working yet:",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "no report has ever been filed from this system.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "A gap worth naming:",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "A consequence worth naming too:",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "The other moderation system: legal and safety",
+      "text": "Don't read \"legal/safety\" as meaning every refusal here is a finding about legality.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "A refusal message says as little as possible, on purpose.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Quarantine preserves rather than deletes",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "The reporting switches are locked rather than merely left off.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Cost-gating, in order.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "The Visual Concept earned its own gate.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Visual Concept",
+      "kind": "not-a-name",
+      "reason": "history"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Test Renders",
+      "kind": "not-a-name",
+      "reason": "history"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "The saved concept is the contract, not the AI's suggestions.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "A render belongs to the content it drew.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Existing in-flight reviews were left where they were.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "One go-live rule, wherever a fact goes live.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Gags and renders became one screen because that loop was the slow part.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Batches save clicks, never checks.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Why it works this way",
+      "text": "Save and draw",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/moderation",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Boundaries & known limitations",
+      "text": "Nothing draws by itself.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Boundaries & known limitations",
+      "text": "Every offered gag needs its male example.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Boundaries & known limitations",
+      "text": "Styled examples are not drawn yet.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/3-moderation.md",
+      "section": "Boundaries & known limitations",
+      "text": "Visual ideas can fail or be absent.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "What it does",
+      "text": "enrichment",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "What it does",
+      "text": "not",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "What it does",
+      "text": "Every fact is classified on its own wording alone.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "How it works",
+      "text": "Re-run",
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "How it works",
+      "text": "Re-run taxonomy",
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/factsList/BulkActions.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "How it works",
+      "text": "Stored",
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "How it works",
+      "text": "Failed",
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "How it works",
+      "text": "Not stored",
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "How it works",
+      "text": "Analysis and taxonomy",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/factSheet/FactSheet.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "How it works",
+      "text": "Analysis and taxonomy",
+      "occurrence": 2,
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/facts",
+      "render": "artifacts/overhype-me/src/components/admin/factSheet/FactSheet.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "Why it works this way",
+      "text": "Read-only, because the edit machinery cost more than it was worth.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "Why it works this way",
+      "text": "One stored copy.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "Why it works this way",
+      "text": "A history row for every call.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "Why it works this way",
+      "text": "A stale result is discarded, never written.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "Boundaries & known limitations",
+      "text": "A version bump re-classifies nothing.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "Boundaries & known limitations",
+      "text": "Nothing re-classifies facts automatically.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/4-taxonomy-and-enrichment.md",
+      "section": "Boundaries & known limitations",
+      "text": "Runs from before 2026-11-21 are converted history.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "What it does",
+      "text": "Visual Concept",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "Why it works this way",
+      "text": "A human writes the description that actually matters, and the machine handles everything else.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "Why it works this way",
+      "text": "The engine-facing wording for a balloon has one author, because two authors writing about the same thing eventually disagree.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "Why it works this way",
+      "text": "Freezing identity and style at generation time, not re-resolving them later, is what makes a render reproducible.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "Why it works this way",
+      "text": "No blanket ban on in-image text, because the exclusion that actually matters is much narrower.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "Boundaries & known limitations",
+      "text": "The AI's read on how well a fact suits its identity material is advisory only — it never blocks a render.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "Boundaries & known limitations",
+      "text": "The admin preview of the compiled prompt runs through the same code as a real render, but isn't guaranteed to produce byte-identical output",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/5-visual-pipeline.md",
+      "section": "Boundaries & known limitations",
+      "text": "A candidate concept being pickable doesn't guarantee it will still fit once actually saved",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/6-meme-and-video-studio.md",
+      "section": "How it works",
+      "text": "recipe",
+      "kind": "not-a-name",
+      "reason": "term"
+    },
+    {
+      "doc": "manual/6-meme-and-video-studio.md",
+      "section": "Why it works this way",
+      "text": "Saving a recipe instead of a picture keeps a meme current.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/6-meme-and-video-studio.md",
+      "section": "Why it works this way",
+      "text": "Making a meme is free for everyone signed in.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/6-meme-and-video-studio.md",
+      "section": "Boundaries & known limitations",
+      "text": "Uploading your own photo to build a meme isn't paywalled, on purpose.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "How it works",
+      "text": "opens, not people",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Why it works this way",
+      "text": "The feed is the same for everyone on purpose.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Why it works this way",
+      "text": "Search is a plain text match today, not a smarter relevance search.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Why it works this way",
+      "text": "Needs David confirmation",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Why it works this way",
+      "text": "A meme is treated as a finished object when you share it, and a fact is treated as something to hand to a specific person.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Why it works this way",
+      "text": "The share counter records a fact about a link, never about a person.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "Top Facts is all time only.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "There's no dedicated hashtag browsing page.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "\"Send by email\" sends a link on Overhype.me's own address.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "There's no public profile page for any user",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "Rich link previews only exist for meme links.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "\"Friend links opened\" is approximate, and has no history before it began.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "A private meme's own page says it is private; nothing else does.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "Send by email",
+      "plain": true,
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/7-public-site-and-sharing.md",
+      "section": "Boundaries & known limitations",
+      "text": "This Meme Is Private",
+      "plain": true,
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/pages/MemePage.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/8-community-and-engagement.md",
+      "section": "Why it works this way",
+      "text": "A rating updates a fact's standing instantly because a delay would make ratings feel disconnected from what they're for.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/8-community-and-engagement.md",
+      "section": "Why it works this way",
+      "text": "Comments get a lighter review process than facts, but still always a human one.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/8-community-and-engagement.md",
+      "section": "Why it works this way",
+      "text": "Hearting a meme and hearting a comment share one mechanism because they're the same underlying act",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/8-community-and-engagement.md",
+      "section": "Why it works this way",
+      "text": "The activity feed is about your own stuff on purpose, not a general social feed.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/8-community-and-engagement.md",
+      "section": "Boundaries & known limitations",
+      "text": "You can't edit or delete your own comment once it's posted.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/8-community-and-engagement.md",
+      "section": "Boundaries & known limitations",
+      "text": "A reaction you receive is counted, never attributed.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/8-community-and-engagement.md",
+      "section": "Boundaries & known limitations",
+      "text": "Comments don't get any automated pre-screening",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "What it does",
+      "text": "verified, consenting, age-known identity that can leave cleanly",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Verify your email.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Onboard.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Overhype.me is for adults",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Act.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Your picture is your photo.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Every password change signs your other sessions out.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "suspend",
+      "kind": "name",
+      "screen": "/admin/users",
+      "render": "artifacts/overhype-me/src/components/admin/memberSheet/ContentTab.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "emailed",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "note to the member",
+      "kind": "not-a-name",
+      "reason": "description"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "stops sending it ordinary email",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "person",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "You can delete your own account",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "You're signed out everywhere at once, and your memes, photos and generated images are hidden at once",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "You have a cooling-off period to change your mind",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "\"Keep my account\"",
+      "kind": "name",
+      "screen": "/account/deletion",
+      "render": "artifacts/overhype-me/src/pages/AccountDeletion.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "When the cooling-off ends, the account is deleted.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "facts persist forever",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "An admin can remove an account at once",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Library",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Recently deleted",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/pages/Library.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "TabButton",
+        "name": "label"
+      }
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "A ceiling on everything under /api.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Narrow limits where a request costs something.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "This account is suspended.",
+      "plain": true,
+      "kind": "name",
+      "screen": "/login",
+      "render": "artifacts/overhype-me/src/pages/Login.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "How it works",
+      "text": "Purge now",
+      "plain": true,
+      "kind": "name",
+      "screen": "/admin/users",
+      "render": "artifacts/overhype-me/src/components/admin/AccountDeletionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Why it works this way",
+      "text": "One order, enforced in one place.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Why it works this way",
+      "text": "Suspension and deletion are different things.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Why it works this way",
+      "text": "Leaving cleanly respects the community and the person.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Why it works this way",
+      "text": "A deletion is hard to do by accident and easy to undo for a while.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Why it works this way",
+      "text": "Signing out every device is reserved for real signals.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Why it works this way",
+      "text": "Roles and account states are computed, never trusted from the session.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Boundaries & known limitations",
+      "text": "Adult content isn't on.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Boundaries & known limitations",
+      "text": "A member can't yet delete one of their own comments.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Boundaries & known limitations",
+      "text": "A suspended member who had asked to delete their account can't keep it",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Boundaries & known limitations",
+      "text": "A change that lands in the very instant a suspension does",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/9-accounts-and-auth.md",
+      "section": "Boundaries & known limitations",
+      "text": "Concurrent sign-ins are unlimited.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "_intro",
+      "text": "and why it works that way",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "_intro",
+      "text": "Read it front to back and you get the whole product.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How to read this manual",
+      "text": "Personalize → submit → moderate & enrich → render → share → the next visitor personalizes.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How to read this manual",
+      "text": "1–7",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How to read this manual",
+      "text": "8–10",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How to read this manual",
+      "text": "11–12",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "docs/ai-context/",
+      "kind": "not-a-name",
+      "reason": "code"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "docs/manual/",
+      "kind": "not-a-name",
+      "reason": "code"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "lives alongside",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "one",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "generated from code",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "Allowed — what a component is, who it serves, and what is at stake.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "product",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "Not allowed — how it is configured.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "not a qualitative stand-in for one",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "only",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "could someone change a constant — by any amount, including an order of magnitude — without making this sentence wrong?",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "There is no \"but the product changed\" escape.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "if the sentence's truth depends on the value, it belongs in the spec",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "Part of this boundary is CI-enforced, not just reviewer-enforced.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How this manual relates to docs/ai-context/",
+      "text": "A generated value is not a tuning claim.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How the manual grows",
+      "text": "/document ceremony",
+      "kind": "not-a-name",
+      "reason": "code"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How the manual grows",
+      "text": "one-time backfill",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How the manual grows",
+      "text": "12",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "How the manual grows",
+      "text": "as it is now",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Help for members lives beside the chapters",
+      "text": "members",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Help for members lives beside the chapters",
+      "text": "first paragraph",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "committed generated artifact",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "1. If you change a chapter, regenerate and commit the artifact.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "2. Generation fails rather than degrading quietly",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "Contents table",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "any",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "previous",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "in its rendered destination",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "This manual is also a shipped surface — editing it can fail CI",
+      "text": "GitHub's alert syntax (> [!NOTE]) is rejected",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter quality bar — no empty chapters",
+      "text": "only",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter quality bar — no empty chapters",
+      "text": "not",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "What it does",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "How it works",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "Why it works this way",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "Boundaries & known limitations",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "Going deeper",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "only stable, high-value code entry points",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "Needs David confirmation",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "first",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "First occurrence only",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "more than one",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "not",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "anchors in these manual files are checked",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "This manual is a build input, not only prose.",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "editing any chapter requires regenerating them in the same commit",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Chapter template",
+      "text": "heading",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "Personalize",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "Submit",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "Moderate",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "Enrich",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "Render",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "Render",
+      "occurrence": 2,
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "Share",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "This table is the source of truth for chapter numbers",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "This is now enforced",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "not",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Contents",
+      "text": "of 12",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "product",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "Operations and diagnostics",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "Edge and CDN behavior",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "Local dev tooling",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "The agent-facing spec layer",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "Field-level admin truth",
+      "kind": "not-a-name",
+      "reason": "structure"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "Citing code in a chapter:",
+      "kind": "not-a-name",
+      "reason": "emphasis"
+    },
+    {
+      "doc": "manual/README.md",
+      "section": "Outside this manual",
+      "text": "root-relative path",
+      "kind": "not-a-name",
+      "reason": "emphasis"
     }
   ]
 }

@@ -294,8 +294,8 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 3
       },
       {
-        "id": "for-the-admin-the-fact-sheets-reading-and-taxonomy-tab",
-        "title": "For the admin (the fact sheet's Reading and taxonomy tab)",
+        "id": "for-the-admin-the-fact-sheets-analysis-and-taxonomy-tab",
+        "title": "For the admin (the fact sheet's Analysis and taxonomy tab)",
         "depth": 3
       },
       {
@@ -599,8 +599,8 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 3
       },
       {
-        "id": "deleting-things-from-my-content",
-        "title": "Deleting things from My content",
+        "id": "deleting-things-from-your-library",
+        "title": "Deleting things from your Library",
         "depth": 3
       },
       {

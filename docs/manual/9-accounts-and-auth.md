@@ -213,10 +213,10 @@ deletion until it's settled. Anything tied to a legal or safety report
 keeps its record — the report row and its evidence survive the deletion —
 though not who it was tied to.
 
-### Deleting things from My content
+### Deleting things from your Library
 
-Separately from deleting your whole account: anything you delete from **My
-content** — an upload, a generated image, a meme — moves to **Recently
+Separately from deleting your whole account: anything you delete from your **Library**
+— an upload, a generated image, a meme — moves to **Recently
 deleted** for a month or so and comes back with one click. After that it is
 removed. While it waits there, only you can see it on the site, though
 someone who already loaded it may still see their copy for a short while.

@@ -21,7 +21,7 @@
 Every fact entering the system — a user submission or an admin/API [bulk import](../ai-context/glossary.md#bulk-import) — lands
 in a [review queue](../ai-context/glossary.md#review-queue), not the live catalogue. There is no other way in: a fact
 cannot be created directly. A moderator takes it through four steps —
-**[Triage](../ai-context/glossary.md#triage)**, **Reading**, **Gags and renders**
+**[Triage](../ai-context/glossary.md#triage)**, **Analysis**, **Gags and renders**
 and **Approved Renders** — and only a fact that clears them goes live. The
 whole design answers two questions cheaply and in order: *does this fact
 deserve to exist?*, then *does its joke work as a picture?* Nothing is drawn
@@ -47,7 +47,7 @@ increment 2):
    is no AI suggestion here. Provisional approval is the moment the paid
    **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin.
 
-2. **Reading.** The fact is read: research, then a draft humor note saying
+2. **Analysis.** The fact is read: research, then a draft humor note saying
    what the joke is. The moderator edits the note if needed and approves it,
    which starts the gag ideas.
 

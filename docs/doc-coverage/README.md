@@ -5,13 +5,20 @@ It lives here, outside the documents, so help and legal text stays as readers se
 
 ## `anchors.json` — names help tells a reader to find
 
-One entry per instruction in member help (`docs/manual/help/`): each bold, keyed by
-document, `##` section, words and occurrence. Two **Top** controls on one page are two
-entries. `pnpm --filter @workspace/overhype-me run check:doc-anchors` runs in the
+One entry per instruction in member help (`docs/manual/help/`, keyed `help/<page>.md`)
+and in the admin Manual's chapters and README (`docs/manual/*.md`, keyed
+`manual/<file>.md`): each bold, and each plain-text name the classification found (an
+entry with `"plain": true`, counted wherever its words appear in the section, inside a
+bolded statement too), keyed by document, `##` section, words and occurrence. Two
+**Top** controls on one page are two entries. Admin prose bolds many words that are not
+names: those are `not-a-name` entries with a one-word reason (`emphasis`, `term`,
+`description`, `structure`, `code`, `history`). A route through the console written as
+one bold, **Admin → Billing → Check against Stripe**, is a `path` entry whose steps are
+each checked as a name (or carry a one-word reason, like `Admin`). `pnpm --filter @workspace/overhype-me run check:doc-anchors` runs in the
 Build job and fails when:
 
 - a bold has no entry, or an entry's instruction has left its document;
-- a `name` entry's `render` file is missing, a test, outside the app's source, or no
+- a `name` entry's (or a `path` step's) `render` file is missing, a test, outside the app's source, or no
   longer reached from its `screen`'s page;
 - the number of uses whose complete wording, in the declared `channel`, equals the
   instruction's words has changed;
