@@ -642,10 +642,11 @@ describe("Issue #1820: End this record, for a membership record Stripe does not 
     const before = JSON.stringify(await sourceOf(sub.subscription.id));
     const MISSING = "We couldn't find this subscription at our payment provider. Contact support and we'll sort it out.";
     const calls = [
-      () => request(app).post("/api/stripe/subscription/cancel").set("authorization", `Bearer ${sid}`).send({}),
-      () => request(app).post("/api/stripe/subscription/reactivate").set("authorization", `Bearer ${sid}`).send({}),
-      () => request(app).get(`/api/stripe/subscription/switch-preview?targetPriceId=${FAKE_MEMBER_ANNUAL_PRICE_ID}`).set("authorization", `Bearer ${sid}`),
-      () => request(app).post("/api/stripe/subscription/switch-plan").set("authorization", `Bearer ${sid}`).send({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID }),
+      // Each names the subscription the card showed (Issue #1870), so "missing" is what refuses it.
+      () => request(app).post("/api/stripe/subscription/cancel").set("authorization", `Bearer ${sid}`).send({ subscriptionId: sub.subscription.id, lifetimeAssured: false }),
+      () => request(app).post("/api/stripe/subscription/reactivate").set("authorization", `Bearer ${sid}`).send({ subscriptionId: sub.subscription.id }),
+      () => request(app).get(`/api/stripe/subscription/switch-preview?targetPriceId=${FAKE_MEMBER_ANNUAL_PRICE_ID}&subscriptionId=${sub.subscription.id}`).set("authorization", `Bearer ${sid}`),
+      () => request(app).post("/api/stripe/subscription/switch-plan").set("authorization", `Bearer ${sid}`).send({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID, subscriptionId: sub.subscription.id }),
     ];
     for (const call of calls) {
       const res = await call();

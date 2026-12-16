@@ -22,7 +22,7 @@ import {
   runNotifications,
 } from "../lib/membershipRefresh";
 import { runBoundedApply } from "../lib/membershipLease";
-import { hasQualifyingLifetimeSource, loadSourceSnapshots } from "../lib/membershipSources";
+import { loadSourceSnapshots } from "../lib/membershipSources";
 import {
   QUALIFIABLE_SUBSCRIPTION_STATUSES,
   getEffectiveMembership,
@@ -177,7 +177,7 @@ router.get("/stripe/subscription", async (req: Request, res: Response) => {
     // authMiddleware already loaded the canonical user row, so prefer
     // req.user.membershipTier over re-querying the DB here.
     const tier = req.user.membershipTier ?? "unregistered";
-    const { hasLifetime, source } = await selectMembershipSubscription(userId);
+    const { hasLifetime, source, qualifies } = await selectMembershipSubscription(userId);
 
     // The shape GET /stripe/subscription has always returned, rebuilt from the
     // entitlement source so the client contract is unchanged.
@@ -209,6 +209,12 @@ router.get("/stripe/subscription", async (req: Request, res: Response) => {
       appSubscription: appSub,
       membershipTier: tier,
       isLifetime: hasLifetime,
+      // Whether `appSubscription` is a subscription that still grants access, or
+      // only the newest retained record kept for display (Issue #1870). The card
+      // offers a lifetime member the subscription's controls only when it is the
+      // former: beside a lifetime, the tier cannot tell an ended subscription
+      // from a live one. From the same snapshot as `isLifetime`.
+      subscriptionQualifies: qualifies,
       redo: redo?.legendary ? { available: redo.available, nextAt: redo.nextAt?.toISOString() ?? null } : null,
     });
   } catch (err) {
@@ -882,8 +888,9 @@ router.post("/stripe/portal", async (req: Request, res: Response) => {
  * and tells the client to refetch.
  */
 type MutationTarget =
-  | { kind: "subscription"; subscription: Stripe.Subscription }
-  | { kind: "none" }
+  /** `hasLifetime` is from the same selection as the target (Issue #1870), so the two never disagree. */
+  | { kind: "subscription"; subscription: Stripe.Subscription; hasLifetime: boolean }
+  | { kind: "none"; hasLifetime: boolean }
   | { kind: "target_changed" }
   /** Stripe confirmed it does not have the subscription our record names (Issue #1820). */
   | { kind: "missing_at_provider" };
@@ -927,7 +934,7 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   // and mutated through the other. One client per request means one mode
   // snapshot across selection, price validation, mutation and refresh.
   const selected = await selectMembershipSubscription(userId);
-  if (!selected.qualifies || !selected.source?.providerRef) return { kind: "none" };
+  if (!selected.qualifies || !selected.source?.providerRef) return { kind: "none", hasLifetime: selected.hasLifetime };
 
   const live = await retrieveSubscription(stripe, userId, selected.source.providerRef);
   if (live === "missing") return { kind: "missing_at_provider" };
@@ -941,7 +948,7 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   // an OLDER, actually-qualifying subscription kept billing. Asking the
   // qualification question means this gate and the derivation agree by
   // construction.
-  if (QUALIFIABLE_SUBSCRIPTION_STATUSES.has(live.status)) return { kind: "subscription", subscription: live };
+  if (QUALIFIABLE_SUBSCRIPTION_STATUSES.has(live.status)) return { kind: "subscription", subscription: live, hasLifetime: selected.hasLifetime };
 
   // Local state was stale. Repair it authoritatively, then reselect ONCE — one
   // retry, not a loop: if the second selection is also stale, something is
@@ -953,7 +960,7 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   await refreshSubscriptionSourceAfterMutation(stripe, live.id);
 
   const reselected = await selectMembershipSubscription(userId);
-  if (!reselected.qualifies || !reselected.source?.providerRef) return { kind: "none" };
+  if (!reselected.qualifies || !reselected.source?.providerRef) return { kind: "none", hasLifetime: reselected.hasLifetime };
 
   // A DIFFERENT subscription is now the right target — but it is not the one the
   // user was looking at when they clicked, so acting on it would be acting
@@ -964,8 +971,8 @@ async function getMutationTarget(stripe: StripeApi, userId: string): Promise<Mut
   const fresh = await retrieveSubscription(stripe, userId, reselected.source.providerRef);
   if (fresh === "missing") return { kind: "missing_at_provider" };
   return QUALIFIABLE_SUBSCRIPTION_STATUSES.has(fresh.status)
-    ? { kind: "subscription", subscription: fresh }
-    : { kind: "none" };
+    ? { kind: "subscription", subscription: fresh, hasLifetime: reselected.hasLifetime }
+    : { kind: "none", hasLifetime: reselected.hasLifetime };
 }
 
 /** The 409 a route answers when its target moved out from under the click. */
@@ -998,28 +1005,68 @@ async function retrieveSubscription(stripe: StripeApi, userId: string, subscript
   }
 }
 
+/** The verb each mutation names in its refusal to a lifetime member with no subscription. */
+type MutationVerb = "cancel" | "reactivate" | "switch";
+
+/**
+ * The subscription a mutation route acts on, checked against what the member
+ * was shown (Issue #1870), or null once a refusal has been sent. Nothing at
+ * Stripe has been changed when it returns null.
+ *
+ * `getMutationTarget` stays the authority: it selects the qualifying
+ * subscription and re-checks it live. What the request adds is the identity the
+ * card displayed when the member clicked (`subscriptionId`), and for a cancel
+ * the lifetime assurance its dialog showed (`lifetimeAssured`). A background
+ * read can change what the card shows between a preview and its confirmation,
+ * and a concurrent second subscription or an admin's revoke can change what the
+ * server selects; either way the click no longer means what the member read, so
+ * the route answers `target_changed` and the card asks again. A request naming
+ * no subscription is refused the same way: the card always names one.
+ *
+ * A lifetime member with no subscription to act on is refused with the lifetime
+ * wording this route has always used for them. A lifetime source is no longer a
+ * refusal by itself: such a member may manage a subscription they also hold.
+ */
+async function resolveRequestedTarget(
+  res: Response,
+  stripe: StripeApi,
+  userId: string,
+  verb: MutationVerb,
+  requested: { subscriptionId: unknown; lifetimeAssured?: boolean | null },
+): Promise<Stripe.Subscription | null> {
+  const target = await getMutationTarget(stripe, userId);
+  if (target.kind === "none" && target.hasLifetime) {
+    res.status(400).json({ error: `Legendary for Life members do not have a recurring subscription to ${verb}` });
+    return null;
+  }
+  if (respondUnactionable(res, target)) return null;
+  const stale =
+    requested.subscriptionId !== target.subscription.id ||
+    (requested.lifetimeAssured !== undefined && requested.lifetimeAssured !== target.hasLifetime);
+  if (stale) { respondTargetChanged(res); return null; }
+  return target.subscription;
+}
+
 // POST /stripe/subscription/cancel — cancel subscription at period end
 router.post("/stripe/subscription/cancel", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
 
   try {
     const userId = req.user.id;
-
-    // Block lifetime users — but only those whose entitlement still QUALIFIES.
-    // A refunded lifetime purchase keeps its row, and blocking on mere existence
-    // would leave a refunded user unable to cancel a subscription they do have.
-    if (await hasQualifyingLifetimeSource(userId)) {
-      res.status(400).json({ error: "Legendary for Life members do not have a recurring subscription to cancel" });
-      return;
-    }
+    const body = (req.body ?? {}) as { subscriptionId?: unknown; lifetimeAssured?: unknown };
 
     const stripe = await getUncachableStripeClient();
     // The subscription the PANEL is describing, not whichever entry Stripe's
     // list happens to return first — otherwise the button and the card can
-    // disagree about which subscription they mean.
-    const target = await getMutationTarget(stripe, userId);
-    if (respondUnactionable(res, target)) return;
-    const sub = target.subscription;
+    // disagree about which subscription they mean. A cancel also carries the
+    // lifetime assurance its dialog showed, which must still be true: the
+    // wording told a lifetime member their access continues.
+    const sub = await resolveRequestedTarget(res, stripe, userId, "cancel", {
+      subscriptionId: body.subscriptionId,
+      // Required: a cancel naming no assurance (null) matches neither answer and is refused.
+      lifetimeAssured: typeof body.lifetimeAssured === "boolean" ? body.lifetimeAssured : null,
+    });
+    if (!sub) return;
 
     const updated = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
 
@@ -1053,21 +1100,12 @@ router.post("/stripe/subscription/reactivate", async (req: Request, res: Respons
 
   try {
     const userId = req.user.id;
-
-    // Block lifetime users — same guard as cancel
-    const lifetimeRowsReactivate = (await hasQualifyingLifetimeSource(userId)) ? [1] : [];
-    if (lifetimeRowsReactivate.length > 0) {
-      res.status(400).json({ error: "Legendary for Life members do not have a recurring subscription to reactivate" });
-      return;
-    }
+    const body = (req.body ?? {}) as { subscriptionId?: unknown };
 
     const stripe = await getUncachableStripeClient();
-    // The subscription the PANEL is describing, not whichever entry Stripe's
-    // list happens to return first — otherwise the button and the card can
-    // disagree about which subscription they mean.
-    const target = await getMutationTarget(stripe, userId);
-    if (respondUnactionable(res, target)) return;
-    const sub = target.subscription;
+    // The subscription the PANEL is describing (see the cancel route).
+    const sub = await resolveRequestedTarget(res, stripe, userId, "reactivate", { subscriptionId: body.subscriptionId });
+    if (!sub) return;
 
     if (!sub.cancel_at_period_end) {
       res.status(400).json({ error: "Subscription is not set to cancel" });
@@ -1099,17 +1137,10 @@ router.post("/stripe/subscription/reactivate", async (req: Request, res: Respons
 router.get("/stripe/subscription/switch-preview", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
 
-  const { targetPriceId } = req.query as { targetPriceId?: string };
+  const { targetPriceId, subscriptionId } = req.query as { targetPriceId?: string; subscriptionId?: string };
   if (!targetPriceId) { res.status(400).json({ error: "targetPriceId required" }); return; }
 
   try {
-    // Block lifetime users — same guard as switch-plan/cancel/reactivate
-    const lifetimeRowsPreview = (await hasQualifyingLifetimeSource(req.user.id)) ? [1] : [];
-    if (lifetimeRowsPreview.length > 0) {
-      res.status(400).json({ error: "Legendary for Life members do not have a recurring subscription to switch" });
-      return;
-    }
-
     const stripe = await getUncachableStripeClient();
 
     // Validate target price exists and is active
@@ -1126,9 +1157,9 @@ router.get("/stripe/subscription/switch-preview", async (req: Request, res: Resp
       return;
     }
 
-    const target = await getMutationTarget(stripe, req.user.id);
-    if (respondUnactionable(res, target)) return;
-    const sub = target.subscription;
+    // The subscription the card previewed is the one its confirmation names.
+    const sub = await resolveRequestedTarget(res, stripe, req.user.id, "switch", { subscriptionId });
+    if (!sub) return;
 
     const currentItem = sub.items.data[0];
     if (!currentItem) {
@@ -1184,7 +1215,7 @@ router.get("/stripe/subscription/switch-preview", async (req: Request, res: Resp
 router.post("/stripe/subscription/switch-plan", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
 
-  const { targetPriceId } = req.body as { targetPriceId?: string };
+  const { targetPriceId, subscriptionId } = req.body as { targetPriceId?: string; subscriptionId?: unknown };
   if (!targetPriceId) { res.status(400).json({ error: "targetPriceId required" }); return; }
 
   try {
@@ -1203,16 +1234,9 @@ router.post("/stripe/subscription/switch-plan", async (req: Request, res: Respon
       return;
     }
 
-    // Block lifetime users
-    const lifetimeRows = (await hasQualifyingLifetimeSource(req.user.id)) ? [1] : [];
-    if (lifetimeRows.length > 0) {
-      res.status(400).json({ error: "Legendary for Life members do not have a recurring subscription to switch" });
-      return;
-    }
-
-    const target = await getMutationTarget(stripe, req.user.id);
-    if (respondUnactionable(res, target)) return;
-    const sub = target.subscription;
+    // The subscription the member previewed, which must still be the target.
+    const sub = await resolveRequestedTarget(res, stripe, req.user.id, "switch", { subscriptionId });
+    if (!sub) return;
 
     const currentItem = sub.items.data[0];
     if (!currentItem) {

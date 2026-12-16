@@ -503,8 +503,8 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       const b = await buyer();
       const bought = account.subscribe(b.customer, b.userId);
       await deliver(...bought.events);
-      const preview = () => request(app).get("/api/stripe/subscription/switch-preview").query({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID }).set("authorization", `Bearer ${b.sid}`);
-      const commit = () => request(app).post("/api/stripe/subscription/switch-plan").set("authorization", `Bearer ${b.sid}`).send({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID });
+      const preview = () => request(app).get("/api/stripe/subscription/switch-preview").query({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID, subscriptionId: bought.subscription.id }).set("authorization", `Bearer ${b.sid}`);
+      const commit = () => request(app).post("/api/stripe/subscription/switch-plan").set("authorization", `Bearer ${b.sid}`).send({ targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID, subscriptionId: bought.subscription.id });
 
       // The approved annual offer passes the gate (the fake then refuses the preview and the update themselves).
       assert.notEqual((await preview()).status, 409);

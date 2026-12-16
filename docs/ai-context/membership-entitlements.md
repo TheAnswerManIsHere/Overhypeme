@@ -902,6 +902,35 @@ at Stripe; that is not prevented, and the daily check reports the member as
 section D). Recorded gap: the check reads only the first page of a
 subscription's line items (Issue #1540).
 
+## A lifetime member manages a subscription they also hold
+
+Issue #1870 (David, 2026-12-13, Q2: 1; plan `PLAN_LIFETIME_SUB_CONTROLS.md`).
+A qualifying lifetime source (`stripe_lifetime_payment` or `admin_grant`) no
+longer refuses the member actions by itself. Cancel, reactivate,
+switch-preview and switch-plan resolve their target through
+`resolveRequestedTarget` (`routes/stripe.ts`): `getMutationTarget` stays the
+authority, and only when it finds no qualifying subscription does a lifetime
+member get the lifetime refusal text ("Legendary for Life members do not have a
+recurring subscription to …"); anyone else gets "No active subscription found".
+
+- **`GET /stripe/subscription` returns `subscriptionQualifies`**, the
+  selector's own `qualifies` from the same snapshot as `isLifetime`. Beside a
+  lifetime the tier cannot tell a live subscription from the retained,
+  ended one the selector falls back to for display, so the card shows a
+  lifetime member the subscription and its controls only when it is true.
+- **Every action names the subscription the card showed** (`subscriptionId`,
+  in the body, or the query for the preview), and a cancel names the lifetime
+  assurance its dialog showed (`lifetimeAssured`, required). A mismatch with
+  the live target or the live lifetime answer is `target_changed` (409), with
+  nothing sent to Stripe. The card captures both when a dialog opens and
+  discards the dialog (and a switch's preview) when a read changes either.
+- **The eligibility is a plain subscriber's, including its gap.** A
+  subscription a dispute has disqualified can still cycle at Stripe and gets no
+  controls on anyone's card; recorded as next work for every member.
+- **Hypium:** lifetime and admin grants bring none (Phase 7 Q6); a lifetime
+  member's subscription invoices do, and cancelling stops future grants and
+  removes nothing. The cancel wording says so.
+
 ## Known, accepted gaps
 
 Both are now closed, and kept here struck through so a fresh reader finds what
