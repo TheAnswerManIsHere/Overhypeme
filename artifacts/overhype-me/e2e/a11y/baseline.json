@@ -284,13 +284,6 @@
       "entry": "login",
       "state": "validation-error",
       "rule": "color-contrast",
-      "element": "div \"Invalid email or password. If you signed up with Google or A\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "login",
-      "state": "validation-error",
-      "rule": "color-contrast",
       "element": "span \"SIGN IN\"",
       "deadline": "full-us"
     },
