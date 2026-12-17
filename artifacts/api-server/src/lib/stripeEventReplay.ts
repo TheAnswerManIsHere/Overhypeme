@@ -31,6 +31,7 @@ import { isStripeResourceMissing, type StripeApi, type StripeSyncApi } from "./s
 import { getVerifiedStripeClient, getStripeSync, liveModeOfPublishedStripeSync } from "./stripeClient";
 import { eventAlreadyProcessed, processAuthenticEvent, type ProcessOutcome } from "./webhookHandlers";
 import { forgetPaymentsVerdict } from "./operationalHealth";
+import { isDeliveryCheckEvent } from "./deliveryChecks/table";
 
 export const STRIPE_EVENT_ID = /^evt_[A-Za-z0-9]{1,250}$/;
 
@@ -44,8 +45,8 @@ export type ReplayRefusal =
 
 export type ReplayResult =
   // `ignored_unhandled`: claimed and recorded, but its type has no domain handler (launch Phase 10, section D).
-  | { outcome: ProcessOutcome; eventId: string; eventType: string; liveMode: boolean }
-  | { outcome: "refused"; reason: ReplayRefusal; eventId: string; eventType?: string; liveMode?: boolean }
+  | { outcome: ProcessOutcome; eventId: string; eventType: string; liveMode: boolean; deliveryCheck?: true }
+  | { outcome: "refused"; reason: ReplayRefusal; eventId: string; eventType?: string; liveMode?: boolean; deliveryCheck?: true }
   | { outcome: "failed"; reason: string; eventId: string; eventType?: string; liveMode?: boolean };
 
 export interface ReplayDeps {
@@ -123,7 +124,9 @@ async function run(eventId: string, deps: ReplayDeps): Promise<ReplayResult> {
     if (isStripeResourceMissing(err)) return { outcome: "refused", reason: "not_found", eventId, liveMode };
     throw err;
   }
-  const base = { eventId, eventType: event.type, liveMode };
+  // The delivery check's own test event is marked, so the payment history
+  // labels its replay as that and never as a member's payment.
+  const base = { eventId, eventType: event.type, liveMode, ...(isDeliveryCheckEvent(event) ? { deliveryCheck: true as const } : {}) };
   if (event.livemode !== liveMode) return { outcome: "refused", reason: "wrong_mode", ...base };
 
   const sync = await deps.sync();

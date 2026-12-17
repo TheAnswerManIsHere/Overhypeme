@@ -94,8 +94,13 @@ describe("GET /health", () => {
 
   it("returns 200 with lastStripeEvent populated when at least one event row exists", async () => {
     const eventId = `${ID_PREFIX}${Date.now()}`;
-    const processedAt = new Date(Date.now() - 5 * 60_000);
+    // A year ahead, so this row is the newest whatever a test running in
+    // parallel records: the endpoint reads the newest row of the whole table,
+    // and other files (the delivery checks' end-to-end test, the webhook
+    // tests) record events stamped "now" while this one runs.
+    const processedAt = new Date(Date.now() + 365 * 24 * 60 * 60_000);
     await insertEvent(eventId, processedAt);
+    const expectedAge = Math.round((Date.now() - processedAt.getTime()) / 60_000);
 
     const res = await request(makeApp()).get("/health");
     assert.equal(res.status, 200);
@@ -105,10 +110,10 @@ describe("GET /health", () => {
     assert.ok(res.body.lastStripeEvent, "lastStripeEvent should be present");
     assert.equal(res.body.lastStripeEvent.eventId, eventId);
     assert.equal(res.body.lastStripeEvent.processedAt, processedAt.toISOString());
-    // Allow a 1-minute fudge for clock skew between insert + read.
+    // Allow a 1-minute fudge between the insert and the read.
     assert.ok(
-      res.body.lastStripeEvent.ageMinutes >= 4 && res.body.lastStripeEvent.ageMinutes <= 6,
-      `expected ageMinutes ≈ 5, got ${res.body.lastStripeEvent.ageMinutes}`,
+      Math.abs(res.body.lastStripeEvent.ageMinutes - expectedAge) <= 1,
+      `expected ageMinutes ≈ ${expectedAge}, got ${res.body.lastStripeEvent.ageMinutes}`,
     );
   });
 

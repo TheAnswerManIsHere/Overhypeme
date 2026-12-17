@@ -79,7 +79,7 @@ export const FEATURE_KEYS = [
   // plan 3, L1; migration 0237).
   "styled_looks",
   // Enlarge one of your own Overhypes once for its full-screen view and download (Phase 17 plan 3, M1;
-  // migration 0238).
+  // migration 0239).
   "max_it",
 ] as const;
 

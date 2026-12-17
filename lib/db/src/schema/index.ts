@@ -51,4 +51,5 @@ export * from "./stripeCheck";
 export * from "./seedInvites";
 export * from "./exampleFaceMasks";
 export * from "./healthTransitions";
+export * from "./deliveryChecks";
 export * from "./itemStatusRecords";

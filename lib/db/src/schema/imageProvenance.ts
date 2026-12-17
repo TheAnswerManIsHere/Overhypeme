@@ -24,7 +24,7 @@ export const GENERATION_PRODUCERS = [
   "eval_render",
   "comparison_cell",
   "engine_workbench",
-  // A member's "Max it" run (migration 0238): an upscale of their finished Overhype.
+  // A member's "Max it" run (migration 0239): an upscale of their finished Overhype.
   "picture_enlargement",
 ] as const;
 export type GenerationProducer = (typeof GENERATION_PRODUCERS)[number];
@@ -64,7 +64,7 @@ export const imageGenerationRequestsTable = pgTable("image_generation_requests",
   vendorStatus: varchar("vendor_status", { length: 16 }).$type<VendorRequestStatus>(),
   vendorStatusAt: timestamp("vendor_status_at", { withTimezone: true }),
   attemptId: bigint("attempt_id", { mode: "number" }),
-  /** A "Max it" run's submission: its run (`picture_enlargements.id`, migration 0238), a plain value. Recovery finds the run's request by this. */
+  /** A "Max it" run's submission: its run (`picture_enlargements.id`, migration 0239), a plain value. Recovery finds the run's request by this. */
   enlargementId: bigint("enlargement_id", { mode: "number" }),
   comparisonCellId: bigint("comparison_cell_id", { mode: "number" }),
   factId: integer("fact_id"),
@@ -133,7 +133,7 @@ export const PROVENANCE_KINDS = [
   "download",
   // An Overhype's marked copy: its engine picture with "Made with AI" and the watermark drawn in (migration 0181).
   "ai_marked",
-  // An Overhype's larger original, made by "Max it" from its untouched original (migration 0238).
+  // An Overhype's larger original, made by "Max it" from its untouched original (migration 0239).
   "ai_enlarged",
 ] as const;
 export type ProvenanceKind = (typeof PROVENANCE_KINDS)[number];

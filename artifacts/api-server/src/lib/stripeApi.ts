@@ -38,7 +38,13 @@ export interface StripeApi {
   charges: Pick<Stripe["charges"], "list" | "retrieve">;
   /** `expire`: a hosted session still open when the checkout page replaces it is closed before a form is offered (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2). */
   checkout: { sessions: Pick<Stripe["checkout"]["sessions"], "create" | "expire" | "list" | "listLineItems" | "retrieve"> };
-  customers: Pick<Stripe["customers"], "create" | "retrieve">;
+  /**
+   * `update` and `search`: the delivery check's one dedicated canary customer,
+   * whose metadata it changes each hour and which it recovers by its marker
+   * when its stored id is lost (PLAN_OPS_CANARY.md). Only `lib/deliveryChecks/`
+   * updates or searches a customer.
+   */
+  customers: Pick<Stripe["customers"], "create" | "retrieve" | "search" | "update">;
   /** `list`: a credit pack's disputes, read when it is reconciled (launch Phase 7, increment 4). */
   disputes: Pick<Stripe["disputes"], "list" | "retrieve">;
   /**
@@ -74,7 +80,14 @@ export interface StripeApi {
    * it (launch Phase 15, increment 4). Nothing here creates, enables or deletes
    * one — the operator owns endpoints, in Stripe's dashboard.
    */
-  webhookEndpoints: Pick<Stripe["webhookEndpoints"], "retrieve">;
+  webhookEndpoints: Pick<Stripe["webhookEndpoints"], "list" | "retrieve">;
+  /**
+   * `list` only, with `webhookEndpoints.list`: the delivery check's
+   * destination inventory, read before anything is created or sent, so a
+   * canary event reaches no destination but this deployment's own endpoint
+   * (PLAN_OPS_CANARY.md, "Isolation gate, every time").
+   */
+  v2: { core: { eventDestinations: Pick<Stripe["v2"]["core"]["eventDestinations"], "list"> } };
 }
 
 /**

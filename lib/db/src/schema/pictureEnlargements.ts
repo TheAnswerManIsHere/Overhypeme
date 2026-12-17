@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 import { userAiImagesTable } from "./userAiImages";
 
-/** Where a "Max it" run stands (migration 0238). */
+/** Where a "Max it" run stands (migration 0239). */
 export const ENLARGEMENT_STATES = ["queued", "running", "done", "failed"] as const;
 export type EnlargementState = (typeof ENLARGEMENT_STATES)[number];
 /** The states that hold a picture's one run and a place in the member's allowance (M2). */
@@ -19,7 +19,7 @@ export interface EnlargementRecipe {
 }
 
 /**
- * One "Max it" run on a member's Overhype (migration 0238; launch Phase 17,
+ * One "Max it" run on a member's Overhype (migration 0239; launch Phase 17,
  * plan 3, increment 3; docs/plans/PLAN_PHASE17_LOOKS_MAXIT.md M1-M12).
  *
  * At most one queued, running or done run per picture (M2), and a done run is

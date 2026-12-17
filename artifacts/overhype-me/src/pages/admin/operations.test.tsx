@@ -156,6 +156,65 @@ describe("Operations page", () => {
     expect(screen.getByTestId("operations-payments-icon-unjudgeable")).toBeTruthy();
   });
 
+  describe("Stripe delivery checks (Operations watch, Phase 1)", () => {
+    const at = "2026-12-17T10:03:00Z";
+    const check = (over: Record<string, unknown>) => ({
+      id: "stripe_heartbeat", label: "Stripe delivers a test event to this site", status: "passing",
+      reason: "Stripe's test event for this hour arrived as a signed delivery and was processed.",
+      failing: false, overdue: false, failingSince: null, lastAttemptAt: at, lastPassAt: at, lastJudgedAt: at, ...over,
+    });
+    const show = async (canary: unknown, healthy = true) => {
+      stub(withAlerts(verdict({ healthy, canary })));
+      render(<AdminOperations />);
+      await screen.findByTestId("operations-alert-verdict");
+    };
+
+    it("shows a passing check with its last attempt and pass", async () => {
+      await show({ status: "ok", healthy: true, detail: { checks: [check({})] } });
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat-reason").textContent).toContain("arrived as a signed delivery");
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat-icon-ok")).toBeTruthy();
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat").textContent).toContain("last pass");
+      expect(screen.getByTestId("operations-canary-probe-elsewhere").textContent).toContain("runs from production");
+    });
+
+    it("shows each state in words a person can act on", async () => {
+      const checks = [
+        check({ status: "failing", failing: true, failingSince: at, reason: "Replit answered the payment address with a 307 redirect to replit.com: Private preview may be on (Repl → Networking).", id: "dev_webhook_probe", label: "The development site's payment address answers from outside" }),
+        check({ status: "not_running", reason: "Not running in live mode: the hourly test event is sent only in test mode until its live check is proven safe." }),
+      ];
+      await show({ status: "ok", healthy: false, detail: { checks } }, false);
+      expect(screen.getByTestId("operations-canary-dev_webhook_probe-reason").textContent).toContain("Private preview may be on (Repl → Networking)");
+      expect(screen.getByTestId("operations-canary-dev_webhook_probe-icon-failing")).toBeTruthy();
+      expect(screen.getByTestId("operations-canary-dev_webhook_probe").textContent).toContain("failing since");
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat-reason").textContent).toContain("Not running in live mode");
+      expect(screen.queryByTestId("operations-canary-probe-elsewhere")).toBeNull();
+    });
+
+    it("names a stopped check, even when its last state was a pass", async () => {
+      await show({ status: "ok", healthy: false, detail: { checks: [check({ overdue: true })] } }, false);
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat-overdue").textContent).toContain("stopped running");
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat-icon-failing")).toBeTruthy();
+    });
+
+    it("shows a check that has never run, and states with no reason of their own", async () => {
+      await show({ status: "ok", healthy: true, detail: { checks: [check({ status: "never", reason: null, lastAttemptAt: null, lastPassAt: null }), check({ id: "x", status: "asleep", reason: null })] } });
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat-reason").textContent).toContain("Not run yet");
+      expect(screen.getByTestId("operations-canary-stripe_heartbeat").textContent).toContain("no attempt yet");
+      expect(screen.getByTestId("operations-canary-x-reason").textContent).toContain("asleep, not checked");
+    });
+
+    it("never calls an unreadable record healthy", async () => {
+      await show({ status: "unjudgeable" }, false);
+      expect(screen.getByTestId("operations-canary-unjudgeable").textContent).toContain("not a healthy reading");
+      expect(screen.getByTestId("operations-canary-icon-unjudgeable")).toBeTruthy();
+    });
+
+    it("says no check runs where Stripe is the test double", async () => {
+      await show({ status: "ok", healthy: true, detail: { checks: [] } });
+      expect(screen.getByTestId("operations-canary-none").textContent).toContain("test double");
+    });
+  });
+
   it("says the verdict is unavailable rather than showing nothing", async () => {
     stub({ checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [] }, incidents: { status: "ok", incidents: [] }, alerts: { status: "unavailable" } });
     render(<AdminOperations />);

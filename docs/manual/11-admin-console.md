@@ -223,7 +223,14 @@ A handful of screens exist purely to keep an eye on things running in
 the background: the health of the [job queues](../ai-context/glossary.md#async-job-queue) that do async work, the
 outbound email queue, and Operations — whether each alert source is
 healthy, the incidents still open, read-only mode, and a test alert to
-David's phone. The error-reporting test buttons that used to sit on the
+David's phone. Operations also shows the **Stripe delivery checks**: every
+hour each environment sends one harmless test event through Stripe and
+checks that Stripe's own signed delivery reached the site, and production
+knocks on the development site's payment address from outside. Each check
+says whether it is passing, failing (and why), waiting, or has stopped
+running; a failure or a stopped check rings David's phone once, so a quiet
+change by a platform, like the hosting provider closing the development
+site to Stripe, is noticed within the hour rather than at the next test. The error-reporting test buttons that used to sit on the
 console's front page live on Operations now. See
 [`12-background-work.md`](./12-background-work.md). (A count of which pages
 get the most visits was removed in launch Phase 4;

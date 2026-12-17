@@ -22,6 +22,7 @@ import { refreshPricingCache } from "./lib/falPricing";
 import { CODE_SETTINGS } from "./lib/codeSettings";
 import { beginTaskMonitoring } from "./lib/recurringTasks";
 import { msUntilNextTopOfHour, scheduleRecurringTask } from "./lib/taskScheduler";
+import { deliveryCheck } from "./lib/deliveryChecks/table";
 import { factOfTheDayStep, msUntilNextSend } from "./jobs/factOfTheDay";
 import { attachShutdownHandlers } from "./shutdown";
 import { registerEmailHandler } from "./lib/email.js";
@@ -579,6 +580,43 @@ function scheduleStripeCheck() {
   });
 }
 
+// Hourly, at the top of the hour: the Stripe delivery checks (Operations
+// watch, Phase 1; PLAN_OPS_CANARY.md; lib/deliveryChecks/). The heartbeat asks
+// Stripe for a harmless signed event and judges it a few minutes later and at
+// fifteen minutes (its follow-ups); production also knocks on the development
+// site's payment address from outside, five minutes past. Each environment
+// runs only the checks its table row says run here. Every run is safe on
+// several instances: the hour is the attempt's identity and Stripe's
+// idempotency key.
+function scheduleDeliveryChecks() {
+  if (deliveryCheck("stripe_heartbeat").runsHere()) {
+    scheduleRecurringTask({
+      cadenceMs: HOURLY_MS,
+      nextMarkMs: () => msUntilNextTopOfHour(),
+      steps: [
+        {
+          id: "stripe_delivery_check",
+          run: async () => (await import("./lib/deliveryChecks/heartbeat")).scheduledHeartbeat(),
+          failureMessage: "[deliveryChecks] the Stripe heartbeat run failed",
+        },
+      ],
+    });
+  }
+  if (deliveryCheck("dev_webhook_probe").runsHere()) {
+    scheduleRecurringTask({
+      cadenceMs: HOURLY_MS,
+      nextMarkMs: () => msUntilNextTopOfHour() + 5 * 60_000,
+      steps: [
+        {
+          id: "dev_delivery_probe",
+          run: async () => (await import("./lib/deliveryChecks/probe")).scheduledProbe(),
+          failureMessage: "[deliveryChecks] the development probe run failed",
+        },
+      ],
+    });
+  }
+}
+
 // Once per boot, a couple of minutes in: bake every recipe meme saved before
 // memes were baked at save (launch Phase 5, plan S16; lib/memeBake.ts). A
 // no-op once every meme is a file, and safe on several instances at once: a
@@ -850,6 +888,7 @@ scheduleAccountDeletionWorker();
 scheduleSessionAndRetentionWindowJobs();
 scheduleMediaBackup();
 scheduleStripeCheck();
+scheduleDeliveryChecks();
 scheduleMemeBakeBackfill();
 // Engines live in the code catalogue (decisions.md 2026-11-14); the pricing
 // cache warms from it directly.

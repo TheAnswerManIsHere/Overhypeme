@@ -4,7 +4,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { PaymentHistoryPanel, who, type PaymentHistoryEntry } from "./PaymentHistoryPanel";
+import { PaymentHistoryPanel, paymentHistoryLine, who, type PaymentHistoryEntry } from "./PaymentHistoryPanel";
+import { DELIVERY_CHECK_LABEL } from "@/components/admin/factSheet/historyWords";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -98,5 +99,11 @@ describe("PaymentHistoryPanel", () => {
     expect(screen.getByTestId("payment-history-more")).toBeTruthy();
     fireEvent.click(screen.getByTestId("payment-history-more"));
     await waitFor(() => expect(screen.getAllByTestId("payment-history-entry")).toHaveLength(6));
+  });
+
+  it("labels a replay of the hourly delivery check's test event as that, and leaves a member's replay unlabelled (Operations watch, Phase 1)", () => {
+    const canary: PaymentHistoryEntry = { ...REPLAY, detail: { ...REPLAY.detail, eventType: "customer.updated", outcome: "ignored_unhandled", reason: undefined, deliveryCheck: true } };
+    expect(paymentHistoryLine(canary).line).toContain(DELIVERY_CHECK_LABEL);
+    expect(paymentHistoryLine(REPLAY).line ?? "").not.toContain(DELIVERY_CHECK_LABEL);
   });
 });

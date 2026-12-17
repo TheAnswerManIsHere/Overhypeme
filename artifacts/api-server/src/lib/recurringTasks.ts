@@ -35,6 +35,7 @@ import { and, inArray, like, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb } from "@workspace/db";
 import { workerLaneHeartbeatsTable } from "@workspace/db/schema";
 import { CODE_SETTINGS } from "./codeSettings";
+import { deliveryCheck } from "./deliveryChecks/table";
 import { logger } from "./logger";
 import { TASK_LANE_PREFIX } from "./workerHeartbeats";
 
@@ -308,6 +309,29 @@ export const RECURRING_TASKS = [
     cadenceMs: () => DAY,
     firstRunMs: 10 * MINUTE,
     graceMs: 6 * HOUR,
+  },
+  {
+    // Operations watch, Phase 1 (PLAN_OPS_CANARY.md): the hourly signed test
+    // event, in every environment whose Stripe is a real account. Its own
+    // record (delivery_check_results) says whether deliveries pass; this entry
+    // says whether the task is still running at all.
+    id: "stripe_delivery_check",
+    label: "Stripe delivery check (an hourly test event must arrive as a signed delivery)",
+    site: "index.ts",
+    cadenceMs: () => HOUR,
+    firstRunMs: 2 * MINUTE,
+    graceMs: 30 * MINUTE,
+    runsHere: () => deliveryCheck("stripe_heartbeat").runsHere(),
+  },
+  {
+    // The outside knock on the development site's payment address, from production only.
+    id: "dev_delivery_probe",
+    label: "Development payment address check (an hourly knock from outside)",
+    site: "index.ts",
+    cadenceMs: () => HOUR,
+    firstRunMs: 4 * MINUTE,
+    graceMs: 30 * MINUTE,
+    runsHere: () => deliveryCheck("dev_webhook_probe").runsHere(),
   },
   {
     // Issue #1921: the facts a Hypium history line names, filled in for purchases and movements recorded before

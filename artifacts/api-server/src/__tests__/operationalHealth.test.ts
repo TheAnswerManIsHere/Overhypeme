@@ -43,6 +43,7 @@ const quiet: OperationalHealthDeps = {
   jobs: async () => ({ unclaimedQueues: [], held: [] }),
   payments: async () => ({ status: "ok", expected: 0, unprocessed: 0, oldestUnprocessedAt: null, missing: [] }),
   reconciliation: async () => ({ open: 0, oldestOpenAt: null }),
+  canary: async () => ({ checks: [] }),
 };
 
 describe("/api/health/alerts", () => {
