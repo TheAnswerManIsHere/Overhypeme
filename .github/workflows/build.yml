@@ -641,7 +641,7 @@ jobs:
   # unit tests nor a production build exercise. Outside Replit there is no
   # platform path-router splitting /api from the SPA, so the Vite config's
   # env-gated E2E_API_PROXY_TARGET proxy plays that role here.
-  # The browser suites run as six parallel shards, each on its own runner
+  # The browser suites run as seven parallel shards, each on its own runner
   # with its own stack and database (#730, David 2026-10-21: "bring the time
   # down as much as possible"). The suites are independent of one another, so
   # sharding changes wall-clock only, never what is tested. Shards are
@@ -677,6 +677,11 @@ jobs:
             screenspages: true
           - shard: screens-member
             screensmember: true
+          # The Facts page's wheel and touch checks pace events in real time,
+          # so they run alone on a runner of their own: beside other browser
+          # workers they failed (CI Phase 2a, Issue #1971; e2e/lanes.json).
+          - shard: facts-phone
+            factsphone: true
           - shard: surfaces
             surfaces: true
           - shard: smoke
@@ -943,6 +948,10 @@ jobs:
       - name: Run described-screens suite (member)
         if: matrix.screensmember
         run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:screens:member
+
+      - name: Run the Facts page phone and gesture suite
+        if: matrix.factsphone
+        run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:facts-phone
 
       - name: Run test-account suite
         if: matrix.accounts

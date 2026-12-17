@@ -817,9 +817,11 @@ outright (`docs/ai-context/decisions.md`).
   capture set, and the journeys under the published site's enforced web CSP
   (the `enforced-csp` shard: the production build served by `serve.mjs`
   through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
-  increment 3f). They run as six parallel shards (`E2E Smoke (<shard>)`, the
+  increment 3f). They run as seven parallel shards (`E2E Smoke (<shard>)`, the
   `e2e-shard` job; the described screens are two of them, `screens-pages`
-  and `screens-member`, since 2026-12-13), each on its own runner with its own stack and database;
+  and `screens-member`, since 2026-12-13, and the Facts page's real-time
+  gesture checks a third, `facts-phone`, alone on its runner since CI Phase 2a),
+  each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
 - **`Rendering (<engine>)` and `Rendering gallery`** — advisory, never

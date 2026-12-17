@@ -17,6 +17,10 @@
       "runs": "build.yml, E2E Smoke (screens-member): the dev stack",
       "ci": true
     },
+    "facts-phone": {
+      "runs": "build.yml, E2E Smoke (facts-phone): the dev stack, with nothing else running on the runner",
+      "ci": true
+    },
     "accounts": {
       "runs": "build.yml, E2E Smoke (smoke): the dev stack",
       "ci": true
@@ -304,10 +308,10 @@
       ]
     },
     "factsPhone.spec.ts": {
-      "lane": "parallel",
-      "reason": "Public data is stubbed; its signed-in checks use its worker's own accounts and write nothing the database keeps. Kept whole on one worker: its wheel and touch checks pace events in real time, and spread across workers beside one another they failed (PR #1989, run 2).",
+      "lane": "serial",
+      "reason": "Its wheel and touch checks pace events in real time, so other work on the CPU fails them: spread across workers a burst read as a new gesture, and whole on one worker beside three others a glide read one step backwards (PR #1989, runs 2 and 3). It runs alone, on a runner of its own, as it did before parallel workers.",
       "jobs": [
-        "screens-pages"
+        "facts-phone"
       ]
     },
     "feedbackWidgetPlacement.spec.ts": {
