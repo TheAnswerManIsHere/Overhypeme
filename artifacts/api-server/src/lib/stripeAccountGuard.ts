@@ -358,6 +358,12 @@ export function throttledRefusalFor(
 ): StripeVerificationError | null {
   const key = memoKey(liveMode, secretKey);
   if (verified.has(key)) return null;
+  // An attempt still running has not failed (#1935). The boundary pre-check
+  // stands down so the caller reaches `verifyStripeAccount`, which joins the
+  // attempt for its own strict-mode key and takes that attempt's outcome. The
+  // pre-check never waits here: it keys on the cached mode, which can be stale,
+  // and waiting would tie a caller to another mode's attempt.
+  if (inFlight.has(key)) return null;
   const last = lastAttempt.get(key);
   if (last === undefined || Date.now() - last.at >= VERIFY_THROTTLE_MS) return null;
   if (last.definiteRefusal !== undefined) {
