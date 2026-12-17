@@ -4890,6 +4890,36 @@
       "text": "root-relative path",
       "kind": "not-a-name",
       "reason": "emphasis"
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What is \"Max it\"?",
+      "text": "Max it",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What is \"Max it\"?",
+      "text": "Maxed",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MaxedLabel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Max it",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx",
+      "channel": "text",
+      "count": 2
     }
   ]
 }
