@@ -2962,7 +2962,7 @@
       "text": "7f532d9f273672e53f58bd558b43ddf3c0b58f93dcfd093bc461b2be1bd6e7ba",
       "sources": {
         "artifacts/api-server/src/lib/enrichmentJobs.ts": "f8ae7402e0c7fd0c13817eb36b43940913ac35ea6aa467e25c42d3dbc5ec1457",
-        "artifacts/api-server/src/lib/factBulk.ts": "195a5ac4750552a214a88214d5778447a03100acd83f4f7e049ec8eebcf6a826",
+        "artifacts/api-server/src/lib/factBulk.ts": "6a23aa245e5268c56996241df4ad2e8857bec5fedea01483eeaa87ca6c0dad5e",
         "lib/api-zod/src/taxonomy.ts#CLASSIFICATION_PROMPT_VERSION": "e810c007cb60762da07e5494331ca73a6b563aa988df4df2b680f75a5b017635",
         "lib/api-zod/src/taxonomy.ts#TAXONOMY_VERSION": "2434f34f18efdd3f771a09e5278fba1f4bcd6ed4df394ec88627ed0434d6edcd",
         "lib/db/migrations/0159_fact_taxonomy_runs.sql": "435cbb8ef7174f110dcc3e044045fe1d0b6171f62ea614ecc2aa06f25d6ec2dc",
@@ -2981,7 +2981,7 @@
       "text": "3234473dc2ac8d1083ce600466fa33a8e909aec44c0b0657d35b5678a5ba00c9",
       "sources": {
         "artifacts/api-server/src/lib/enrichmentJobs.ts": "f8ae7402e0c7fd0c13817eb36b43940913ac35ea6aa467e25c42d3dbc5ec1457",
-        "artifacts/api-server/src/lib/factBulk.ts": "195a5ac4750552a214a88214d5778447a03100acd83f4f7e049ec8eebcf6a826",
+        "artifacts/api-server/src/lib/factBulk.ts": "6a23aa245e5268c56996241df4ad2e8857bec5fedea01483eeaa87ca6c0dad5e",
         "artifacts/api-server/src/lib/firstTimeStagingPrep.ts#ensureFirstTimeStagingPrepJobs": "eec2e9e5ff290f678f3561a1ca64cc335879654a7b053826d82e830d0176f134",
         "artifacts/api-server/src/routes/admin.ts#GET /admin/facts/:id/taxonomy-runs": "2a4f3cb60bd2b8da438a6651824eaa27c44f89a6f0627a7fc1bde3f1eec96fba",
         "artifacts/api-server/src/routes/admin.ts#POST /admin/facts/:id/enrich": "ec7ace0c1d7931a070fb1c986bd7d26582b835e27a16814547019693041cbe73",
