@@ -706,6 +706,51 @@ describe("Someone Else only while the server offers it (plan PLAN_FRIEND_PHOTO_P
     expect(screen.getByTestId("ai-picture-someone-unavailable").textContent).toBe(msg);
   });
 
+  // Issue #1533: Someone Else goes unavailable while the page is open, then the
+  // member presses Check again on a friend's photo. The refusal's own sentence
+  // shows, never "We couldn't check this photo", and the form returns to Me.
+  it.each([
+    ["someone_else_off", "Overhyping someone else isn't available right now."],
+    ["someone_else_location", "Overhyping someone else is available in the United States only for now."],
+    ["someone_else_account", "Overhyping someone else is turned off on your account. If you think this is a mistake, write to support@overhype.me."],
+  ])("#1533: Check again on a friend's photo refused with %s shows its sentence and returns the form to Me", async (code, sentence) => {
+    checks = { "/objects/uploads/friend.jpg": { state: "failed" } };
+    let offered = true;
+    stub((url, _b, method) => {
+      if (url === "/api/users/me/uploads/subject-check" && method === "POST") return [403, { error: code, message: "server words" }];
+      if (url === "/api/facts/3/picture-options" && !offered) return options({ someoneElse: { available: false, reason: "off", message: null, tick: TICK } });
+      return undefined;
+    });
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    uploadFriendPhoto();
+    const again = await screen.findByTestId("ai-picture-check-again", {}, S);
+    offered = false;
+    fireEvent.click(again);
+    expect((await screen.findByTestId("ai-picture-someone-refused", {}, S)).textContent).toBe(sentence);
+    expect(screen.queryByText("server words")).toBeNull();
+    expect(screen.getByTestId("ai-picture-who-me").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("ai-picture-someone")).toBeNull();
+    expect(screen.queryByText(/We couldn't check this photo\./)).toBeNull();
+    // The options are read again, so the page stops offering Someone Else.
+    await waitFor(() => expect(screen.queryByTestId("ai-picture-who-someone")).toBeNull(), S);
+  });
+
+  it("#1533: any other Check again failure still reads the photo's state again and offers Check again", async () => {
+    checks = { "/objects/uploads/friend.jpg": { state: "failed" } };
+    stub((url, _b, method) => (url === "/api/users/me/uploads/subject-check" && method === "POST" ? [500, { error: "INTERNAL" }] : undefined));
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    uploadFriendPhoto();
+    fireEvent.click(await screen.findByTestId("ai-picture-check-again", {}, S));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url === "/api/users/me/uploads/subject-check")).toHaveLength(1), S);
+    await screen.findByText(/We couldn't check this photo\./, { selector: "[data-testid=ai-picture-photo-check] p" }, S);
+    expect(screen.getByTestId("ai-picture-who-someone").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("ai-picture-someone-refused")).toBeNull();
+  });
+
   it("a link asking for Someone Else (Fact of the Day) lands on Me while it is unavailable, and on Someone Else while it is offered", async () => {
     stub((url) => (url === "/api/facts/3/picture-options" ? unavailable("off") : undefined));
     renderFlow({ initialWho: "someone" });
