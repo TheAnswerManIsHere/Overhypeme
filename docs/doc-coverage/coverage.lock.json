@@ -3634,7 +3634,7 @@
     "manual/README.md#How this manual relates to docs/ai-context/ > The one bounded exception: naming machinery without quantifying it": {
       "text": "f55d4dccbbc63c05b45ca612dfb0bfe820b7aa0504a91797d289dc27d6fd4046",
       "sources": {
-        "artifacts/overhype-me/scripts/doc-regions.ts": "d233457d41513b75015c538e7cc49956bfdc6207846c21d23fe5b84d9fdf506a",
+        "artifacts/overhype-me/scripts/doc-regions.ts": "e50b3badf1c60af64154caf0ff87a8fd8bb99fe11583446c34358a49fcf0e9e2",
         "artifacts/overhype-me/scripts/generate-doc-regions.ts": "568ee1346347fad19b70d379321db03ca563d08f840268527a1a744991889a0a",
         "scripts/check-manual-tuning-language.mjs": "9c21f6e69edff40fdea1e664332202c8680d8bdc1993dd67b5873aa90adcace6"
       }
