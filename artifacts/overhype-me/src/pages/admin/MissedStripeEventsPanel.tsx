@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle, History, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useFocusWhenLost, useRevealFocus } from "@/lib/dialogFocus";
+import { DELIVERY_CHECK_LABEL } from "@/components/admin/factSheet/historyWords";
 
 export interface MissedStripeEvent {
   id: string;
@@ -19,9 +20,6 @@ export interface MissedStripeEvent {
   /** The hourly delivery check's own test event, not a member's payment. */
   deliveryCheck?: boolean;
 }
-
-/** The label on the delivery check's own test events, here and in the payment history. */
-export const DELIVERY_CHECK_LABEL = "The hourly delivery check's test event, not a member's payment";
 
 type ListResponse =
   | { status: "ok"; unprocessed: number; events: MissedStripeEvent[]; mode?: "live" | "test" }

@@ -18,7 +18,7 @@ export type DeliveryCheckStatus = typeof DELIVERY_CHECK_STATUSES[number];
 export const deliveryCheckResultsTable = pgTable("delivery_check_results", {
   checkId: varchar("check_id", { length: 64 }).primaryKey(),
   /** The latest reading. `failing` below is the episode, which only a genuine pass clears. */
-  status: varchar("status", { length: 24 }).notNull().default("never"),
+  status: varchar("status", { length: 24 }).$type<DeliveryCheckStatus>().notNull().default("never"),
   /** Plain words for Operations: what was seen and where to look. */
   reason: text("reason"),
   /** An open failure episode. Pending, interrupted and refused readings leave it as it is. */

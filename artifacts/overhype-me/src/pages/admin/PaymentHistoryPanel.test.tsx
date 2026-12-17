@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PaymentHistoryPanel, paymentHistoryLine, who, type PaymentHistoryEntry } from "./PaymentHistoryPanel";
-import { DELIVERY_CHECK_LABEL } from "./MissedStripeEventsPanel";
+import { DELIVERY_CHECK_LABEL } from "@/components/admin/factSheet/historyWords";
 
 afterEach(() => vi.unstubAllGlobals());
 

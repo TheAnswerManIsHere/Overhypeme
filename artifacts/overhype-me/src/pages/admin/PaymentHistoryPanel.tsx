@@ -18,8 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { History, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
-import { DELIVERY_CHECK_LABEL } from "./MissedStripeEventsPanel";
+import { DELIVERY_CHECK_LABEL, HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
 
 export interface PaymentHistoryEntry {
   id: number;

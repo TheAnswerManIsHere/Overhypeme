@@ -4,7 +4,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { DELIVERY_CHECK_LABEL, MissedStripeEventsPanel } from "./MissedStripeEventsPanel";
+import { MissedStripeEventsPanel } from "./MissedStripeEventsPanel";
+import { DELIVERY_CHECK_LABEL } from "@/components/admin/factSheet/historyWords";
 
 const EVENT = { id: "evt_1UejZRBoYd2wqzWnwrUPw27K", type: "invoice.upcoming", created: "2026-11-22T23:02:37.000Z" };
 

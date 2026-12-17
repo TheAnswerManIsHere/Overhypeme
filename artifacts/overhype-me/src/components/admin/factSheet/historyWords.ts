@@ -337,3 +337,6 @@ export function historyFields(entry: FactHistoryEntry): HistoryField[] {
   }
   return out;
 }
+
+/** The label on the hourly delivery check's own test events, in the missed-events list and the payment history (Operations watch, Phase 1). */
+export const DELIVERY_CHECK_LABEL = "The hourly delivery check's test event, not a member's payment";
