@@ -358,7 +358,7 @@ export default function Login() {
           <SideSwitch mode={mode} onSelect={selectSide} />
 
           {authError && (
-            <div className="mb-6 bg-destructive/10 text-destructive border border-destructive/20 rounded-sm px-4 py-3 text-sm font-medium">
+            <div className="mb-6 bg-destructive/10 text-red-400 border border-destructive/20 rounded-sm px-4 py-3 text-sm font-medium">
               {authError}
               {authErrorSuspended && <SuspendedSupportLink />}
             </div>
@@ -487,7 +487,7 @@ export default function Login() {
             </div>
 
             {error && (
-              <div className="bg-destructive/10 text-destructive border border-destructive/20 rounded-sm px-4 py-3 text-sm font-medium">
+              <div className="bg-destructive/10 text-red-400 border border-destructive/20 rounded-sm px-4 py-3 text-sm font-medium">
                 {error}
                 {errorCode === "ACCOUNT_SUSPENDED" && <SuspendedSupportLink />}
                 {errorCode === INVITE_REQUIRED_CODE && <AccountSupportLink label="Ask us on the support page" testId="login-invite-support" />}
