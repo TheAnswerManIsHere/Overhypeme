@@ -462,6 +462,24 @@ describe("POST /auth/local-login", () => {
     assert.deepEqual(res.body, { error: "Invalid email or password", memberMessage: "Invalid email or password" });
   });
 
+  // Issue #1717, part 2: a failed sign-in must not say whether the address has
+  // an account, or how it signs in. Every failure reads as a wrong password does.
+  it("answers an unknown address, a Google-only account and an Apple-only account exactly as a wrong password (Issue #1717)", async () => {
+    const { email: withPassword } = await createUserWithPassword({ password: "right-password" });
+    const wrong = await request(makeApp()).post("/auth/local-login").send({ email: withPassword, password: "wrong-password" });
+    const googleId = `${USER_PREFIX}${randomUUID()}`;
+    await db.insert(usersTable).values({ id: googleId, email: `${googleId}@test.local`, googleLinked: true });
+    const appleId = `${USER_PREFIX}${randomUUID()}`;
+    await db.insert(usersTable).values({ id: appleId, email: `${appleId}@test.local`, appleLinked: true });
+    const bareId = `${USER_PREFIX}${randomUUID()}`;
+    await db.insert(usersTable).values({ id: bareId, email: `${bareId}@test.local` });
+    for (const email of [uniqueEmail(), `${googleId}@test.local`, `${appleId}@test.local`, `${bareId}@test.local`]) {
+      const res = await request(makeApp()).post("/auth/local-login").send({ email, password: "wrong-password" });
+      assert.equal(res.status, wrong.status, email);
+      assert.deepEqual(res.body, wrong.body, email);
+    }
+  });
+
   it("returns a session on the happy path", async () => {
     const { email, password } = await createUserWithPassword();
     const res = await request(makeApp())
