@@ -11,8 +11,8 @@
  * Private, and the focused tile stays visible after an arrow key.
  * The #850 arrangement rule is held by builderWideLayout.spec.ts, unchanged.
  */
-import { expect, test, type BrowserContext, type Locator, type Page, type Route } from "@playwright/test";
-import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { factDetail, json, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
 
@@ -23,9 +23,6 @@ const PHOTO = "/objects/uploads/layout.jpg";
 const WIDE_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4n20qJ3cCAApKAqTWFwTVAAAAAElFTkSuQmCC", "base64");
 const RATIO = { landscape: 16 / 9, square: 1, portrait: 9 / 16 } as const;
 const IDS = ["landscape", "square", "portrait"] as const;
-
-const json = (route: Route, body: unknown, status = 200) =>
-  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 async function stubBuilder(page: Page): Promise<void> {
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });

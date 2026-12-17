@@ -35,6 +35,17 @@ import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const MEME_LAYOUT_EXAMPLES = layoutExamples("meme");
 
+/**
+ * Stacked: how far the controls must stay clear of the fixed action bar, one
+ * row per bar height (it gains the visibility row for a registered member).
+ * The bottom padding and the scroll padding come from the same row so they
+ * cannot drift apart.
+ */
+const BAR_CLEARANCE = {
+  short: { padding: "pb-24", scroll: "scroll-pb-24" },
+  tall: { padding: "pb-56", scroll: "scroll-pb-56" },
+} as const;
+
 interface Props {
   factId: string;
   factText: string;
@@ -485,7 +496,7 @@ export function Step2Image({
             control scrolled to by focus or by a choice (the Layout tiles, plan
             PLAN_LAYOUT_STEP.md) stops clear of the fixed action bar. */}
         <div
-          className={`min-h-0 flex-1 overflow-y-auto overscroll-y-none ${wide ? "" : tier === "unregistered" ? "scroll-pb-24" : "scroll-pb-56"}`}
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-y-none ${wide ? "" : BAR_CLEARANCE[tier === "unregistered" ? "short" : "tall"].scroll}`}
           data-testid="builder-controls-scroll"
         >
           {/* Stacked: bottom padding must clear the fixed action bar, which grows by a
@@ -499,7 +510,7 @@ export function Step2Image({
             className={
               wide
                 ? "space-y-4 px-4 pt-4 pb-6"
-                : `mx-auto max-w-md space-y-4 px-4 pt-4 ${tier === "unregistered" ? "pb-24" : "pb-56"}`
+                : `mx-auto max-w-md space-y-4 px-4 pt-4 ${BAR_CLEARANCE[tier === "unregistered" ? "short" : "tall"].padding}`
             }
           >
             {controls}

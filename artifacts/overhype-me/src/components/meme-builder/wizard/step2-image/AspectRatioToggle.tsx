@@ -55,7 +55,7 @@ export const LAYOUT_GOOD_FOR: Record<AspectRatio, string> = {
  */
 const FULL_ROW_PX = 280;
 /** The tallest example, and so the slot every picture is centred in. */
-const SLOT_PX = 96;
+const SLOT_PX = Math.max(...LAYOUT_OPTIONS.map((o) => o.h));
 
 /**
  * A length that is `px` at full scale and shrinks with the row below
