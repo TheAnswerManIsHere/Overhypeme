@@ -57,3 +57,9 @@ if (process.env.E2E_FAKE_OAUTH_PORT) {
 }
 
 await import("../index");
+
+// Fact of the Day for the next New York day, on demand, on 127.0.0.1 at
+// PORT + 1000 (Issue #1513): the scheduler spends the real day at boot, so a
+// journey needs fresh days to show that an unsubscribe stops the next send.
+const { installFactOfTheDayControl } = await import("./factOfTheDayControl");
+installFactOfTheDayControl(Number(process.env.PORT));

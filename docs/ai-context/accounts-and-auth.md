@@ -24,8 +24,13 @@ Three, all converging on the same server-side session:
    in the request body, not the query string) — same `GET /login/apple`
    route, callback `POST /callback/apple` (`auth.ts:776`).
 3. **Local email/password** — register `POST /auth/register`
-   (`localAuth.ts:79`), login `POST /auth/local-login`
-   (`localAuth.ts:238`).
+   (`localAuth.ts:96`), login `POST /auth/local-login`
+   (`localAuth.ts:255`). Every failed login gets one answer,
+   `SIGN_IN_FAILED_MESSAGE`, after the same bcrypt comparison, whether the
+   address has no account, only Google or Apple, or a wrong password, so it
+   never says which addresses have accounts or how they sign in (Issue #1717,
+   part 2). Register still answers `409` "Email is already in use" for a taken
+   address (`decisions.md`, 2026-12-17).
 
 Both OAuth providers share `handleOAuthCallback()` (`routes/auth.ts`). Since
 Issue #846 (plan [`PLAN_LINKED_SIGN_IN.md`](../plans/PLAN_LINKED_SIGN_IN.md))

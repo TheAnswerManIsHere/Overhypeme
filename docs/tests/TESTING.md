@@ -402,6 +402,20 @@ are typed stubs in the spec; the sign-up, the stored return-to, the email and
 onboarding are the real server's. Run it locally exactly as below, with
 `run e2e:loop` in place of `run e2e:auth`.
 
+The list-email journey (`e2e/authJourneyEmailList.spec.ts`, launch Phase 12's
+*Definition of Done*; Issue #1513) runs with `e2e:auth`, whose `authJourney`
+filter its name matches: a member ticks Fact of the Day at onboarding, the
+day's send emails them, they follow that email's unsubscribe link in a fresh
+browser, and the next day's send emails them nothing. The send runs at most
+once per New York day and the server spends the real day a few minutes after
+boot, so the launcher also serves a **Fact of the Day control**
+(`src/testing/factOfTheDayControl.ts`) on `127.0.0.1` at the API's port + 1000
+(9081 here and in CI; `E2E_FACT_OF_THE_DAY_CONTROL` overrides the address the
+spec calls). Each `POST /fact-of-the-day/next-day` adds one live fact if the
+database has none, runs the real `runDailyFactOfTheDay` for the New York day
+after the latest recorded send, and answers once that run's emails have left
+the queue. It adds no setting to the launcher's environment.
+
 To run it locally:
 
 ```sh

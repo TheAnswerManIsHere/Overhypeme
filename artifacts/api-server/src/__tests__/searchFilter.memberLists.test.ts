@@ -71,8 +71,8 @@ async function fact(text: string, submittedById?: string): Promise<number> {
   return row.id;
 }
 
-async function memes(ownerId: string, rows: { factId: number; caption: string | null; isPublic?: boolean; deleted?: boolean }[]): Promise<{ id: number; slug: string }[]> {
-  const stamp = await deletionStamp();
+async function memes(ownerId: string, rows: { factId: number; caption: string | null; isPublic?: boolean; deleted?: boolean }[], deletedAt?: Date): Promise<{ id: number; slug: string }[]> {
+  const stamp = await deletionStamp(deletedAt);
   const values = rows.map((r) => {
     const slug = generatePermalinkSlug();
     return {
@@ -244,7 +244,10 @@ describe("Library: Recently deleted", () => {
     const app = makeApp();
     const me = await createUser("Deleter");
     const f = await fact(`{NAME} folds ${K} spacetime`);
-    const [target] = await memes(me.id, [{ factId: f, caption: `Pal${RUN} folds ${K} spacetime`, deleted: true }]);
+    // Deleted a minute before the rest, so it is strictly the oldest: deletions
+    // stamped in the same millisecond tie, and the database orders a tie at the
+    // cap as it likes (#1936).
+    const [target] = await memes(me.id, [{ factId: f, caption: `Pal${RUN} folds ${K} spacetime`, deleted: true }], new Date(Date.now() - 60_000));
     // Newer deletions beyond the 200 the list shows.
     await memes(me.id, Array.from({ length: 201 }, () => ({ factId: f, caption: `Someone ${K} filler`, deleted: true })));
     const oh = await overhype(me.id, f, `Rex${RUN}`, { deleted: true });

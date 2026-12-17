@@ -13,6 +13,13 @@
 
 ---
 
+### 2026-12-17 · A failed sign-in says the same thing for every address; sign-up still says an address is taken (Issue #1717, part 2; Q12: 1, Q13: 1)
+- **Decision:** every failed email-and-password sign-in answers `401` "Invalid email or password. If you signed up with Google or Apple, use that button instead.", whether the address has no account, the account has only Google or Apple, or the password is wrong, and each spends the same bcrypt comparison (`SIGN_IN_FAILED_MESSAGE`, `hashToCompareWithoutAccount`, `routes/localAuth.ts`). Sign-up keeps `409` "Email is already in use" for a taken address, bounded by its per-network limit (10 an hour).
+- **Why:** David asked for the industry's best practice (2026-12-17). The OWASP Authentication Cheat Sheet, *Authentication and Error Messages*, says sign-in "must respond with a generic error message" whether the password was wrong or the account does not exist, and warns that a quick exit for an unknown account is itself a timing leak. For sign-up it says the same approach "can be applied", treats generic messages as a user-experience cost to weigh against "the criticality of the application and its data", and names rate limiting as the protection where the experience must be kept. Here, a generic sign-up answer would mean no new member is signed in until they click an emailed link, a step added for everyone to hide which addresses use a meme site. The pointer to Google and Apple is said to every failed sign-in, so it discloses nothing.
+- **Considered:** a bare "Invalid email or password" (Q12: 2), which strands a Google-only member who types a password; a "check your email" sign-up (Q13: 2), which is feature work changing the sign-up flow.
+- **Not covered:** a suspended account's answer is still given only after the right password, as before; the signed-in email change's "Email is already in use" (`routes/users.ts`) is limited to 5 an hour per account and left as it is.
+- **Revisit if:** sign-up moves to verify-before-sign-in for another reason, or an account's existence becomes sensitive (an audience whose membership itself is private).
+
 ### 2026-12-17 · A push to `main` reuses the merged PR's results when it tested exactly the same tree (Q5)
 - **Decision:** A push to `main` skips `Test`, `Frontend Test` and the browser
   shards only when the merged PR's last full, green run recorded exactly the
