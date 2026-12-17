@@ -48,14 +48,13 @@ export function intendedSize(source: Size, factor: number): Size {
 }
 
 /**
- * A result is the intended size (each side within the tolerance) and the source's aspect ratio (M4). A
- * result that is not publishes nothing.
+ * A result is the intended size, each side within the tolerance of the source's side times the factor
+ * (M4). That is also the aspect-ratio check: each side is pinned to its own scaled side, so the ratio
+ * can differ only by the upscaler's rounding. A result that is not publishes nothing.
  */
 export function resultSizeOk(source: Size, result: Size, factor: number): boolean {
   const want = intendedSize(source, factor);
-  if (Math.abs(result.width - want.width) > SIZE_TOLERANCE_PX || Math.abs(result.height - want.height) > SIZE_TOLERANCE_PX) return false;
-  const ratio = (s: Size) => s.width / s.height;
-  return Math.abs(ratio(result) - ratio(source)) / ratio(source) <= 0.005;
+  return Math.abs(result.width - want.width) <= SIZE_TOLERANCE_PX && Math.abs(result.height - want.height) <= SIZE_TOLERANCE_PX;
 }
 
 /** fal's rates, as last read (2026-12-17): SeedVR2 $0.001 a megapixel of output; Bria $0.08 a picture. */

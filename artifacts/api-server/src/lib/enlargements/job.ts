@@ -119,8 +119,9 @@ export const enlargementHandler: JobHandler = {
     // The stored unmarked original, at full size (M4). The friend's or member's photo is never read again.
     let original: Buffer;
     try {
-      const [bytes] = await (await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(source.storagePath))).download();
-      original = bytes;
+      const res = await storage.downloadObject(await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(source.storagePath)), 0);
+      if (!res.ok) throw new Error(`storage answered ${res.status}`);
+      original = Buffer.from(await res.arrayBuffer());
     } catch (err) {
       return retry(`the original could not be read (${err instanceof Error ? err.message : String(err)})`);
     }
