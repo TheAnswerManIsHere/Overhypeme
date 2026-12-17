@@ -407,30 +407,45 @@ describe("a caller that arrives while the first verification is still running (#
     assert.equal(stripe.calls(), 1, "the second caller joins the one retrieval rather than starting its own");
   });
 
-  it("joins it and, when it fails, is refused without a retrieval or a mode read of its own", async () => {
-    // The flood property the boundary pre-check exists for still holds while an
-    // attempt is in flight: callers wait on the one attempt, then take its answer.
+  it("joins it and, when it fails after the throttle window, takes that attempt's own failure at both boundaries", async () => {
+    // Codex, PR #1979 round 1: an attempt is stamped when it starts, and a
+    // Stripe timeout (10 s) outlasts the 5 s window, so an outcome rebuilt from
+    // the clock reads "no refusal" once the window has passed. The caller joins
+    // the attempt in `verifyStripeAccount` instead, which hands it the attempt's
+    // own rejection however long the attempt took.
     process.env.STRIPE_SECRET_KEY_TEST = "sk_test_correct";
     process.env.STRIPE_PUBLISHABLE_KEY_TEST = "pk_test_x";
     process.env.STRIPE_ACCOUNT_ID_TEST = "acct_expected";
-    const stripe = gatedRetriever(() => { throw new Error("network down"); });
+    // A retrieval after the first would succeed, so an accidental retry cannot pass as a refusal.
+    let failNext = true;
+    const stripe = gatedRetriever(() => {
+      if (failNext) { failNext = false; throw new Error("network down"); }
+      return "acct_expected";
+    });
 
     const first = verifyStripeAccount({ liveMode: false, secretKey: "sk_test_correct" });
     await stripe.started;
     const readsBefore = __strictModeReadsForTests();
-    let settledEarly = 0;
-    const joiners = Array.from({ length: 10 }, () => getStripeSync().then(
-      () => null,
-      (err: unknown) => { settledEarly++; return err; },
-    ));
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(settledEarly, 0, "no joiner is answered while the attempt it joined is still running");
-    stripe.release();
+    const settle = (p: Promise<unknown>) => p.then(() => null, (err: unknown) => err);
+    const clients = Array.from({ length: 5 }, () => settle(getVerifiedStripeClient()));
+    const syncs = Array.from({ length: 5 }, () => settle(getStripeSync()));
+    await new Promise((r) => setTimeout(r, 20)); // every caller is parked in the join
+
+    const realNow = Date.now;
+    Date.now = () => realNow() + VERIFY_THROTTLE_MS + 1_000; // the attempt outlasts the window...
+    restores.push(() => { Date.now = realNow; });
+    stripe.release(); // ...and then fails
 
     await assert.rejects(() => first, (err: Error) => err instanceof StripeUnverifiedError);
-    for (const err of await Promise.all(joiners)) assert.ok(err instanceof StripeUnverifiedError, String(err));
-    assert.equal(stripe.calls(), 1, "ten joiners make no retrieval of their own");
-    assert.equal(__strictModeReadsForTests(), readsBefore, "and no direct-row mode read");
+    for (const err of [...(await Promise.all(clients)), ...(await Promise.all(syncs))]) {
+      assert.ok(err instanceof StripeUnverifiedError, String(err));
+      assert.match((err as Error).message, /Could not verify the Stripe account for test mode: network down/, "the attempt's own failure, not the throttle's");
+    }
+    assert.equal(stripe.calls(), 1, "no caller makes a retrieval of its own");
+    // One strict read per client-boundary caller (its construction read, as on
+    // every call), and the sync boundary's burst shares at most one.
+    const reads = __strictModeReadsForTests() - readsBefore;
+    assert.ok(reads >= 5 && reads <= 6, `five client reads and at most one shared sync read, got ${reads}`);
   });
 });
 
