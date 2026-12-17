@@ -9,6 +9,8 @@ import { HY, HYPIUM } from "@/lib/creditWord";
 export const LEGENDARY_PERK = {
   watermark: "No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)",
   private: "Private memes and Overhypes, only you can see them",
+  // Members-only looks (Phase 17 plan 3, L6; Q80: 3): on Pricing, the offers and help in the release that locks them.
+  looks: "Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting",
   // The monthly redo (Phase 17 plan 2, C7), on Pricing and in help only once it works.
   redo: `One redo each membership month: return an Overhype you're not happy with and get its ${HY} back`,
   memeLimit: `Save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} memes a day`,
@@ -22,6 +24,7 @@ export type LegendaryPerkKey = keyof typeof LEGENDARY_PERK;
 export const LEGENDARY_PERKS = [
   LEGENDARY_PERK.watermark,
   LEGENDARY_PERK.private,
+  LEGENDARY_PERK.looks,
   LEGENDARY_PERK.redo,
   LEGENDARY_PERK.memeLimit,
   LEGENDARY_PERK.noAds,
@@ -35,7 +38,7 @@ export const LEGENDARY_REDO_SHORT = "One redo each membership month.";
 export const LEGENDARY_CREDITS_PERK = `${HYPIUM} every month`;
 
 /** The short form after a credits lead: what else Legendary gives, in a few words. */
-export const LEGENDARY_GIST_TAIL = "No watermark, no ads, private memes and Overhypes.";
+export const LEGENDARY_GIST_TAIL = "Every look, no watermark, no ads, private memes and Overhypes.";
 
 /** The short form: the pricing page's Legendary gist, and the Free plan's nudge. */
 export const LEGENDARY_GIST = `${LEGENDARY_CREDITS_PERK}. ${LEGENDARY_GIST_TAIL}`;

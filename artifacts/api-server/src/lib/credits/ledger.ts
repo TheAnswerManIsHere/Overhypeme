@@ -96,8 +96,15 @@ export async function openLots(userId: string, live: boolean, executor: Executor
  */
 export async function nextPictureIsFree(userId: string, executor: Executor = db, live?: boolean): Promise<boolean> {
   const [oldest] = await openLots(userId, await resolveCreditMode(live, executor), executor);
-  if (!oldest) return false;
-  const [lot] = await executor.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, oldest.lotId)).limit(1);
+  return oldest ? lotIsFree(oldest.lotId, executor) : false;
+}
+
+/**
+ * Whether a lot is the member's free Hy (`free_grant`): the one definition of "the free picture", read by the
+ * question above and by the spend that decides a members-only look on the lot it drew (Phase 17 plan 3, L1).
+ */
+export async function lotIsFree(lotId: number, executor: Executor = db): Promise<boolean> {
+  const [lot] = await executor.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, lotId)).limit(1);
   return lot?.kind === "free_grant";
 }
 

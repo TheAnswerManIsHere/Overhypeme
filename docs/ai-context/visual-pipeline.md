@@ -253,6 +253,13 @@ beside the eval run rather than inside it (plan
   naming the evaluation picture's record as its source and `look_sample` in
   its snapshot), and recorded as the admin action `look_sample_set`.
   There is no new paid path: the drawing is the evaluation's.
+  Only the five members-only looks need one (Phase 17 plan 3, L7): a fresh
+  database, the Seed's included, has none, since migrations set no sample, so
+  `artifacts/api-server/scripts/check-look-samples.ts` (`checkLookSamples`) reads every active
+  members-only look on the database it is pointed at and fails on one whose
+  sample is unset, unreadable, not a picture or not public. A failing look is
+  given one by this same evaluation and promotion on that environment; a
+  passing look keeps its sample and provenance.
 - **The second judging edition** (the prompt tuner, part 1; plan
   `docs/plans/PLAN_PROMPT_TUNER.md`, *Proposed Design* B and C; migration
   0133). The two bullets above describe **edition 1**, which every set made

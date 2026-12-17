@@ -402,6 +402,20 @@ are typed stubs in the spec; the sign-up, the stored return-to, the email and
 onboarding are the real server's. Run it locally exactly as below, with
 `run e2e:loop` in place of `run e2e:auth`.
 
+The list-email journey (`e2e/authJourneyEmailList.spec.ts`, launch Phase 12's
+*Definition of Done*; Issue #1513) runs with `e2e:auth`, whose `authJourney`
+filter its name matches: a member ticks Fact of the Day at onboarding, the
+day's send emails them, they follow that email's unsubscribe link in a fresh
+browser, and the next day's send emails them nothing. The send runs at most
+once per New York day and the server spends the real day a few minutes after
+boot, so the launcher also serves a **Fact of the Day control**
+(`src/testing/factOfTheDayControl.ts`) on `127.0.0.1` at the API's port + 1000
+(9081 here and in CI; `E2E_FACT_OF_THE_DAY_CONTROL` overrides the address the
+spec calls). Each `POST /fact-of-the-day/next-day` adds one live fact if the
+database has none, runs the real `runDailyFactOfTheDay` for the New York day
+after the latest recorded send, and answers once that run's emails have left
+the queue. It adds no setting to the launcher's environment.
+
 To run it locally:
 
 ```sh
@@ -742,7 +756,12 @@ outright (`docs/ai-context/decisions.md`).
 
 - **`Classify changed paths`** — decides whether the heavy suites below can be
   skipped for a docs-only PR. Every failure path falls back to running
-  everything; push-to-main skips classification entirely.
+  everything. A push to `main` skips the path classification; it skips `Test`,
+  `Frontend Test` and the browser shards only when the merged PR's last full
+  green run tested exactly the tree now on `main` (the `Record tested tree`
+  job's `verified-tree` artifact), no `main is red` issue is open, and every
+  lookup succeeded, and otherwise runs everything (`scripts/ci-reuse.mjs`;
+  Issue #1971, David's Q5, 2026-12-17).
 - **`Build`** — install, validate migration snapshots, the repo-health guards
   (docs accuracy, codegen drift, manual tuning language, UAT format,
   project-sync label mapping and CI-classifier logic; the review-counting and
@@ -771,13 +790,13 @@ outright (`docs/ai-context/decisions.md`).
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
 - **`Rendering (<engine>)` and `Rendering gallery`** — advisory, never
-  required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`), and run on
-  a push to `main` only, never on a pull request (David, 2026-12-13: on every
-  PR push they queued the required shards behind them). They are their own
-  workflow, `.github/workflows/rendering.yml`, so a red cell is a red
-  `Rendering` run and never a red `Build` run on `main`; only the newest
-  merge is rendered (a run still going when the next merge lands is
-  cancelled), and "Run workflow" on the Actions tab runs it on any branch. Every page
+  required (#1839, `docs/plans/PLAN_CROSS_BROWSER_RENDERING.md`), and run
+  once a night on `main` (since Issue #1971; before that on every push to
+  `main`), never on a pull request (David, 2026-12-13: on every PR push they
+  queued the required shards behind them). They are their own workflow,
+  `.github/workflows/rendering.yml`, so a red cell is a red `Rendering` run
+  and never a red `Build` run on `main`, and "Run workflow" on the Actions
+  tab runs it on any branch. Every page
   in the accessibility inventory (`e2e/a11y/inventory.ts`, which `coverage.ts`
   holds to every route, so a new route is checked here too) at five screen
   sizes (iPhone- and Android-sized phones, iPad-sized tablet, laptop,
@@ -802,7 +821,10 @@ outright (`docs/ai-context/decisions.md`).
   `Test`, `Frontend Test` or `E2E Smoke` failed, it opens the one issue
   titled `main is red` (label `main-red`, assigned to the repository's owner,
   which is how GitHub notifies him) or comments on it when it is already
-  open; when all four pass on the newest commit it closes the issue. The
+  open; when all four pass on the newest commit it closes the issue. `Test`
+  and `Frontend Test` skipped because the push reused the merged PR's run
+  count as passed, with that run named as the evidence, and never close the
+  issue: only a full run does. The
   decision is `scripts/main-health.mjs`. An open `main is red` issue is read
   before a merge: a failure it names is fixed or shown to be a flake first.
 

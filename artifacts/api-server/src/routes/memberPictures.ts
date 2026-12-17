@@ -37,6 +37,7 @@ import { liveContent } from "../lib/contentVisibility";
 import { setNoStore } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { countryOf, someoneElseAvailability } from "../lib/memberPictures/someoneElse";
+import { activeMembersOnlyLooks, lookAccessFor } from "../lib/memberPictures/looks";
 
 const router: IRouter = Router();
 
@@ -239,8 +240,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
   const factId = idParam.safeParse(req.params["factId"]);
   if (!factId.success) { res.status(400).json({ error: "Invalid fact" }); return; }
   const live = await readCreditMode(db); // one read for both credit readers
-  const [gags, credits, nextIsFree, someoneElse] = await Promise.all([
+  const [gags, credits, nextIsFree, someoneElse, styledLooks, membersOnly] = await Promise.all([
     availableGags(factId.data), creditBalance(req.user.id, db, live), nextPictureIsFree(req.user.id, db, live), someoneElseAvailability(req),
+    can(principalFromRequest(req), "styled_looks"), activeMembersOnlyLooks(),
   ]);
   // An example with a placed oval is shown as its saved copy with the oval baked in (#1910).
   const placed = await validFaceMasks(gags.flatMap((g) => Object.values(g.examples)).filter((id): id is number => id != null));
@@ -267,6 +269,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
     // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1): the switch and the
     // request's country. The reason is shown only when it is the country.
     someoneElse,
+    // Which looks this member may not pick now, and whether their free picture opens them (Phase 17 plan 3,
+    // L4): the same predicate the command's early check uses. The page never derives a lock from the tier.
+    looks: lookAccessFor(membersOnly.map((l) => l.id), { styledLooks, nextIsFree }),
   });
 });
 
@@ -325,6 +330,8 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
       mayBePrivate: body.data.isPublic === false ? await can(principalFromRequest(req), "meme_private_visibility") : false,
       ...(body.data.watermark !== undefined ? { watermark: body.data.watermark } : {}),
       mayRemoveWatermark: body.data.watermark === false ? await can(principalFromRequest(req), "remove_watermark") : false,
+      // Read once, here, at admission (Phase 17 plan 3, L3).
+      mayUseStyledLooks: await can(principalFromRequest(req), "styled_looks"),
       country: countryOf(req),
     });
     const [state] = await statesFor(req.user.id, [handle.attemptId]);

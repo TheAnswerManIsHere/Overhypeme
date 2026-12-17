@@ -75,6 +75,9 @@ export const FEATURE_KEYS = [
   "ads_free",
   // Leave "overhype.me" off a meme or an Overhype (Q41, decisions.md 2026-11-25; migration 0181).
   "remove_watermark",
+  // Pick the five styled looks for an Overhype; a member's free picture may use any look (Q80: 3; Phase 17
+  // plan 3, L1; migration 0237).
+  "styled_looks",
 ] as const;
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number];

@@ -116,10 +116,11 @@ advances that harvest's window. Its block goes in the maintenance report (#1933)
   to `main` (the last two since 2026-10-21), and the `main` ruleset also
   requires the `Review gate` status (since 2026-11-11; `claude-core.md`,
   *Shared judgement on a review round*). `E2E Smoke` is one job standing
-  for six parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13). The advisory `Rendering` checks are their own workflow and run on a push to `main` only. A failed required job on `main` opens the `main is red` issue (the `Main health` job; `TESTING.md`), which is read before any merge. The workflow runs
-  on `pull_request: [opened, synchronize, reopened, edited]` with
-  `cancel-in-progress`, so editing a PR body while a run is in flight cancels
-  it and starts a replacement — a restart, nothing worse.
+  for six parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13). The advisory `Rendering` checks are their own workflow and run once a night on `main`. A push to `main` reuses the merged PR's results, rather than running the heavy suites again, only when that PR's full green run tested exactly the tree now on `main` (`TESTING.md`). A failed required job on `main` opens the `main is red` issue (the `Main health` job; `TESTING.md`), which is read before any merge. The workflow runs
+  on `pull_request: [opened, synchronize, reopened]` with
+  `cancel-in-progress`; editing a PR's title or body restarts none of it (since
+  Issue #1971): an edit re-runs only the `PR body (UAT format)` check, whose
+  red holds a merge at close-out, and a retarget starts no run.
 - **`.mcp.json`** declares Firecrawl; the key policy is the core's.
 - **fal.ai is a claude.ai connector** (`mcp__Fal_ai__*`, OAuth, so not in
   `.mcp.json`): on any AI image or video work, its catalogue, schemas and

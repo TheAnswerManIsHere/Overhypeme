@@ -71,3 +71,43 @@ describe("A look's sample reads as an example, never a preview of this fact (pla
     expect(screen.queryByTestId("ai-picture-example-mark")).toBeNull();
   });
 });
+
+describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
+  const looks = [sampled("anime", "Anime"), sampled("caricature", "Caricature")];
+
+  it("lists every look, marks the locked ones Legendary, and shows no line when nothing is free", () => {
+    render(<StylePicker {...props} looks={looks} value={null} locked={new Set(["anime"])} />);
+    const options = [...screen.getByTestId("ai-picture-style").querySelectorAll("option")].map((o) => o.textContent);
+    expect(options).toEqual(["No style (photoreal)", "Anime (Legendary)", "Caricature"]);
+    expect(screen.queryByTestId("ai-picture-style-free-line")).toBeNull();
+  });
+
+  it("choosing a locked look opens the offer naming it, shows its sample to browse, and keeps the selection", () => {
+    const onChange = vi.fn();
+    const onLockedLook = vi.fn();
+    render(<StylePicker {...props} onChange={onChange} looks={looks} value={null} locked={new Set(["anime"])} onLockedLook={onLockedLook} />);
+    fireEvent.change(screen.getByTestId("ai-picture-style"), { target: { value: "anime" } });
+    expect(onLockedLook).toHaveBeenCalledWith(expect.objectContaining({ id: "anime", label: "Anime" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId("ai-picture-style-sample")).toBeTruthy();
+    expect(screen.getByTestId("ai-picture-style-locked").textContent).toContain("Anime comes with Legendary. Your Overhype stays on No style.");
+    fireEvent.click(screen.getByTestId("ai-picture-style-legendary"));
+    expect(onLockedLook).toHaveBeenCalledTimes(2);
+    // An open look is chosen as before, and the browse ends.
+    fireEvent.change(screen.getByTestId("ai-picture-style"), { target: { value: "caricature" } });
+    expect(onChange).toHaveBeenCalledWith("caricature");
+  });
+
+  it("while the next Overhype is free nothing is locked and the line says so; Legendary sees no locks and no line", () => {
+    const { rerender } = render(<StylePicker {...props} looks={looks} value={null} locked={new Set()} freePictureOpensLooks />);
+    expect(screen.getByTestId("ai-picture-style-free-line").textContent).toBe("Your free Overhype can use any look. After that, looks come with Legendary.");
+    expect([...screen.getByTestId("ai-picture-style").querySelectorAll("option")].some((o) => /Legendary/.test(o.textContent ?? ""))).toBe(false);
+    rerender(<StylePicker {...props} looks={looks} value={null} locked={new Set()} freePictureOpensLooks={false} />);
+    expect(screen.queryByTestId("ai-picture-style-free-line")).toBeNull();
+  });
+
+  it("a selection that became locked says so, with the offer", () => {
+    render(<StylePicker {...props} looks={looks} value="anime" locked={new Set(["anime"])} onLockedLook={vi.fn()} />);
+    expect(screen.getByTestId("ai-picture-style-locked").textContent).toContain("Anime comes with Legendary. Pick another look to make this Overhype.");
+  });
+});

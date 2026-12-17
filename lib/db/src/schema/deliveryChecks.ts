@@ -2,7 +2,7 @@ import { pgTable, varchar, text, boolean, timestamp } from "drizzle-orm/pg-core"
 
 /**
  * The delivery checks' current results (Operations watch, Phase 1; plan
- * `docs/plans/PLAN_OPS_CANARY.md`; Issue #1982; migration 0237).
+ * `docs/plans/PLAN_OPS_CANARY.md`; Issue #1982; migration 0238).
  *
  * One row per check (`artifacts/api-server/src/lib/deliveryChecks/table.ts`): the hourly signed Stripe
  * heartbeat in this environment, and, in production, the outside probe of the
@@ -11,7 +11,7 @@ import { pgTable, varchar, text, boolean, timestamp } from "drizzle-orm/pg-core"
  * before and independently of any write here, and a missing or unreadable row
  * is shown as such on Operations, never read as a pass.
  */
-/** Typed in code, not by a CHECK (migration 0237 says why). */
+/** Typed in code, not by a CHECK (migration 0238 says why). */
 export const DELIVERY_CHECK_STATUSES = ["never", "pending", "passing", "failing", "not_running", "interrupted", "asleep"] as const;
 export type DeliveryCheckStatus = typeof DELIVERY_CHECK_STATUSES[number];
 

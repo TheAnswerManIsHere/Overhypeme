@@ -1759,7 +1759,8 @@ describe("The drawing screen's show (plan PLAN_DRAWING_SHOW.md)", () => {
   it("the Overhype page's typical time is the measured time of the engine that look routes to, drawn from a photo; none when unmeasured, unknown or signed out (plan PLAN_OVERHYPE_GUIDANCE.md)", async () => {
     const { lookStylesTable } = await import("@workspace/db/schema");
     const LOOK = `test-guidance-look-${RUN}`;
-    await db.insert(lookStylesTable).values({ id: LOOK, label: "Guidance look", promptSuffix: "Rendered as a watercolour.", promptSuffixReference: "Repainted as a watercolour.", isActive: true });
+    // Open to everyone: this test is about timing, not the members-only rule (Phase 17 plan 3, L1).
+    await db.insert(lookStylesTable).values({ id: LOOK, label: "Guidance look", promptSuffix: "Rendered as a watercolour.", promptSuffixReference: "Repainted as a watercolour.", isActive: true, membersOnly: false });
     try {
       const userId = await newMember(0);
       const typical = async (look?: string) => {

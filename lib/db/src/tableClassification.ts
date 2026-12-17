@@ -85,7 +85,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
     // Seeded by migration 0057 onward; no admin route writes it.
     columns: {
       key: ["id"],
-      code: ["label", "description", "prompt_suffix", "prompt_suffix_reference", "preview_image_path", "sort_order", "is_active"],
+      code: ["label", "description", "prompt_suffix", "prompt_suffix_reference", "preview_image_path", "sort_order", "is_active", "members_only"],
       admin: [],
       runtime: ["created_at", "updated_at"],
     },
@@ -127,7 +127,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // The health-transition record (0228; plan PLAN_PHASE18_SEED.md, increment 2):
   // each change of the operational-health verdict, kept 30 days.
   health_transitions: { class: "runtime" },
-  // The delivery checks' current results (0237; plan PLAN_OPS_CANARY.md):
+  // The delivery checks' current results (0238; plan PLAN_OPS_CANARY.md):
   // one row per check, current state only.
   delivery_check_results: { class: "runtime" },
   item_status_records: { class: "product" },

@@ -16,13 +16,28 @@ const NAMES = {
   "e2e-smoke": "E2E Smoke",
 };
 
-/** `needs` as GitHub gives it: { job: { result } }. */
+// The suites a push to `main` may skip by reusing the merged PR's run.
+const REUSABLE = new Set(["test", "frontend-test"]);
+
+/**
+ * `needs` as GitHub gives it: { job: { result, outputs } }. The `changes`
+ * job is read only for its `reused-run` output (Issue #1971, Q5): when it
+ * says the merged PR's full green run tested exactly this tree, the suites
+ * it skipped deliberately count as passed, with that run as the evidence.
+ * Any other skipped or cancelled job says nothing about `main` either way.
+ */
 export function verdict(needs) {
-  const results = Object.entries(needs).map(([job, v]) => [job, v?.result]);
+  const reused = needs.changes?.result === "success" ? needs.changes?.outputs?.["reused-run"] || null : null;
+  const results = Object.entries(needs)
+    .filter(([job]) => job !== "changes")
+    .map(([job, v]) => [job, v?.result]);
   const failed = results.filter(([, r]) => r === "failure").map(([job]) => NAMES[job] ?? job);
   if (failed.length > 0) return { state: "red", failed };
-  if (results.length > 0 && results.every(([, r]) => r === "success")) return { state: "green", failed };
-  // A cancelled or skipped job says nothing about `main` either way.
+  const passed = ([job, r]) => r === "success" || (reused && REUSABLE.has(job) && r === "skipped");
+  if (results.length > 0 && results.every(passed)) {
+    const usedReuse = results.some(([, r]) => r === "skipped");
+    return usedReuse ? { state: "green", failed, reused } : { state: "green", failed };
+  }
   return { state: "unknown", failed };
 }
 
@@ -32,9 +47,10 @@ export function verdict(needs) {
  * older commit closes nothing: runs finish out of order, and a newer commit's
  * red run may have opened the issue.
  */
-export function decide({ state }, openIssue, isTip) {
+export function decide({ state, reused }, openIssue, isTip) {
   if (state === "red") return openIssue ? "comment" : "open";
-  if (state === "green" && openIssue && isTip) return "close";
+  // A reused result never closes the issue: only a full run on `main` does.
+  if (state === "green" && !reused && openIssue && isTip) return "close";
   return "none";
 }
 
@@ -51,7 +67,7 @@ function main() {
   const action = decide(v, openIssue, isTip);
   const short = SHA.slice(0, 7);
   const title = COMMIT_TITLE.split("\n")[0];
-  console.log(`main at ${short}: ${v.state}${v.failed.length ? ` (${v.failed.join(", ")})` : ""}; action: ${action}`);
+  console.log(`main at ${short}: ${v.state}${v.failed.length ? ` (${v.failed.join(", ")})` : ""}${v.reused ? `; suites reused from ${v.reused}` : ""}; action: ${action}`);
 
   const post = (path, body, method = "POST") => gh([path, "-X", method, "--input", "-"], JSON.stringify(body));
   const red = `\`main\` failed its checks at ${short} (${title}).\n\nFailed: ${v.failed.join(", ")}.\nRun: ${RUN_URL}`;

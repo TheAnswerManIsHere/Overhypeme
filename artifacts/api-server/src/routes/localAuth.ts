@@ -64,6 +64,23 @@ const REGISTER_IP_WINDOW_MS = 60 * 60 * 1000;
 // Generic throttle copy — never reveals whether an account exists.
 const GENERIC_THROTTLE_MESSAGE = "Too many attempts. Please try again in a few minutes.";
 
+// Every failed sign-in gets this one answer, whether the address has no
+// account, the account has no password (Google or Apple only) or the password
+// is wrong, so the answer never says which addresses have accounts or how they
+// sign in (Issue #1717, part 2; David, Q12, 2026-12-17). The pointer to Google
+// and Apple is said to everyone, so it reveals nothing.
+const SIGN_IN_FAILED_MESSAGE = "Invalid email or password. If you signed up with Google or Apple, use that button instead.";
+
+// A hash no password matches, compared when there is no account's hash to
+// compare against, so every failed sign-in spends the same bcrypt work and a
+// fast answer does not mark an address as unknown. Made at SALT_ROUNDS, the
+// cost every stored hash is made at, once, on first use.
+let noAccountHash: Promise<string> | null = null;
+function hashToCompareWithoutAccount(): Promise<string> {
+  noAccountHash ??= bcrypt.hash(crypto.randomBytes(32).toString("hex"), SALT_ROUNDS);
+  return noAccountHash;
+}
+
 function setSessionCookie(res: Response, sid: string) {
   const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
   // SameSite=None; Secure is required for the Replit preview iframe context.
@@ -280,28 +297,17 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
     .where(and(eq(usersTable.email, normalizedEmail), eq(usersTable.isActive, true)))
     .limit(1);
 
-  if (!user) {
-    res.status(401).json(memberRefusal("Invalid email or password"));
-    return;
-  }
-
-  if (!user.passwordHash) {
-    const linkedNames: string[] = [];
-    if (user.googleLinked) linkedNames.push("Google");
-    if (user.appleLinked) linkedNames.push("Apple");
-    if (linkedNames.length > 0) {
-      const methods = linkedNames.map((n) => `"Continue with ${n}"`).join(" or ");
-      const useProvider = `This account uses ${linkedNames.join(" and ")} sign-in. Please click ${methods} to log in.`;
-      res.status(401).json(memberRefusal(useProvider));
-    } else {
-      res.status(401).json(memberRefusal("This account does not have a password set. Please use your social sign-in method."));
-    }
+  // No account, or an account with no password: the same comparison runs and
+  // the same answer comes back as for a wrong password (Issue #1717, part 2).
+  if (!user || !user.passwordHash) {
+    await bcrypt.compare(password, await hashToCompareWithoutAccount());
+    res.status(401).json(memberRefusal(SIGN_IN_FAILED_MESSAGE));
     return;
   }
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
-    res.status(401).json(memberRefusal("Invalid email or password"));
+    res.status(401).json(memberRefusal(SIGN_IN_FAILED_MESSAGE));
     return;
   }
   // The password was right, so this was not a failed sign-in: give its
@@ -356,7 +362,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
       return;
     }
     if (err instanceof StaleSignInCredentialError) {
-      res.status(401).json(memberRefusal("Invalid email or password"));
+      res.status(401).json(memberRefusal(SIGN_IN_FAILED_MESSAGE));
       return;
     }
     throw err;

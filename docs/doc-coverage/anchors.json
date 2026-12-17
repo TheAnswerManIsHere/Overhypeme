@@ -935,7 +935,37 @@
     {
       "doc": "help/making-memes.md",
       "section": "How do I change how the text looks?",
-      "text": "Ratio",
+      "text": "Layout",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I change how the text looks?",
+      "text": "Horizontal",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I change how the text looks?",
+      "text": "Square",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "How do I change how the text looks?",
+      "text": "Vertical",
       "kind": "name",
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
@@ -1123,10 +1153,40 @@
     {
       "doc": "help/overhypes.md",
       "section": "How do I make an Overhype?",
-      "text": "Shape",
+      "text": "Layout",
       "kind": "name",
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Horizontal",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Square",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Vertical",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
       "channel": "text",
       "count": 1
     },
