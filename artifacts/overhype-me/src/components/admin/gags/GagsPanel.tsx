@@ -1002,13 +1002,15 @@ function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }
  * approved (Q55: 1) it says when the replacement takes over instead.
  */
 function outOfDateWords(o: GagExampleOutOfDate): string {
-  const why = o.olderEngine && o.olderPrompt
+  const provenance = o.olderEngine && o.olderPrompt
     ? `Drawn by an older engine (${o.olderEngine}) from an older prompt format.`
     : o.olderEngine
       ? `Drawn by an older engine (${o.olderEngine}).`
-      : "Drawn from an older prompt format.";
+      : o.olderPrompt ? "Drawn from an older prompt format." : null;
+  // A gag rewritten since it was drawn (Issue #1281), with or without an older engine or prompt.
+  const gag = o.olderGag ? "Drawn from an earlier version of this gag." : null;
   const next = o.replacementApproved ? "Its approved replacement goes live at Publish changes." : "Draw it again on Renders to replace it.";
-  return `${why} ${next}`;
+  return [provenance, gag, next].filter(Boolean).join(" ");
 }
 
 /**

@@ -16,7 +16,7 @@ import {
 } from "@workspace/db";
 import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, mapKinds, type FactGagsView, type GagExample, type GagExampleOutOfDate, type GagPictureRoles, type GagView, type PerKind } from "@workspace/api-zod";
 import { buildGagWorkingCards, gagRenderImageUrl } from "../reviewRenderScenarios";
-import { draftHoldsCurrentPick, drawnEngine, renderEngineIsCurrent, renderIsCurrent, renderPromptIsCurrent } from "../factAttention";
+import { draftHoldsCurrentPick, drawnEngine, publishedExampleIsCurrent, renderDrawsGag, renderEngineIsCurrent, renderPromptIsCurrent } from "../factAttention";
 import { engineById } from "../engineInterpreter";
 import { loadGags, normaliseGagContent, openReviewForFact } from "./resolver";
 import { fillState, isUntouchedPrefill } from "./prefill";
@@ -31,8 +31,9 @@ type LiveOf = Map<number, { gagId: number; kind: string }>;
 /**
  * Each example's picture, and for a live one, why it is out of date (Issue
  * #1368; a live example exists only on an approved fact, the badge's scope:
- * the database refuses published gag content on any other): the two halves of the badge's own check
- * (`renderIsCurrent`) and its replacement rule (`draftHoldsCurrentPick`), read
+ * the database refuses published gag content on any other): the three parts of the badge's own check
+ * (`publishedExampleIsCurrent`: engine, prompt, and the gag version it drew,
+ * Issue #1281) and its replacement rule (`draftHoldsCurrentPick`), read
  * in SQL, so the line and "Example stale" cannot disagree.
  */
 async function examples(ids: number[], gagIdOf: Map<number, number>, liveOf: LiveOf): Promise<Map<number, GagExample>> {
@@ -61,16 +62,19 @@ async function outOfDateOf(liveOf: LiveOf): Promise<Map<number, GagExampleOutOfD
   const out = new Map<number, GagExampleOutOfDate>();
   if (liveOf.size === 0) return out;
   const values = sql.join([...liveOf].map(([attemptId, { gagId, kind }]) => sql`(${attemptId}::int, ${gagId}::int, ${kind}::text)`), sql`, `);
-  const res = await db.execute<{ id: number; engine_ok: boolean; prompt_ok: boolean; engine_id: string; replaced: boolean }>(sql`
-    SELECT a.id, ${renderEngineIsCurrent} AS engine_ok, ${renderPromptIsCurrent} AS prompt_ok, ${drawnEngine} AS engine_id,
+  const res = await db.execute<{ id: number; engine_ok: boolean; prompt_ok: boolean; gag_ok: boolean; engine_id: string; replaced: boolean }>(sql`
+    SELECT a.id, ${renderEngineIsCurrent} AS engine_ok, ${renderPromptIsCurrent} AS prompt_ok,
+      ${renderDrawsGag(sql`g.approved_content`)} AS gag_ok, ${drawnEngine} AS engine_id,
       ${draftHoldsCurrentPick(sql`v.gag_id`, sql`v.kind`)} AS replaced
     FROM (VALUES ${values}) AS v(attempt_id, gag_id, kind)
     JOIN image_prompt_attempts a ON a.id = v.attempt_id
-    WHERE NOT ${renderIsCurrent}`);
+    JOIN fact_gags g ON g.id = v.gag_id
+    WHERE NOT ${publishedExampleIsCurrent}`);
   for (const r of res.rows) {
     out.set(Number(r.id), {
       olderEngine: r.engine_ok ? null : engineDisplayName(r.engine_id),
       olderPrompt: !r.prompt_ok,
+      olderGag: !r.gag_ok,
       replacementApproved: r.replaced === true,
     });
   }

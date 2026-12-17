@@ -75,6 +75,8 @@ interface RenderOpts {
   generation?: string | null;
   plan?: boolean;
   at?: Date;
+  /** The gag content the render drew; the fixture gag's published content when omitted. */
+  gag?: unknown;
 }
 
 /** One render of a fact: finished (picture or error) or queued, with its recorded provenance. */
@@ -94,7 +96,8 @@ async function render(factId: number, gagId: number | null, o: RenderOpts = {}):
     sourceImageAnalysis: {} as never,
     identityPolicy: {} as never,
     renderControls: {} as never,
-    factEnrichmentSnapshot: buildPlaceholderFactEnrichment() as never,
+    // What a gag render records: the content it drew (reviewRenderScenarios.ts).
+    factEnrichmentSnapshot: { visualPromptStrategyOverride: o.gag ?? buildPlaceholderGag() } as never,
     archetypeStrategyVersion: "v2",
     visualPlan: o.plan ? ({ legacy: true } as never) : null,
     compiledPrompt: o.queued ? null : (o.generation === null
@@ -287,6 +290,67 @@ describe("the needs-attention checks (2C)", () => {
       await expectReasons(otherKind.factId, ["example_stale"]);
     });
 
+    /**
+     * Issue #1281: a job can rewrite a published gag's content without a save
+     * (the cast fill, PLAN_GAG_DIRECT_RENDER.md E). Its pictures are then drawn
+     * from an earlier version of the gag, whatever engine and prompt drew them.
+     */
+    describe("an example drawn from an earlier version of its gag (Issue #1281)", () => {
+      /** Rewrite the gag's published content in place, as the cast fill does: no save, no draft. */
+      async function rewriteInPlace(gagId: number, content: unknown): Promise<void> {
+        await db.update(factGagsTable).set({ approvedContent: content as never }).where(eq(factGagsTable.id, gagId));
+      }
+      const rewritten = { ...buildPlaceholderGag("A different scene, after a rewrite"), cast: [{ label: "Hero", description: "the one in the fact" }] };
+
+      it("trips Example stale, in the row and the filter, and the bulk redraw takes every kind", async () => {
+        const { factId, gagId } = await healthyFact();
+        await expectReasons(factId, []);
+        await rewriteInPlace(gagId, rewritten);
+        await expectReasons(factId, ["example_stale"]);
+        assert.deepEqual((await redrawTargets([factId])).map((t) => [t.kind, t.why]).sort(), GAG_EXAMPLE_KINDS.map((k) => [k, "stale"]).sort());
+      });
+
+      it("a cast added alone counts as a new version; whitespace at the edges and an admin-only field do not", async () => {
+        const cast = await healthyFact();
+        await rewriteInPlace(cast.gagId, { ...buildPlaceholderGag(), cast: [{ label: "Hero", description: "the one in the fact" }] });
+        await expectReasons(cast.factId, ["example_stale"]);
+        const same = await healthyFact();
+        await rewriteInPlace(same.gagId, { ...buildPlaceholderGag(`  ${buildPlaceholderGag().coreSceneOverride}\n`), adminNote: "not part of the picture" });
+        await expectReasons(same.factId, []);
+      });
+
+      it("a render of the rewritten version, published, clears it; a draft pick of it clears it before Publish", async () => {
+        const republished = await liveFact();
+        await rewriteInPlace(republished.gagId, rewritten);
+        await publishSet(republished.factId, republished.gagId, [{ gag: rewritten }, { gag: rewritten }, { gag: rewritten }]);
+        await expectReasons(republished.factId, []);
+        const picked = await healthyFact();
+        await rewriteInPlace(picked.gagId, rewritten);
+        await pickReplacements(picked.factId, picked.gagId, GAG_EXAMPLE_KINDS, { gag: rewritten });
+        await expectReasons(picked.factId, []);
+        assert.deepEqual(await redrawTargets([picked.factId]), []);
+      });
+
+      it("a draft pick drawn from the earlier version is no replacement", async () => {
+        const { factId, gagId } = await healthyFact();
+        await rewriteInPlace(gagId, rewritten);
+        await pickReplacements(factId, gagId, GAG_EXAMPLE_KINDS);
+        await expectReasons(factId, ["example_stale"]);
+        assert.equal((await redrawTargets([factId])).length, GAG_EXAMPLE_KINDS.length);
+      });
+
+      it("the Gags view's line names the earlier version, alone or with an older engine, and agrees with the badge", async () => {
+        const { factId, gagId } = await liveFact();
+        await publishSet(factId, gagId, [{ engine: "nano-banana-2" }, {}, {}]);
+        await rewriteInPlace(gagId, rewritten);
+        const view = await buildFactGagsView(factId);
+        const l = GAG_EXAMPLE_KINDS.map((k) => view!.gags[0]!.roles[k].live?.outOfDate ?? null);
+        assert.deepEqual(l[0], { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: true, replacementApproved: false });
+        assert.deepEqual(l[1], { olderEngine: null, olderPrompt: false, olderGag: true, replacementApproved: false });
+        assert.ok((await reasonsOf(factId)).includes("example_stale"));
+      });
+    });
+
     it("covers a deactivated fact, and ignores a removed gag's examples", async () => {
       const off = await liveFact();
       await publishSet(off.factId, off.gagId, [{ engine: "nano-banana-2" }]);
@@ -321,12 +385,12 @@ describe("the needs-attention checks (2C)", () => {
         const f = await liveFact();
         await publishSet(f.factId, f.gagId, [{ engine: "nano-banana-2" }, { generation: "v10" }, {}]);
         const [engineOld, promptOld, current] = await expectAgreement(f.factId);
-        assert.deepEqual(engineOld, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false });
-        assert.deepEqual(promptOld, { olderEngine: null, olderPrompt: true, replacementApproved: false });
+        assert.deepEqual(engineOld, { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: false, replacementApproved: false });
+        assert.deepEqual(promptOld, { olderEngine: null, olderPrompt: true, olderGag: false, replacementApproved: false });
         assert.equal(current, null);
         const both = await liveFact();
         await publishSet(both.factId, both.gagId, [{ engine: "nano-banana-2", generation: null, plan: true }]);
-        assert.deepEqual((await expectAgreement(both.factId))[0], { olderEngine: "Nano Banana 2", olderPrompt: true, replacementApproved: false });
+        assert.deepEqual((await expectAgreement(both.factId))[0], { olderEngine: "Nano Banana 2", olderPrompt: true, olderGag: false, replacementApproved: false });
       });
 
       it("matches the badge on every provenance case: pre-routing, fallback, unrecorded generation", async () => {
@@ -352,7 +416,7 @@ describe("the needs-attention checks (2C)", () => {
         const replaced = await liveFact();
         await publishSet(replaced.factId, replaced.gagId, [{ engine: "nano-banana-2" }]);
         await pickReplacements(replaced.factId, replaced.gagId, [GAG_EXAMPLE_KINDS[0]!]);
-        assert.deepEqual((await expectAgreement(replaced.factId))[0], { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: true });
+        assert.deepEqual((await expectAgreement(replaced.factId))[0], { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: false, replacementApproved: true });
         const staleReplacement = await liveFact();
         await publishSet(staleReplacement.factId, staleReplacement.gagId, [{ engine: "nano-banana-2" }]);
         await pickReplacements(staleReplacement.factId, staleReplacement.gagId, [GAG_EXAMPLE_KINDS[0]!], { engine: "nano-banana-2" });
