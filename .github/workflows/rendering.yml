@@ -7,17 +7,18 @@
 # looked the same as a broken `main`. And every merge started three 15 to 21
 # minute runners, so a burst of merges queued the required shards of open
 # pull requests behind them. Here a red cell is a red `Rendering` run and
-# nothing else, and only the newest merge is rendered: a run still going
-# when the next merge lands is cancelled in its favour.
+# nothing else.
 #
-# It runs on a push to `main`, never on a pull request (David, 2026-12-13).
+# It runs once a night on `main`, never on a pull request (David,
+# 2026-12-13); nightly rather than on every push to `main` since Issue #1971
+# (plan PLAN_CI_SPEED.md, Phase 1), as it was about a sixth of all CI minutes.
 # "Run workflow" on the Actions tab runs it on any branch on demand.
 name: Rendering
 
 on:
-  push:
-    branches:
-      - main
+  schedule:
+    # 07:23 UTC, the US night.
+    - cron: "23 7 * * *"
   workflow_dispatch:
 
 concurrency:
