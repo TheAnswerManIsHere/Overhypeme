@@ -491,6 +491,17 @@ So:
   (*Replit's Private preview switch*, below), which no amount of waking
   the app fixes; a bodyless `502`, a `404` or no answer means the app is
   down.
+- **The four answers, measured 2026-12-17** (Operations watch, Phase 1,
+  which reads them every hour from production): awake, `400` with the
+  app's JSON body (and `/api/healthz` `200`); stopped, a bodyless `502` for
+  about the first 11 minutes, then a `404` page "This project isn't
+  available right now" carrying an **Open in Replit** link; a wrong or
+  nonexistent dev address, the same `404` page but with **Go to Replit**,
+  which is what tells a sleeping Repl from a wrong address; the Private
+  preview switch on, the `307` above. The link sits about 12 KB into the
+  page. Should Replit reword that page, the hourly knock reads it as "could
+  not check" and rings: noise, never silence
+  (`artifacts/api-server/src/lib/deliveryChecks/probe.ts`, `classifyProbe`).
 - **A bodyless `502` is consistent with the app being off, and is not by
   itself the diagnosis.** The webhook route's own failures answer `400`
   with a body (`artifacts/api-server/src/app.ts`), so a bodyless `502`

@@ -86,7 +86,7 @@ All of it is readable without a log. In order:
 2. **Nothing is silently failing**: `https://overhype.me/api/health/alerts` is
    200. This is the address the uptime check calls; a 503 means a job lane, a
    recurring task, a stuck job or the Stripe comparison is unhealthy, or could
-   not be judged.
+   not be judged, or a Stripe delivery check is failing or has stopped.
 3. **The Operations page** (`/admin/operations`): every lane and recurring
    task healthy, the Stripe comparison healthy, read-only mode off, no new
    entry under recent incidents since the publish, and no unexplained entry
@@ -125,6 +125,37 @@ All of it is readable without a log. In order:
 7. **The phone**: no push from Pushover in the minutes after. An error the
    new release throws for the first time rings as *new or returning
    production error*.
+
+### The Stripe delivery checks' alerts (Operations watch, Phase 1)
+
+Every hour each environment updates one tagged test customer in its own
+Stripe sandbox and checks that Stripe's signed delivery of the resulting
+event was processed; production also knocks on the development site's
+payment address from outside at five past the hour
+([`PLAN_OPS_CANARY.md`](../plans/PLAN_OPS_CANARY.md)). Each alert rings once
+per episode and again only after a pass. What each means, and the first
+thing to read:
+
+- **Production / Development: Stripe's hourly delivery check failed** —
+  Stripe's event was not delivered within 15 minutes, only an admin replay
+  reached us, or the check refused to send because another destination could
+  receive the account's events. Operations → *Stripe delivery checks* gives
+  the reason; the endpoint's *Event deliveries* panel in Stripe's dashboard
+  shows each attempt's status.
+- **Development: Stripe cannot reach the payment address** — the outside
+  knock was answered by something other than the app (a `307` to Replit's
+  sign-in is the Private preview switch:
+  [`replit-environment.md`](../ai-context/replit-environment.md)).
+- **Could not check development Stripe delivery** — an answer that is
+  neither the app, an interception nor a sleeping Repl; a week of it rings
+  once more as a warning.
+- **…has stopped running** — a check has not judged an attempt for two
+  hours (production's own checks and the outside knock only; development's
+  heartbeat is watched by production's knock reading it).
+
+The development heartbeat's ring needs its own Sentry rule (environment
+`development`, tag `alert_source` = `canary_development`, to Pushover),
+since the phone rule covers production events only.
 
 A failure at steps 1 to 4 is the signal to choose a way back, below.
 
