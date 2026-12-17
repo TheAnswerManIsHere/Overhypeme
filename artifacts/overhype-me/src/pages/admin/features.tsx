@@ -124,7 +124,8 @@ export default function AdminFeatures() {
         </p>
 
         {/* Desktop table: one row per feature, one column per tier — hidden on small screens */}
-        <div className="hidden md:block overflow-x-auto rounded-lg border border-border">
+        {/* Scrolls sideways when the grid is wider than the window: a focusable region, so a keyboard can scroll it. */}
+        <div className="hidden md:block overflow-x-auto rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Feature permission grid">
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr className="bg-muted/60">

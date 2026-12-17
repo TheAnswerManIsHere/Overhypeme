@@ -241,6 +241,58 @@ export interface OverhypeView {
   canMakePrivate?: boolean;
   /** The owner's monthly redo for this picture (Phase 17 plan 2, C7): the server's one rule, read as it stands now. */
   redo?: OverhypeRedo;
+  /** "Max it" made a larger version (Phase 17 plan 3, M7): the "Maxed" label. */
+  maxed?: boolean;
+  /** What the full-screen view and a download open: the larger version once maxed, else the same as `imageUrl`. */
+  fullImageUrl?: string;
+  /** The owner's "Max it" for this picture (M10): the server's one rule, read as it stands now. */
+  maxIt?: OverhypeMaxIt;
+}
+
+/** Why "Max it" cannot start now: the server's reasons (`lib/enlargements/start.ts`). */
+export type MaxItReason =
+  | "not_found" | "not_entitled" | "not_available" | "over_limit" | "ai_paused"
+  | "off" | "location" | "account";
+
+export interface OverhypeMaxIt {
+  /** The picture's latest run. */
+  run: "none" | "queued" | "running" | "done" | "failed";
+  /** Member words for a failed run. */
+  failure: string | null;
+  available: boolean;
+  reason: MaxItReason | null;
+  entitled: boolean;
+  allowance: { per: "day" | "month"; limit: number; used: number; renewsAt: string } | null;
+}
+
+/** A refused "Max it", with the server's reason and when the allowance renews. */
+export class MaxItRefusedError extends Error {
+  constructor(readonly reason: MaxItReason, readonly renewsAt: string | null) {
+    super(`max it refused: ${reason}`);
+    this.name = "MaxItRefusedError";
+  }
+}
+
+/**
+ * Start "Max it" on this Overhype. The request id is made once per confirmation, so a resend after a lost
+ * answer is the same run; the server answers a second press with the run the picture already has.
+ */
+export async function startMaxIt(slug: string, requestId: string): Promise<{ id: number; state: string }> {
+  let r: Response;
+  try {
+    r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/max`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId }),
+    });
+  } catch {
+    throw new PictureRequestError(failureOf(null, null));
+  }
+  const body = (await r.json().catch(() => null)) as { code?: string; reason?: MaxItReason; renewsAt?: string | null; run?: { id: number; state: string } } | null;
+  if (r.status === 403 && body?.code === "MAX_IT_REFUSED" && body.reason) throw new MaxItRefusedError(body.reason, body.renewsAt ?? null);
+  if (!r.ok || !body?.run) throw new PictureRequestError(failureOf(r.status, body));
+  return body.run;
 }
 
 /** Why a picture cannot be returned now: the server's reasons (`lib/credits/redo.ts`). */

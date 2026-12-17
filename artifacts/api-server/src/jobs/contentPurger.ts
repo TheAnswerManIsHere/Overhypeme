@@ -15,7 +15,7 @@ import { aiImageIsOwnersOwn, lockOwnerContent, ownerStaying, purgeDue, type Cont
 import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { memeObjectPaths } from "../lib/storageKeys";
-import { aiImageObjectPaths } from "../lib/objectAccess";
+import { aiImageObjectPaths, enlargedPathsSql } from "../lib/objectAccess";
 
 const BATCH = 50;
 
@@ -155,6 +155,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
         .select({
           storagePath: generated.storagePath,
           markedPath: generated.markedPath,
+          enlargedPaths: enlargedPathsSql,
           own: aiImageIsOwnersOwn(generated),
           // Spelled with the outer table's name: a single-table select renders
           // its columns unqualified, which inside this subquery would bind to `o`.

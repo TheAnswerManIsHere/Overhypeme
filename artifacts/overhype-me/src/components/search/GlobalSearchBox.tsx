@@ -160,7 +160,7 @@ export function GlobalSearchBox({
         }
         case "overhypes": {
           const o = s.item;
-          return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} madeWithAi /> };
+          return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} madeWithAi maxed={o.maxed === true} /> };
         }
       }
     });
@@ -286,12 +286,13 @@ export function GlobalSearchBox({
 }
 
 /** A suggestion's picture, whole (never cropped); an AI picture says so in the row, where a 40-pixel thumbnail could not (Phase 17, increment 4). */
-function Thumb({ src, label, createdAt, madeWithAi = false }: { src: string; label: string; createdAt: string; madeWithAi?: boolean }) {
+function Thumb({ src, label, createdAt, madeWithAi = false, maxed = false }: { src: string; label: string; createdAt: string; madeWithAi?: boolean; maxed?: boolean }) {
   return (
     <span className="flex items-center gap-2">
       <img src={src} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded bg-black object-contain" />
       <span>{label}</span>
       {madeWithAi && <span className="text-xs text-muted-foreground" data-testid="made-with-ai">· Made with AI</span>}
+      {maxed && <span className="text-xs text-muted-foreground" data-testid="maxed-label">· Maxed</span>}
       <span className="font-mono text-xs text-muted-foreground">{new Date(createdAt).toLocaleDateString()}</span>
     </span>
   );

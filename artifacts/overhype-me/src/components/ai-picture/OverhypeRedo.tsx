@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { RotateCcw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { newRequestId } from "@/lib/requestId";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -43,7 +44,6 @@ export const REDO_UNCONFIRMED = {
   description: "It's safe to try again: the same return can't use a second redo or add a second Hy.",
 } as const;
 
-const newRequestId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}${Math.random().toString(36).slice(2)}`);
 
 export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean }) {
   const queryClient = useQueryClient();

@@ -2,6 +2,7 @@
  * @purpose My content's data layer (launch Phase 5, plan S2/S18): one page at a time of a member's live photos, generated images and memes, their Recently deleted list, and the delete and restore of a photo or a generated image. Deleting stamps `deleted_at` and `purge_after`; nothing in storage changes until the content purger (`jobs/contentPurger.ts`) runs after the restore window.
  * @subsystem studio
  */
+import { maxedSql } from "./enlargements/files";
 import { settleItemStatus, withItemStatus } from "./itemStatus";
 import { factOffSql, notRestrictedSql, rowNotRestricted, rowRestricted, type FactOff } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
@@ -265,6 +266,8 @@ export interface AiImageRow {
   reactionCounts: ReactionCounts;
   /** Why its fact is off the site (Phase 17 plan 1, Amendment 1), or null while the fact is public. */
   factOff: FactOff | null;
+  /** "Max it" made a larger version (Phase 17 plan 3, M7): the tile's label, its full-screen view and download. */
+  maxed: boolean;
 }
 
 /**
@@ -299,6 +302,7 @@ export async function listAiImagesPage(
         restricted: rowRestricted("overhype"), isPublic: t.isPublic, reactionCounts: t.reactionCounts,
         // Why its fact is off the site, when it is: the tile then offers nothing that shows it to anyone else.
         factOff: factOffSql(),
+        maxed: maxedSql,
       })
       .from(t)
       .innerJoin(factsTable, eq(factsTable.id, t.factId))

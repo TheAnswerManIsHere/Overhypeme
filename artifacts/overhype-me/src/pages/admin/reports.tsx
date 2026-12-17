@@ -168,8 +168,11 @@ function action(path: string, onDone: () => void, setError: (e: string | null) =
   };
 }
 
+/** One version of a maxed Overhype in the one view to assess. */
+type AssessedVersion = { label: string; contentType: string; dataUrl: string } | { label: string; gone: true };
+
 function MinorActions({ r, onDone, setError }: { r: Report; onDone: () => void; setError: (e: string | null) => void }) {
-  const [seen, setSeen] = useState<{ kind: "text"; text: string } | { kind: "image"; dataUrl: string } | { kind: "gone" } | null>(null);
+  const [seen, setSeen] = useState<{ kind: "text"; text: string } | { kind: "image"; dataUrl: string; versions?: AssessedVersion[] } | { kind: "gone" } | null>(null);
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
@@ -184,7 +187,21 @@ function MinorActions({ r, onDone, setError }: { r: Report; onDone: () => void; 
             setSeen(data.material as never);
           }} />
       )}
-      {seen?.kind === "image" && <img src={seen.dataUrl} alt="The reported item, shown once" className="max-h-80 rounded-sm border border-border" />}
+      {seen?.kind === "image" && !seen.versions && <img src={seen.dataUrl} alt="The reported item, shown once" className="max-h-80 rounded-sm border border-border" />}
+      {seen?.kind === "image" && seen.versions && (
+        // A maxed Overhype: both versions it showed when it was reported, each named, since an enlargement can change a face.
+        <div className="space-y-2" data-testid="assessed-versions">
+          <p className="text-xs text-muted-foreground">This picture had been maxed when it was reported, so both versions people could see are shown.</p>
+          {seen.versions.map((v) => (
+            <figure key={v.label} className="space-y-1">
+              <figcaption className="text-xs font-medium">{v.label}</figcaption>
+              {"dataUrl" in v
+                ? <img src={v.dataUrl} alt={`The reported item, ${v.label.toLowerCase()}, shown once`} className="max-h-80 rounded-sm border border-border" />
+                : <p className="text-xs text-muted-foreground">This version's file is gone.</p>}
+            </figure>
+          ))}
+        </div>
+      )}
       {seen?.kind === "text" && <blockquote className="border-l-2 border-border pl-2 text-sm">{seen.text}</blockquote>}
       {seen?.kind === "gone" && <p className="text-xs text-muted-foreground">Its files are gone; nothing was shown and your one view is not used.</p>}
       {r.assessed && !seen && <p className="text-xs text-muted-foreground">Already viewed once.</p>}

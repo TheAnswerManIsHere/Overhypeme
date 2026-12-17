@@ -26,6 +26,7 @@ export type UpgradeModalContext =
   | "private-meme"
   | "private-overhype"
   | "redo-overhype"
+  | "max-it-overhype"
   | "look-overhype"
   | "watermark-meme"
   | "watermark-overhype"
@@ -61,6 +62,8 @@ export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
   "private-meme": { headline: "Go Legendary to keep memes private.", unlock: "private" },
   "private-overhype": { headline: "Go Legendary to keep Overhypes private.", unlock: "private" },
   "redo-overhype": { headline: "Go Legendary to return an Overhype you're not happy with.", unlock: "redo" },
+  // "Max it" (Phase 17 plan 3, M10): the lock's offer names it, and its perk line says the allowance.
+  "max-it-overhype": { headline: "Go Legendary to max your Overhypes.", unlock: "maxIt" },
   // A members-only look (Phase 17 plan 3, L5): the picker passes a headline naming the look (`lookOfferHeadline`).
   "look-overhype": { headline: "Go Legendary to make Overhypes in every look.", unlock: "looks" },
   "watermark-meme": { headline: "Go Legendary to make memes without the watermark.", unlock: "watermark" },

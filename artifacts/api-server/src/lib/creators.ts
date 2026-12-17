@@ -12,6 +12,7 @@ import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { COUNT, allTermsMatch, factMatches, factWords, matchCount, queryTerms } from "./textMatch";
 import { overhypeImageUrl } from "./overhypes";
+import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
 
 /** The public Overhypes, as SQL over user_ai_images joined to facts. */
@@ -123,7 +124,7 @@ export async function listCreatorOverhypes(userId: string, cursor: number | null
   const scope = and(eq(a.userId, userId), overhypeListable(), filter);
   const [rows, matches] = await Promise.all([
     db
-      .select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal })
+      .select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal, maxed: maxedSql })
       .from(a)
       .innerJoin(factsTable, eq(factsTable.id, a.factId))
       .where(and(scope, cursor ? lt(a.id, cursor) : undefined))
@@ -133,6 +134,8 @@ export async function listCreatorOverhypes(userId: string, cursor: number | null
   return { ...page(rows, (r) => ({
     id: r.id, slug: r.slug!, imageUrl: overhypeImageUrl(r.slug!), factId: r.factId,
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts, reactionTotal: r.reactionTotal,
+    // The "Maxed" indication wherever the Overhype is presented (Phase 17 plan 3, M7).
+    maxed: r.maxed,
   })), matches };
 }
 

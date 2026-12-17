@@ -272,13 +272,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
-    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete , then Return for 1 Hy when your monthly redo can take it, and Something wrong with this picture? . Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete , then Max it if you're Legendary (see What is \"Max it\"? below), Return for 1 Hy when your monthly redo can take it, and Something wrong with this picture? . Tap the picture to see it full screen. Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
   },
   {
     "doc": "overhypes",
     "section": "can-i-return-an-overhype-im-not-happy-with",
     "sectionTitle": "Can I return an Overhype I'm not happy with?",
     "text": "Can I return an Overhype I'm not happy with? If you're Legendary, yes: one redo each membership month. Return an Overhype you're not happy with and get its Hy back. On your Overhype's page, or from its menu in My Overhypes , choose Return for 1 Hy . The Overhype stays in your Library and its links keep working; the 1 Hy goes back to your balance, to spend on any picture. The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your profile shows whether this month's is still available."
+  },
+  {
+    "doc": "overhypes",
+    "section": "what-is-max-it",
+    "sectionTitle": "What is \"Max it\"?",
+    "text": "What is \"Max it\"? If you're Legendary, Max it on your Overhype's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. The page itself, your Library and every list keep showing the usual size, so they stay quick, and a Maxed label shows the Overhype has a bigger version. You can max each of your Overhypes once, within a monthly allowance that the page shows beside the button (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends."
   },
   {
     "doc": "overhypes",
@@ -416,7 +422,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Save up to 200 memes a day No ads No CAPTCHAs when you comment"
+    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Max it: a sharper version of your Overhypes, three times as wide and tall, for full screen and downloads (20 a month) Save up to 200 memes a day No ads No CAPTCHAs when you comment"
   },
   {
     "doc": "hypium-and-membership",

@@ -1,0 +1,136 @@
+/**
+ * @purpose "Max it" on its owner's Overhype page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the control is locked with the offer naming it and the allowance. Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
+ * @subsystem studio
+ */
+import { useRef, useState } from "react";
+import { Expand, Lock } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { newRequestId } from "@/lib/requestId";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/Button";
+import { BusyLabel } from "@/components/ui/BusyLabel";
+import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
+import { useToast } from "@/hooks/use-toast";
+import { formatShortDate } from "@/lib/formatDate";
+import { maxItFactorWords } from "@workspace/api-zod";
+import { MaxItRefusedError, pictureKeys, startMaxIt, type MaxItReason, type OverhypeMaxIt as MaxIt } from "./pictureApi";
+
+/** The words for a "Max it" the rule refuses, by its reason. Null: say nothing. */
+export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"]): string | null {
+  const when = renewsAt ? formatShortDate(renewsAt) : null;
+  switch (reason) {
+    case "over_limit":
+      return `You've maxed ${allowance?.limit ?? "your"} Overhypes this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
+    case "ai_paused": return "Max it is paused for a moment. Please try again later.";
+    case "not_available": return "This Overhype can't be maxed while its fact is off the site.";
+    case "off":
+    case "location":
+    case "account": return "This Overhype is of someone else, and pictures of someone else can't be maxed here right now.";
+    default: return null;
+  }
+}
+
+const MAX_IT_UNCONFIRMED = {
+  title: "We couldn't confirm that Max it started",
+  description: "It's safe to try again: the same press can't start a second one.",
+} as const;
+
+
+export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string; maxIt: MaxIt | undefined; onDownloadCurrent: () => void }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // One request id per confirmation: a resend after a lost answer is the same run.
+  const requestId = useRef<string | null>(null);
+  if (!maxIt) return null;
+
+  const open = () => { requestId.current = newRequestId(); setConfirming(true); };
+  const refresh = () => queryClient.invalidateQueries({ queryKey: pictureKeys.overhype(slug) });
+
+  const start = async () => {
+    if (!requestId.current) requestId.current = newRequestId();
+    setBusy(true);
+    try {
+      await startMaxIt(slug, requestId.current);
+      setConfirming(false);
+      requestId.current = null;
+    } catch (err) {
+      if (err instanceof MaxItRefusedError) {
+        toast({ variant: "destructive", title: "This Overhype can't be maxed now", description: maxItUnavailableLine(err.reason, err.renewsAt, maxIt.allowance) ?? "Nothing was changed." });
+        setConfirming(false);
+        requestId.current = null;
+      } else {
+        // The outcome is unknown: the same request id is kept, so trying again answers the same run.
+        toast({ variant: "destructive", title: MAX_IT_UNCONFIRMED.title, description: MAX_IT_UNCONFIRMED.description });
+      }
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  };
+
+  const inProgress = maxIt.run === "queued" || maxIt.run === "running";
+  const line = !maxIt.available && !inProgress && maxIt.run !== "done" ? maxItUnavailableLine(maxIt.reason, maxIt.allowance?.renewsAt ?? null, maxIt.allowance) : null;
+  const allowanceLine = maxIt.allowance
+    ? `${Math.max(0, maxIt.allowance.limit - maxIt.allowance.used)} of ${maxIt.allowance.limit} left this ${maxIt.allowance.per}.`
+    : null;
+
+  return (
+    <div className="space-y-2" data-testid="overhype-max-it">
+      {maxIt.run === "done" ? (
+        <p className="text-sm text-muted-foreground" data-testid="overhype-max-it-done">
+          Maxed: its full-screen view and download are the sharper, larger version.
+        </p>
+      ) : inProgress ? (
+        <p className="text-sm" role="status" aria-live="polite" data-testid="overhype-max-it-running">
+          <BusyLabel>Maxing… this usually takes under a minute. You can leave this page; it carries on.</BusyLabel>
+        </p>
+      ) : !maxIt.entitled ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground" data-testid="overhype-max-it-locked">
+          <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" aria-hidden="true" /> Max it comes with Legendary.</span>
+          <UpgradeOfferButton context="max-it-overhype" testId="overhype-max-it-upgrade" />
+        </div>
+      ) : (
+        <>
+          {maxIt.run === "failed" && maxIt.failure && (
+            <p className="text-sm text-destructive" data-testid="overhype-max-it-failed">{maxIt.failure} Nothing was changed; you can try again.</p>
+          )}
+          {maxIt.available && (
+            <PausedWhenReadOnly className="w-full">
+              <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-max-it-open">
+                <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.run === "failed" ? "Try Max it again" : "Max it"}
+              </Button>
+            </PausedWhenReadOnly>
+          )}
+          {line && <p className="text-sm text-muted-foreground" data-testid="overhype-max-it-unavailable">{line}</p>}
+          {maxIt.available && allowanceLine && <p className="font-mono text-xs text-muted-foreground" data-testid="overhype-max-it-allowance">{allowanceLine}</p>}
+        </>
+      )}
+      <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
+        <DialogContent className="sm:max-w-md" data-testid="overhype-max-it-confirm">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this Overhype?</DialogTitle>
+            <DialogDescription asChild>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>We make a sharper version, {maxItFactorWords()} as wide and tall. Its full-screen view and its download become that version, for everyone who can see it. The page itself looks the same.</p>
+                <p>There's no way back to the current version afterwards. If you want to keep it, download it first.</p>
+                {maxIt.allowance && <p>This uses 1 of your {maxIt.allowance.limit} this {maxIt.allowance.per}.</p>}
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" onClick={onDownloadCurrent} disabled={busy} data-testid="overhype-max-it-download-current">Download the current one</Button>
+            <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy} data-testid="overhype-max-it-cancel">Cancel</Button>
+            <PausedWhenReadOnly>
+              <Button variant="primary" onClick={() => void start()} disabled={busy} data-testid="overhype-max-it-confirm-button">
+                {busy ? <BusyLabel>Starting…</BusyLabel> : "Max it"}
+              </Button>
+            </PausedWhenReadOnly>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

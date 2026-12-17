@@ -28,6 +28,7 @@ import { DEFAULT_NSFW_ENDPOINT } from "../moderation/nsfwClassifier";
 import { CLASSIFIER_CALL_USD } from "../memberPictures/outputCheck";
 import { expectedCallUsd, UNPRICED_CALL_BOUND_USD } from "../memberPictures/spend";
 import { OPENAI_UNCERTAIN_COST, setCostPricer, type PricedCost } from "./fetch";
+import { currentCostContext } from "./context";
 
 /** Pricing cache rows, read at most once a minute per process rather than once per submission. */
 const CACHE_READ_MS = 60_000;
@@ -50,16 +51,23 @@ function catalogueUsd(endpoint: string): number | null {
 
 /** One fal submission's recorded cost. Never throws. */
 export async function falSubmissionCost(endpoint: string, input: unknown): Promise<PricedCost> {
+  const ctx = currentCostContext();
+  // A request that names no size but whose caller knows its output (an upscale, M8) is priced at that
+  // size, never at fal's text-to-image default (`falCallPrice`'s landscape_4_3).
+  const sized = ctx.outputSize && (input as { image_size?: unknown } | null)?.image_size === undefined
+    ? { ...(input as Record<string, unknown> | null ?? {}), image_size: ctx.outputSize }
+    : input;
   try {
     const cached = (await pricingCache()).get(endpoint);
     if (cached && Date.now() - cached.fetchedAt.getTime() <= CACHED_PRICE_FRESH_MS) {
-      const usd = falCallPrice({ prices: [{ endpoint_id: endpoint, unit_price: cached.unitPrice, unit: cached.unit }] }, endpoint, input);
+      const usd = falCallPrice({ prices: [{ endpoint_id: endpoint, unit_price: cached.unitPrice, unit: cached.unit }] }, endpoint, sized);
       if (usd != null) return { usd, basis: "rate" };
     }
   } catch {
     // No readable cache: fall through to the estimate.
   }
   if (endpoint === DEFAULT_NSFW_ENDPOINT) return { usd: CLASSIFIER_CALL_USD, basis: "estimate" };
+  if (ctx.estimateUsd != null && ctx.estimateUsd > 0) return { usd: ctx.estimateUsd, basis: "estimate" };
   try {
     const usd = catalogueUsd(endpoint);
     if (usd != null) return { usd, basis: "estimate" };

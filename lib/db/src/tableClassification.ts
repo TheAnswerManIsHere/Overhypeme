@@ -250,6 +250,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   seed_invites: { class: "product" },
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },
+  picture_enlargements: { class: "product" },
   user_fact_preferences: { class: "product" },
   user_generation_costs: { class: "product" },
   users: { class: "product" },

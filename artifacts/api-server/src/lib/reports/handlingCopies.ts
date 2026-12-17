@@ -69,7 +69,7 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
   if (claim.kind === "hold" || claim.releasedAt || claim.unavailableAt) return "not_needed";
   if (claim.satisfiedAt) return "already";
 
-  const copies: Array<{ objectPath?: string; contentType?: string; textContent?: string }> = [];
+  const copies: Array<{ objectPath?: string; contentType?: string; textContent?: string; sourcePath?: string }> = [];
   let missing = 0;
   // A file that exists but could not be read or copied now (Issue #1874): the
   // copy is incomplete, so the claim stays pending and the job retries it. A
@@ -86,7 +86,7 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
         const objectPath = await storage.uploadRestrictedObjectBuffer({
           subPath: handlingSubPath(EXT[stored.contentType] ?? "bin"), buffer: stored.bytes, contentType: stored.contentType,
         });
-        copies.push({ objectPath, contentType: stored.contentType });
+        copies.push({ objectPath, contentType: stored.contentType, sourcePath: path });
       }
       // A recipe meme never baked has no file: render it from its recipe.
       if (!failed && copies.length === 0 && claim.targetKind === "meme") {
@@ -141,7 +141,7 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
   return outcome;
 }
 
-async function publishCopies(claim: PreservationClaim, copies: Array<{ objectPath?: string; contentType?: string; textContent?: string }>): Promise<CopyOutcome> {
+async function publishCopies(claim: PreservationClaim, copies: Array<{ objectPath?: string; contentType?: string; textContent?: string; sourcePath?: string }>): Promise<CopyOutcome> {
   const claimId = claim.id;
   return db.transaction(async (tx) => {
     // The report first, under the lock a decision takes, so a copy published
@@ -155,7 +155,7 @@ async function publishCopies(claim: PreservationClaim, copies: Array<{ objectPat
     const expiresAt = report?.closedAt ? copyExpiryFor(report.category, report.closedAt) : null;
     await tx.insert(handlingCopiesTable).values(copies.map((c) => ({
       claimId, reportId: claim.reportId, targetKind: claim.targetKind, targetKey: claim.targetKey,
-      objectPath: c.objectPath ?? null, contentType: c.contentType ?? null, textContent: c.textContent ?? null,
+      objectPath: c.objectPath ?? null, sourcePath: c.sourcePath ?? null, contentType: c.contentType ?? null, textContent: c.textContent ?? null,
       ownerSnapshot: { ownerId: claim.material.ownerId ?? null },
       expiresAt,
     })));

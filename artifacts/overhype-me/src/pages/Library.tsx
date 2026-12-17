@@ -100,6 +100,8 @@ interface AiImageItem {
   reactionTotal?: number;
   /** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): then it is its owner's alone. */
   factOff?: FactOff | null;
+  /** "Max it" made a larger version (Phase 17 plan 3, M7). */
+  maxed?: boolean;
 }
 
 type DeletedItem =
@@ -527,6 +529,7 @@ export default function Library() {
                       createdAt={img.createdAt}
                       madeWithAi
                       redoable={!!redoSince && new Date(img.createdAt) >= new Date(redoSince)}
+                      maxed={img.maxed === true}
                       onDelete={() => deleteAiImage(img.id)}
                       onChanged={() => void queryClient.invalidateQueries({ queryKey: ["my-member-pictures"] })}
                       footer={<><OwnCounts targetType="overhype" targetId={img.id} counts={img.reactionCounts} total={img.reactionTotal} />{admin}</>}
