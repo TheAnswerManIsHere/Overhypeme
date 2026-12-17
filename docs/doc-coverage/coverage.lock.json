@@ -1488,7 +1488,7 @@
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
         "artifacts/api-server/src/lib/memberPictures/friendPhoto.ts": "fbbc1095cbea3025d9a631b752c4ba08918a8add190edc66e4140b6970d219aa",
         "artifacts/api-server/src/routes/memberPictures.ts#POST /member-pictures/photo-check": "29aae0dfabc88ba07e0db555868f871df36aae541229437a239c3e05145f0343",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "c4d55461e1255321068720fc3494dd985dc811f2446fa3071e8bda9d217d807c",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "2755a7e23694d761fc2076773274219cc4b0f29d158070cb297dc5438f999da4",
         "artifacts/overhype-me/src/components/ai-picture/FriendPhotoUpload.tsx": "a9e2e59fd620b85cc6fe3b4dc696b309b25ed6f036a296a703d7e5a02a487695"
       }
     },
@@ -1516,7 +1516,7 @@
       "sources": {
         "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options": "dccdd2dae898483847414966a9e381b0b45551c09bd4ee58b7e278025c946d17",
         "artifacts/api-server/src/routes/memberPictures.ts#POST /facts/:factId/member-pictures": "c99914c710a11a3b936b13c9c4945b65ae5c0482ddd6b2783587a741e0ceb8fd",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "c4d55461e1255321068720fc3494dd985dc811f2446fa3071e8bda9d217d807c",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "2755a7e23694d761fc2076773274219cc4b0f29d158070cb297dc5438f999da4",
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "28e14f8bf0c04e6e0773e01540926d342ec43bd7509960077aa06ce6c1e7e3a5",
         "artifacts/overhype-me/src/components/ai-picture/StylePicker.tsx": "8af7d4c7cc7de6fae44aea8c4457a1341aea82c13f0bd4e079e48d1f20ffdcfa",
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "e2a1f506f4917a11c01e4968ed5c1a62f4f9a11257a44c1d3bf120ce04d6f35e"
@@ -1555,7 +1555,7 @@
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/lib/madeWithAi.ts": "ddea24cb781745c6533d46255125229bc0d47f7cbe210bc37c6c24b40cd88a0b",
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "c4d55461e1255321068720fc3494dd985dc811f2446fa3071e8bda9d217d807c",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "2755a7e23694d761fc2076773274219cc4b0f29d158070cb297dc5438f999da4",
         "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx": "d36e141f7b1d2def847cd99b04bab49c17520213226c78d47ff2b94139218a1b"
       }
     },
@@ -1594,13 +1594,13 @@
       "sources": {
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
         "artifacts/api-server/src/lib/photoConfirmationWording.ts": "2ff94f6a8904c3580df576c6932b47bb7b7f113e9a38bd676627dc2c6c9b2367",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "c4d55461e1255321068720fc3494dd985dc811f2446fa3071e8bda9d217d807c"
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "2755a7e23694d761fc2076773274219cc4b0f29d158070cb297dc5438f999da4"
       }
     },
     "help/overhypes.md#_intro": {
       "text": "7413c11da83e90acd3483be503e43116edc9c0d5b72e327081ca3fd0fd670f1b",
       "sources": {
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "c4d55461e1255321068720fc3494dd985dc811f2446fa3071e8bda9d217d807c",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "2755a7e23694d761fc2076773274219cc4b0f29d158070cb297dc5438f999da4",
         "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage": "c9f960d79a0068f322852e34e31e58cceb2db5140f0817815852b684350e9260"
       }
     },
