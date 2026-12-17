@@ -2746,6 +2746,16 @@
       "reason": "emphasis"
     },
     {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
+      "text": "Stripe delivery checks",
+      "kind": "name",
+      "screen": "/admin/operations",
+      "render": "artifacts/overhype-me/src/pages/admin/operations.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
       "doc": "manual/12-background-work.md",
       "section": "What it does",
       "text": "background work",

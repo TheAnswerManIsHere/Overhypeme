@@ -21,7 +21,8 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /** The asleep page names its link near its end, about 12 KB in (measured 2026-12-17). */
 const BODY_PREFIX_BYTES = 32_768;
 
-export type HttpReading = { status: number; location: string | null; body: string } | { error: string };
+/** `bodyUnread`: the answer's status arrived but its body could not be read, which is never evidence of an empty one. */
+export type HttpReading = { status: number; location: string | null; body: string; bodyUnread?: true } | { error: string };
 
 export type ProbeReading =
   | { kind: "reachable" }
@@ -44,6 +45,7 @@ const isMissingSignature = (r: HttpReading) => "status" in r && r.status === 400
  */
 const isAsleep = (r: HttpReading) =>
   "status" in r &&
+  !r.bodyUnread &&
   ((r.status === 502 && r.body.trim() === "") ||
     (r.status === 404 && r.body.includes("t available right now") && r.body.includes("Open in Replit")));
 
@@ -63,6 +65,7 @@ export function classifyProbe(webhook: HttpReading, healthz: HttpReading): Probe
 
 function describe(r: HttpReading): string {
   if ("error" in r) return `no answer (${r.error})`;
+  if (r.bodyUnread) return `${r.status} with a body that could not be read`;
   const body = r.body.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   return body ? `${r.status} "${body}"` : `a bodyless ${r.status}`;
 }
@@ -195,8 +198,15 @@ export async function knock(url: string, method: "GET" | "POST"): Promise<HttpRe
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...(method === "POST" ? { headers: { "content-type": "application/json" }, body: "{}" } : {}),
     });
-    const text = await res.text().catch(() => "");
-    return { status: res.status, location: res.headers.get("location"), body: text.slice(0, BODY_PREFIX_BYTES) };
+    const location = res.headers.get("location");
+    try {
+      const text = await res.text();
+      return { status: res.status, location, body: text.slice(0, BODY_PREFIX_BYTES) };
+    } catch {
+      // A cut or stalled body is not an empty one: keep the status (a redirect
+      // decides on it alone) and say the body was not read.
+      return { status: res.status, location, body: "", bodyUnread: true };
+    }
   } catch (err) {
     const e = err as { name?: string; message?: string; cause?: { code?: string } };
     return { error: e.name === "TimeoutError" ? "timed out" : e.cause?.code ?? e.message ?? "request failed" };

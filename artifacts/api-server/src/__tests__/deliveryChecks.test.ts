@@ -7,7 +7,9 @@
  * signed-delivery path end to end, against the database and the fake driver,
  * is `deliveryChecks.delivery.test.ts`.
  */
-import { describe, it, beforeEach } from "node:test";
+import { describe, it, before, after, beforeEach } from "node:test";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -22,7 +24,7 @@ import {
   type HeartbeatStripe,
 } from "../lib/deliveryChecks/heartbeat.js";
 import { isDeliveryCheckEvent } from "../lib/deliveryChecks/table.js";
-import { classifyProbe, readDevCanary, runProbe, type HttpReading, type ProbeDeps } from "../lib/deliveryChecks/probe.js";
+import { classifyProbe, knock, readDevCanary, runProbe, type HttpReading, type ProbeDeps } from "../lib/deliveryChecks/probe.js";
 import { canaryHealth, canaryHealthy, isOverdue, raiseStoppedReports, __forgetStoppedForTests } from "../lib/deliveryChecks/health.js";
 import {
   CANARY_ATTEMPT_KEY,
@@ -111,6 +113,8 @@ function harness(opts: { env?: "production" | "development"; startedAt?: Date } 
     record: null as DeliveryCheckResult | null,
     readFails: false,
     writeFails: false,
+    /** A write that never completes: a stalled database. */
+    writeHangs: false,
     liveMode: false,
     established: true,
     audit: new Map<string, Completion>(),
@@ -130,6 +134,7 @@ function harness(opts: { env?: "production" | "development"; startedAt?: Date } 
       return h.record ? { ...h.record } : null;
     },
     write: async (patch: DeliveryCheckPatch) => {
+      if (h.writeHangs) return new Promise<boolean>(() => {});
       if (h.writeFails) return false;
       h.record = { ...(h.record ?? ({ checkId: "stripe_heartbeat", status: "never", failing: false } as DeliveryCheckResult)), ...patch };
       return true;
@@ -231,6 +236,19 @@ describe("the heartbeat passes only on its own attempt's event arriving as a del
     at("2026-12-17T10:15:00Z");
     assert.equal((await run()).outcome.kind, "failed");
     assert.match(h.record!.reason!, /webhook record could not be read/);
+  });
+});
+
+describe("an attempt the check could not record (round 1, Astra)", () => {
+  it("a sent attempt whose record write fails is failed and rung at once, not lost to the next hour", async () => {
+    const x = harness();
+    x.h.writeFails = true;
+    x.at("2026-12-17T10:58:00Z");
+    const r = await x.run();
+    assert.equal(x.s.events.length > 0, true, "the event was sent");
+    assert.equal(r.outcome.kind, "failed");
+    assert.match((r.outcome as { reason: string }).reason, /could not record it/);
+    assert.equal(x.h.reports.length, 1);
   });
 });
 
@@ -339,7 +357,19 @@ describe("the isolation gate: nothing is created or sent unless only this site c
     assert.match(x.h.record!.reason!, pattern);
     assert.equal(x.s.writes, 0, "no customer created and no event sent");
     assert.equal(x.h.reports.length, 1, "a refusal is a named check failure");
+    assert.match(x.h.record!.isolationDetail!, /^refused: /, "the refusal's diagnostic is kept, on the failure's own save");
   };
+
+  it("a refusal rings while the database is stalled: no write stands between it and its report (round 1, 4958036954)", async () => {
+    const x = harness();
+    x.s.controller = "application";
+    x.h.writeHangs = true;
+    x.at("2026-12-17T10:00:00Z");
+    void x.run();
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    assert.equal(x.h.reports.length, 1, "reported before any write completes");
+    assert.equal(x.s.writes, 0);
+  });
 
   it("another enabled webhook endpoint", () => refused((x) => x.s.endpoints.push({ id: "we_other", url: "https://elsewhere.example/hook", status: "enabled" }), /another destination/));
   it("another event destination in Stripe's newer list", () => refused((x) => x.s.destinations.push({ id: "ed_bridge", status: "enabled", type: "amazon_eventbridge" }), /ed_bridge/));
@@ -538,6 +568,44 @@ function probeHarness(responses: { webhook: HttpReading; healthz: HttpReading; a
   };
   return { h, hour };
 }
+
+describe("knock reads a real answer, and an unread body is never an empty one (round 1, 4958036960)", () => {
+  let server: Server;
+  let base = "";
+  before(async () => {
+    server = createServer((req, res) => {
+      if (req.url === "/clean502") { res.writeHead(502); res.end(); return; }
+      if (req.url === "/cut502") { res.writeHead(502, { "content-length": "100" }); res.write("abc"); setTimeout(() => res.socket?.destroy(), 20); return; }
+      if (req.url === "/cut307") { res.writeHead(307, { location: "https://replit.com/silent-auth", "content-length": "100" }); res.write("x"); setTimeout(() => res.socket?.destroy(), 20); return; }
+      res.writeHead(404); res.end();
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  after(() => new Promise<void>((r) => server.close(() => r())));
+
+  it("a cleanly empty 502 on both addresses reads asleep", async () => {
+    const a = await knock(`${base}/clean502`, "GET");
+    assert.deepEqual(classifyProbe(a, a).kind, "asleep");
+  });
+  it("a 502 whose body is cut reads could-not-check, never asleep", async () => {
+    const cut = await knock(`${base}/cut502`, "POST");
+    assert.equal("bodyUnread" in cut && cut.bodyUnread, true);
+    const reading = classifyProbe(cut, await knock(`${base}/clean502`, "GET"));
+    assert.equal(reading.kind, "unchecked");
+    assert.match((reading as { detail: string }).detail, /could not be read/);
+  });
+  it("a redirect whose body is cut is still intercepted", async () => {
+    const cut = await knock(`${base}/cut307`, "POST");
+    assert.equal(classifyProbe(cut, cut).kind, "intercepted");
+  });
+  it("through the probe, a cut 502 rings could-not-check once", async () => {
+    const cut = await knock(`${base}/cut502`, "POST");
+    const { h, hour } = probeHarness({ webhook: cut, healthz: cut });
+    await hour("2026-12-17T10:05:00Z");
+    assert.deepEqual(h.reports, ["dev_webhook_unchecked"]);
+  });
+});
 
 describe("the probe's alerts", () => {
   it("intercepted rings once per episode and re-arms when the address is open again", async () => {

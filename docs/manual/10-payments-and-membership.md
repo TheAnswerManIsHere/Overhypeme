@@ -209,8 +209,8 @@ holds that never reached us, with a Replay button. Every hour the server
 also sends itself one harmless test event through Stripe, to prove Stripe's
 messages still arrive (see [chapter 11](./11-admin-console.md#watching-the-machinery));
 one of those that went missing is labelled in this list as the delivery
-check's test event, not a member's payment, and so is its replay in the
-Payment history. The admin dashboard's
+check's test event, not a member's payment, and so is its line in the
+Payment history once an admin has re-sent it. The admin dashboard's
 "Needs you" list shows payment items waiting and the past week's automatic
 fixes.
 

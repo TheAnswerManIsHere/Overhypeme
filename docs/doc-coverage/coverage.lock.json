@@ -2374,7 +2374,7 @@
       "sources": {}
     },
     "manual/10-payments-and-membership.md#How it works > For the admin": {
-      "text": "c5c6bb4bfbcf93f08c22b9cacf08b82a0d390d6c593aff26bfa89d989b4bc49f",
+      "text": "4efe15b44b3c4f860ad6d389bbeb08fd944ea55e36ddb08a1fd26ab5f56d26ff",
       "sources": {
         "artifacts/api-server/src/lib/accountDeletion.ts": "118cc3e0e60091d304d6954582699f9c2bad74750790a04fe7f962c604645b51",
         "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",

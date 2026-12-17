@@ -85,7 +85,12 @@ export type HeartbeatOutcome =
   | { kind: "not_running"; reason: string }
   | { kind: "nothing_due" };
 
-class Refusal extends Error {}
+/** A reason not to send, with what the record should keep about it (written by `fail()`, after the report). */
+class Refusal extends Error {
+  constructor(message: string, readonly patch: DeliveryCheckPatch = {}) {
+    super(message);
+  }
+}
 
 /** Every webhook-originated completion state: a replayed event's rows begin "admin replay" (`webhookHandlers.ts`, `auditEvent`). */
 const COMPLETED_STATES = ["processed", "ignored_unhandled", "ignored_duplicate"];
@@ -118,9 +123,9 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
   }
   const source = deliveryCheck(CHECK).failureSource(deps.environment)!;
   /** Writes, and keeps this run's view of the record in step with what it wrote, whether or not the write landed. */
-  const save = async (patch: DeliveryCheckPatch): Promise<void> => {
+  const save = async (patch: DeliveryCheckPatch): Promise<boolean> => {
     record = { ...(record ?? ({ checkId: CHECK } as DeliveryCheckResult)), ...patch };
-    await deps.write(patch);
+    return deps.write(patch);
   };
 
   const fail = async (attemptId: string, reason: string, extra: DeliveryCheckPatch = {}): Promise<HeartbeatOutcome> => {
@@ -225,7 +230,7 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
       .catch((err: unknown) => {
         throw new Refusal(`Stripe refused this hour's test event (${errorText(err)}).`);
       });
-    await save({
+    const recorded = await save({
       status: "pending",
       reason: "This hour's test event was sent; waiting for Stripe to deliver it.",
       lastAttemptId: attemptId,
@@ -236,11 +241,16 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
       livemode: liveMode,
       canaryCustomerId: customerId,
     });
+    if (!recorded) {
+      // Sent but not recorded: the next run could not find it to judge, and a
+      // later hour's attempt would pass over it. Unjudgeable now is a failure.
+      return { outcome: await fail(attemptId, "This hour's test event was sent, but the check could not record it, so it cannot be judged.", { lastAttemptId: attemptId, lastAttemptAt: now }) };
+    }
     return { outcome: { kind: "pending", attemptId }, followUpMs: EARLY_LOOK_MS };
   } catch (err) {
     const reason = err instanceof Refusal ? err.message : `The test event could not be sent (${errorText(err)}).`;
     if (!(err instanceof Refusal)) logger.error({ err }, "[deliveryChecks] the heartbeat failed unexpectedly");
-    return { outcome: await fail(attemptId, reason, { lastAttemptId: attemptId, lastAttemptAt: now }) };
+    return { outcome: await fail(attemptId, reason, { lastAttemptId: attemptId, lastAttemptAt: now, ...(err instanceof Refusal ? err.patch : {}) }) };
   }
 }
 
@@ -304,9 +314,10 @@ async function findAttemptEvent(client: Pick<StripeApi, "events">, customerId: s
  * success is never a reason to skip it.
  */
 async function establishIsolation(deps: HeartbeatDeps, client: HeartbeatStripe, liveMode: boolean): Promise<string> {
+  // The refusal is reported before anything is written: its diagnostic rides
+  // on the failure's own save (no database write gates an alert).
   const refuse = async (why: string): Promise<never> => {
-    await deps.write({ isolationCheckedAt: deps.now(), isolationDetail: `refused: ${why}` });
-    throw new Refusal(`Not sent: ${why}`);
+    throw new Refusal(`Not sent: ${why}`, { isolationCheckedAt: deps.now(), isolationDetail: `refused: ${why}` });
   };
   let account: Stripe.Account;
   try {
