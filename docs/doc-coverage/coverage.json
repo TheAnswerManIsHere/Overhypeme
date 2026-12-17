@@ -2452,5 +2452,973 @@
     "manual/README.md#_intro": {
       "none": "Charter orientation; no code claim."
     }
+  },
+  "agent": {
+    "sections": {
+      "ai-context/accounts-and-auth.md": {
+        "covers": [
+          "artifacts/api-server/src/app.ts",
+          "artifacts/api-server/src/lib/accountDeletion.ts",
+          "artifacts/api-server/src/lib/accountSuspension.ts",
+          "artifacts/api-server/src/lib/adminIdentity.ts",
+          "artifacts/api-server/src/lib/auth.ts",
+          "artifacts/api-server/src/lib/captcha.ts",
+          "artifacts/api-server/src/lib/contentTakedown.ts",
+          "artifacts/api-server/src/lib/contentVisibility.ts",
+          "artifacts/api-server/src/lib/dataLifecycle.ts",
+          "artifacts/api-server/src/lib/eligibility.ts",
+          "artifacts/api-server/src/lib/email.ts",
+          "artifacts/api-server/src/lib/featureAccess.ts",
+          "artifacts/api-server/src/lib/legalAcceptance.ts",
+          "artifacts/api-server/src/lib/membershipLease.ts",
+          "artifacts/api-server/src/lib/myContent.ts",
+          "artifacts/api-server/src/lib/profilePhoto.ts",
+          "artifacts/api-server/src/lib/profilePhotoCheck.ts",
+          "artifacts/api-server/src/lib/profilePicture.ts",
+          "artifacts/api-server/src/lib/providerPicture.ts",
+          "artifacts/api-server/src/lib/safeReturnTo.ts",
+          "artifacts/api-server/src/lib/seedInvites.ts",
+          "artifacts/api-server/src/lib/seedParticipation.ts",
+          "artifacts/api-server/src/lib/signInIdentities.ts",
+          "artifacts/api-server/src/lib/userRole.ts",
+          "artifacts/api-server/src/middlewares/authMiddleware.ts",
+          "artifacts/api-server/src/middlewares/requireEligibleActor.ts",
+          "artifacts/api-server/src/middlewares/tierMiddleware.ts",
+          "artifacts/api-server/src/routes/accountDeletion.ts",
+          "artifacts/api-server/src/routes/accountSuspension.ts",
+          "artifacts/api-server/src/routes/ageCorrection.ts",
+          "artifacts/api-server/src/routes/auth.ts",
+          "artifacts/api-server/src/routes/localAuth.ts",
+          "artifacts/api-server/src/routes/onboarding.ts",
+          "artifacts/api-server/src/testing/fakeOAuthIssuer.ts",
+          "artifacts/overhype-me/src/App.tsx",
+          "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx",
+          "artifacts/overhype-me/src/components/account/InviteGate.tsx",
+          "artifacts/overhype-me/src/components/account/InviteOnlyNotice.tsx",
+          "artifacts/overhype-me/src/components/admin/AccountDeletionsPanel.tsx",
+          "artifacts/overhype-me/src/components/layout/Navbar.tsx",
+          "artifacts/overhype-me/src/lib/age-refusal.ts",
+          "artifacts/overhype-me/src/lib/fieldDrafts.ts",
+          "artifacts/overhype-me/src/lib/inviteOnly.ts",
+          "artifacts/overhype-me/src/lib/profileLanding.ts",
+          "artifacts/overhype-me/src/lib/routeHold.ts",
+          "artifacts/overhype-me/src/lib/setup-redirect.ts",
+          "artifacts/overhype-me/src/lib/unsavedChanges.tsx",
+          "artifacts/overhype-me/src/main.tsx",
+          "artifacts/overhype-me/src/pages/AccountDeletion.tsx",
+          "artifacts/overhype-me/src/pages/AccountSuspended.tsx",
+          "artifacts/overhype-me/src/pages/ForgotPassword.tsx",
+          "artifacts/overhype-me/src/pages/Login.tsx",
+          "artifacts/overhype-me/src/pages/Onboard.tsx",
+          "artifacts/overhype-me/src/pages/Profile.tsx",
+          "artifacts/overhype-me/src/pages/ResetPassword.tsx",
+          "artifacts/overhype-me/src/pages/VerifyEmail.tsx",
+          "lib/db/src/generated/legalVersions.ts",
+          "lib/db/src/schema/accountDeletion.ts",
+          "lib/db/src/schema/auth.ts",
+          "lib/replit-auth-web/src/use-auth.ts",
+          "@subsystem:accounts-auth",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/users",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/users/:id",
+          "artifacts/api-server/src/routes/admin.ts#PATCH /admin/users/:id",
+          "artifacts/api-server/src/routes/admin.ts#DELETE /admin/users/:id",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/verify-email",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/users/:id/data-export"
+        ]
+      },
+      "ai-context/admin-console.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/accountEmails.ts",
+          "artifacts/api-server/src/lib/adminDashboard.ts",
+          "artifacts/api-server/src/lib/adminMemberContent.ts",
+          "artifacts/api-server/src/lib/featureAccess.ts",
+          "artifacts/api-server/src/lib/moderation/ncmec.ts",
+          "artifacts/api-server/src/lib/reports/common.ts",
+          "artifacts/api-server/src/lib/reports/counts.ts",
+          "artifacts/api-server/src/lib/shareOpens.ts",
+          "artifacts/api-server/src/lib/signInThrottle.ts",
+          "artifacts/api-server/src/lib/stripeCheck/panel.ts",
+          "artifacts/api-server/src/routes/admin.ts",
+          "artifacts/api-server/src/routes/adminDashboard.ts",
+          "artifacts/api-server/src/routes/adminSafety.ts",
+          "artifacts/api-server/src/routes/seedInvites.ts",
+          "artifacts/overhype-me/scripts/generate-help-content.ts",
+          "artifacts/overhype-me/src/App.tsx",
+          "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+          "artifacts/overhype-me/src/components/admin/SeedInvitesTile.tsx",
+          "artifacts/overhype-me/src/components/admin/helpLinkGuard.ts",
+          "artifacts/overhype-me/src/components/admin/helpMap.ts",
+          "artifacts/overhype-me/src/components/admin/useFragmentScroll.ts",
+          "artifacts/overhype-me/src/lib/shareMarker.ts",
+          "artifacts/overhype-me/src/pages/admin/StripeCheckBrake.tsx",
+          "artifacts/overhype-me/src/pages/admin/_configShared.tsx",
+          "artifacts/overhype-me/src/pages/admin/aiSettings.tsx",
+          "artifacts/overhype-me/src/pages/admin/billing.tsx",
+          "artifacts/overhype-me/src/pages/admin/dashboardModel.ts",
+          "artifacts/overhype-me/src/pages/admin/emailQueue.tsx",
+          "artifacts/overhype-me/src/pages/admin/evalDashboard.tsx",
+          "artifacts/overhype-me/src/pages/admin/facts.tsx",
+          "artifacts/overhype-me/src/pages/admin/features.tsx",
+          "artifacts/overhype-me/src/pages/admin/help.tsx",
+          "artifacts/overhype-me/src/pages/admin/index.tsx",
+          "artifacts/overhype-me/src/pages/admin/invites.tsx",
+          "artifacts/overhype-me/src/pages/admin/invitesModel.ts",
+          "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+          "artifacts/overhype-me/src/pages/admin/queueHealth.tsx",
+          "artifacts/overhype-me/src/pages/admin/refundsDisputes.tsx",
+          "artifacts/overhype-me/src/pages/admin/users.tsx",
+          "scripts/classify-ci-paths.mjs",
+          "@subsystem:admin-console",
+          "@subsystem:cost-ledger"
+        ]
+      },
+      "ai-context/architecture-map.md#AI / vendor integration points": {
+        "covers": [
+          "artifacts/api-server/src/lib/captcha.ts",
+          "artifacts/api-server/src/lib/engineInterpreter.ts",
+          "artifacts/api-server/src/lib/engines/catalogue.ts",
+          "artifacts/overhype-me/src/components/ui/Turnstile.tsx"
+        ]
+      },
+      "ai-context/architecture-map.md#Admin and moderation surfaces": {
+        "covers": [
+          "artifacts/api-server/src/lib/codeSettings.ts",
+          "artifacts/api-server/src/lib/costLedger/record.ts",
+          "artifacts/api-server/src/lib/moderation/ncmecJobs.ts",
+          "artifacts/api-server/src/lib/seedProgress.ts",
+          "artifacts/api-server/src/lib/spendRecordingDrill.ts"
+        ]
+      },
+      "ai-context/architecture-map.md#Async jobs and queues": {
+        "covers": [
+          "artifacts/api-server/scripts/production-structure-check.ts",
+          "artifacts/api-server/src/app.ts",
+          "artifacts/api-server/src/lib/email.ts",
+          "artifacts/api-server/src/lib/healthTransitions.ts",
+          "artifacts/api-server/src/lib/jobFence.ts",
+          "artifacts/api-server/src/lib/operationalAlerts.ts",
+          "artifacts/api-server/src/lib/operationalHealth.ts",
+          "artifacts/api-server/src/lib/productionAdopt.ts",
+          "artifacts/api-server/src/lib/productionStructureCheck.ts",
+          "artifacts/api-server/src/lib/recurringTasks.ts",
+          "artifacts/api-server/src/lib/renderFalTransport.ts",
+          "artifacts/api-server/src/lib/renderProgress.ts",
+          "artifacts/api-server/src/lib/renderRequestRecovery.ts",
+          "lib/db/src/index.ts",
+          "lib/db/src/schema/asyncJobs.ts",
+          "lib/db/src/schema/workerLaneHeartbeats.ts"
+        ]
+      },
+      "ai-context/architecture-map.md#Backend services and routes": {
+        "covers": [
+          "artifacts/api-server/src/routes/index.ts",
+          "artifacts/api-server/src/app.ts"
+        ]
+      },
+      "ai-context/architecture-map.md#Database and Drizzle conventions": {
+        "covers": [
+          "lib/db/drizzle.config.ts",
+          "lib/db/package.json"
+        ]
+      },
+      "ai-context/architecture-map.md#Frontend surfaces": {
+        "covers": [
+          "artifacts/overhype-me/src/App.tsx",
+          "artifacts/overhype-me/src/pages/admin/index.tsx",
+          "artifacts/overhype-me/src/components/admin/AdminLayout.tsx"
+        ]
+      },
+      "ai-context/architecture-map.md#Repository layout": {
+        "covers": [
+          "pnpm-workspace.yaml"
+        ]
+      },
+      "ai-context/architecture-map.md#Stack overview": {
+        "covers": [
+          "package.json",
+          "pnpm-workspace.yaml",
+          "artifacts/api-server/package.json",
+          "artifacts/overhype-me/package.json"
+        ]
+      },
+      "ai-context/architecture-map.md#Storage / CDN": {
+        "covers": [
+          "artifacts/api-server/src/lib/objectStorage.ts",
+          "artifacts/api-server/src/lib/storageClient.ts",
+          "cloudflare/og-router/src/index.ts"
+        ]
+      },
+      "ai-context/architecture-map.md#Test structure": {
+        "covers": [
+          "artifacts/overhype-me/vitest.config.ts",
+          "artifacts/api-server/package.json",
+          ".github/workflows/build.yml"
+        ]
+      },
+      "ai-context/architecture-map.md#Where to inspect before common tasks": {
+        "covers": [
+          "artifacts/api-server/src/routes/index.ts",
+          "artifacts/overhype-me/src/App.tsx",
+          "lib/db/src/schema/index.ts"
+        ]
+      },
+      "ai-context/architecture-map.md#_intro": {
+        "none": "how to read the map"
+      },
+      "ai-context/community-and-engagement.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/activity.ts",
+          "artifacts/api-server/src/lib/activityFormat.ts",
+          "artifacts/api-server/src/lib/activityPass.ts",
+          "artifacts/api-server/src/lib/activityRecord.ts",
+          "artifacts/api-server/src/lib/comments/lifecycle.ts",
+          "artifacts/api-server/src/lib/itemStatus.ts",
+          "artifacts/api-server/src/lib/membershipRefresh.ts",
+          "artifacts/api-server/src/lib/reactions.ts",
+          "artifacts/api-server/src/lib/reports/actions.ts",
+          "artifacts/api-server/src/lib/reports/intake.ts",
+          "artifacts/api-server/src/routes/activity.ts",
+          "artifacts/api-server/src/routes/ai.ts",
+          "artifacts/api-server/src/routes/facts.ts",
+          "artifacts/api-server/src/routes/reactions.ts",
+          "artifacts/api-server/src/routes/reviews.ts",
+          "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
+          "artifacts/overhype-me/src/components/reactions/ReactionRow.tsx",
+          "artifacts/overhype-me/src/pages/ActivityFeed.tsx",
+          "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+          "lib/api-zod/src/generated/api.ts",
+          "lib/db/src/schema/reactions.ts",
+          "@subsystem:community",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/comments/pending",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/comments/pending/count",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/comments/:id/approve",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/comments/:id/reject",
+          "artifacts/api-server/src/routes/admin.ts#DELETE /admin/comments/:id"
+        ]
+      },
+      "ai-context/email.md": {
+        "covers": [
+          "artifacts/api-server/src/jobs/factOfTheDay.ts",
+          "artifacts/api-server/src/lib/credits/ledger.ts",
+          "artifacts/api-server/src/lib/email.ts",
+          "artifacts/api-server/src/lib/emailChoices.ts",
+          "artifacts/api-server/src/lib/emailCounts.ts",
+          "artifacts/api-server/src/lib/emailKinds.ts",
+          "artifacts/api-server/src/lib/emailLinks.ts",
+          "artifacts/api-server/src/lib/emailWebhook.ts",
+          "artifacts/api-server/src/lib/geography.ts",
+          "artifacts/api-server/src/lib/welcomeEmail.ts",
+          "artifacts/api-server/src/routes/emailChoices.ts",
+          "artifacts/api-server/src/routes/emailUnsubscribe.ts",
+          "artifacts/api-server/src/routes/emailWebhook.ts",
+          "scripts/check-cloudflare.mjs",
+          "@subsystem:email"
+        ]
+      },
+      "ai-context/glossary.md#Accounts and roles": {
+        "covers": [
+          "artifacts/api-server/src/routes/auth.ts",
+          "artifacts/api-server/src/lib/auth.ts",
+          "@subsystem:accounts-auth"
+        ]
+      },
+      "ai-context/glossary.md#Admin console": {
+        "covers": [
+          "artifacts/api-server/src/lib/featureAccess.ts",
+          "@subsystem:admin-console"
+        ]
+      },
+      "ai-context/glossary.md#Background work": {
+        "covers": [
+          "artifacts/api-server/src/lib/budgetGate.ts"
+        ]
+      },
+      "ai-context/glossary.md#Community and engagement": {
+        "covers": [
+          "artifacts/api-server/src/lib/heat.ts",
+          "@subsystem:community"
+        ]
+      },
+      "ai-context/glossary.md#Contents": {
+        "none": "the table of contents"
+      },
+      "ai-context/glossary.md#Core content model": {
+        "covers": [
+          "lib/db/src/schema/facts.ts",
+          "artifacts/api-server/src/routes/facts.ts"
+        ]
+      },
+      "ai-context/glossary.md#Memes and the studio": {
+        "covers": [
+          "artifacts/api-server/src/routes/memes.ts",
+          "@subsystem:studio",
+          "@subsystem:meme-studio"
+        ]
+      },
+      "ai-context/glossary.md#Moderation and review": {
+        "covers": [
+          "lib/api-zod/src/moderationWorkflow.ts",
+          "artifacts/api-server/src/routes/reviews.ts",
+          "@subsystem:moderation"
+        ]
+      },
+      "ai-context/glossary.md#Payments and membership": {
+        "covers": [
+          "artifacts/api-server/src/lib/membershipState.ts",
+          "artifacts/api-server/src/routes/stripe.ts",
+          "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts",
+          "@subsystem:membership",
+          "@subsystem:payments"
+        ]
+      },
+      "ai-context/glossary.md#Personalization and grammar": {
+        "covers": [
+          "lib/api-zod/src/templateGrammar.ts",
+          "artifacts/api-server/src/lib/factTokenizer.ts",
+          "@subsystem:token-rendering"
+        ]
+      },
+      "ai-context/glossary.md#Public site and sharing": {
+        "covers": [
+          "artifacts/overhype-me/src/pages/Home.tsx",
+          "artifacts/overhype-me/src/pages/Search.tsx",
+          "@subsystem:public-site"
+        ]
+      },
+      "ai-context/glossary.md#Submission and intake": {
+        "covers": [
+          "artifacts/api-server/src/lib/credits/redo.ts",
+          "scripts/check-currency-word.mjs"
+        ]
+      },
+      "ai-context/glossary.md#Taxonomy and enrichment": {
+        "covers": [
+          "lib/api-zod/src/taxonomy.ts",
+          "artifacts/api-server/src/lib/enrichmentJobs.ts",
+          "artifacts/api-server/src/lib/enrichmentVersioning.ts",
+          "artifacts/api-server/src/lib/factBulk.ts",
+          "artifacts/api-server/src/lib/factCharacters.ts",
+          "artifacts/api-server/src/lib/factEnrichment.ts",
+          "artifacts/api-server/src/lib/factEnrichmentConfig.ts",
+          "artifacts/api-server/src/lib/firstTimeStagingPrep.ts",
+          "artifacts/api-server/src/lib/gags/castPreparation.ts",
+          "artifacts/api-server/src/lib/imagePrompt/preview.ts",
+          "artifacts/api-server/src/lib/moderationStaging.ts",
+          "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
+          "artifacts/overhype-me/src/components/admin/factsList/BulkActions.tsx",
+          "lib/api-zod/src/taxonomy.ts",
+          "lib/db/src/schema/factTaxonomyRuns.ts",
+          "lib/db/src/schema/facts.ts",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/facts/:id/enrich",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/facts/:id/taxonomy-runs"
+        ]
+      },
+      "ai-context/glossary.md#Visual pipeline and rendering": {
+        "covers": [
+          "artifacts/api-server/src/config/imageStyles.ts",
+          "@subsystem:visual-pipeline"
+        ]
+      },
+      "ai-context/glossary.md#Ways of working": {
+        "none": "terms for how agents and David work, not for what the app does"
+      },
+      "ai-context/glossary.md#_intro": {
+        "none": "how to use the glossary"
+      },
+      "ai-context/legal-safety-moderation.md": {
+        "covers": [
+          "artifacts/api-server/scripts/transfer-child-safety-evidence.ts",
+          "artifacts/api-server/src/lib/imagePromptConfig.ts",
+          "artifacts/api-server/src/lib/memberPictures/searchExclusion.ts",
+          "artifacts/api-server/src/lib/memberPictures/someoneElse.ts",
+          "artifacts/api-server/src/lib/moderation/arachnid.ts",
+          "artifacts/api-server/src/lib/moderation/evidenceTransfer.ts",
+          "artifacts/api-server/src/lib/moderation/falSafety.ts",
+          "artifacts/api-server/src/lib/moderation/ncmec.ts",
+          "artifacts/api-server/src/lib/moderation/ncmecClient.ts",
+          "artifacts/api-server/src/lib/moderation/ncmecConfig.ts",
+          "artifacts/api-server/src/lib/moderation/ncmecSubmission.ts",
+          "artifacts/api-server/src/lib/moderation/ncmecWorker.ts",
+          "artifacts/api-server/src/lib/moderation/ncmecXml.ts",
+          "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts",
+          "artifacts/api-server/src/lib/moderation/quarantine.ts",
+          "artifacts/api-server/src/lib/moderation/safetyCases.ts",
+          "artifacts/api-server/src/lib/moderation/safetyFiling.ts",
+          "artifacts/api-server/src/lib/moderation/types.ts",
+          "artifacts/api-server/src/lib/objectStorage.ts",
+          "artifacts/api-server/src/lib/photoConfirmationWording.ts",
+          "artifacts/api-server/src/lib/reports/childSafetyDisposal.ts",
+          "artifacts/api-server/src/routes/adminSafety.ts",
+          "artifacts/api-server/src/routes/storage.ts",
+          "lib/db/migrations/0097_ncmec_submission.sql",
+          "lib/db/migrations/0185_child_safety_path.sql",
+          "lib/db/migrations/0189_ncmec_automated_filing.sql",
+          "lib/db/src/schema/moderation.ts",
+          "@subsystem:legal-safety",
+          "artifacts/api-server/src/routes/admin.ts#PATCH /admin/config/:key"
+        ]
+      },
+      "ai-context/membership-entitlements.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/adminIdentity.ts",
+          "artifacts/api-server/src/lib/budgetGate.ts",
+          "artifacts/api-server/src/lib/createMemeRecord.ts",
+          "artifacts/api-server/src/lib/credits/historyFill.ts",
+          "artifacts/api-server/src/lib/credits/lineFacts.ts",
+          "artifacts/api-server/src/lib/credits/mode.ts",
+          "artifacts/api-server/src/lib/credits/redo.ts",
+          "artifacts/api-server/src/lib/credits/statement.ts",
+          "artifacts/api-server/src/lib/entitlementVerification.ts",
+          "artifacts/api-server/src/lib/featureAccess.ts",
+          "artifacts/api-server/src/lib/membershipGraceSweep.ts",
+          "artifacts/api-server/src/lib/membershipLease.ts",
+          "artifacts/api-server/src/lib/membershipRefresh.ts",
+          "artifacts/api-server/src/lib/membershipSchedules.ts",
+          "artifacts/api-server/src/lib/membershipSources.ts",
+          "artifacts/api-server/src/lib/membershipState.ts",
+          "artifacts/api-server/src/lib/memeVisibility.ts",
+          "artifacts/api-server/src/lib/stripeAccountGuard.ts",
+          "artifacts/api-server/src/lib/stripeCatalogue/definition.ts",
+          "artifacts/api-server/src/lib/stripeCheck/endRecord.ts",
+          "artifacts/api-server/src/lib/stripeCheck/endedRecords.ts",
+          "artifacts/api-server/src/lib/stripeCheck/repair.ts",
+          "artifacts/api-server/src/lib/stripeCheck/run.ts",
+          "artifacts/api-server/src/lib/stripeClient.ts",
+          "artifacts/api-server/src/lib/stripeEventReplay.ts",
+          "artifacts/api-server/src/lib/stripeInit.ts",
+          "artifacts/api-server/src/lib/stripeRawClient.ts",
+          "artifacts/api-server/src/lib/stripeStorage.ts",
+          "artifacts/api-server/src/lib/stripeSyncAdaptations.ts",
+          "artifacts/api-server/src/lib/stripeVerificationErrors.ts",
+          "artifacts/api-server/src/lib/stripeWebhookEndpoint.ts",
+          "artifacts/api-server/src/lib/testPurchasePermission.ts",
+          "artifacts/api-server/src/lib/webhookHandlers.ts",
+          "artifacts/api-server/src/middlewares/authMiddleware.ts",
+          "artifacts/api-server/src/routes/auth.ts",
+          "artifacts/api-server/src/routes/localAuth.ts",
+          "artifacts/api-server/src/routes/stripe.ts",
+          "artifacts/api-server/src/routes/users.ts",
+          "artifacts/overhype-me/src/components/SubscriptionPanel.tsx",
+          "artifacts/overhype-me/src/lib/creditWord.ts",
+          "artifacts/overhype-me/src/pages/admin/StripeVerificationStatus.tsx",
+          "lib/api-zod/src/creditLedger.ts",
+          "lib/db/src/schema/membershipEntitlements.ts",
+          "scripts/check-credit-ledger-writer.mjs",
+          "scripts/check-currency-word.mjs",
+          "scripts/check-permission-chokepoint.mjs",
+          "@subsystem:membership",
+          "@subsystem:payments",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/stats",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/users",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/users/:id/membership",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/membership/grace-sweep",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/refunds-disputes",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/credit-purchases",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/grant-lifetime",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/revoke-lifetime",
+          "artifacts/api-server/src/routes/admin.ts#PATCH /admin/config/:key",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/stripe/check",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/stripe/check/run",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/stripe/missed-events",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/stripe/missed-events/:eventId/replay",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/stripe/check/items/:itemId/repair",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/stripe/check/items/:itemId/end-record",
+          "artifacts/api-server/src/routes/admin.ts#refuseUnverifiedStripeModeToggle"
+        ]
+      },
+      "ai-context/meme-and-video-studio.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/accountDeletion.ts",
+          "artifacts/api-server/src/lib/createMemeRecord.ts",
+          "artifacts/api-server/src/lib/featureAccess.ts",
+          "artifacts/api-server/src/lib/heicToJpeg.ts",
+          "artifacts/api-server/src/lib/jpegEmbeddedData.ts",
+          "artifacts/api-server/src/lib/memeBake.ts",
+          "artifacts/api-server/src/lib/memeGenerator.ts",
+          "artifacts/api-server/src/lib/objectAccess.ts",
+          "artifacts/api-server/src/lib/objectStorage.ts",
+          "artifacts/api-server/src/lib/storageKeys.ts",
+          "artifacts/api-server/src/lib/userImageUpload.ts",
+          "artifacts/api-server/src/lib/validators/memeBuilder.ts",
+          "artifacts/api-server/src/middlewares/tierMiddleware.ts",
+          "artifacts/api-server/src/routes/ai.ts",
+          "artifacts/api-server/src/routes/memes.ts",
+          "artifacts/api-server/src/routes/storage.ts",
+          "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
+          "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
+          "artifacts/overhype-me/src/components/meme-builder/wizard/MemeBuilderWizard.tsx",
+          "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/CaptionWhoControl.tsx",
+          "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+          "artifacts/overhype-me/src/lib/loop-journey.ts",
+          "artifacts/overhype-me/src/pages/FactDetail.tsx",
+          "artifacts/overhype-me/src/pages/MemePage.tsx",
+          "artifacts/overhype-me/src/pages/OverhypePage.tsx",
+          "lib/api-zod/src/memeCanvas.ts",
+          "lib/db/src/schema/memes.ts",
+          "@subsystem:meme-studio",
+          "@subsystem:studio"
+        ]
+      },
+      "ai-context/moderation-workflow.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/duplicateVerdict.ts",
+          "artifacts/api-server/src/lib/factActivation.ts",
+          "artifacts/api-server/src/lib/gags/batchReview.ts",
+          "artifacts/api-server/src/lib/gags/gagStore.ts",
+          "artifacts/api-server/src/lib/gags/publish.ts",
+          "artifacts/api-server/src/lib/moderationStaging.ts",
+          "artifacts/api-server/src/lib/readingJobs.ts",
+          "artifacts/api-server/src/lib/rejectedSubmissionPurge.ts",
+          "artifacts/api-server/src/routes/gags.ts",
+          "artifacts/api-server/src/routes/reviews.ts",
+          "artifacts/overhype-me/src/components/admin/gags/ApprovedRenders.tsx",
+          "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx",
+          "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+          "artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx",
+          "artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx",
+          "artifacts/overhype-me/src/components/admin/moderationQueueState.ts",
+          "artifacts/overhype-me/src/components/facts/example-mask/MaskedExample.tsx",
+          "artifacts/overhype-me/src/pages/admin/moderation.tsx",
+          "lib/api-zod/src/moderationWorkflow.ts",
+          "@subsystem:moderation"
+        ]
+      },
+      "ai-context/public-site-and-sharing.md": {
+        "covers": [
+          "artifacts/api-server/src/app.ts",
+          "artifacts/api-server/src/lib/activityFormat.ts",
+          "artifacts/api-server/src/lib/creators.ts",
+          "artifacts/api-server/src/lib/credits/statement.ts",
+          "artifacts/api-server/src/lib/embeddings.ts",
+          "artifacts/api-server/src/lib/factTabs.ts",
+          "artifacts/api-server/src/lib/factViews.ts",
+          "artifacts/api-server/src/lib/globalSearch.ts",
+          "artifacts/api-server/src/lib/heat.ts",
+          "artifacts/api-server/src/lib/heroPictures.ts",
+          "artifacts/api-server/src/lib/memeVisibility.ts",
+          "artifacts/api-server/src/lib/myContent.ts",
+          "artifacts/api-server/src/lib/myLiked.ts",
+          "artifacts/api-server/src/lib/mySubmissions.ts",
+          "artifacts/api-server/src/lib/textMatch.ts",
+          "artifacts/api-server/src/routes/activity.ts",
+          "artifacts/api-server/src/routes/facts.ts",
+          "artifacts/api-server/src/routes/og.ts",
+          "artifacts/api-server/src/routes/search.ts",
+          "artifacts/api-server/src/routes/share.ts",
+          "artifacts/overhype-me/src/App.tsx",
+          "artifacts/overhype-me/src/components/ShareModal.tsx",
+          "artifacts/overhype-me/src/components/facts/ReturningStrip.tsx",
+          "artifacts/overhype-me/src/components/facts/RotateMessage.tsx",
+          "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx",
+          "artifacts/overhype-me/src/components/help/MemberHelpControl.tsx",
+          "artifacts/overhype-me/src/components/help/MemberHelpPanel.tsx",
+          "artifacts/overhype-me/src/components/help/memberHelpMap.ts",
+          "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx",
+          "artifacts/overhype-me/src/components/library/SubmissionsPanel.tsx",
+          "artifacts/overhype-me/src/components/search/GlobalSearchBox.tsx",
+          "artifacts/overhype-me/src/components/share/MemeShareModal.tsx",
+          "artifacts/overhype-me/src/components/ui/ListFilter.tsx",
+          "artifacts/overhype-me/src/hooks/use-fact-pages.ts",
+          "artifacts/overhype-me/src/hooks/use-identity-gate.ts",
+          "artifacts/overhype-me/src/hooks/use-mobile.tsx",
+          "artifacts/overhype-me/src/hooks/use-person-name.ts",
+          "artifacts/overhype-me/src/hooks/use-record-display.ts",
+          "artifacts/overhype-me/src/hooks/use-search-history.ts",
+          "artifacts/overhype-me/src/hooks/use-sideways-phone.ts",
+          "artifacts/overhype-me/src/lib/facts-view.ts",
+          "artifacts/overhype-me/src/lib/identity.ts",
+          "artifacts/overhype-me/src/lib/seenFacts.ts",
+          "artifacts/overhype-me/src/lib/setup-redirect.ts",
+          "artifacts/overhype-me/src/lib/supportCategories.ts",
+          "artifacts/overhype-me/src/pages/HelpPage.tsx",
+          "artifacts/overhype-me/src/pages/Home.tsx",
+          "artifacts/overhype-me/src/pages/Library.tsx",
+          "artifacts/overhype-me/src/pages/Profile.tsx",
+          "artifacts/overhype-me/src/pages/Search.tsx",
+          "artifacts/overhype-me/src/pages/Support.tsx",
+          "cloudflare/og-router/src/index.ts",
+          "cloudflare/og-router/src/ogShellPath.ts",
+          "@subsystem:public-site"
+        ]
+      },
+      "ai-context/security-model.md": {
+        "covers": [
+          "artifacts/api-server/scripts/dev-run.sh",
+          "artifacts/api-server/src/app.ts",
+          "artifacts/api-server/src/lib/adminLockoutGuard.ts",
+          "artifacts/api-server/src/lib/aiClients.ts",
+          "artifacts/api-server/src/lib/auth.ts",
+          "artifacts/api-server/src/lib/bootChecks.ts",
+          "artifacts/api-server/src/lib/budgetGate.ts",
+          "artifacts/api-server/src/lib/cacheHeaders.ts",
+          "artifacts/api-server/src/lib/clientAddress.ts",
+          "artifacts/api-server/src/lib/costLedger/bills.ts",
+          "artifacts/api-server/src/lib/costLedger/entries.ts",
+          "artifacts/api-server/src/lib/costLedger/fetch.ts",
+          "artifacts/api-server/src/lib/costLedger/inventory.ts",
+          "artifacts/api-server/src/lib/costLedger/pause.ts",
+          "artifacts/api-server/src/lib/cspReport.ts",
+          "artifacts/api-server/src/lib/devAdminLogin.ts",
+          "artifacts/api-server/src/lib/env.ts",
+          "artifacts/api-server/src/lib/falClient.ts",
+          "artifacts/api-server/src/lib/ipSalt.ts",
+          "artifacts/api-server/src/lib/jpegEmbeddedData.ts",
+          "artifacts/api-server/src/lib/memberPictures/spend.ts",
+          "artifacts/api-server/src/lib/membershipPricing.ts",
+          "artifacts/api-server/src/lib/memeVisibility.ts",
+          "artifacts/api-server/src/lib/overhypes.ts",
+          "artifacts/api-server/src/lib/rateLimit.ts",
+          "artifacts/api-server/src/lib/securityHeaders.ts",
+          "artifacts/api-server/src/lib/siteUrl.ts",
+          "artifacts/api-server/src/lib/userImageUpload.ts",
+          "artifacts/api-server/src/routes/adminCosts.ts",
+          "artifacts/api-server/src/routes/auth.ts",
+          "artifacts/api-server/src/routes/localAuth.ts",
+          "artifacts/api-server/src/routes/memes.ts",
+          "artifacts/api-server/src/routes/og.ts",
+          "artifacts/api-server/src/routes/reviews.ts",
+          "artifacts/api-server/src/routes/storage.ts",
+          "artifacts/overhype-me/server/serve.mjs",
+          "artifacts/overhype-me/src/lib/zodConfig.ts",
+          "artifacts/overhype-me/src/main.tsx",
+          "artifacts/overhype-me/src/pages/pricingPlans.ts",
+          "cloudflare/og-router/src/edgeCache.ts",
+          "scripts/check-budget-gate-thunk.mjs",
+          "scripts/check-budget-gate-unconditional.mjs",
+          "scripts/check-cloudflare.mjs",
+          "scripts/check-live-scripts.mjs",
+          "scripts/check-provider-seams.mjs",
+          "scripts/check-record-cost-unconditional.mjs",
+          "@subsystem:security"
+        ]
+      },
+      "ai-context/taxonomy-and-enrichment.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/enrichmentJobs.ts",
+          "artifacts/api-server/src/lib/enrichmentVersioning.ts",
+          "artifacts/api-server/src/lib/factBulk.ts",
+          "artifacts/api-server/src/lib/factCharacters.ts",
+          "artifacts/api-server/src/lib/factEnrichment.ts",
+          "artifacts/api-server/src/lib/factEnrichmentConfig.ts",
+          "artifacts/api-server/src/lib/firstTimeStagingPrep.ts",
+          "artifacts/api-server/src/lib/gags/castPreparation.ts",
+          "artifacts/api-server/src/lib/imagePrompt/preview.ts",
+          "artifacts/api-server/src/lib/moderationStaging.ts",
+          "artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx",
+          "artifacts/overhype-me/src/components/admin/factsList/BulkActions.tsx",
+          "lib/api-zod/src/taxonomy.ts",
+          "lib/db/src/schema/factTaxonomyRuns.ts",
+          "lib/db/src/schema/facts.ts",
+          "artifacts/api-server/src/routes/admin.ts#POST /admin/facts/:id/enrich",
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/facts/:id/taxonomy-runs"
+        ]
+      },
+      "ai-context/token-rendering-and-grammar.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/expandSubjectContractionBackfill.ts",
+          "artifacts/api-server/src/lib/factTokenizer.ts",
+          "artifacts/api-server/src/lib/moderationStaging.ts",
+          "artifacts/api-server/src/lib/normalizeFactTemplateForStorage.ts",
+          "artifacts/api-server/src/lib/renderCanonical.ts",
+          "artifacts/api-server/src/routes/ai.ts",
+          "artifacts/api-server/src/testing/legacyFixture/placeholderFacts.ts",
+          "artifacts/overhype-me/src/lib/render-fact.ts",
+          "lib/api-zod/src/templateGrammar.ts",
+          "@subsystem:token-rendering"
+        ]
+      },
+      "ai-context/visual-pipeline.md": {
+        "covers": [
+          "artifacts/api-server/build.mjs",
+          "artifacts/api-server/scripts/comparison-dry-run.ts",
+          "artifacts/api-server/src/lib/codeOwnedPrompts.ts",
+          "artifacts/api-server/src/lib/codeVersion.ts",
+          "artifacts/api-server/src/lib/comparison/admission.ts",
+          "artifacts/api-server/src/lib/comparison/evaluations.ts",
+          "artifacts/api-server/src/lib/comparison/judging.ts",
+          "artifacts/api-server/src/lib/comparison/layout.ts",
+          "artifacts/api-server/src/lib/comparison/runs.ts",
+          "artifacts/api-server/src/lib/comparison/transport.ts",
+          "artifacts/api-server/src/lib/createMemeRecord.ts",
+          "artifacts/api-server/src/lib/engineFallback.ts",
+          "artifacts/api-server/src/lib/engines/catalogue.ts",
+          "artifacts/api-server/src/lib/engines/types.ts",
+          "artifacts/api-server/src/lib/factRenderScenarios.ts",
+          "artifacts/api-server/src/lib/gags/castExtraction.ts",
+          "artifacts/api-server/src/lib/gags/fold.ts",
+          "artifacts/api-server/src/lib/gags/foldJob.ts",
+          "artifacts/api-server/src/lib/gags/gagStore.ts",
+          "artifacts/api-server/src/lib/gags/goLive.ts",
+          "artifacts/api-server/src/lib/gags/renderHistory.ts",
+          "artifacts/api-server/src/lib/gags/resolver.ts",
+          "artifacts/api-server/src/lib/imageEngineRequest.ts",
+          "artifacts/api-server/src/lib/imageEngineRouting.ts",
+          "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts",
+          "artifacts/api-server/src/lib/imagePrompt/directInput.ts",
+          "artifacts/api-server/src/lib/imagePrompt/likenessRule.ts",
+          "artifacts/api-server/src/lib/imagePrompt/preview.ts",
+          "artifacts/api-server/src/lib/imagePrompt/promptBudget.ts",
+          "artifacts/api-server/src/lib/imagePrompt/promptIdentity.ts",
+          "artifacts/api-server/src/lib/imagePrompt/recipe.ts",
+          "artifacts/api-server/src/lib/imagePrompt/recipeHighlight.ts",
+          "artifacts/api-server/src/lib/imagePrompt/recipeStore.ts",
+          "artifacts/api-server/src/lib/imagePrompt/resolveRenderReviewInput.ts",
+          "artifacts/api-server/src/lib/imagePrompt/someoneEngineSafety.ts",
+          "artifacts/api-server/src/lib/imagePrompt/styleResolution.ts",
+          "artifacts/api-server/src/lib/imagePrompt/types.ts",
+          "artifacts/api-server/src/lib/imagePrompt/violenceRule.ts",
+          "artifacts/api-server/src/lib/imagePromptAttempts.ts",
+          "artifacts/api-server/src/lib/imagePromptConfig.ts",
+          "artifacts/api-server/src/lib/imagePromptJobs.ts",
+          "artifacts/api-server/src/lib/imageRequestBuilder.ts",
+          "artifacts/api-server/src/lib/lookSamples.ts",
+          "artifacts/api-server/src/lib/memberPictures/settlement.ts",
+          "artifacts/api-server/src/lib/memeBake.ts",
+          "artifacts/api-server/src/lib/memeComposite.ts",
+          "artifacts/api-server/src/lib/provenance/attemptActor.ts",
+          "artifacts/api-server/src/lib/provenance/meme.ts",
+          "artifacts/api-server/src/lib/provenance/records.ts",
+          "artifacts/api-server/src/lib/provenance/vendorContext.ts",
+          "artifacts/api-server/src/lib/provenance/watermark.ts",
+          "artifacts/api-server/src/lib/provenance/watermarkPayload.ts",
+          "artifacts/api-server/src/lib/renderBilling.ts",
+          "artifacts/api-server/src/lib/reviewRenderScenarios.ts",
+          "artifacts/api-server/src/lib/sourceImageAnalysis/tier3AiVisionFallback.ts",
+          "artifacts/api-server/src/lib/userImageUpload.ts",
+          "artifacts/api-server/src/lib/utilityLLM.ts",
+          "artifacts/api-server/src/lib/validators/personalName.ts",
+          "artifacts/api-server/src/lib/visualConceptOwner.ts",
+          "artifacts/api-server/src/lib/visualConcepts/generator.ts",
+          "artifacts/api-server/src/routes/adminPromptRecipes.ts",
+          "artifacts/api-server/src/routes/ai.ts",
+          "artifacts/overhype-me/src/components/admin/EvaluationWizard.tsx",
+          "artifacts/overhype-me/src/components/admin/EvaluationsList.tsx",
+          "artifacts/overhype-me/src/components/admin/PromptRecipes.tsx",
+          "artifacts/overhype-me/src/components/admin/VisualConceptCard.tsx",
+          "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
+          "artifacts/overhype-me/src/components/admin/gags/RenderHistory.tsx",
+          "artifacts/overhype-me/src/components/admin/gags/gagApi.ts",
+          "artifacts/overhype-me/src/components/admin/subjectExampleNames.ts",
+          "lib/api-zod/src/engineComparison.ts",
+          "lib/api-zod/src/imagePromptGeneration.ts",
+          "lib/api-zod/src/promptBudget.ts",
+          "lib/api-zod/src/promptIdentityBudget.ts",
+          "lib/api-zod/src/renderPolicyEnums.ts",
+          "lib/api-zod/src/resolvedIdentityForms.ts",
+          "lib/api-zod/src/visualConcepts.ts",
+          "lib/api-zod/src/visualPromptStrategies.ts",
+          "lib/api-zod/src/visualStrategyOverride.ts",
+          "@subsystem:visual-pipeline"
+        ]
+      },
+      "engineering/child-safety-procedure.md": {
+        "covers": [
+          "artifacts/overhype-me/src/pages/admin/safety.tsx",
+          "artifacts/api-server/src/routes/adminSafety.ts",
+          "artifacts/api-server/src/lib/moderation/ncmec.ts",
+          "artifacts/api-server/src/lib/moderation/ncmecSubmission.ts"
+        ]
+      },
+      "engineering/deploy-and-rollback.md": {
+        "covers": [
+          "artifacts/api-server/scripts/dev-run.sh",
+          "artifacts/api-server/src/index.ts",
+          "artifacts/api-server/src/lib/stdioGuard.ts",
+          "artifacts/api-server/src/shutdown.ts",
+          "lib/db/src/migrate.ts",
+          "scripts/dev-supervisor.sh",
+          "scripts/dev-watch-guard.sh",
+          "@subsystem:operations"
+        ]
+      },
+      "engineering/dev-rebuild.md": {
+        "covers": [
+          "artifacts/api-server/scripts/boot-database.ts",
+          "artifacts/api-server/scripts/rebuild-dev.ts",
+          "artifacts/api-server/src/lib/devRebuild.ts",
+          "artifacts/api-server/src/lib/stripeInit.ts",
+          "@subsystem:data-lifecycle"
+        ]
+      },
+      "engineering/legal-registrations.md": {
+        "covers": [
+          "artifacts/overhype-me/scripts/generate-legal-content.ts"
+        ]
+      },
+      "engineering/media-backup-and-restore.md": {
+        "covers": [
+          "artifacts/api-server/scripts/restore-rehearsal.ts",
+          "artifacts/api-server/src/jobs/mediaBackupJob.ts",
+          "artifacts/api-server/src/lib/mediaBackup/preserve.ts",
+          "@subsystem:storage"
+        ]
+      },
+      "engineering/migrations-and-backfills.md": {
+        "covers": [
+          "artifacts/api-server/scripts/config-diff.ts",
+          "artifacts/api-server/scripts/production-adopt.ts",
+          "artifacts/api-server/scripts/run-test.sh",
+          "artifacts/api-server/scripts/upgrade-rehearsal.ts",
+          "artifacts/api-server/src/index.ts",
+          "artifacts/api-server/src/lib/retirementLosses.ts",
+          "artifacts/api-server/src/testing/legacyFixture/allowlist.ts",
+          "lib/db/migrations/0083_review_workflow_stage_concept_review.sql",
+          "lib/db/migrations/0121_nsfw_readiness.sql",
+          "lib/db/migrations/baseline/baseline.sql",
+          "lib/db/scripts/generate-baseline.ts",
+          "lib/db/src/migrate.ts",
+          "lib/db/src/tableClassification.ts"
+        ]
+      },
+      "engineering/ncmec-audit-ledger-hardening.md": {
+        "covers": [
+          "artifacts/api-server/src/lib/auditBoundaryReport.ts",
+          "artifacts/api-server/src/lib/operationalAlerts.ts",
+          "lib/db/runbooks/app-role-retire.sql",
+          "lib/db/src/index.ts"
+        ]
+      },
+      "engineering/production-reset.md": {
+        "covers": [
+          "artifacts/api-server/scripts/production-reset.ts",
+          "artifacts/api-server/src/lib/productionReset.ts",
+          "@subsystem:data-lifecycle"
+        ]
+      }
+    },
+    "excluded": {
+      "ai-context/agent-legible-codebase-eval.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/agent-legible-codebase.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/agent-working-rules.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/async-ui-status.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/codex-environment.md": {
+        "kind": "process",
+        "reason": "how Codex's container is set up: an environment contract"
+      },
+      "ai-context/current-roadmap.md": {
+        "kind": "product-intent",
+        "reason": "the roadmap: what is next, not how the code behaves"
+      },
+      "ai-context/decisions.md": {
+        "kind": "product-intent",
+        "reason": "the decision log: append-only, dated records of why"
+      },
+      "ai-context/dev-site.md": {
+        "kind": "process",
+        "reason": "the dev site's address: an environment contract"
+      },
+      "ai-context/documentation-workflow.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/git-constraints.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/known-failure-patterns.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/launch-definition.md": {
+        "kind": "product-intent",
+        "reason": "the launch definition agreed with David"
+      },
+      "ai-context/launch-feature-inventory.md": {
+        "kind": "product-intent",
+        "reason": "David's per-item launch decisions, dated 2026-10-05"
+      },
+      "ai-context/launch-route-scope.md": {
+        "kind": "record",
+        "reason": "readiness evidence compiled against main at 4202d01 on 2026-12-12"
+      },
+      "ai-context/overlay-declarations.md": {
+        "kind": "process",
+        "reason": "what the shared rules ask this repo: a process contract"
+      },
+      "ai-context/planning-contract.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/product-brief.md": {
+        "kind": "product-intent",
+        "reason": "the product brief: product truth as David agrees it, not a map of code"
+      },
+      "ai-context/product-direction.md": {
+        "kind": "product-intent",
+        "reason": "direction and settled decisions, set by David"
+      },
+      "ai-context/product-strategy.md": {
+        "kind": "product-intent",
+        "reason": "the approved product strategy: what is sold and to whom, set by David"
+      },
+      "ai-context/prose-sweep.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/replit-environment.md": {
+        "kind": "process",
+        "reason": "how the Repl and its connector are worked: an environment contract"
+      },
+      "ai-context/replit-platform.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/review-judgment.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/stripe-payments-audit-brief.md": {
+        "kind": "record",
+        "reason": "an audit brief written 2026-07-28: a dated record"
+      },
+      "ai-context/stripe-payments-audit-findings.md": {
+        "kind": "record",
+        "reason": "audit findings against main at 3a7d0c0, 2026-07-28: a dated record"
+      },
+      "ai-context/token-pricing.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/web-research.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/working-modes.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "ai-context/workstream-tracking.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "engineering/acceptance-workflow.md": {
+        "kind": "process",
+        "reason": "the acceptance-run contract written for any product"
+      },
+      "engineering/code-review.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
+      },
+      "engineering/deferred-work.md": {
+        "kind": "process",
+        "reason": "the deferred-work register and the maintenance window line"
+      },
+      "engineering/doc-currency.md": {
+        "kind": "process",
+        "reason": "the weekly doc-currency procedure: a process contract"
+      }
+    }
   }
 }

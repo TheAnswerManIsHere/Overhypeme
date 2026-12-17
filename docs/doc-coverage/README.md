@@ -72,3 +72,56 @@ considered. Changing a declaration (adding or dropping a source) needs one too.
 `scripts/replay-doc-coverage.ts <sha>…` replays the declarations over past squash commits
 and lists the sections each would have asked to be confirmed; Phase 2's pull request
 measured the burden with it.
+
+## Agent-facing docs: a worklist, not a gate
+
+The subsystem docs in `docs/ai-context/` and the runbooks in `docs/engineering/` are in the
+same `coverage.json`, under `agent` (#1933, Phase 3), keyed `ai-context/<file>.md` and
+`engineering/<file>.md`:
+
+- `agent.sections` declares a document **whole**, keyed by the document alone
+  (`ai-context/email.md`), or **section by section**, exactly like help
+  (`ai-context/glossary.md#Payments and membership`, `#_intro`, `#<H2> > <H3>`). Section by
+  section is for documents whose sections depend on unrelated code (the glossary, the
+  architecture map). A document is one or the other, never both.
+- `agent.excluded` lists every document that is out of scope, each with its `kind` and a one-line
+  reason. The kinds are:
+  - `product-intent`: strategy, brief, direction, roadmap, launch definition, decisions;
+  - `process`: a contract for how agents work, or an environment;
+  - `record`: a dated record, such as an audit or readiness evidence;
+  - `kitt`: every file carrying `SYNCED FROM KITT`, which KITT keeps current.
+
+  The check verifies the list against the two directories, so a new document must be declared
+  or excluded in the pull request that adds it.
+
+Agent sources can also be:
+
+- a **directory**, written with a trailing `/` (`artifacts/api-server/src/lib/stripeCheck/`): every
+  file under it except tests;
+- **`@subsystem:<tag>`**: every file whose header carries that tag, except tests. It
+  only supplements explicit sources. An entry made of tags alone fails, and a tag that no file
+  carries is reported.
+
+A stale agent document **fails nothing**. `check:doc-coverage` lists it as a worklist item for
+the weekly pass ([`docs/engineering/doc-currency.md`](../engineering/doc-currency.md)), with each
+changed source and the commit it was last confirmed at. The same applies to a declared source
+that no longer resolves, which can't be confirmed until the declaration is mended. The check
+still fails a declaration mistake: an agent document that is undeclared, both declared and
+excluded, or declared both whole and by section; an exclusion naming no document; a KITT file
+that isn't excluded as `kitt`; or an entry naming no section. To see only the worklist:
+
+    pnpm --filter @workspace/overhype-me run check:doc-coverage -- --worklist
+
+The worklist is computed from the code as it stands against the lock, so an omitted week loses
+nothing. Confirming a document clears its item, whether in the weekly pass or in a pull request
+that corrects it. A document declared whole is confirmed by its own key:
+
+    pnpm --filter @workspace/overhype-me run docs:confirm 'ai-context/email.md'
+
+## `audit-rotation.json` — the weekly cold read
+
+The weekly pass also reads three documents cold, drawn in turn from the four trees (agent, member
+help, admin help, legal). `audit-rotation.json` keeps the position: the last document audited in
+each tree, and the tree the next pick comes from. `docs:audit-next` names the next three;
+`docs:audit-next -- --advance` moves the position once a pass is complete, so an omitted week skips
+nothing.

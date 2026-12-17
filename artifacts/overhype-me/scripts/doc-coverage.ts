@@ -36,6 +36,19 @@
  * confirmation leaves the legal bodies, their generated module and
  * `versions.lock.json` byte-identical.
  *
+ * Agent-facing docs (#1933, Phase 3; *Phase 3 — the worklist and the audit*):
+ * every document in `docs/ai-context/` and `docs/engineering/` is keyed
+ * `ai-context/<file>.md` or `engineering/<file>.md` and is either declared under
+ * `coverage.json`'s `agent.sections` or listed in `agent.excluded` with its kind
+ * (`product-intent`, `process`, `record`, `kitt`). A document is declared whole,
+ * keyed by the document alone, or section by section exactly as help is. Its
+ * sources may also be a directory (`path/`, every file under it but tests) and,
+ * beside at least one explicit source, `@subsystem:<tag>` (every file carrying
+ * that tag). A stale agent document is a worklist item: the check lists it and
+ * does not fail on it. What fails is the declaration itself: an undeclared or
+ * doubly listed document, an exclusion naming no document, a `SYNCED FROM KITT`
+ * file not excluded as `kitt`, an entry naming no section.
+ *
  * Route recognition follows `scripts/map.mjs`'s Express forms without adopting
  * the map: `<receiver>.<verb>("<literal path>", …handlers)` with at least two
  * arguments, and `<receiver>.route("<literal path>").<verb>(…)`, `<verb>` one of
@@ -45,6 +58,7 @@
 
 import ts from "typescript";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { toString as mdastToString } from "mdast-util-to-string";
@@ -53,14 +67,33 @@ import { parseMarkdown } from "./help-markdown";
 // ── The declarations and the lock ────────────────────────────────────────────
 
 export type Declaration = { covers: string[]; note?: string } | { none: string };
-export interface Coverage { sections: Record<string, Declaration> }
+export const EXCLUSION_KINDS = ["product-intent", "process", "record", "kitt"] as const;
+export type ExclusionKind = (typeof EXCLUSION_KINDS)[number];
+export interface Exclusion { kind: ExclusionKind; reason: string }
+export interface Coverage {
+  sections: Record<string, Declaration>;
+  /** Agent-facing docs: declared here, or excluded with their kind. */
+  agent?: { sections: Record<string, Declaration>; excluded: Record<string, Exclusion> };
+}
 export interface LockEntry { text: string; sources: Record<string, string> }
 export interface Lock { sections: Record<string, LockEntry> }
 
 /** The legal pages the generator publishes; `docs/legal/README.md` is about them, not one of them. */
 export const LEGAL_PAGES = ["copyright.md", "guidelines.md", "privacy.md", "terms.md"];
 
-/** Every covered document, keyed `help/<page>.md`, `manual/<file>.md` or `legal/<page>.md`. */
+/** The agent-facing trees: their directory and the prefix their documents are keyed by. */
+export const AGENT_DIRS: [dir: string, prefix: string][] = [["docs/ai-context", "ai-context"], ["docs/engineering", "engineering"]];
+export const isAgentDoc = (doc: string) => AGENT_DIRS.some(([, prefix]) => doc.startsWith(`${prefix}/`));
+/** The document a section key belongs to. */
+export const docOf = (key: string) => (key.includes("#") ? key.slice(0, key.indexOf("#")) : key);
+export const isAgentKey = (key: string) => isAgentDoc(docOf(key));
+/** Help's, admin help's and legal's declarations, and the agent docs', as one map: their keys never collide. */
+export function declarationsOf(coverage: Coverage): Record<string, Declaration> {
+  return { ...coverage.sections, ...(coverage.agent?.sections ?? {}) };
+}
+export const KITT_MARKER = "SYNCED FROM KITT";
+
+/** Every covered document, keyed `help/<page>.md`, `manual/<file>.md`, `legal/<page>.md`, `ai-context/<file>.md` or `engineering/<file>.md`. */
 export function readCoveredDocs(repoRoot: string): Map<string, string> {
   const docs = new Map<string, string>();
   const add = (dir: string, prefix: string, keep: (f: string) => boolean) => {
@@ -72,6 +105,7 @@ export function readCoveredDocs(repoRoot: string): Map<string, string> {
   add(resolve(repoRoot, "docs", "manual", "help"), "help", () => true);
   add(resolve(repoRoot, "docs", "manual"), "manual", () => true);
   add(resolve(repoRoot, "docs", "legal"), "legal", (f) => LEGAL_PAGES.includes(f));
+  for (const [dir, prefix] of AGENT_DIRS) if (existsSync(resolve(repoRoot, dir))) add(resolve(repoRoot, dir), prefix, () => true);
   return docs;
 }
 
@@ -219,19 +253,125 @@ export const fsReader = (repoRoot: string): Reader => (path) => {
   return existsSync(abs) && statSync(abs).isFile() ? readFileSync(abs, "utf8") : null;
 };
 
+/**
+ * The repository as the sources see it: a file's text, the files under a
+ * directory, and the files carrying an `@subsystem` tag. The check reads the
+ * working tree; the replay reads a past commit.
+ */
+export interface Tree {
+  read: Reader;
+  /** Every file under `dir` (repository-relative, recursive), sorted. */
+  list(dir: string): string[];
+  /** Every file under the code roots whose header carries `@subsystem <tag>`, sorted. */
+  tagged(tag: string): string[];
+}
+
+/** Where `@subsystem` tags are looked for. */
+export const TAG_ROOTS = ["artifacts", "lib", "scripts"];
+/** A tag line in a file's header comment. */
+export const TAG_RE = /^[ \t]*\*?[ \t]*@subsystem[ \t]+([a-z0-9-]+)[ \t]*$/gm;
+/** Tests describe behaviour rather than produce it: a directory or tag source leaves them out. */
+export const isTestFile = (p: string) => /(^|\/)(__tests__|__mocks__|e2e)\//.test(p) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(p);
+
+const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".turbo", ".vite", "coverage"]);
+
+export function fsTree(repoRoot: string): Tree {
+  const read = fsReader(repoRoot);
+  // Inside a git checkout, the files git would commit (tracked, or untracked and not ignored), so
+  // a local build's output never enters a fingerprint CI cannot reproduce; elsewhere (the tests' fixtures) a walk.
+  let gitFiles: string[] | null | undefined;
+  const allGitFiles = () => {
+    if (gitFiles === undefined) {
+      try {
+        gitFiles = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] })
+          .split("\0").filter((p) => p && existsSync(resolve(repoRoot, p))).sort();
+        if (!existsSync(resolve(repoRoot, ".git"))) gitFiles = null;
+      } catch { gitFiles = null; }
+    }
+    return gitFiles;
+  };
+  const walk = (dir: string, out: string[]) => {
+    const abs = resolve(repoRoot, dir);
+    if (!existsSync(abs) || !statSync(abs).isDirectory()) return;
+    for (const f of readdirSync(abs).sort()) {
+      if (SKIP_DIRS.has(f)) continue;
+      const rel = `${dir}/${f}`;
+      if (statSync(resolve(repoRoot, rel)).isDirectory()) walk(rel, out);
+      else out.push(rel);
+    }
+  };
+  const list = (dir: string) => {
+    const d = dir.replace(/\/+$/, "");
+    const g = allGitFiles();
+    if (g) return g.filter((p) => p.startsWith(`${d}/`));
+    const out: string[] = [];
+    walk(d, out);
+    return out.sort();
+  };
+  let tags: Map<string, string[]> | undefined;
+  const tagged = (tag: string) => {
+    if (!tags) {
+      tags = new Map();
+      for (const root of TAG_ROOTS) for (const p of list(root)) {
+        if (!isCode(p)) continue;
+        const text = read(p);
+        if (text === null) continue;
+        for (const m of text.matchAll(TAG_RE)) {
+          const files = tags.get(m[1]) ?? [];
+          if (!files.includes(p)) files.push(p);
+          tags.set(m[1], files);
+        }
+      }
+    }
+    return [...(tags.get(tag) ?? [])].sort();
+  };
+  return { read, list, tagged };
+}
+
+/** A tree that reads files only: enough for every source but a directory or a tag. */
+const readerTree = (read: Reader): Tree => ({
+  read,
+  list: () => { throw new Error("this reader cannot list a directory"); },
+  tagged: () => { throw new Error("this reader cannot find tagged files"); },
+});
+
+/** One file's fingerprint, as a whole-file source has it. */
+function fileHash(path: string, text: string): string {
+  if (!isCode(path)) return sha(text);
+  const whole = parse(path, text);
+  return tokenHash(whole, whole);
+}
+
+/** A set of files' fingerprint: each path with its own, so adding, removing or renaming a file counts. */
+function filesHash(files: string[], read: Reader): string {
+  return sha(files.map((f) => `${f}\u0000${fileHash(f, read(f) ?? "")}`).join("\n"));
+}
+
 /** Resolve one declared source to its fingerprint, or say plainly why it cannot be. */
-export function resolveSource(repoRoot: string, source: string, read: Reader = fsReader(repoRoot)): Resolved {
+export function resolveSource(repoRoot: string, source: string, from: Reader | Tree = fsTree(repoRoot)): Resolved {
+  const tree = typeof from === "function" ? readerTree(from) : from;
+  const read = tree.read;
+  const tag = /^@subsystem:(.*)$/.exec(source);
+  if (tag) {
+    if (!/^[a-z0-9-]+$/.test(tag[1])) return { ok: false, message: `"${source}": a tag source is @subsystem:<tag>` };
+    const files = tree.tagged(tag[1]).filter((p) => !isTestFile(p));
+    if (files.length === 0) return { ok: false, message: `"${source}": no file carries @subsystem ${tag[1]}` };
+    return { ok: true, hash: filesHash(files, read) };
+  }
+  if (source.endsWith("/")) {
+    const dir = source.slice(0, -1);
+    if (!dir || dir.startsWith("/") || dir.includes("..") || dir.includes("#")) return { ok: false, message: `"${source}" must name a directory relative to the repository root` };
+    const files = tree.list(dir).filter((p) => !isTestFile(p));
+    if (files.length === 0) return { ok: false, message: `"${source}" holds no file (tests aside)` };
+    return { ok: true, hash: filesHash(files, read) };
+  }
   const hashAt = source.indexOf("#");
   const path = hashAt === -1 ? source : source.slice(0, hashAt);
   const selector = hashAt === -1 ? null : source.slice(hashAt + 1);
   if (!path || path.startsWith("/") || path.includes("..")) return { ok: false, message: `"${source}" must name a file relative to the repository root` };
   const text = read(path);
   if (text === null) return { ok: false, message: `"${path}" does not exist` };
-  if (selector === null) {
-    if (!isCode(path)) return { ok: true, hash: sha(text) };
-    const whole = parse(path, text);
-    return { ok: true, hash: tokenHash(whole, whole) };
-  }
+  if (selector === null) return { ok: true, hash: fileHash(path, text) };
   if (!isCode(path)) return { ok: false, message: `"${source}" selects inside a file that is not code; name the whole file` };
   const sf = parse(path, text);
   const route = /^([A-Z]+) (\/\S*)$/.exec(selector);
@@ -251,21 +391,37 @@ export function resolveSource(repoRoot: string, source: string, read: Reader = f
 
 // ── The check ────────────────────────────────────────────────────────────────
 
-export interface Problem { key: string; message: string; changed?: string[] }
+/**
+ * `worklist` marks an agent document that has gone stale, or whose sources no
+ * longer resolve: it is listed for the weekly pass and fails nothing.
+ */
+export interface Problem { key: string; message: string; changed?: string[]; worklist?: boolean }
 
 /** The `##` headings an entry subdivides at third level. */
 export function subdividedOf(coverage: Coverage): Set<string> {
   const out = new Set<string>();
-  for (const key of Object.keys(coverage.sections)) {
+  for (const key of Object.keys(declarationsOf(coverage))) {
     const m = /^(.+?#[^#]+?) > .+$/.exec(key);
     if (m) out.add(m[1]);
   }
   return out;
 }
 
+/**
+ * Every section the declarations name or should name. An excluded agent
+ * document has none; one declared whole is one section keyed by the document.
+ */
 export function allSections(docs: Map<string, string>, coverage: Coverage): Section[] {
   const sub = subdividedOf(coverage);
-  return [...docs].flatMap(([doc, src]) => sectionsOf(doc, src, sub));
+  const decls = declarationsOf(coverage);
+  const excluded = coverage.agent?.excluded ?? {};
+  return [...docs].flatMap(([doc, src]) => {
+    if (isAgentDoc(doc)) {
+      if (doc in excluded) return [];
+      if (doc in decls) return [{ key: doc, doc, heading: "_document", text: src.slice(bodyStart(src)) }];
+    }
+    return sectionsOf(doc, src, sub);
+  });
 }
 
 /** Duplicate headings make a key name two sections: that is ambiguous, and fails. */
@@ -276,79 +432,135 @@ function duplicates(sections: Section[]): Set<string> {
   return dup;
 }
 
-export function fingerprint(repoRoot: string, section: Section, decl: Declaration, read: Reader = fsReader(repoRoot)): { entry: LockEntry; problems: string[] } {
-  const problems: string[] = [];
-  const sources: Record<string, string> = {};
+/** A declaration's own mistakes, which no change to the code can make or mend. */
+export function declarationProblems(decl: Declaration): string[] {
   if ("covers" in decl) {
-    if (!Array.isArray(decl.covers) || decl.covers.length === 0) problems.push("a `covers` entry must name at least one source; a section that describes no code is `none` with a reason");
-    for (const s of decl.covers ?? []) {
-      const r = resolveSource(repoRoot, s, read);
+    if (!Array.isArray(decl.covers) || decl.covers.length === 0) return ["a `covers` entry must name at least one source; a section that describes no code is `none` with a reason"];
+    if (decl.covers.every((s) => s.startsWith("@subsystem:"))) return ["an @subsystem tag only supplements explicit sources; name at least one file, directory, symbol or route"];
+    return [];
+  }
+  return typeof decl.none !== "string" || !decl.none.trim() ? ["a `none` entry needs a one-line reason"] : [];
+}
+
+export function fingerprint(repoRoot: string, section: Section, decl: Declaration, from: Reader | Tree = fsTree(repoRoot)): { entry: LockEntry; problems: string[] } {
+  const problems: string[] = declarationProblems(decl);
+  const sources: Record<string, string> = {};
+  if ("covers" in decl && problems.length === 0) {
+    for (const s of decl.covers) {
+      const r = resolveSource(repoRoot, s, from);
       if (r.ok) sources[s] = r.hash;
       else problems.push(r.message);
     }
-  } else if (typeof decl.none !== "string" || !decl.none.trim()) {
-    problems.push("a `none` entry needs a one-line reason");
   }
   return { entry: { text: sha(sectionTextForHash(section.text)), sources }, problems };
 }
 
-export function checkCoverage(opts: { repoRoot: string; docs: Map<string, string>; coverage: Coverage; lock: Lock }): Problem[] {
-  const { repoRoot, docs, coverage, lock } = opts;
+/** The agent trees' own rules: every document declared or excluded, never both, and KITT's files excluded as such. */
+function agentDocProblems(docs: Map<string, string>, coverage: Coverage): Problem[] {
   const problems: Problem[] = [];
-  const sections = allSections(docs, coverage);
+  const decls = Object.keys(coverage.agent?.sections ?? {});
+  const excluded = coverage.agent?.excluded ?? {};
+  const declaredDocs = new Set(decls.map(docOf));
+  for (const key of Object.keys(coverage.sections)) if (isAgentKey(key)) problems.push({ key, message: "an agent document is declared under `agent.sections`, not `sections`" });
+  for (const key of decls) if (!isAgentKey(key)) problems.push({ key, message: "`agent.sections` holds agent documents only (ai-context/…, engineering/…)" });
+  for (const doc of declaredDocs) if (doc in (coverage.agent?.sections ?? {}) && decls.some((k) => k !== doc && docOf(k) === doc)) {
+    problems.push({ key: doc, message: "declared both whole and section by section; choose one" });
+  }
+  for (const [doc, ex] of Object.entries(excluded)) {
+    if (!docs.has(doc)) problems.push({ key: doc, message: "agent.excluded names a document that does not exist; remove the exclusion" });
+    if (declaredDocs.has(doc)) problems.push({ key: doc, message: "both declared and excluded; choose one" });
+    if (!(EXCLUSION_KINDS as readonly string[]).includes(ex?.kind)) problems.push({ key: doc, message: `an exclusion's kind is one of ${EXCLUSION_KINDS.join(", ")}` });
+    if (typeof ex?.reason !== "string" || !ex.reason.trim()) problems.push({ key: doc, message: "an exclusion needs a one-line reason" });
+  }
+  for (const [doc, src] of docs) {
+    if (!isAgentDoc(doc)) continue;
+    const kitt = src.includes(KITT_MARKER);
+    const ex = excluded[doc];
+    if (kitt && ex?.kind !== "kitt") problems.push({ key: doc, message: `carries "${KITT_MARKER}", so it is KITT's to keep current: exclude it with kind "kitt"` });
+    else if (!kitt && ex?.kind === "kitt") problems.push({ key: doc, message: `is excluded as "kitt" but does not carry "${KITT_MARKER}"` });
+    else if (!ex && !declaredDocs.has(doc)) problems.push({ key: doc, message: "a new agent document: declare what it covers in coverage.json's agent.sections, or list it in agent.excluded with its kind" });
+  }
+  return problems;
+}
+
+export function checkCoverage(opts: { repoRoot: string; docs: Map<string, string>; coverage: Coverage; lock: Lock; tree?: Tree }): Problem[] {
+  const { repoRoot, docs, coverage, lock } = opts;
+  const tree = opts.tree ?? fsTree(repoRoot);
+  const decls = declarationsOf(coverage);
+  const problems: Problem[] = agentDocProblems(docs, coverage);
+  // An agent document that is neither declared nor excluded is reported once, above, not section by section.
+  const listed = new Set([...Object.keys(coverage.agent?.excluded ?? {}), ...Object.keys(coverage.agent?.sections ?? {}).map(docOf)]);
+  const unlisted = new Set([...docs.keys()].filter((d) => isAgentDoc(d) && !listed.has(d)));
+  const sections = allSections(docs, coverage).filter((s) => !unlisted.has(s.doc));
   const dup = duplicates(sections);
   const byKey = new Map(sections.map((s) => [s.key, s]));
   for (const key of dup) problems.push({ key, message: "two sections share this heading, so no entry can name one of them; give one a distinct heading" });
   for (const s of sections) {
     if (dup.has(s.key)) continue;
-    const decl = coverage.sections[s.key];
+    const agent = isAgentDoc(s.doc);
+    const decl = decls[s.key];
     if (!decl) {
       problems.push({ key: s.key, message: "this section has no entry in docs/doc-coverage/coverage.json: declare what it `covers`, or `none` with a reason" });
       continue;
     }
-    const { entry, problems: bad } = fingerprint(repoRoot, s, decl);
-    for (const m of bad) problems.push({ key: s.key, message: m });
+    const own = declarationProblems(decl);
+    if (own.length) {
+      for (const m of own) problems.push({ key: s.key, message: m });
+      continue;
+    }
+    const { entry, problems: bad } = fingerprint(repoRoot, s, decl, tree);
+    // A source that no longer resolves fails help and legal; for an agent document it is work for the weekly pass.
+    for (const m of bad) problems.push({ key: s.key, message: m, ...(agent ? { worklist: true, changed: [] } : {}) });
     if (bad.length) continue;
     const locked = lock.sections[s.key];
     if (!locked) {
-      problems.push({ key: s.key, message: "this section has never been confirmed", changed: [] });
+      problems.push({ key: s.key, message: "this section has never been confirmed", changed: [], ...(agent ? { worklist: true } : {}) });
       continue;
     }
     const changed: string[] = [];
-    if (locked.text !== entry.text) changed.push("the section's own text");
+    if (locked.text !== entry.text) changed.push(agent ? "the document's own text" : "the section's own text");
     for (const [src, h] of Object.entries(entry.sources)) {
       if (!(src in locked.sources)) changed.push(`${src} (newly declared)`);
       else if (locked.sources[src] !== h) changed.push(src);
     }
     for (const src of Object.keys(locked.sources)) if (!(src in entry.sources)) changed.push(`${src} (no longer declared)`);
-    if (changed.length) problems.push({ key: s.key, message: "changed since it was last confirmed", changed });
+    if (changed.length) problems.push({ key: s.key, message: "changed since it was last confirmed", changed, ...(agent ? { worklist: true } : {}) });
   }
-  for (const key of Object.keys(coverage.sections)) {
-    if (!byKey.has(key)) problems.push({ key, message: "coverage.json names a section that no longer exists; remove or rename the entry" });
+  for (const key of Object.keys(decls)) {
+    if (!byKey.has(key) && !unlisted.has(docOf(key)) && !(docOf(key) in (coverage.agent?.excluded ?? {}))) problems.push({ key, message: "coverage.json names a section that no longer exists; remove or rename the entry" });
   }
   for (const key of Object.keys(lock.sections)) {
-    if (!byKey.has(key) && !(key in coverage.sections)) problems.push({ key, message: "coverage.lock.json holds a section that no longer exists; any `docs:confirm` removes it" });
+    if (!byKey.has(key) && !(key in decls)) problems.push({ key, message: "coverage.lock.json holds a section that no longer exists; any `docs:confirm` removes it" });
   }
   return problems;
 }
+
+/** The worklist: agent documents to re-read and confirm, each with what changed. */
+export const worklistOf = (problems: Problem[]) => problems.filter((p) => p.worklist);
+/** What fails the check. */
+export const blockingOf = (problems: Problem[]) => problems.filter((p) => !p.worklist);
 
 /**
  * Re-fingerprint exactly the sections named. Refuses a wildcard, "all", an
  * unknown or undeclared section, and a declaration whose sources do not
  * resolve. Lock entries for sections that no longer exist are dropped.
  */
-export function confirmSections(opts: { repoRoot: string; docs: Map<string, string>; coverage: Coverage; lock: Lock; keys: string[] }): { lock: Lock; errors: string[] } {
+export function confirmSections(opts: { repoRoot: string; docs: Map<string, string>; coverage: Coverage; lock: Lock; keys: string[]; tree?: Tree }): { lock: Lock; errors: string[] } {
   const { repoRoot, docs, coverage, lock, keys } = opts;
+  const tree = opts.tree ?? fsTree(repoRoot);
+  const decls = declarationsOf(coverage);
   const errors: string[] = [];
-  if (keys.length === 0) errors.push("name at least one section, as <doc>#<heading>");
+  if (keys.length === 0) errors.push("name at least one section, as <doc>#<heading> (an agent document declared whole: <doc>)");
   const sections = allSections(docs, coverage);
   const dup = duplicates(sections);
   const byKey = new Map(sections.map((s) => [s.key, s]));
   const next: Lock = { sections: {} };
-  for (const [k, v] of Object.entries(lock.sections)) if (byKey.has(k) || k in coverage.sections) next.sections[k] = v;
+  for (const [k, v] of Object.entries(lock.sections)) if (byKey.has(k) || k in decls) next.sections[k] = v;
   for (const key of keys) {
-    if (/\*/.test(key) || /^all$/i.test(key.trim()) || !key.includes("#")) {
-      errors.push(`"${key}": name each section as <doc>#<heading>; there is no wildcard and no "all"`);
+    // An agent document declared whole is confirmed by the document's own key, with no `#`.
+    const wholeDoc = !key.includes("#") && isAgentDoc(key) && byKey.has(key);
+    if (/\*/.test(key) || /^all$/i.test(key.trim()) || (!key.includes("#") && !wholeDoc)) {
+      errors.push(`"${key}": name each section as <doc>#<heading>, or an agent document declared whole as <doc>; there is no wildcard and no "all"`);
       continue;
     }
     const s = byKey.get(key);
@@ -356,12 +568,12 @@ export function confirmSections(opts: { repoRoot: string; docs: Map<string, stri
       errors.push(`"${key}" names no single section`);
       continue;
     }
-    const decl = coverage.sections[key];
+    const decl = decls[key];
     if (!decl) {
       errors.push(`"${key}" has no entry in coverage.json; declare it before confirming`);
       continue;
     }
-    const { entry, problems } = fingerprint(repoRoot, s, decl);
+    const { entry, problems } = fingerprint(repoRoot, s, decl, tree);
     if (problems.length) {
       errors.push(...problems.map((p) => `"${key}": ${p}`));
       continue;

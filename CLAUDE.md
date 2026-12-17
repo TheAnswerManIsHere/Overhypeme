@@ -82,6 +82,16 @@ Likewise until the seed, a legal page change ships as an editorial version
 that no account re-accepts, and nobody asks David whether accounts should
 re-accept (David, 2026-11-28; `decisions.md`).
 
+## Every `/maintenance` runs the doc-currency pass
+
+Every `/maintenance` invocation runs
+[`doc-currency.md`](docs/engineering/doc-currency.md): it works the agent-doc
+worklist, audits three documents cold in rotation, and turns each finding into
+a correction plus a declaration, or a `doc-drift` issue. This applies whether
+step 6a's Type 2 harvest runs, is deferred (it is, until Seed) or has nothing to
+harvest. Its changes go in the maintenance docs PR, and it never clears or
+advances that harvest's window. Its block goes in the maintenance report (#1933).
+
 ## Environment
 
 - **The Repl tracks `main`**; how its git pane, checkpoints and direct push
