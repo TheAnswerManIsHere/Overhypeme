@@ -109,7 +109,22 @@ export const DEV_SITE_BASE_URL = "https://1f4dceef-1d85-4176-b8e7-de6afe117cc4-0
  * failure (plan, "Isolation gate, every time"). Webhook endpoints and event
  * destinations are read from Stripe on every run and are not covered here.
  */
-export const ISOLATION_ESTABLISHED: Readonly<Record<string, { mode: "test"; establishedBy: string; on: string; reading: string }>> = {};
+export const ISOLATION_ESTABLISHED: Readonly<Record<string, { mode: "test"; establishedBy: string; on: string; reading: string }>> = {
+  // The Development Sandbox (PR #1985, Q3: 1).
+  acct_1UfOd5BYg36SqRmT: {
+    mode: "test",
+    establishedBy: "David",
+    on: "2026-12-17",
+    reading: "no installed apps and no Connect platform, read in the account's settings",
+  },
+  // The Production Sandbox (PR #1985, Q3: 1).
+  acct_1TGbDFBoYd2wqzWn: {
+    mode: "test",
+    establishedBy: "David",
+    on: "2026-12-17",
+    reading: "no installed apps and no Connect platform, read in the account's settings",
+  },
+};
 
 let isolationOverride: Readonly<Record<string, unknown>> | null = null;
 /** Test seam: the accounts a test treats as established. `null` restores the real list. */
