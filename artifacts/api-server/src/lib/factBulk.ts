@@ -47,7 +47,7 @@ import {
 } from "@workspace/api-zod";
 import { RESUMES_FROM_CHECKPOINTS, enqueueJob, registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "./asyncJobs";
 import { recordAdminAction } from "./adminActions";
-import { draftHoldsCurrentPick, renderIsCurrent } from "./factAttention";
+import { draftHoldsCurrentPick, publishedExampleIsCurrent } from "./factAttention";
 import { runEnrichmentForFact } from "./enrichmentJobs";
 import { enrichFact, resolveFactEnrichmentLLMSettings } from "./factEnrichment";
 import { resolveFactEnrichmentSystemPrompt } from "./factEnrichmentConfig";
@@ -149,7 +149,7 @@ const requiredArray = sql`ARRAY[${sql.join(REQUIRED_GAG_EXAMPLE_KINDS.map((k) =>
 
 /**
  * Each published gag's kinds on the given live facts whose published example
- * is missing (a required kind with none) or stale (`renderIsCurrent` false),
+ * is missing (a required kind with none) or stale (`publishedExampleIsCurrent` false),
  * leaving out a kind whose draft already holds a current pick
  * (`draftHoldsCurrentPick`): the replacement is there, waiting to be
  * published. The conditions the "example missing" and "example stale" checks
@@ -171,7 +171,7 @@ export async function redrawTargets(factIds: readonly number[]): Promise<RedrawT
       AND (
         (pub.id IS NULL AND k.kind = ANY(${requiredArray}))
         OR (pub.id IS NOT NULL AND NOT EXISTS (
-          SELECT 1 FROM image_prompt_attempts a WHERE a.id = pub.attempt_id AND ${renderIsCurrent}))
+          SELECT 1 FROM image_prompt_attempts a WHERE a.id = pub.attempt_id AND ${publishedExampleIsCurrent}))
       )
       AND NOT ${draftHoldsCurrentPick(sql`g.id`, sql`k.kind`)}
     ORDER BY g.fact_id, g.id, k.kind`);

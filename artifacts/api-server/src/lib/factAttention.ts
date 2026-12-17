@@ -110,21 +110,69 @@ export const renderPromptIsCurrent = sql`COALESCE(
  */
 export const renderIsCurrent = sql`(${renderEngineIsCurrent} AND ${renderPromptIsCurrent})`;
 
+/** A text value with leading and trailing whitespace removed: SQL's form of the `trim()` `renderedGagProjection` applies. */
+const trimmed = (text: SQL): SQL => sql`regexp_replace(COALESCE(${text}, ''), '^[[:space:]]+|[[:space:]]+$', '', 'g')`;
+
+/** A jsonb value as an array, or an empty one when it is not an array. */
+const asArray = (v: SQL): SQL => sql`(CASE WHEN jsonb_typeof(${v}) = 'array' THEN ${v} ELSE '[]'::jsonb END)`;
+
+/**
+ * The picture-shaping part of gag content `content` (a jsonb SQL value), as
+ * jsonb: SQL's form of `renderedGagProjection` (lib/imagePrompt/directInput.ts),
+ * which the Renders tab's "Drawn from an earlier version of this gag" note
+ * compares (reviewRenderScenarios.ts `pictureIdentity`). The scene, the bubbles
+ * with an entity and text, and the cast, each trimmed; nothing else in the
+ * content (an admin note, a rating) shapes the picture. NULL when the content
+ * is not an object, so it equals nothing.
+ */
+const gagPicture = (content: SQL): SQL => sql`(CASE WHEN jsonb_typeof(${content}) = 'object' THEN jsonb_build_object(
+  'scene', ${trimmed(sql`${content} ->> 'coreSceneOverride'`)},
+  'bubbles', (SELECT COALESCE(jsonb_agg(jsonb_build_object('type', b -> 'type', 'entity', ${trimmed(sql`b ->> 'entity'`)}, 'text', ${trimmed(sql`b ->> 'text'`)}) ORDER BY o)
+      FILTER (WHERE ${trimmed(sql`b ->> 'entity'`)} <> '' AND ${trimmed(sql`b ->> 'text'`)} <> ''), '[]'::jsonb)
+    FROM jsonb_array_elements(${asArray(sql`${content} -> 'bubbles'`)}) WITH ORDINALITY AS bx(b, o)),
+  'cast', (SELECT COALESCE(jsonb_agg(jsonb_build_object('label', ${trimmed(sql`c ->> 'label'`)}, 'description', ${trimmed(sql`c ->> 'description'`)}) ORDER BY o), '[]'::jsonb)
+    FROM jsonb_array_elements(${asArray(sql`${content} -> 'cast'`)}) WITH ORDINALITY AS cx(c, o))
+) END)`;
+
+/**
+ * Whether a render (`a`, as `renderIsCurrent` reads it) was drawn from gag
+ * content `content`, a definite boolean: the picture-shaping part of the
+ * content it drew (its snapshot's `visualPromptStrategyOverride`) equals that
+ * of `content` (Issue #1281). A job that rewrites a gag's stored content
+ * without a save (the cast fill, PLAN_GAG_DIRECT_RENDER.md E) leaves its
+ * pictures drawn from the earlier version; this is what notices.
+ */
+export const renderDrawsGag = (content: SQL): SQL =>
+  sql`COALESCE(${gagPicture(sql`a.fact_enrichment_snapshot -> 'visualPromptStrategyOverride'`)} = ${gagPicture(content)}, false)`;
+
+/**
+ * Whether a published example's render (`a`) is current for its gag (`g`, a
+ * `fact_gags` row): current by its own provenance, and drawn from the gag's
+ * published content. The badge, the bulk redraw and the Gags view's
+ * per-picture line all read this one definition.
+ */
+export const publishedExampleIsCurrent = sql`(${renderIsCurrent} AND ${renderDrawsGag(sql`g.approved_content`)})`;
+
 /**
  * Whether gag `gagId`'s draft holds a current pick of kind `kind` (both SQL
  * column references from the surrounding query): a pending-stage example, which
- * a moderator approved for the next publish, whose render is current. The one
+ * a moderator approved for the next publish, whose render is current and was
+ * drawn from the draft's own content (`renderDrawsGag`; Issue #1281). The one
  * definition of "an approved replacement is waiting", read by the stale check
  * here and by the bulk redraw's targets (lib/factBulk.ts `redrawTargets`), so
  * the banner and the redraw cannot disagree about it (Issue #1366).
  */
 export const draftHoldsCurrentPick = (gagId: SQL, kind: SQL): SQL => sql`EXISTS (
   SELECT 1 FROM fact_gag_examples d JOIN image_prompt_attempts a ON a.id = d.attempt_id
-  WHERE d.gag_id = ${gagId} AND d.stage = 'pending' AND d.subject_kind = ${kind} AND ${renderIsCurrent})`;
+  JOIN fact_gags dg ON dg.id = d.gag_id
+  WHERE d.gag_id = ${gagId} AND d.stage = 'pending' AND d.subject_kind = ${kind} AND ${renderIsCurrent}
+    AND ${renderDrawsGag(sql`COALESCE(dg.pending_content, dg.approved_content)`)})`;
 
 /**
  * Example stale: an approved fact with a published example on a kept gag whose
- * render is not current, and no current replacement of that kind approved into
+ * render is not current (`publishedExampleIsCurrent`: an older engine or prompt,
+ * or an earlier version of the gag, Issue #1281), and no current replacement of
+ * that kind approved into
  * the gag's draft yet. Plan item 17: "shown until an approved replacement takes
  * over", so the check clears at the approval while members keep the published
  * example until Publish (Issue #1366).
@@ -133,7 +181,7 @@ const exampleStale = sql`(${approved} AND EXISTS (
   SELECT 1 FROM fact_gags g
   JOIN fact_gag_examples e ON e.gag_id = g.id AND e.stage = 'approved'
   JOIN image_prompt_attempts a ON a.id = e.attempt_id
-  WHERE g.fact_id = ${factsTable.id} AND g.removed_at IS NULL AND NOT ${renderIsCurrent}
+  WHERE g.fact_id = ${factsTable.id} AND g.removed_at IS NULL AND NOT ${publishedExampleIsCurrent}
     AND NOT ${draftHoldsCurrentPick(sql`g.id`, sql`e.subject_kind`)}
 ))`;
 

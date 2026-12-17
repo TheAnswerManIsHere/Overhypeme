@@ -17,7 +17,7 @@ Choose **Me** to use your own name and pronouns. Choose **Someone Else** and typ
 
 Open **Adjust the text** to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. **Advanced options** changes the text color, outline, effect and capitals.
 
-**Ratio** sets the shape: landscape, square or portrait. On the preview, drag the photo to reposition it.
+**Layout** sets the meme's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview to choose what shows.
 
 ## Who can see my meme?
 

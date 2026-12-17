@@ -299,20 +299,20 @@ describe("GagsPanel", () => {
       gag({
         id: 1, slot: 1,
         approvedExamples: {
-          male: stale(1, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false }),
-          female: stale(2, { olderEngine: null, olderPrompt: true, replacementApproved: false }),
+          male: stale(1, { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: false, replacementApproved: false }),
+          female: stale(2, { olderEngine: null, olderPrompt: true, olderGag: false, replacementApproved: false }),
           pet: ex(3),
         },
       }),
       gag({
         id: 2, slot: 2, state: "approved_with_change", pendingContent: scene("{NAME} lifts the moon."),
         approvedExamples: {
-          male: stale(4, { olderEngine: "Nano Banana 2", olderPrompt: true, replacementApproved: false }),
-          female: stale(5, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: true }),
+          male: stale(4, { olderEngine: "Nano Banana 2", olderPrompt: true, olderGag: false, replacementApproved: false }),
+          female: stale(5, { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: false, replacementApproved: true }),
           pet: null,
         },
         // A draft pick carries no line, even if the server were to send one.
-        pendingExamples: { male: ex(4), female: stale(6, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false }), pet: null },
+        pendingExamples: { male: ex(4), female: stale(6, { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: false, replacementApproved: false }), pet: null },
       }),
     ]));
     render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
@@ -323,6 +323,25 @@ describe("GagsPanel", () => {
       "Drawn from an older prompt format. Draw it again on Renders to replace it.",
       "Drawn by an older engine (Nano Banana 2) from an older prompt format. Draw it again on Renders to replace it.",
       "Drawn by an older engine (Nano Banana 2). Its approved replacement goes live at Publish changes.",
+    ]);
+  });
+
+  it("names a gag rewritten since its live example was drawn, alone or with an older engine (Issue #1281)", async () => {
+    const stale = (attemptId: number, o: GagExample["outOfDate"]): GagExample => ({ ...ex(attemptId), outOfDate: o });
+    stubFetch(view([gag({
+      id: 1, slot: 1,
+      approvedExamples: {
+        male: stale(1, { olderEngine: null, olderPrompt: false, olderGag: true, replacementApproved: false }),
+        female: stale(2, { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: true, replacementApproved: false }),
+        pet: stale(3, { olderEngine: null, olderPrompt: false, olderGag: true, replacementApproved: true }),
+      },
+    })]));
+    render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
+    await screen.findAllByTestId("gag-example");
+    expect(screen.getAllByTestId("gag-example-out-of-date").map((l) => l.textContent)).toEqual([
+      "Drawn from an earlier version of this gag. Draw it again on Renders to replace it.",
+      "Drawn by an older engine (Nano Banana 2). Drawn from an earlier version of this gag. Draw it again on Renders to replace it.",
+      "Drawn from an earlier version of this gag. Its approved replacement goes live at Publish changes.",
     ]);
   });
 
@@ -561,13 +580,13 @@ describe("GagsPanel", () => {
       const facts = view([gag({
         id: 1, slot: 1, state: "approved_with_change",
         approvedExamples: {
-          male: stale(1, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: true }),
-          female: stale(2, { olderEngine: null, olderPrompt: true, replacementApproved: false }),
+          male: stale(1, { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: false, replacementApproved: true }),
+          female: stale(2, { olderEngine: null, olderPrompt: true, olderGag: false, replacementApproved: false }),
           pet: ex(3),
         },
         pendingContent: scene("{NAME} lifts the sun."),
         // The draft's male pick is current and carries no line, even if the server were to send one.
-        pendingExamples: { male: stale(7, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false }), female: null, pet: null },
+        pendingExamples: { male: stale(7, { olderEngine: "Nano Banana 2", olderPrompt: false, olderGag: false, replacementApproved: false }), female: null, pet: null },
         // Female's working render is its live example; its gag has since changed too.
         renders: { male: working(7), female: card("i2i_female_default", { latestAttemptId: 2, stale: true }), pet: null },
       })]);
