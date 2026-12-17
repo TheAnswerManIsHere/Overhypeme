@@ -48,6 +48,13 @@
 
 :root {
   /* DARK DRAMATIC ACTION HERO THEME */
+  /* The site is dark-only, so the browser is told so: the controls it draws
+     itself (dropdowns, number boxes, date pickers, checkboxes, scrollbars,
+     autofill) are drawn in its dark theme. Without this, Safari's engine drew
+     them as white boxes on the dark page (Issue #1843). Embedded frames are
+     kept on the normal scheme below. */
+  color-scheme: dark;
+
   --background: 240 6% 6%;
   --foreground: 0 0% 98%;
   
@@ -126,6 +133,16 @@
   :focus-visible {
     outline: var(--focus-ring-width) solid hsl(var(--ring));
     outline-offset: var(--focus-ring-offset);
+  }
+
+  /* An embedded frame keeps the colour scheme it had before the root declared
+     dark (Issue #1843). When a frame's scheme differs from its page's, the
+     browser paints an opaque backdrop behind it in the frame's own scheme:
+     measured in Chromium, a see-through frame on this page turned solid
+     white. The sign-up check (Turnstile) and the payment form (Stripe) are
+     frames that theme themselves dark; this keeps them see-through, as before. */
+  iframe {
+    color-scheme: normal;
   }
 
   /* A heading or region focus is moved to programmatically (route change, the
