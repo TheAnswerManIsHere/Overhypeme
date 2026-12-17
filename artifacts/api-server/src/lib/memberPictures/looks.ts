@@ -11,7 +11,7 @@
  * lot it actually drew (`imagePromptAttempts.ts`), so two requests cannot both
  * ride one free Hy.
  */
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { db, lookStylesTable } from "@workspace/db";
 import type { Executor } from "../visualConceptOwner";
 import { normalizeStyleId } from "../imagePrompt/styleResolution";
@@ -41,11 +41,14 @@ export async function lookIsMembersOnly(lookStyleId: string | null, executor: Ex
   return row?.membersOnly ?? true;
 }
 
-/** The active members-only looks, in the catalogue's order: the picker's answer (L4) and the samples check (L7) read this one list. */
+/**
+ * The active members-only looks, in the catalogue's order: the picker's answer (L4) and the samples check (L7) read
+ * this one list. Photoreal (`none`) is never one, whatever its row says, as `lookIsMembersOnly` reads it.
+ */
 export async function activeMembersOnlyLooks(executor: Executor = db) {
   return executor.select({ id: lookStylesTable.id, label: lookStylesTable.label, previewImagePath: lookStylesTable.previewImagePath })
     .from(lookStylesTable)
-    .where(and(eq(lookStylesTable.isActive, true), eq(lookStylesTable.membersOnly, true)))
+    .where(and(eq(lookStylesTable.isActive, true), eq(lookStylesTable.membersOnly, true), ne(lookStylesTable.id, "none")))
     .orderBy(asc(lookStylesTable.sortOrder), asc(lookStylesTable.id));
 }
 
