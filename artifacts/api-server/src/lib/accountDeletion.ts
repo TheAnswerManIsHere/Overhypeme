@@ -51,7 +51,7 @@ import { lockReactionTargets, refreshTargetCounts } from "./reactions";
 import { holdHeatLock, recomputeHeat } from "./heat";
 import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
-import { aiImageObjectPaths } from "./objectAccess";
+import { aiImageObjectPaths, enlargedPathsSql } from "./objectAccess";
 import { blankRequestIdsForAccount } from "./costLedger/record";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "./billableSubscriptions";
 
@@ -579,7 +579,7 @@ async function ownedObjects(userId: string): Promise<string[]> {
     db.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(eq(memesTable.createdById, userId)),
     db.select({ path: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId)),
     // A fact gallery's background is everyone's: never destroyed with the account it was filed under.
-    db.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath }).from(userAiImagesTable).where(and(eq(userAiImagesTable.userId, userId), aiImageIsOwnersOwn(userAiImagesTable))),
+    db.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlargedPaths: enlargedPathsSql }).from(userAiImagesTable).where(and(eq(userAiImagesTable.userId, userId), aiImageIsOwnersOwn(userAiImagesTable))),
   ]);
   return [
     ...memes.flatMap((m) => memeObjectPaths(m.slug)),

@@ -66,6 +66,11 @@ export type DrawOutcome =
 
 export interface DrawRequest {
   attemptId: number;
+  /**
+   * A "Max it" run (Phase 17 plan 3, M3): its submission is found by the run, never through the
+   * finished picture's attempt, so a retry (a new run) submits anew and a restart collects its own.
+   */
+  enlargementId?: number;
   endpointId: string;
   /** The input this run would submit. A collected request keeps the input it was recorded with. */
   input: Record<string, unknown>;
@@ -110,10 +115,13 @@ async function setStatus(rowId: number, status: VendorRequestStatus, vendorReque
     .where(eq(imageGenerationRequestsTable.id, rowId)));
 }
 
-/** The attempt's latest request on this endpoint, if any. */
-async function latestRequest(attemptId: number, endpointId: string): Promise<ImageGenerationRequest | null> {
+/** The attempt's (or the run's) latest request on this endpoint, if any. */
+async function latestRequest(attemptId: number, endpointId: string, enlargementId?: number): Promise<ImageGenerationRequest | null> {
+  const owner = enlargementId != null
+    ? eq(imageGenerationRequestsTable.enlargementId, enlargementId)
+    : and(eq(imageGenerationRequestsTable.attemptId, attemptId), isNull(imageGenerationRequestsTable.enlargementId));
   const [row] = await db.select().from(imageGenerationRequestsTable)
-    .where(and(eq(imageGenerationRequestsTable.attemptId, attemptId), eq(imageGenerationRequestsTable.endpointId, endpointId)))
+    .where(and(owner, eq(imageGenerationRequestsTable.endpointId, endpointId)))
     .orderBy(desc(imageGenerationRequestsTable.id))
     .limit(1);
   return row ?? null;
@@ -313,7 +321,7 @@ export async function recoverLostReceipt(row: ImageGenerationRequest): Promise<s
  * `JobOwnershipLostError` from its fenced writes, as everywhere else.
  */
 export async function drawOrCollect(req: DrawRequest): Promise<DrawOutcome> {
-  const prior = await latestRequest(req.attemptId, req.endpointId);
+  const prior = await latestRequest(req.attemptId, req.endpointId, req.enlargementId);
   // FAILED, LOST and REFUSED (never sent: the AI pause) leave nothing to collect.
   if (prior && prior.vendorStatus !== "FAILED" && prior.vendorStatus !== "LOST" && prior.vendorStatus !== "REFUSED") {
     let vendorRequestId = prior.vendorRequestId;

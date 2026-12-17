@@ -14,6 +14,7 @@ import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+import { enlargedFileOwnersSql } from "./enlargements/files";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
@@ -48,6 +49,8 @@ export async function contentRowOfObject(objectPath: string): Promise<ContentRow
         SELECT bool_or(${liveContent(userAiImagesTable)} OR NOT ${aiImageIsOwnersOwn(userAiImagesTable)}), min(${userAiImagesTable.userId}),
                bool_or(${rowRestricted("overhype")})
         FROM ${userAiImagesTable} WHERE ${userAiImagesTable.storagePath} = ${objectPath} OR ${userAiImagesTable.markedPath} = ${objectPath}
+           -- A larger file "Max it" made (Phase 17 plan 3, M6): the picture's own, live and restricted with it.
+           OR ${userAiImagesTable.id} IN ${enlargedFileOwnersSql(sql`${objectPath}`)}
         HAVING count(*) > 0
         LIMIT 1
       `).then((r) => r.rows.map((x) => ({ kind: "other" as const, isLive: Boolean(x.is_live), ownerId: x.owner_id, restricted: Boolean(x.restricted) })));
@@ -127,9 +130,22 @@ export async function userCanReadObject(
  * browser; the stored path itself for a picture with no marked copy (older
  * ones, and reference images). Every serving route reads it through here.
  */
-/** Every file a user_ai_images row owns: its picture and, for an Overhype, its marked copy. Deleting the row deletes all of them. */
-export function aiImageObjectPaths(row: { storagePath: string; markedPath: string | null }): string[] {
-  return row.markedPath ? [row.storagePath, row.markedPath] : [row.storagePath];
+/**
+ * The larger files "Max it" made for the `user_ai_images` row in the enclosing query (Phase 17 plan 3, M6):
+ * every path a run that has not failed names, published or not (a running run's files are the picture's
+ * until its publication or its failure settles them). Select it beside `storagePath` and `markedPath`
+ * wherever a picture's files are gathered; `aiImageObjectPaths` requires it. Spelled with the table's own
+ * name, so it binds to `user_ai_images` in a single-table select too.
+ */
+export const enlargedPathsSql = sql<string[]>`(SELECT coalesce(array_agg(p.path ORDER BY p.path), ARRAY[]::text[]) FROM picture_enlargements e CROSS JOIN LATERAL unnest(ARRAY[e.enlarged_path, e.enlarged_marked_path]) AS p(path) WHERE e.image_id = user_ai_images.id AND e.state <> 'failed' AND p.path IS NOT NULL)`;
+
+/**
+ * Every file a user_ai_images row owns: its picture, for an Overhype its marked copy, and the larger
+ * files "Max it" made for it (`enlargedPathsSql`). Deleting the row deletes all of them. The larger
+ * files are required, so no place that gathers a picture's files can leave them out unnoticed.
+ */
+export function aiImageObjectPaths(row: { storagePath: string; markedPath: string | null; enlargedPaths: readonly string[] | null }): string[] {
+  return [row.storagePath, ...(row.markedPath ? [row.markedPath] : []), ...(row.enlargedPaths ?? [])];
 }
 
 export function servedPathOf(row: { storagePath: string; markedPath: string | null }): string {

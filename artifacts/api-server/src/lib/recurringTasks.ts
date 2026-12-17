@@ -134,6 +134,14 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "enlargement_settlement",
+    label: "Max it settlement (a run that will not finish ends and gives its place back)",
+    site: "index.ts",
+    cadenceMs: () => MINUTE,
+    firstRunMs: MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "stranded_render_pass",
     label: "Stranded render pass (a moderation render no job is still drawing ends with a reason)",
     site: "index.ts",

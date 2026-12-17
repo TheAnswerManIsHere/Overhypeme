@@ -208,13 +208,20 @@ export interface RedoResult {
  * server, from stored records (`decide`). The grant settles any deficit at
  * once, as every grant writer does.
  */
-export async function returnForRedo(input: { userId: string; imageId: number | null; requestId: string }, now = new Date()): Promise<RedoResult> {
-  // A Legendary member with no recorded start (a row the earlier release wrote): the single tier writer
-  // records it first, in its own transaction, so a refusal below does not roll it back (C2).
-  const first = await readMember(input.userId, db);
-  if (first && !first.legendarySince && effectiveTierForRow({ membershipTier: first.tier, membershipValidUntil: first.validUntil }, now) === "legendary") {
-    await db.transaction((tx) => recomputeMembership(tx, input.userId, { asOf: now }));
+/**
+ * A Legendary member with no recorded start (a row the earlier release wrote): the single tier writer
+ * records it, in its own transaction, so a refusal that follows does not roll it back (C2). Every
+ * allowance counted by the membership month (the redo, "Max it") calls this before it counts.
+ */
+export async function ensureLegendaryStart(userId: string, now = new Date()): Promise<void> {
+  const member = await readMember(userId, db);
+  if (member && !member.legendarySince && effectiveTierForRow({ membershipTier: member.tier, membershipValidUntil: member.validUntil }, now) === "legendary") {
+    await db.transaction((tx) => recomputeMembership(tx, userId, { asOf: now }));
   }
+}
+
+export async function returnForRedo(input: { userId: string; imageId: number | null; requestId: string }, now = new Date()): Promise<RedoResult> {
+  await ensureLegendaryStart(input.userId, now);
   return db.transaction(async (tx) => {
     await lockAccountForSpend(input.userId, tx);
     const live = await readCreditMode(tx);

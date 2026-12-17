@@ -30,6 +30,8 @@ import { prepareListMailAtStart } from "./lib/emailChoices.js";
 import { registerEnrichmentJobHandlers } from "./lib/enrichmentJobs.js";
 import { registerReadingJobHandlers } from "./lib/readingJobs.js";
 import { registerImagePromptHandlers } from "./lib/imagePromptJobs.js";
+import { registerEnlargementHandler } from "./lib/enlargements/job.js";
+import { ENLARGEMENT_ENDPOINTS } from "./lib/enlargements/recipe.js";
 import { registerComparisonHandlers } from "./lib/comparison/runs.js";
 import { registerGagFoldHandler } from "./lib/gags/foldJob.js";
 import { registerFactBulkHandler } from "./lib/factBulk.js";
@@ -120,7 +122,8 @@ if (missingWebhookSecretVars.length > 0) {
 async function resolveActiveEndpoints(): Promise<string[]> {
   const engineIds = ALL_ENGINES.map((e) => e.endpointId);
   // Dedupe preserving insertion order.
-  return Array.from(new Set([...CODE_SETTINGS.falActiveEndpoints, ...engineIds]));
+  // "Max it"'s upscalers (Phase 17 plan 3, M8): priced at fal's published rate, not an estimate.
+  return Array.from(new Set([...CODE_SETTINGS.falActiveEndpoints, ...engineIds, ...ENLARGEMENT_ENDPOINTS]));
 }
 
 // Every recurring task below runs on the shared scheduler (lib/taskScheduler.ts):
@@ -197,6 +200,16 @@ function scheduleMemberPictureSettlement() {
           await runMemberPictureSettlementPass();
         },
         failureMessage: "member picture settlement pass failed",
+      },
+      // A "Max it" run whose job is gone, or that ran past its deadline, ends failed and gives its place
+      // back, whether or not a job hook ran (Phase 17 plan 3, M3).
+      {
+        id: "enlargement_settlement",
+        run: async () => {
+          const { runEnlargementSettlementPass } = await import("./lib/enlargements/settlement");
+          await runEnlargementSettlementPass();
+        },
+        failureMessage: "Max it settlement pass failed",
       },
       // A moderation render the queue gave up on, whose failure was never
       // written (a crash at that moment), ends instead of reading "Drawing…"
@@ -888,6 +901,7 @@ registerEmailHandler();
 registerEnrichmentJobHandlers();
 registerReadingJobHandlers();
 registerImagePromptHandlers();
+registerEnlargementHandler();
 registerGagFoldHandler();
 registerFactBulkHandler();
 registerComparisonHandlers();

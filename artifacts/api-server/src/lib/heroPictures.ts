@@ -6,18 +6,20 @@ import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { db, imagePromptAttemptsTable, userAiImagesTable } from "@workspace/db";
 import { exampleImagePath, offeredExamplePictures } from "./gags/resolver";
 import { liveContent } from "./contentVisibility";
+import { maxedSql, overhypeFullImageUrl } from "./enlargements/files";
 import { rowRestricted } from "./reports/restrictions";
 import { shapeOf, type OverhypeShape } from "./overhypes";
 import { loadFaceMasks } from "./exampleFaceMasks";
 import type { StoredExampleFaceMask } from "@workspace/db";
 
 export type HeroPicture =
-  | { factId: number; imageUrl: string; source: "own"; shape: OverhypeShape; faceMask: null }
+  | { factId: number; imageUrl: string; source: "own"; shape: OverhypeShape; faceMask: null; maxed: boolean; fullImageUrl: string }
   | { factId: number; imageUrl: string; source: "example"; shape: OverhypeShape; faceMask: StoredExampleFaceMask | null }
   | { factId: number; imageUrl: null; source: null; shape: null; faceMask: null };
 
 /** A picture's address and its shape. */
-type Picture = { imageUrl: string; shape: OverhypeShape };
+/** A member's own picture; `fullImageUrl` is what its full-screen view opens, the larger one once maxed (Phase 17 plan 3, M7). */
+type Picture = { imageUrl: string; shape: OverhypeShape; maxed?: boolean; fullImageUrl?: string };
 
 /**
  * A member picture that shows its maker (Q17: 1): a member request whose
@@ -40,7 +42,7 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
   if (factIds.length === 0) return new Map();
   const a = imagePromptAttemptsTable;
   const rows = await db
-    .select({ factId: a.factId, renderControls: a.renderControls, storagePath: userAiImagesTable.storagePath, isLive: liveContent(userAiImagesTable), restricted: rowRestricted("overhype") })
+    .select({ factId: a.factId, renderControls: a.renderControls, storagePath: userAiImagesTable.storagePath, slug: userAiImagesTable.permalinkSlug, maxed: maxedSql, isLive: liveContent(userAiImagesTable), restricted: rowRestricted("overhype") })
     .from(a)
     .innerJoin(userAiImagesTable, eq(userAiImagesTable.attemptId, a.id))
     .where(and(
@@ -52,7 +54,8 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
   const out = new Map<number, Picture>();
   for (const r of rows) {
     if (r.factId == null || out.has(r.factId) || !r.isLive || r.restricted) continue;
-    out.set(r.factId, { imageUrl: `/api/memes/ai-user/image?storagePath=${encodeURIComponent(r.storagePath)}`, shape: shapeOf(r.renderControls) });
+    const imageUrl = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(r.storagePath)}`;
+    out.set(r.factId, { imageUrl, shape: shapeOf(r.renderControls), maxed: r.maxed, fullImageUrl: r.maxed && r.slug ? overhypeFullImageUrl(r.slug) : imageUrl });
   }
   return out;
 }
@@ -65,7 +68,7 @@ export async function heroPictures(factIds: number[], userId: string | null): Pr
   const masks = await loadFaceMasks([...examples.values()].map((e) => e.attemptId));
   return factIds.map((factId): HeroPicture => {
     const mine = own.get(factId);
-    if (mine) return { factId, imageUrl: mine.imageUrl, source: "own", shape: mine.shape, faceMask: null };
+    if (mine) return { factId, imageUrl: mine.imageUrl, source: "own", shape: mine.shape, faceMask: null, maxed: mine.maxed === true, fullImageUrl: mine.fullImageUrl ?? mine.imageUrl };
     const example = examples.get(factId);
     if (example) return { factId, imageUrl: exampleImagePath(example.attemptId), source: "example", shape: shapeOf(example.renderControls), faceMask: masks.get(example.attemptId) ?? null };
     return { factId, imageUrl: null, source: null, shape: null, faceMask: null };

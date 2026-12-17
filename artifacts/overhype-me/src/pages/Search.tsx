@@ -2,6 +2,7 @@
  * @purpose The global search results page `/search` (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §4, increment 4): with no query, the box, the member's recent searches and a prompt; with one, every public match grouped by type with a total each and a way to see all of a type, which pages one type at a time (`?type=`). It reads the same search as the nav's suggestions and never writes history: loading a results address is not a submit. An old `/search?q=#tag` address goes to the Facts list filtered to that tag.
  * @subsystem public-site
  */
+import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { VoiceLine } from "@/components/VoiceLine";
 import type { ReactNode } from "react";
 import { Link, Redirect, useSearch } from "wouter";
@@ -184,7 +185,7 @@ function GroupItems(rows: SearchRows) {
     case "memes":
       return <Grid>{rows.items.map((m) => <ImageCard key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" noun="meme" madeWithAi={m.madeWithAi === true} testId="search-meme" />)}</Grid>;
     case "overhypes":
-      return <Grid>{rows.items.map((o) => <ImageCard key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" noun="Overhype" madeWithAi testId="search-overhype" />)}</Grid>;
+      return <Grid>{rows.items.map((o) => <ImageCard key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" noun="Overhype" madeWithAi badges={o.maxed ? <MaxedLabel size="sm" /> : undefined} testId="search-overhype" />)}</Grid>;
   }
 }
 

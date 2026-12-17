@@ -24,6 +24,8 @@ export const GENERATION_PRODUCERS = [
   "eval_render",
   "comparison_cell",
   "engine_workbench",
+  // A member's "Max it" run (migration 0239): an upscale of their finished Overhype.
+  "picture_enlargement",
 ] as const;
 export type GenerationProducer = (typeof GENERATION_PRODUCERS)[number];
 
@@ -62,6 +64,8 @@ export const imageGenerationRequestsTable = pgTable("image_generation_requests",
   vendorStatus: varchar("vendor_status", { length: 16 }).$type<VendorRequestStatus>(),
   vendorStatusAt: timestamp("vendor_status_at", { withTimezone: true }),
   attemptId: bigint("attempt_id", { mode: "number" }),
+  /** A "Max it" run's submission: its run (`picture_enlargements.id`, migration 0239), a plain value. Recovery finds the run's request by this. */
+  enlargementId: bigint("enlargement_id", { mode: "number" }),
   comparisonCellId: bigint("comparison_cell_id", { mode: "number" }),
   factId: integer("fact_id"),
   actorKind: varchar("actor_kind", { length: 12 }).notNull().$type<ProvenanceActorKind>(),
@@ -107,10 +111,11 @@ export const imageGenerationRequestsTable = pgTable("image_generation_requests",
 }, (t) => [
   index("IDX_igr_vendor_cleanup_pending").on(t.vendorCleanupTriedAt.asc().nullsFirst(), t.id).where(sql`vendor_cleanup = 'pending'`),
   index("IDX_igr_attempt_id").on(t.attemptId),
+  index("IDX_igr_enlargement_id").on(t.enlargementId).where(sql`enlargement_id IS NOT NULL`),
   index("IDX_igr_comparison_cell_id").on(t.comparisonCellId),
   index("IDX_igr_vendor_request_id").on(t.vendorRequestId),
   index("IDX_igr_created_at").on(t.createdAt),
-  check("image_generation_requests_producer_check", sql`((producer)::text = ANY (ARRAY[('product_render'::character varying)::text, ('review_render'::character varying)::text, ('eval_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('engine_workbench'::character varying)::text]))`),
+  check("image_generation_requests_producer_check", sql`((producer)::text = ANY (ARRAY[('product_render'::character varying)::text, ('review_render'::character varying)::text, ('eval_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('engine_workbench'::character varying)::text, ('picture_enlargement'::character varying)::text]))`),
   check("image_generation_requests_actor_kind_check", sql`((actor_kind)::text = ANY (ARRAY[('member'::character varying)::text, ('admin'::character varying)::text, ('anonymous'::character varying)::text, ('system'::character varying)::text]))`),
 ]);
 
@@ -128,6 +133,8 @@ export const PROVENANCE_KINDS = [
   "download",
   // An Overhype's marked copy: its engine picture with "Made with AI" and the watermark drawn in (migration 0181).
   "ai_marked",
+  // An Overhype's larger original, made by "Max it" from its untouched original (migration 0239).
+  "ai_enlarged",
 ] as const;
 export type ProvenanceKind = (typeof PROVENANCE_KINDS)[number];
 
@@ -177,7 +184,7 @@ export const imageProvenanceTable = pgTable("image_provenance", {
   index("IDX_image_provenance_comparison_cell_id").on(t.comparisonCellId),
   index("IDX_image_provenance_created_at").on(t.createdAt),
   index("IDX_image_provenance_generation_request_id").on(t.generationRequestId),
-  check("image_provenance_kind_check", sql`((kind)::text = ANY (ARRAY[('ai_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('workbench'::character varying)::text, ('upload'::character varying)::text, ('meme_bake'::character varying)::text, ('meme_live'::character varying)::text, ('preview'::character varying)::text, ('download'::character varying)::text, ('ai_marked'::character varying)::text]))`),
+  check("image_provenance_kind_check", sql`((kind)::text = ANY (ARRAY[('ai_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('workbench'::character varying)::text, ('upload'::character varying)::text, ('meme_bake'::character varying)::text, ('meme_live'::character varying)::text, ('preview'::character varying)::text, ('download'::character varying)::text, ('ai_marked'::character varying)::text, ('ai_enlarged'::character varying)::text]))`),
   check("image_provenance_actor_kind_check", sql`((actor_kind)::text = ANY (ARRAY[('member'::character varying)::text, ('admin'::character varying)::text, ('anonymous'::character varying)::text, ('system'::character varying)::text]))`),
 ]);
 

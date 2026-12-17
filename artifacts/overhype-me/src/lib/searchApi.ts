@@ -14,7 +14,7 @@ export type SearchType = (typeof SEARCH_TYPES)[number];
 export interface SearchCreator { handle: string; displayName: string | null; avatarUrl: string | null; legendary?: boolean }
 export interface SearchTag { name: string; factCount: number }
 export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi?: boolean }
-export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
+export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed?: boolean }
 
 export interface SearchGroup<T> { items: T[]; total: number; next: number | null }
 export interface SearchGroups {

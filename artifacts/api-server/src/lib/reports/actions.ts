@@ -30,6 +30,7 @@ import { logger } from "../logger";
 import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, placeRestriction, settleLifted, type RestrictionInput } from "./restrictions";
 import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
+import { readVersion, recordedVersions } from "./representation";
 import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt, reportActivityData } from "./targets";
@@ -273,7 +274,9 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
 
 // ─── Involves a minor (Q12: 1) ──────────────────────────────────────────────
 
-export type AssessedMaterial = { kind: "text"; text: string } | { kind: "image"; contentType: string; dataUrl: string } | { kind: "gone" };
+/** A maxed Overhype's view carries every version recorded at intake, each labelled (M6); `dataUrl` is the first. */
+export type AssessedVersion = { label: string; contentType: string; dataUrl: string } | { label: string; gone: true };
+export type AssessedMaterial = { kind: "text"; text: string } | { kind: "image"; contentType: string; dataUrl: string; versions?: AssessedVersion[] } | { kind: "gone" };
 
 /**
  * The first of `paths` that can be read; `"missing"` when every one is
@@ -305,6 +308,9 @@ async function materialOf(report: ContentReport): Promise<{ text?: string; paths
  * verifiably gone, null when it could not be read now.
  */
 async function pictureOf(report: ContentReport, paths: string[]): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
+  // A maxed Overhype's recorded version, never a stand-in for it (M6): the larger one, served at intake.
+  const versions = recordedVersions(report);
+  if (versions) return readVersion(new ObjectStorageService(), report.id, versions[0]!);
   const stored = await firstReadable(paths);
   // A report about nothing that existed has a submitted slug for its key, never an id (Codex, PR #1517 round 9).
   if (stored !== "missing" || report.targetKind !== "meme" || report.targetSnapshot.existed === false) return stored;
@@ -318,6 +324,20 @@ async function pictureOf(report: ContentReport, paths: string[]): Promise<{ byte
 async function assessable(report: ContentReport): Promise<AssessedMaterial | null> {
   const m = await materialOf(report);
   if (m.text != null) return { kind: "text", text: m.text };
+  const versions = recordedVersions(report);
+  if (versions) {
+    // Every recorded version, labelled; one unreadable now spends nothing (null), and none stands in for another.
+    const storage = new ObjectStorageService();
+    const read = await Promise.all(versions.map((v) => readVersion(storage, report.id, v)));
+    if (read.some((r) => r === null)) return null;
+    const shown: AssessedVersion[] = versions.map((v, i) => {
+      const r = read[i]!;
+      return r === "missing" ? { label: v.label, gone: true } : { label: v.label, contentType: r.contentType, dataUrl: `data:${r.contentType};base64,${r.bytes.toString("base64")}` };
+    });
+    const first = shown.find((v): v is Extract<AssessedVersion, { dataUrl: string }> => "dataUrl" in v);
+    if (!first) return { kind: "gone" };
+    return { kind: "image", contentType: first.contentType, dataUrl: first.dataUrl, versions: shown };
+  }
   const stored = await pictureOf(report, m.paths);
   if (stored === null) return null;
   if (stored === "missing") return { kind: "gone" };

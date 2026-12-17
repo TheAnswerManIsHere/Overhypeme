@@ -254,6 +254,11 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
+        "id": "what-is-max-it",
+        "title": "What is \"Max it\"?",
+        "depth": 2
+      },
+      {
         "id": "somethings-wrong-with-my-picture",
         "title": "Something's wrong with my picture",
         "depth": 2

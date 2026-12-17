@@ -11,6 +11,9 @@ import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
 import { OverhypeRedo } from "@/components/ai-picture/OverhypeRedo";
+import { OverhypeMaxIt } from "@/components/ai-picture/OverhypeMaxIt";
+import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
+import { PictureModal } from "@/components/ui/PictureModal";
 import { useState } from "react";
 import { Link, useLocation, useRoute, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +50,15 @@ export default function OverhypePage() {
   const slug = params?.slug ?? "";
   const { user } = useAuth();
   // A load that failed is retried once; an answer saying why it is missing is final (Phase 17, increment 2).
-  const query = useQuery({ queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: (count, err) => count < 1 && missingOf(err).kind === "load_failed" });
+  const query = useQuery({
+    queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: (count, err) => count < 1 && missingOf(err).kind === "load_failed",
+    // While "Max it" is working, the page reads it again until it is done or has failed (async-ui-status.md).
+    refetchInterval: (q) => {
+      const run = (q.state.data as { maxIt?: { run?: string } } | null | "private" | undefined);
+      const state = run && typeof run === "object" ? run.maxIt?.run : undefined;
+      return state === "queued" || state === "running" ? 4000 : false;
+    },
+  });
   // Hooks before any early return: the robots meta follows the server's word.
   useNoIndex(query.data && typeof query.data === "object" ? query.data.noIndex : false);
 
@@ -82,6 +93,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
   const { toast } = useToast();
   const [shareOpen, setShareOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [fullOpen, setFullOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const setPublic = async (next: boolean) => {
@@ -137,16 +149,23 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
   const made = formatShortDate(o.createdAt);
   // The Library tile's "Return for 1 Hy" lands here with the confirmation open.
   const redoOnLoad = new URLSearchParams(search).get("redo") === "1";
+  // The full-screen view and the download take the full representation: the larger one once maxed (M7).
+  const download = () => { void downloadPicture(o.fullImageUrl ?? o.imageUrl, o.maxed ? `overhype-${o.slug}-maxed.jpg` : `overhype-${o.slug}.png`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); };
 
   return (
     <Layout>
       <ItemPageFrame
         prefix="overhype"
         picture={{
+          // The page keeps the screen-size picture; the full-screen view opens the larger one once maxed (Q81 as amended).
           src: o.imageUrl,
           alt: o.factText ?? "Your Overhype",
+          onOpen: () => setFullOpen(true),
           // The picture carries "Made with AI" drawn in; the label only for an older one without it (#1398).
-          overlay: !o.marked && <MadeWithAiLabel className="absolute bottom-2 left-2" />,
+          overlay: <>
+            {!o.marked && <MadeWithAiLabel className="absolute bottom-2 left-2" />}
+            {o.maxed && <MaxedLabel className="absolute right-2 top-2" />}
+          </>,
         }}
         fact={
           // The one renderer every fact screen uses, the name in the brand orange (#1384).
@@ -183,8 +202,8 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
                 "Change who can see it, or delete it, below.",
                 <>It's kept in <Link href="/library" className="underline">Library → My Overhypes</Link>.</>,
               ],
-              // The picture as it is served: an older one without the drawn mark is not re-marked.
-              onDownload: () => { void downloadPicture(o.imageUrl, `overhype-${o.slug}.png`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); },
+              // The picture as it is served: an older one without the drawn mark is not re-marked; a maxed one downloads larger.
+              onDownload: download,
               isPublic: o.isPublic,
               canMakePrivate: o.canMakePrivate === true,
               onSetPublic: (next) => { void setPublic(next); },
@@ -194,6 +213,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
             }}
           />
           {/* Its maker's monthly redo and the way to report a broken picture (Phase 17, plan 2, C7 and D). */}
+          {o.isOwner && !retained && <OverhypeMaxIt slug={o.slug} maxIt={o.maxIt} onDownloadCurrent={download} />}
           {o.isOwner && <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad} />}
           </>
         }
@@ -212,6 +232,15 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
         fallbackPermalink={`${typeof window !== "undefined" ? window.location.origin : ""}/o/${o.slug}`}
       />
       <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-overhype" />
+      <PictureModal
+        open={fullOpen}
+        onOpenChange={setFullOpen}
+        title={o.maxed ? "Your Overhype, maxed" : "Your Overhype"}
+        description={o.factText ?? "An Overhype made with AI"}
+        src={o.fullImageUrl ?? o.imageUrl}
+        alt={o.factText ?? "An Overhype"}
+        testId="overhype-full-view"
+      />
     </Layout>
   );
 }
