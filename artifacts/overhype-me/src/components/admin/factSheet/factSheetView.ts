@@ -14,7 +14,7 @@ import type { FactHistoryEntry } from "./historyWords";
 /** Each reason as a short label (the list's chips) and a sentence (the sheet). */
 export const ATTENTION_WORDS: Record<AttentionReason, { label: string; sentence: string }> = {
   taxonomy_missing: { label: "Taxonomy missing", sentence: "It has no stored AI taxonomy." },
-  example_stale: { label: "Example stale", sentence: "One of its example pictures was drawn by an older engine or prompt." },
+  example_stale: { label: "Example stale", sentence: "One of its example pictures was drawn by an older engine or prompt, or from an earlier version of its gag." },
   example_missing: { label: "Example missing", sentence: "A published gag is missing an example it needs before it is offered." },
   fingerprint_missing: { label: "No fingerprint", sentence: "It has no duplicate fingerprint yet, so the duplicate check can't find it." },
   pictures_failing: { label: "Pictures failing", sentence: "Several of its most recent pictures failed or were refused." },
