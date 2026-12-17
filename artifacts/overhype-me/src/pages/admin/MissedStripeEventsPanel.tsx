@@ -16,7 +16,12 @@ export interface MissedStripeEvent {
   id: string;
   type: string;
   created: string;
+  /** The hourly delivery check's own test event, not a member's payment. */
+  deliveryCheck?: boolean;
 }
+
+/** The label on the delivery check's own test events, here and in the payment history. */
+export const DELIVERY_CHECK_LABEL = "The hourly delivery check's test event, not a member's payment";
 
 type ListResponse =
   | { status: "ok"; unprocessed: number; events: MissedStripeEvent[]; mode?: "live" | "test" }
@@ -188,6 +193,7 @@ export function MissedStripeEventsPanel({ onReplayed, reloadKey = 0 }: { onRepla
               <div className="flex items-center gap-4 flex-wrap">
                 <div className="flex-1 min-w-[14rem]">
                   <p className="text-sm font-medium text-foreground font-mono">{e.type}</p>
+                  {e.deliveryCheck && <p className="text-xs text-muted-foreground" data-testid={`missed-event-delivery-check-${e.id}`}>{DELIVERY_CHECK_LABEL}</p>}
                   <p className="text-xs text-muted-foreground font-mono truncate">{e.id}</p>
                   <p className="text-xs text-muted-foreground">{new Date(e.created).toLocaleString()} · {age(e.created)}</p>
                 </div>

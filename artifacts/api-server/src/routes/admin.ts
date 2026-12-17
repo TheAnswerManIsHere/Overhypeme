@@ -1897,7 +1897,7 @@ router.get("/admin/stripe/missed-events", requireAdmin, bounded(), async (_req: 
       status: "ok",
       mode,
       unprocessed: comparison.unprocessed,
-      events: comparison.missing.map((e) => ({ id: e.id, type: e.type, created: e.created.toISOString() })),
+      events: comparison.missing.map((e) => ({ id: e.id, type: e.type, created: e.created.toISOString(), deliveryCheck: e.deliveryCheck })),
     });
   } catch (err) {
     logger.error({ err }, "[admin] missed Stripe events list failed");

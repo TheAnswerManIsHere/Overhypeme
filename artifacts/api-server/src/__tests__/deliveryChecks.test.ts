@@ -21,6 +21,7 @@ import {
   type HeartbeatDeps,
   type HeartbeatStripe,
 } from "../lib/deliveryChecks/heartbeat.js";
+import { isDeliveryCheckEvent } from "../lib/deliveryChecks/table.js";
 import { classifyProbe, readDevCanary, runProbe, type HttpReading, type ProbeDeps } from "../lib/deliveryChecks/probe.js";
 import { canaryHealth, canaryHealthy, isOverdue, raiseStoppedReports, __forgetStoppedForTests } from "../lib/deliveryChecks/health.js";
 import {
@@ -612,7 +613,7 @@ describe("the canary health part", () => {
     const stopped = await canaryHealth({ read: async () => new Map(), now: () => new Date("2026-12-17T12:00:00Z"), processStartedAt: started, runsHere: () => true });
     const reports: string[] = [];
     raiseStoppedReports(stopped, "development", (s) => reports.push(s));
-    assert.deepEqual(reports, []);
+    assert.equal(reports.length, 0);
     raiseStoppedReports(stopped, "production", (s) => reports.push(s));
     raiseStoppedReports(stopped, "production", (s) => reports.push(s));
     assert.deepEqual(reports.sort(), ["canary_stopped_production", "probe_stopped"]);
@@ -628,5 +629,16 @@ describe("the development address", () => {
   });
   it("attempt ids are environment and hour", () => {
     assert.equal(attemptIdFor("development", new Date("2026-12-17T10:59:59Z")), "development:2026-12-17T10Z");
+  });
+});
+
+describe("isDeliveryCheckEvent: the Billing label (Operations watch, Phase 1)", () => {
+  const ev = (object: unknown) => ({ data: { object } });
+  it("is true only for an object carrying the canary marker", () => {
+    assert.equal(isDeliveryCheckEvent(ev({ metadata: { [CANARY_MARKER_KEY]: "1" } })), true);
+    assert.equal(isDeliveryCheckEvent(ev({ metadata: { userId: "u_1" } })), false, "a member's customer is never labelled");
+    assert.equal(isDeliveryCheckEvent(ev({ metadata: { [CANARY_MARKER_KEY]: 1 } })), false);
+    assert.equal(isDeliveryCheckEvent(ev({})), false);
+    assert.equal(isDeliveryCheckEvent({}), false);
   });
 });

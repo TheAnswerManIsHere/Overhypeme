@@ -159,3 +159,14 @@ export function attemptIdempotencyKey(attemptId: string, accountId: string, live
 /** The canary customer's markers. It carries the app tag like every customer the app creates, and never a member id. */
 export const CANARY_MARKER_KEY = "overhype_delivery_check";
 export const CANARY_ATTEMPT_KEY = "overhype_delivery_attempt";
+
+/**
+ * Whether a Stripe event is about the delivery check's canary customer: its
+ * snapshot carries the canary marker. Billing labels such an entry, so an
+ * operator never takes it for a member's payment (plan, "Canary entries in
+ * existing payment evidence").
+ */
+export function isDeliveryCheckEvent(event: { data?: { object?: unknown } }): boolean {
+  const metadata = (event.data?.object as { metadata?: Record<string, unknown> } | undefined)?.metadata;
+  return typeof metadata?.[CANARY_MARKER_KEY] === "string";
+}

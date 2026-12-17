@@ -2047,7 +2047,7 @@
         "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "3c32618ce4fc6fdb066d7dd3ef30d3291c38281b1b96167c4f535934e4a6a165",
         "artifacts/api-server/src/lib/vendorCleanup.ts#MEMBER_COPY_HOLD_MS": "85ccc8d8a3201f0a87a1501c94ab8fd9afdca818434a7a69e883e45930cd9a12",
         "lib/db/src/privacyRetention.ts": "f98cdd46bd15427284877d2cd83c42198282c054340ece110e3999bfdcb870c8",
-        "lib/db/src/retentionSchedule.ts": "cb826e1b70f658e660c525a4d7bda040dbcb27aa65cc846e11f8b0193b8cadad"
+        "lib/db/src/retentionSchedule.ts": "5bad26274be908e6036ace53546f09dd73928cf4fca1d858c1a599ae3bbcc3b5"
       }
     },
     "legal/privacy.md#How we use it": {
@@ -2374,7 +2374,7 @@
       "sources": {}
     },
     "manual/10-payments-and-membership.md#How it works > For the admin": {
-      "text": "5ec4c3d874f24be51de21091162f4e18236376029767f7250c22420cc9b44e2e",
+      "text": "c5c6bb4bfbcf93f08c22b9cacf08b82a0d390d6c593aff26bfa89d989b4bc49f",
       "sources": {
         "artifacts/api-server/src/lib/accountDeletion.ts": "118cc3e0e60091d304d6954582699f9c2bad74750790a04fe7f962c604645b51",
         "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
@@ -2389,7 +2389,7 @@
         "artifacts/api-server/src/lib/stripeClient.ts": "7e2e1de402b9b80afa63c37153ab3c5238cc12091ca846cb59a9617bf77b12e4",
         "artifacts/api-server/src/routes/admin.ts#GET /admin/refunds-disputes": "4e20261a92c53486762e30947cc36ce988ab24b7700b55dd20b92a62c3675430",
         "artifacts/api-server/src/routes/admin.ts#GET /admin/stripe/check": "fa0b5783950ca19e86bb5fef497e6f4e7e22db689405efa87ef60655244ae57e",
-        "artifacts/api-server/src/routes/admin.ts#GET /admin/stripe/missed-events": "0aa8ad235790615c4b654955e7a861674061282d80149d7d361eba8d7c885293",
+        "artifacts/api-server/src/routes/admin.ts#GET /admin/stripe/missed-events": "492c2af3b24f94df9cadb7589ab4bede4634f8778ce9a27ee474a0ed9bd93d64",
         "artifacts/api-server/src/routes/admin.ts#PATCH /admin/config/:key": "625896d8710f5f36b6383aad0ced4cf373b64957d48d21d11dfa2089e2559073",
         "artifacts/api-server/src/routes/admin.ts#POST /admin/stripe/check/items/:itemId/repair": "b52a1ed787b1d24b101301103919ca48effd703a91f5ae7d6ea3afd4e77827f0",
         "artifacts/api-server/src/routes/admin.ts#POST /admin/stripe/check/run": "9792dfe67b69ea468d2c8917843bf1a03f33a28a1616c44dc4f5438623b8fc29",
@@ -2399,7 +2399,7 @@
         "artifacts/api-server/src/routes/adminMemberBilling.ts": "acb45231b00185a3e1219c1dc696d62fd75a48dff3c06a7f80880b1e71fcda30",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
         "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#SubscriptionPanel": "770fff4ea853fb820f61ac974502473ec66a869541536116215cc37c1d5c7a4d",
-        "artifacts/overhype-me/src/pages/admin/PaymentHistoryPanel.tsx": "3f4c1522468f2577b95040032016973a70ff6ac0294567b2b51dbb21bf0022d8",
+        "artifacts/overhype-me/src/pages/admin/PaymentHistoryPanel.tsx": "a087e5f26aa23adff90225dab6a806734ecbfe1f2f7801c8ab45cad33a805b19",
         "artifacts/overhype-me/src/pages/admin/StripeOffersPanel.tsx": "e09ae1c2aa26ee5e994e9b8318949c196b49c01814e16a93d65b5a0b3bedebb3",
         "artifacts/overhype-me/src/pages/admin/billing.tsx": "34901f6881fc933f1fd081c8d49c27b59eb68b2afda92a961a6349f80b10e18c",
         "artifacts/overhype-me/src/pages/admin/refundsDisputes.tsx": "9ad34f143f70705a0f3883076c9d2c67c1d558b103c9c94e44b1f4c0c2d42fd8",
@@ -2599,14 +2599,14 @@
       }
     },
     "manual/11-admin-console.md#How it works > Watching the machinery": {
-      "text": "c76c29f3610d11c14a42380f153cef35a9e1ba2ff915a97101a989be3b07caac",
+      "text": "f0f4b85458b01dfba3036acb9d1b035c5239bb1649dfb37dfad930ffef928707",
       "sources": {
-        "artifacts/api-server/src/lib/operationalHealth.ts": "46ec41ec19d6a19e302a612c7ecd9079d436f498b7b3a99d091dc7ba8a081928",
+        "artifacts/api-server/src/lib/operationalHealth.ts": "14a3ba7ff0dfa1f50c6c05d7ac8274427d8dc46ef98ab3788fc7de31f1b3fc73",
         "artifacts/api-server/src/routes/adminOperations.ts": "7e0dd8c01504abdee5a51bae3b09b14f93bcf9de8812897a3df70342965d8f12",
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailDetailModal": "bc3a9169a13d67346b908fe58c6d5370de3b80fdd830b8b1d5db44c103428cb1",
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailQueueTable": "fbbb14cc666ff7d0146e14c2ef6fc5b085a07003fc4bc5dc64fac6bdaf6960ab",
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#statusBadgeClass": "4ab8b93476e5f8ae777899ef6ad2989951f73903305c841ba13fb11f72cb296c",
-        "artifacts/overhype-me/src/pages/admin/operations.tsx": "d3961b5e970c16d9c39ae6ef4822d9da1ce46cbbe8a2a057d235ed5cc3255259",
+        "artifacts/overhype-me/src/pages/admin/operations.tsx": "cf06d18f2e06543b618d2d693e7e92170773442045785b2cc97b0f5a529437ad",
         "artifacts/overhype-me/src/pages/admin/queueHealth.tsx": "bc51872ad5cbc849092afd2cb868866655a5372137b533947ac8726ae20dd9cb"
       }
     },

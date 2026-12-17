@@ -20,7 +20,7 @@ import {
 } from "@workspace/db/schema";
 import { auditCompletion, runHeartbeat, __forgetReportedForTests, type HeartbeatDeps } from "../lib/deliveryChecks/heartbeat.js";
 import { readCheckRecord, writeCheckRecord } from "../lib/deliveryChecks/record.js";
-import { CANARY_ATTEMPT_KEY } from "../lib/deliveryChecks/table.js";
+import { CANARY_ATTEMPT_KEY, isDeliveryCheckEvent } from "../lib/deliveryChecks/table.js";
 import { processAuthenticEvent } from "../lib/webhookHandlers.js";
 import { FakeStripeAccount } from "../lib/stripeFakeAccount.js";
 import {
@@ -93,6 +93,7 @@ describe("the heartbeat, through the fake Stripe account and the webhook's own p
     const event = canaryEvent();
     assert.match(String((event.data.object as Stripe.Customer).metadata[CANARY_ATTEMPT_KEY]), /^development:/);
     assert.equal((event.data.object as Stripe.Customer).metadata.userId, undefined, "no member id on the canary customer");
+    assert.equal(isDeliveryCheckEvent(event), true, "Billing labels Stripe's real canary event as the delivery check's");
 
     assert.equal(await processAuthenticEvent(client, event, "webhook"), "ignored_unhandled");
     now = new Date(now.getTime() + 3 * 60_000);

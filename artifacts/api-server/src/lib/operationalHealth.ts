@@ -22,6 +22,7 @@ import type { StripeApi } from "./stripeApi";
 import { logger } from "./logger";
 import { eventObjectIds } from "./stripeEventObjects";
 import { recordHealthTransition } from "./healthTransitions";
+import { isDeliveryCheckEvent } from "./deliveryChecks/table";
 import { canaryHealth, canaryHealthy, raiseStoppedReports, type CanaryHealth } from "./deliveryChecks/health";
 
 const MINUTE = 60_000;
@@ -121,6 +122,8 @@ export interface MissingStripeEvent {
    * these to say whether a finding is explained by a missed event.
    */
   objectIds: string[];
+  /** The delivery check's own test event (PLAN_OPS_CANARY.md), which Billing labels as such. */
+  deliveryCheck: boolean;
 }
 
 
@@ -218,7 +221,7 @@ export async function compareStripeEvents(deps: Partial<StripeComparisonDeps> = 
     oldestUnprocessedAt: oldest === null ? null : new Date(oldest * 1000),
     // The very set the count is taken from, so the admin list and the alert
     // cannot disagree about which events are unprocessed (Issue #1244).
-    missing: missing.map((e) => ({ id: e.id, type: e.type, created: new Date(e.created * 1000), objectIds: eventObjectIds(e) })),
+    missing: missing.map((e) => ({ id: e.id, type: e.type, created: new Date(e.created * 1000), objectIds: eventObjectIds(e), deliveryCheck: isDeliveryCheckEvent(e) })),
   };
 }
 

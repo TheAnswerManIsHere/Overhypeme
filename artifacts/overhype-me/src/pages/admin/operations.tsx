@@ -55,6 +55,23 @@ interface AlertVerdict {
   payments: Part<{ expected: number; unprocessed: number; oldestUnprocessedAt: string | null }>;
   /** The automatic check against Stripe (launch Phase 10, increment 4); absent from a server before it. */
   reconciliation?: Part<{ open: number; oldestOpenAt: string | null }>;
+  /** The Stripe delivery checks (Operations watch, Phase 1); absent from a server before them. */
+  canary?: Part<{ checks: DeliveryCheckRow[] }>;
+}
+
+interface DeliveryCheckRow {
+  id: string;
+  label: string;
+  /** never | pending | passing | failing | not_running | interrupted | asleep */
+  status: string;
+  reason: string | null;
+  failing: boolean;
+  /** No result for over two hours while this server has been up past its wake allowance. */
+  overdue: boolean;
+  failingSince: string | null;
+  lastAttemptAt: string | null;
+  lastPassAt: string | null;
+  lastJudgedAt: string | null;
 }
 
 interface OperationsPayload {
@@ -96,6 +113,7 @@ const PART_LABEL: Record<string, string> = {
   jobs: "Stuck jobs",
   payments: "Stripe events",
   reconciliation: "Payment check",
+  canary: "Stripe delivery checks",
 };
 
 const VERDICT_LABEL: Record<HealthChange["verdict"], string> = {
@@ -315,8 +333,70 @@ function PartState({ healthy, testId }: { healthy: boolean | null; testId: strin
   return healthy ? <CheckCircle2 className="h-4 w-4 text-green-600" data-testid={`${testId}-icon-ok`} /> : <XCircle className="h-4 w-4 text-destructive" data-testid={`${testId}-icon-failing`} />;
 }
 
+/** What a check's state means when the server gave no reason of its own. */
+const CHECK_STATE: Record<string, string> = {
+  never: "Not run yet on this server since this release started.",
+  pending: "This hour's test event was sent; waiting for Stripe to deliver it.",
+  passing: "Passing.",
+  failing: "Failing.",
+  not_running: "Not running.",
+  interrupted: "The last attempt was interrupted before it could be judged.",
+  asleep: "The development app is asleep, not checked.",
+};
+
+function DeliveryCheck({ check }: { check: DeliveryCheckRow }) {
+  const bad = check.failing || check.overdue;
+  const times = [
+    check.lastAttemptAt ? `last attempt ${formatTime(check.lastAttemptAt)}` : "no attempt yet",
+    check.lastPassAt ? `last pass ${formatTime(check.lastPassAt)}` : "no pass yet",
+    check.failing && check.failingSince ? `failing since ${formatTime(check.failingSince)}` : null,
+  ].filter(Boolean).join("; ");
+  return (
+    <li data-testid={`operations-canary-${check.id}`} data-state={check.overdue ? "overdue" : check.status}>
+      <span className="flex items-center gap-2 font-medium">
+        <PartState healthy={!bad} testId={`operations-canary-${check.id}`} /> {check.label}
+      </span>
+      {check.overdue && (
+        <p className="text-destructive" data-testid={`operations-canary-${check.id}-overdue`}>
+          No result for over two hours: this check has stopped running.
+        </p>
+      )}
+      <p className={check.failing ? "text-destructive" : "text-muted-foreground"} data-testid={`operations-canary-${check.id}-reason`}>
+        {check.reason ?? CHECK_STATE[check.status] ?? check.status}
+      </p>
+      <p className="text-xs text-muted-foreground">{times}.</p>
+    </li>
+  );
+}
+
+function DeliveryChecks({ canary }: { canary: NonNullable<AlertVerdict["canary"]> }) {
+  return (
+    <div>
+      <h3 className="mb-1 flex items-center gap-2 font-semibold">
+        <PartState healthy={canary.status === "ok" ? canary.healthy : null} testId="operations-canary" /> Stripe delivery checks
+      </h3>
+      {canary.status !== "ok" ? (
+        <p className="text-destructive" data-testid="operations-canary-unjudgeable">{UNJUDGEABLE}</p>
+      ) : canary.detail.checks.length === 0 ? (
+        <p className="text-muted-foreground" data-testid="operations-canary-none">
+          No delivery check runs on this server (Stripe here is the test double).
+        </p>
+      ) : (
+        <ul className="space-y-2" data-testid="operations-canary">
+          {canary.detail.checks.map((c) => <DeliveryCheck key={c.id} check={c} />)}
+        </ul>
+      )}
+      {canary.status === "ok" && !canary.detail.checks.some((c) => c.id === "dev_webhook_probe") && canary.detail.checks.length > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="operations-canary-probe-elsewhere">
+          The outside check of the development payment address runs from production.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AlertParts({ verdict }: { verdict: AlertVerdict }) {
-  const { tasks, jobs, payments, reconciliation } = verdict;
+  const { tasks, jobs, payments, reconciliation, canary } = verdict;
   return (
     <div className="space-y-4 text-sm">
       <p data-testid="operations-alert-verdict" className={verdict.healthy ? "text-green-600" : "font-medium text-destructive"}>
@@ -403,6 +483,8 @@ function AlertParts({ verdict }: { verdict: AlertVerdict }) {
           )}
         </div>
       )}
+
+      {canary && <DeliveryChecks canary={canary} />}
     </div>
   );
 }
