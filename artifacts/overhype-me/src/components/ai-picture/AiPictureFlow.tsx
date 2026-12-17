@@ -48,7 +48,7 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { ReportBugButton } from "@/components/feedback/ReportBugButton";
 import { FocusedDialog } from "@/components/FocusedDialog";
-import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
@@ -168,6 +168,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [friendName, setFriendName] = useState("");
   const [friendPronouns, setFriendPronouns] = useState(FRIEND_PRONOUNS_DEFAULT);
   const [consent, setConsent] = useState(false);
+  // Why Someone Else was just refused while the page was open (Issue #1533): the refusal's own sentence.
+  const [someoneRefused, setSomeoneRefused] = useState<string | null>(null);
   const [petName, setPetName] = useState("");
   const [petPronouns, setPetPronouns] = useState(FRIEND_PRONOUNS_DEFAULT);
   const [gagId, setGagId] = useState<number | null>(initialGagId);
@@ -206,6 +208,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const uploadKey = (who === "me" ? photo?.objectPath : (someoneStored?.objectPath ?? friendPhoto?.objectPath)) ?? null;
   const chooseWho = (next: "me" | "someone") => {
     if (next === who) return;
+    setSomeoneRefused(null);
     // Switching clears the chosen photo (and, below, the confirmation).
     setPhoto(null);
     setSomeoneStored(null);
@@ -234,7 +237,21 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const checkAgainMutation = useMutation({
     mutationFn: (key: string) => requestPhotoCheck(key),
     onSuccess: (state, key) => queryClient.setQueryData(pictureKeys.photoCheck(key), state),
-    onError: () => void photoCheck.refetch(),
+    onError: (err) => {
+      // Someone Else became unavailable while the page was open (Issue #1533):
+      // its own sentence, the form back on Me, and the options read again so
+      // the page stops offering it. Anything else reads the photo's state again.
+      const failure = readFailure(err);
+      if (failure.code?.startsWith("someone_else_")) {
+        chooseWho("me");
+        // Held on Me even if a re-read already stopped offering Someone Else.
+        setWho("me");
+        setSomeoneRefused(failureCopy(failure, { fallback: "Overhyping someone else isn't available right now." }));
+        void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+        return;
+      }
+      void photoCheck.refetch();
+    },
   });
   const checkingAgain = checkAgainMutation.isPending;
   const checkAgain = () => { if (uploadKey) checkAgainMutation.mutate(uploadKey); };
@@ -536,8 +553,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </button>
               ))}
             </div>
-            {(someoneElse?.reason === "location" || someoneElse?.reason === "account") && someoneElse.message && (
+            {(someoneElse?.reason === "location" || someoneElse?.reason === "account") && someoneElse.message ? (
               <p className="text-sm text-muted-foreground" data-testid="ai-picture-someone-unavailable">{someoneElse.message}</p>
+            ) : someoneRefused && (
+              <p role="alert" className="text-sm text-muted-foreground" data-testid="ai-picture-someone-refused">{someoneRefused}</p>
             )}
             {someone ? (
               <>
