@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MissedStripeEventsPanel } from "./MissedStripeEventsPanel";
+import { DELIVERY_CHECK_LABEL } from "@/components/admin/factSheet/historyWords";
 
 const EVENT = { id: "evt_1UejZRBoYd2wqzWnwrUPw27K", type: "invoice.upcoming", created: "2026-11-22T23:02:37.000Z" };
 
@@ -148,5 +149,13 @@ describe("MissedStripeEventsPanel", () => {
     render(<MissedStripeEventsPanel />);
     expect(await screen.findByText(/Stripe could not be reached/)).toBeTruthy();
     expect(screen.queryByText(/Every event Stripe sent has been processed/)).toBeNull();
+  });
+
+  it("labels the hourly delivery check's own test event, and only that one (Operations watch, Phase 1)", async () => {
+    const CANARY = { id: "evt_canary1", type: "customer.updated", created: EVENT.created, deliveryCheck: true };
+    stub([{ status: "ok", unprocessed: 2, events: [EVENT, CANARY] }]);
+    render(<MissedStripeEventsPanel />);
+    expect((await screen.findByTestId("missed-event-delivery-check-evt_canary1")).textContent).toBe(DELIVERY_CHECK_LABEL);
+    expect(screen.queryByTestId(`missed-event-delivery-check-${EVENT.id}`)).toBeNull();
   });
 });

@@ -11,11 +11,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle, History, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useFocusWhenLost, useRevealFocus } from "@/lib/dialogFocus";
+import { DELIVERY_CHECK_LABEL } from "@/components/admin/factSheet/historyWords";
 
 export interface MissedStripeEvent {
   id: string;
   type: string;
   created: string;
+  /** The hourly delivery check's own test event, not a member's payment. */
+  deliveryCheck?: boolean;
 }
 
 type ListResponse =
@@ -188,6 +191,7 @@ export function MissedStripeEventsPanel({ onReplayed, reloadKey = 0 }: { onRepla
               <div className="flex items-center gap-4 flex-wrap">
                 <div className="flex-1 min-w-[14rem]">
                   <p className="text-sm font-medium text-foreground font-mono">{e.type}</p>
+                  {e.deliveryCheck && <p className="text-xs text-muted-foreground" data-testid={`missed-event-delivery-check-${e.id}`}>{DELIVERY_CHECK_LABEL}</p>}
                   <p className="text-xs text-muted-foreground font-mono truncate">{e.id}</p>
                   <p className="text-xs text-muted-foreground">{new Date(e.created).toLocaleString()} · {age(e.created)}</p>
                 </div>

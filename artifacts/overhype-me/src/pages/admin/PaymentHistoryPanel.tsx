@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { History, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
+import { DELIVERY_CHECK_LABEL, HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
 
 export interface PaymentHistoryEntry {
   id: number;
@@ -58,7 +58,8 @@ export function who(e: PaymentHistoryEntry): string {
 export function paymentHistoryLine(e: PaymentHistoryEntry): { title: string; line: string | null; unfinished: boolean } {
   const words = HISTORY_WORDS[e.action];
   const unfinished = e.detail["phase"] === "attempt";
-  const line = words.detail?.(e.detail) ?? null;
+  const described = words.detail?.(e.detail) ?? null;
+  const line = e.detail["deliveryCheck"] === true ? `${described ? `${described}. ` : ""}${DELIVERY_CHECK_LABEL}` : described;
   return { title: words.title, line: unfinished ? `${line ?? "Started"}; no outcome was recorded` : line, unfinished };
 }
 
