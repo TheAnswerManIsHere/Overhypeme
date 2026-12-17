@@ -7,6 +7,7 @@ import type { StripeApi, StripeCatalogueApi, StripeSyncApi } from "./stripeApi.j
 import {
   readStripeLiveModeStrict,
   throttledRefusalFor,
+  verificationInFlightFor,
   verifyStripeAccount,
 } from "./stripeAccountGuard.js";
 import { StripeUnverifiedError } from "./stripeVerificationErrors.js";
@@ -157,7 +158,7 @@ export function __setRawClientFactoryForTests(fn: (secretKey: string) => Stripe)
  * and threads it to both the expected account id and the credential.
  */
 export async function getVerifiedStripeClient(): Promise<{ client: StripeApi; liveMode: boolean }> {
-  refuseIfThrottled(await isLiveMode());
+  await refuseIfThrottled(await isLiveMode());
 
   for (let attempt = 0; attempt < MAX_CONSTRUCTION_ATTEMPTS; attempt++) {
     const generationAtStart = constructionGeneration;
@@ -263,9 +264,14 @@ export async function getStripeSecretKey(liveMode?: boolean) {
  * possibly-stale mode here is safe — the strict read still decides everything
  * that grants access.
  */
-function refuseIfThrottled(cachedMode: boolean): void {
+async function refuseIfThrottled(cachedMode: boolean): Promise<void> {
   const secretKey = stripeDriver().configuredSecretKey(cachedMode);
   if (!secretKey) return;
+  // An attempt still running has not failed: join it, then read its outcome
+  // (#1935). Waiting costs no database read, so a flood that arrives during
+  // the attempt still pays nothing per request.
+  const running = verificationInFlightFor(cachedMode, secretKey);
+  if (running) await running;
   const refusal = throttledRefusalFor(cachedMode, secretKey);
   if (refusal) throw refusal;
 }
@@ -584,7 +590,7 @@ export async function getStripeSync(): Promise<StripeSyncApi> {
 
   // Still the lenient read: this pre-check can only WITHHOLD, and paying for a
   // row read before refusing is the amplification round 3 closed.
-  refuseIfThrottled(await isLiveMode());
+  await refuseIfThrottled(await isLiveMode());
 
   for (let attempt = 0; attempt < MAX_CONSTRUCTION_ATTEMPTS; attempt++) {
     const generationAtStart = constructionGeneration;

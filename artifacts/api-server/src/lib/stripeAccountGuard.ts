@@ -335,6 +335,21 @@ export function isAccountVerified(liveMode: boolean, secretKey: string): boolean
 }
 
 /**
+ * The verification attempt for this mode+credential that is still running,
+ * resolving once it settles either way — or `null` when none is.
+ *
+ * For the construction boundary's pre-check (#1935): an attempt still in
+ * flight is neither a success nor a failure yet, so a caller that arrives
+ * during it waits for it and then asks `throttledRefusalFor` — rather than
+ * being refused as if the attempt had already failed. Never rejects: the
+ * attempt's own outcome is read from the memo and the throttle afterwards.
+ */
+export function verificationInFlightFor(liveMode: boolean, secretKey: string): Promise<void> | null {
+  const attempt = inFlight.get(memoKey(liveMode, secretKey));
+  return attempt ? attempt.then(() => undefined, () => undefined) : null;
+}
+
+/**
  * The refusal to raise when an attempt for this mode+credential ran inside the
  * throttle window and has not succeeded — or `null` when there is no reason to
  * refuse without asking Stripe.

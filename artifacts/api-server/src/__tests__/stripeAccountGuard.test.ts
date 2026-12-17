@@ -50,7 +50,7 @@ import {
   runStripeVerificationRetryOnce,
 } from "../lib/stripeInit.js";
 import type { WebhookEndpointCheck } from "../lib/stripeWebhookEndpoint.js";
-import { getStripeSync, getUncachableStripeClient, invalidateStripeSync } from "../lib/stripeClient.js";
+import { getStripeSync, getUncachableStripeClient, getVerifiedStripeClient, invalidateStripeSync } from "../lib/stripeClient.js";
 
 const restores: Array<() => void> = [];
 let restoreEnv: (() => void) | null = null;
@@ -369,6 +369,68 @@ describe("retrieval is single-flight and interval-bound behind the public webhoo
       readsAfterFirst,
       "25 further calls inside the throttle window must issue no direct-row read",
     );
+  });
+});
+
+describe("a caller that arrives while the first verification is still running (#1935)", () => {
+  /** A retriever held open until `release`, counting its calls. */
+  function gatedRetriever(answer: () => string): { calls: () => number; started: Promise<void>; release: () => void } {
+    let calls = 0;
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const startedP = new Promise<void>((r) => { started = r; });
+    restores.push(stubAccountRetriever(async () => { calls++; started(); await gate; return answer(); }));
+    return { calls: () => calls, started: startedP, release };
+  }
+
+  it("joins it and is handed a client once it succeeds, never refused as if it had failed", async () => {
+    // The daily check starts its catalogue read, which begins the first
+    // verification, and then asks for its payments client. Refusing that
+    // second caller with "attempted and has not succeeded" made a run that
+    // was about to verify report Stripe as unreachable.
+    process.env.STRIPE_SECRET_KEY_TEST = "sk_test_correct";
+    process.env.STRIPE_PUBLISHABLE_KEY_TEST = "pk_test_x";
+    process.env.STRIPE_ACCOUNT_ID_TEST = "acct_expected";
+    const stripe = gatedRetriever(() => "acct_expected");
+
+    const first = verifyStripeAccount({ liveMode: false, secretKey: "sk_test_correct" });
+    await stripe.started;
+    const second = getVerifiedStripeClient();
+    // Let the second caller reach the boundary while the first is still out at Stripe.
+    await new Promise((r) => setTimeout(r, 20));
+    stripe.release();
+
+    await first;
+    const { liveMode } = await second;
+    assert.equal(liveMode, false);
+    assert.equal(stripe.calls(), 1, "the second caller joins the one retrieval rather than starting its own");
+  });
+
+  it("joins it and, when it fails, is refused without a retrieval or a mode read of its own", async () => {
+    // The flood property the boundary pre-check exists for still holds while an
+    // attempt is in flight: callers wait on the one attempt, then take its answer.
+    process.env.STRIPE_SECRET_KEY_TEST = "sk_test_correct";
+    process.env.STRIPE_PUBLISHABLE_KEY_TEST = "pk_test_x";
+    process.env.STRIPE_ACCOUNT_ID_TEST = "acct_expected";
+    const stripe = gatedRetriever(() => { throw new Error("network down"); });
+
+    const first = verifyStripeAccount({ liveMode: false, secretKey: "sk_test_correct" });
+    await stripe.started;
+    const readsBefore = __strictModeReadsForTests();
+    let settledEarly = 0;
+    const joiners = Array.from({ length: 10 }, () => getStripeSync().then(
+      () => null,
+      (err: unknown) => { settledEarly++; return err; },
+    ));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(settledEarly, 0, "no joiner is answered while the attempt it joined is still running");
+    stripe.release();
+
+    await assert.rejects(() => first, (err: Error) => err instanceof StripeUnverifiedError);
+    for (const err of await Promise.all(joiners)) assert.ok(err instanceof StripeUnverifiedError, String(err));
+    assert.equal(stripe.calls(), 1, "ten joiners make no retrieval of their own");
+    assert.equal(__strictModeReadsForTests(), readsBefore, "and no direct-row mode read");
   });
 });
 
