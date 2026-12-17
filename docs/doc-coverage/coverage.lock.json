@@ -581,9 +581,9 @@
       }
     },
     "ai-context/public-site-and-sharing.md": {
-      "text": "4e2446203c3a9ab0c3727c824bcc761520204716becc972a0bf533159122bc54",
+      "text": "ce12a9e7f1f66addb4aabdd7a17ee80220fac8d0788eb287d276c14ea260b7db",
       "sources": {
-        "@subsystem:public-site": "a3b7d5b18ddc14ed79fe4cf5d720b6b480ae718d1002134e0aafe7a88f736f75",
+        "@subsystem:public-site": "9163f31547897f096d3e7823a2883f6410d5f26ee0023269d84f152013b07c29",
         "artifacts/api-server/src/app.ts": "4777c4f6a09052812d310224be9d288ac17b2bcfc3b90759a8ee1626a5cfe230",
         "artifacts/api-server/src/lib/activityFormat.ts": "a1dfa267546a0a28cbff2c3e38635666dbaf7a4e4bd131d2983571fa5507ee3e",
         "artifacts/api-server/src/lib/creators.ts": "db57bbaaa08cee1b27179fe390445aac15acfad8be9e6eb4cb18224b2e293ed8",
@@ -608,7 +608,7 @@
         "artifacts/overhype-me/src/components/ShareModal.tsx": "6fba788bef85583b81825c2d1954066b43904f53bf89366a235479dd4b72411a",
         "artifacts/overhype-me/src/components/facts/ReturningStrip.tsx": "abda19b414588255681ad3f0d6cf983bea6ba6bcddea4ea24efe8b3fe3c706ea",
         "artifacts/overhype-me/src/components/facts/RotateMessage.tsx": "8e53b72c8e5a8191be62ef1703c59ce0eca028c2a4f2d8e97ccfa853b9e39be2",
-        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx": "128d10b8ac3bef10f3b1191a74339f9e4fe6f14d0ccf92ed2e62bf86f032732d",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx": "331c8abadaf7e48e686c37ebbcd19e293931768357317091cfc8206dcfabb625",
         "artifacts/overhype-me/src/components/help/MemberHelpControl.tsx": "15b68a18d1f1507c08ec3abadf81fd417fc8a14b50c93da4746ce3cd3d67b698",
         "artifacts/overhype-me/src/components/help/MemberHelpPanel.tsx": "bc615c3f3343aa374c22159d993fefc3675ee280f3c1872e8fa662e07c6a7e16",
         "artifacts/overhype-me/src/components/help/memberHelpMap.ts": "021e0a6615b89e2999c155386a71337d3b6e65acaef192091731910d6a888226",
@@ -1247,7 +1247,7 @@
       "sources": {
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "fabf6d999e6d79e6b3d916dafd2cc2dd9e980173ac2c5b01e57fea1e1717b978",
         "artifacts/overhype-me/src/components/facts/FactComments.tsx#FactComments": "8729da8b7a16ba3fce1de9f2801b5971b43c24d939153174c83d347d8a6e3b2d",
-        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "c9d8d82fc25054a09ad9681b971c527691b0a8a05e019c6059e0112ca51124ba",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "a9ad7266312ca1548dd0e55608b5d675ad476fe37a6f541e8b8c165799486fa3",
         "artifacts/overhype-me/src/components/facts/hero/HeroFactList.tsx#HeroFactList": "295fe2efddec9d9837eba9a9a4fff25a8f3a2c253c7a10ab66e9872af6d6ee9a",
         "artifacts/overhype-me/src/pages/Home.tsx#Home": "8d7e3c953f49ede27b33aafd0a7c77bf68f55b82afe90607714422dc054cf75d"
       }
@@ -1258,7 +1258,7 @@
         "artifacts/api-server/src/lib/factTabs.ts": "3e9cd4759e2260ca8b007572dabf1a87d7113cc9454628662a2e968a7b4973e3",
         "artifacts/api-server/src/routes/facts.ts#GET /facts": "c79a57105ee68d5ec97f2431ea8124d74ba049a33fe818795d24eda87edeae80",
         "artifacts/api-server/src/routes/facts.ts#GET /facts/:factId": "d290b2e3231a8badd663c9baacab759c7fb016deaf37bf2322c0f0fdabd3c0ef",
-        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "c9d8d82fc25054a09ad9681b971c527691b0a8a05e019c6059e0112ca51124ba",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "a9ad7266312ca1548dd0e55608b5d675ad476fe37a6f541e8b8c165799486fa3",
         "artifacts/overhype-me/src/pages/Home.tsx#FACT_TABS": "59a921c1684dcf358e3e511bd8b7d31f05b366795c253ae0420cf14d86511a3f"
       }
     },

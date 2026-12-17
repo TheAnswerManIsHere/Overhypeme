@@ -80,12 +80,14 @@ at its own address, all reading `GET /facts` with a different `sort`:
   member's own newest finished, live Overhype of themselves, else the first
   offered gag's approved male example (`offeredExamplePictures`, the rule of
   `availableGags`), else a placeholder (`HeroFactCard.tsx` has three
-  layouts). Ordinarily a portrait or square picture runs down the right in a
+  layouts). Ordinarily a portrait picture runs down the right in a
   column sized to its shape, filled (`object-cover`) and so cropped once the
-  column reaches its 60% cap; a landscape one runs whole under the fact, the
-  card about three fifths of the screen, letterboxed into the room between
-  the stuck bar and the bottom nav (`--hero-room`), never cropped. On a short
-  screen both shapes sit beside the text, a landscape one letterboxed.
+  column reaches its 60% cap; a landscape or square one runs whole under the
+  fact, centred in a 16:9 or square box, the card about three fifths of the
+  screen, letterboxed into the room between the stuck bar and the bottom nav
+  (`--hero-room`), never cropped (square joined landscape: David, 2026-12-17,
+  #1987). On a short screen every shape sits beside the text, a landscape or
+  square one letterboxed.
   The picture links to the fact's page as the text does, but only the text
   link is a Tab stop (PR #1791). Comment panels and drafts live in
   `FactExpansionProvider`, above the page. The compact expand-in-place card
