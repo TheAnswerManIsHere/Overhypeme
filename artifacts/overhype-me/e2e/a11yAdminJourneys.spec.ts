@@ -118,6 +118,14 @@ test.describe("keyboard journeys: Users", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("member-tab-billing")).toBeFocused();
     await expect(page.getByTestId("member-tab-billing")).toHaveAttribute("aria-selected", "true");
+    // The Billing tab loads its membership and its payment history separately
+    // after it opens, and what each adds (the lifetime grant, the history's rows
+    // and Show more) is Tab stops: walk it once nothing in the sheet is still
+    // loading, or the forward and backward walks see different stops (CI Phase
+    // 2a, Issue #1971; PR #1989 round 1, both orders).
+    await expect(sheet.getByText("Loading billing…")).toHaveCount(0, { timeout: 15_000 });
+    await expect(sheet.getByText("Loading the payment history…")).toHaveCount(0, { timeout: 15_000 });
+    await expect(sheet.locator(".animate-spin")).toHaveCount(0, { timeout: 15_000 });
     await walkClean(page, "the member sheet", (await markTopWindow(page))!);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);

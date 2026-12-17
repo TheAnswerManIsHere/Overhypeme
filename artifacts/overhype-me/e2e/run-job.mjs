@@ -6,7 +6,8 @@
  * finished, one worker, so its specs have the stack to themselves.
  *
  * Both lanes always run, so a red job names every lane that broke; the exit
- * status is the first failure's. Arguments after the job name go to both
+ * status is the first failure's. Each writes its traces and screenshots to
+ * test-results/<job>/<lane>, so neither erases the other's. Arguments after the job name go to both
  * invocations (for example `--list`, or `--grep`).
  *
  *   node e2e/run-job.mjs smoke
@@ -34,7 +35,12 @@ for (const lane of /** @type {const} */ (["parallel", "serial"])) {
   const specs = specsFor(lanes, job, lane);
   if (specs.length === 0) continue;
   console.log(`\n[run-job] ${job}: the ${lane} lane, ${specs.length} spec file(s)`);
-  const r = spawnSync(PLAYWRIGHT, ["test", `--project=${lane}`, ...rest, ...specs.map(specFilter)], {
+  // Each job and lane keeps its own output folder (traces, screenshots,
+  // error context): Playwright empties its output folder at the start of
+  // every run, so a shared one would lose a failed lane's evidence to the
+  // lane, or the job, that runs next on the same runner (PR #1989, round 1).
+  const output = path.join("test-results", job, lane);
+  const r = spawnSync(PLAYWRIGHT, ["test", `--project=${lane}`, `--output=${output}`, ...rest, ...specs.map(specFilter)], {
     cwd: path.dirname(E2E_DIR),
     stdio: "inherit",
     shell: false,
