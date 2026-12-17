@@ -172,6 +172,9 @@ async function otherRowsNaming(tx: Tx, kind: PictureKind, key: string, paths: st
     SELECT (
       (SELECT count(*) FROM upload_image_metadata u WHERE u.object_path IN (${list}) AND NOT (${kind} = 'photo' AND u.object_path = ${key}))
       + (SELECT count(*) FROM user_ai_images a WHERE (a.storage_path IN (${list}) OR a.marked_path IN (${list})) AND NOT (${kind} = 'overhype' AND a.id::text = ${key}))
+      -- A larger file "Max it" made is its own picture's (Phase 17 plan 3, M6): only another picture's run counts.
+      + (SELECT count(*) FROM picture_enlargements e WHERE e.state <> 'failed' AND (e.enlarged_path IN (${list}) OR e.enlarged_marked_path IN (${list}))
+           AND NOT (${kind} = 'overhype' AND e.image_id::text = ${key}))
     )::int AS n
   `);
   return r.rows[0]?.n ?? 0;

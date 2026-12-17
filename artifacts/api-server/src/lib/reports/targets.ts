@@ -23,7 +23,8 @@ import {
 } from "@workspace/db/schema";
 import { liveContent } from "../contentVisibility";
 import { itemAccess, memeItem, overhypeItem } from "../memeVisibility";
-import { aiImageObjectPaths } from "../objectAccess";
+import { aiImageObjectPaths, enlargedPathsSql } from "../objectAccess";
+import { publishedEnlargementSql } from "../enlargements/files";
 import { memeObjectPaths } from "../storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { commentVisible } from "../comments/visibility";
@@ -102,7 +103,9 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
         .select({
           id: userAiImagesTable.id, slug: userAiImagesTable.permalinkSlug, ownerId: userAiImagesTable.userId, isPublic: userAiImagesTable.isPublic,
           isLive: liveContent(userAiImagesTable), restricted: rowRestricted("overhype"), factId: userAiImagesTable.factId,
-          storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath,
+          storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlargedPaths: enlargedPathsSql,
+          // The larger marked copy the full-screen view and a download served at intake, when it was maxed (M6).
+          fullPath: publishedEnlargementSql,
           factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean),
         })
         .from(userAiImagesTable)
@@ -112,7 +115,10 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
       if (!o) return nothing(kind, key);
       return {
         exists: true, kind, key: String(o.id), ownerId: o.ownerId,
-        snapshot: { slug: o.slug, ownerId: o.ownerId, factId: o.factId, isPublic: o.isPublic },
+        // Which marked picture each view was served at intake (Phase 17 plan 3, M6): an enlargement can change
+        // a face, so the screen-size and the larger version can be different evidence. A report taken before
+        // the picture was maxed records no larger one and keeps referring to the version it saw.
+        snapshot: { slug: o.slug, ownerId: o.ownerId, factId: o.factId, isPublic: o.isPublic, served: { screen: o.markedPath ?? o.storagePath, full: o.fullPath ?? null } },
         material: { objectPaths: aiImageObjectPaths(o), ownerId: o.ownerId },
         viewableBy: (req) => itemAccess(overhypeItem(o), req) === "viewable",
       };
@@ -194,7 +200,12 @@ export async function itemsWithHashes(hashes: string[], executor: Executor = db)
     executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.arachnidSha256Hex, hashes)),
     files.length
       ? executor.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(and(
-          or(inArray(userAiImagesTable.storagePath, files), inArray(userAiImagesTable.markedPath, files)),
+          or(
+            inArray(userAiImagesTable.storagePath, files), inArray(userAiImagesTable.markedPath, files),
+            // Either larger file "Max it" made is the Overhype's too (M6).
+            sql`${userAiImagesTable.id} IN (SELECT e.image_id FROM picture_enlargements e WHERE e.state <> 'failed'
+                 AND (e.enlarged_path IN (${sql.join(files.map((f) => sql`${f}`), sql`, `)}) OR e.enlarged_marked_path IN (${sql.join(files.map((f) => sql`${f}`), sql`, `)})))`,
+          ),
           eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
         ))
       : [],
@@ -261,7 +272,7 @@ export async function originalPaths(kind: ReportTargetKind, key: string, executo
     return m ? memeObjectPaths(m.slug) : [];
   }
   if (kind === "overhype") {
-    const [o] = await executor.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)).limit(1);
+    const [o] = await executor.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlargedPaths: enlargedPathsSql }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)).limit(1);
     return o ? aiImageObjectPaths(o) : [];
   }
   return [];

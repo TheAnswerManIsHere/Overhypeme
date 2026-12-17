@@ -416,6 +416,18 @@ export const GetFactHeroPicturesResponse = zod.object({
         .describe(
           'For a gag example, where a moderator placed the "your face here" cut-out (Issue',
         ),
+      maxed: zod
+        .boolean()
+        .optional()
+        .describe(
+          'For the member\'s own Overhype, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise.',
+        ),
+      fullImageUrl: zod
+        .string()
+        .optional()
+        .describe(
+          "For the member's own Overhype, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise.",
+        ),
     }),
   ),
 });

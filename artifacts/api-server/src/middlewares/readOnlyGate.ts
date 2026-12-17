@@ -121,6 +121,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "PATCH /memes/:slug/visibility": { allowed: false, why: "changes who can see a meme" },
   "PATCH /overhypes/:slug/visibility": { allowed: false, why: "changes who can see an Overhype" },
   "POST /overhypes/:slug/redo": { allowed: false, why: "returns an Overhype for 1 Hy, using the month's redo" },
+  "POST /overhypes/:slug/max": { allowed: false, why: "starts \"Max it\": an unpaid AI enlargement of an Overhype" },
   "POST /users/me/uploads/subject-check": { allowed: false, why: "queues the paid person-or-pet check on a photo" },
   "POST /memes/:slug/restore": { allowed: false, why: "restores a meme" },
   "POST /share/invite": { allowed: false, why: "sends an invitation email" },

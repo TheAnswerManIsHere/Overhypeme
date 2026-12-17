@@ -16,6 +16,7 @@
  * Google's front end for the worker (Issue #596). A private meme's card is
  * setNoStore, and the generic not-found and removed cards declare nothing.
  */
+import { publishedEnlargementOf } from "../lib/enlargements/files";
 import { NO_INDEX, memeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { escapeHtml } from "../lib/htmlEscape";
@@ -289,7 +290,8 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   res.status(200).send(renderOgShell({
     title: name ? `${name}, Overhyped — ${factLine || SITE_NAME}` : (factLine || SITE_NAME),
     // The visible AI label (plan PLAN_OVERHYPE_WHO.md, Q34: 1).
-    description: factLine ? `Made with AI. ${factLine} · ${SITE_TAGLINE}` : `Made with AI. ${SITE_TAGLINE}`,
+    // A maxed one says so (Phase 17 plan 3, M7); the card keeps the screen-size picture.
+    description: `Made with AI.${(await publishedEnlargementOf(o.id)) ? " Maxed." : ""} ${factLine ? `${factLine} · ` : ""}${SITE_TAGLINE}`,
     imageUrl: `${baseUrl}/api/overhypes/${o.slug}/image`,
     imageWidth: dims.width,
     imageHeight: dims.height,
