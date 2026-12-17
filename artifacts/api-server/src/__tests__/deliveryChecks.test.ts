@@ -25,7 +25,7 @@ import {
 } from "../lib/deliveryChecks/heartbeat.js";
 import { isDeliveryCheckEvent } from "../lib/deliveryChecks/table.js";
 import { classifyProbe, knock, readDevCanary, runProbe, type HttpReading, type ProbeDeps } from "../lib/deliveryChecks/probe.js";
-import { canaryHealth, canaryHealthy, isOverdue, raiseStoppedReports, __forgetStoppedForTests } from "../lib/deliveryChecks/health.js";
+import { canaryHealth, canaryHealthy, isOverdue, raiseStoppedReports, wakeAllowanceEnds, __forgetStoppedForTests } from "../lib/deliveryChecks/health.js";
 import {
   CANARY_ATTEMPT_KEY,
   CANARY_MARKER_KEY,
@@ -675,6 +675,26 @@ describe("the canary health part", () => {
     assert.equal(canaryHealthy(await judge(row({ status: "not_running" }))), true);
     assert.equal(canaryHealthy(await judge(row({ status: "interrupted" }))), true);
     assert.equal(canaryHealthy(await judge(row({ status: "pending" }))), true);
+  });
+
+  it("waking just after a same-hour attempt is not stalling until the next hour's attempt can be judged (round 6, 4969551005)", async () => {
+    // 10:00's attempt is in flight when the app sleeps; it restarts at 10:05,
+    // marks the attempt interrupted at 10:15, and may not try again until 11:00.
+    const restart = new Date("2026-12-17T10:05:00Z");
+    const lastNight = new Date("2026-12-16T22:00:00Z");
+    const at = (iso: string, r: Partial<DeliveryCheckResult>, environment: "development" | "production" = "development") =>
+      canaryHealth({ read: async () => new Map([["stripe_heartbeat", row({ lastJudgedAt: lastNight, ...r })]]), now: () => new Date(iso), processStartedAt: restart, runsHere: (id) => id === "stripe_heartbeat", environment });
+    const interrupted = { status: "interrupted" as const };
+    assert.equal(canaryHealthy(await at("2026-12-17T10:55:00Z", interrupted)), true, "past the fixed 45 minutes, still waiting on 11:00's attempt");
+    assert.equal(canaryHealthy(await at("2026-12-17T11:05:00Z", { status: "pending" as const })), true, "what production's 11:05 probe reads");
+    assert.equal(canaryHealthy(await at("2026-12-17T11:19:00Z", { status: "pending" as const })), true);
+    assert.equal(canaryHealthy(await at("2026-12-17T11:21:00Z", { status: "pending" as const })), false, "silence past 11:00's threshold while awake still rings");
+    assert.equal(canaryHealthy(await at("2026-12-17T10:55:00Z", { status: "failing" as const, failing: true })), false, "an earlier genuine failure stays visible");
+    assert.equal(canaryHealthy(await at("2026-12-17T10:55:00Z", interrupted, "production")), false, "production's allowance is unchanged");
+    // A start late in the hour keeps the fixed allowance, which already covers the next hour.
+    assert.equal(wakeAllowanceEnds(new Date("2026-12-17T10:50:00Z"), "development"), new Date("2026-12-17T11:35:00Z").getTime());
+    assert.equal(wakeAllowanceEnds(restart, "development"), new Date("2026-12-17T11:20:00Z").getTime());
+    assert.equal(wakeAllowanceEnds(restart, "production"), new Date("2026-12-17T10:50:00Z").getTime());
   });
 
   it("production names a stopped check once per episode; development never does", async () => {
