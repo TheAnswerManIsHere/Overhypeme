@@ -48,6 +48,19 @@ const SOURCES = {
   // report arrived and was hidden at once (Q21: 1); the report links it.
   known_copy_arrived: { title: "A copy of an upheld intimate image was uploaded and hidden at once", label: "Copy hidden on arrival", level: "warning" },
   report_attention: { title: "A report's preservation or child-safety hand-off is still pending", label: "Report pending", level: "error" },
+  // Operations watch, Phase 1 (Issue #1982; PLAN_OPS_CANARY.md): the Stripe
+  // delivery checks. One fixed title per environment and check, so each push
+  // names both. The development heartbeat's source is raised from the
+  // development environment and reaches the phone through its own Sentry
+  // rule; every other source here is raised from production.
+  canary_production: { title: "Production: Stripe's hourly delivery check failed", label: "Delivery check (production)", level: "error" },
+  canary_development: { title: "Development: Stripe's hourly delivery check failed", label: "Delivery check (development)", level: "error" },
+  canary_stopped_production: { title: "Production: Stripe's hourly delivery check has stopped running", label: "Delivery check stopped (production)", level: "error" },
+  probe_stopped: { title: "Production: the outside check of the development payment address has stopped running", label: "Development probe stopped", level: "error" },
+  canary_stopped_development: { title: "Development: Stripe's hourly delivery check has stopped running", label: "Delivery check stopped (development)", level: "error" },
+  dev_webhook_intercepted: { title: "Development: Stripe cannot reach the payment address", label: "Development address blocked", level: "error" },
+  dev_webhook_unchecked: { title: "Could not check development Stripe delivery", label: "Development not checkable", level: "error" },
+  dev_uncheckable_week: { title: "Development Stripe delivery has not been checkable for seven days", label: "Development unchecked 7 days", level: "warning" },
 } as const satisfies Record<string, { title: string; label: string; level: "error" | "warning" }>;
 
 export type AlertSource = keyof typeof SOURCES;

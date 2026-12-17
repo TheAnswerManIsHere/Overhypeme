@@ -53,6 +53,7 @@ export interface HealthReading {
   jobs: Judged<{ unclaimedQueues: readonly string[]; held: readonly unknown[] }>;
   payments: Judged<{ unprocessed: number }>;
   reconciliation: Judged<{ open: number }>;
+  canary: Judged<{ checks: ReadonlyArray<{ id: string; failing: boolean; overdue: boolean }> }>;
 }
 
 export interface HealthSummary {
@@ -83,6 +84,15 @@ export function summarizeHealth(h: HealthReading): HealthSummary {
   else if (!h.payments.healthy) unhealthy("payments", `${plural(h.payments.detail.unprocessed, "Stripe event")} not processed`);
   if (h.reconciliation.status !== "ok") unjudgeable("reconciliation");
   else if (!h.reconciliation.healthy) unhealthy("reconciliation", `${plural(h.reconciliation.detail.open, "open payment-check item")}`);
+  if (h.canary.status !== "ok") unjudgeable("canary");
+  else if (!h.canary.healthy) {
+    const bits: string[] = [];
+    const failing = h.canary.detail.checks.filter((c) => c.failing).map((c) => c.id);
+    const overdue = h.canary.detail.checks.filter((c) => c.overdue).map((c) => c.id);
+    if (failing.length > 0) bits.push(`failing: ${failing.join(", ")}`);
+    if (overdue.length > 0) bits.push(`stopped: ${overdue.join(", ")}`);
+    unhealthy("canary", bits.join("; "));
+  }
 
   const verdict: HealthVerdict = h.healthy
     ? "healthy"

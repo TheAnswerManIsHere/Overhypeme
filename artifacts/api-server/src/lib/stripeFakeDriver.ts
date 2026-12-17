@@ -148,6 +148,21 @@ export function __setFakeOperatorWebhookEndpointForTests(next: OperatorEndpointO
   operatorEndpointOverride = next;
 }
 
+/**
+ * Other destinations on the fake account: none unless a test adds some, to
+ * show the delivery check refusing an account another destination can read
+ * (PLAN_OPS_CANARY.md, "Isolation gate"). `null` restores none.
+ */
+let extraWebhookEndpoints: Stripe.WebhookEndpoint[] = [];
+let extraEventDestinations: Array<Record<string, unknown>> = [];
+export function __setFakeOtherDestinationsForTests(next: { webhookEndpoints?: Partial<Stripe.WebhookEndpoint>[]; eventDestinations?: Array<Record<string, unknown>> } | null): void {
+  extraWebhookEndpoints = (next?.webhookEndpoints ?? []).map((e, i) => ({
+    id: `we_fake_other_${i}`, object: "webhook_endpoint", enabled_events: ["*"], livemode: false, metadata: {},
+    status: "enabled", url: "https://elsewhere.example/webhook", ...e,
+  }) as Stripe.WebhookEndpoint);
+  extraEventDestinations = next?.eventDestinations ?? [];
+}
+
 function operatorEndpoint(): Stripe.WebhookEndpoint | null {
   if (operatorEndpointOverride === "missing") return null;
   return {
@@ -361,10 +376,32 @@ const appSurface: StripeApi = {
   },
   customers: {
     // A buyer's first checkout makes their customer (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2: the purchase starts run for real).
-    create: (params?: unknown) => account_
-      ? respond(clone(account_.createCustomer(String((asParams(params).metadata as Record<string, string> | undefined)?.userId ?? ""))))
-      : refuse("customers.create"),
+    // A customer with no member id (the delivery check's canary, PLAN_OPS_CANARY.md) is made with exactly the metadata given.
+    create: (params?: unknown, options?: unknown) => {
+      if (!account_) return refuse("customers.create");
+      const metadata = (asParams(params).metadata ?? {}) as Record<string, string>;
+      return respond(clone(metadata.userId === undefined
+        ? account_.createTaggedCustomer(metadata, idempotencyKeyOf(options))
+        : account_.createCustomer(String(metadata.userId))));
+    },
     retrieve: fromAccount("customer", (a) => a.customers),
+    // Only `metadata['key']:'value'` queries, the one form the delivery check sends.
+    search: ((params?: unknown) => {
+      if (!account_) return refuse("customers.search");
+      const m = /^metadata\['([^']+)'\]:'([^']*)'$/.exec(String(asParams(params).query ?? ""));
+      if (!m) return refuse("customers.search (only a metadata query)");
+      const data = clone(account_.searchCustomersByMetadata(m[1]!, m[2]!));
+      return Promise.resolve({ object: "search_result", data, has_more: false, next_page: null, url: "/v1/customers/search" });
+    }) as unknown as StripeApi["customers"]["search"],
+    update: (id: string, params?: unknown, options?: unknown) => {
+      if (!account_) return refuse("customers.update");
+      try {
+        const metadata = (asParams(params).metadata ?? {}) as Record<string, string>;
+        return respond(clone(account_.updateCustomerMetadata(id, metadata, idempotencyKeyOf(options))));
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    },
   },
   disputes: {
     // A due `dispute_list` fault answers Stripe's 500, as a payment's dispute list can meet.
@@ -428,7 +465,28 @@ const appSurface: StripeApi = {
     retrieve: fromAccount("subscription", (a) => a.subscriptions),
     update: () => refuse("subscriptions.update"),
   },
-  webhookEndpoints: { retrieve: retrieveWebhookEndpoint },
+  webhookEndpoints: {
+    retrieve: retrieveWebhookEndpoint,
+    list: (params?: unknown) => {
+      const endpoint = operatorEndpoint();
+      return list([...(endpoint ? [endpoint] : []), ...extraWebhookEndpoints], params);
+    },
+  },
+  // The same destinations as Stripe's newer list shows them: the operator's endpoint, and any a test adds.
+  v2: {
+    core: {
+      eventDestinations: {
+        list: (() => {
+          const endpoint = operatorEndpoint();
+          const all = [...(endpoint ? [endpoint] : []), ...extraWebhookEndpoints].map((e) => ({
+            id: e.id, object: "v2.core.event_destination", type: "webhook_endpoint", status: e.status === "enabled" ? "enabled" : "disabled",
+            enabled_events: e.enabled_events, livemode: e.livemode, metadata: {},
+          }));
+          return Promise.resolve({ data: [...all, ...extraEventDestinations], next_page_url: null, previous_page_url: null });
+        }) as unknown as StripeApi["v2"]["core"]["eventDestinations"]["list"],
+      },
+    },
+  },
 };
 
 // ── What the sync library calls on its read path ────────────────────────────

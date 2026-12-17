@@ -47,6 +47,7 @@ const quiet: OperationalHealthDeps = {
   jobs: async () => ({ unclaimedQueues: [], held: [] }),
   payments: async () => ({ status: "ok", expected: 0, unprocessed: 0, oldestUnprocessedAt: null, missing: [] }),
   reconciliation: async () => ({ open: 0, oldestOpenAt: null }),
+  canary: async () => ({ checks: [] }),
 };
 const stalledBulk: Partial<OperationalHealthDeps> = { lanes: async () => [{ lane: "bulk", stalled: true } as never] };
 const overdueTask: Partial<OperationalHealthDeps> = { tasks: async () => [{ id: "content_purge", overdue: true } as never] };
@@ -70,9 +71,10 @@ function reading(parts: Partial<HealthReading> = {}): HealthReading {
     jobs: { status: "ok", healthy: true, detail: { unclaimedQueues: [], held: [] } },
     payments: { status: "ok", healthy: true, detail: { unprocessed: 0 } },
     reconciliation: { status: "ok", healthy: true, detail: { open: 0 } },
+    canary: { status: "ok", healthy: true, detail: { checks: [] } },
   };
   const merged = { ...base, ...parts };
-  const all = [merged.lanes, merged.tasks, merged.jobs, merged.payments, merged.reconciliation];
+  const all = [merged.lanes, merged.tasks, merged.jobs, merged.payments, merged.reconciliation, merged.canary];
   return { ...merged, healthy: all.every((p) => p.status === "ok" && p.healthy) };
 }
 
@@ -127,7 +129,7 @@ describe("the health-transition record", () => {
   });
 
   it("unhealthy outranks unjudgeable in the verdict; the reason text is not part of the comparison", () => {
-    const base = { checkedAt: new Date(), healthy: false, tasks: { status: "ok", healthy: true, detail: [] }, jobs: { status: "ok", healthy: true, detail: { unclaimedQueues: [], held: [] } }, reconciliation: { status: "ok", healthy: true, detail: { open: 0 } } } as const;
+    const base = { checkedAt: new Date(), healthy: false, tasks: { status: "ok", healthy: true, detail: [] }, jobs: { status: "ok", healthy: true, detail: { unclaimedQueues: [], held: [] } }, reconciliation: { status: "ok", healthy: true, detail: { open: 0 } }, canary: { status: "ok", healthy: true, detail: { checks: [] } } } as const;
     const mixed = summarizeHealth({ ...base, lanes: { status: "unjudgeable" }, payments: { status: "ok", healthy: false, detail: { unprocessed: 2 } } });
     assert.equal(mixed.verdict, "unhealthy");
     const more = summarizeHealth({ ...base, lanes: { status: "unjudgeable" }, payments: { status: "ok", healthy: false, detail: { unprocessed: 9 } } });

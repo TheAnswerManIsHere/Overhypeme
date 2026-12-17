@@ -22,6 +22,7 @@ import type { StripeApi } from "./stripeApi";
 import { logger } from "./logger";
 import { eventObjectIds } from "./stripeEventObjects";
 import { recordHealthTransition } from "./healthTransitions";
+import { canaryHealth, canaryHealthy, raiseStoppedReports, type CanaryHealth } from "./deliveryChecks/health";
 
 const MINUTE = 60_000;
 
@@ -239,6 +240,13 @@ export interface OperationalHealth {
    * (the `stripe_check` task reads overdue).
    */
   reconciliation: Part<PaymentCheckHealth>;
+  /**
+   * The Stripe delivery checks (Operations watch, Phase 1; PLAN_OPS_CANARY.md):
+   * unhealthy while a check that runs here is failing or has stopped. In
+   * production it is the uptime check's fallback; development's is what
+   * production's probe reads.
+   */
+  canary: Part<CanaryHealth>;
 }
 
 export interface PaymentCheckHealth {
@@ -252,6 +260,7 @@ export interface OperationalHealthDeps {
   jobs: () => Promise<StuckJobs>;
   payments: () => Promise<StripeComparison>;
   reconciliation: () => Promise<PaymentCheckHealth>;
+  canary: () => Promise<CanaryHealth>;
 }
 
 /**
@@ -276,6 +285,12 @@ const realDeps: OperationalHealthDeps = {
   reconciliation: async () => {
     const { readOpenSummary } = await import("./stripeCheck/state");
     return readOpenSummary();
+  },
+  canary: async () => {
+    const health = await canaryHealth();
+    // Production names a stopped check from here (a no-op elsewhere).
+    raiseStoppedReports(health);
+    return health;
   },
 };
 let deps = realDeps;
@@ -306,7 +321,7 @@ async function judge<T>(what: string, read: () => Promise<T>, healthy: (t: T) =>
 }
 
 export async function evaluateOperationalHealth(): Promise<OperationalHealth> {
-  const [lanes, tasks, jobs, payments, reconciliation] = await Promise.all([
+  const [lanes, tasks, jobs, payments, reconciliation, canary] = await Promise.all([
     judge("lanes", deps.lanes, (l) => l.every((x) => !x.stalled)),
     judge("tasks", deps.tasks, (t) => t.every((x) => !x.overdue)),
     judge("jobs", deps.jobs, (j) => j.unclaimedQueues.length === 0 && j.held.length === 0),
@@ -319,8 +334,9 @@ export async function evaluateOperationalHealth(): Promise<OperationalHealth> {
       },
     ),
     judge("reconciliation", deps.reconciliation, (r) => r.open === 0),
+    judge("canary", deps.canary, canaryHealthy),
   ]);
-  const parts = [lanes, tasks, jobs, payments, reconciliation];
+  const parts = [lanes, tasks, jobs, payments, reconciliation, canary];
   return {
     checkedAt: new Date(),
     healthy: parts.every((p) => p.status === "ok" && p.healthy),
@@ -329,6 +345,7 @@ export async function evaluateOperationalHealth(): Promise<OperationalHealth> {
     jobs,
     payments,
     reconciliation,
+    canary,
   };
 }
 
@@ -377,5 +394,12 @@ export function publicSummary(h: OperationalHealth) {
     },
     payments: { state: state(h.payments), unprocessed: count(h.payments, (d) => d.unprocessed) },
     reconciliation: { state: state(h.reconciliation), open: count(h.reconciliation, (d) => d.open) },
+    // Production's probe reads this part of development's answer: failing and
+    // overdue are told apart, and no id is shown.
+    canary: {
+      state: state(h.canary),
+      failing: count(h.canary, (d) => d.checks.filter((c) => c.failing).length),
+      overdue: count(h.canary, (d) => d.checks.filter((c) => c.overdue).length),
+    },
   };
 }

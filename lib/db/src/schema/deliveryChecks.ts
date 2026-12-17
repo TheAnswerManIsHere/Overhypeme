@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
  * The delivery checks' current results (Operations watch, Phase 1; plan
  * `docs/plans/PLAN_OPS_CANARY.md`; Issue #1982; migration 0237).
  *
- * One row per check (`lib/deliveryChecks/checks.ts`): the hourly signed Stripe
+ * One row per check (`artifacts/api-server/src/lib/deliveryChecks/table.ts`): the hourly signed Stripe
  * heartbeat in this environment, and, in production, the outside probe of the
  * development payment address. Current state only, no history: Sentry holds the
  * incident history. Diagnostic storage, off the alert path: an alert is raised

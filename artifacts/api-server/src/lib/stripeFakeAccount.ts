@@ -99,6 +99,8 @@ export class FakeStripeAccount {
   readonly disputes = new Map<string, Stripe.Dispute>();
   /** Every event the account has created, oldest first. */
   readonly events: Stripe.Event[] = [];
+  /** Idempotency keys of customer writes (the delivery check), to the customer they wrote. */
+  private readonly customerIdempotent = new Map<string, string>();
   /** Reads due to fail, by kind (`failNextReads`). */
   private readonly faults = new Map<string, number>();
 
@@ -208,6 +210,40 @@ export class FakeStripeAccount {
     } as unknown as Stripe.Customer;
     this.customers.set(customer.id, customer);
     return customer;
+  }
+
+  /**
+   * A customer made with the metadata given, as Stripe makes one: the
+   * delivery check's canary customer, which carries no member id
+   * (PLAN_OPS_CANARY.md). Idempotent by key, as Stripe is within a day.
+   */
+  createTaggedCustomer(metadata: Record<string, string>, idempotencyKey?: string): Stripe.Customer {
+    const replay = idempotencyKey ? this.customerIdempotent.get(idempotencyKey) : undefined;
+    if (replay) return this.customers.get(replay)!;
+    const customer = {
+      id: this.id("cus"), object: "customer", created: this.now, email: null, livemode: this.livemode, metadata: { ...metadata },
+    } as unknown as Stripe.Customer;
+    this.customers.set(customer.id, customer);
+    if (idempotencyKey) this.customerIdempotent.set(idempotencyKey, customer.id);
+    this.emit("customer.created", customer as unknown as Obj);
+    return customer;
+  }
+
+  /** Merge metadata into a customer and emit `customer.updated`; a repeated idempotency key changes nothing and emits nothing. */
+  updateCustomerMetadata(id: string, metadata: Record<string, string>, idempotencyKey?: string): Stripe.Customer {
+    const customer = this.customers.get(id);
+    if (!customer) throw Object.assign(this.invalid(`No such customer: '${id}'`), { statusCode: 404, code: "resource_missing" });
+    if (idempotencyKey && this.customerIdempotent.has(idempotencyKey)) return customer;
+    const previous = { metadata: { ...customer.metadata } };
+    customer.metadata = { ...customer.metadata, ...metadata };
+    if (idempotencyKey) this.customerIdempotent.set(idempotencyKey, id);
+    this.emit("customer.updated", customer as unknown as Obj, previous);
+    return customer;
+  }
+
+  /** Customers whose metadata holds `key: value`, as `metadata['key']:'value'` searches them. */
+  searchCustomersByMetadata(key: string, value: string): Stripe.Customer[] {
+    return [...this.customers.values()].filter((c) => c.metadata?.[key] === value);
   }
 
   /**
