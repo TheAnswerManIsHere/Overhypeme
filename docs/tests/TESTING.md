@@ -179,12 +179,13 @@ foundation (`a11yFoundation.spec.ts`), the keyboard walks (`a11yKeyboard.spec.ts
 Tab and Shift+Tab through every inventory entry not deferred to increment 2b in
 `e2e/a11y/keyboardScope.ts`, failing on a hidden or unringed stop, a pointer-only
 control, a tab or radio group without arrow keys, a window that drops focus) and
-the keyboard journeys (`a11yJourneys.spec.ts`: every form and multi-step flow on
-those screens completed with the keyboard alone; `a11yAdminJourneys.spec.ts`: the
-same for the admin screens rebuilt after increment 2a, each also walked with its
-data in); `e2e:surfaces`
+the admin keyboard journeys (`a11yAdminJourneys.spec.ts`: every form and
+multi-step flow on the admin screens rebuilt after increment 2a, completed with
+the keyboard alone and walked with its data in); `e2e:surfaces`
 is the admin-surface suite drained out of the UAT documents (Queue Health and
-Admin Help). They are separate scripts rather than one so a red build names
+Admin Help) plus the member keyboard journeys (`a11yJourneys.spec.ts`: every
+form and multi-step flow on the member screens completed with the keyboard
+alone), moved there in CI Phase 2a to even out the shards. They are separate scripts rather than one so a red build names
 which suite broke — but a developer following this page should exercise
 everything the gate does, or the local check quietly covers less than CI.
 

@@ -76,7 +76,7 @@
       "lane": "parallel",
       "reason": "Changes and restores its worker's own free account's name; every other write is stubbed.",
       "jobs": [
-        "smoke"
+        "surfaces"
       ]
     },
     "a11yKeyboard.spec.ts": {
@@ -305,7 +305,7 @@
     },
     "factsPhone.spec.ts": {
       "lane": "parallel",
-      "reason": "Public data is stubbed; its signed-in checks use its worker's own accounts and write nothing the database keeps. Timing-sensitive gestures: kept whole on one worker.",
+      "reason": "Public data is stubbed; its signed-in checks use its worker's own accounts and write nothing the database keeps. Its tests share nothing, so they spread across workers (describe.configure, parallel mode).",
       "jobs": [
         "screens-pages"
       ]
