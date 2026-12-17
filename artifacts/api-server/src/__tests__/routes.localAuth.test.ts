@@ -12,7 +12,7 @@
  */
 
 import { inviteCookie } from "./helpers/seedInvite.js";
-import { describe, it, before, after } from "node:test";
+import { describe, it, before, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 
@@ -409,6 +409,7 @@ describe("sign-up return destination (Issue #1203)", () => {
 });
 
 describe("POST /auth/local-login", () => {
+  const SIGN_IN_FAILED = { error: "Invalid email or password. If you signed up with Google or Apple, use that button instead.", memberMessage: "Invalid email or password. If you signed up with Google or Apple, use that button instead." };
 
   it("returns 400 when email or password is missing", async () => {
     const res = await request(makeApp()).post("/auth/local-login").send({});
@@ -428,29 +429,7 @@ describe("POST /auth/local-login", () => {
       .post("/auth/local-login")
       .send({ email: uniqueEmail(), password: "anything-long-enough" });
     assert.equal(res.status, 401);
-    assert.deepEqual(res.body, { error: "Invalid email or password", memberMessage: "Invalid email or password" });
-  });
-
-  it("returns 401 with a Google-specific message for Google-only accounts", async () => {
-    const id = `${USER_PREFIX}${randomUUID()}`;
-    const email = `${id}@test.local`;
-    await db.insert(usersTable).values({ id, email, googleLinked: true });
-    const res = await request(makeApp())
-      .post("/auth/local-login")
-      .send({ email, password: "doesnt-matter" });
-    assert.equal(res.status, 401);
-    assert.match(res.body.error, /Google sign-in/);
-  });
-
-  it("returns 401 with an Apple-specific message for Apple-only accounts", async () => {
-    const id = `${USER_PREFIX}${randomUUID()}`;
-    const email = `${id}@test.local`;
-    await db.insert(usersTable).values({ id, email, appleLinked: true });
-    const res = await request(makeApp())
-      .post("/auth/local-login")
-      .send({ email, password: "doesnt-matter" });
-    assert.equal(res.status, 401);
-    assert.match(res.body.error, /Apple sign-in/);
+    assert.deepEqual(res.body, SIGN_IN_FAILED);
   });
 
   it("returns 401 when the password is wrong", async () => {
@@ -459,7 +438,7 @@ describe("POST /auth/local-login", () => {
       .post("/auth/local-login")
       .send({ email, password: "wrong-password" });
     assert.equal(res.status, 401);
-    assert.deepEqual(res.body, { error: "Invalid email or password", memberMessage: "Invalid email or password" });
+    assert.deepEqual(res.body, SIGN_IN_FAILED);
   });
 
   // Issue #1717, part 2: a failed sign-in must not say whether the address has
@@ -473,10 +452,19 @@ describe("POST /auth/local-login", () => {
     await db.insert(usersTable).values({ id: appleId, email: `${appleId}@test.local`, appleLinked: true });
     const bareId = `${USER_PREFIX}${randomUUID()}`;
     await db.insert(usersTable).values({ id: bareId, email: `${bareId}@test.local` });
+    assert.deepEqual(wrong.body, SIGN_IN_FAILED);
     for (const email of [uniqueEmail(), `${googleId}@test.local`, `${appleId}@test.local`, `${bareId}@test.local`]) {
-      const res = await request(makeApp()).post("/auth/local-login").send({ email, password: "wrong-password" });
-      assert.equal(res.status, wrong.status, email);
-      assert.deepEqual(res.body, wrong.body, email);
+      // The same bcrypt work as a wrong password, so the answer is not faster
+      // for an address with no account or no password.
+      const compare = mock.method(bcrypt, "compare");
+      try {
+        const res = await request(makeApp()).post("/auth/local-login").send({ email, password: "wrong-password" });
+        assert.equal(res.status, wrong.status, email);
+        assert.deepEqual(res.body, wrong.body, email);
+        assert.equal(compare.mock.callCount(), 1, `one password comparison for ${email}`);
+      } finally {
+        compare.mock.restore();
+      }
     }
   });
 

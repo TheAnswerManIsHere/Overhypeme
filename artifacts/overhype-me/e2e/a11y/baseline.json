@@ -284,7 +284,7 @@
       "entry": "login",
       "state": "validation-error",
       "rule": "color-contrast",
-      "element": "div \"Invalid email or password\"",
+      "element": "div \"Invalid email or password. If you signed up with Google or A\"",
       "deadline": "full-us"
     },
     {
