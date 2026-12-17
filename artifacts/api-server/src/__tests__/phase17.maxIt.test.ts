@@ -23,6 +23,8 @@ import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { aiImageObjectPaths, contentRowOfObject, enlargedPathsSql } from "../lib/objectAccess.js";
 import { resolveTarget } from "../lib/reports/targets.js";
+import { readVersion, recordedVersions } from "../lib/reports/representation.js";
+import { currentCostContext } from "../lib/costLedger/context.js";
 import { enlargementHandler } from "../lib/enlargements/job.js";
 import { runEnlargementSettlementPass, ENLARGEMENT_FAILURES, ENLARGEMENT_STRANDED_AFTER_MS } from "../lib/enlargements/settlement.js";
 import { enlargementAllowance, periodAt } from "../lib/enlargements/allowance.js";
@@ -372,6 +374,53 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       const r = await runOf(runId);
       assert.equal(r.state, "failed");
       assert.equal(r.failureCode, ENLARGEMENT_FAILURES.pictureGone);
+      const queued = await db.select().from(storedFileDeletionsTable)
+        .where(inArray(storedFileDeletionsTable.path, [r.enlargedPath!, r.enlargedMarkedPath!]));
+      assert.equal(queued.length, 2, "both stored files are queued from the worker's own names");
+    });
+
+    it("stores nothing when its run was ended before the files were named (Codex, PR #1990 round 1)", async () => {
+      const id = await legendary();
+      const pic = await overhype(id);
+      const runId = (await press(id, pic.slug)).body.run.id as number;
+      __setOutputClassifierForTest(async () => {
+        // The deadline pass ends the run while its worker is still checking the result.
+        await db.update(pictureEnlargementsTable).set({ state: "failed", failureCode: ENLARGEMENT_FAILURES.deadline }).where(eq(pictureEnlargementsTable.id, runId));
+        return { outcome: "accept", score: 0.01, model: "t", raw: {}, isNsfwTag: false } as never;
+      });
+      const { result } = await runJob(runId);
+      assert.equal(result.ok, false);
+      const r = await runOf(runId);
+      assert.equal(r.enlargedPath, null, "no name was recorded, so nothing was uploaded under one");
+      const files = await db.select().from(imageProvenanceTable).where(like(imageProvenanceTable.objectPath, `%-maxed-${runId}-%`));
+      assert.equal(files.length, 0, "no larger file was stored");
+    });
+
+    it("records the output check's cost as \"Max it\", never as a new picture (Codex, PR #1990 round 1)", async () => {
+      const id = await legendary();
+      const pic = await overhype(id);
+      const runId = (await press(id, pic.slug)).body.run.id as number;
+      const kinds: string[] = [];
+      __setOutputClassifierForTest(async () => {
+        kinds.push(String(currentCostContext().kind));
+        return { outcome: "accept", score: 0.01, model: "t", raw: {}, isNsfwTag: false } as never;
+      });
+      await runJob(runId);
+      assert.deepEqual(kinds, ["picture_enlargement"]);
+    });
+
+    it("goes straight to Bria on a retry after SeedVR2 refused, never submitting SeedVR2 again (Codex, PR #1990 round 1)", async () => {
+      const id = await legendary();
+      const pic = await overhype(id);
+      const runId = (await press(id, pic.slug)).body.run.id as number;
+      const first = await runJob(runId, (e) => (e === SEEDVR_ENDPOINT ? "refuse" : new Error("connection reset")));
+      assert.equal(first.result.ok, false, "Bria's submission failed: a retry");
+      assert.equal((await runOf(runId)).recipe.fellBack, true, "the switch to Bria is kept on the run at the refusal");
+      const second = await runJob(runId, () => "picture");
+      assert.deepEqual(second.submits, [BRIA_ENDPOINT]);
+      const r = await runOf(runId);
+      assert.equal(r.state, "done");
+      assert.equal(r.endpointId, BRIA_ENDPOINT);
     });
 
     it("publishes nothing when the output check refuses the larger picture", async () => {
@@ -421,6 +470,21 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       const target = await resolveTarget("overhype", pic.slug);
       assert.ok(target.material.objectPaths!.includes(run.enlargedMarkedPath!));
       assert.deepEqual(target.snapshot.served, { screen: pic.markedPath, full: run.enlargedMarkedPath }, "which version each view served at intake");
+    });
+
+    it("a report's assessment, handoff and preview read the versions recorded at intake, never one for the other (Codex, PR #1990 round 1)", async () => {
+      const { pic, run } = await maxed();
+      const target = await resolveTarget("overhype", pic.slug);
+      const report = { id: -1, targetKind: "overhype" as const, targetSnapshot: target.snapshot as never };
+      const versions = recordedVersions(report);
+      assert.deepEqual(versions?.map((v) => v.path), [run.enlargedMarkedPath, pic.markedPath], "the larger version first, then the page's");
+      assert.ok(versions!.every((v) => v.label.length > 0), "each is named");
+      const full = await readVersion(storage, report.id, versions![0]!);
+      assert.ok(full !== "missing" && full !== null && full.bytes.equals(await bytesAt(run.enlargedMarkedPath!)), "the larger marked file itself");
+      const gone = await readVersion(storage, report.id, { label: "x", path: `/objects/ai-bg-v2/test/gone-${randomUUID()}.jpg` });
+      assert.equal(gone, "missing", "a gone version reads as gone, never as another version");
+      const before = { targetKind: "overhype" as const, targetSnapshot: { ...target.snapshot, served: { screen: pic.markedPath, full: null } } as never };
+      assert.equal(recordedVersions(before), null, "a report taken before maxing keeps today's evidence");
     });
 
     it("the page keeps the screen-size picture; the full view and download get the larger one, to the same audience", async () => {

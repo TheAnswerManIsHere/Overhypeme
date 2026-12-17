@@ -100,3 +100,7 @@ INSERT INTO "feature_flags" ("key", "display_name", "description") VALUES
   ('max_it', 'Max it',
    'Enlarge one of your own Overhypes once, so its full-screen view and download are sharper and higher resolution.')
 ON CONFLICT ("key") DO NOTHING;
+
+-- A report's handling copy names the stored file it copies (Phase 17 plan 3, M6): a maxed Overhype's
+-- screen and larger versions can be different evidence. Copies made before this keep a null source.
+ALTER TABLE "handling_copies" ADD COLUMN IF NOT EXISTS "source_path" text;

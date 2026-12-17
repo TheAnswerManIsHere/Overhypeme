@@ -9,7 +9,7 @@ import { getFalApiKey } from "../falClient";
 import { logger } from "../logger";
 import { gateMemberCall } from "./spend";
 import { recordCost } from "../budgetGate";
-import { withCostKind } from "../costLedger/context";
+import { withCostKind, type CostKind } from "../costLedger/context";
 
 type OutputCheckOutcome =
   | { outcome: "pass" }
@@ -24,7 +24,10 @@ type Classifier = (imageUrl: string) => ReturnType<typeof classifyAndDecide>;
 // Phase 11 plan, *Revenue and the unit figure*: "every render submission ...,
 // output checks, and photo checks"), so it is recorded under the picture's
 // kind; "safety_check" is the screening of an upload, which no picture pays for.
-const defaultClassify: Classifier = (url) => withCostKind("member_picture", () => classifyAndDecide(url, { nsfwModeEnabled: false }));
+// A caller whose work has its own kind names it ("Max it" checks its larger
+// picture under "picture_enlargement"), so the check is never counted as a
+// new picture. The kind is set around the classifier, a replaced one included.
+const defaultClassify: Classifier = (url) => classifyAndDecide(url, { nsfwModeEnabled: false });
 const defaultKeyPresent = (): boolean => Boolean(getFalApiKey());
 let classify = defaultClassify;
 let keyPresent = defaultKeyPresent;
@@ -43,6 +46,8 @@ export async function checkMemberPictureOutput(args: {
   imageUrl: string;
   bytes: Buffer;
   mimeType: string;
+  /** The kind the check's cost is recorded under: the picture's own by default. */
+  costKind?: CostKind;
 }): Promise<OutputCheckOutcome> {
   // As for uploads: with no fal key there is no classifier (only a stand-in
   // engine can have drawn this picture then).
@@ -51,7 +56,7 @@ export async function checkMemberPictureOutput(args: {
     return { outcome: "pass" };
   }
   await gateMemberCall(args.userId, { endpointId: DEFAULT_NSFW_ENDPOINT, estimatedCostUsdPerCall: CLASSIFIER_CALL_USD });
-  const decision = await classify(args.imageUrl);
+  const decision = await withCostKind(args.costKind ?? "member_picture", () => classify(args.imageUrl));
   // Refused before it was sent: nothing was paid, and nothing passes unchecked.
   if (decision.outcome === "paused") return { outcome: "paused" };
   if (decision.outcome !== "error") {

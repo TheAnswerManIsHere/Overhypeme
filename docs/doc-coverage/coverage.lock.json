@@ -2054,7 +2054,7 @@
         "artifacts/api-server/src/lib/memberPictures/friendPhoto.ts#FRIEND_PHOTO_OPEN_FOR": "ffb59659f8174ef6838fea1f331d53b517f34187bc622c0de4f2b65cdc0f112e",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#CLASSIFIER_UPLOAD_LIFECYCLE": "97367a528a9cad8c7d0840afeb30b18d0010af31fa720e4aff50957669b7ad29",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#NO_REQUEST_HISTORY_HEADERS": "7659b10a10c36c134b9e2eecd2f5c69308bd6b52b8104e329caf37c03d6ea069",
-        "artifacts/api-server/src/lib/reports/handlingCopies.ts": "74cc0f0a6fe6568e9b4f804399bb45794fd026e69ff5783f7b77cd9b1f616224",
+        "artifacts/api-server/src/lib/reports/handlingCopies.ts": "592fd927ee1d6446a97e9cb1f8170819b08b5e20e3535a6e17534b1dfe126d53",
         "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "3c32618ce4fc6fdb066d7dd3ef30d3291c38281b1b96167c4f535934e4a6a165",
         "artifacts/api-server/src/lib/vendorCleanup.ts#MEMBER_COPY_HOLD_MS": "85ccc8d8a3201f0a87a1501c94ab8fd9afdca818434a7a69e883e45930cd9a12",
         "lib/db/src/privacyRetention.ts": "a33e9c98edf8ec9eb60a36c43a3273284b1537752c8b432fbdbaa25b3dde9618",
@@ -2879,7 +2879,7 @@
     "manual/3-moderation.md#The other moderation system: legal and safety > What happens to refused content": {
       "text": "b14991b0da094d45bd7733d8da4f341dc346d0d06d15e574fb4fc32e8ac12c38",
       "sources": {
-        "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "cbd416174e8a665f9e82a99138f31ba3d1533c17ed16bd4cd1381ec9448cd876",
+        "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "bf6ae994bcc3b3769a6c7642deb534789db25325ccb91d4467e996e6a56954f8",
         "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
         "artifacts/api-server/src/lib/moderation/safetyCases.ts": "6de7505918a5ed6840ee1ae674e3874ab3f9b7792dd22657303e8205e89eeebc",
         "artifacts/api-server/src/lib/userImageUpload.ts": "4a87aba5dd3dabbc9d2ff40f8958f682b53c6cefa1218f5ce9a58f49c1515c16",
@@ -2889,7 +2889,7 @@
     "manual/3-moderation.md#The other moderation system: legal and safety > What it does": {
       "text": "9c2c06187715f6f18e3c6cfbb45ccbe84253d01d3bccddab1eb045a51531dc32",
       "sources": {
-        "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "cbd416174e8a665f9e82a99138f31ba3d1533c17ed16bd4cd1381ec9448cd876",
+        "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "bf6ae994bcc3b3769a6c7642deb534789db25325ccb91d4467e996e6a56954f8",
         "artifacts/api-server/src/lib/memberRefusal.ts#memberRefusal": "8cfa1016e5c9517c35a3dda150a9908fdb0dfc17083bf5a190736c52d6e9408b",
         "artifacts/api-server/src/lib/moderation/arachnid.ts": "f542bdc55cb42f0fd7a2a1fe72f2459b4c5650b6741b0b96e4eeb5d75473f7d0",
         "artifacts/api-server/src/lib/moderation/falSafety.ts": "4758ec3a888f05290cbd101af454572db3b150d09ea1e8c82ec9de959215027b",
@@ -2914,7 +2914,7 @@
     "manual/3-moderation.md#The other moderation system: legal and safety > Why it's separate from the review queue": {
       "text": "7649aaf0dbfb6b7be9a48563032ffbac3ef258c8948f8c5185510bbf28111c41",
       "sources": {
-        "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "cbd416174e8a665f9e82a99138f31ba3d1533c17ed16bd4cd1381ec9448cd876",
+        "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "bf6ae994bcc3b3769a6c7642deb534789db25325ccb91d4467e996e6a56954f8",
         "artifacts/api-server/src/lib/moderation/arachnid.ts": "f542bdc55cb42f0fd7a2a1fe72f2459b4c5650b6741b0b96e4eeb5d75473f7d0",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#classifyAndDecide": "2b929f94b313cd44b87ef8aa4e935faf7d46ad6f64a809fc9d435c8785abadea",
         "artifacts/api-server/src/lib/userImageUpload.ts": "4a87aba5dd3dabbc9d2ff40f8958f682b53c6cefa1218f5ce9a58f49c1515c16"

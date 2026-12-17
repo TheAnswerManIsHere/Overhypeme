@@ -185,6 +185,8 @@ export const handlingCopiesTable = pgTable("handling_copies", {
   targetKey: text("target_key").notNull(),
   /** Picture bytes under the restricted prefix, or the text itself. */
   objectPath: text("object_path"),
+  /** The stored file this copy was made from (migration 0239): a maxed Overhype's two versions stay distinct evidence. Null on copies made before it. */
+  sourcePath: text("source_path"),
   contentType: varchar("content_type", { length: 60 }),
   textContent: text("text_content"),
   ownerSnapshot: jsonb("owner_snapshot").notNull().default(sql`'{}'::jsonb`).$type<Record<string, unknown>>(),

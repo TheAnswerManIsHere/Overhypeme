@@ -49,6 +49,13 @@ async function endFailed(runId: number, code: EnlargementFailureCode, message: s
 const retry = (message: string): HandlerResult => ({ ok: false, error: message });
 
 /** The request this run last made on `endpoint`, when one is still worth collecting (not failed, lost or refused). */
+/** Whether the run has any request at this endpoint, whatever became of it. */
+async function hasRequest(runId: number, endpoint: string): Promise<boolean> {
+  const r = imageGenerationRequestsTable;
+  const [row] = await db.select({ id: r.id }).from(r).where(and(eq(r.enlargementId, runId), eq(r.endpointId, endpoint))).limit(1);
+  return Boolean(row);
+}
+
 async function collectableRequest(runId: number, endpoint: string): Promise<Record<string, unknown> | null> {
   const r = imageGenerationRequestsTable;
   const [row] = await db.select({ request: r.request, status: r.vendorStatus }).from(r)
@@ -127,6 +134,12 @@ export const enlargementHandler: JobHandler = {
     if (!sourceSize) return endFailed(runId, ENLARGEMENT_FAILURES.noOriginal, "This Overhype's original could not be read, so it can't be maxed.");
     const factor = Number(run.factor);
     const outputSize = intendedSize(sourceSize, factor);
+    // The original's size is on the run before anything is submitted, so a request whose receipt is
+    // repaired later is priced at the size it was making (M8).
+    if (run.sourceWidth == null || run.sourceHeight == null) {
+      await fencedTransaction(db, (tx) => tx.update(t).set({ sourceWidth: sourceSize.width, sourceHeight: sourceSize.height, updatedAt: sql`now()` as never })
+        .where(and(eq(t.id, runId), eq(t.state, "running"))));
+    }
     const actor = await actorForUser(run.userId, "member");
     ensureFalConfigured();
 
@@ -148,9 +161,12 @@ export const enlargementHandler: JobHandler = {
 
     let resultUrl: string | null = null;
     let usedEndpoint: EnlargementEndpoint | null = null;
-    let fellBack = false;
+    // A refusal by SeedVR2 is kept on the run the moment it arrives, and a Bria request on the run means
+    // the same: a retry goes straight to Bria, collecting what it already paid for (Q91: 1).
+    let fellBack = run.recipe?.fellBack === true || await hasRequest(runId, BRIA_ENDPOINT);
     try {
-      for (const endpoint of ENLARGEMENT_ENDPOINTS) {
+      const endpoints: readonly EnlargementEndpoint[] = fellBack ? [BRIA_ENDPOINT] : ENLARGEMENT_ENDPOINTS;
+      for (const endpoint of endpoints) {
         const earlier = await collectableRequest(runId, endpoint);
         const input = earlier ?? enlargementInput(endpoint, await sourceUrl(), factor);
         const engine = { endpointId: endpoint, estimatedCostUsdPerCall: expectedSubmissionUsd(endpoint, outputSize) };
@@ -204,7 +220,13 @@ export const enlargementHandler: JobHandler = {
         if (falContentRefusal(err)) {
           // SeedVR2's own checker refused the picture: Bria makes it, in the same run (Q91: 1). A refusal
           // is not a failed run and takes no second place.
-          if (endpoint === SEEDVR_ENDPOINT) { fellBack = true; continue; }
+          if (endpoint === SEEDVR_ENDPOINT) {
+            fellBack = true;
+            await fencedTransaction(db, (tx) => tx.update(t)
+              .set({ recipe: sql`${t.recipe} || '{"fellBack":true}'::jsonb` as never, updatedAt: sql`now()` as never })
+              .where(and(eq(t.id, runId), eq(t.state, "running"))));
+            continue;
+          }
           return await endFailed(runId, ENLARGEMENT_FAILURES.refused, `${LABELS[endpoint]} declined to enlarge this picture.`);
         }
         const rejection = !drawn.ok && drawn.answered ? falPermanentRejection(err) : null;
@@ -226,10 +248,10 @@ export const enlargementHandler: JobHandler = {
           `The larger picture came back ${got ? `${got.width}×${got.height}` : "unreadable"}, not ${outputSize.width}×${outputSize.height}.`);
       }
       const format = sniffImage(enlarged);
-      // The same output check a new picture passes (M4), attributed to "Max it" by the job's context.
+      // The same output check a new picture passes (M4), its cost recorded as "Max it" (M8), never as a new picture.
       let check;
       try {
-        check = await checkMemberPictureOutput({ attemptId: source.attemptId ?? 0, userId: run.userId, imageUrl: resultUrl, bytes: enlarged, mimeType: format.mime });
+        check = await checkMemberPictureOutput({ attemptId: source.attemptId ?? 0, userId: run.userId, imageUrl: resultUrl, bytes: enlarged, mimeType: format.mime, costKind: "picture_enlargement" });
       } catch (err) {
         if (err instanceof MemberSpendRefusedError) return await endFailed(runId, ENLARGEMENT_FAILURES.spendRefused, "This account has reached its limit on AI work for now.");
         throw err;
@@ -247,21 +269,30 @@ export const enlargementHandler: JobHandler = {
       const subPathFor = (e: string) => `${base}.${e}`;
       const plannedOriginal = `/objects/${subPathFor(ext)}`;
       const plannedMarked = `/objects/${base}-marked.jpg`;
-      const stale = await fencedTransaction(db, async (tx) => {
+      const reserved = await fencedTransaction(db, async (tx) => {
         const [prior] = await tx.select({ a: t.enlargedPath, b: t.enlargedMarkedPath }).from(t).where(eq(t.id, runId)).for("update");
-        await tx.update(t).set({ enlargedPath: plannedOriginal, enlargedMarkedPath: plannedMarked, updatedAt: sql`now()` as never })
-          .where(and(eq(t.id, runId), eq(t.state, "running")));
+        const [named] = await tx.update(t).set({ enlargedPath: plannedOriginal, enlargedMarkedPath: plannedMarked, updatedAt: sql`now()` as never })
+          .where(and(eq(t.id, runId), eq(t.state, "running"))).returning({ id: t.id });
+        // The run was ended meanwhile (the deadline, a removal, the account's purge): nothing is stored.
+        if (!named) return null;
         const old = [prior?.a, prior?.b].filter((p): p is string => Boolean(p) && p !== plannedOriginal && p !== plannedMarked);
         return old.length ? queueStoredFileDeletions(tx, old, "enlargement_unpublished") : [];
       });
-      if (stale.length) await cleanUpQueuedFiles(stale);
+      if (reserved === null) return terminalFailure(ENLARGEMENT_FAILURES.pictureGone, "This run ended before its larger picture was saved.");
+      if (reserved.length) await cleanUpQueuedFiles(reserved);
+      // Any exit from here that does not publish queues the two names this worker stored, after both
+      // uploads have settled: a file that lands after its name was already counted as removed is never left.
+      const discardStored = async () => {
+        const queued = await db.transaction((tx) => queueStoredFileDeletions(tx, [plannedOriginal, plannedMarked], "enlargement_unpublished"));
+        await cleanUpQueuedFiles(queued);
+      };
 
       // finishAndStore stores exactly the path it records, from the same `subPathFor` the names above came
       // from, so the files are the ones the run names.
       try {
         const sourceProvenanceId = await provenanceIdOf(source.storagePath);
         const originalId = newProvenanceId();
-        await Promise.all([
+        const stored = await Promise.allSettled([
           finishAndStore({
             id: originalId, store: storage, subPathFor, bytes: enlarged, kind: "ai_enlarged", actor,
             // Kept exactly as the upscaler made it, like the picture's own original; its record holds the hash.
@@ -278,7 +309,10 @@ export const enlargementHandler: JobHandler = {
             watermark: source.watermark, actor, attemptId: source.attemptId ?? 0, factId: source.factId,
           }),
         ]);
+        const failed = stored.find((r): r is PromiseRejectedResult => r.status === "rejected");
+        if (failed) throw failed.reason;
       } catch (err) {
+        await discardStored();
         return retry(`the larger picture could not be saved (${err instanceof Error ? err.message : String(err)})`);
       }
       // Publication is one step (M5): both paths with `done`, only while this worker owns the job and the
@@ -299,6 +333,8 @@ export const enlargementHandler: JobHandler = {
       });
       if ("done" in published) return { ok: true, result: { runId, endpoint: usedEndpoint, fellBack } };
       if (published.queued?.length) await cleanUpQueuedFiles(published.queued);
+      // Ended here, its named files were queued with it; ended elsewhere, possibly before they landed: queue them now.
+      else await discardStored();
       return terminalFailure(ENLARGEMENT_FAILURES.pictureGone, "This Overhype was removed while it was being maxed.");
     } finally {
       await releaseCopy();
