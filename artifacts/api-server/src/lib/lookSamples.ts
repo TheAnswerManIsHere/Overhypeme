@@ -31,6 +31,9 @@ import { IMAGE_ENGINE_IDS } from "./imageEngineRouting";
 import { recordAdminActions } from "./adminActions";
 import { ObjectStorageService } from "./objectStorage";
 import { actorForUser, finishAndStore, type ImageStore } from "./provenance/records";
+import { sniffImage } from "./provenance/imageFile";
+import { canAccessObject, ObjectPermission } from "./objectAcl";
+import { activeMembersOnlyLooks } from "./memberPictures/looks";
 
 /** A request the admin can correct; its message is shown to them as is. */
 export class LookSampleRefused extends Error {}
@@ -55,6 +58,8 @@ export interface LookSampleStorage {
   read(objectPath: string): Promise<Buffer>;
   /** Where the finished copy is stored (`ObjectStorageService`, or a test fake). */
   store: ImageStore;
+  /** Whether a stored picture is readable by a visitor (its ACL policy is public): the samples check (L7). */
+  isPublic(objectPath: string): Promise<boolean>;
 }
 
 const live = new ObjectStorageService();
@@ -65,6 +70,10 @@ const liveStorage: LookSampleStorage = {
     return Buffer.from(await response.arrayBuffer());
   },
   store: live,
+  async isPublic(objectPath) {
+    // Read as serving reads it: may a visitor, with no account, read this object?
+    return canAccessObject({ objectFile: await live.getObjectEntityFile(objectPath), requestedPermission: ObjectPermission.READ });
+  },
 };
 
 let storage: LookSampleStorage = liveStorage;
@@ -134,4 +143,42 @@ export async function setLookSample(args: {
     }], tx);
   });
   return { lookStyleId, previewImagePath };
+}
+
+/** One members-only look's sample, as `checkLookSamples` finds it on the database it reads. */
+export interface LookSampleCheck {
+  lookStyleId: string;
+  label: string;
+  previewImagePath: string | null;
+  /** The sample's stored file reads back as a picture and is public, so the picker can load it. */
+  loads: boolean;
+  /** Why it does not load, in words; null when it does. */
+  problem: string | null;
+}
+
+/**
+ * The samples check (Phase 17 plan 3, L7): every active members-only look on this database has a public
+ * sample whose file loads. The Seed starts on a fresh production database, where migrations set no sample,
+ * so a working picker on the dev site proves nothing about the Seed's; this is run there, through the
+ * connector (`scripts/check-look-samples.ts`), whether the database is fresh or already holds samples.
+ * A look that fails is given one through the existing machinery: one engine evaluation on Nano Banana 2.1
+ * alone with only the failing looks, and `setLookSample` from its judging page. A look that passes keeps
+ * its sample and its provenance; nothing here writes.
+ */
+export async function checkLookSamples(): Promise<LookSampleCheck[]> {
+  const out: LookSampleCheck[] = [];
+  for (const look of await activeMembersOnlyLooks()) {
+    const base = { lookStyleId: look.id, label: look.label, previewImagePath: look.previewImagePath };
+    if (!look.previewImagePath) { out.push({ ...base, loads: false, problem: "no sample is set" }); continue; }
+    try {
+      const bytes = await storage.read(look.previewImagePath);
+      const problem = sniffImage(bytes).format === "unknown" ? "the sample's file is not a picture"
+        : !(await storage.isPublic(look.previewImagePath)) ? "the sample's file is not public, so a visitor's picker cannot load it"
+        : null;
+      out.push({ ...base, loads: problem == null, problem });
+    } catch (err) {
+      out.push({ ...base, loads: false, problem: `the sample's file could not be read (${(err as Error).message})` });
+    }
+  }
+  return out;
 }

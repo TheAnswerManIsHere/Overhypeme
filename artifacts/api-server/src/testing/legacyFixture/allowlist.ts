@@ -154,7 +154,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   include(s.entitlementGridRevisionTable, { id: "keep", revision: "keep" }),
   include(s.lookStylesTable, {
     id: "keep", label: "keep", description: "keep", promptSuffix: "keep", promptSuffixReference: "keep",
-    previewImagePath: "media", sortOrder: "keep", isActive: "keep", createdAt: "keep", updatedAt: "keep",
+    previewImagePath: "media", sortOrder: "keep", isActive: "keep", membersOnly: "keep", createdAt: "keep", updatedAt: "keep",
   }),
   include(s.falPricingCacheTable, {
     endpointId: "keep", unitPrice: "keep", unit: "keep", currency: "keep", fetchedAt: "keep",

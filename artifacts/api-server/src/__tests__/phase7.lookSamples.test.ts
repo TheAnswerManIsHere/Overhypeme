@@ -45,6 +45,7 @@ before(async () => {
   __setLookSampleStorageForTest({
     async read() { return PNG; },
     store: { async uploadObjectBuffer(args) { written.push(args); return `/objects/${args.subPath}`; } },
+    async isPublic() { return true; },
   });
   adminId = `${P}-admin`;
   memberId = `${P}-member`;

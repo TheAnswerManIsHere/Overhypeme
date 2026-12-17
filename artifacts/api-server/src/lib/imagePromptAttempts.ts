@@ -32,6 +32,8 @@ import { engineFamilyOf, liveRecipeVersionIdForFamily } from "./imagePrompt/reci
 import { currentEnginePacing } from "./memberPictures/pacing";
 import { assertCanSpendPicture, lockAccountForSpend, pictureFunding, pictureHasLedgerRow, spendPictureCredit } from "./credits/pictures";
 import { withCostContext } from "./costLedger/context";
+import { lookIsMembersOnly, StyledLookRefusedError } from "./memberPictures/looks";
+import { lotIsFree } from "./credits/ledger";
 
 /** RenderControls plus the route-attached fields `imagePromptJobs` reads. */
 export type RenderControlsWithRefs = RenderControls & {
@@ -134,6 +136,11 @@ export interface BuildImagePromptAttemptArgs {
     referenceUrl?: string | null;
     /** Whether the Overhype's marked copy carries "overhype.me" (Q41). */
     watermark?: boolean | null;
+    /**
+     * The member's `styled_looks` entitlement, read once at admission (Phase 17 plan 3, L3). Absent is false:
+     * a members-only look is then admitted only on the free Hy (L1).
+     */
+    styledLooks?: boolean;
   };
 }
 
@@ -308,7 +315,16 @@ export async function buildAndEnqueueImagePromptAttempt(
   // are both recorded as the member's picture.
   const promptJob = { queue: IMAGE_PROMPT_QUEUE, payload: { attemptId: attempt!.id }, dedupeKey: promptJobDedupeKey(attempt!.id) };
   if (member) {
-    const funding = await pictureFunding(await spendPictureCredit(args.userId!, attempt!.id, tx), tx);
+    const lotId = await spendPictureCredit(args.userId!, attempt!.id, tx);
+    // Members-only looks (Phase 17 plan 3, L1; Q80: 3): decided here, under the account lock, on the kind of
+    // lot this spend actually drew. Without `styled_looks`, a members-only look is admitted only when the
+    // spend drew the member's free Hy; a bought, granted or redo Hy is refused, and the whole admission
+    // (attempt, job, spend) rolls back with it. So two requests cannot both ride one free Hy.
+    if (!member.styledLooks && resolvedRenderStyle.selection === "selected"
+      && await lookIsMembersOnly(resolvedRenderStyle.styleId, tx) && !(await lotIsFree(lotId, tx))) {
+      throw new StyledLookRefusedError(resolvedRenderStyle.styleId ?? "");
+    }
+    const funding = await pictureFunding(lotId, tx);
     await withCostContext({ kind: "member_picture", initiator: "member", funding }, () => enqueueJob(promptJob, tx));
   } else {
     await enqueueJob(promptJob, tx);
@@ -400,10 +416,5 @@ export function parseAspectRatio(value: unknown): "landscape" | "square" | "port
   return "landscape";
 }
 
-/** "" / "none" / non-string → null (no style); otherwise the trimmed id. */
-export function normalizeStyleId(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed === "none") return null;
-  return trimmed;
-}
+/** "" / "none" / non-string → null (no style); its one home is the style module. */
+export { normalizeStyleId } from "./imagePrompt/styleResolution";
