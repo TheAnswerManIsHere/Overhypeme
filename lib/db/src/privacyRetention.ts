@@ -70,6 +70,11 @@ export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
     period: "recorded before it is sent and deleted once its Overhype is ready or has failed (a friend's photo: when the photo is cleaned up), within minutes of the account's deletion or the photo's takedown; set to expire after 3 days in any case (vendorCleanup.ts, MEMBER_REFERENCE_UPLOAD_LIFECYCLE)",
     mechanism: "app job",
   },
+  "fal-enlargement-source": {
+    holds: "a copy of a member's finished Overhype, for enlarging it (\"Max it\")",
+    period: "recorded before it is sent and deleted once the larger version is ready or has failed; set to expire after 1 day in any case (enlargements/upload.ts, ENLARGEMENT_UPLOAD_LIFECYCLE)",
+    mechanism: "app job",
+  },
   "fal-generated": {
     holds: "generated pictures and the requests that made them",
     period: "pictures 30 days; request history 90 days (falRetention.ts)",
@@ -166,6 +171,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     information: "A photo of someone else you choose from your photos for an Overhype",
     howLong: "Stays in your photos until you delete it, like any of your photos. The copy given to fal.ai for drawing is deleted once the Overhype is ready or has failed, and expires after 3 days in any case",
     covers: ["upload_image_metadata", "image_prompt_attempts", "fal-member-reference"],
+  },
+  {
+    information: "An Overhype you max",
+    howLong: "Its larger version is kept with the Overhype and deleted with it, under the same rules. The copy given to fal.ai to enlarge it is deleted once the larger version is ready or has failed, and expires after 1 day in any case. A note of each Overhype you maxed is kept so your allowance counts it, until your account is deleted",
+    covers: ["picture_enlargements", "fal-enlargement-source"],
   },
   {
     information: "Your own photo, when you make an Overhype of yourself or your pet",

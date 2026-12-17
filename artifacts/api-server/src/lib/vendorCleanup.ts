@@ -217,6 +217,11 @@ export async function cleanVendorCopyNow(fileUrl: string, meta: Omit<VendorCopyM
 
 // ─── The sweep ──────────────────────────────────────────────────────────────
 
+/**
+ * The "Max it" run `runCol` names is still queued or running (Phase 17 plan 3, M9): its request at fal
+ * holds the result the run has yet to download, so it is cleaned once the run is done or has failed.
+ */
+const enlarging = (runCol: string) => sql`EXISTS (SELECT 1 FROM picture_enlargements e WHERE e.id = ${sql.raw(runCol)} AND e.state IN ('queued', 'running'))`;
 /** The picture `attemptCol` names is still being drawn (`stillDrawing`, the one statement of that rule). */
 const drawing = (attemptCol: string) => sql`EXISTS (SELECT 1 FROM image_prompt_attempts a WHERE a.id = ${sql.raw(attemptCol)} AND ${stillDrawing("a")})`;
 
@@ -304,7 +309,7 @@ async function cleanRequests(vendor: VendorCleanupCalls, limit: number, result: 
       SELECT q.id FROM image_generation_requests q
       WHERE q.vendor_cleanup = 'pending'
         AND (q.vendor_cleanup_tried_at IS NULL OR q.vendor_cleanup_tried_at < now() - ${CLAIM_LEASE}::interval)
-        AND (q.vendor_status IN ('FAILED', 'REFUSED') OR q.attempt_id IS NULL OR NOT ${drawing("q.attempt_id")})
+        AND (q.vendor_status IN ('FAILED', 'REFUSED') OR ((q.attempt_id IS NULL OR NOT ${drawing("q.attempt_id")}) AND NOT ${enlarging("q.enlargement_id")}))
       ORDER BY q.vendor_cleanup_tried_at ASC NULLS FIRST, q.id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED

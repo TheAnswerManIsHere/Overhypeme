@@ -186,6 +186,7 @@ const PRODUCER_KIND: Record<string, CostKind> = {
   review_render: "review_render",
   eval_render: "engine_comparison",
   comparison_cell: "engine_comparison",
+  picture_enlargement: "picture_enlargement",
 };
 
 const ACTOR_INITIATOR: Record<string, AiCostInitiator> = {

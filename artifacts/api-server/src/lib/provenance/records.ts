@@ -76,6 +76,8 @@ export interface GenerationRequestInput {
   request: Record<string, unknown>;
   actor: ProvenanceActor;
   attemptId?: number | null;
+  /** A "Max it" run's submission (Phase 17 plan 3, M3): its run, by which recovery finds it. */
+  enlargementId?: number | null;
   comparisonCellId?: number | null;
   factId?: number | null;
   /**
@@ -95,6 +97,7 @@ export async function recordGenerationRequest(input: GenerationRequestInput): Pr
     endpointId: input.endpointId,
     request: input.request,
     attemptId: input.attemptId ?? null,
+    enlargementId: input.enlargementId ?? null,
     comparisonCellId: input.comparisonCellId ?? null,
     factId: input.factId ?? null,
     vendorCleanup: input.memberPhoto ? "pending" : null,

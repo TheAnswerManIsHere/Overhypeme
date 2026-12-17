@@ -192,6 +192,13 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
+  picture_enlargements: {
+    personal: "which of a member's Overhypes they maxed, and its larger files",
+    rules: [
+      { kind: "account-deletion", effect: "deleted" },
+      { kind: "kept", reason: "a run outlives its purged picture (whose files are deleted with it), so the member's \"Max it\" allowance still counts it (plan PLAN_PHASE17_LOOKS_MAXIT.md, M2)" },
+    ],
+  },
   handle_history: {
     personal: "the handles an account let go of, and which admin reassigned one",
     rules: [

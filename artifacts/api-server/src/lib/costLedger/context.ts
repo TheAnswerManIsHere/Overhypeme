@@ -33,6 +33,9 @@ export const COST_KINDS = [
   "submission_helper",
   "comment_screening",
   "admin_analysis",
+  // "Max it": the upscale and its output check (Phase 17 plan 3, M8). Unpaid, and not a member picture's
+  // cost, so the cost per delivered picture is unchanged.
+  "picture_enlargement",
   // Retired with the triage suggestion (Issue #1607); kept so past records
   // read under their recorded kind. No queue maps to it.
   "triage_suggestion",
@@ -56,6 +59,13 @@ export interface CostContext {
   generationRequestId?: number;
   /** The kind is a default (a job queue's, a route group's), not named by the work: a child job does not inherit it. */
   kindIsDefault?: boolean;
+  /**
+   * The output size of a submission whose request names none, for a per-megapixel price (an upscale:
+   * the source size times the factor; Phase 17 plan 3, M8). Never stored with a job.
+   */
+  outputSize?: { width: number; height: number };
+  /** What the caller expects the submission to cost, when no published rate is fresh (an upscale's own estimate). */
+  estimateUsd?: number;
 }
 
 const DEFAULT_CONTEXT: CostContext = { initiator: "system", funding: "unpaid" };
@@ -130,6 +140,7 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   image_prompt_generation: "prompt_planning",
   image_generation: "review_render",
   photo_subject_check: "photo_check",
+  picture_enlargement: "picture_enlargement",
   comparison_prepare: "engine_comparison",
   comparison_render: "engine_comparison",
   fact_visual_concepts: "visual_concepts",

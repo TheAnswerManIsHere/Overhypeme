@@ -29,6 +29,7 @@ import { prepareListMailAtStart } from "./lib/emailChoices.js";
 import { registerEnrichmentJobHandlers } from "./lib/enrichmentJobs.js";
 import { registerReadingJobHandlers } from "./lib/readingJobs.js";
 import { registerImagePromptHandlers } from "./lib/imagePromptJobs.js";
+import { registerEnlargementHandler } from "./lib/enlargements/job.js";
 import { registerComparisonHandlers } from "./lib/comparison/runs.js";
 import { registerGagFoldHandler } from "./lib/gags/foldJob.js";
 import { registerFactBulkHandler } from "./lib/factBulk.js";
@@ -196,6 +197,16 @@ function scheduleMemberPictureSettlement() {
           await runMemberPictureSettlementPass();
         },
         failureMessage: "member picture settlement pass failed",
+      },
+      // A "Max it" run whose job is gone, or that ran past its deadline, ends failed and gives its place
+      // back, whether or not a job hook ran (Phase 17 plan 3, M3).
+      {
+        id: "enlargement_settlement",
+        run: async () => {
+          const { runEnlargementSettlementPass } = await import("./lib/enlargements/settlement");
+          await runEnlargementSettlementPass();
+        },
+        failureMessage: "Max it settlement pass failed",
       },
       // A moderation render the queue gave up on, whose failure was never
       // written (a crash at that moment), ends instead of reading "Drawing…"
@@ -849,6 +860,7 @@ registerEmailHandler();
 registerEnrichmentJobHandlers();
 registerReadingJobHandlers();
 registerImagePromptHandlers();
+registerEnlargementHandler();
 registerGagFoldHandler();
 registerFactBulkHandler();
 registerComparisonHandlers();

@@ -12,6 +12,7 @@ export * from "./reviews";
 export * from "./activity-feed";
 export * from "./userFactPreferences";
 export * from "./userAiImages";
+export * from "./pictureEnlargements";
 export * from "./adminConfig";
 export * from "./lookStyles";
 export * from "./featureFlags";
