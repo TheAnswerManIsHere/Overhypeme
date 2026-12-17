@@ -2381,7 +2381,7 @@
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant": "4295b3f8f10714ec6b9674c20612a4a9a97dbec1ca398c846a0d95f67c611f1b",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminRevocation": "b464148e93d5b36efd62e2a6e405f11683f7ea52ad1baf2835ef7ad7a2edd120",
         "artifacts/api-server/src/lib/openDispute.ts": "12ac06f20459fabd1b1cf234c3f927feb25a485894378a9a5c7e842915d6cce4",
-        "artifacts/api-server/src/lib/stripeAccountGuard.ts": "48b3ba57bcf88ecfce2e964e74186fd71b50a698f16163ecf80f20a08a80829d",
+        "artifacts/api-server/src/lib/stripeAccountGuard.ts": "6145b27e430b8f55bcd9fa04c98ea57fb471363cb505aedb2926fd39399aaf4c",
         "artifacts/api-server/src/lib/stripeCheck/compare.ts": "c86d921ab6bbfd63b2bc278c8eb98499075909f2665663f419c3cfdbeb763b6a",
         "artifacts/api-server/src/lib/stripeCheck/panel.ts": "76ce7e39caf550042e603d634463091a4b62472b52c5692c006090e44829cea5",
         "artifacts/api-server/src/lib/stripeCheck/repair.ts": "b554c8d10952e00c8480c58f9289481bcc494fc285d56367a578dc4a50bfff03",
@@ -2415,7 +2415,7 @@
         "artifacts/api-server/src/lib/membershipSources.ts#nextGraceEpisode": "d6127074851ff96b5e74442ab0cc03d26e51aa791a7a9656b6a4fb9ee4872b04",
         "artifacts/api-server/src/lib/membershipState.ts": "d9407e5463b027f5ebca31e23c9a21f85928663e6eaf5773dafe2b24e54603f5",
         "artifacts/api-server/src/lib/paymentErrorResponse.ts": "6c3a3ca22734fd6ad187805745a6d6d1bde907b6d7f893f2172c46ed1e9c1d9a",
-        "artifacts/api-server/src/lib/stripeAccountGuard.ts": "48b3ba57bcf88ecfce2e964e74186fd71b50a698f16163ecf80f20a08a80829d",
+        "artifacts/api-server/src/lib/stripeAccountGuard.ts": "6145b27e430b8f55bcd9fa04c98ea57fb471363cb505aedb2926fd39399aaf4c",
         "artifacts/api-server/src/routes/stripe.ts#GET /stripe/checkout/attempt": "c44d2337f03f59c94dc5ce84d1456b7a526c49225df4e4d485f420a6cd656d2d",
         "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription": "4a03aba03e06ef289da58ef9b4eb2cc3d406c197c3c375f65d3a2bd1e4ddc62f",
         "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "16f6e216f0da07719065690ceeeaa810208250fcb7278b48470b1313250febe9",
@@ -2462,7 +2462,7 @@
       "sources": {
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant": "4295b3f8f10714ec6b9674c20612a4a9a97dbec1ca398c846a0d95f67c611f1b",
         "artifacts/api-server/src/lib/membershipState.ts": "d9407e5463b027f5ebca31e23c9a21f85928663e6eaf5773dafe2b24e54603f5",
-        "artifacts/api-server/src/lib/stripeAccountGuard.ts": "48b3ba57bcf88ecfce2e964e74186fd71b50a698f16163ecf80f20a08a80829d",
+        "artifacts/api-server/src/lib/stripeAccountGuard.ts": "6145b27e430b8f55bcd9fa04c98ea57fb471363cb505aedb2926fd39399aaf4c",
         "artifacts/api-server/src/lib/stripeInit.ts#runStripeBootVerification": "7abc87cab866fed9decf4245f8d3832ea10dfea159d0d88239cf9262b8fccb8d",
         "artifacts/api-server/src/lib/stripeInit.ts#runStripeVerificationRetryOnce": "aba454ac7ccd3c6b3cd50662553cf5a5af845a58303766325f17e72d89c6610c",
         "artifacts/api-server/src/lib/stripeInit.ts#startStripeAfterBoot": "d1b218f97b178609a83429b089c07d6ec9aadf3f459db9514c0d2d0802702092"

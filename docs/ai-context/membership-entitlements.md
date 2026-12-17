@@ -214,7 +214,11 @@ header of `stripeAccountGuard.ts` carries the evidence for each:
    `getStripeSync()` runs before webhook signature validation on the one route
    the rate limiter exempts. The throttle records when the last attempt ran,
    and an indefinite failure leaves no verdict behind: callers inside the
-   window get a fresh, non-authoritative refusal. **One deliberate exception:**
+   window get a fresh, non-authoritative refusal. An attempt still running is
+   not a failure (#1935): the boundary pre-check stands down, and the caller
+   joins the attempt for its own stored mode inside `verifyStripeAccount`,
+   taking that attempt's outcome however long it ran. The pre-check never
+   waits, because it reads the cached mode, which can be stale. **One deliberate exception:**
    a *confirmed* mismatch keeps its reason (`definiteMismatchReason`) for the
    throttle window, so a caller in that window gets the mismatch error rather
    than an "unverified" one. A test protects this, and it is not a cached

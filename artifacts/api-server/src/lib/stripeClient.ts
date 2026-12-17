@@ -266,6 +266,8 @@ export async function getStripeSecretKey(liveMode?: boolean) {
 function refuseIfThrottled(cachedMode: boolean): void {
   const secretKey = stripeDriver().configuredSecretKey(cachedMode);
   if (!secretKey) return;
+  // Silent while an attempt is still running (#1935): the caller goes on to
+  // join it in `verifyStripeAccount`. See `throttledRefusalFor`.
   const refusal = throttledRefusalFor(cachedMode, secretKey);
   if (refusal) throw refusal;
 }
