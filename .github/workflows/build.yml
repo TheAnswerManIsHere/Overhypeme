@@ -240,6 +240,13 @@ jobs:
       - name: Check tracked .env files hold only public build values
         run: node --test scripts/__tests__/check-tracked-env.test.mjs && node scripts/check-tracked-env.mjs
 
+      # The browser suite runs several workers at once (CI Phase 2a, Issue
+      # #1971). Every spec is classified once, parallel or serial lane, with its
+      # reason and the jobs that run it, in artifacts/overhype-me/e2e/lanes.json;
+      # this fails on a spec in no lane or no job, and on a job no step runs.
+      - name: Check every browser spec is in a lane and a job
+        run: node --test scripts/__tests__/check-e2e-lanes.test.mjs && node scripts/check-e2e-lanes.mjs
+
       # The Cloudflare check's comparisons (launch Phase 15, increment 1). The
       # live check itself reads Cloudflare and is run by hand, not in CI.
       - name: Check the Cloudflare check's logic

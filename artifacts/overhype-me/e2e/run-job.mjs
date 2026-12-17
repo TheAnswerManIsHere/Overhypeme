@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+/**
+ * Run one browser job (CI Phase 2a, Issue #1971): its parallel lane, then its
+ * serial lane, each one `playwright test` invocation over the job's specs as
+ * `e2e/lanes.json` lists them. The serial lane runs after the parallel lane has
+ * finished, one worker, so its specs have the stack to themselves.
+ *
+ * Both lanes always run, so a red job names every lane that broke; the exit
+ * status is the first failure's. Arguments after the job name go to both
+ * invocations (for example `--list`, or `--grep`).
+ *
+ *   node e2e/run-job.mjs smoke
+ *   node e2e/run-job.mjs surfaces --list
+ *   node e2e/run-job.mjs all          (every spec, each once: `pnpm e2e`)
+ */
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { E2E_DIR, loadLanes, specFilter, specsFor } from "./lanes.mjs";
+
+const [job, ...rest] = process.argv.slice(2);
+const lanes = loadLanes();
+// `all` is every spec in lanes.json, each once, for a local run against one stack.
+if (job === "all") for (const e of Object.values(lanes.specs)) e.jobs = [...e.jobs, "all"];
+if (!job || !(job in lanes.jobs || job === "all")) {
+  console.error(`usage: node e2e/run-job.mjs <job> [playwright args]\njobs: ${Object.keys(lanes.jobs).join(", ")}, all`);
+  process.exit(2);
+}
+
+// The app's own Playwright, so the runner works with or without pnpm's PATH.
+const PLAYWRIGHT = path.join(path.dirname(E2E_DIR), "node_modules", ".bin", "playwright");
+
+let status = 0;
+for (const lane of /** @type {const} */ (["parallel", "serial"])) {
+  const specs = specsFor(lanes, job, lane);
+  if (specs.length === 0) continue;
+  console.log(`\n[run-job] ${job}: the ${lane} lane, ${specs.length} spec file(s)`);
+  const r = spawnSync(PLAYWRIGHT, ["test", `--project=${lane}`, ...rest, ...specs.map(specFilter)], {
+    cwd: path.dirname(E2E_DIR),
+    stdio: "inherit",
+    shell: false,
+  });
+  const code = r.status ?? 1;
+  if (code !== 0) console.error(`[run-job] ${job}: the ${lane} lane exited ${code}`);
+  if (status === 0) status = code;
+}
+process.exit(status);

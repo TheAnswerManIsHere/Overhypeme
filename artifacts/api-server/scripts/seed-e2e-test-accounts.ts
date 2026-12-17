@@ -1,6 +1,8 @@
 /**
  * Seed the two ordinary E2E accounts — one free, one paid — for browser and
- * API tests (Launch Phase 2, increment 2; #631).
+ * API tests (Launch Phase 2, increment 2; #631), and their per-worker copies
+ * (CI Phase 2a, Issue #1971: `workerCopies` in the definitions, the addresses
+ * from `e2e-test-accounts.mjs`), each set up exactly as the original.
  *
  * - Both are ordinary local accounts with a verified email and a password,
  *   signed in through the real `/api/auth/local-login` entry point, never
@@ -48,7 +50,17 @@ interface AccountDefinition {
 
 const definitions = JSON.parse(
   fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "e2e-test-accounts.json"), "utf8"),
-) as { password: string; free: AccountDefinition; paid: AccountDefinition; invitePool: { tokenSeed: string; size: number } };
+) as {
+  password: string;
+  free: AccountDefinition;
+  paid: AccountDefinition;
+  workerCopies: { count: number };
+  invitePool: { tokenSeed: string; size: number };
+};
+const { accountCopy } = (await import("./e2e-test-accounts.mjs")) as {
+  accountCopy: (def: AccountDefinition, k: number) => AccountDefinition;
+};
+const copies = Array.from({ length: definitions.workerCopies.count }, (_, k) => k);
 
 // Only after the refusals: these imports reach the database.
 const bcrypt = (await import("bcryptjs")).default;
@@ -94,8 +106,12 @@ async function upsertAccount(def: AccountDefinition): Promise<string> {
   return created.id;
 }
 
-const freeId = await upsertAccount(definitions.free);
-const paidId = await upsertAccount(definitions.paid);
+const freeIds: string[] = [];
+const paidIds: string[] = [];
+for (const k of copies) {
+  freeIds.push(await upsertAccount(accountCopy(definitions.free, k)));
+  paidIds.push(await upsertAccount(accountCopy(definitions.paid, k)));
+}
 const admin = await ensureBootstrapAdmin();
 // A test fixture, not a product default: the dev seed leaves the bootstrap
 // admin's pronouns unset (bootstrapAdmin.ts), and since identity-flow Phase 2
@@ -110,14 +126,14 @@ await db
 // Each journey account has accepted the current Terms and Privacy page, as an
 // account set up since launch Phase 14 has, so the verified-actor gate lets it
 // act. Re-running adds nothing: an acceptance already held is skipped.
-for (const id of [freeId, paidId, admin.id]) {
+for (const id of [...freeIds, ...paidIds, admin.id]) {
   await recordLegalAcceptance(db, id);
 }
 
 // Launch Phase 18: every account joins by invite. Each seeded journey account
 // holds a joined invite, as one that signed up through an invite does; the
 // admin needs none. Re-running adds nothing for an account that holds one.
-for (const id of [freeId, paidId]) {
+for (const id of [...freeIds, ...paidIds]) {
   const [held] = await db.select({ id: seedInvitesTable.id }).from(seedInvitesTable).where(eq(seedInvitesTable.joinedUserId, id)).limit(1);
   if (held) continue;
   const now = new Date();
@@ -148,21 +164,25 @@ for (const id of [freeId, paidId]) {
   await db.insert(seedInvitesTable).values(rows).onConflictDoNothing();
 }
 
-const { created } = await applyAdminGrant(
-  authorizeAdminGrant({
-    userId: paidId,
-    grantedByAdminId: admin.id,
-    grantedByAdminLabel: admin.label,
-    grantReason: "E2E paid test account (seeded by scripts/seed-e2e-test-accounts.ts)",
-  }),
-);
+let written = 0;
+for (const paidId of paidIds) {
+  const { created } = await applyAdminGrant(
+    authorizeAdminGrant({
+      userId: paidId,
+      grantedByAdminId: admin.id,
+      grantedByAdminLabel: admin.label,
+      grantReason: "E2E paid test account (seeded by scripts/seed-e2e-test-accounts.ts)",
+    }),
+  );
+  if (created) written++;
+}
 
 const tiers = await db
   .select({ email: usersTable.email, tier: usersTable.membershipTier })
   .from(usersTable)
-  .where(inArray(usersTable.id, [freeId, paidId]));
+  .where(inArray(usersTable.id, [...freeIds, ...paidIds]));
 
-console.log(`seeded E2E accounts (paid grant ${created ? "written" : "already active"}):`);
+console.log(`seeded E2E accounts (${copies.length} cop${copies.length === 1 ? "y" : "ies"} of each; paid grants written ${written}, already active ${paidIds.length - written}):`);
 for (const row of tiers) console.log(`  ${row.email} → ${row.tier}`);
 
 process.exit(0);

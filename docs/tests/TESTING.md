@@ -188,6 +188,38 @@ Admin Help). They are separate scripts rather than one so a red build names
 which suite broke — but a developer following this page should exercise
 everything the gate does, or the local check quietly covers less than CI.
 
+**Several workers at once, in two lanes** (CI Phase 2a, Issue #1971). Each
+`e2e:*` script is `node e2e/run-job.mjs <job>`: it runs the job's **parallel
+lane** with one worker per CPU (at most the seeded account copies; `E2E_WORKERS`
+lowers it), then its **serial lane** with one worker, alone on the stack. Which
+spec is in which lane and job, and why, is `artifacts/overhype-me/e2e/lanes.json`,
+the one list: `playwright.config.ts` builds its `parallel` and `serial` projects
+from it, and `scripts/check-e2e-lanes.mjs` (in Build) fails on a spec in no lane
+or no job, or a job no CI step runs. `pnpm --filter @workspace/overhype-me run e2e`
+runs every spec once, the same way; a bare `playwright test` would run both
+lanes at the same time, so it is not how to run the suite.
+
+- **A spec goes in the serial lane** when it changes admin-owned or server-wide
+  state (the read-only switch, an admin config row, the dev admin's own
+  preferences, the global Stripe sync, the Fact of the Day clock), asserts a
+  server-wide count another spec's writes would move (the Moderation badge,
+  member counts), or needs a quiet stack for a timing it measures. Everything
+  else is parallel. A new spec is classified in the same change that adds it;
+  its reason is written in words.
+- **Each worker is its own member.** The seed writes `workerCopies.count` copies
+  of the free and paid accounts (`e2e-test-accounts.json`; copy *k* is the
+  address with `+w<k>` before the `@`, copy 0 the address as written), and
+  `FREE_ACCOUNT` / `PAID_ACCOUNT` are the worker's own copy, chosen by its
+  `parallelIndex`. So one worker editing its profile never shows in another's,
+  and the per-address sign-in throttle is per worker. The per-IP limits are
+  not: every worker on a stack shares them.
+- **The invite pool is split** across the workers by the same index
+  (`helpers/seedInvite.ts`), so two never race to use the same invite.
+- **The capture set** keeps one session file and one manifest per worker; the
+  run's global teardown merges the manifests into `manifest.jsonl`.
+- **The tests inside a file stay in order on one worker**, unless the file says
+  otherwise: the accessibility scans and keyboard walks spread across workers.
+
 Outside Replit (CI, or a bare Claude Code environment) there's no platform
 path-router splitting `/api` from the SPA, so two env-gated escape hatches in
 `vite.config.ts` / `playwright.config.ts` stand in:
@@ -451,7 +483,7 @@ transparent proxy, and the loop journey passed; try that before editing the
 allowlist.)
 
 The journey fails, rather than skipping, when `E2E_MAIL_SINK_DIR` is unset — so
-a plain `playwright test` against the dev stack reports it red. Run the named
+a run of every spec against the dev stack (`run e2e`) reports it red. Run the named
 suites (`e2e:smoke`, `e2e:surfaces`, `e2e:accounts`, `e2e:auth`, `e2e:loop`) instead.
 
 ---

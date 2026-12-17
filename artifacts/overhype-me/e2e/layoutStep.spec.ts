@@ -63,8 +63,15 @@ async function expectRowGeometry(page: Page, group: Locator): Promise<void> {
   const max = Math.max(...areas);
   const min = Math.min(...areas);
   expect((max - min) / max, `areas ${areas.map(Math.round).join(", ")}`).toBeLessThan(0.05);
-  const radioYs = await Promise.all(IDS.map(async (id) => (await box(page.getByTestId(`aspect-${id}`).getByTestId("layout-radio"))).y));
-  expect(Math.max(...radioYs) - Math.min(...radioYs)).toBeLessThanOrEqual(1);
+  // Every radio read in one frame: separate reads straddle a scroll still
+  // settling, and under load their offsets differ by the scroll between them
+  // (CI Phase 2a, Issue #1971). Same tolerance, read at one instant.
+  const radioYs = await group.evaluate((el, ids) => ids.map((id) => {
+    const radio = el.querySelector(`[data-testid="aspect-${id}"] [data-testid="layout-radio"]`);
+    if (!radio) throw new Error(`no layout radio for ${id}`);
+    return radio.getBoundingClientRect().top;
+  }), [...IDS]);
+  expect(Math.max(...radioYs) - Math.min(...radioYs), `radio tops ${radioYs.map(Math.round).join(", ")}`).toBeLessThanOrEqual(1);
   const g = await box(group);
   const last = await box(page.getByTestId("aspect-portrait"));
   expect(last.x + last.width).toBeLessThanOrEqual(g.x + g.width + 1);

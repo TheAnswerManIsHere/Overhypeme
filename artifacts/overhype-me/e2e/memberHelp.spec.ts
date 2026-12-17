@@ -24,7 +24,11 @@ import { seedIdentity } from "./helpers/identity";
 /**
  * One path per member surface, with the help page its control must open. The
  * fact routes use an id that need not exist: the help control is in the shell,
- * not the page, so a not-found fact still carries the right help.
+ * not the page, so a not-found fact still carries the right help. The meme and
+ * Overhype makers are SIGNED_IN_SURFACES: a signed-out visitor asking for one
+ * is sent to Create account as soon as the sign-in check answers
+ * (FactDetail.tsx, Issue #1731), so a visitor's help there would depend on
+ * whether the click beat that answer (CI Phase 2a, Issue #1971).
  */
 const SURFACES: { path: string; page: string }[] = [
   { path: "/", page: "home" },
@@ -34,8 +38,6 @@ const SURFACES: { path: string; page: string }[] = [
   { path: "/library", page: "finding-facts" },
   { path: "/activity", page: "finding-facts" },
   { path: "/facts/1", page: "facts" },
-  { path: "/facts/1/meme", page: "making-memes" },
-  { path: "/facts/1/overhype", page: "overhypes" },
   { path: "/submit", page: "submitting-facts" },
   { path: "/pricing", page: "hypium-and-membership" },
   { path: "/login", page: "signing-in" },
@@ -53,6 +55,12 @@ const SURFACES: { path: string; page: string }[] = [
   { path: "/terms", page: "privacy-and-terms" },
   { path: "/@nobody_here", page: "your-profile" },
   { path: "/no-such-page", page: "home" },
+];
+
+/** The member surfaces only a signed-in member stays on. */
+const SIGNED_IN_SURFACES: { path: string; page: string }[] = [
+  { path: "/facts/1/meme", page: "making-memes" },
+  { path: "/facts/1/overhype", page: "overhypes" },
 ];
 
 async function openHelpFrom(page: Page, path: string): Promise<void> {
@@ -81,6 +89,13 @@ test.describe("member help", () => {
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await openHelpFrom(page, "/profile");
     await expect(page.getByTestId("member-help-body")).toHaveAttribute("data-help-page", "your-profile");
+    for (const { path, page: slug } of SIGNED_IN_SURFACES) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("member-help-panel")).toBeHidden();
+      await openHelpFrom(page, path);
+      await expect(page, `${path} keeps a signed-in member on it`).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.getByTestId("member-help-body"), `${path} opens the ${slug} help`).toHaveAttribute("data-help-page", slug);
+    }
   });
 
   test("a tip opens on tap and on keyboard, loading its words and not the help bundle", async ({ page }) => {

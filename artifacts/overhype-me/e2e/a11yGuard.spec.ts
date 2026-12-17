@@ -197,6 +197,11 @@ function assertAgainstBaseline(entry: ScanEntry, state: string, findings: Findin
 }
 
 test.describe("accessibility guard: scans", () => {
+  // Each scan opens its own surface and writes nothing, so they spread across
+  // the workers rather than run one by one on a single worker (CI Phase 2a,
+  // Issue #1971). Each worker signs in as its own account copies, once.
+  test.describe.configure({ mode: "parallel" });
+
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(DESKTOP);
   });

@@ -26,7 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
+import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, workerCopyIndex } from "../helpers/testAccounts";
 import { boxOf } from "../helpers/box";
 
 export const CAPTURE_DIR = path.resolve(process.env["UAT_CAPTURE_DIR"] ?? "test-results/uat-captures");
@@ -65,21 +65,60 @@ export function saveShot(name: string, bytes: Buffer, meta: ShotMeta, ext = "png
   // One record per file, always true to the bytes on disk: a rerun into the
   // same directory replaces the shot AND its record (#706 round 1,
   // 4290933106). Read-modify-write, not a run-start reset, so it stays right
-  // when Playwright restarts a worker mid-run.
-  const manifest = path.join(CAPTURE_DIR, "manifest.jsonl");
-  const kept = fs.existsSync(manifest)
-    ? fs.readFileSync(manifest, "utf8").split("\n").filter((l) => l.trim() && (JSON.parse(l) as { file?: string }).file !== file)
-    : [];
-  fs.writeFileSync(manifest, [...kept, JSON.stringify(line)].join("\n") + "\n");
+  // when Playwright restarts a worker mid-run. Each worker writes its own
+  // file (CI Phase 2a, Issue #1971), so two workers never interleave a
+  // read-modify-write; the run's global teardown merges them into
+  // manifest.jsonl (mergeCaptureManifests, below).
+  upsertManifestLine(workerManifest(), file, JSON.stringify(line));
   return file;
+}
+
+/** The manifest the run's readers use. */
+export const MANIFEST = "manifest.jsonl";
+
+/** This worker's own manifest file, merged into MANIFEST when the run ends. */
+export function workerManifest(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(CAPTURE_DIR, `manifest.w${workerCopyIndex(env)}.jsonl`);
+}
+
+/** The records of a manifest file, in order (none when it does not exist). */
+function readManifest(file: string): string[] {
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter((l) => l.trim()) : [];
+}
+
+const fileOf = (l: string): string | undefined => (JSON.parse(l) as { file?: string }).file;
+
+/** Replace `file`'s record in `manifest` with `line`, keeping every other record. */
+function upsertManifestLine(manifest: string, file: string, line: string): void {
+  const kept = readManifest(manifest).filter((l) => fileOf(l) !== file);
+  fs.writeFileSync(manifest, [...kept, line].join("\n") + "\n");
+}
+
+/**
+ * Merge every worker's manifest into MANIFEST, one record per file, the
+ * newest winning, and remove the worker files. Run once, after every worker
+ * has stopped (playwright.config.ts globalTeardown), so nothing writes while
+ * it reads. A directory with no worker files is left as it is.
+ */
+export function mergeCaptureManifests(dir: string = CAPTURE_DIR): void {
+  if (!fs.existsSync(dir)) return;
+  const parts = fs.readdirSync(dir).filter((f) => /^manifest\.w\d+\.jsonl$/.test(f)).sort();
+  if (parts.length === 0) return;
+  const target = path.join(dir, MANIFEST);
+  for (const part of parts) {
+    for (const line of readManifest(path.join(dir, part))) upsertManifestLine(target, fileOf(line)!, line);
+    fs.rmSync(path.join(dir, part));
+  }
 }
 
 /**
  * Where the free test account's signed-in session is kept for the run:
  * outside the evidence directory, so a session cookie never reaches the
- * evidence store.
+ * evidence store. One file per worker, holding that worker's own copy of the
+ * account (CI Phase 2a, Issue #1971): a spec's `test.use({ storageState })`
+ * reads it at module load, when the worker's index is already set.
  */
-export const FREE_SESSION = path.resolve("test-results/.uat-capture-free-session.json");
+export const FREE_SESSION = path.resolve(`test-results/.uat-capture-free-session.w${workerCopyIndex()}.json`);
 let freeSessionMade = false;
 
 /**

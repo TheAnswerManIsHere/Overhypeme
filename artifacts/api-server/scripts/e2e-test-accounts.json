@@ -15,6 +15,10 @@
     "lastName": "Tester",
     "pronouns": "they/them"
   },
+  "workerCopies": {
+    "_comment": "CI Phase 2a (Issue #1971): the browser suite runs several Playwright workers at once against one server, so each worker signs in as its own copy of the free and paid accounts, picked by its parallelIndex (e2e/helpers/testAccounts.ts). Copy 0 is the account above, unchanged; copy k inserts +wk before the @. That also splits the sign-in throttle, which counts per address. The browser config never runs more workers than this, so every worker has a copy.",
+    "count": 4
+  },
   "invitePool": {
     "_comment": "Launch Phase 18: sign-up needs a working seed invite. The seed writes this many live (opened) invites; invite i's token is the sha256 hex of tokenSeed followed by i, so the browser journeys can follow one through the real invite link without an admin or an inbox. 40 covers every sign-up journey in a run, retries included, while keeping the admin Invites screen inside the keyboard walk's 400-stop cap. Test databases only, like the password above.",
     "tokenSeed": "overhype-e2e-invite:",
