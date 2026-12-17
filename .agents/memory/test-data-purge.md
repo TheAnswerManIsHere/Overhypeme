@@ -60,7 +60,7 @@ every match WITHOUT an onDelete option as a required purge target.
   `subscriptions` / `lifetime_entitlements` / `membership_history`.
 - Directly-inserted test facts (serial int id, no submitter) carry no marker and are NOT
   globally purged — only facts with a test submitter are. Per-file teardown handles the rest.
-- The sharded runner exits 1 even when all tests pass; trust `ℹ fail 0`, not the exit code.
+- A nonzero exit from the sharded runner is a failure to investigate, even with `fail 0`: a cancelled test is not counted as a failure ([node-test-cancelled-is-neither-pass-nor-fail.md](node-test-cancelled-is-neither-pass-nor-fail.md)).
 
 **Why not a separate test DB / tx rollback:** too invasive for the scope; the purge sweep
 fully solves the leak with minimal blast radius.
