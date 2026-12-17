@@ -1720,7 +1720,7 @@
         "artifacts/api-server/src/routes/seedInvites.ts#POST /invite/open": "8dccebf24b7fd7be9bd678091a7aba36d4a417921598991d03c0968f8a6b01fd",
         "artifacts/overhype-me/src/components/account/InviteGate.tsx": "a1bd5a21ed9c07a1b71de3de58272c4ff6c7f1104dd3f9bb115e084c348d61f3",
         "artifacts/overhype-me/src/pages/Invite.tsx": "9c188b863b3dac50985b9ea24e5d778a5006ddc46802407c8c12a089da3be572",
-        "artifacts/overhype-me/src/pages/Login.tsx": "d1445ead259fca83c884c26b6280b21e26c059be51d101cefe0b76652ae959b7"
+        "artifacts/overhype-me/src/pages/Login.tsx": "8e5f3b725046ddd3f56ca8d4f59cba0d7e8f035d9483cbbb9c418d1fa68d9a55"
       }
     },
     "help/signing-in.md#I forgot my password": {
@@ -1776,7 +1776,7 @@
       "sources": {
         "artifacts/api-server/src/routes/auth.ts#GET /login/:provider": "1bf23ad0fed2ff29e7d3c3dfa7c185ae8ed1f6b8cb7bb40265b3dee9d50b39f9",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/local-login": "fb4a30ba89981f059fc78fa7fa02b29b6ea72305b8eb76389dc65d8ace90f459",
-        "artifacts/overhype-me/src/pages/Login.tsx": "d1445ead259fca83c884c26b6280b21e26c059be51d101cefe0b76652ae959b7"
+        "artifacts/overhype-me/src/pages/Login.tsx": "8e5f3b725046ddd3f56ca8d4f59cba0d7e8f035d9483cbbb9c418d1fa68d9a55"
       }
     },
     "help/submitting-facts.md#Do I need hashtags?": {
@@ -3476,7 +3476,7 @@
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
         "artifacts/overhype-me/src/lib/safe-return-to.ts": "9f283930967f53f087f3efa3b03ee362ef4a41898cd3f28e5955de9bf754d001",
-        "artifacts/overhype-me/src/pages/Login.tsx": "d1445ead259fca83c884c26b6280b21e26c059be51d101cefe0b76652ae959b7"
+        "artifacts/overhype-me/src/pages/Login.tsx": "8e5f3b725046ddd3f56ca8d4f59cba0d7e8f035d9483cbbb9c418d1fa68d9a55"
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Staying signed in": {
