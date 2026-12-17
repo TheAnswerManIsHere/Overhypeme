@@ -26,6 +26,7 @@ export type UpgradeModalContext =
   | "private-meme"
   | "private-overhype"
   | "redo-overhype"
+  | "look-overhype"
   | "watermark-meme"
   | "watermark-overhype"
   | "meme-limit"
@@ -60,6 +61,8 @@ export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
   "private-meme": { headline: "Go Legendary to keep memes private.", unlock: "private" },
   "private-overhype": { headline: "Go Legendary to keep Overhypes private.", unlock: "private" },
   "redo-overhype": { headline: "Go Legendary to return an Overhype you're not happy with.", unlock: "redo" },
+  // A members-only look (Phase 17 plan 3, L5): the picker passes a headline naming the look (`lookOfferHeadline`).
+  "look-overhype": { headline: "Go Legendary to make Overhypes in every look.", unlock: "looks" },
   "watermark-meme": { headline: "Go Legendary to make memes without the watermark.", unlock: "watermark" },
   "watermark-overhype": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
   "meme-limit": { headline: "Go Legendary to save more memes today.", unlock: "memeLimit" },
@@ -69,6 +72,11 @@ export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
     unlock: { line: `Upload up to ${UPLOAD_DAILY_LIMIT_LEGENDARY} photos a day` },
   },
 };
+
+/** The headline of the offer a locked look opens: it names the look (Phase 17 plan 3, L5). */
+export function lookOfferHeadline(lookLabel: string): string {
+  return `Go Legendary to make Overhypes in ${lookLabel}.`;
+}
 
 /** The offer's perk lines: the one being unlocked first, then credits and the rest of the pricing list. */
 export function offerPerkLines(context: UpgradeModalContext): string[] {

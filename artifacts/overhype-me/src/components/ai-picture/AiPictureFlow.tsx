@@ -8,7 +8,7 @@
  * Loading goes through the query layer, with one automatic retry and a Try
  * again that keeps every choice (Issue #1315).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
@@ -17,7 +17,7 @@ import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityTogg
 import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
-import { UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
+import { lookOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
@@ -175,7 +175,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [shape, setShape] = useState<AspectRatio>("portrait");
   const [isPublic, setIsPublic] = useState(true);
   // The Legendary offer open, and for which locked control (Phase 17, increment 5): null when closed.
-  const [upgradeContext, setUpgradeContext] = useState<UpgradeModalContext | null>(null);
+  // With its headline when it names something, a members-only look (Phase 17 plan 3, L5).
+  const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string } | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -335,6 +336,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const credits = active.data?.credits ?? options.data?.credits ?? 0;
   const canAfford = credits >= 1;
   const cost = options.data?.nextIsFree ? "your free Overhype" : "1 Hy";
+  // Members-only looks, as the server answered for this member's next Overhype (Phase 17 plan 3, L4).
+  const lockedIds = options.data?.looks?.locked;
+  const lockedLooks = useMemo(() => new Set(lockedIds ?? []), [lockedIds]);
+  const chosenLook = looks.data?.find((l) => l.id === lookStyleId) ?? null;
   // Who the Overhype will show, in the style sample's caption.
   const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
 
@@ -368,6 +373,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
     if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
     if (!canAfford) return "You have no Hypium left for an Overhype.";
+    if (chosenLook && lockedLooks.has(chosenLook.id)) return `Make it is disabled: ${chosenLook.label} comes with Legendary. Pick another look.`;
     if (someone && !tick) return "Make it is disabled while the permission wording loads…";
     if (someone && !consent) return "Make it is disabled until you tick the box to confirm you have permission.";
     return null;
@@ -410,6 +416,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         pending.current = null;
         setUnconfirmed(false);
         setSubmitError(failureCopy(failure, { fallback: "We couldn't start this Overhype. Try again." }));
+        // A members-only look refused (L1): the offer naming it opens, and the locks are read again.
+        if (failure.code === "look_members_only") {
+          setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
+          void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+        }
         return;
       }
       if (!res.ok || !body?.picture) {
@@ -628,7 +639,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             <GagOptions step={step("gag")} who={whoWords} gags={gagChoice} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
           )}
 
-          {looks.data && <StylePicker step={step("style")} who={whoWords} looks={looks.data} value={lookStyleId} onChange={setLookStyleId} />}
+          {looks.data && (
+            <StylePicker
+              step={step("style")} who={whoWords} looks={looks.data} value={lookStyleId} onChange={setLookStyleId}
+              locked={lockedLooks}
+              freePictureOpensLooks={options.data?.looks?.freePictureOpensLooks === true}
+              onLockedLook={(look) => setUpgrade({ context: "look-overhype", headline: lookOfferHeadline(look.label) })}
+            />
+          )}
 
           <section className="space-y-2">
             <StepHeading
@@ -644,10 +662,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               isPublic={isPublic}
               onChange={setIsPublic}
               canSetPrivate={canSetPrivate}
-              onRequestUpgrade={() => setUpgradeContext("private-overhype")}
+              onRequestUpgrade={() => setUpgrade({ context: "private-overhype" })}
               copy={OVERHYPE_VISIBILITY_COPY}
             />
-            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgradeContext("watermark-overhype")} />
+            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgrade({ context: "watermark-overhype" })} />
             <p className="text-xs text-muted-foreground">Every Overhype carries a small "Made with AI" mark.</p>
           </section>
 
@@ -685,7 +703,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
         </>
       )}
-      {upgradeContext && <UnifiedUpgradeModal open onClose={() => setUpgradeContext(null)} context={upgradeContext} />}
+      {upgrade && <UnifiedUpgradeModal open onClose={() => setUpgrade(null)} context={upgrade.context} headline={upgrade.headline} />}
     </>
   );
 }

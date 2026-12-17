@@ -836,3 +836,47 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     expect(screen.getByTestId("ai-picture-drawing-guide").textContent).toContain("Library → My Overhypes");
   });
 });
+
+describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
+  it("a look the server locks opens the offer naming it and is never sent; the request keeps No style", async () => {
+    stub((url) => {
+      if (url === "/api/facts/3/picture-options") return options({ looks: { locked: ["comic"], freePictureOpensLooks: false } });
+      if (url === "/api/facts/3/member-pictures") return [202, { picture: picture("queued"), credits: 1 }];
+      return undefined;
+    });
+    renderFlow();
+    await ready();
+    const select = screen.getByTestId("ai-picture-style");
+    await waitFor(() => expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toContain("Comic (Legendary)"), S);
+    fireEvent.change(select, { target: { value: "comic" } });
+    expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Go Legendary to make Overhypes in Comic.");
+    fireEvent.click(screen.getByText("Not now"));
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]).toMatchObject({ lookStyleId: null });
+  });
+
+  it("while the next Overhype is free, the picker says every look is open", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? options({ nextIsFree: true, looks: { locked: [], freePictureOpensLooks: true } }) : undefined));
+    renderFlow();
+    expect((await screen.findByTestId("ai-picture-style-free-line", {}, S)).textContent)
+      .toBe("Your free Overhype can use any look. After that, looks come with Legendary.");
+  });
+
+  it("a look refused by the server shows its words and opens the offer naming it", async () => {
+    const words = "That look comes with Legendary. Pick No style, or go Legendary for every look.";
+    stub((url) => {
+      if (url === "/api/facts/3/picture-options") return options({ looks: { locked: [], freePictureOpensLooks: true } });
+      if (url === "/api/facts/3/member-pictures") return [403, { error: "look_members_only", message: words, memberMessage: words }];
+      return undefined;
+    });
+    renderFlow();
+    await ready();
+    fireEvent.change(screen.getByTestId("ai-picture-style"), { target: { value: "comic" } });
+    fireEvent.click(confirm());
+    // The open offer hides the page from the accessibility tree, so the alert is found by its words.
+    expect((await screen.findByText(words, {}, S)).getAttribute("role")).toBe("alert");
+    expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Go Legendary to make Overhypes in Comic.");
+  });
+});

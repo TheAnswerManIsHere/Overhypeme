@@ -783,6 +783,23 @@ other, save that a paid membership invoice will grant credits (increment 5).
   `redo`; `GET /users/me/ai-images?imageType=member_picture` carries
   `redoSince` for the Library tile; `GET /stripe/subscription` carries
   `redo` for the Profile. Rule: `artifacts/api-server/src/lib/credits/redo.ts`.
+- **Members-only looks** (Phase 17 plan 3, increment 2, L1-L4; Q80: 3;
+  migration 0237). `look_styles.members_only` (default true, so a new look is
+  locked until opened) marks the five styled looks; photoreal is open. A
+  member picks one with the grid feature `styled_looks` (Legendary, admin), or
+  for the picture whose spend draws their `free_grant` lot, the one definition
+  of "free picture" (a redo Hy, a bought Hy and an admin grant are not). The
+  decision is made in `buildAndEnqueueImagePromptAttempt`'s account-locked
+  transaction, on the kind of lot `spendPictureCredit` actually drew, so two
+  requests cannot both ride one free Hy; a refusal rolls the admission back.
+  The command refuses early, before the photo check, with the same predicate
+  the picker reads (`artifacts/api-server/src/lib/memberPictures/looks.ts`, `mayPickMembersOnlyLook`), after both
+  replay checks. The entitlement is read once at admission (the route's
+  `mayUseStyledLooks`), so a picture in flight finishes if membership ends,
+  and a picture already made in a look stays. Refusal: 403
+  `look_members_only` with its member words. `GET
+  /facts/:factId/picture-options` carries `looks: { locked,
+  freePictureOpensLooks }`; the picker never derives a lock from the tier.
 - **A broken picture** (section D) is not the redo: one that never arrived is
   returned automatically; one that arrived unusable reaches support through
   "Something wrong with this picture?", which opens the contact form with the

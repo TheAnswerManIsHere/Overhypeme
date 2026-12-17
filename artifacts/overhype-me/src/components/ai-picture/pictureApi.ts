@@ -36,6 +36,12 @@ export interface PictureOptions {
     /** The tick's words and version (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5): shown as served, and the version sent back. */
     tick?: { version: string; person: string; pet: string };
   };
+  /**
+   * Members-only looks (Phase 17 plan 3, L4): the looks this member may not pick now, and whether their free
+   * Overhype opens every look. The server's answer; the page never derives a lock from the tier. Absent from
+   * an older server: nothing locked.
+   */
+  looks?: { locked: string[]; freePictureOpensLooks: boolean };
 }
 
 export interface LookStyle {

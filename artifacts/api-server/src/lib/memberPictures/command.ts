@@ -21,7 +21,8 @@ import { RenderStyleRefusedError } from "../imagePrompt/styleResolution";
 import { analyzeSourceImage } from "../sourceImageAnalysis";
 import { userOwnsUpload } from "../uploadOwnership";
 import { clampPronouns, PROMPT_IDENTITY_SNAPSHOT_VERSION, reducePromptName, type PromptIdentitySnapshot } from "../imagePrompt/promptIdentity";
-import { creditBalance } from "../credits/ledger";
+import { creditBalance, nextPictureIsFree } from "../credits/ledger";
+import { lookIsMembersOnly, mayPickMembersOnlyLook, STYLED_LOOK_REFUSED_MESSAGE, StyledLookRefusedError } from "./looks";
 import { NoCreditError } from "../credits/pictures";
 import { CreditModeUnreadableError } from "../credits/mode";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
@@ -71,6 +72,7 @@ type MemberPictureErrorCode =
   | "too_many_in_progress"
   | "temporarily_unavailable"
   | "ai_paused"
+  | "look_members_only"
   | (typeof SOMEONE_ELSE_REFUSALS)[keyof typeof SOMEONE_ELSE_REFUSALS]["error"];
 
 /** A request refused with a reason a person can act on. `status` is the HTTP status a route sends. */
@@ -139,6 +141,11 @@ export interface MemberPictureCommand {
   /** Whether this member may leave "overhype.me" off (`remove_watermark`), as the route resolved it. */
   mayRemoveWatermark?: boolean;
   /**
+   * Whether this member holds `styled_looks` (Legendary, admin), as the route resolved it, once, at admission
+   * (Phase 17 plan 3, L3). Absent is false: a members-only look is then admitted only on the free Hy.
+   */
+  mayUseStyledLooks?: boolean;
+  /**
    * The request's country as the edge reported it (`someoneElse.ts`); null or
    * absent when none was supplied. Read only for Someone Else, and never part
    * of what the request asks for: a resend from elsewhere is the same picture.
@@ -159,7 +166,7 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
-  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, country: _c, ...asked } = cmd;
+  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, mayUseStyledLooks: _s, country: _c, ...asked } = cmd;
   // The subject carries the tick's wording version when the page sent one
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5), so it is fingerprinted with it.
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
@@ -190,6 +197,9 @@ async function existingHandle(cmd: MemberPictureCommand): Promise<MemberPictureH
 const friendPhotoRefusal = (reason: FriendPhotoUnavailableError["reason"]) => reason === "closed"
   ? new MemberPictureError("friend_photo_closed", new FriendPhotoUnavailableError("closed").message, 409)
   : new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
+
+/** A members-only look this member may not pick now (Phase 17 plan 3, L1, L2): a coded 403. */
+const styledLookRefusal = () => new MemberPictureError("look_members_only", STYLED_LOOK_REFUSED_MESSAGE, 403);
 
 const noCredit = (balance: number) => new MemberPictureError("no_credit", new NoCreditError(balance).message, 402);
 /** Which credits count could not be read (the stored Stripe mode): refused, never guessed, and nothing spent. Anything else is returned as it is, to be thrown. */
@@ -305,6 +315,20 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     throw noCredit(balance);
   }
 
+  // Members-only looks, refused early (Phase 17 plan 3, L2): before the photo check, so a refusal the
+  // early check can see makes no AI call. The same predicate as the picker's answer (L4). The spend
+  // re-decides on the lot it actually draws (L1). A retry of a free styled picture whose Hy is already
+  // spent is that picture, so its identity is read again before refusing.
+  const styledLooks = cmd.mayUseStyledLooks === true;
+  if (!styledLooks && await lookIsMembersOnly(cmd.lookStyleId)) {
+    const nextIsFree = await nextPictureIsFree(cmd.userId).catch((err: unknown) => { throw unreadableModeRefusal(err); });
+    if (!mayPickMembersOnlyLook({ styledLooks, nextIsFree })) {
+      const first = await existingHandle(cmd);
+      if (first) return first;
+      throw styledLookRefusal();
+    }
+  }
+
   const [member] = await db.select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns })
     .from(usersTable).where(eq(usersTable.id, cmd.userId)).limit(1);
 
@@ -379,6 +403,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
           friendUpload: friend ? cmd.uploadKey : null,
           referenceUrl: storedSomeone ? referenceImageUrl : null,
           watermark: cmd.watermark ?? null,
+          styledLooks,
         },
       });
       referenceRecorded = true;
@@ -397,13 +422,14 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       // the first's unique (account, request id). Either way it re-reads its
       // identity first and answers with the first's picture (Codex review,
       // PR #1300); a different command still gets the refusal.
-      const sameCommand = err instanceof NoCreditError || err instanceof TooManyPicturesInProgressError
+      const sameCommand = err instanceof NoCreditError || err instanceof TooManyPicturesInProgressError || err instanceof StyledLookRefusedError
         || (err as { code?: string }).code === "23505" || /UQ_ipa_member_request/.test(String((err as Error).message));
       if (sameCommand) {
         const first = await existingHandle(cmd);
         if (first) return first;
       }
       if (err instanceof NoCreditError) throw noCredit(err.balance);
+      if (err instanceof StyledLookRefusedError) throw styledLookRefusal();
       if (err instanceof TooManyPicturesInProgressError) throw new MemberPictureError("too_many_in_progress", err.message, 429);
       throw unreadableModeRefusal(err);
     }

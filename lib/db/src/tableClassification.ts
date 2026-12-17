@@ -85,7 +85,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
     // Seeded by migration 0057 onward; no admin route writes it.
     columns: {
       key: ["id"],
-      code: ["label", "description", "prompt_suffix", "prompt_suffix_reference", "preview_image_path", "sort_order", "is_active"],
+      code: ["label", "description", "prompt_suffix", "prompt_suffix_reference", "preview_image_path", "sort_order", "is_active", "members_only"],
       admin: [],
       runtime: ["created_at", "updated_at"],
     },

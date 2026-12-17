@@ -20,6 +20,12 @@ export const lookStylesTable = pgTable("look_styles", {
   previewImagePath: text("preview_image_path"),
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
+  /**
+   * Chosen only with Legendary (the grid feature `styled_looks`), or for the picture a member's free Hy pays
+   * for (migration 0237; Phase 17 plan 3, L1; Q80: 3). Locked by default, so a look added later is
+   * members-only until someone opens it. `config/imageStyles.ts` carries the code copy.
+   */
+  membersOnly: boolean("members_only").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -154,7 +154,9 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   include(s.entitlementGridRevisionTable, { id: "keep", revision: "keep" }),
   include(s.lookStylesTable, {
     id: "keep", label: "keep", description: "keep", promptSuffix: "keep", promptSuffixReference: "keep",
-    previewImagePath: "media", sortOrder: "keep", isActive: "keep", createdAt: "keep", updatedAt: "keep",
+    previewImagePath: "media", sortOrder: "keep", isActive: "keep",
+    // Newer than the stored export (migration 0237): not read from it; the column takes its default, locked.
+    membersOnly: "drop", createdAt: "keep", updatedAt: "keep",
   }),
   include(s.falPricingCacheTable, {
     endpointId: "keep", unitPrice: "keep", unit: "keep", currency: "keep", fetchedAt: "keep",
