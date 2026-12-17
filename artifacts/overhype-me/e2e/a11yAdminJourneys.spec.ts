@@ -118,6 +118,10 @@ test.describe("keyboard journeys: Users", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("member-tab-billing")).toBeFocused();
     await expect(page.getByTestId("member-tab-billing")).toHaveAttribute("aria-selected", "true");
+    // The Billing tab loads its payment history after it opens, and what loads
+    // (its rows, a Show more) adds Tab stops: walk it once it has loaded, or the
+    // forward and backward walks see different stops (CI Phase 2a, Issue #1971).
+    await expect(page.getByText("Loading the payment history…")).toHaveCount(0, { timeout: 15_000 });
     await walkClean(page, "the member sheet", (await markTopWindow(page))!);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
