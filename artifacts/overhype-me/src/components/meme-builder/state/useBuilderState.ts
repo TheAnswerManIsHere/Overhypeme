@@ -1,9 +1,9 @@
 /**
- * Reducer-backed state for the meme builder. Centralized so behavior matrix
- * cells, tests, and the live preview all read from one source.
+ * Reducer-backed state for the meme builder. Centralized so tests and the
+ * live preview all read from one source.
  *
- * The reducer is intentionally small: most decisions live in behaviorMatrix.ts.
- * This file just owns "what the user has typed/picked so far".
+ * The reducer is intentionally small: it owns "what the user has typed/picked
+ * so far".
  */
 
 import { useReducer } from "react";

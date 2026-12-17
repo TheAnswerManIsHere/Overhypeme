@@ -55,7 +55,7 @@ Two senses, told apart by context:
 
 1. **An Overhype (a member's AI picture of a fact)**, since 2026-11-28. It is
    drawn from one of the fact's gags with the member's own photo of themselves
-   or their pet, costs one credit, and is made from the fact page's "Overhype
+   or their pet, costs 1 Hy, and is made from the fact page's "Overhype
    me". It has its own page at `/o/:slug`, public or private like a meme, and
    can be turned into a meme. Stored as a `user_ai_images` row of
    `image_type = 'member_picture'`; the generation attempt is its record of how
@@ -151,9 +151,9 @@ by [rendering](#rendering) itself, based on whichever
 
 ### Submitter
 
-The account credited with submitting a fact. Not always a real end user: an
-admin-console [bulk import](#bulk-import) attributes the acting admin as
-submitter, and an API-key import has **no** submitter at all.
+The account credited with submitting a fact: the signed-in member who wrote
+it. Facts that came in through the removed [bulk import](#bulk-import) may
+credit the admin who ran it, or, from an API-key import, no submitter at all.
 → [2-content-lifecycle](../manual/2-content-lifecycle.md)
 
 ### Preview
@@ -188,21 +188,18 @@ sign in and browse, and every write is refused.
 
 ### Bulk import
 
-Turning a batch of fact texts into pending reviews in one action — from the
-admin console (JSON, CSV, or one per line) or programmatically via API key
-(with an optional dry-run). **Importing only loads the review queue; it never
-publishes anything.**
-→ [2-content-lifecycle](../manual/2-content-lifecycle.md#for-the-admin-bulk-import)
+**Removed.** Turning a batch of fact texts into pending reviews in one action,
+from the admin console or programmatically via API key. A signed-in member's
+submission is now the only way a fact comes in; facts imported before the
+removal remain.
+→ [2-content-lifecycle](../manual/2-content-lifecycle.md#what-it-does)
 
 ### Exact-text dedupe
 
-The check both [bulk import](#bulk-import) paths run before inserting: skip any
-text that, after normalization, already exists as a fact row or a pending
-review. Deliberately narrower and stricter than
-[duplicate detection](#duplicate-detection) — it catches identical text, not a
-reworded near-match, and it skips silently rather than flagging a human,
-because an exact match leaves nothing to judge.
-→ [2-content-lifecycle](../manual/2-content-lifecycle.md#for-the-admin-bulk-import)
+**Removed with [bulk import](#bulk-import)**, whose two paths skipped any text
+that already existed after normalization. Submission now refuses identical
+wording outright instead (see [duplicate detection](#duplicate-detection)).
+→ [2-content-lifecycle](../manual/2-content-lifecycle.md#for-the-submitter-writing-a-fact)
 
 ### Duplicate detection
 
@@ -217,6 +214,38 @@ when triage opens a review with no usable verdict, and stores it on the review
 (`pending_reviews.duplicate_outcome`); the submit page shows a preview of the
 same verdict. **Advisory, never a gate.**
 → [architecture-map](./architecture-map.md)
+
+### Hypium
+
+What an AI picture is paid with, written "Hypium" as a mass noun and "Hy"
+after a number: 1 Hy, one picture (Q44, David 2026-12-12; the code calls it a
+[credit](#credit)). Never "Hypiums" or "a Hypium". In the lore it is an element:
+symbol Hy, atomic number ∞, atomic mass Exaggerated, naturally occurring only in
+Legends; its icon is a six-sided coin stamped Hy, drawn soft for the balance,
+thick on Pricing and as a stack on packs (Q52). An account has one balance,
+which never expires: the sum of its `credit_ledger` rows. Hypium comes free
+once (when the account is first verified), in a [Hypium pack](#hypium-pack),
+or with a membership, and an admin can add or remove it with a note. Separate
+from the [membership tier](#membership-tier): Hypium never makes an account
+Legendary, and being Legendary is not a balance. A build check
+(`scripts/check-currency-word.mjs`) refuses "credit" in text a person reads.
+→ [membership-entitlements](./membership-entitlements.md#credits)
+
+### Hypium pack
+
+A one-time purchase of [Hypium](#hypium): $2.99 for 10 Hy at launch prices
+(Q48: 1), with several packs in one checkout (Plan 2, increment 2). Stored as a
+`credit_purchases` row of kind `pack`.
+
+### Redo
+
+A Legendary member's once-a-membership-month return of one Overhype delivered
+that month, for 1 Hy back (David, 2026-12-13; Q64: 2, Q66: 2). The Overhype
+stays, links and all (Q69: 2). The *membership month* runs from the member's
+`users.legendary_since`, the start of their uninterrupted Legendary
+membership. A `redo_grant` lot in `credit_ledger`; the rule is
+`artifacts/api-server/src/lib/credits/redo.ts`. Built in Phase 17 plan 2,
+increment 3.
 
 ### Ingestion funnel
 
@@ -236,7 +265,7 @@ The staged, cost-gated approval workflow for submissions, living in
 `pending_reviews` with a `review_workflow_stage`. Four steps (migration 0155;
 plan `docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md`, 1D): `triage → reading →
 gags → test_renders`, ending `approved` or `rejected`; Reject is on every step
-until a fact goes live. The Reading step shows the reading's draft humor note
+until a fact goes live. The `reading` stage's step, labelled Analysis on screen, shows the reading's draft humor note
 and the reference research it was written from; the taxonomy runs beside
 moderation and gates nothing. No render runs in triage or reading.
 From the Gags step on, each saved gag version gets one male render
@@ -529,7 +558,7 @@ outcome: `ok` (its output became the fact's taxonomy), `failed`, or
 `discarded` (the fact changed while the call ran). A run starts at
 [provisional approval](#provisional-approval), or when an admin asks: a
 **Re-run** on one fact's sheet, or a bulk **Re-run taxonomy** over a
-selection in the Facts list. A run replaces the taxonomy whole. The fact sheet's *Reading and taxonomy* tab
+selection in the Facts list. A run replaces the taxonomy whole. The fact sheet's *Analysis and taxonomy* tab
 shows the taxonomy read-only, with the run history.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
@@ -626,7 +655,7 @@ without an approved gag** — the database itself refuses.
 
 ### Candidate Visual Concepts
 
-AI-drafted `{title, whyItWorks, sceneDescription}` options shown to a moderator
+AI-drafted `{title, whyItWorks, sceneDescription, bubbles}` options shown to a moderator
 to avoid blank-page authoring. A moderator uses one **whole** on a gag —
 instead of the default gag, as an additional gag, or in place of a named one —
 never partially merged into what's already there; it is saved as that gag's
@@ -635,28 +664,27 @@ pending change.
 
 ### Visual planner
 
-The frontier-model step (`generateImagePromptPlan`) that realizes the Visual
-Concept into a structured plan. **The plan call itself throws** on
-unrecoverable failure (`ImagePromptError`, caught by the async worker) — the
-no-throw guarantee belongs to a narrower piece inside it, engine resolution
-(`resolveImagePromptLLMSettings`), which falls back to the default utility
-LLM with a recorded reason rather than failing the whole plan over an engine
-problem.
+**Removed.** The frontier-model step (`generateImagePromptPlan`) that once
+realized the Visual Concept into a structured plan. There is no render planner
+since the switch (plan `PLAN_GAG_DIRECT_RENDER.md`, D; David, 2026-11-17): no AI
+call per picture, and the selected [gag](#gag) is compiled directly. Attempts
+it made keep their stored plan, readable but never compiled again.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Compiler
 
-The deterministic `compileForSubjectRenderMode` step that turns the plan into
-the engine prompt and owns identity/reference/text-policy language. The current
-image render path.
+The deterministic `compileDirect` step (`imagePrompt/compilers/nanoBanana2.ts`)
+that turns the selected [gag](#gag)'s scene, bubbles and cast directly into the
+engine prompt, one compiler for every engine, and owns the
+identity/reference/text-policy language. The current image render path.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Compiled prompt
 
-The final text sent to the image engine. An admin can preview it, but the
-preview runs the same non-deterministic model call a real render does — so it
-is a faithful preview of the *shape* of what will be sent, not a promise of
-byte-identical wording.
+The final text sent to the image engine. An admin can preview it; the preview
+makes no model call (`imagePrompt/preview.ts` compiles the one selected gag
+directly), so it shows the prompt a render of the same gag, photo, look,
+controls and wording sends.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Render mode
@@ -970,8 +998,7 @@ Tags on a fact, AI-suggested at submission and editable by the submitter —
 the only place they are generated; moderation edits them by hand and
 generates none (David, 2026-11-24).
 Browsing them happens two ways — a [hashtag pill](#hashtag-pill) on a fact card
-runs a search, and the [Facts page](#facts-page)'s hashtag rail and [Trending
-Topics](#trending-topics) strip filter the open tab in place. There is **no
+runs a search, and the [Facts page](#facts-page)'s hashtag rail filters the open tab in place. There is **no
 dedicated hashtag directory page**; the unreachable one in the code was
 deleted in launch Phase 4, removal 7 (ledger [`docs/retired/README.md`](../retired/README.md)).
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md), [public-site-and-sharing](./public-site-and-sharing.md)
@@ -979,32 +1006,34 @@ deleted in launch Phase 4, removal 7 (ledger [`docs/retired/README.md`](../retir
 ### Hashtag pill
 
 A tappable hashtag on a [fact card](#fact-card). Tapping one leaves the page
-for a search on that tag — unlike [Trending Topics](#trending-topics), which
-filters in place.
+for a search on that tag — unlike the Facts page's hashtag rail
+([Trending Topics](#trending-topics)), which filters in place.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Trending Topics
 
-The [Facts page](#facts-page)'s strip (with the hashtag rail) that filters
-whichever tab is open **in place**, without navigating away. The other half of hashtag browsing, beside
-the [hashtag pill](#hashtag-pill)'s search. Its tags are ordered by the summed
-[heat](#heat) of their live facts, fact count breaking ties.
+The retired name of the [Facts page](#facts-page)'s separate hashtag strip;
+the strip is gone. The hashtag rail under the tabs (behind **# Tags** on a
+phone) now does its job: it filters whichever tab is open **in place**, without
+navigating away, its tags ordered by the summed [heat](#heat) of their live
+facts, fact count breaking ties. The other half of hashtag browsing, beside the
+[hashtag pill](#hashtag-pill)'s search.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Library
 
-Your own private collection — facts you submitted or liked, memes and images
-you made, your search history — visible only to you. Overhype.me has **no
-public profile pages**, so this is the only rounded-up per-person view that
-exists, and it exists only for yourself.
+Your own private collection — your Overhypes, memes and photos, facts you liked
+or submitted, your search history, and what you recently deleted — visible only
+to you (`/library`). The only public per-person view is a creator's page
+(`/@handle`), which lists just their public memes, Overhypes and approved facts.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Rich preview
 
-The image/title/description card that appears when a **meme** link is shared
-into a chat app or social post (the OG card). Respects the same privacy rule
-the meme does, and exists **only** for meme links — sharing a fact, a search,
-or the home page produces no rich preview. Not to be confused with
+The image/title/description card that appears when a **meme** or **Overhype**
+link is shared into a chat app or social post (the OG card). Respects the same
+privacy rule the item does, and exists **only** for those links — sharing a
+fact, a search, or the home page produces no rich preview. Not to be confused with
 [Preview](#preview), the submit-form step.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
@@ -1054,7 +1083,7 @@ earns a fact credit once per item and kind. The [Facts page](#facts-page)'s
 Hot Now tab (`sort=trending`) lists only facts whose stored heat is above zero,
 by heat now, Wilson breaking ties — a fact credited once stays, sinking as it
 decays, and an unheated fact is not on it; ten such facts make Hot Now the tab
-the bare Facts address opens. [Trending Topics](#trending-topics) follow it
+the bare Facts address opens. The hashtag rail ([Trending Topics](#trending-topics)) follows it
 too, falling back to fact count where nothing has heat; [Wilson](#wilson-score)
 stays the all-time ranking. The admin Facts list shows each fact's heat now and the
 credited reactions, shares and makes behind it, and can be ordered hottest
@@ -1072,10 +1101,11 @@ first (Issue #1616). Launch Phase 6 (migration 0200; `artifacts/api-server/src/l
 
 ### Activity feed
 
-A signed-in user's personal record of what happened to things *they* submitted
-— a fact or comment approved or rejected. It deliberately never reports
-reactions *received*: a reaction someone gave your content never appears
-there.
+A signed-in member's record of the outcomes of what they sent and of what
+happened to them or their content (launch Phase 17, plan 1, increment 6):
+one entry per occurrence, stored as structured data and worded when read.
+Reactions received are grouped per item per UTC day and counted, never
+attributed. The member's own just-done actions are kept but never listed.
 → [community-and-engagement](./community-and-engagement.md)
 
 ---
@@ -1097,27 +1127,31 @@ the session.
 The free tier: the derived `registered` [membership tier](#membership-tier) —
 **not** simply "has an account." An [unregistered](#unregistered) account
 also has a row in the users table but is a distinct auth state the tier
-derivation deliberately never promotes out of, precisely so an admin-created
-unregistered account doesn't silently gain Registered's capabilities. A
+derivation deliberately never promotes out of, precisely so an unregistered
+account doesn't silently gain Registered's capabilities. A
 Registered user can submit facts, comment, rate, and build
 [photo memes](#photo-meme).
 → [membership-entitlements](./membership-entitlements.md)
 
 ### Unregistered
 
-A distinct, persisted account state below Registered — reachable only when an
-admin creates an account that way, not the normal signup default, and not the
-same thing as being signed out or having skipped [onboarding](#onboarding).
+A distinct state below Registered: the `unregistered` value of the tier
+enum, which the derivation never produces and never promotes out of. Nothing
+in the code writes it to an account today (new accounts start `registered`);
+it is the tier a signed-out visitor is treated as. Not the same thing as
+having skipped [onboarding](#onboarding).
 → [membership-entitlements](./membership-entitlements.md)
 
 ### Legendary
 
-The paid tier: credits every month, no Overhype.me watermark, private memes
-and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
+The paid tier: Hypium (every month on Monthly, up front on Annual) and the
+perks Pricing lists from `LEGENDARY_PERKS`: no Overhype.me watermark on memes
+and Overhypes, private memes and Overhypes, a monthly [redo](#redo), a higher daily meme save limit, no
+ads, and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
 email is free for everyone). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in
-launch Phase 4; Phase 7 brings AI pictures back on credits, which anyone can
-buy and membership adds monthly: [product strategy](./product-strategy.md#what-is-paid).)
+launch Phase 4; Phase 7 brings AI pictures back on Hypium (then called credits), which anyone can
+buy and membership adds with every payment: [product strategy](./product-strategy.md#what-is-paid).)
 Bought as a monthly or annual subscription, held from an earlier
 [Legendary for Life](#legendary-for-life) purchase, or comped by an admin.
 → [membership-entitlements](./membership-entitlements.md)
@@ -1287,21 +1321,17 @@ regardless of what the column says.
 
 ### Credit
 
-What an AI picture is paid with: one credit, one picture (launch Phase 7,
-[product strategy](./product-strategy.md#what-is-paid)). An account has one
-balance, which never expires: the sum of its `credit_ledger` rows. Credits come
-free once (when the account is first verified), in a pack, or with a membership,
-and an admin can add or remove them with a note. Separate from the
-[membership tier](#membership-tier): credits never make an account Legendary,
-and being Legendary is not a balance.
-→ [membership-entitlements](./membership-entitlements.md#credits)
+The code's name for [Hypium](#hypium): tables (`credit_ledger`,
+`credit_purchases`), columns, ledger kinds, routes and Stripe metadata keys keep
+"credit"; nothing a person reads does (Phase 17 plan 2, increment 1).
+→ [Hypium](#hypium)
 
 ### Credit lot
 
-One grant of credits, remembered with its source (the free credit, a pack's
+One grant of [Hypium](#hypium), remembered with its source (the free Hy, a pack's
 payment, a membership invoice, an admin's addition). Spending and removals draw
 on the oldest lots first and name the lot they drew on, so the ledger can say
-how many of a purchase's credits are unspent, which a refund of that purchase
+how many of a purchase's Hy are unspent, which a refund of that purchase
 needs.
 → [membership-entitlements](./membership-entitlements.md#credits)
 
@@ -1477,9 +1507,8 @@ flight. The queue table alone can't distinguish "about to be claimed" from
 
 ### Bulk Media Backfill
 
-The admin panel (under Taxonomy Health) driving the corpus-wide AI-meme
-backfill queue (its stock-image half went with Pexels, launch Phase 4) — a second reference implementation of the
-[two-altitude](#two-altitudes) contract.
+**Retired** (it went with Taxonomy Health). It was the admin panel driving the
+corpus-wide AI-meme backfill queue. Kept so older links resolve.
 → [architecture-map](./architecture-map.md#async-jobs-and-queues)
 
 ### Skipped

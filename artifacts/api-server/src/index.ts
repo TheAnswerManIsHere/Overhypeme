@@ -441,6 +441,41 @@ function scheduleCostLedger() {
   });
 }
 
+// Every five minutes (Phase 17 plan 1, increment 6c): the Activity feed's entries for credits, Overhypes and
+// membership, read from the permanent record after commit (lib/activityPass.ts). Safe on several instances at
+// once: every entry has its occurrence identity, and the watermark only moves forward.
+function scheduleActivityPass() {
+  scheduleRecurringTask({
+    cadenceMs: 5 * 60 * 1000,
+    steps: [
+      {
+        id: "activity_pass",
+        run: async () => {
+          const counts = await (await import("./lib/activityPass")).runActivityPass();
+          if (Object.values(counts).some((n) => n > 0)) logger.info({ counts }, "[activity] recurring pass wrote entries");
+        },
+        failureMessage: "[activity] recurring pass failed",
+      },
+    ],
+  });
+}
+
+// Daily (Issue #1921): fill in the facts older Hypium history lines name — a pack's count, a membership's plan,
+// why Hypium moved — from the records that establish them (lib/credits/historyFill.ts). Idempotent and safe on
+// several instances: every write only fills a missing fact.
+function scheduleCreditHistoryFill() {
+  scheduleRecurringTask({
+    cadenceMs: 24 * 60 * 60 * 1000,
+    steps: [
+      {
+        id: "credit_history_fill",
+        run: async () => (await import("./lib/credits/historyFill")).scheduledCreditHistoryFill(),
+        failureMessage: "[credit-history] fill pass failed",
+      },
+    ],
+  });
+}
+
 function scheduleFingerprintFill() {
   scheduleRecurringTask({
     cadenceMs: HOURLY_MS,
@@ -767,6 +802,8 @@ import("./lib/membershipSchedules")
   .then((m) => m.scheduleMembershipJobs())
   .catch((err: unknown) => logger.error({ err }, "Membership job scheduling failed"));
 scheduleFingerprintFill();
+scheduleActivityPass();
+scheduleCreditHistoryFill();
 scheduleCostLedger();
 // When monitoring of each recurring task began (launch Phase 16): the health
 // check's reference for a task that has not completed a run yet.

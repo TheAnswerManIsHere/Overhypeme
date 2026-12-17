@@ -1,5 +1,5 @@
 /**
- * @purpose The pricing page's behaviour (#1447): every price, credit count and cost per Overhype comes from Stripe's catalogue; the Legendary button submits exactly the price its switch shows; a failed or empty catalogue is unavailable with a retry and enables no purchase; the account strip never shows a value it has not read; the membership label takes the application record over the Stripe mirror; the pack return confirms even when the catalogue fails; the dropped claims are gone.
+ * @purpose The pricing page's behaviour (#1447; Phase 17, Plan 2, B7): every price, Hy count and saving comes from Stripe's catalogue, monthly is shown first and recommended, and no cost per picture is printed; the Legendary button goes to the checkout page for exactly the price its switch shows; a failed or empty catalogue is unavailable with a retry and enables no purchase; the account strip never shows a value it has not read; the membership label takes the application record over the Stripe mirror; the pack return confirms even when the catalogue fails; the dropped claims are gone.
  * @subsystem membership
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,14 +23,15 @@ function render(ui: ReactElement) {
   return rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 }
 
-const membership = (meta: Record<string, string> = { overhype_credits_monthly: "40", overhype_credits_annual: "400" }) => ({
+// The launch catalogue (Phase 17, Plan 2, B8): Legendary $4.99 a month with 20 Hy, $39.99 a year with 240; a pack $2.99 for 10.
+const membership = (meta: Record<string, string> = { overhype_credits_monthly: "20", overhype_credits_annual: "240" }) => ({
   id: "prod_legendary", name: "Legendary", description: null, metadata: { overhype_membership: "true", ...meta },
   prices: [
-    { id: "price_m", unit_amount: 399, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
-    { id: "price_y", unit_amount: 2499, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
+    { id: "price_m", unit_amount: 499, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
+    { id: "price_y", unit_amount: 3999, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
   ],
 });
-const pack = { id: "prod_pack", name: "Pack", description: null, metadata: { overhype_credit_pack: "true", overhype_credits: "30" }, prices: [{ id: "price_pack", unit_amount: 499, currency: "usd", recurring: null }] };
+const pack = { id: "prod_pack", name: "Pack", description: null, metadata: { overhype_credit_pack: "true", overhype_credits: "10" }, prices: [{ id: "price_pack", unit_amount: 299, currency: "usd", recurring: null }] };
 
 type Reply = { status?: number; body?: unknown; pending?: boolean; reject?: boolean };
 let routes: Record<string, Reply>;
@@ -63,83 +64,95 @@ function signIn(tier: "registered" | "legendary") {
 }
 
 describe("Pricing — offers come from the catalogue", () => {
-  it("shows the pack, annual by default, and monthly on the switch, each figure derived from Stripe", async () => {
+  it("shows the pack, monthly first and recommended, and annual on the switch, each figure and saving computed from Stripe, with no cost per picture", async () => {
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$4.99"));
-    expect(screen.getByTestId("pricing-offer-pack-per").textContent).toBe("17¢ per Overhype");
-    expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$24.99/yr");
-    expect(screen.getByTestId("pricing-offer-legendary-per").textContent).toBe("6¢ per Overhype");
-    expect(within(card("legendary")).getByText("Save 48%")).toBeTruthy();
-    expect(card("legendary").textContent).toContain("400 credits up front, billed yearly.");
+    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$2.99"));
+    expect(screen.getByTestId("pricing-offer-pack-terms").textContent).toBe("One payment, no subscription.");
+    expect(card("pack").textContent).toContain("10 Hy, bought once. Hy never expire.");
+    expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$4.99/mo");
+    expect(screen.getByTestId("pricing-offer-legendary-terms").textContent).toBe("Billed monthly. Cancel any time.");
+    expect(within(card("legendary")).getByText("Recommended")).toBeTruthy();
+    // Perks first, then the Hy: 20 Hy is two packs' $5.98, so $4.99 saves 17%.
+    expect(card("legendary").textContent).toContain("No watermark, no ads, private memes and Overhypes. 20 Hy every month — twice a pack. One redo each membership month. Save 17% on included Hy versus packs. Hy never expire.");
 
-    fireEvent.click(screen.getByTestId("pricing-interval-month"));
-    expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$3.99/mo");
-    expect(screen.getByTestId("pricing-offer-legendary-per").textContent).toBe("10¢ per Overhype");
-    expect(card("legendary").textContent).toContain("40 credits every month.");
-    expect(within(card("legendary")).queryByText(/Save/)).toBeNull();
+    fireEvent.click(screen.getByTestId("pricing-interval-year"));
+    expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$39.99/yr");
+    expect(screen.getByTestId("pricing-offer-legendary-terms").textContent).toBe("Billed yearly. Cancel any time.");
+    // Twelve monthly payments are $59.88, so $39.99 saves 33%.
+    expect(within(card("legendary")).getByText("Save 33%")).toBeTruthy();
+    expect(card("legendary").textContent).toContain("240 Hy up front. One redo each membership month. Save 33% versus 12 monthly payments. Hy never expire.");
 
+    expect(document.body.textContent).not.toMatch(/per Overhype|¢/);
     const dollars = new Set(document.body.textContent!.match(/\$\d+(\.\d\d)?/g));
-    expect([...dollars].sort()).toEqual(["$0", "$3.99", "$4.99"].sort());
+    expect([...dollars].sort()).toEqual(["$0", "$2.99", "$39.99"].sort());
   });
 
-  it("omits the cost per Overhype when Stripe carries no credit count", async () => {
+  it("shows no saving where the catalogue saves nothing", async () => {
+    const flat = {
+      ...membership(),
+      prices: [
+        { id: "price_m", unit_amount: 598, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
+        { id: "price_y", unit_amount: 7176, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
+      ],
+    };
+    routes["/api/stripe/plans"] = { body: { plans: [flat, pack] } };
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$5.98/mo"));
+    expect(card("legendary").textContent).not.toMatch(/Save/);
+    fireEvent.click(screen.getByTestId("pricing-interval-year"));
+    expect(card("legendary").textContent).not.toMatch(/Save/);
+  });
+
+  it("states no Hy figure when Stripe carries no Hy count", async () => {
     routes["/api/stripe/plans"] = { body: { plans: [membership({})] } };
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$24.99/yr"));
-    expect(screen.queryByTestId("pricing-offer-legendary-per")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$4.99/mo"));
+    expect(card("legendary").textContent).not.toMatch(/\d+ Hy/);
   });
 
-  it("the Legendary button submits the price the switch shows, to the membership route; the pack goes to the pack route", async () => {
+  /** Where a buy button took the browser: the checkout page, its price, and the attempt it minted. */
+  function checkoutTarget(): { path: string; price: string | null; attempt: string | null } {
+    const params = new URLSearchParams(window.location.search);
+    return { path: window.location.pathname, price: params.get("price"), attempt: params.get("attempt") };
+  }
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  it("the Legendary button goes to the checkout page for the price the switch shows, on a new attempt, and starts nothing itself (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2)", async () => {
+    signIn("registered");
+    routes["/api/member-pictures"] = { body: { credits: 0 } };
+    const { unmount } = render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("pricing-join"));
+    await waitFor(() => expect(checkoutTarget().path).toBe("/checkout"));
+    expect(checkoutTarget().price).toBe("price_m");
+    const first = checkoutTarget().attempt;
+    expect(first).toMatch(UUID);
+    // A double click is one press.
+    fireEvent.click(screen.getByTestId("pricing-join"));
+    expect(checkoutTarget().attempt).toBe(first);
+    expect(calls.some((c) => c.url.includes("/checkout"))).toBe(false);
+    unmount();
+
+    window.history.replaceState(null, "", "/pricing");
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("pricing-interval-year"));
+    fireEvent.click(screen.getByTestId("pricing-join"));
+    await waitFor(() => expect(checkoutTarget().price).toBe("price_y"));
+    expect(checkoutTarget().attempt).not.toBe(first);
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("the pack button goes to the checkout page for the pack's price", async () => {
     signIn("registered");
     routes["/api/member-pictures"] = { body: { credits: 0 } };
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
-    fireEvent.click(screen.getByTestId("pricing-join"));
-    await waitFor(() => expect(calls.find((c) => c.url === "/api/stripe/checkout")?.body).toMatchObject({ priceId: "price_y" }));
-    fireEvent.click(screen.getByTestId("pricing-interval-month"));
-    await waitFor(() => expect(screen.getByTestId("pricing-join")).not.toHaveProperty("disabled", true));
-    fireEvent.click(screen.getByTestId("pricing-join"));
-    await waitFor(() => expect(calls.filter((c) => c.url === "/api/stripe/checkout").map((c) => (c.body as { priceId: string }).priceId)).toEqual(["price_y", "price_m"]));
+    await waitFor(() => expect(screen.getByTestId("credit-pack-buy")).toBeTruthy());
     fireEvent.click(screen.getByTestId("credit-pack-buy"));
-    await waitFor(() => expect(calls.find((c) => c.url === "/api/stripe/credit-pack/checkout")?.body).toMatchObject({ priceId: "price_pack" }));
-    expect(calls.filter((c) => c.url === "/api/stripe/checkout").some((c) => (c.body as { priceId: string }).priceId === "price_pack")).toBe(false);
-  });
-
-  it("a buyer whose subscription can still bill is told they already have a membership, and Manage billing opens the portal in this tab (Phase 10, section D)", async () => {
-    // The page still offers Legendary: the purchase is minutes old and our records lag; Stripe, asked by the server, refuses.
-    signIn("registered");
-    routes["/api/member-pictures"] = { body: { credits: 0 } };
-    routes["/api/stripe/checkout"] = { status: 409, body: { error: "You already have a membership.", code: "membership_already_active" } };
-    routes["/api/stripe/portal"] = { body: { url: "https://billing.stripe.test/session" } };
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, set href(v: string) { assign(v); } });
-    render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
-    fireEvent.click(screen.getByTestId("pricing-join"));
-    const notice = await screen.findByTestId("pricing-already-member");
-    expect(notice.textContent).toContain("You already have a membership.");
-    expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByTestId("pricing-already-member-manage"));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://billing.stripe.test/session"));
-    expect(calls.some((c) => c.url === "/api/stripe/portal")).toBe(true);
-  });
-
-  it("a buyer who is not an allowed tester sees the testers-only line on both purchases, and can try again (Issue #1604, Q17: 1)", async () => {
-    signIn("registered");
-    routes["/api/member-pictures"] = { body: { credits: 0 } };
-    const refusal = { status: 403, body: { error: "Buying is open to testers only right now.", code: "test_purchases_not_allowed" } };
-    routes["/api/stripe/checkout"] = refusal;
-    routes["/api/stripe/credit-pack/checkout"] = refusal;
-    render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
-    for (const [testId, url] of [["pricing-join", "/api/stripe/checkout"], ["credit-pack-buy", "/api/stripe/credit-pack/checkout"]] as const) {
-      fireEvent.click(screen.getByTestId(testId));
-      // The page's one checkout alert, above the offers.
-      await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Buying is open to testers only right now."));
-      await waitFor(() => expect(screen.getByTestId(testId)).not.toHaveProperty("disabled", true));
-      fireEvent.click(screen.getByTestId(testId));
-      await waitFor(() => expect(calls.filter((c) => c.url === url)).toHaveLength(2));
-    }
+    await waitFor(() => expect(checkoutTarget()).toMatchObject({ path: "/checkout", price: "price_pack" }));
+    expect(checkoutTarget().attempt).toMatch(UUID);
+    expect(calls.some((c) => c.url.includes("/checkout"))).toBe(false);
+    window.history.replaceState(null, "", "/");
   });
 
   it("sends a signed-out buyer to sign-up (a device with no sign-in history, Issue #1541), and starts no checkout", async () => {
@@ -161,7 +174,7 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(calls.some((c) => c.url.includes("checkout"))).toBe(false);
   });
 
-  it("with several packs, shows the cheapest per Overhype in the comparison and every pack in the details, each buying its own price", async () => {
+  it("with several packs, shows the cheapest per Hy in the comparison and every pack in the details, each buying its own price", async () => {
     signIn("registered");
     routes["/api/member-pictures"] = { body: { credits: 0 } };
     const big = { ...pack, id: "prod_big", metadata: { overhype_credit_pack: "true", overhype_credits: "100" }, prices: [{ id: "price_big", unit_amount: 1199, currency: "usd", recurring: null }] };
@@ -169,15 +182,17 @@ describe("Pricing — offers come from the catalogue", () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$11.99"));
     const others = screen.getByTestId("pricing-other-packs");
-    expect(others.textContent).toContain("30 credits, $4.99");
-    expect(others.textContent).toContain("100 credits, $11.99");
+    expect(others.textContent).toContain("10 Hy, $2.99");
+    expect(others.textContent).toContain("100 Hy, $11.99");
     fireEvent.click(within(others).getAllByTestId("credit-pack-buy-other")[0]);
-    await waitFor(() => expect(calls.find((c) => c.url === "/api/stripe/credit-pack/checkout")?.body).toMatchObject({ priceId: "price_pack" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("price")).toBe("price_pack"));
+    expect(window.location.pathname).toBe("/checkout");
+    window.history.replaceState(null, "", "/");
   });
 
   it("with one pack, lists no other packs", async () => {
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$4.99"));
+    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$2.99"));
     expect(screen.queryByTestId("pricing-other-packs")).toBeNull();
   });
 
@@ -226,7 +241,7 @@ describe("Pricing — the signed-in account", () => {
     signIn("registered");
     routes["/api/member-pictures"] = { body: { pictures: [], credits: 3 } };
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 3 credits"));
+    await waitFor(() => expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 3 Hy"));
     expect(screen.getByTestId("pricing-account-membership").textContent).toBe("Membership: Free");
     expect(screen.getByTestId("pricing-free-current")).toBeTruthy();
     expect(calls.some((c) => c.url === "/api/stripe/subscription")).toBe(false);
@@ -283,10 +298,20 @@ describe("Pricing — the return from a pack checkout", () => {
     search.value = "pack=success&session_id=cs_1";
     routes["/api/stripe/plans"] = { status: 500 };
     routes["/api/member-pictures"] = { body: { credits: 1 } };
-    routes["/api/stripe/checkout/confirm"] = { body: { credits: 31 } };
+    routes["/api/stripe/checkout/confirm"] = { body: { credits: 31, added: 30 } };
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("credit-pack-confirmed").textContent).toContain("You now have 31 credits."));
-    expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 31 credits");
+    // B6: this purchase's Hy, beside an earlier balance of 1.
+    await waitFor(() => expect(screen.getByTestId("credit-pack-confirmed").textContent).toBe("30 Hy added. You now have 31 Hy."));
+    expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 31 Hy");
+  });
+
+  it("a server that does not say what was added still confirms, without inventing a figure", async () => {
+    signIn("registered");
+    search.value = "pack=success&session_id=cs_1";
+    routes["/api/member-pictures"] = { body: { credits: 1 } };
+    routes["/api/stripe/checkout/confirm"] = { body: { credits: 11 } };
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("credit-pack-confirmed").textContent).toBe("Your Hypium is in. You now have 11 Hy."));
   });
 
   it("a confirmed pack refreshes the shared credits read, so the header chip and the Credits card show it now (#1502)", async () => {
@@ -305,7 +330,7 @@ describe("Pricing — the return from a pack checkout", () => {
 describe("Pricing — the copy", () => {
   it("leads with Keep Overhyping (Q3), says what an Overhype is and that the first is free, and drops the retired claims", async () => {
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$4.99"));
+    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$2.99"));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep Overhyping.");
     expect(screen.getByTestId("pricing-free-line").textContent).toMatch(/first one is free/);
     const text = document.body.textContent!;
@@ -320,7 +345,7 @@ describe("Pricing — the copy", () => {
 
   it("does not sell Fact of the Day as a Legendary perk: it is free to everyone who opts in (launch Phase 12, increment 2)", async () => {
     render(<Pricing />);
-    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$4.99"));
+    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$2.99"));
     expect(document.body.textContent!).not.toMatch(/Fact of the Day/i);
   });
 });

@@ -3,6 +3,7 @@
  *   GET   /api/overhypes/:slug              the page: 200 to a viewer, and to the owner of one whose fact is off the site (`factOff`, Phase 17 plan 1, Amendment 1); 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /memes/:slug`); 404 otherwise
  *   GET   /api/overhypes/:slug/image        the picture: publicly cached when public, no-store for a private one's owner or an admin and for the owner of one whose fact is off, 404 to anyone else
  *   PATCH /api/overhypes/:slug/visibility   body { isPublic }: the owner only; private needs `meme_private_visibility`, as a meme; 409 `FACT_OFF` while its fact is off the site
+ *   POST  /api/overhypes/:slug/redo         body { requestId }: the owner's monthly redo (Phase 17 plan 2, C): 1 Hy back, the Overhype kept; 200 `{ applied, balance, nextAt }` (a retry of a return made answers `applied: false`); 409 `{ code: REDO_REFUSED, reason, nextAt }` when the rule refuses; 404 when it is not theirs
  * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `overhype`.
  * @subsystem studio
  */
@@ -22,6 +23,7 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { factPublicForWrite } from "../lib/factWriteGuard";
+import { redoEligibility, returnForRedo, RedoRefusedError, REDO_REQUEST_ID_MAX } from "../lib/credits/redo";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -77,6 +79,8 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
       aiImageId: o.id,
       drawnAs: o.drawnAs,
       canMakePrivate: await can(principalFromRequest(req), "meme_private_visibility"),
+      // The monthly redo, from its one rule (lib/credits/redo.ts): whether this picture can be returned now, and why not.
+      redo: redoView(await redoEligibility(o.ownerId, o.id)),
     } : {}),
   });
 });
@@ -133,6 +137,37 @@ router.patch("/overhypes/:slug/visibility", async (req: Request, res: Response) 
   });
   if (!done) { res.status(409).json({ error: "This Overhype's fact is off the site", code: "FACT_OFF" }); return; }
   res.json({ isPublic: parsed.data.isPublic });
+});
+
+/** The redo as the page reads it: member-safe, the dates as ISO strings. */
+function redoView(r: { eligible: boolean; reason: string | null; legendary: boolean; available: boolean; nextAt: Date | null }) {
+  return { eligible: r.eligible, reason: r.reason, legendary: r.legendary, available: r.available, nextAt: r.nextAt?.toISOString() ?? null };
+}
+
+const redoBody = z.object({ requestId: z.string().trim().min(8).max(REDO_REQUEST_ID_MAX).regex(/^[A-Za-z0-9_-]+$/) }).strict();
+
+router.post("/overhypes/:slug/redo", async (req: Request, res: Response) => {
+  if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
+  setNoStore(res);
+  const slug = String(req.params["slug"] ?? "").trim();
+  const parsed = redoBody.safeParse(req.body);
+  if (!isPermalinkSlugShape(slug) || !parsed.success) { res.status(400).json({ error: "A request id is required" }); return; }
+  const o = await loadOverhype(slug);
+  // Only the caller's own picture is passed. Another's, or one purged since, is none: the rule then answers
+  // a request id it already granted (the retry after a lost response, C3) and anything else as not found,
+  // the same whether or not the address exists.
+  const imageId = o && o.ownerId === req.user.id ? o.id : null;
+  try {
+    const result = await returnForRedo({ userId: req.user.id, imageId, requestId: parsed.data.requestId });
+    res.json({ applied: result.applied, balance: result.balance, nextAt: result.nextAt?.toISOString() ?? null });
+  } catch (err) {
+    if (err instanceof RedoRefusedError) {
+      if (err.reason === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
+      res.status(409).json({ error: "This Overhype can't be returned", code: "REDO_REFUSED", reason: err.reason, nextAt: err.nextAt?.toISOString() ?? null });
+      return;
+    }
+    throw err;
+  }
 });
 
 export default router;

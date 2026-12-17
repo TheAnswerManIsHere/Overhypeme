@@ -46,6 +46,7 @@ import {
 } from "./pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
+import { ReportBugButton } from "@/components/feedback/ReportBugButton";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
@@ -106,7 +107,16 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#111] px-4 py-3">
         <button type="button" onClick={onBack} className="text-sm underline" data-testid="ai-picture-back">Back</button>
         <h1 className="font-display text-lg tracking-wide">Overhype Me</h1>
-        <span className="w-12" aria-hidden />
+        {/* "Report a Bug" lives up here while this page is open, so Sentry's
+            floating button never sits over "Make it" (launch Phase 17,
+            increment 7; David's F49). Its 3rem slot keeps the title centred
+            whether or not monitoring is on. */}
+        <span className="flex w-12 justify-end">
+          <ReportBugButton
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+            testId="ai-picture-report-bug"
+          />
+        </span>
       </div>
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
         {!drawable ? (
@@ -324,7 +334,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   const credits = active.data?.credits ?? options.data?.credits ?? 0;
   const canAfford = credits >= 1;
-  const cost = options.data?.nextIsFree ? "your free Overhype" : "1 credit";
+  const cost = options.data?.nextIsFree ? "your free Overhype" : "1 Hy";
   // Who the Overhype will show, in the style sample's caption.
   const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
 
@@ -357,7 +367,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     // A failed re-read leaves the last answer cached; its cost line may be stale, so it waits for Try again.
     if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
     if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
-    if (!canAfford) return "You have no credits left for an Overhype.";
+    if (!canAfford) return "You have no Hypium left for an Overhype.";
     if (someone && !tick) return "Make it is disabled while the permission wording loads…";
     if (someone && !consent) return "Make it is disabled until you tick the box to confirm you have permission.";
     return null;
@@ -469,7 +479,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           {picture.status === "failed" && (
             <p className="text-sm text-muted-foreground">
               {picture.reason}
-              {picture.creditReturned ? " Your credit was returned." : " Your credit will be returned shortly."}
+              {picture.creditReturned ? " Your Hypium was returned." : " Your Hypium will be returned shortly."}
             </p>
           )}
           {picture.status === "done" && !picture.slug && (
@@ -645,7 +655,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             <StepHeading step={step("make")} line="Check the cost, then tap Make it. Drawing starts straight away.">Make it</StepHeading>
             <p className="text-sm" data-testid="ai-picture-cost">
               {options.data ? (
-                <>Costs {cost}. {canAfford ? `${credits - 1} ${credits - 1 === 1 ? "credit" : "credits"} left after.` : ""}</>
+                <>Costs {cost}. {canAfford ? `${credits - 1} Hy left after.` : ""}</>
               ) : null}
             </p>
             {someone && subject && tick && (

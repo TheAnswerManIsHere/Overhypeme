@@ -13,7 +13,7 @@ import { db } from "@workspace/db";
 import { asyncJobsTable, contentRestrictionsTable, exampleFaceMasksTable, factsTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { eq, inArray, sql } from "drizzle-orm";
 
-const { factOfTheDayPictureUrl, forgetDrawnCutouts, publicOwnPictureSlugs, EMAIL_PICTURE_MAX_WIDTH } = await import("../lib/factOfTheDayPicture.js");
+const { factOfTheDayPictureUrl, publicOwnPictureSlugs, EMAIL_PICTURE_MAX_WIDTH } = await import("../lib/factOfTheDayPicture.js");
 const { buildFactOfTheDayEmail, queueFactOfTheDay } = await import("../jobs/factOfTheDay.js");
 const { FRIEND, ME, PET, app, cleanup, fact, fetchPicture, isJpeg, isPlaceholder, member, overhype, png, restoreStorage, useStorageDouble } = await import("./helpers/fotdPictureFixtures.js");
 
@@ -89,7 +89,6 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     });
 
     it("serves the example with the cut-out drawn on, whole, as JPEG, when the member has no picture", async () => {
-      forgetDrawnCutouts();
       const { factId } = await fact({ exampleBytes: await png(1600, 2400, "#3366aa") });
       const res = await fetchPicture(factId);
       assert.equal(res.status, 200);
@@ -137,7 +136,6 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     });
 
     it("sees a withdrawal on the next request: a picture made private, a placement cleared", async () => {
-      forgetDrawnCutouts();
       const u = await member();
       const { factId, exampleId } = await fact();
       const o = await overhype(u, factId, ME);
@@ -162,7 +160,6 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
       const afterIhdr = 8 + 12 + 13;
       const signed = Buffer.concat([plain.subarray(0, afterIhdr), chunk("caBX", manifest), plain.subarray(afterIhdr)]);
       await assert.rejects(loadImage(signed), /Invalid SVG image/, "the decoder refuses it on its own");
-      forgetDrawnCutouts();
       const { factId } = await fact({ exampleBytes: signed });
       const res = await fetchPicture(factId);
       assert.equal(res.status, 200);
@@ -172,7 +169,6 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     });
 
     it("serves the placeholder when the cut-out cannot be drawn", async () => {
-      forgetDrawnCutouts();
       const { factId } = await fact({ exampleBytes: Buffer.from("not a picture") });
       const res = await fetchPicture(factId);
       assert.equal(res.status, 200);

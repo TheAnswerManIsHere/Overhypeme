@@ -1,5 +1,5 @@
 /**
- * @purpose Meme-builder upload hook: accepts JPEG, PNG, WebP or HEIC up to 15 MB client-side, re-encodes anything but a JPEG to JPEG in the browser where it can (a JPEG goes up unchanged), and sends a PNG or HEIC the browser cannot convert as it is, for /api/storage/upload-meme to convert (plan PLAN_PHASE7_IMAGE_OFFERING.md §7); refuses a file still over 15 MB, previews the bytes it sends (a HEIC from the stored JPEG), POSTs them, and maps 413, 415, 422, the daily upload limit (429 upload_limit_reached), a busy server converter (503 conversion_busy), a failed conversion and other failures to the too-large, invalid-format, rejected, limit, busy and network states.
+ * @purpose Meme-builder upload hook: accepts JPEG, PNG, WebP or HEIC up to 15 MB client-side, re-encodes anything but a JPEG to JPEG in the browser where it can (a JPEG goes up unchanged), and sends a PNG or HEIC the browser cannot convert as it is, for /api/storage/upload-meme to convert (plan PLAN_PHASE7_IMAGE_OFFERING.md §7); refuses a file still over 15 MB, previews the bytes it sends (a HEIC from the stored JPEG), POSTs them, and maps 413, 415, 422, the daily upload limit (429 upload_limit_reached), a busy server converter (503 conversion_busy), paid AI work paused (503 AI_PAUSED), a failed conversion and other failures to the too-large, invalid-format, rejected, limit, busy, ai-paused and network states.
  * @subsystem studio
  */
 import { useCallback, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { toStorageUrl } from "../integration/sourceKinds";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
-export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "busy" | "limit" | "network";
+export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "ai-paused" | "busy" | "limit" | "network";
 
 export interface UploadedImage {
   objectPath: string;
@@ -131,8 +131,11 @@ export function useUploadModeration() {
       if (!res.ok) {
         // A read-only refusal says the site is paused, not that the connection failed (#1109 D8).
         const body = res.status === 503 ? await res.clone().json().catch(() => null) : null;
+        const code = (body as { code?: unknown } | null)?.code;
         // Both server photo-converter slots were in use: the photo is fine, so try again (PR #1452).
-        if ((body as { code?: unknown } | null)?.code === "conversion_busy") return fail("busy");
+        if (code === "conversion_busy") return fail("busy");
+        // Paid AI work is paused, so the photo's safety check cannot run: said as the pause, never as a dropped connection (#1888).
+        if (code === "AI_PAUSED" || code === "ai_paused") return fail("ai-paused");
         return fail(isReadOnlyRefusal(res, body) ? "paused" : "network");
       }
 

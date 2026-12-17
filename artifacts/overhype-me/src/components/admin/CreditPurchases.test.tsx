@@ -8,8 +8,8 @@ import { CreditPurchases, type CreditPurchaseRow } from "./CreditPurchases";
 
 const row: CreditPurchaseRow = {
   id: 1, createdAt: "2026-11-30T12:00:00.000Z", kind: "membership", userId: "u1", userEmail: "pat@example.com", userDisplayName: "Pat",
-  stripePaymentIntentId: "pi_123", stripeInvoiceId: "in_123", amountCents: 3499, currency: "usd", livemode: false,
-  creditsGranted: 400, creditsUnspent: 300, refundedCents: 0, disputedCents: 0, disputeOpen: false, suggestedRefundCents: 2624,
+  stripePaymentIntentId: "pi_123", stripeInvoiceId: "in_123", amountCents: 3999, currency: "usd", livemode: false,
+  creditsGranted: 240, creditsUnspent: 180, refundedCents: 0, disputedCents: 0, disputeOpen: false, suggestedRefundCents: 2999,
 };
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -20,7 +20,7 @@ describe("CreditPurchases", () => {
     render(<CreditPurchases />);
     const table = await screen.findByTestId("credit-purchases-table");
     const cells = within(table).getAllByRole("cell").map((c) => c.textContent);
-    expect(cells).toEqual(expect.arrayContaining(["Pat" + "pat@example.com", "Membership(test)", "$34.99", "400", "300", "$26.24"]));
+    expect(cells).toEqual(expect.arrayContaining(["Pat" + "pat@example.com", "Membership(test)", "$39.99", "240", "180", "$29.99"]));
     expect(within(table).getByRole("link", { name: /Payment/ }).getAttribute("href")).toBe("https://dashboard.stripe.com/test/payments/pi_123");
   });
 
@@ -28,9 +28,9 @@ describe("CreditPurchases", () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ rows: [], total: 0 }) }) as Response);
     vi.stubGlobal("fetch", fetchMock);
     render(<CreditPurchases />);
-    fireEvent.change(screen.getByLabelText("Search credit purchases"), { target: { value: "pat" } });
+    fireEvent.change(screen.getByLabelText("Search Hypium purchases"), { target: { value: "pat" } });
     fireEvent.click(screen.getByRole("button", { name: /Search/ }));
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => String((c as unknown[])[0]).includes("search=pat"))).toBe(true));
-    expect(await screen.findByText("No credit purchases match that search.")).toBeTruthy();
+    expect(await screen.findByText("No Hypium purchases match that search.")).toBeTruthy();
   });
 });

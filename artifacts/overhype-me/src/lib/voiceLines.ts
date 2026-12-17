@@ -3,7 +3,7 @@
  * @subsystem frontend-shell
  */
 import { useState } from "react";
-import { CREDIT } from "@/lib/creditWord";
+import { HYPIUM } from "@/lib/creditWord";
 
 /** Where a message may rotate (Q13: 2): nothing is at stake. */
 export type RotatingCategory = "empty" | "deadEnd" | "wall" | "popup";
@@ -149,8 +149,8 @@ export const VOICE = {
   ]),
   /** "Your first Overhype is on us." is David's line only for an account that still has its free Overhype, which this list cannot see; it is left out. */
   creditsNoHistory: rotating("empty", [
-    `No ${CREDIT} changes yet. A clean ledger. It won't stay that way.`,
-    `No ${CREDIT} changes yet.`,
+    `No ${HYPIUM} changes yet. A clean ledger. It won't stay that way.`,
+    `No ${HYPIUM} changes yet.`,
   ]),
   hashtagNoFacts: rotating("empty", [
     "No facts under this hashtag yet. An open field. You know what to do.",
@@ -247,8 +247,8 @@ export const VOICE = {
    * member's paid picture are at stake.
    */
   overhypeFactPulled: plain("report", "The fact this Overhype was drawn on was taken off the site. Your Overhype is still yours, and only you can see it now."),
-  overhypeFactRemoved: plain("report", "The fact this Overhype was drawn on was taken off the site after a report, so its words aren't shown. Your Overhype is still yours, and only you can see it now."),
-  overhypeFactHeld: plain("report", "The fact this Overhype was drawn on is being looked at after a report, so its words aren't shown for now. Your Overhype is still yours, and only you can see it until that's settled."),
+  overhypeFactRemoved: plain("report", "The fact this Overhype was drawn on was taken off the site after a report, so we've hidden it here. Your Overhype is still yours, and only you can see it now."),
+  overhypeFactHeld: plain("report", "The fact this Overhype was drawn on is being looked at after a report, so we've hidden it here for now. Your Overhype is still yours, and only you can see it until that's settled."),
 } as const satisfies Record<string, VoiceMessage>;
 
 export type VoiceKey = keyof typeof VOICE;

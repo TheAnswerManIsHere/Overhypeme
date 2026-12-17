@@ -24,9 +24,10 @@ reading it.
 
 ### For the reader
 
-A visitor types a name on the home page, and Overhype.me makes its best
-guess at pronouns from that name — with presets (she/her, he/him, they/them)
-and a custom option always available to correct or replace the guess.
+A visitor types a name into the identity sheet, which opens wherever the
+site first needs one. Overhype.me guesses pronouns from common first names,
+using he/him when the name gives no clue, with presets (she/her, he/him,
+they/them) and a custom option always available to correct or replace it.
 Every fact on the page re-renders instantly for whatever's currently
 selected — this is the personalization step the rest of the product's loop
 runs on. A registered user can also save default pronouns on their own

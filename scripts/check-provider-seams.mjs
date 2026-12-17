@@ -50,6 +50,29 @@ const RULES = [
   { re: /queue\.fal\.run|(^|[^.\w])fal\.run\/|api\.openai\.com/, why: "a provider host written out" },
 ];
 
+/**
+ * The Stripe catalogue's calls have one home too (Phase 17, Plan 2, B5: "the
+ * catalogue module is their only caller, held by the provider-seam check"):
+ * listing prices, products or payment links is the comparison's read, and
+ * (from increment 2b) creating or archiving them is its apply. Anywhere else in
+ * the server, a call of that shape refuses. The fake driver declares these
+ * members (it implements the contract) and is allowed to.
+ */
+const CATALOGUE_ALLOWED = ["lib/stripeCatalogue/", "lib/stripeFakeDriver.ts"].map((p) => SERVER + p.split("/").join(sep));
+const CATALOGUE_RULES = [
+  { re: /\.prices\.(list|create|update|search)\s*\(/, why: "a Stripe price list or write outside the catalogue module" },
+  { re: /\.products\.(list|create|update|del|search)\s*\(/, why: "a Stripe product list or write outside the catalogue module" },
+  { re: /\.paymentLinks\.\w+\s*\(/, why: "a Stripe payment link call outside the catalogue module" },
+];
+
+export function findCatalogueBreaches(text) {
+  const hits = [];
+  text.split("\n").forEach((line, i) => {
+    for (const r of CATALOGUE_RULES) if (r.re.test(line)) hits.push({ line: i + 1, why: r.why, text: line.trim() });
+  });
+  return hits;
+}
+
 export function findBreaches(text) {
   const hits = [];
   text.split("\n").forEach((line, i) => {
@@ -72,15 +95,20 @@ function main() {
   const violations = [];
   for (const file of walk(join(ROOT, SCAN))) {
     const rel = relative(ROOT, file);
-    if (ALLOWED.some((a) => (a.endsWith(sep) ? rel.startsWith(a) : rel === a))) continue;
-    for (const hit of findBreaches(readFileSync(file, "utf8"))) violations.push(`${rel}:${hit.line}: ${hit.why}: ${hit.text}`);
+    const text = readFileSync(file, "utf8");
+    const within = (list) => list.some((a) => (a.endsWith(sep) ? rel.startsWith(a) : rel === a));
+    if (!within(CATALOGUE_ALLOWED)) {
+      for (const hit of findCatalogueBreaches(text)) violations.push(`${rel}:${hit.line}: ${hit.why}: ${hit.text}`);
+    }
+    if (within(ALLOWED)) continue;
+    for (const hit of findBreaches(text)) violations.push(`${rel}:${hit.line}: ${hit.why}: ${hit.text}`);
   }
   if (violations.length > 0) {
-    console.error("A provider is reached outside the cost record's seam:\n" + violations.map((v) => "  " + v).join("\n"));
-    console.error("Call getOpenAIClient()/getEmbeddingsClient() or the fal facade instead, so the call is recorded (plan PLAN_PHASE11_SPEND_CONTROLS.md).");
+    console.error("A provider is reached outside its seam:\n" + violations.map((v) => "  " + v).join("\n"));
+    console.error("Call getOpenAIClient()/getEmbeddingsClient() or the fal facade instead, so the call is recorded (plan PLAN_PHASE11_SPEND_CONTROLS.md); a Stripe catalogue call belongs in lib/stripeCatalogue/ (PLAN_PHASE17_HYPIUM_PRICES.md, B5).");
     process.exit(1);
   }
-  console.log("Every provider call goes through the cost record's seam.");
+  console.log("Every provider call goes through the cost record's seam, and every Stripe catalogue call through the catalogue module.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

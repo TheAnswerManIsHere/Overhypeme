@@ -106,11 +106,11 @@ importers:
         specifier: ^3.4.8
         version: 3.4.8
       stripe:
-        specifier: 20.0.0
-        version: 20.0.0(@types/node@25.3.5)
+        specifier: 22.6.2
+        version: 22.6.2(@types/node@25.3.5)
       stripe-replit-sync:
         specifier: 1.0.0
-        version: 1.0.0(stripe@20.0.0(@types/node@25.3.5))
+        version: 1.0.0(stripe@22.6.2(@types/node@25.3.5))
     devDependencies:
       prettier:
         specifier: ^3.8.1
@@ -458,6 +458,9 @@ importers:
       '@sentry/react':
         specifier: ^10.49.0
         version: 10.49.0(react@19.1.0)
+      '@stripe/stripe-js':
+        specifier: 9.17.0
+        version: 9.17.0
       '@workspace/redact':
         specifier: workspace:*
         version: link:../../lib/redact
@@ -2964,6 +2967,10 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@stripe/stripe-js@9.17.0':
+    resolution: {integrity: sha512-uidL4OJum5kivsOAQnVfQmYLJ2zdgirtmT0zWgskASZ4TPXxpXQ0MNrzW4NsXB90uEqmPHpSEtciLFbF1QQvNA==}
+    engines: {node: '>=12.16'}
 
   '@tabby_ai/hijri-converter@1.0.5':
     resolution: {integrity: sha512-r5bClKrcIusDoo049dSL8CawnHR6mRdDwhlQuIgZRNty68q0x8k3Lf1BtPAMxRf/GgnHBnIO4ujd3+GQdLWzxQ==}
@@ -5986,11 +5993,11 @@ packages:
     peerDependencies:
       stripe: '> 11'
 
-  stripe@20.0.0:
-    resolution: {integrity: sha512-EaZeWpbJOCcDytdjKSwdrL5BxzbDGNueiCfHjHXlPdBQvLqoxl6AAivC35SPzTmVXJb5duXQlXFGS45H0+e6Gg==}
-    engines: {node: '>=16'}
+  stripe@22.6.2:
+    resolution: {integrity: sha512-PwRE2scocvXqDKPiskMa5vRJEAEkq46W69XyUYmAwrNSLr675lQnfqLwnsndAWizwgihOWw/irLmoFRo3ez7ew==}
+    engines: {node: '>=18'}
     peerDependencies:
-      '@types/node': '>=16'
+      '@types/node': '>=18'
     peerDependenciesMeta:
       '@types/node':
         optional: true
@@ -8634,6 +8641,8 @@ snapshots:
   '@stablelib/base64@1.0.1': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@stripe/stripe-js@9.17.0': {}
 
   '@tabby_ai/hijri-converter@1.0.5': {}
 
@@ -11895,11 +11904,11 @@ snapshots:
 
   strip-json-comments@5.0.3: {}
 
-  stripe-replit-sync@1.0.0(stripe@20.0.0(@types/node@25.3.5)):
+  stripe-replit-sync@1.0.0(stripe@22.6.2(@types/node@25.3.5)):
     dependencies:
       pg: 8.20.0
       pg-node-migrations: 0.0.8
-      stripe: 20.0.0(@types/node@25.3.5)
+      stripe: 22.6.2(@types/node@25.3.5)
       ws: 8.23.0
       yesql: 7.0.0
     transitivePeerDependencies:
@@ -11907,9 +11916,7 @@ snapshots:
       - pg-native
       - utf-8-validate
 
-  stripe@20.0.0(@types/node@25.3.5):
-    dependencies:
-      qs: 6.17.1
+  stripe@22.6.2(@types/node@25.3.5):
     optionalDependencies:
       '@types/node': 25.3.5
 

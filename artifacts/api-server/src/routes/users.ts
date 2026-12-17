@@ -7,7 +7,7 @@ import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { copyProviderPictureIn, offerPictureFetcher, offerWaits, providerPictureCheck } from "../lib/providerPicture";
-import { FRESH_SIGN_IN_MS, takeProviderPicture } from "../lib/auth";
+import { FRESH_SIGN_IN_MS, returnProviderPicture, takeProviderPicture } from "../lib/auth";
 import {
   checkConfirmationVersion,
   confirmedPhotoPaths,
@@ -53,6 +53,7 @@ import { parseFilterParam } from "../lib/textMatch";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 import { memberRefusal } from "../lib/memberRefusal";
+import { redoAllowance } from "../lib/credits/redo";
 
 const router: IRouter = Router();
 
@@ -685,13 +686,20 @@ router.get("/users/me/ai-images", async (req: Request, res: Response) => {
   if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
   const imageType = String(req.query["imageType"] ?? "reference");
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
-  const page = await listAiImagesPage(req.user.id, { imageType, factId, cursor, limit: MY_AI_IMAGES_PAGE, q: filter.q });
-
+  // The monthly redo (Phase 17 plan 2, C7): while this membership month's is still to use, when that month
+  // began, so a tile made since offers "Return for 1 Hy". The Overhype's page holds the one rule and its answer.
+  // List-wide, so the first page alone carries it.
+  const [page, redo] = await Promise.all([
+    listAiImagesPage(req.user.id, { imageType, factId, cursor, limit: MY_AI_IMAGES_PAGE, q: filter.q }),
+    imageType === "member_picture" && !cursor ? redoAllowance(req.user.id) : null,
+  ]);
+  const redoSince = redo?.available && redo.monthStart ? redo.monthStart.toISOString() : null;
   // The member's own: their tiles show counts only (F53; Phase 17, increment 4).
   res.json({
     images: page.items.map(({ reactionCounts, ...img }) => ({ ...img, ...reactionFields(reactionCounts, [], true) })),
     nextCursor: page.nextCursor,
     matches: page.matches,
+    redoSince,
   });
 });
 
@@ -785,6 +793,9 @@ router.post("/users/me/provider-picture-offer", async (req: Request, res: Respon
   if (!picture) { res.status(404).json({ error: "no_offer" }); return; }
   if (!accept) { res.json({ outcome: "not_now" }); return; }
   const outcome = await copyProviderPictureIn(req.user.id, picture, offerPictureFetcher(), { confirmation: req.body.version });
+  // Paid AI work paused under the copy (#1928): the offer is put back, so it is
+  // made again once the pause lifts, as the paused line's "try again later" says.
+  if (outcome === "paused" && req.authSessionId) await returnProviderPicture(req.authSessionId, picture);
   res.json({ outcome });
 });
 

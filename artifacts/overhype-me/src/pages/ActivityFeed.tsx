@@ -1,9 +1,8 @@
 /**
- * @purpose The /activity page: a signed-in user's paginated feed of status updates on their own submissions and comments, from posting to moderation outcome, read from /api/activity-feed, with mark-all-read.
+ * @purpose The /activity page: a signed-in member's paginated feed of the outcomes of what they submitted and what happened to them or their content (Phase 17 plan 1, increment 6), worded by the server and shown as given, read from /api/activity-feed, with mark-all-read.
  * @subsystem community
  */
 import { useState, useEffect, useRef } from "react";
-import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import { Link } from "wouter";
 import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
 import { useUrlFilter } from "@/hooks/use-url-filter";
@@ -11,33 +10,27 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import {
-  Activity, CheckCircle2, XCircle, ClipboardList, MessageSquare,
-  ThumbsUp, FileText, Bell, Loader2, ChevronLeft, ChevronRight,
+  Activity, CheckCircle2, XCircle, ClipboardList, MessageSquare, Flag, Heart, Sparkles,
+  FileText, Bell, Loader2, ChevronLeft, ChevronRight, Eye, EyeOff, Coins, Crown, ImageIcon, RotateCcw,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { AccessGate } from "@/components/AccessGate";
 import { VoiceLine } from "@/components/VoiceLine";
 
-type ActivityType =
-  | "fact_submitted"
-  | "fact_approved"
-  | "duplicate_flagged"
-  | "review_submitted"
-  | "review_approved"
-  | "review_rejected"
-  | "comment_posted"
-  | "comment_approved"
-  | "comment_rejected"
-  | "vote_cast"
-  | "system_message";
-
+/**
+ * One entry as the server words it (artifacts/api-server/src/lib/activityFormat.ts, `ActivityView`): the
+ * page shows these words as given and words nothing itself, so the filter matches exactly what is shown.
+ */
 interface ActivityEntry {
   id: number;
-  actionType: ActivityType;
-  message: string;
-  metadata: Record<string, unknown> | null;
+  kind: string;
   read: boolean;
   createdAt: string;
+  label: string;
+  text: string;
+  excerpt: string | null;
+  details: { label: string; value: string }[];
+  link: { href: string; text: string } | null;
 }
 
 interface FeedResponse {
@@ -48,19 +41,36 @@ interface FeedResponse {
   limit: number;
 }
 
-const ACTION_META: Record<ActivityType, { icon: React.ElementType; color: string; label: string }> = {
-  fact_submitted:    { icon: FileText,      color: "text-blue-500",   label: "Fact Submitted" },
-  fact_approved:     { icon: CheckCircle2,  color: "text-green-500",  label: "Fact Approved" },
-  duplicate_flagged: { icon: ClipboardList, color: "text-yellow-500", label: "Duplicate Flagged" },
-  review_submitted:  { icon: ClipboardList, color: "text-orange-500", label: "Fact Submitted" },
-  review_approved:   { icon: CheckCircle2,  color: "text-green-500",  label: "Review Approved" },
-  review_rejected:   { icon: XCircle,       color: "text-red-500",    label: "Review Rejected" },
-  comment_posted:    { icon: MessageSquare, color: "text-purple-500", label: "Comment Submitted" },
-  comment_approved:  { icon: CheckCircle2,  color: "text-green-500",  label: "Comment Approved" },
-  comment_rejected:  { icon: XCircle,       color: "text-red-500",    label: "Comment Rejected" },
-  vote_cast:         { icon: ThumbsUp,      color: "text-primary",    label: "Vote Cast" },
-  system_message:    { icon: Bell,          color: "text-muted-foreground", label: "System" },
+/** The icon and its colour for each kind; anything unlisted is a plain bell. */
+const KIND_ICON: Record<string, { icon: React.ElementType; color: string }> = {
+  fact_submitted:       { icon: FileText,      color: "text-blue-500" },
+  fact_approved:        { icon: CheckCircle2,  color: "text-green-500" },
+  duplicate_flagged:    { icon: ClipboardList, color: "text-yellow-500" },
+  review_approved:      { icon: CheckCircle2,  color: "text-green-500" },
+  review_rejected:      { icon: XCircle,       color: "text-red-500" },
+  comment_approved:     { icon: CheckCircle2,  color: "text-green-500" },
+  comment_rejected:     { icon: XCircle,       color: "text-red-500" },
+  comment_on_your_fact: { icon: MessageSquare, color: "text-purple-500" },
+  report_received:      { icon: Flag,          color: "text-muted-foreground" },
+  report_outcome:       { icon: Flag,          color: "text-primary" },
+  reactions_received:   { icon: Heart,         color: "text-primary" },
+  made_from_your_fact:  { icon: Sparkles,      color: "text-primary" },
+  content_hidden:       { icon: EyeOff,        color: "text-yellow-500" },
+  content_removed:      { icon: XCircle,       color: "text-red-500" },
+  content_restored:     { icon: Eye,           color: "text-green-500" },
+  overhype_fact_off:    { icon: EyeOff,        color: "text-yellow-500" },
+  overhype_fact_back:   { icon: Eye,           color: "text-green-500" },
+  overhype_finished:    { icon: ImageIcon,     color: "text-green-500" },
+  overhype_failed:      { icon: RotateCcw,     color: "text-yellow-500" },
+  credits_arrived:      { icon: Coins,         color: "text-green-500" },
+  credits_taken_back:   { icon: Coins,         color: "text-red-500" },
+  membership_started:   { icon: Crown,         color: "text-primary" },
+  membership_renewed:   { icon: Crown,         color: "text-primary" },
+  membership_set_to_end:    { icon: Crown,     color: "text-yellow-500" },
+  membership_ending_undone: { icon: Crown,     color: "text-primary" },
+  membership_ended:     { icon: Crown,         color: "text-muted-foreground" },
 };
+const PLAIN = { icon: Bell, color: "text-muted-foreground" };
 
 function TimeAgo({ iso }: { iso: string }) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -76,62 +86,42 @@ function TimeAgo({ iso }: { iso: string }) {
 
 
 function EntryCard({ entry }: { entry: ActivityEntry }) {
-  const meta = ACTION_META[entry.actionType] ?? ACTION_META.system_message;
-  const Icon = meta.icon;
-
-  const factId = entry.metadata?.factId as number | undefined;
-  const reviewId = entry.metadata?.reviewId as number | undefined;
-  const rejectionReason = entry.metadata?.rejectionReason as string | undefined;
-  const adminNote = entry.metadata?.adminNote as string | undefined;
-
-  const rejectionReasonLabel = rejectionReason ? REJECTION_REASON_LABELS[rejectionReason as RejectionReason] ?? rejectionReason : null;
+  const { icon: Icon, color } = KIND_ICON[entry.kind] ?? PLAIN;
 
   return (
-    <div className={`flex gap-4 p-4 rounded-sm border transition-colors ${entry.read ? "bg-card border-border" : "bg-primary/5 border-primary/20"}`}>
-      <div className={`shrink-0 w-9 h-9 rounded-full bg-muted flex items-center justify-center ${meta.color}`}>
-        <Icon className="w-4 h-4" />
+    <div data-testid="activity-entry" className={`flex gap-4 p-4 rounded-sm border transition-colors ${entry.read ? "bg-card border-border" : "bg-primary/5 border-primary/20"}`}>
+      <div className={`shrink-0 w-9 h-9 rounded-full bg-muted flex items-center justify-center ${color}`}>
+        <Icon className="w-4 h-4" aria-hidden="true" />
       </div>
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1 flex-wrap">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{meta.label}</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{entry.label}</span>
           {!entry.read && (
             <span className="w-2 h-2 rounded-full bg-primary shrink-0" title="Unread" />
           )}
           <span className="text-xs text-muted-foreground ml-auto"><TimeAgo iso={entry.createdAt} /></span>
         </div>
 
-        <p className="text-sm text-foreground leading-relaxed">{entry.message}</p>
+        <p className="text-sm text-foreground leading-relaxed">{entry.text}</p>
 
-        {entry.metadata?.text != null && (
-          <p className="text-xs text-muted-foreground italic mt-1 truncate">
-            "{String(entry.metadata.text)}"
-          </p>
+        {entry.excerpt && (
+          <p className="text-xs text-muted-foreground italic mt-1 truncate">"{entry.excerpt}"</p>
         )}
 
-        {entry.actionType === "review_rejected" && rejectionReasonLabel && (
-          <p className="text-xs text-muted-foreground mt-2">
-            <span className="font-semibold text-foreground">Reason:</span> {rejectionReasonLabel}
+        {entry.details.map((d) => (
+          <p key={d.label} className="text-xs text-muted-foreground mt-1 border-l-2 border-border pl-2">
+            <span className="font-semibold text-foreground">{d.label}:</span> {d.value}
           </p>
-        )}
+        ))}
 
-        {entry.actionType === "review_rejected" && adminNote && (
-          <p className="text-xs text-muted-foreground mt-1 border-l-2 border-border pl-2">
-            <span className="font-semibold text-foreground">Note:</span> {adminNote}
-          </p>
-        )}
-
-        {/* Action links */}
-        <div className="flex gap-3 mt-2">
-          {factId && (
-            <Link href={`/facts/${factId}`} className="text-xs text-primary hover:underline">
-              View fact →
+        {entry.link && (
+          <div className="mt-2">
+            <Link href={entry.link.href} className="text-xs text-primary hover:underline">
+              {entry.link.text} →
             </Link>
-          )}
-          {reviewId && !factId && (
-            <span className="text-xs text-muted-foreground">Review #{reviewId}</span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

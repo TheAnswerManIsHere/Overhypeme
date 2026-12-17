@@ -160,7 +160,11 @@ shows these two as synced again hands production the dev keys, and the guard
 then refuses to boot it. Live mode is one account,
 shared. The catalog read (`stripeStorage.listProductsWithPrices`) filters by
 the declared account as well as by mode, because the synced `stripe` schema
-keeps a previous account's rows until an admin sync purges them. Withholding the client is the safety mechanism.
+keeps a previous account's rows until an admin sync purges them, and it lists
+only prices the launch catalogue's one classification calls a match
+(`stripeCatalogue/definition.ts`; the sale gate, Phase 17, Plan 2, B4, whose
+purchase half refuses any other price at both checkouts and the annual
+switch). Withholding the client is the safety mechanism.
 Everything else here is operator signal. **One client exists before
 verification, and it does one thing:** `verifyStripeAccount` builds a raw
 client (`createRawStripeClient`) solely to call `stripe.accounts.retrieve()`
@@ -640,6 +644,15 @@ Stripe failure; its reinstatement path re-verified the retained sources.
 
 ## Credits
 
+**What a person reads is Hypium** (Q44; Phase 17 plan 2, increment 1): "Hypium"
+as a mass noun, "Hy" after a number, "Hypium pack". This section, the code and
+the data keep the internal name *credit* (`credit_ledger`, `credit_purchases`,
+the ledger kinds, `/me/credits`, the Stripe metadata keys). The words live in
+`lib/api-zod/src/creditLedger.ts` (`HYPIUM`, `HY`, `hy(n)`, `HYPIUM_PACK`),
+re-exported for the site by `artifacts/overhype-me/src/lib/creditWord.ts`;
+`scripts/check-currency-word.mjs` fails the build on "credit" in text a person
+reads, save the named non-currency senses.
+
 Launch Phase 7 (plan `docs/plans/PLAN_PHASE7_IMAGE_OFFERING.md` §1, approved
 by David 2026-11-25; increment 1, Issue #1295). **Credits are not an
 entitlement and never touch `membership_tier`**: an account's credits pay for
@@ -684,10 +697,25 @@ other, save that a paid membership invoice will grant credits (increment 5).
   member-safe fields leave the server: never a ref (a pack's is a payment
   id), note, actor or lot. The card re-reads every 30 seconds while on screen,
   because a membership's credits arrive with the `invoice.paid` webhook, after
-  the checkout confirmation. The words for every kind are one list,
-  `CREDIT_KIND_WORDS` in `@workspace/api-zod`, read by the admin Users page
-  too; that file asserts at compile time that its kinds equal
-  `CREDIT_LEDGER_KINDS`. An Overhype's line reads "Overhype" and links to
+  the checkout confirmation. Every line's words come from one function,
+  `creditLineWords` in `@workspace/api-zod`, over the line's kind and the
+  facts recorded when it happened (Issue #1921, migration 0235): a
+  purchase's `membership_period` (month, year, or `mixed` when the lines
+  deciding its grant bill different periods) and `pack_count`, written at
+  grant, and a `credit_movement_causes` row beside each `reversal` and
+  `reversal_release`, written by the reconciliation from what changed
+  between the stored reading and the new one. `artifacts/api-server/src/lib/credits/lineFacts.ts`
+  reads them in one batch for the statement (before its filter, so search
+  matches the words shown), the Activity feed (when read) and the admin
+  view. The words' maps are total over the ledger kinds, the purchase kinds,
+  the plans and the causes, each asserted at compile time equal to the
+  database's, so nothing sellable builds without its words; the price-list
+  test in `creditHistoryWords.test.ts` checks every sellable offer reads
+  specifically. Older rows are filled daily by `artifacts/api-server/src/lib/credits/historyFill.ts`
+  (task `credit_history_fill`): packs as one, periods from the original
+  invoice, causes only where the complete refund and dispute records allow
+  one; the rest keep the plan-not-known and neutral words (Q9, Q7).
+  An Overhype's line reads "You generated an Overhype" and links to
   its own page, `/o/:slug`, only when its owner could open that page — the
   member's own Overhype for that exact attempt, live and of a live fact
   (`overhypeOpenableByOwner` in
@@ -724,6 +752,38 @@ other, save that a paid membership invoice will grant credits (increment 5).
   because spend selection never sees it. The suggested refund on the admin
   Refunds page is per purchase, from that lot's own rows, so it reads the same
   in either mode.
+
+- **The monthly redo** (Phase 17 plan 2, section C; increment 3, migration
+  0236). A Legendary member, admin-granted and lifetime included (Q64: 2),
+  returns one Overhype delivered in the current *membership month* for 1 Hy;
+  the Overhype stays (Q69: 2). The month runs from `users.legendary_since`,
+  the start of the uninterrupted Legendary membership (Q66: 2), which only
+  `recomputeMembership` writes (`legendarySinceAfter`): kept while Legendary
+  holds, grace included; cleared on any loss, a horizon already passed
+  counting as one; set anew on the next gain. Month k begins on the start's
+  day of the month, clamped to a shorter month's last day, at midnight UTC.
+  The grant is a `redo_grant` lot whose ref is
+  `redo:<user>:<start ISO>:<month index>`, so `(kind, ref, lot)` makes it
+  once a month and a rejoin starts fresh; `UQ_credit_ledger_redo_request`
+  makes a retry with the same request id answer the original success. The lot
+  stores its funding (`lot_paid`, from the sources that qualify at the grant:
+  a bought source is paid, an admin grant unpaid) and its Stripe mode
+  (`lot_livemode`, null when neutral); `visibleInMode` reads that column for
+  a lot with no purchase. `settleDeficits` runs after it, so a redo repays a
+  deficit. Refusals, in order: not found, suspended, not Legendary, used,
+  made before this month. A Legendary member with no recorded start (the
+  deploy window before 0236's initialisation reached them) has it recorded at
+  their first try, so an earlier picture is refused as *before this month*.
+  Routes: `POST /overhypes/:slug/redo` (owner only; 409 `REDO_REFUSED` with
+  the reason and the next date); the owner's `GET /overhypes/:slug` carries
+  `redo`; `GET /users/me/ai-images?imageType=member_picture` carries
+  `redoSince` for the Library tile; `GET /stripe/subscription` carries
+  `redo` for the Profile. Rule: `artifacts/api-server/src/lib/credits/redo.ts`.
+- **A broken picture** (section D) is not the redo: one that never arrived is
+  returned automatically; one that arrived unusable reaches support through
+  "Something wrong with this picture?", which opens the contact form with the
+  bug category and the Overhype's link, and support adds 1 Hy by an admin
+  adjustment after review.
 
 ## The admin surfaces are entitlements, not fake payments or a tier field
 
@@ -841,6 +901,35 @@ at Stripe; that is not prevented, and the daily check reports the member as
 `two_billable_subscriptions` for an admin to cancel one (approved plan,
 section D). Recorded gap: the check reads only the first page of a
 subscription's line items (Issue #1540).
+
+## A lifetime member manages a subscription they also hold
+
+Issue #1870 (David, 2026-12-13, Q2: 1; plan `PLAN_LIFETIME_SUB_CONTROLS.md`).
+A qualifying lifetime source (`stripe_lifetime_payment` or `admin_grant`) no
+longer refuses the member actions by itself. Cancel, reactivate,
+switch-preview and switch-plan resolve their target through
+`resolveRequestedTarget` (`routes/stripe.ts`): `getMutationTarget` stays the
+authority, and only when it finds no qualifying subscription does a lifetime
+member get the lifetime refusal text ("Legendary for Life members do not have a
+recurring subscription to …"); anyone else gets "No active subscription found".
+
+- **`GET /stripe/subscription` returns `subscriptionQualifies`**, the
+  selector's own `qualifies` from the same snapshot as `isLifetime`. Beside a
+  lifetime the tier cannot tell a live subscription from the retained,
+  ended one the selector falls back to for display, so the card shows a
+  lifetime member the subscription and its controls only when it is true.
+- **Every action names the subscription the card showed** (`subscriptionId`,
+  in the body, or the query for the preview), and a cancel names the lifetime
+  assurance its dialog showed (`lifetimeAssured`, required). A mismatch with
+  the live target or the live lifetime answer is `target_changed` (409), with
+  nothing sent to Stripe. The card captures both when a dialog opens and
+  discards the dialog (and a switch's preview) when a read changes either.
+- **The eligibility is a plain subscriber's, including its gap.** A
+  subscription a dispute has disqualified can still cycle at Stripe and gets no
+  controls on anyone's card; recorded as next work for every member.
+- **Hypium:** lifetime and admin grants bring none (Phase 7 Q6); a lifetime
+  member's subscription invoices do, and cancelling stops future grants and
+  removes nothing. The cancel wording says so.
 
 ## Known, accepted gaps
 

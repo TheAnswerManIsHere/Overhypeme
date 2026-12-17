@@ -60,6 +60,10 @@ export const DISCLOSED = [
   { provider: "PostHog", hosts: ["us.i.posthog.com", "us-assets.i.posthog.com"] },
   { provider: "Sentry", hosts: ["*.ingest.sentry.io", "*.ingest.us.sentry.io"] },
   { provider: "Cloudflare", hosts: ["challenges.cloudflare.com"] },
+  // The checkout page's embedded form (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2): Stripe.js from js.stripe.com, and the
+  // hosts its frames reach, measured 2026-12-15 (its fraud checks included). /checkout needs an account, so this
+  // check does not visit it; the entry keeps the record complete for the day it does.
+  { provider: "Stripe", hosts: ["js.stripe.com", "*.stripe.com", "*.stripe.network", "*.stripecdn.com", "*.hcaptcha.com", "hcaptcha.com"] },
 ];
 
 /** The page whose rule is "no script at all". */

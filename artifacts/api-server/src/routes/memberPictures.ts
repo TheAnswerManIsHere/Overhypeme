@@ -4,6 +4,7 @@
  *
  *   GET  /api/facts/:factId/picture-options              the gags offered, their examples, the balance
  *   GET  /api/member-pictures/examples/:attemptId/image  an offered gag's approved example
+ *   GET  /api/member-pictures/examples/:attemptId/cutout its saved copy with the face cut-out baked in (#1910)
  *   POST /api/facts/:factId/member-pictures              make one picture (one credit)
  *   POST /api/member-pictures/photo-check                whether an owned photo shows a person or a pet (no credit)
  *   GET  /api/member-pictures                            the member's pictures not yet finished, and recent ones
@@ -20,7 +21,8 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { creditLedgerTable, db, imagePromptAttemptsTable, imageGenerationRequestsTable, userAiImagesTable } from "@workspace/db";
-import { availableGags, exampleImagePath } from "../lib/gags/resolver";
+import { availableGags, exampleCutoutPath, exampleImagePath } from "../lib/gags/resolver";
+import { sendOfferedCutout, sendOfferedExample, validFaceMasks } from "../lib/gags/exampleImage";
 import { creditBalance, nextPictureIsFree } from "../lib/credits/ledger";
 import { readCreditMode } from "../lib/credits/mode";
 import { returnedPictures } from "../lib/credits/pictures";
@@ -32,9 +34,7 @@ import type { MemberPacing } from "../lib/memberPictures/pacing";
 import { typicalTimeForLook } from "../lib/memberPictures/typicalTime";
 import { showOrdinals, showSeed } from "../lib/memberPictures/show";
 import { liveContent } from "../lib/contentVisibility";
-import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
-import { sendStorageBody } from "../lib/sendStorageBody";
-import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
+import { setNoStore } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { countryOf, someoneElseAvailability } from "../lib/memberPictures/someoneElse";
 
@@ -53,7 +53,6 @@ function pictureRefusal(err: MemberPictureError, uploadKey: unknown): Record<str
     ...(err.code === "photo_confirmation_required" ? { uploadKey } : {}),
   };
 }
-const storage = new ObjectStorageService();
 
 const idParam = z.coerce.number().int().positive();
 
@@ -243,6 +242,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
   const [gags, credits, nextIsFree, someoneElse] = await Promise.all([
     availableGags(factId.data), creditBalance(req.user.id, db, live), nextPictureIsFree(req.user.id, db, live), someoneElseAvailability(req),
   ]);
+  // An example with a placed oval is shown as its saved copy with the oval baked in (#1910).
+  const placed = await validFaceMasks(gags.flatMap((g) => Object.values(g.examples)).filter((id): id is number => id != null));
+  const exampleUrl = (id: number | null) => (id == null ? null : placed.has(id) ? exampleCutoutPath(id) : exampleImagePath(id));
   res.json({
     gags: gags.map((g) => ({
       gagId: g.gagId,
@@ -251,9 +253,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
       // it with the picture subject's name and pronouns.
       description: g.description,
       examples: {
-        male: g.examples.male != null ? exampleImagePath(g.examples.male) : null,
-        female: g.examples.female != null ? exampleImagePath(g.examples.female) : null,
-        pet: g.examples.pet != null ? exampleImagePath(g.examples.pet) : null,
+        male: exampleUrl(g.examples.male),
+        female: exampleUrl(g.examples.female),
+        pet: exampleUrl(g.examples.pet),
       },
     })),
     // The picker offers a choice only where there is one (plan §2).
@@ -273,27 +275,16 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
 // attempt only while it is an offered gag's approved example, so a draft
 // example, a removed gag's and an inactive fact's are never reachable here;
 // the short cache bounds how long a just-withdrawn one lingers in a browser.
-router.get("/member-pictures/examples/:attemptId/image", async (req: Request, res: Response) => {
-  setNoStore(res);
+router.get("/member-pictures/examples/:attemptId/cutout", async (req: Request, res: Response) => {
   const attemptId = idParam.safeParse(req.params["attemptId"]);
-  if (!attemptId.success) { res.status(400).json({ error: "Invalid example" }); return; }
-  const [attempt] = await db.select({ factId: imagePromptAttemptsTable.factId, path: imagePromptAttemptsTable.generatedImageObjectPath })
-    .from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId.data)).limit(1);
-  // Served only while it is an offered gag's approved example right now.
-  const offered = attempt ? (await availableGags(attempt.factId)).some((g) => Object.values(g.examples).includes(attemptId.data)) : false;
-  if (!attempt?.path || !offered) { res.status(404).json({ error: "Example not found" }); return; }
-  try {
-    const file = await storage.getObjectEntityFile(attempt.path);
-    const response = await storage.downloadObject(file, 3600);
-    res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
-    setPublicCache(res, CACHE.GAG_EXAMPLE);
-    res.status(200);
-    await sendStorageBody(res, response.body, { storagePath: attempt.path });
-  } catch (err) {
-    if (err instanceof ObjectNotFoundError) { res.status(404).json({ error: "Example not found" }); return; }
-    req.log.error({ err, attemptId: attemptId.data }, "[memberPictures] example image could not be read");
-    res.status(503).json({ error: "Example unavailable" });
-  }
+  if (!attemptId.success) { setNoStore(res); res.status(400).json({ error: "Invalid example" }); return; }
+  await sendOfferedCutout(req, res, attemptId.data);
+});
+
+router.get("/member-pictures/examples/:attemptId/image", async (req: Request, res: Response) => {
+  const attemptId = idParam.safeParse(req.params["attemptId"]);
+  if (!attemptId.success) { setNoStore(res); res.status(400).json({ error: "Invalid example" }); return; }
+  await sendOfferedExample(req, res, attemptId.data);
 });
 
 router.post("/facts/:factId/member-pictures", async (req: Request, res: Response) => {

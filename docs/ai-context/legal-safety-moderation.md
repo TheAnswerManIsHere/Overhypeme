@@ -54,7 +54,7 @@ operational would be actively harmful.
 - The reject contract: a generic, non-specific error to the caller that
   never reveals which check fired (`types.ts:11-12,49`).
 - Quarantine: evidence bytes written to an unservable restricted prefix,
-  plus a `quarantined_memes` audit row (`quarantine.ts:72-132`).
+  plus a `quarantined_memes` audit row (`quarantineImage`, `quarantine.ts:89`).
 - For a quarantine that owes a report: the case row records that a report
   is owed, the uploader's details and the request context, with the
   evidence; then an `ncmec_reports` row and a case alert to the fixed
@@ -69,10 +69,10 @@ operational would be actively harmful.
   [`child-safety-procedure.md`](../engineering/child-safety-procedure.md).
 - The `ncmec_reports_link_quarantine_trg` DB trigger, which backfills
   `quarantine_id` on those inserts (`0097_ncmec_submission.sql:423-447`).
-- The reserved-config 403 guard (`ncmecConfig.ts`, enforced at
-  `routes/admin.ts:2628-2642`).
+- The reserved-config 403 guard (`ncmecConfig.ts`, enforced in the
+  `PATCH /admin/config/:key` handler, `routes/admin.ts:1487-1490`).
 - `deleteObject()`'s refusal to delete anything under `/restricted/`
-  without an explicit force flag (`objectStorage.ts:213-226`).
+  without an explicit force flag (`objectStorage.ts:197`, `deleteObject`).
 
 **Built, wired and switched on in production (launch Phase 14, increment 7b.1; plan
 `docs/plans/PLAN_PHASE14_7B_NCMEC_API.md`):**
@@ -171,7 +171,7 @@ call sites if you're changing them, and see the header for why.
 
 **The reject contract is uniform and deliberately uninformative**: a
 rejected upload gets HTTP 422 and a fixed generic message
-(`GENERIC_REJECT_MESSAGE`, `types.ts:49`); the response never indicates
+(`GENERIC_REJECT_MESSAGE`, `types.ts:52`); the response never indicates
 which check fired. **Preserve this property in any change to these
 paths — including in side effects.** The response body is not the only
 channel a caller can observe; anything that varies visibly depending on
@@ -181,7 +181,7 @@ the generic message exists to provide.
 
 ## Quarantine is a one-way door
 
-`quarantineImage()` (`quarantine.ts:72-132`) writes the bytes to a
+`quarantineImage()` (`quarantineImage`, `quarantine.ts:89`) writes the bytes to a
 restricted object-storage prefix, inserts a `quarantined_memes` audit
 row, and — for a subset of quarantines, determined at the call site —
 calls `submitNcmecReport()`.
@@ -192,7 +192,7 @@ this document previously claimed and could not support.
 
 What is true: both the public and private serve routes hard-404 anything
 under the restricted prefix **before any ACL or auth check**
-(`routes/storage.ts:151-154,193-199`). There is no admin viewer and no
+(`routes/storage.ts:126,166`). There is no admin viewer and no
 UI that displays quarantined content.
 
 > ### ⚠️ Those two routes are not the only way to reach an object
@@ -361,7 +361,7 @@ and the request context; then one `ncmec_reports` row is inserted with
 to `legal@overhype.me`, the extra address in code
 (`CODE_SETTINGS.ncmecSafetyAlertEmail`, empty today) when it holds one, and every reachable admin with notifications on. The alert
 names case numbers and their age and links the Safety screen; it carries no
-evidence path and no uploader details. **No network call to NCMEC is made.**
+evidence path and no uploader details. **This step makes no network call to NCMEC** (`ncmec.ts` only records the case and alerts); the automated filing worker, queued by the reconciler, files it once filing is on, and the Safety screen's manual filing is the fallback.
 
 If the report row or the alert fails, the upload is still refused and the
 case still exists. The daily maintenance run's `child-safety-recovery` job
@@ -379,16 +379,16 @@ restate the mapping in this file.
 
 ## The reserved config keys
 
-Five keys reject writes with a 403 (`ncmecConfig.ts:26-45`):
+Five keys reject writes with a 403 (`ncmecConfig.ts:24-48`):
 `ncmec_submission_enabled`, `ncmec_ispws_environment`,
 `ncmec_report_classifier_hits`, `ncmec_backlog_audit_cutoff`,
 `ncmec_backlog_audit_completed_at`. Three seeded keys are deliberately
-**not** reserved (`ncmecConfig.ts:77-81`): the safety alert email and two
+**not** reserved (`ncmecConfig.ts:80-84`): the safety alert email and two
 async-retry keys.
 
 **The membership rule is explicit**: "could this write make us file, or
 make filing permissible?" — *not* "is this key NCMEC-related"
-(`ncmecConfig.ts:21-25`).
+(`ncmecConfig.ts:24-28`).
 
 **Why the guard exists:** migration 0097 seeded these keys into
 `admin_config`, whose generic `PATCH /admin/config/:key` validates only
@@ -396,7 +396,7 @@ data type and bounds. Without the guard, an admin could have flipped
 filing on and pointed it at production through a route that knows nothing
 about the activation gate. The refusal fires **before the body is
 inspected**, deliberately, so a validation error never misleads a caller
-about why (`routes/admin.ts:2631-2638`). The guarded replacement is the
+about why (`routes/admin.ts:1480-1490`). The guarded replacement is the
 Safety screen's switch panel, `POST /admin/safety/filing-switches`
 (`routes/adminSafety.ts`, increment 7b.2): it writes only the master switch
 and the environment, with a `config_write` audit row, and refuses production
@@ -405,18 +405,18 @@ writable by nothing.
 
 **The three unreserved keys' own code comment self-corrects an earlier
 overstatement** — their real protections don't exist yet, and the comment
-used to describe them as though they did (`ncmecConfig.ts:56-75`). The
+used to describe them as though they did (`ncmecConfig.ts:50-79`). The
 argument that this is safe rather than merely scheduled is structural:
 every invariant those keys need is conditioned on production filing being
 live. That precondition holds since 2026-12-03 01:04 UTC, when David
 switched real filing on, so the argument no longer covers production. What
 is left: the alert recipient cannot be emptied, because the fixed safety
-address is always a recipient (`safetyCases.ts:47-53`); the two retry keys
+address is always a recipient (`safetyCases.ts:45-56`); the two retry keys
 still take any in-bounds value one at a time through the generic route, so
 an admin can shorten the `ncmec_submit` retry horizon, which fails a case
 sooner into the alerted manual fallback rather than losing it
 (`asyncJobs.ts:285-288`; recorded on Issue #1030, not fixed). The code
-comment at `ncmecConfig.ts:56-75` predates this.
+comment at `ncmecConfig.ts:50-79` predates this.
 
 ## A friend's photo: the protections (plan `PLAN_FRIEND_PHOTO_PROTECTIONS.md`)
 

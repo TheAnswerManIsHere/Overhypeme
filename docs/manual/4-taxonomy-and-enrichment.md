@@ -37,15 +37,15 @@ Nothing about enrichment is directly visible to a reader. It is metadata the
 system reads: the gag writer's cast step uses the fact's character list, for
 example. A user feels it only indirectly.
 
-### For the admin (the fact sheet's *Reading and taxonomy* tab)
+### For the admin (the fact sheet's *Analysis and taxonomy* tab)
 
 A fact is classified once, automatically, when it clears triage
 ([provisional approval](../ai-context/glossary.md#provisional-approval)). After that, a classification
 starts only when an admin asks for one: with **Re-run** on one fact's sheet,
-on the *Reading and taxonomy* tab, or with **Re-run taxonomy** on a selection
+on the *Analysis and taxonomy* tab, or with **Re-run taxonomy** on a selection
 of live facts in the Facts list. Both state their paid AI calls before
-anything starts, and nothing members see changes. The tab shows the taxonomy read-only, the fact's status
-(pending, done or failed) and the list of every [taxonomy run](../ai-context/glossary.md#taxonomy-run)
+anything starts, and nothing members see changes. The tab shows the taxonomy read-only, a notice while a run is in
+progress or when the last run failed, and the list of every [taxonomy run](../ai-context/glossary.md#taxonomy-run)
 with its outcome:
 
 - **Stored**: the run's output became the fact's taxonomy.

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react";
+import { guardFeedbackKeysWhenReady } from "./feedbackKeys";
 import { scrubUrl } from "@workspace/redact";
 
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
@@ -110,6 +111,9 @@ export function startMonitoring(): void {
       return breadcrumb;
     },
   });
+
+  // Keys typed in the Report a Bug form stay in it (lib/feedbackKeys.ts).
+  if (dsn) guardFeedbackKeysWhenReady();
 
   if (!dsn) {
     // eslint-disable-next-line no-console

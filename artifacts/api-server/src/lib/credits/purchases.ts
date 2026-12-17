@@ -8,8 +8,8 @@ import { creditPurchasesTable, db, usersTable, type CreditPurchaseKind } from "@
 /**
  * The suggested refund of a purchase (Q7: 1): its price times the share of its
  * credits still unspent, never more than what is left to return after the
- * refunds and disputes already counted. Annual at $34.99 with 100 of 400 spent
- * suggests $26.24. A refund of exactly this amount takes back exactly the
+ * refunds and disputes already counted. Annual at $39.99 with 60 of 240 spent
+ * suggests $29.99. A refund of exactly this amount takes back exactly the
  * unspent credits (reversals.ts uses the same proportion), so it leaves the
  * member with what they spent and nothing owed.
  */

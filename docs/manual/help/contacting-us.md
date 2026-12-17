@@ -23,7 +23,7 @@ If the message can't be sent, the page shows our email address instead. Email us
 
 To tell us about a meme, Overhype, fact or photo that breaks the rules, use **Report something** instead: reports go straight to review. For anything else, including your account or billing, use the contact page.
 
-The [report page](https://overhype.me/report) is linked at the bottom of every page. See [Reporting something](reporting.md).
+The [report page](https://overhype.me/report) is linked at the bottom of the site's pages. See [Reporting something](reporting.md).
 
 ## What should I include?
 

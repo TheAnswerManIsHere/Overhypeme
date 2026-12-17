@@ -25,6 +25,7 @@ import {
 export type UpgradeModalContext =
   | "private-meme"
   | "private-overhype"
+  | "redo-overhype"
   | "watermark-meme"
   | "watermark-overhype"
   | "meme-limit"
@@ -58,6 +59,7 @@ interface Offer {
 export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
   "private-meme": { headline: "Go Legendary to keep memes private.", unlock: "private" },
   "private-overhype": { headline: "Go Legendary to keep Overhypes private.", unlock: "private" },
+  "redo-overhype": { headline: "Go Legendary to return an Overhype you're not happy with.", unlock: "redo" },
   "watermark-meme": { headline: "Go Legendary to make memes without the watermark.", unlock: "watermark" },
   "watermark-overhype": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
   "meme-limit": { headline: "Go Legendary to save more memes today.", unlock: "memeLimit" },

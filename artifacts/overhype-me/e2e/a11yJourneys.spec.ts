@@ -25,6 +25,7 @@ import { openEntry, signedIn } from "./a11y/open";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { stubEvaluations } from "./helpers/evalStubs";
 import { stubPricingReads } from "./helpers/pricingStubs";
+import { stubCheckoutPurchase, stubStripeJs } from "./helpers/checkoutStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken, signInThroughForm } from "./helpers/testAccounts";
 import { stubInviteHeld } from "./helpers/seedInvite";
@@ -258,12 +259,11 @@ test.describe("keyboard journeys: signed in", () => {
     await seedIdentity(page);
   });
 
-  test("pricing: the billing switch by the arrow keys, then Join starts Stripe Checkout from Enter (Q5: 1)", async ({ page, context }) => {
+  test("pricing to checkout: the billing switch by the arrow keys, Join from Enter opens our checkout page, and Pay is reached by keyboard (Q5: 1; PLAN_OWN_CHECKOUT_PAGE.md, Phase 2)", async ({ page }) => {
     await signedIn(page, "free");
     await stubPricingReads(page, 0);
-    let checkout: Record<string, unknown> | null = null;
-    await page.route("**/api/stripe/checkout", async (r) => { checkout = r.request().postDataJSON(); await r.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/e2e-keyboard" } }); });
-    await context.route("https://checkout.stripe.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>Stripe Checkout (stub)</title>" }));
+    await stubStripeJs(page);
+    const sent = await stubCheckoutPurchase(page);
     await page.goto("/pricing");
     await expect(page.getByTestId("pricing-offer-legendary-price")).toBeVisible();
     await startOfPage(page);
@@ -273,26 +273,30 @@ test.describe("keyboard journeys: signed in", () => {
     await expect(page.locator('[data-testid^="pricing-interval-"][aria-checked="true"]')).not.toHaveAttribute("data-testid", startedOn!);
     await tabTo(page, page.getByTestId("pricing-join"));
     await page.keyboard.press("Enter");
-    await page.waitForURL(/checkout\.stripe\.com/);
-    expect(checkout).not.toBeNull();
+    await page.waitForURL(/\/checkout\?price=price_[my]&attempt=/);
+    await expect(page.getByTestId("stripe-stub-form")).toBeVisible();
+    expect(sent.starts).toHaveLength(1);
+    // Back to pricing, the card field and Pay are each reached by keyboard.
+    await startOfPage(page);
+    await tabTo(page, page.getByTestId("checkout-back"));
+    await tabTo(page, page.getByTestId("stripe-stub-card"));
+    await tabTo(page, page.getByTestId("stripe-stub-pay"));
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/profile\?checkout=success|\/profile/);
+    expect(sent.confirms).toEqual([{ sessionId: "cs_test_e2e" }]);
   });
 
-  test("pricing: a second membership offers Manage billing, which opens the Stripe billing portal from Enter (Q5: 1)", async ({ page, context }) => {
+  test("checkout: a second membership offers Manage billing, which opens the Stripe billing portal from Enter (Q5: 1)", async ({ page, context }) => {
     await signedIn(page, "free");
-    await stubPricingReads(page, 0);
     const PORTAL = "https://billing.stripe.com/p/session/e2e-keyboard";
+    await page.route("**/api/stripe/checkout/attempt*", (r) => r.fulfill({ json: { state: "none", kind: "membership" } }));
     await page.route("**/api/stripe/checkout", (r) => r.fulfill({ status: 409, json: { error: "You already have a membership.", code: "membership_already_active" } }));
     await page.route("**/api/stripe/portal", (r) => r.fulfill({ json: { url: PORTAL } }));
     await context.route(`${PORTAL}*`, (r) => r.fulfill({ contentType: "text/html", body: "<title>Stripe billing portal (stub)</title>" }));
-    await page.goto("/pricing");
-    await expect(page.getByTestId("pricing-offer-legendary-price")).toBeVisible();
-    await startOfPage(page);
-    await tabTo(page, page.getByTestId("pricing-join"));
-    await page.keyboard.press("Enter");
+    await page.goto("/checkout?price=price_y&attempt=11111111-2222-4333-8444-555555555555");
     await expect(page.getByTestId("pricing-already-member")).toBeVisible();
-    await expectFocusKept(page, "the refusal");
-    // The answer appears above Join, where Shift+Tab reaches it.
-    await tabTo(page, page.getByTestId("pricing-already-member-manage"), { back: true });
+    await startOfPage(page);
+    await tabTo(page, page.getByTestId("pricing-already-member-manage"));
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(PORTAL);
   });

@@ -3,14 +3,14 @@
  * @subsystem public-site
  */
 import { expect, type Locator, type Page } from "@playwright/test";
+import { boxOf } from "./box";
 
 export async function expectInViewUncovered(page: Page, locator: Locator, what: string): Promise<void> {
   await expect(locator, what).toBeVisible();
-  const box = await locator.boundingBox();
+  const box = await boxOf(locator, what);
   const vp = page.viewportSize()!;
-  expect(box, `${what} is laid out`).not.toBeNull();
-  expect(box!.y, `${what} starts on screen`).toBeGreaterThanOrEqual(0);
-  expect(box!.y + box!.height, `${what} ends above the fold (${vp.height}px)`).toBeLessThanOrEqual(vp.height);
+  expect(box.y, `${what} starts on screen`).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, `${what} ends above the fold (${vp.height}px)`).toBeLessThanOrEqual(vp.height);
   const uncovered = await locator.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const points: Array<[number, number]> = [[r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2]];

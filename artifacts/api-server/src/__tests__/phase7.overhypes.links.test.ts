@@ -22,7 +22,7 @@ import request from "supertest";
 
 import { db, factsTable, factGagsTable, usersTable } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
-import { adminActionsTable, imagePromptAttemptsTable, userAiImagesTable } from "@workspace/db/schema";
+import { activityFeedTable, adminActionsTable, imagePromptAttemptsTable, userAiImagesTable } from "@workspace/db/schema";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
 import { buildTestApp } from "./helpers/buildTestApp.js";
@@ -98,6 +98,8 @@ after(async () => {
   await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
   await db.delete(factGagsTable).where(inArray(factGagsTable.factId, factIds));
   await db.delete(factsTable).where(inArray(factsTable.id, factIds));
+  // Status changes tell owners in Activity (Phase 17, increment 6b); their entries go before they do.
+  if (userIds.length) await db.delete(activityFeedTable).where(inArray(activityFeedTable.userId, userIds));
   if (userIds.length) await db.delete(usersTable).where(inArray(usersTable.id, userIds));
   await photos.tearDown();
 });

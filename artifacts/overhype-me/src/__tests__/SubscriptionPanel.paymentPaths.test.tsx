@@ -111,13 +111,14 @@ describe("SubscriptionPanel: Switch to Annual (PR #600 T2–T4, PR #602 R1)", ()
     expect(dialog.textContent).toContain("Remaining time on Legendary annual");
     expect(dialog.textContent).toContain("$24.99");
     expect(dialog.textContent).toMatch(/Due now\s*\$23\.66/);
-    expect(calls.some((c) => c.url.includes(`switch-preview?targetPriceId=${ANNUAL_PRICE_ID}`))).toBe(true);
+    expect(calls.some((c) => c.url.includes(`switch-preview?targetPriceId=${ANNUAL_PRICE_ID}&subscriptionId=sub_test`))).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: /Confirm Switch/ }));
     await waitFor(() => expect(calls.some((c) => c.url.includes("/api/stripe/subscription/switch-plan"))).toBe(true));
     const sent = calls.find((c) => c.url.includes("/api/stripe/subscription/switch-plan"))!;
     expect(sent.method).toBe("POST");
-    expect(JSON.parse(sent.body!)).toEqual({ targetPriceId: ANNUAL_PRICE_ID });
+    // The previewed price and the subscription the card showed (Issue #1870).
+    expect(JSON.parse(sent.body!)).toEqual({ targetPriceId: ANNUAL_PRICE_ID, subscriptionId: "sub_test" });
   });
 
   it("a switch that lands everywhere at once shows the annual plan and no \"not yet synced\" notice", async () => {

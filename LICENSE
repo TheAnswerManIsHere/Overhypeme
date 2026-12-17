@@ -1,0 +1,14 @@
+Copyright (c) 2026 Availeron Consulting, Inc. All rights reserved.
+
+This repository is proprietary. No licence is granted to copy, modify,
+distribute, sublicense, sell, or run this software or its documentation, in
+whole or in part, except with the copyright holder's prior written permission.
+
+The only exception is what GitHub's Terms of Service grant every GitHub user
+for a repository shown publicly on GitHub: to view it and to fork it within
+GitHub. No further right to use, run or redistribute its contents follows
+from that.
+
+Third-party components vendored in this repository (for example under
+.claude/skills/, listed in .claude/skills/VENDORED_SKILLS_NOTICE.md, and the
+packages installed from the npm registry) remain under their own licences.

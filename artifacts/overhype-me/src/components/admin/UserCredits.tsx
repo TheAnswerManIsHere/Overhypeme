@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
-import { creditKindWords } from "@workspace/api-zod";
+import { creditLineWords, type CreditLineFacts } from "@workspace/api-zod";
 
 export interface CreditEntry {
   id: number;
@@ -16,6 +16,8 @@ export interface CreditEntry {
   note: string | null;
   actorLabel: string | null;
   createdAt: string;
+  /** What the entry names (Issue #1921): its purchase's plan or packs, and why Hypium moved. */
+  facts?: CreditLineFacts | null;
 }
 
 /** The server's `ADMIN_ADJUSTMENT_NOTE_MAX`; the server enforces it, this only stops typing past it. */
@@ -56,7 +58,7 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
       }));
     } catch (err) {
       if (signal?.aborted) return;
-      setLoadError(err instanceof Error ? err.message : "Could not load credits");
+      setLoadError(err instanceof Error ? err.message : "Could not load Hypium");
     } finally {
       setLoadingMore(false);
     }
@@ -108,16 +110,16 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
   return (
     <div className="space-y-3" data-testid="admin-user-credits">
       {loadError ? (
-        <p className="text-sm text-destructive">Credits could not be loaded: {loadError}</p>
+        <p className="text-sm text-destructive">Hypium could not be loaded: {loadError}</p>
       ) : !data ? (
-        <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading credits…</p>
+        <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading Hypium…</p>
       ) : (
         <>
           <p className="text-sm">
-            Balance: <span className="font-bold" data-testid="admin-user-credits-balance">{data.balance}</span> {data.balance === 1 ? "credit" : "credits"}
+            Balance: <span className="font-bold" data-testid="admin-user-credits-balance">{data.balance}</span> Hy
           </p>
           {data.entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No credits yet. The free credit arrives when the email is verified.</p>
+            <p className="text-sm text-muted-foreground">No Hypium yet. The free Hypium arrives when the email is verified.</p>
           ) : (
             <>
             <p className="text-xs text-muted-foreground" data-testid="admin-user-credits-count">Showing {data.entries.length} of {data.total}</p>
@@ -126,7 +128,7 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
                 <li key={e.id} className="px-2 py-1.5 flex flex-wrap gap-x-3">
                   <span className="text-muted-foreground">{new Date(e.createdAt).toLocaleString()}</span>
                   <span className={e.credits > 0 ? "text-green-500 font-bold" : "text-destructive font-bold"}>{e.credits > 0 ? `+${e.credits}` : e.credits}</span>
-                  <span>{creditKindWords(e.kind)}</span>
+                  <span>{creditLineWords(e.kind, e.facts ?? null)}</span>
                   {e.actorLabel && <span className="text-muted-foreground">by {e.actorLabel}</span>}
                   {e.note && <span className="w-full text-muted-foreground">“{e.note}”</span>}
                 </li>
@@ -147,8 +149,8 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
           step={1}
           value={amount}
           onChange={(ev) => setAmount(ev.target.value)}
-          placeholder="Credits to add, or a minus number to remove"
-          aria-label="Credits to add or remove"
+          placeholder="Hypium to add, or a minus number to remove"
+          aria-label="Hypium to add or remove"
         />
         <Textarea
           value={note}
@@ -159,7 +161,7 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
           maxLength={NOTE_MAX}
         />
         <Button type="button" onClick={() => void submit()} disabled={!canSubmit}>
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Adjust credits
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Adjust Hypium
         </Button>
         {result && (
           <p className={result.type === "success" ? "text-sm text-green-500" : "text-sm text-destructive"} role="status">{result.message}</p>

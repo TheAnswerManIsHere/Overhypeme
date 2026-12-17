@@ -32,19 +32,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "how-do-i-see-facts-about-one-topic",
     "sectionTitle": "How do I see facts about one topic?",
-    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts containing those words, on whichever tab you're on. Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs, and Trending Topics sits at the bottom. On a phone, tap # Tags to show them. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more."
+    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts containing those words, on whichever tab you're on. Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs. On a phone, tap # Tags to show them. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more."
   },
   {
     "doc": "home",
     "section": "what-can-i-do-with-a-fact-in-the-list",
     "sectionTitle": "What can I do with a fact in the list?",
-    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. On a phone the list is shorter: each fact shows its words and one line with its reactions and, on Hot Now and G.O.A.T , its number. Tap it to open the full card, with all its actions, where tapping the fact's words opens its page. Collapse closes it again, and opening another fact closes the one before. A comment you started stays where you left it. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
+    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. Each card shows the fact in your name, its hashtags, its picture and, on Hot Now and G.O.A.T , its number, with its actions along the bottom. Tapping the fact's words or its picture opens its page. On a phone the cards come one per swipe. Comments open under the card, and a comment you started stays where you left it. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
   },
   {
     "doc": "home",
     "section": "what-is-the-welcome-back-fact",
     "sectionTitle": "What is the \"Welcome back\" fact?",
-    "text": "What is the \"Welcome back\" fact? When you come back after a week or more away, a slim Welcome back line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap × to close it. It appears at most once each time you visit. We know which facts you've been shown from what this browser has shown you, and, when you're signed in, from your account, so a fact you read on your phone isn't offered again on your computer. Facts you read before this was added can't be counted. The Privacy Policy says what we keep."
+    "text": "What is the \"Welcome back\" fact? When you come back after a week or more away, a slim Welcome back. One you haven't seen line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap × to close it. It appears at most once each time you visit. We know which facts you've been shown from what this browser has shown you, and, when you're signed in, from your account, so a fact you read on your phone isn't offered again on your computer. Facts you read before this was added can't be counted. The Privacy Policy says what we keep."
   },
   {
     "doc": "home",
@@ -134,7 +134,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "what-is-the-activity-feed",
     "sectionTitle": "What is the Activity feed?",
-    "text": "What is the Activity feed? Your Activity feed tells you what happened to the facts and comments you submitted: when they were received, approved or declined, with any note from the team. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report . See Reporting something for what that means."
+    "text": "What is the Activity feed? Your Activity feed tells you what happened to what you sent us and to the things you made: a fact or comment approved or declined (with any note from the team), a report you made received and decided, people reacting to your fact, meme or Overhype, someone commenting on your fact, someone making a meme from your fact, your fact, meme or Overhype hidden while we review a report about it, removed, or back on the site, and the fact behind your Overhype taken off the site or put back. Reactions are grouped per item per day and never say who reacted. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report . See Reporting something for what that means."
   },
   {
     "doc": "facts",
@@ -146,13 +146,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-i-make-a-fact-about-someone-else",
     "sectionTitle": "How do I make a fact about someone else?",
-    "text": "How do I make a fact about someone else? Use the name tag at the top of the page: beside As: on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose Apply . Every fact then reads as if it were written about them. Signed in, change the name on your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
+    "text": "How do I make a fact about someone else? To make a fact about a friend, share it with them: tap Share and type their name and pronouns. The link we make puts their name in the fact when they open it. See How do I share a fact with a friend? To read facts about someone else yourself, use the name tag at the top of the page: beside As: on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose Apply . Every fact then reads as if it were written about them. Signed in, change the name on your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
   },
   {
     "doc": "facts",
     "section": "whats-the-difference-between-overhype-me-and-make-a-meme",
     "sectionTitle": "What's the difference between Overhype me and Make a meme?",
-    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses credits. Make a meme puts the fact as a caption over your own photo or an Overhype you already made. See Overhypes and Making memes for each step. Under these buttons, See it drawn shows example pictures of how the fact can look as an Overhype."
+    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. Make a meme puts the fact as a caption over your own photo or an Overhype you already made. See Overhypes and Making memes for each step."
   },
   {
     "doc": "facts",
@@ -170,13 +170,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-comments-work",
     "sectionTitle": "How do comments work?",
-    "text": "How do comments work? Write in the comment box under the fact and choose Post . Some comments wait for a quick review before anyone else sees them; until then yours is marked Waiting for review and only you can see it. You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by Top or Newest ."
+    "text": "How do comments work? Write in the comment box under the fact and choose Post . Some comments wait for a quick review before anyone else sees them; until then yours is marked Waiting for review · only you can see this . You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by Top or Newest ."
   },
   {
     "doc": "facts",
     "section": "what-are-the-community-and-mine-tabs",
     "sectionTitle": "What are the Community and Mine tabs?",
-    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made, each marked Public or Private . Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
+    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made; a lock marks a private one. Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
   },
   {
     "doc": "making-memes",
@@ -230,7 +230,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who : Me or Someone Else , and a clear photo of their face. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
   },
   {
     "doc": "overhypes",
@@ -254,13 +254,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
-    "text": "What does it cost? Making an Overhype uses credits. The Make it step shows the cost and how many credits you'll have left. If you don't have enough, the step offers Buy credits , and Go Legendary if you're not a member yet: Legendary comes with credits every month. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+    "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet: Legendary comes with Hypium, every month on Monthly or up front on Annual. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
   },
   {
     "doc": "overhypes",
     "section": "what-happens-while-its-drawing",
     "sectionTitle": "What happens while it's drawing?",
-    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the credit it used is returned to you."
+    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the Hypium it used is returned to you."
   },
   {
     "doc": "overhypes",
@@ -272,7 +272,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
-    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete . Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete , then Return for 1 Hy when your monthly redo can take it, and Something wrong with this picture? . Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+  },
+  {
+    "doc": "overhypes",
+    "section": "can-i-return-an-overhype-im-not-happy-with",
+    "sectionTitle": "Can I return an Overhype I'm not happy with?",
+    "text": "Can I return an Overhype I'm not happy with? If you're Legendary, yes: one redo each membership month. Return an Overhype you're not happy with and get its Hy back. On your Overhype's page, or from its menu in My Overhypes , choose Return for 1 Hy . The Overhype stays in your Library and its links keep working; the 1 Hy goes back to your balance, to spend on any picture. The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your profile shows whether this month's is still available."
+  },
+  {
+    "doc": "overhypes",
+    "section": "somethings-wrong-with-my-picture",
+    "sectionTitle": "Something's wrong with my picture",
+    "text": "Something's wrong with my picture What happens depends on what went wrong: It never arrived. If drawing fails, the Hy it used comes back to you automatically. You don't need to do anything. It arrived, but it's broken. The subject is missing, or the picture is badly corrupted: choose Something wrong with this picture? on your Overhype's page. It opens the contact form with your Overhype's link filled in. We look at it, and if the picture is unusable we add 1 Hy back to your balance. It's fine, you just don't like it. That's what the Legendary monthly redo is for: see Can I return an Overhype I'm not happy with? above."
   },
   {
     "doc": "overhypes",
@@ -282,9 +294,9 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "overhypes",
-    "section": "do-i-get-my-credit-back-if-my-overhype-is-removed",
-    "sectionTitle": "Do I get my credit back if my Overhype is removed?",
-    "text": "Do I get my credit back if my Overhype is removed? Yes, if we remove the picture itself, for example after a report or a copyright complaint: the credit it cost comes back to your balance, once, and your credit history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its credit."
+    "section": "do-i-get-my-hypium-back-if-my-overhype-is-removed",
+    "sectionTitle": "Do I get my Hypium back if my Overhype is removed?",
+    "text": "Do I get my Hypium back if my Overhype is removed? Yes, if we remove the picture itself, for example after a report or a copyright complaint: the 1 Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hypium."
   },
   {
     "doc": "submitting-facts",
@@ -302,7 +314,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "submitting-facts",
     "section": "why-is-there-a-verification-step",
     "sectionTitle": "Why is there a verification step?",
-    "text": "Why is there a verification step? Before you can write, there's a quick check that you're a person, not a bot. You complete it once and then the writing box opens."
+    "text": "Why is there a verification step? There's a quick check that you're a person, not a bot. You complete it once, when you set up your account. If you haven't yet, it appears here before the writing box opens."
   },
   {
     "doc": "submitting-facts",
@@ -332,7 +344,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "your-profile",
     "sectionTitle": "Your profile",
-    "text": "Your profile Your profile is where you change your name, photo, handle, sign-in and email choices, and see your credits and membership. It has five groups: You, Account, Membership and credits, Email and notifications, and Delete account. Everything is changed right where it sits. Your public page shows others what you've made public."
+    "text": "Your profile Your profile is where you change your name, photo, handle, sign-in and email choices, and see your Hypium and membership. It has five groups: You, Account, Membership and Hypium, Email and notifications, and Delete account. Everything is changed right where it sits. Your public page shows others what you've made public."
   },
   {
     "doc": "your-profile",
@@ -354,9 +366,9 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "your-profile",
-    "section": "where-can-i-see-my-credits",
-    "sectionTitle": "Where can I see my credits?",
-    "text": "Where can I see my credits? Under Membership and credits , the credits card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page. See Credits and membership ."
+    "section": "where-can-i-see-my-hypium",
+    "sectionTitle": "Where can I see my Hypium?",
+    "text": "Where can I see my Hypium? Under Membership and Hypium , the Hypium card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page. See Hypium and membership ."
   },
   {
     "doc": "your-profile",
@@ -374,55 +386,55 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "how-do-i-leave",
     "sectionTitle": "How do I leave?",
-    "text": "How do I leave? Sign Out signs you out on this device. To cancel a membership, use Membership and credits . To delete your account for good, use Delete account at the bottom. It explains exactly what happens before you confirm. See Your account's status ."
+    "text": "How do I leave? Sign Out signs you out on this device. To cancel a membership, use Membership and Hypium . To delete your account for good, use Delete account at the bottom. It explains exactly what happens before you confirm. See Your account's status ."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "credits-and-membership",
-    "sectionTitle": "Credits and membership",
-    "text": "Credits and membership The pricing page shows what's free, what credits buy, and what Legendary membership adds. Signed in, it also shows your credits and your membership."
+    "doc": "hypium-and-membership",
+    "section": "hypium-and-membership",
+    "sectionTitle": "Hypium and membership",
+    "text": "Hypium and membership The pricing page shows what's free, what Hypium buys, and what Legendary membership adds. Signed in, it also shows your Hypium balance and your membership."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "what-are-credits",
-    "sectionTitle": "What are credits?",
-    "text": "What are credits? Credits are what you spend to make Overhypes. You have one balance, whether you bought a pack or get credits with Legendary, and credits never expire. Your balance shows at the top of every page and on the pricing page. The Credits card on your profile lists every change to it."
+    "doc": "hypium-and-membership",
+    "section": "what-is-hypium",
+    "sectionTitle": "What is Hypium?",
+    "text": "What is Hypium? Hypium is what you spend to make Overhypes, and each Overhype costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire. Hypium is an element. Symbol Hy, atomic number ∞, atomic mass Exaggerated. It occurs naturally only in Legends, which is why it comes as a six-sided coin stamped Hy. Your balance shows at the top of every page and on the pricing page. The Hypium card on your profile lists every change to it."
   },
   {
-    "doc": "credits-and-membership",
+    "doc": "hypium-and-membership",
     "section": "what-can-i-do-for-free",
     "sectionTitle": "What can I do for free?",
     "text": "What can I do for free? You can browse and personalise every fact for anyone you like, react, comment, submit facts, and make memes with your own photo. The pricing page shows what each offer includes, including anything free for new accounts."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "should-i-buy-a-credit-pack-or-go-legendary",
-    "sectionTitle": "Should I buy a credit pack or go Legendary?",
-    "text": "Should I buy a credit pack or go Legendary? A credit pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds credits with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the credits in each offer are shown on the pricing page . Payments are handled securely by Stripe."
+    "doc": "hypium-and-membership",
+    "section": "should-i-buy-a-hypium-pack-or-go-legendary",
+    "sectionTitle": "Should I buy a Hypium pack or go Legendary?",
+    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. You can buy several packs in one payment: choose how many on the checkout page, beside the total. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the Hypium in each offer are shown on the pricing page . Payments are handled securely by Stripe."
   },
   {
-    "doc": "credits-and-membership",
+    "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds credits every month, no Overhype.me watermark on your memes, private memes only you can see, and no CAPTCHAs when you comment. The Made with AI mark on Overhypes always stays."
+    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them One redo each membership month: return an Overhype you're not happy with and get its Hy back Save up to 200 memes a day No ads No CAPTCHAs when you comment"
   },
   {
-    "doc": "credits-and-membership",
+    "doc": "hypium-and-membership",
     "section": "how-do-i-cancel-or-change-my-membership",
     "sectionTitle": "How do I cancel or change my membership?",
-    "text": "How do I cancel or change my membership? Go to Membership on your profile. Cancel Subscription stops renewal, and you keep Legendary until the end of the period you've paid for. You can reactivate any time before then. Open your profile to find it. Manage billing & receipts opens your billing details and past receipts. If it's offered, Switch to Annual moves a monthly membership to annual and shows the cost first."
+    "text": "How do I cancel or change my membership? Go to Membership on your profile. Cancel Subscription stops renewal, and you keep Legendary until the end of the period you've paid for. You can reactivate any time before then. If you have Legendary for Life and a subscription as well, your subscription shows under Your subscription with the same buttons. Cancelling it doesn't touch your lifetime access. You keep the Hypium you have, but you won't get more from that subscription's renewals. Open your profile to find it. Manage billing & receipts opens your billing details and past receipts. If it's offered, Switch to Annual moves a monthly membership to annual and shows the cost first."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "what-happens-to-my-credits-if-i-delete-my-account",
-    "sectionTitle": "What happens to my credits if I delete my account?",
-    "text": "What happens to my credits if I delete my account? Credits are not refunded if you delete your account. If you have credits left, consider using them first."
+    "doc": "hypium-and-membership",
+    "section": "what-happens-to-my-hypium-if-i-delete-my-account",
+    "sectionTitle": "What happens to my Hypium if I delete my account?",
+    "text": "What happens to my Hypium if I delete my account? Hypium is not refunded if you delete your account. If you have Hypium left, consider using it first."
   },
   {
-    "doc": "credits-and-membership",
-    "section": "i-paid-but-my-credits-havent-arrived",
-    "sectionTitle": "I paid but my credits haven't arrived",
-    "text": "I paid but my credits haven't arrived Credits arrive as soon as Stripe confirms the payment. If they still haven't arrived after a while, check the Credits card on your profile, then contact us with the details."
+    "doc": "hypium-and-membership",
+    "section": "i-paid-but-my-hypium-hasnt-arrived",
+    "sectionTitle": "I paid but my Hypium hasn't arrived",
+    "text": "I paid but my Hypium hasn't arrived Hypium arrives as soon as Stripe confirms the payment. If it still hasn't arrived after a while, check the Hypium card on your profile, then contact us with the details."
   },
   {
     "doc": "signing-in",
@@ -452,7 +464,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "i-forgot-my-password",
     "sectionTitle": "I forgot my password",
-    "text": "I forgot my password Choose Forgot password? on the sign-in page and enter your email. If an account with that email has a password, we send a link to set a new one. The link expires, so use it soon. If you only ever signed in with Google or Apple, you don't have a password. Sign in with Google or Apple, then set one under Sign-in Methods on your profile if you'd like one."
+    "text": "I forgot my password Choose Forgot password? on the sign-in page and enter your email. If an account uses that email, we send a link to set a new password. The link expires, so use it soon. If you only ever signed in with Google or Apple, you don't have a password yet. The same link sets your first one, or sign in with Google or Apple and set one under Sign-in Methods on your profile."
   },
   {
     "doc": "signing-in",
@@ -566,7 +578,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "contacting-us",
     "section": "should-i-contact-you-or-report-something",
     "sectionTitle": "Should I contact you or report something?",
-    "text": "Should I contact you or report something? To tell us about a meme, Overhype, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of every page. See Reporting something ."
+    "text": "Should I contact you or report something? To tell us about a meme, Overhype, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of the site's pages. See Reporting something ."
   },
   {
     "doc": "contacting-us",
@@ -584,7 +596,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "reporting",
     "section": "how-do-i-report-something",
     "sectionTitle": "How do I report something?",
-    "text": "How do I report something? Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report . The Report something link is at the bottom of every page."
+    "text": "How do I report something? Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report . The Report something link is at the bottom of the site's pages."
   },
   {
     "doc": "reporting",
@@ -614,13 +626,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "reporting",
     "section": "what-if-something-of-mine-was-reported",
     "sectionTitle": "What if something of mine was reported?",
-    "text": "What if something of mine was reported? While a report about your item is reviewed, it stays in your Library marked Hidden while we review a report . It can't be shared or reused then, but you can still delete it. If something of yours was removed for copyright and you believe that was a mistake, the email we sent you has a link to a Counter-notice form. It's made under penalty of perjury, and we pass it, with your name and contact details, to the person who complained. Read the Copyright Policy first."
+    "text": "What if something of mine was reported? Some reports, such as one about a minor or an intimate picture, hide your item while we review them. It stays in your Library marked Hidden while we review a report . It can't be shared or reused then, but you can still delete it. If something of yours was removed for copyright and you believe that was a mistake, the email we sent you has a link to a Counter-notice form. It's made under penalty of perjury, and we pass it, with your name and contact details, to the person who complained. Read the Copyright Policy first."
   },
   {
     "doc": "privacy-and-terms",
     "section": "privacy-and-terms",
     "sectionTitle": "Privacy and terms",
-    "text": "Privacy and terms Our legal pages say what you agree to when you use Overhype.me, what we do with your information, and what's allowed. Links to all of them are at the bottom of every page."
+    "text": "Privacy and terms Our legal pages say what you agree to when you use Overhype.me, what we do with your information, and what's allowed. Links to all of them are at the bottom of the site's pages."
   },
   {
     "doc": "privacy-and-terms",
@@ -632,7 +644,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "privacy-and-terms",
     "section": "what-happens-when-a-document-changes",
     "sectionTitle": "What happens when a document changes?",
-    "text": "What happens when a document changes? If the Terms of Service or Privacy Policy change, we ask you once to agree to the new version before you post, vote or make memes again. You can keep browsing in the meantime."
+    "text": "What happens when a document changes? If the Terms of Service or Privacy Policy change in a way you need to agree to, we ask you once to agree to the new version before you post, vote or make memes again. You can keep browsing in the meantime."
   },
   {
     "doc": "privacy-and-terms",
@@ -650,6 +662,6 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "privacy-and-terms",
     "section": "how-do-i-report-something-that-breaks-the-rules",
     "sectionTitle": "How do I report something that breaks the rules?",
-    "text": "How do I report something that breaks the rules? Use Report something , linked at the bottom of every page. Go to the report page , or see Reporting something for how it works."
+    "text": "How do I report something that breaks the rules? Use Report something , linked at the bottom of the site's pages. Go to the report page , or see Reporting something for how it works."
   }
 ];

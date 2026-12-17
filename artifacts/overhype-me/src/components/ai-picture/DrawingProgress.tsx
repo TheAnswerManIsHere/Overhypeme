@@ -5,6 +5,10 @@
  * Everything shown is a function of the picture's state and the elapsed time on
  * the server's clock, so leaving and returning resumes at the same point. Only
  * the server's `done` completes the bar or starts the reveal.
+ *
+ * The screen's own text re-renders four times a second; the canvas does not
+ * wait for it. Each frame is drawn from the bar and the reveal at that frame's
+ * own instant (Issue #1896), so the show moves at the display's rate.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
@@ -68,16 +72,25 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
     const t = setInterval(() => setNowMono(performance.now()), 250);
     return () => clearInterval(t);
   }, []);
-  // The bar never moves backward: the elapsed time it is drawn from only grows.
   const elapsedRef = useRef(0);
-  elapsedRef.current = Math.max(elapsedRef.current, elapsedSince(read, nowMono));
-  const elapsed = elapsedRef.current;
-
   const doneAt = useRef<number | null>(null);
   if (done && doneAt.current === null) doneAt.current = performance.now();
-  const sinceDone = doneAt.current === null ? 0 : (nowMono - doneAt.current) / 1000;
-  const held = barAt(elapsed, pacing);
-  const bar = done ? held + (1 - held) * smooth(sinceDone / 0.6) : held;
+  /**
+   * The show at one instant of this page's monotonic clock: the one definition
+   * the screen's text and every canvas frame are both drawn from. The bar never
+   * moves backward: the elapsed time it is drawn from only grows, whoever asks.
+   */
+  const at = (mono: number) => {
+    const elapsed = elapsedRef.current = Math.max(elapsedRef.current, elapsedSince(read, mono));
+    const sinceDone = doneAt.current === null ? 0 : Math.max(0, (mono - doneAt.current) / 1000);
+    const held = barAt(elapsed, pacing);
+    return {
+      elapsed, sinceDone,
+      bar: done ? held + (1 - held) * smooth(sinceDone / 0.6) : held,
+      reveal: done ? clamp((sinceDone - 0.3) / 1.6) : 0,
+    };
+  };
+  const { elapsed, sinceDone, bar } = at(nowMono);
 
   // After the reveal, Continue counts down and then moves on by itself. Both
   // belong to this picture: the timer dies with this screen.
@@ -110,7 +123,7 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
         <p className="text-sm text-muted-foreground" data-testid="ai-picture-typical">Usually takes {typicalWords(pacing.medianMs)}.</p>
       )}
       <div className="mx-auto w-full overflow-hidden rounded bg-black" style={{ aspectRatio: frame.ratio, maxWidth: frame.max }} aria-hidden>
-        <ShowCanvas animation={animation} figure={figure} bar={bar} reveal={done ? clamp((sinceDone - 0.3) / 1.6) : 0}
+        <ShowCanvas animation={animation} figure={figure} sample={at}
           imageUrl={done ? picture.imageUrl : null} still={reduced} />
       </div>
       <p className={`text-center font-display text-2xl ${done ? "text-primary" : ""}`} data-testid="ai-picture-phrase">{phrase}</p>
@@ -151,19 +164,20 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
 interface CanvasProps {
   animation: (typeof ANIMATIONS)[number];
   figure: "human" | "pet";
-  bar: number;
-  reveal: number;
+  /** The bar and the reveal at an instant of the page's monotonic clock; asked once per frame. */
+  sample: (mono: number) => { bar: number; reveal: number };
   imageUrl: string | null;
   /** Reduced motion: one still frame of the formed figure, no loop. */
   still: boolean;
 }
 
-/** The animation's canvas. Drawn from the latest bar and reveal each frame; paused while the page is hidden. */
-function ShowCanvas({ animation, figure, bar, reveal, imageUrl, still }: CanvasProps) {
+/** The animation's canvas. Each frame asks for the bar and reveal at its own instant; paused while the page is hidden. */
+function ShowCanvas({ animation, figure, sample, imageUrl, still }: CanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const show = useRef<ShowRenderer | null>(null);
-  const live = useRef({ bar, reveal });
-  live.current = { bar, reveal };
+  // The latest render's sampler: it closes over the newest server read, and a frame never waits for a render to use it.
+  const live = useRef(sample);
+  live.current = sample;
 
   useEffect(() => {
     const cv = ref.current;
@@ -175,7 +189,10 @@ function ShowCanvas({ animation, figure, bar, reveal, imageUrl, still }: CanvasP
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (!document.hidden) s.frame(live.current.bar / 0.97, live.current.reveal, (now - start) / 1000, dt);
+      if (!document.hidden) {
+        const { bar, reveal } = live.current(now);
+        s.frame(bar / 0.97, reveal, (now - start) / 1000, dt);
+      }
       raf = requestAnimationFrame(tick);
     };
     if (still) s.still();

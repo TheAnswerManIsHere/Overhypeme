@@ -66,7 +66,7 @@ export const MEMBER_SEARCH_PAGE = 25;
 export const MEMBER_SHEET_TABS = [
   { id: "overview", label: "Overview" },
   { id: "billing", label: "Billing" },
-  { id: "credits", label: "Credits" },
+  { id: "credits", label: "Hypium" },
   { id: "account", label: "Account" },
   { id: "signin", label: "Sign-in" },
   { id: "email", label: "Email and support" },
@@ -322,7 +322,7 @@ export const loadPaymentHistory = (id: string, offset: number, signal?: AbortSig
   readJson<PaymentHistoryPage>(id, `billing/history?offset=${offset}`, "Couldn't load the payment history.", signal);
 
 export const loadPurchasesPage = (id: string, offset: number, signal?: AbortSignal) =>
-  readJson<Page<MemberCreditPurchase>>(id, `billing/purchases?offset=${offset}`, "Couldn't load more credit purchases.", signal);
+  readJson<Page<MemberCreditPurchase>>(id, `billing/purchases?offset=${offset}`, "Couldn't load more Hypium purchases.", signal);
 
 export const loadCheckItemsPage = (id: string, offset: number, signal?: AbortSignal) =>
   readJson<Page<MemberCheckItem>>(id, `billing/check-items?offset=${offset}`, "Couldn't load more of what the check found.", signal);

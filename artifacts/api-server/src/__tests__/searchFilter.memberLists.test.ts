@@ -29,6 +29,7 @@ import { and, eq, inArray, like } from "drizzle-orm";
 import usersRouter from "../routes/users.js";
 import handlesRouter from "../routes/handles.js";
 import reviewsRouter from "../routes/reviews.js";
+import activityRouter from "../routes/activity.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { deletionStamp } from "../lib/contentVisibility.js";
@@ -51,7 +52,7 @@ function makeApp(): Express {
   const app = express();
   app.use(express.json());
   app.use(authMiddleware);
-  app.use(usersRouter, handlesRouter, reviewsRouter);
+  app.use(usersRouter, handlesRouter, reviewsRouter, activityRouter);
   return app;
 }
 

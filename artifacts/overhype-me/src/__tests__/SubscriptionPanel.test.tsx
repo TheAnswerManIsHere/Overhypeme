@@ -411,7 +411,8 @@ describe("SubscriptionPanel card text the UAT steps name", () => {
     renderPanel();
 
     await screen.findByRole("button", { name: /Manage billing/i });
-    expect(screen.getByText("Legendary for Life — access never expires", { selector: "span" })).toBeTruthy();
+    // Said once, in the badge: the separate note under it repeated it (UAT of PR #1952, T1).
+    expect(screen.getAllByText(/access never expires/i)).toHaveLength(1);
     expect(screen.getByText("legendary for life")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Reactivate Subscription/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Switch to Annual/i })).toBeNull();
@@ -435,7 +436,7 @@ describe("SubscriptionPanel card text the UAT steps name", () => {
     expect(screen.getByRole("button", { name: "Go Legendary" })).toBeTruthy();
     // The nudge names the pricing page's Legendary list, credits first (#1483).
     expect(screen.getByTestId("free-plan-legendary-gist").textContent).toBe(
-      "Go Legendary. Credits every month. No watermark, no ads, private memes and Overhypes.",
+      "Go Legendary. Hypium every month. No watermark, no ads, private memes and Overhypes.",
     );
   });
 

@@ -490,7 +490,13 @@ router.get("/admin/users/:id/membership", requireAdmin, bounded({
     let stripeSub: Record<string, unknown> | null = null;
     if (appSub?.stripeSubscriptionId) {
       const result = await db.execute(
-        sql`SELECT s.id, s.status, s.current_period_start, s.current_period_end, s.cancel_at_period_end, s.canceled_at, s.created
+        // Since basil the period lives on the subscription item, so the mirror's
+        // subscription-level columns are null for any newer subscription; read
+        // the first item's period when they are (as stripeStorage.ts does).
+        sql`SELECT s.id, s.status,
+              COALESCE(s.current_period_start, (s._raw_data->'items'->'data'->0->>'current_period_start')::integer) AS current_period_start,
+              COALESCE(s.current_period_end, (s._raw_data->'items'->'data'->0->>'current_period_end')::integer) AS current_period_end,
+              s.cancel_at_period_end, s.canceled_at, s.created
             FROM stripe.subscriptions s WHERE s.id = ${appSub.stripeSubscriptionId} LIMIT 1`,
       );
       stripeSub = (result.rows[0] as Record<string, unknown>) ?? null;
@@ -663,7 +669,7 @@ router.get("/admin/credit-purchases", requireAdmin, bounded({
     res.json({ rows, total, page, limit });
   } catch (err) {
     logger.error({ err }, "[admin] credit-purchases error");
-    res.status(500).json({ error: "Failed to load credit purchases" });
+    res.status(500).json({ error: "Failed to load Hypium purchases" });
   }
 });
 
@@ -1557,7 +1563,7 @@ router.patch("/admin/config/:key", requireAdmin, bounded({
 
   // When stripe_live_mode changes, invalidate the cached Stripe instance and
   // kick off a FULL resync so every mode-scoped resource (products, prices,
-  // plans, customers, subscriptions, invoices, charges, payment methods) lands
+  // plans, customers, subscriptions, invoices, charges) lands
   // for the new mode without waiting for webhook traffic. Shares the same
   // in-process lock as the manual scoped sync, so a concurrent admin click on
   // "Sync Stripe data" will see alreadyRunning and short-circuit with 409.
@@ -1696,7 +1702,7 @@ router.get("/admin/stripe/summary", requireAdmin, bounded(), async (_req: Reques
 
 // POST /admin/stripe/full-sync — trigger a full backfill of every tracked
 // resource (products, prices, plans, customers, subscriptions, invoices,
-// charges, payment_methods). Shares the same in-process lock as the scoped
+// charges; payment methods are left to webhooks, Issue #1923). Shares the same in-process lock as the scoped
 // sync — a concurrent scoped run returns 409 alreadyRunning.
 //
 // This is the same backfill that runs automatically after a live/test mode
@@ -1840,7 +1846,6 @@ router.post("/admin/stripe/sync/_test/simulate", requireAdmin, bounded({
       syncSubscriptions: unreachable,
       syncInvoices: unreachable,
       syncCharges: unreachable,
-      syncPaymentMethods: unreachable,
     };
 
     const result = runScopedSync(stub);
@@ -1962,6 +1967,69 @@ router.post("/admin/stripe/check/run", requireAdmin, bounded(), async (req: Requ
   } catch (err) {
     logger.error({ err }, "[admin] Stripe check start failed");
     res.status(500).json({ error: "The check against Stripe could not be started" });
+  }
+});
+
+/**
+ * The offers screen (Phase 17, Plan 2, increment 2a, B3): the Stripe accounts
+ * this environment can compare, and one account's catalogue compared with the
+ * launch definition. Read-only: nothing here writes to Stripe, the mirror or
+ * the app's mode. Live is listed only by the published app.
+ */
+router.get("/admin/stripe/catalogue", requireAdmin, bounded(), async (_req: Request, res: Response) => {
+  try {
+    const { catalogueTargets } = await import("../lib/stripeCatalogue");
+    const { LAUNCH_OFFERS } = await import("../lib/stripeCatalogue/definition");
+    res.json({ targets: await catalogueTargets(), offers: LAUNCH_OFFERS });
+  } catch (err) {
+    logger.error({ err }, "[admin] catalogue targets read failed");
+    res.status(500).json({ error: "The Stripe accounts could not be listed" });
+  }
+});
+
+router.get("/admin/stripe/catalogue/compare", requireAdmin, bounded({
+  query: z.strictObject({ target: z.enum(["test", "live"]) }),
+}), async (req: Request, res: Response) => {
+  try {
+    const { catalogueTargets, compareTarget } = await import("../lib/stripeCatalogue");
+    const target = req.query.target as "test" | "live";
+    const info = (await catalogueTargets()).find((t) => t.target === target);
+    if (!info) { res.status(404).json({ error: "This environment cannot reach that Stripe account.", code: "target_unavailable" }); return; }
+    res.json({ target: info, comparison: await compareTarget(target) });
+  } catch (err) {
+    logger.error({ err }, "[admin] catalogue comparison failed");
+    res.status(500).json({ error: "The comparison could not be made" });
+  }
+});
+
+/**
+ * Apply (Phase 17, Plan 2, B5): make one account's catalogue match the
+ * approved offers. The admin types the account's name exactly as the screen
+ * shows it (`confirm`), checked here, so a press can never reach an account
+ * the admin did not name. The request carries no price, amount or product:
+ * what to sell is the definition in code. Audited in `admin_actions`.
+ * Applying to live is on David's irreversible list, asked of him each time
+ * before anyone presses it; live is reachable only from the published app.
+ */
+router.post("/admin/stripe/catalogue/apply", requireAdmin, bounded({
+  body: z.strictObject({ target: z.enum(["test", "live"]), confirm: z.string().max(100) }),
+}), async (req: Request, res: Response) => {
+  try {
+    const { catalogueTargets } = await import("../lib/stripeCatalogue");
+    const { applyCatalogue } = await import("../lib/stripeCatalogue/apply");
+    const { target, confirm } = req.body as { target: "test" | "live"; confirm: string };
+    const info = (await catalogueTargets()).find((t) => t.target === target);
+    if (!info) { res.status(404).json({ error: "This environment cannot reach that Stripe account.", code: "target_unavailable" }); return; }
+    if (confirm.trim() !== info.label) {
+      res.status(400).json({ error: `Type "${info.label}" exactly to apply to that account.`, code: "confirmation_mismatch" });
+      return;
+    }
+    const result = await applyCatalogue(target === "live", req.user!.id);
+    if (result.status === "busy") { res.status(409).json({ error: "An apply to this account is already running. Wait for it, then compare again.", code: "apply_running" }); return; }
+    res.json({ target: info, result });
+  } catch (err) {
+    logger.error({ err }, "[admin] catalogue apply failed");
+    res.status(500).json({ error: "The apply could not be run. Compare again to see what, if anything, changed." });
   }
 });
 

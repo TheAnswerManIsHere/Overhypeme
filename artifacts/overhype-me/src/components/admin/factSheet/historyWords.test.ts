@@ -49,7 +49,7 @@ describe("the History line of a repair from Stripe (launch Phase 10, increment 4
   const repair = (detail: Record<string, unknown>) => entry("stripe_check_repair", detail);
   it("names the object and what came of it, with why when it was refused or failed", () => {
     expect(describeHistory(repair({ phase: "outcome", outcome: "repaired", objectId: "sub_1" }))).toMatchObject({ title: "Repair from Stripe", detail: "sub_1: repaired from Stripe" });
-    expect(describeHistory(repair({ phase: "outcome", outcome: "held", objectId: "sub_1" })).detail).toMatch(/^sub_1: held: it would remove access or credits/);
+    expect(describeHistory(repair({ phase: "outcome", outcome: "held", objectId: "sub_1" })).detail).toMatch(/^sub_1: held: it would remove access or Hypium/);
     expect(describeHistory(repair({ phase: "outcome", outcome: "failed", reason: "Stripe did not answer", objectId: "pi_1" })).detail).toBe("pi_1: failed (Stripe did not answer)");
     expect(describeHistory(repair({ phase: "attempt", objectId: "in_1" })).detail).toBe("Started for in_1");
   });

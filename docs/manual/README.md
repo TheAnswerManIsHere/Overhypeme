@@ -117,6 +117,13 @@ doesn't replace review, only automates part of it. See
 [`known-failure-patterns.md`](../ai-context/known-failure-patterns.md#fixing-the-flagged-site-and-leaving-its-siblings)
 for what it still can't do.
 
+**A generated value is not a tuning claim.** A derived region, text that
+`generate:doc-regions` writes into a page from the code
+([`doc-regions.ts`](../../artifacts/overhype-me/scripts/doc-regions.ts)),
+marks each line holding a value with the line-level exception itself. That
+exception is the generator's alone: a hand-written value still belongs in the
+spec, and a hand edit inside a region fails `check:doc-regions`.
+
 ## How the manual grows
 
 Written incrementally by the **`/document` ceremony**
@@ -284,7 +291,7 @@ In reading order. A chapter file appears only once it holds real content, so
 | # | Chapter | Covers | Status |
 | --- | --- | --- | --- |
 | 1 | [`1-personalization-and-grammar.md`](./1-personalization-and-grammar.md) | **Personalize** — tokens, pronouns, verb conjugation: how a fact adapts to whoever is reading it | ✅ written |
-| 2 | [`2-content-lifecycle.md`](./2-content-lifecycle.md) | **Submit** — the two ways a fact is submitted (user submission, admin/API-key bulk import), the one funnel they hand off into review through, and what happens to a near-duplicate | ✅ written |
+| 2 | [`2-content-lifecycle.md`](./2-content-lifecycle.md) | **Submit** — how a fact is submitted (a signed-in member writes it), the one funnel it hands off into review through, and what happens to a near-duplicate | ✅ written |
 | 3 | [`3-moderation.md`](./3-moderation.md) | **Moderate** — the three human gates, approvals, overrides, and taking a fact down | ✅ written |
 | 4 | [`4-taxonomy-and-enrichment.md`](./4-taxonomy-and-enrichment.md) | **Enrich** — classification, the run history, Re-run | ✅ written |
 | 5 | [`5-visual-pipeline.md`](./5-visual-pipeline.md) | **Render** — the shared image machinery: Visual Concept, planner, compiler, render modes, frozen inputs | ✅ written |

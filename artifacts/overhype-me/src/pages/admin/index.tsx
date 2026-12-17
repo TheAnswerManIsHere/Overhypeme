@@ -69,13 +69,13 @@ function StatusStrip({ data }: { data: DashboardData }) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-5" data-testid="dashboard-strip">
       {stripTiles(data.strip).map((t) => (
-        <div key={t.key} className="bg-card border border-border rounded-md px-3 py-2">
+        <Link key={t.key} href={t.href} className="block bg-card border border-border rounded-md px-3 py-2 hover:bg-muted/40 hover:border-foreground/30" data-testid={`strip-${t.key}`}>
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{t.label}</div>
           <div className="font-semibold text-sm flex items-center gap-2">
             <span aria-hidden className={`inline-block w-2 h-2 rounded-full ${t.tone === "good" ? "bg-green-400" : t.tone === "warn" ? "bg-amber-400" : t.tone === "bad" ? "bg-red-400" : "bg-muted-foreground"}`} />
             {t.text}
           </div>
-        </div>
+        </Link>
       ))}
     </div>
   );
@@ -95,22 +95,23 @@ function NeedsYou({ data }: { data: DashboardData }) {
       {rows.length === 0 && allAnswered && <p className="text-sm text-muted-foreground" data-testid="needs-you-empty">Nothing needs you right now.</p>}
       <ul>
         {rows.map((r) => (
-          <li key={r.key} className="grid grid-cols-[76px_1fr] sm:grid-cols-[86px_1fr_160px_150px] gap-3 items-center py-3 border-t border-border first:border-t-0" data-testid={`needs-${r.key}`}>
+          <li key={r.key} className="border-t border-border first:border-t-0" data-testid={`needs-${r.key}`}>
+            {/* The whole row opens its screen, not only the button at its end. */}
+            <Link href={r.href} className="grid grid-cols-[76px_1fr] sm:grid-cols-[86px_1fr_160px_150px] gap-3 items-center py-3 -mx-2 px-2 rounded-sm hover:bg-muted/40">
             <span className={`text-[10.5px] font-semibold uppercase tracking-wider text-center rounded px-1.5 py-1 ${TAG[r.urgency]}`}>{TAG_WORDS[r.urgency]}</span>
             <div>
               <div className="font-semibold text-sm">{r.title}</div>
               {r.detail && <div className="text-xs text-muted-foreground">{r.detail}</div>}
             </div>
             <span className={`font-mono text-xs ${r.hot ? "text-red-400" : "text-muted-foreground"} col-start-2 sm:col-start-auto`}>{r.when}</span>
-            <Link href={r.href}>
-              <span className={`inline-block text-center text-xs rounded-md px-3 py-1.5 cursor-pointer col-start-2 sm:col-start-auto ${r.primary ? "bg-primary text-primary-foreground font-semibold" : "bg-muted border border-border"}`}>{r.action}</span>
+            <span className={`inline-block justify-self-start text-center text-xs rounded-md px-3 py-1.5 col-start-2 sm:col-start-auto ${r.primary ? "bg-primary text-primary-foreground font-semibold" : "bg-muted border border-border"}`}>{r.action}</span>
             </Link>
           </li>
         ))}
       </ul>
       {paymentsLine(data.needsYou) && (
         <p className="text-xs text-muted-foreground mt-3" data-testid="needs-you-payments">
-          <Link href="/admin/billing"><span className="cursor-pointer hover:text-foreground">{paymentsLine(data.needsYou)}</span></Link>
+          <Link href="/admin/billing#check-against-stripe"><span className="cursor-pointer hover:text-foreground">{paymentsLine(data.needsYou)}</span></Link>
         </p>
       )}
       {unavailable.length > 0 && (
@@ -154,13 +155,18 @@ export function Numbers() {
       )}
       {data && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {numberTiles(data).map((t) => (
-            <div key={t.key} data-testid={`number-${t.key}`}>
-              <div className="text-xs text-muted-foreground">{t.label}</div>
-              <div className="font-display text-2xl">{t.value}</div>
-              <div className="font-mono text-[11px] text-muted-foreground">{t.sub}</div>
-            </div>
-          ))}
+          {numberTiles(data).map((t) => {
+            const body = (
+              <>
+                <div className="text-xs text-muted-foreground">{t.label}</div>
+                <div className="font-display text-2xl">{t.value}</div>
+                <div className="font-mono text-[11px] text-muted-foreground">{t.sub}</div>
+              </>
+            );
+            return t.href
+              ? <Link key={t.key} href={t.href} className="block -mx-2 px-2 rounded-sm hover:bg-muted/40" data-testid={`number-${t.key}`}>{body}</Link>
+              : <div key={t.key} data-testid={`number-${t.key}`}>{body}</div>;
+          })}
         </div>
       )}
     </Card>
@@ -171,6 +177,7 @@ function Spending({ section }: { section: Section<DashboardData["spending"] exte
   return (
     <Card title="Spending today" testId="dashboard-spending">
       {section.status !== "ok" ? <Unavailable what="spending" /> : (
+        <Link href="/admin/costs" className="block -mx-2 px-2 rounded-sm hover:bg-muted/40" data-testid="spending-link">
         <dl className="text-sm">
           {[
             ["AI spend today", money(section.data.todayUsd)],
@@ -182,6 +189,7 @@ function Spending({ section }: { section: Section<DashboardData["spending"] exte
             </div>
           ))}
         </dl>
+        </Link>
       )}
     </Card>
   );

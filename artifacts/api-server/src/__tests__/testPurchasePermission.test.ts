@@ -5,8 +5,8 @@
  * The two purchase starts run for real on the fake Stripe account. A
  * test-owned client, installed through `__setRawClientFactoryForTests`, wraps
  * the fake's and records `customers.create` / `checkout.sessions.create`,
- * answering the latter with a controlled URL (the shared fake refuses both with
- * its 501). Verified-client construction and the strict mode read stay real,
+ * answering the latter with a controlled form session (the shared fake would
+ * need a customer it made). Verified-client construction and the strict mode read stay real,
  * so the mode the gate sees is the mode the session would be created in.
  */
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
@@ -50,6 +50,8 @@ let app: ReturnType<typeof createApp>;
 
 interface Recorded { customers: number; sessions: number }
 let recorded: Recorded = { customers: 0, sessions: 0 };
+/** The parameters of the last session created, so a test can read what Stripe was asked for. */
+let lastSessionParams: Record<string, any> | null = null;
 
 /** The fake's client, with customer and session creation recorded and answered. */
 function installRecordingClient(): void {
@@ -66,9 +68,11 @@ function installRecordingClient(): void {
         ...base.checkout,
         sessions: {
           ...base.checkout.sessions,
-          create: async () => {
+          create: async (params: Record<string, any>) => {
             recorded.sessions += 1;
-            return { id: `cs_rec_${RUN}_${recorded.sessions}`, url: `https://checkout.stripe.test/${RUN}/${recorded.sessions}` };
+            lastSessionParams = params;
+            const id = `cs_rec_${RUN}_${recorded.sessions}`;
+            return { id, object: "checkout.session", status: "open", payment_status: "unpaid", ui_mode: "form", url: null, client_secret: `${id}_secret_rec`, metadata: params.metadata ?? {}, mode: params.mode };
           },
         },
       },
@@ -116,7 +120,8 @@ function assertRefused(res: request.Response, why: string): void {
 
 function assertAdmitted(res: request.Response, why: string): void {
   assert.equal(res.status, 200, `${why}: ${res.status} ${JSON.stringify(res.body)}`);
-  assert.match(String(res.body.url), /^https:\/\/checkout\.stripe\.test\//, why);
+  assert.equal(res.body.state, "open", why);
+  assert.match(String(res.body.clientSecret), new RegExp(`^cs_rec_${RUN}_\\d+_secret_rec$`), why);
 }
 
 async function ledgerRows(userId: string): Promise<number> {
@@ -179,6 +184,13 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
       const u = await buyer({ mayTestPurchase: true });
       assertAdmitted(await start(route, u.sid), "a tester");
       assert.equal(recorded.sessions, 1);
+      // Card only on both; a membership bills in classic mode, which Checkout no
+      // longer defaults to since Clover (PLAN_OWN_CHECKOUT_PAGE.md, Phase 1).
+      assert.deepEqual(lastSessionParams?.payment_method_types, ["card"]);
+      if (route.name === "membership") {
+        assert.equal(lastSessionParams?.mode, "subscription");
+        assert.deepEqual(lastSessionParams?.subscription_data?.billing_mode, { type: "classic" });
+      }
     });
 
     it(`live mode, ${route.name}: the switch does nothing`, async () => {

@@ -197,7 +197,7 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
   const brake = view?.lastRun?.complete ? view.lastRun.brake : undefined;
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden" data-testid="stripe-check-panel">
+    <div id="check-against-stripe" className="bg-card border border-border rounded-lg overflow-hidden scroll-mt-4" data-testid="stripe-check-panel">
       <div className="px-5 py-4 border-b border-border flex items-center gap-3 flex-wrap">
         <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
         <h2 className="font-display font-bold uppercase tracking-wide text-sm text-foreground">
@@ -268,7 +268,7 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
 
           {brake?.engaged && (
             <p className="text-sm text-destructive" data-testid="stripe-check-brake">
-              Removals held: the last check would have removed access or credits from {brake.members} members, more than
+              Removals held: the last check would have removed access or Hypium from {brake.members} members, more than
               its limit of {brake.limit} a run, so it removed none. Each is listed below; confirm it in Stripe and press
               Repair from Stripe. The limit is set below, under the check.
             </p>
@@ -286,7 +286,7 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
                 {view.repaired.map((r) => (
                   <li key={`${r.kind}:${r.objectId}`} className="text-xs text-muted-foreground">
                     <span className="text-foreground">{r.title}</span> · {r.member ? r.member.label : "no account"} · {r.sentence}
-                    {r.removed ? " (access or credits removed)" : ""}
+                    {r.removed ? " (access or Hypium removed)" : ""}
                   </li>
                 ))}
               </ul>

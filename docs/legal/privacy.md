@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-05.4
+version: 2026-12-16
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -32,7 +32,7 @@ Overhype.me is offered only in the places listed in our [Terms](/terms) and only
 - **Photos you upload.** A photo is a picture of your face. We use it only to make the pictures and memes you ask for, and to show it as your profile photo if you choose.
 - **A photo of someone else.** When you make an Overhype of someone else, you choose a photo of them, a new upload or one already in your photos, give their name and pronouns, and confirm that you know them personally, that they agreed and that they're 18 or older. We keep a record of that confirmation (your account ID, the Overhype, which confirmation you gave and the wording you saw, never the photo) for 3 years, even if your account, the Overhype or its fact is deleted first, as the table below says. We do not make an Overhype from a photo that plainly shows a child, of you or of anyone else. We ask search engines not to list an Overhype of someone else, or a meme made from one; anyone you share its link with can still see it. A new upload is used only for that Overhype: it is never kept with your photos or used for anything else, and it is deleted soon after. A photo you choose from your photos stays there until you delete it. Either way, the copy we give fal.ai to draw from is deleted once the Overhype is made, as the table below says. We keep the name and pronouns with the Overhype, because they are part of it.
 - **The marks on an Overhype.** Every Overhype carries a small "Made with AI" mark drawn into the picture and a standard label in the file saying it was made by AI, and the overhype.me mark unless a member who may remove it chose not to. The picture the image model returned is kept unchanged alongside, privately, so we can trace a picture back to how it was made.
-- **Payments**: if you buy a membership, Stripe collects your card details directly; we receive your Stripe customer reference, what you bought and its status, never your full card number.
+- **Payments**: if you buy a membership or a Hypium pack, you pay on our checkout page, in a form provided by Stripe. Stripe collects your card details directly, inside its own form; we receive your Stripe customer reference, what you bought and its status, never your full card number. To prevent fraud, Stripe's form also collects information about your device and how you use the checkout page, such as your IP address and browser details.
 - **Messages you send us**, and records of reports and safety reviews.
 
 ## How we use it
@@ -52,9 +52,9 @@ We share personal information only with the providers that run parts of the Serv
 | Replit (with Google Cloud) | Hosts the site, database and stored files | Everything the Service stores |
 | Cloudflare | Network, security, bot checks, and forwarding email sent to our addresses | Your IP address and requests, and the email you send us |
 | fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you, your pet or someone else you choose | Your photo, for the safety check at upload and to draw an Overhype from it; the prompt for each picture it makes |
-| OpenAI | Writing aids and content checks | Fact and comment text, a first name when suggesting pronouns, and in some checks a photo |
+| OpenAI | Writing aids and content checks | Fact and comment text, and in some checks a photo |
 | Project Arachnid (Canadian Centre for Child Protection) | Detects known child sexual abuse material | Uploaded images |
-| Stripe | Payments | Your email, account reference and purchases |
+| Stripe | Payments, and fraud prevention on the checkout page | Your email, account reference and purchases; on the checkout page, the device and activity information its form collects |
 | Resend | Sends email | Your email address and the message |
 | Sentry | Finds and diagnoses errors in the site | Error details and page-speed measurements; for signed-in members, your account ID; and anything you send through its feedback button |
 | Google Analytics | Counts visits and the steps visitors take | Your IP address, pages visited, steps taken and device information, with a random identifier and, for signed-in members, your account ID |
@@ -77,7 +77,7 @@ Where a provider's period depends on its plan or our settings, we give the longe
 ## Your choices and rights
 
 - **Delete your account** from your profile at any time.
-- **Delete any photo, meme or picture** from "My content".
+- **Delete any photo, meme or picture** from your Library.
 - **Marketing emails**: you choose each list at sign-up, and can change your choices at any time in the Email section of your Profile page. There are two: "Fact of the Day" and "Product news". "Fact of the Day" goes only to members who chose it, and every one carries a link that stops it without signing in. Account, billing and safety emails are not marketing and are sent whatever you choose.
 - **Ask us** to tell you what we hold about you or to correct it: write to privacy@overhype.me. We will verify that the request comes from you and answer within the time the law of your state requires.
 - **California residents**: you have the rights above. We do not sell or share personal information as California law defines those terms. You will not be treated differently for asking about your information.

@@ -7,7 +7,7 @@ import { LEGAL_SLUGS } from "@/generated/legal";
 /** A member help page's slug: `docs/manual/help/<slug>.md`, shown at `/help/<slug>`. */
 export type MemberHelpSlug =
   | "home" | "getting-started" | "finding-facts" | "facts" | "making-memes" | "overhypes"
-  | "submitting-facts" | "your-profile" | "credits-and-membership" | "signing-in" | "invites"
+  | "submitting-facts" | "your-profile" | "hypium-and-membership" | "signing-in" | "invites"
   | "account-status" | "contacting-us" | "reporting" | "privacy-and-terms";
 
 /** Each route's first path segment (or whole path) and the page that answers it. Order matters only for /facts. */
@@ -26,7 +26,8 @@ const BY_ROOT: Record<string, MemberHelpSlug> = {
   o: "overhypes",
   submit: "submitting-facts",
   profile: "your-profile",
-  pricing: "credits-and-membership",
+  pricing: "hypium-and-membership",
+  checkout: "hypium-and-membership",
   login: "signing-in",
   signup: "signing-in",
   "sign-in": "signing-in",

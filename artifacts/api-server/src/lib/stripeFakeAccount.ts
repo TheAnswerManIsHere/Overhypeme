@@ -31,21 +31,33 @@
  */
 import type Stripe from "stripe";
 import { signFakeStripePayload } from "./stripeFakeSignature.js";
-import { MEMBERSHIP_PRODUCT_METADATA_KEY } from "./membershipPricing.js";
 import { STRIPE_APP_TAG } from "./stripeAppTag.js";
-import { MEMBERSHIP_CREDITS_KEYS, membershipSnapshotFor } from "./credits/membership.js";
-import { CREDIT_PACK_CREDITS_KEY, CREDIT_PACK_METADATA_KEY, PACK_SESSION_KEYS } from "./credits/pack.js";
+import { membershipSnapshotFor } from "./credits/membership.js";
+import { PACK_SESSION_KEYS } from "./credits/pack.js";
+import { offerOf } from "./stripeCatalogue/definition.js";
+import { FAKE_PRICES, FAKE_PRODUCTS } from "./stripeFakeFixture.js";
 
-/** Products and prices the payment journeys sell, beside the read-path fixture's catalog. */
-export const FAKE_MEMBER_PRODUCT_ID = "prod_fake_member";
-export const FAKE_MEMBER_MONTHLY_PRICE_ID = "price_fake_member_monthly";
-export const FAKE_MEMBER_ANNUAL_PRICE_ID = "price_fake_member_annual";
-const FAKE_LIFETIME_PRICE_ID = "price_fake_member_lifetime";
-export const FAKE_PACK_PRODUCT_ID = "prod_fake_pack";
-export const FAKE_PACK_PRICE_ID = "price_fake_pack";
-export const FAKE_MONTHLY_CREDITS = 40;
-export const FAKE_ANNUAL_CREDITS = 400;
-export const FAKE_PACK_CREDITS = 30;
+/**
+ * Products and prices the payment journeys sell: the read-path fixture's own
+ * catalogue (Phase 17, Plan 2, B8), so the mirror the sync backfills from the
+ * fixture and the account a test installs are one catalogue, in step.
+ */
+export const FAKE_MEMBER_PRODUCT_ID = "prod_fake_legendary";
+export const FAKE_MEMBER_MONTHLY_PRICE_ID = "price_fake_legendary_monthly";
+export const FAKE_MEMBER_ANNUAL_PRICE_ID = "price_fake_legendary_annual";
+const FAKE_LIFETIME_PRICE_ID = "price_fake_legendary_lifetime";
+export const FAKE_PACK_PRODUCT_ID = "prod_fake_hypium_pack";
+export const FAKE_PACK_PRICE_ID = "price_fake_hypium_pack";
+/**
+ * The launch catalogue's Hy (Phase 17, Plan 2, B8): the fake account sells the
+ * approved offers, read from `LAUNCH_OFFERS`, so the sale gate passes them and
+ * the daily check's catalogue comparison finds the account in step.
+ */
+export const FAKE_MONTHLY_CREDITS = offerOf("monthly").hy;
+export const FAKE_ANNUAL_CREDITS = offerOf("annual").hy;
+export const FAKE_PACK_CREDITS = offerOf("pack").hy;
+/** One pack's price in cents, at the launch value. */
+export const FAKE_PACK_AMOUNT = offerOf("pack").unitAmount;
 
 const DAY = 86_400;
 
@@ -72,6 +84,9 @@ export class FakeStripeAccount {
 
   readonly products = new Map<string, Stripe.Product>();
   readonly prices = new Map<string, Stripe.Price>();
+  /** Payment links, and the prices each sells (the catalogue comparison reads both). */
+  readonly paymentLinks = new Map<string, Stripe.PaymentLink>();
+  readonly paymentLinkLines = new Map<string, Stripe.LineItem[]>();
   readonly customers = new Map<string, Stripe.Customer>();
   readonly sessions = new Map<string, Stripe.Checkout.Session>();
   readonly sessionLines = new Map<string, Stripe.LineItem[]>();
@@ -106,34 +121,19 @@ export class FakeStripeAccount {
   // ── Catalog ────────────────────────────────────────────────────────────────
 
   private addCatalog(): void {
-    const product = (id: string, name: string, metadata: Record<string, string>): Stripe.Product => ({
-      id, object: "product", active: true, created: this.now, default_price: null, description: null,
-      images: [], livemode: this.livemode, marketing_features: [], metadata, name,
-      package_dimensions: null, shippable: null, tax_code: null, type: "service", updated: this.now, url: null,
-    } as unknown as Stripe.Product);
-    const price = (id: string, productId: string, amount: number, interval: "month" | "year" | null): Stripe.Price => ({
-      id, object: "price", active: true, billing_scheme: "per_unit", created: this.now, currency: "usd",
-      custom_unit_amount: null, livemode: this.livemode, lookup_key: null, metadata: {}, nickname: null,
-      product: productId,
-      recurring: interval ? { interval, interval_count: 1, meter: null, trial_period_days: null, usage_type: "licensed" } : null,
-      tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
-      type: interval ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount),
-    } as unknown as Stripe.Price);
-
-    this.products.set(FAKE_MEMBER_PRODUCT_ID, product(FAKE_MEMBER_PRODUCT_ID, "Legendary (fake account)", {
-      [MEMBERSHIP_PRODUCT_METADATA_KEY]: "true",
-      [MEMBERSHIP_CREDITS_KEYS.month]: String(FAKE_MONTHLY_CREDITS),
-      [MEMBERSHIP_CREDITS_KEYS.year]: String(FAKE_ANNUAL_CREDITS),
-    }));
-    this.products.set(FAKE_PACK_PRODUCT_ID, product(FAKE_PACK_PRODUCT_ID, "Credit pack (fake account)", {
-      [CREDIT_PACK_METADATA_KEY]: "true",
-      [CREDIT_PACK_CREDITS_KEY]: String(FAKE_PACK_CREDITS),
-    }));
-    this.prices.set(FAKE_MEMBER_MONTHLY_PRICE_ID, price(FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 499, "month"));
-    this.prices.set(FAKE_MEMBER_ANNUAL_PRICE_ID, price(FAKE_MEMBER_ANNUAL_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 3499, "year"));
-    this.prices.set(FAKE_LIFETIME_PRICE_ID, price(FAKE_LIFETIME_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 9900, null));
-    this.prices.set(FAKE_PACK_PRICE_ID, price(FAKE_PACK_PRICE_ID, FAKE_PACK_PRODUCT_ID, 499, null));
+    // The fixture's objects, in this account's mode.
+    for (const p of FAKE_PRODUCTS) this.products.set(p.id, { ...structuredClone(p), livemode: this.livemode });
+    for (const p of FAKE_PRICES) this.prices.set(p.id, { ...structuredClone(p), livemode: this.livemode });
+    // Deliberately older terms (B8's exception): the legacy lifetime price, kept so
+    // `buyOnce("lifetime")` can prove a lifetime already sold still grants. It is
+    // archived, as apply leaves it, so nothing can buy it and it is no extra.
+    const monthly = this.prices.get(FAKE_MEMBER_MONTHLY_PRICE_ID)!;
+    this.prices.set(FAKE_LIFETIME_PRICE_ID, {
+      ...structuredClone(monthly), id: FAKE_LIFETIME_PRICE_ID, active: false, recurring: null, type: "one_time",
+      unit_amount: 9900, unit_amount_decimal: "9900" as unknown as Stripe.Decimal,
+    });
   }
+
 
   /** A price with its product expanded, as `expand: ["data.price.product"]` returns it. */
   private expandedPrice(priceId: string): Stripe.Price {
@@ -215,7 +215,7 @@ export class FakeStripeAccount {
    * Events, in Stripe's order: `customer.subscription.created`,
    * `invoice.paid`, `checkout.session.completed`.
    */
-  subscribe(customerId: string, userId: string, priceId: string = FAKE_MEMBER_MONTHLY_PRICE_ID): {
+  subscribe(customerId: string, userId: string, priceId: string = FAKE_MEMBER_MONTHLY_PRICE_ID, into?: string): {
     subscription: Stripe.Subscription; session: Stripe.Checkout.Session; invoice: Stripe.Invoice; events: Stripe.Event[];
   } {
     const price = this.expandedPrice(priceId);
@@ -237,22 +237,22 @@ export class FakeStripeAccount {
 
     const { invoice, events: invoiceEvents } = this.invoiceFor(subscription, { paid: true, reason: "subscription_create" });
 
-    const session = {
+    const session = this.completeInto(into, {
       id: this.id("cs"), object: "checkout.session", amount_total: price.unit_amount, created: this.now,
       currency: "usd", customer: customerId, livemode: this.livemode,
       metadata: this.membershipMetadata(userId, price), mode: "subscription", payment_intent: null,
       payment_status: "paid", status: "complete", subscription: subId, invoice: invoice.id,
-    } as unknown as Stripe.Checkout.Session;
-    this.sessions.set(session.id, session);
-    this.sessionLines.set(session.id, [this.lineItem(price)]);
+    } as unknown as Stripe.Checkout.Session);
+    if (!into) this.sessionLines.set(session.id, [this.lineItem(price)]);
     const completed = this.emit("checkout.session.completed", session);
     return { subscription, session, invoice, events: [created, ...invoiceEvents, completed] };
   }
 
-  private lineItem(price: Stripe.Price): Stripe.LineItem {
+  private lineItem(price: Stripe.Price, quantity = 1): Stripe.LineItem {
+    const amount = (price.unit_amount ?? 0) * quantity;
     return {
-      id: this.id("li"), object: "item", amount_subtotal: price.unit_amount, amount_total: price.unit_amount,
-      currency: "usd", description: (price.product as Stripe.Product).name, price, quantity: 1,
+      id: this.id("li"), object: "item", amount_subtotal: amount, amount_total: amount,
+      currency: "usd", description: (price.product as Stripe.Product).name, price, quantity,
     } as unknown as Stripe.LineItem;
   }
 
@@ -366,30 +366,130 @@ export class FakeStripeAccount {
    * A one-time purchase at checkout: a credit pack (`kind: "pack"`) or a legacy
    * lifetime membership. Event: `checkout.session.completed`.
    */
-  buyOnce(customerId: string, userId: string, kind: "pack" | "lifetime"): {
+  buyOnce(customerId: string, userId: string, kind: "pack" | "lifetime", into?: string): {
     session: Stripe.Checkout.Session; paymentIntent: Stripe.PaymentIntent; charge: Stripe.Charge; events: Stripe.Event[];
   } {
     const priceId = kind === "pack" ? FAKE_PACK_PRICE_ID : FAKE_LIFETIME_PRICE_ID;
     const price = this.prices.get(priceId)!;
-    const amount = price.unit_amount ?? 0;
+    // An open session being paid charges for the quantity its one line holds (B6).
+    const quantity = (into ? this.sessionLines.get(into)?.[0]?.quantity : undefined) ?? 1;
+    const amount = (price.unit_amount ?? 0) * quantity;
     const { pi, charge } = this.charge(customerId, amount, true);
     const metadata: Record<string, string> = kind === "pack"
       ? {
           [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId, [PACK_SESSION_KEYS.pack]: "true",
           [PACK_SESSION_KEYS.credits]: String(FAKE_PACK_CREDITS), [PACK_SESSION_KEYS.price]: priceId,
-          [PACK_SESSION_KEYS.amount]: String(amount),
+          [PACK_SESSION_KEYS.amount]: String(price.unit_amount ?? 0),
         }
       : { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId };
     pi.metadata = { ...metadata };
-    const session = {
+    const session = this.completeInto(into, {
       id: this.id("cs"), object: "checkout.session", amount_total: amount, created: this.now, currency: "usd",
       customer: customerId, livemode: this.livemode, metadata, mode: "payment", payment_intent: pi.id,
       payment_status: "paid", status: "complete", subscription: null,
-    } as unknown as Stripe.Checkout.Session;
-    this.sessions.set(session.id, session);
-    this.sessionLines.set(session.id, [this.lineItem(this.expandedPrice(priceId))]);
+    } as unknown as Stripe.Checkout.Session);
+    if (!into) this.sessionLines.set(session.id, [this.lineItem(this.expandedPrice(priceId))]);
     const events = [this.emit("payment_intent.succeeded", pi), this.emit("checkout.session.completed", session)];
     return { session, paymentIntent: pi, charge, events };
+  }
+
+  // ── Form-mode checkout sessions (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2) ─────
+
+  /** The create parameters each form session was made with, for tests to read. */
+  readonly sessionParams = new Map<string, Stripe.Checkout.SessionCreateParams>();
+  /** Idempotency keys already answered, as Stripe replays a create with the same key. */
+  private readonly idempotent = new Map<string, string>();
+
+  /**
+   * A Checkout Session as `checkout.sessions.create` makes one: open, unpaid,
+   * with a client secret for a form session and a URL for a hosted one. A
+   * repeated idempotency key answers the session it first made.
+   */
+  createSession(params: Stripe.Checkout.SessionCreateParams, idempotencyKey?: string): Stripe.Checkout.Session {
+    const replay = idempotencyKey ? this.idempotent.get(idempotencyKey) : undefined;
+    if (replay) return this.sessions.get(replay)!;
+    const line = params.line_items?.[0];
+    const price = line?.price ? this.expandedPrice(line.price) : null;
+    const id = this.id("cs");
+    const form = params.ui_mode === "form";
+    const session = {
+      id, object: "checkout.session", amount_total: price?.unit_amount ?? 0, created: this.now, currency: "usd",
+      customer: params.customer ?? null, livemode: this.livemode, metadata: { ...(params.metadata ?? {}) },
+      mode: params.mode, payment_intent: null, payment_status: "unpaid", status: "open", subscription: null,
+      ui_mode: form ? "form" : "hosted_page",
+      client_secret: form ? `${id}_secret_fake${this.run}` : null,
+      url: form ? null : `https://checkout.stripe.com/c/pay/${id}`,
+      return_url: params.return_url ?? null,
+      payment_method_types: params.payment_method_types ?? ["card"],
+      expires_at: this.now + DAY,
+    } as unknown as Stripe.Checkout.Session;
+    this.sessions.set(id, session);
+    if (price) this.sessionLines.set(id, [this.lineItem(price)]);
+    this.sessionParams.set(id, clone(params));
+    if (idempotencyKey) this.idempotent.set(idempotencyKey, id);
+    return session;
+  }
+
+  /**
+   * The buyer changes the quantity of an open form session's one line, as
+   * Stripe.js `updateLineItemQuantity` does: refused outside the line's
+   * adjustable range (a line that is not adjustable keeps its quantity), and
+   * the session's total follows.
+   */
+  setSessionQuantity(sessionId: string, quantity: number): Stripe.Checkout.Session {
+    const open = this.openSession(sessionId);
+    const line = this.sessionParams.get(sessionId)?.line_items?.[0];
+    const range = line?.adjustable_quantity;
+    if (!range?.enabled || !Number.isInteger(quantity) || quantity < (range.minimum ?? 0) || quantity > (range.maximum ?? 99)) {
+      throw new Error(`fake account: quantity ${quantity} is not allowed on ${sessionId}`);
+    }
+    const price = this.expandedPrice(line!.price!);
+    this.sessionLines.set(sessionId, [this.lineItem(price, quantity)]);
+    return Object.assign(open, { amount_total: (price.unit_amount ?? 0) * quantity });
+  }
+
+  /** The buyer pays an open form session: the purchase it was opened for, completed on that session. */
+  paySession(sessionId: string): { session: Stripe.Checkout.Session; events: Stripe.Event[] } {
+    const open = this.openSession(sessionId);
+    const userId = open.metadata?.userId ?? "";
+    const customer = open.customer as string;
+    const priceId = this.sessionParams.get(sessionId)?.line_items?.[0]?.price ?? "";
+    if (open.mode === "subscription") {
+      const { session, events } = this.subscribe(customer, userId, priceId, sessionId);
+      return { session, events };
+    }
+    const { session, events } = this.buyOnce(customer, userId, "pack", sessionId);
+    return { session, events };
+  }
+
+  /** A form session the buyer submitted whose payment Stripe has not settled: complete, unpaid. */
+  processSession(sessionId: string): Stripe.Checkout.Session {
+    return Object.assign(this.openSession(sessionId), { status: "complete", payment_status: "unpaid" });
+  }
+
+  /** An open session past its expiry, as `checkout.sessions.expire` or the clock leaves it. */
+  expireSession(sessionId: string): Stripe.Checkout.Session {
+    const session = this.openSession(sessionId);
+    Object.assign(session, { status: "expired" });
+    this.emit("checkout.session.expired", session);
+    return session;
+  }
+
+  private openSession(sessionId: string): Stripe.Checkout.Session {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.status !== "open") throw new Error(`fake account: no open session ${sessionId}`);
+    return session;
+  }
+
+  /** A completed session: a new one, or `into`, the open one being paid, keeping its id, secret and terms. */
+  private completeInto(into: string | undefined, fresh: Stripe.Checkout.Session): Stripe.Checkout.Session {
+    if (!into) {
+      this.sessions.set(fresh.id, fresh);
+      return fresh;
+    }
+    const open = this.openSession(into);
+    const { id: _id, metadata: _metadata, created: _created, ...outcome } = fresh;
+    return Object.assign(open, outcome);
   }
 
   /** The charge that paid a PaymentIntent: the latest succeeded one. */
@@ -438,6 +538,83 @@ export class FakeStripeAccount {
     const before = dispute.status;
     dispute.status = status;
     return [this.emit("charge.dispute.closed", dispute, { status: before })];
+  }
+
+  // ── The catalogue's writes (Phase 17, Plan 2, B5: apply) ─────────────────
+
+  /** Creates already answered, by idempotency key, as Stripe replays a create with the same key. */
+  private readonly catalogueIdempotent = new Map<string, string>();
+  /** Every catalogue write made, in order, for tests to read. */
+  readonly catalogueWrites: Array<{ op: string; id: string; params: Record<string, unknown> }> = [];
+
+  private invalid(message: string): Error {
+    return Object.assign(new Error(message), { type: "StripeInvalidRequestError", rawType: "invalid_request_error", statusCode: 400 });
+  }
+
+  createProduct(params: Stripe.ProductCreateParams, idempotencyKey?: string): Stripe.Product {
+    const replay = idempotencyKey ? this.catalogueIdempotent.get(idempotencyKey) : undefined;
+    if (replay) return this.products.get(replay)!;
+    const id = this.id("prod");
+    const product = {
+      id, object: "product", active: params.active ?? true, created: this.now, default_price: null,
+      description: params.description ?? null, images: [], livemode: this.livemode, marketing_features: [],
+      metadata: { ...(params.metadata as Record<string, string> | undefined) }, name: params.name,
+      package_dimensions: null, shippable: null, tax_code: null, type: "service", unit_label: null, updated: this.now, url: null,
+    } as unknown as Stripe.Product;
+    this.products.set(id, product);
+    if (idempotencyKey) this.catalogueIdempotent.set(idempotencyKey, id);
+    this.catalogueWrites.push({ op: "products.create", id, params: params as unknown as Record<string, unknown> });
+    return product;
+  }
+
+  createPrice(params: Stripe.PriceCreateParams, idempotencyKey?: string): Stripe.Price {
+    const replay = idempotencyKey ? this.catalogueIdempotent.get(idempotencyKey) : undefined;
+    if (replay) return this.prices.get(replay)!;
+    const productId = params.product as string;
+    if (!this.products.has(productId)) throw this.invalid(`No such product: '${productId}'`);
+    const id = this.id("price");
+    const r = params.recurring;
+    const amount = params.unit_amount ?? 0;
+    const price = {
+      id, object: "price", active: params.active ?? true, billing_scheme: "per_unit", created: this.now,
+      currency: params.currency, custom_unit_amount: null, livemode: this.livemode, lookup_key: null, metadata: {},
+      nickname: null, product: productId,
+      recurring: r ? { interval: r.interval, interval_count: r.interval_count ?? 1, meter: null, trial_period_days: null, usage_type: r.usage_type ?? "licensed" } : null,
+      tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
+      type: r ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount),
+    } as unknown as Stripe.Price;
+    this.prices.set(id, price);
+    if (idempotencyKey) this.catalogueIdempotent.set(idempotencyKey, id);
+    this.catalogueWrites.push({ op: "prices.create", id, params: params as unknown as Record<string, unknown> });
+    return price;
+  }
+
+  /** Archive or restore a price; Stripe refuses to archive a product's default price. */
+  updatePrice(id: string, params: Stripe.PriceUpdateParams): Stripe.Price {
+    const price = this.prices.get(id);
+    if (!price) throw Object.assign(this.invalid(`No such price: '${id}'`), { statusCode: 404, code: "resource_missing" });
+    if (params.active === false) {
+      const product = this.products.get(price.product as string);
+      if (product?.default_price === id) throw this.invalid("This price cannot be archived because it is the default price of its product.");
+    }
+    if (typeof params.active === "boolean") price.active = params.active;
+    this.catalogueWrites.push({ op: "prices.update", id, params: params as unknown as Record<string, unknown> });
+    return price;
+  }
+
+  /** Archive a product, or move its default price, which must be an active price of the product. */
+  updateProduct(id: string, params: Stripe.ProductUpdateParams): Stripe.Product {
+    const product = this.products.get(id);
+    if (!product) throw Object.assign(this.invalid(`No such product: '${id}'`), { statusCode: 404, code: "resource_missing" });
+    if (typeof params.default_price === "string") {
+      const price = this.prices.get(params.default_price);
+      if (!price || price.product !== id || !price.active) throw this.invalid(`The default price must be an active price of product '${id}'.`);
+      product.default_price = params.default_price;
+    }
+    if (typeof params.active === "boolean") product.active = params.active;
+    product.updated = this.now;
+    this.catalogueWrites.push({ op: "products.update", id, params: params as unknown as Record<string, unknown> });
+    return product;
   }
 
   // ── Reads, as the application's Stripe client answers them ─────────────────

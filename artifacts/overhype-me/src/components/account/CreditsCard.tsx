@@ -1,22 +1,23 @@
 /**
- * @purpose The member's Credits card on their own Profile page (Issue #1461, plan PLAN_MEMBER_CREDIT_HISTORY.md): their balance and every change to it in plain words, newest first, with the balance after each line. Every answer replaces what is shown, so the balance and the lines are always one reading of the ledger (scope C3); the card re-reads while it is on screen, so a membership's credits, granted after the payment confirms, appear on their own (scope C4).
+ * @purpose The member's Hypium card (the Credits card in code) on their own Profile page (Issue #1461, plan PLAN_MEMBER_CREDIT_HISTORY.md): their balance and every change to it in plain words, newest first, with the balance after each line. Every answer replaces what is shown, so the balance and the lines are always one reading of the ledger (scope C3); the card re-reads while it is on screen, so a membership's Hypium, granted after the payment confirms, appear on their own (scope C4).
  * @subsystem membership
  */
 import { VoiceLine } from "@/components/VoiceLine";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, Loader2, Plus } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { HypiumCoin } from "@/components/ui/HypiumCoin";
 import { MEMBER_CREDIT_PAGE, memberCreditLineWords } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
 import { useUrlFilter } from "@/hooks/use-url-filter";
-import { CREDITS_REFRESH_MS, creditStatementQuery, creditsWord } from "@/components/account/creditsQuery";
+import { CREDITS_REFRESH_MS, creditStatementQuery } from "@/components/account/creditsQuery";
+import { HYPIUM, hy } from "@/lib/creditWord";
 import { CREDITS_HREF } from "@/lib/creditsLanding";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : n === 0 ? "±0" : `−${Math.abs(n)}`);
-const credits = (n: number): string => `${n} ${creditsWord(n)}`;
 
 export function CreditsCard() {
   const queryClient = useQueryClient();
@@ -51,8 +52,8 @@ export function CreditsCard() {
 
   return (
     <ProfileCard
-      title="Credits"
-      icon={<Coins className="w-5 h-5 text-primary" />}
+      title={HYPIUM}
+      icon={<HypiumCoin variant="soft" className="w-5 h-5" />}
       testId="profile-credits"
       // Every tier, in every state of the read: the way to more never waits on the balance (#1502).
       action={
@@ -61,33 +62,33 @@ export function CreditsCard() {
           className="inline-flex h-9 items-center gap-1.5 rounded-sm border-2 border-primary bg-primary px-3 font-display text-sm uppercase tracking-wide text-primary-foreground transition-colors hover:border-orange-600 hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           data-testid="profile-credits-get-more"
         >
-          <Plus className="w-4 h-4" /> Get more credits
+          <HypiumCoin variant="stack" className="w-4 h-4" /> Get more {HYPIUM}
         </Link>
       }
     >
       {!data ? (
         q.isError ? (
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="text-destructive">Couldn't load your credits.</span>
+            <span className="text-destructive">Couldn't load your {HYPIUM}.</span>
             <Button variant="outline" size="sm" onClick={() => void q.refetch()}>Try again</Button>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading your credits…</p>
+          <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading your {HYPIUM}…</p>
         )
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            Your balance: <span className="font-display text-3xl tracking-wide text-foreground align-middle" data-testid="profile-credits-balance">{credits(data.balance)}</span>
+            Your balance: <span className="font-display text-3xl tracking-wide text-foreground align-middle" data-testid="profile-credits-balance">{hy(data.balance)}</span>
           </p>
           {data.balance < 0 && (
             <p className="mt-2 text-sm text-muted-foreground" data-testid="profile-credits-below-zero">
-              A refund or payment dispute can take back credits you have already used. New credits pay that off first, so a new Overhype waits until your balance is above zero.
+              A refund or payment dispute can take back Hypium you have already used. New Hypium pays that off first, so a new Overhype waits until your balance is above zero.
             </p>
           )}
           <ListFilter
             value={filter}
             onChange={setFilter}
-            listName="your credit history"
+            listName="your Hypium history"
             matches={filter ? data.matches : null}
             className="mt-4"
           />
@@ -98,7 +99,19 @@ export function CreditsCard() {
               <p className="mt-4 text-sm text-muted-foreground"><VoiceLine k="creditsNoHistory" /></p>
             )
           ) : (
-            <ol className="mt-4 divide-y divide-border border-y border-border" data-testid="profile-credits-lines">
+            // A fixed-height box showing about five lines, scrolling inside for
+            // more (launch Phase 17, increment 7; David's F56): the same height
+            // however few lines there are. Focusable so a keyboard can scroll
+            // it, and named for a screen reader. A fade sits on the box's bottom
+            // edge while there is more below, so it reads as scrollable on a
+            // phone, which hides scrollbars: it sticks to the bottom, and at
+            // the end of the list it lies under the last line, over nothing.
+            <ol
+              className="mt-4 h-[18.5rem] overflow-y-auto overscroll-contain divide-y divide-border border-y border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:pointer-events-none after:sticky after:bottom-0 after:block after:h-16 after:bg-gradient-to-t after:from-card after:to-transparent after:content-['']"
+              tabIndex={0}
+              aria-label="Your Hypium history"
+              data-testid="profile-credits-lines"
+            >
               {data.lines.map((line) => {
                 const words = memberCreditLineWords(line);
                 const slug = line.picture?.slug ?? null;

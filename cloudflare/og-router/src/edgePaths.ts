@@ -4,8 +4,9 @@
  */
 
 /**
- * Meme and Overhype images, and every OG shell (plan PLAN_PHASE7_OVERHYPES.md
- * §2). `/api/memes/ai-user/image` is excluded: it serves a member's own
+ * Meme and Overhype images, and everything under `/api/og/`: every OG shell
+ * (plan PLAN_PHASE7_OVERHYPES.md §2) and a fact card's picture (launch Phase
+ * 17, increment 7). `/api/memes/ai-user/image` is excluded: it serves a member's own
  * reference picture, owner-only, and never enters this path (Issue #596).
  */
 export const EDGE_PATH_RE = /^\/api\/(memes\/(?!ai-user\/image$)[^/]+\/image$|overhypes\/[^/]+\/image$|og(\/|$))/;

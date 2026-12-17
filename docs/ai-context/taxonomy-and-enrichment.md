@@ -88,12 +88,12 @@ alternate wordings are ever wanted again, are in
 Three things start a run, all of them through `runEnrichmentForFact`:
 
 1. **Provisional approval.** Clearing triage creates the staging fact and
-   starts the Reading step; after the commit,
+   starts the `reading` stage (the Analysis step); after the commit,
    `ensureFirstTimeStagingPrepJobs` (`firstTimeStagingPrep.ts`) marks the
    fact's `enrichmentStatus` "pending" and ensures the job exists. A failed
    enqueue is recorded as "failed", never as a "pending" with no job behind
    it. Origin: `provisional_approval`.
-2. **An admin's Re-run** on the fact sheet's *Reading and taxonomy* tab
+2. **An admin's Re-run** on the fact sheet's *Analysis and taxonomy* tab
    (`FactTaxonomyPanel.tsx`; `POST /admin/facts/:id/enrich` in
    `routes/admin.ts`). Origin: `rerun`, with `requestedBy`.
 3. **An admin's bulk "Re-run taxonomy"** over a selection on the Facts page

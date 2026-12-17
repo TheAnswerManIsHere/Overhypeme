@@ -24,7 +24,7 @@ import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
-import { availableGags, exampleImagePath } from "../lib/gags/resolver";
+import { EMAIL_PICTURE_MAX_WIDTH, cutoutPictureFor, resolveEmailPicture } from "../lib/factOfTheDayPicture";
 import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
@@ -309,17 +309,63 @@ function factCardRecipient(req: Request): { name: string; pronouns: string | nul
   return checked.ok ? { name: checked.value, pronouns: recipientPronouns(req.query["pronouns"]) } : null;
 }
 
-/** The picture a fact card shows: its default gag's approved example at its own shape, else the site card. */
+/** A fact id from a path segment: one to nine digits, else null. */
+function parseFactId(raw: unknown): number | null {
+  return typeof raw === "string" && /^\d{1,9}$/.test(raw) ? Number(raw) : null;
+}
+
+/**
+ * The picture a fact card shows: the fact's example with the moderator's
+ * "your face here" cut-out drawn on, as the site shows it, else the site card
+ * (#1910). Never the bare example: the site never shows the model's face
+ * uncovered, and a link preview cannot draw the cut-out the way a browser
+ * does, so it gets the example's saved copy with the cut-out baked in, the
+ * same one the Fact of the Day email uses (`resolveEmailPicture`,
+ * `cutoutPictureFor`). An example with no placement yet gets the site card.
+ *
+ * The picture is addressed under `/api/og/` (launch Phase 17, increment 7):
+ * on overhype.me only `/api/og/*` and the meme and Overhype image paths go
+ * through the worker that strips Google's cookie, and this server issues no
+ * CSRF cookie on `/api/og/*`. A picture answered with a cookie is one a link
+ * preview may refuse to show (app.ts, PUBLIC_ASSET_PATH_PATTERNS).
+ */
 async function factCardImage(factId: number, baseUrl: string): Promise<{ url: string; width: number; height: number }> {
-  const exampleId = (await availableGags(factId))[0]?.examples.male ?? null;
-  if (exampleId == null) return { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
+  const picture = await resolveEmailPicture(factId, null);
+  if (picture.kind !== "cutout") return { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
   const [attempt] = await db
     .select({ aspect: sql<string | null>`${imagePromptAttemptsTable.requestSettings}->>'aspectRatio'` })
     .from(imagePromptAttemptsTable)
-    .where(eq(imagePromptAttemptsTable.id, exampleId))
+    .where(eq(imagePromptAttemptsTable.id, picture.attemptId))
     .limit(1);
-  return { url: `${baseUrl}${exampleImagePath(exampleId)}`, ...aspectRatioToDims(attempt?.aspect) };
+  // The drawn picture is the example's shape, no wider than the email's width.
+  const natural = aspectRatioToDims(attempt?.aspect);
+  const scale = Math.min(1, EMAIL_PICTURE_MAX_WIDTH / natural.width);
+  return { url: `${baseUrl}/api/og/facts/${factId}/image`, width: Math.round(natural.width * scale), height: Math.round(natural.height * scale) };
 }
+
+/**
+ * A fact card's picture (#1910): the fact's example with its cut-out drawn
+ * on, for a public fact whose example has a placement; anything else is a
+ * 404. A moderator moving the oval or its label saves a new copy, which this
+ * serves from then on (`cutoutPictureFor`). The card
+ * names no recipient, so it is the same for every link to the fact and may
+ * sit in the edge cache for its five minutes.
+ */
+router.get("/og/facts/:factId/image", async (req: Request, res: Response) => {
+  const factId = parseFactId(req.params["factId"]);
+  setNoStore(res);
+  try {
+    const picture = factId === null ? null : await resolveEmailPicture(factId, null);
+    if (picture?.kind !== "cutout") { res.status(404).json({ error: "Not found" }); return; }
+    const bytes = await cutoutPictureFor(picture);
+    res.setHeader("Content-Type", "image/jpeg");
+    setPublicCache(res, CACHE.GAG_EXAMPLE);
+    res.status(200).end(bytes);
+  } catch (err) {
+    req.log.error({ err, factId }, "[og] a fact card's picture could not be drawn");
+    if (!res.headersSent) { setNoStore(res); res.status(503).json({ error: "Picture unavailable" }); }
+  }
+});
 
 /**
  * A fact's preview card (launch Phase 6, increment 2; plan
@@ -339,9 +385,8 @@ router.get("/og/facts/:factId", async (req: Request, res: Response) => {
     setNoStore(res);
     res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect)));
   };
-  const idParam = String(req.params["factId"] ?? "");
-  if (!/^\d{1,9}$/.test(idParam)) return notFound();
-  const factId = Number(idParam);
+  const factId = parseFactId(req.params["factId"]);
+  if (factId === null) return notFound();
   // Independent reads: the picture's comes back empty for an inactive fact.
   const [[fact], image] = await Promise.all([
     db.select({ text: factsTable.text, canonicalText: factsTable.canonicalText })

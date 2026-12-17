@@ -9,7 +9,7 @@ Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how th
 
 The steps, in order:
 
-- **Who**: **Me** or **Someone Else**, and a clear photo of their face.
+- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style.
 - **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your Overhype in that shape, and an example of each is shown.
@@ -34,7 +34,7 @@ Each one is a different way of picturing the same fact. The examples show someon
 
 ## What does it cost?
 
-Making an Overhype uses credits. The **Make it** step shows the cost and how many credits you'll have left. If you don't have enough, the step offers **Buy credits**, and **Go Legendary** if you're not a member yet: Legendary comes with credits every month.
+Making an Overhype uses Hypium, 1 Hy for each one. The **Make it** step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers **Buy Hypium**, and **Go Legendary** if you're not a member yet: Legendary comes with Hypium, every month on Monthly or up front on Annual.
 
 Prices are on the [pricing page](https://overhype.me/pricing).
 
@@ -42,7 +42,7 @@ Every Overhype carries a small **Made with AI** mark, which can't be removed. Le
 
 ## What happens while it's drawing?
 
-You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the credit it used is returned to you.
+You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the Hypium it used is returned to you.
 
 ## Who can see my Overhype?
 
@@ -52,14 +52,28 @@ You can change who can see an Overhype later from its page.
 
 ## What can I do on an Overhype's page?
 
-On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch and **Delete**. Deleted Overhypes go to **Recently Deleted** in your Library.
+On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch and **Delete**, then **Return for 1 Hy** when your monthly redo can take it, and **Something wrong with this picture?**. Deleted Overhypes go to **Recently Deleted** in your Library.
 
 On someone else's Overhype, **Make your own** starts one of your own from the same fact.
+
+## Can I return an Overhype I'm not happy with?
+
+If you're Legendary, yes: one redo each membership month. Return an Overhype you're not happy with and get its Hy back. On your Overhype's page, or from its menu in **My Overhypes**, choose **Return for 1 Hy**. The Overhype stays in your Library and its links keep working; the 1 Hy goes back to your balance, to spend on any picture.
+
+The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your [profile](https://overhype.me/profile) shows whether this month's is still available.
+
+## Something's wrong with my picture
+
+What happens depends on what went wrong:
+
+- **It never arrived.** If drawing fails, the Hy it used comes back to you automatically. You don't need to do anything.
+- **It arrived, but it's broken.** The subject is missing, or the picture is badly corrupted: choose **Something wrong with this picture?** on your Overhype's page. It opens the contact form with your Overhype's link filled in. We look at it, and if the picture is unusable we add 1 Hy back to your balance.
+- **It's fine, you just don't like it.** That's what the Legendary monthly redo is for: see *Can I return an Overhype I'm not happy with?* above.
 
 ## What happens to my Overhype if its fact is taken off the site?
 
 It stays yours. You can still open it from **My Overhypes**, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into a meme until the fact comes back, and then it goes back to who could see it before.
 
-## Do I get my credit back if my Overhype is removed?
+## Do I get my Hypium back if my Overhype is removed?
 
-Yes, if we remove the picture itself, for example after a report or a copyright complaint: the credit it cost comes back to your balance, once, and your credit history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its credit.
+Yes, if we remove the picture itself, for example after a report or a copyright complaint: the 1 Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hypium.

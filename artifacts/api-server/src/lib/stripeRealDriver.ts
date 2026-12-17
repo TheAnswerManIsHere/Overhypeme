@@ -11,6 +11,7 @@
  * neither.
  */
 import type { StripeDriver } from "./stripeDriverTypes.js";
+import { STRIPE_API_VERSION } from "./stripeApiVersion.js";
 import {
   createRawStripeClient,
   stripeAccountVarFor,
@@ -87,6 +88,7 @@ export const realStripeDriver: StripeDriver = {
     return new StripeSync({
       poolConfig: { connectionString: process.env.DATABASE_URL!, max: 2 },
       stripeSecretKey: secretKey,
+      stripeApiVersion: STRIPE_API_VERSION,
       ...(webhookSecret ? { stripeWebhookSecret: webhookSecret } : {}),
     });
   },

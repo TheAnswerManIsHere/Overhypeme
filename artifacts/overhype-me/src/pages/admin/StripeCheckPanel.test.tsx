@@ -152,11 +152,11 @@ describe("StripeCheckPanel", () => {
     stub([view({
       lastRun: { ...RUN, repaired: 2, brake: { limit: 5, members: 6, engaged: true, held: ["sub_123"] } },
       items: [ITEM],
-      repaired: [{ objectId: "cs_1", kind: "payment_unrecorded", title: "Payment with no record here", sentence: "A credit pack of 30 credits was paid for on 2026-12-02, and we have no record of it.", removed: false, member: { id: "u2", label: "Sam" } }],
+      repaired: [{ objectId: "cs_1", kind: "payment_unrecorded", title: "Payment with no record here", sentence: "A Hypium pack purchase of 10 Hy was paid for on 2026-12-02, and we have no record of it.", removed: false, member: { id: "u2", label: "Sam" } }],
     })]);
     render(<StripeCheckPanel />);
     expect((await screen.findByTestId("stripe-check-brake")).textContent).toMatch(/6 members, more than\s+its limit of 5/);
-    expect(screen.getByTestId("stripe-check-repaired").textContent).toMatch(/What the last check repaired \(2\).*Sam.*credit pack of 30 credits/);
+    expect(screen.getByTestId("stripe-check-repaired").textContent).toMatch(/What the last check repaired \(2\).*Sam.*Hypium pack purchase of 10 Hy/);
     expect(screen.getByTestId("stripe-check-state").textContent).toMatch(/It repaired 2 from Stripe/);
   });
 });

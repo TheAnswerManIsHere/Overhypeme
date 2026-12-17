@@ -17,6 +17,12 @@ export async function signedIn(page: Page, account: "free" | "paid"): Promise<vo
   if (saved) { await page.context().addCookies(saved); return; }
   const who = account === "free" ? FREE_ACCOUNT : PAID_ACCOUNT;
   await signInThroughForm(page, who.email, TEST_ACCOUNT_PASSWORD);
+  // The form lands on the home page, which is still loading when it arrives.
+  // Leaving it mid-load cancels its requests at once, and WebKit's network
+  // process can crash on that (a libsoup assertion), so the next page never
+  // loads: the rendering check's 45-second timeouts (Issue #1863). Let the
+  // landing page finish first; a page that never goes quiet costs 15 s, no more.
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => { /* carry on as before */ });
   sessions.set(account, await page.context().cookies());
 }
 

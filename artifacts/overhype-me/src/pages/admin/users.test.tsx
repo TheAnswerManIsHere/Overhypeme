@@ -102,7 +102,7 @@ describe("Admin → Users: the page", () => {
   it("the sheet has the eight tabs, and an Overview flag jumps to the tab that owns it", async () => {
     await openMember("Bea Other");
     const tabs = within(screen.getByRole("tablist", { name: "Member" })).getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Overview", "Billing", "Credits", "Account", "Sign-in", "Email and support", "Content and safety", "History"]);
+    expect(tabs).toEqual(["Overview", "Billing", "Hypium", "Account", "Sign-in", "Email and support", "Content and safety", "History"]);
     fireEvent.click(screen.getByTestId("member-flag-unverified"));
     expect(screen.getByTestId("member-tab-signin").getAttribute("aria-selected")).toBe("true");
   });

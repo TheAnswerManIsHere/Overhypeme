@@ -18,10 +18,10 @@
 
 ## What it does
 
-Every fact entering the system — a user submission or an admin/API [bulk import](../ai-context/glossary.md#bulk-import) — lands
+Every fact entering the system — a user's submission, the one way in — lands
 in a [review queue](../ai-context/glossary.md#review-queue), not the live catalogue. There is no other way in: a fact
 cannot be created directly. A moderator takes it through four steps —
-**[Triage](../ai-context/glossary.md#triage)**, **Reading**, **Gags and renders**
+**[Triage](../ai-context/glossary.md#triage)**, **Analysis**, **Gags and renders**
 and **Approved Renders** — and only a fact that clears them goes live. The
 whole design answers two questions cheaply and in order: *does this fact
 deserve to exist?*, then *does its joke work as a picture?* Nothing is drawn
@@ -47,9 +47,11 @@ increment 2):
    is no AI suggestion here. Provisional approval is the moment the paid
    **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin.
 
-2. **Reading.** The fact is read: research, then a draft humor note saying
-   what the joke is. The moderator edits the note if needed and approves it,
-   which starts the gag ideas.
+2. **Analysis.** The fact is read: research, then a draft humor note saying
+   what the joke is. Gag ideas start from that draft as soon as the reading
+   finishes. The moderator edits the note if needed and approves it; an
+   approved note that differs from the one the ideas were written from has
+   them written again.
 
 3. **Gags and renders.** One screen for writing the gags and testing how they
    draw. At the top, the **gag ideas** — shown as they are being written, so
@@ -57,7 +59,7 @@ increment 2):
    as a gag. Below, one card per [visual gag](../ai-context/glossary.md#visual-gag): its scene and
    speech bubbles, its one-line description, and **one render window** with a
    choice of subject — male, female or pet, opening on male. Switching the
-   choice never draws. **"Save" stores the gag and draws nothing; "Save and
+   choice never draws. **"Save change" stores the gag and draws nothing; "Save and
    draw" saves it and asks for one render of the chosen subject.** The first
    "Save and draw" also checks that the gag ideas are written and a scene is
    saved, and only then moves the fact into testing renders. **"Approve this
@@ -173,7 +175,10 @@ evidence" aren't the same thing today. The blocking works either way;
 what varies is whether there's a record afterward.
 
 Quarantine is a **one-way door**. There's no appeal, no release, and no
-re-review — by design, not by omission.
+re-review of the content — by design, not by omission. (A case set aside for
+reporting does get an admin's decision on the Safety screen — closing it as
+not reportable, for one — but the content stays quarantined whatever is
+decided.)
 
 ### Why the evidence is kept, and kept away from deletion
 
@@ -200,15 +205,16 @@ evidence preservation. Admin alerting exists but is only partially
 wired — some quarantines raise an alert and some currently don't.
 
 **Not working yet:** the actual reporting to the national clearinghouse
-that handles these referrals. The plumbing for it has been built and
-tested, but it's deliberately switched off and connected to nothing —
-**no report has ever been filed from this system.** Several later stages
-haven't been built at all: the worker that would submit reports, an admin
-screen for reviewing any of this, and alerting for when a submission
-*fails* (distinct from the partial alerting that exists today for some
-refusals). The settings that would turn filing on are locked: the product
-refuses to change them through the normal settings screen, precisely so
-nobody can switch on live reporting before the rest of it exists.
+that handles these referrals. The pieces for it are built — the worker that
+files a report, an admin Safety screen for reviewing reported cases, and an
+alert when a filing *fails* (distinct from the partial alerting that exists
+today for some refusals) — but automatic filing is deliberately switched
+off, and real filing only ever runs from the published app —
+**no report has ever been filed from this system.** The settings that would
+turn filing on are locked: the normal settings screen refuses to change
+them, and the Safety screen switches real filing on only once a test filing
+has been acknowledged and the connection checks out, precisely so nobody can
+switch on live reporting before its safeguards are in place.
 
 **A gap worth naming:** a substantial share of refusals are recorded and
 then seen by nobody — there's no screen anywhere that shows those
@@ -233,8 +239,7 @@ never becomes a reviewable item in the first place.
 **Don't read "legal/safety" as meaning every refusal here is a finding
 about legality.** The checks in this track aren't all the same kind of
 thing: one is a comparison against known illegal material, while another
-is an adjustable content-rating judgment that can even be affected by a
-user's own content preferences. A refusal from the second kind means
+is an adjustable content-rating judgment. A refusal from the second kind means
 "this tripped a content-safety filter," not "this was determined to be
 illegal" — and the records it produces shouldn't be read, by an operator
 or by anyone downstream, as if it did.

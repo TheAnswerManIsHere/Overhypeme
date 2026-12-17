@@ -10,7 +10,7 @@
  */
 import type Stripe from "stripe";
 import { and, eq } from "drizzle-orm";
-import { creditLedgerTable, creditPurchasesTable, db, type CreditPurchaseKind } from "@workspace/db";
+import { creditLedgerTable, creditPurchasesTable, db, type CreditMembershipPeriod, type CreditPurchaseKind } from "@workspace/db";
 import { isTerminalDisputeStatus } from "@workspace/db/schema";
 import type { StripeApi } from "../stripeApi";
 import type { Executor } from "../visualConceptOwner";
@@ -20,7 +20,7 @@ import { loadMembershipConfig } from "../membershipTiming";
 import { listAllPages, verifyOneTimeMembershipPurchase } from "../entitlementVerification";
 import { makeVerificationDeps } from "../membershipRefresh";
 import { lockAccountForSpend } from "./pictures";
-import { reconcileTakeback, settleDeficits, takebackFor } from "./reversals";
+import { causeOfMovement, reconcileTakeback, settleDeficits, takebackFor } from "./reversals";
 import { readCreditMode } from "./mode";
 
 /** The product metadata key that makes a product a credit pack; its value must be exactly "true". */
@@ -28,7 +28,34 @@ export const CREDIT_PACK_METADATA_KEY = "overhype_credit_pack";
 /** The product metadata key carrying how many credits one pack grants. */
 export const CREDIT_PACK_CREDITS_KEY = "overhype_credits";
 /** Session and PaymentIntent metadata the checkout route writes: the pack's terms at checkout. */
-export const PACK_SESSION_KEYS = { pack: CREDIT_PACK_METADATA_KEY, credits: CREDIT_PACK_CREDITS_KEY, price: "overhype_price", amount: "overhype_amount" } as const;
+/**
+ * The terms frozen on a pack's checkout session. `currency` is frozen from
+ * Phase 17, Plan 2, increment 2b (B4); a session opened before carries none,
+ * and is granted by the rules it was sold under.
+ */
+export const PACK_SESSION_KEYS = { pack: CREDIT_PACK_METADATA_KEY, credits: CREDIT_PACK_CREDITS_KEY, price: "overhype_price", amount: "overhype_amount", currency: "overhype_currency", maxQuantity: "overhype_max_quantity" } as const;
+
+/**
+ * How many packs one checkout may buy (Phase 17, Plan 2, B6; David's Q68: 2).
+ * The pack session's one line is adjustable within this range, and the range
+ * is frozen on the session (`PACK_SESSION_KEYS.maxQuantity`) beside the
+ * per-pack terms. A session opened before carries no range, and its rule was
+ * exactly one pack.
+ */
+export const PACK_QUANTITY = { minimum: 1, maximum: 99 } as const;
+
+/**
+ * The most packs a session's frozen terms allow: its frozen range, one for a
+ * session opened before quantity existed, or null when the frozen value is not
+ * a range this server writes (nothing is sold or granted on it).
+ */
+export function packMaxQuantityOf(metadata: Record<string, string> | null | undefined): number | null {
+  const raw = metadata?.[PACK_SESSION_KEYS.maxQuantity];
+  if (raw === undefined) return 1;
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= PACK_QUANTITY.minimum && n <= PACK_QUANTITY.maximum ? n : null;
+}
 
 const MAX_PACK_CREDITS = 10_000;
 
@@ -51,6 +78,12 @@ export interface PackMoneyReading {
   refundedCents: number;
   disputedCents: number;
   disputeOpen: boolean;
+  /**
+   * Whether a dispute that took Hypium back has closed without taking it (won,
+   * or otherwise finished without counting): the evidence a give-back's
+   * `dispute_closed` cause needs (Issue #1921, Q7). An inquiry never counts.
+   */
+  disputeClosed: boolean;
 }
 
 /** A refund counts once it has succeeded; a pending, failed or cancelled one moves nothing (plan §1). */
@@ -73,6 +106,11 @@ export function readDisputes(disputes: Stripe.Dispute[]): { disputedCents: numbe
   };
 }
 
+/** A dispute that once could count and has finished without taking anything: won, or another terminal status that does not count. */
+export function isClosedDispute(dispute: Pick<Stripe.Dispute, "status">): boolean {
+  return !dispute.status.startsWith("warning_") && isTerminalDisputeStatus(dispute.status) && dispute.status !== "lost";
+}
+
 export async function readMoney(stripe: StripeApi, paymentIntentId: string): Promise<PackMoneyReading | null> {
   const [refunds, disputes] = await Promise.all([
     listAllPages<Stripe.Refund>((p) => stripe.refunds.list({ payment_intent: paymentIntentId, ...p })),
@@ -82,7 +120,7 @@ export async function readMoney(stripe: StripeApi, paymentIntentId: string): Pro
     logger.warn({ paymentIntentId, refunds: refunds.complete || refunds.reason, disputes: disputes.complete || disputes.reason }, "credit pack: refunds or disputes could not be fully listed");
     return null;
   }
-  return { refundedCents: readRefunds(refunds.items), ...readDisputes(disputes.items) };
+  return { refundedCents: readRefunds(refunds.items), ...readDisputes(disputes.items), disputeClosed: disputes.items.some(isClosedDispute) };
 }
 
 /**
@@ -103,6 +141,10 @@ export interface PackTerms {
   amountCents: number;
   currency: string;
   livemode: boolean;
+  /** A membership's billing period, from the invoice lines that decided its grant; null for a pack (Issue #1921). */
+  membershipPeriod: CreditMembershipPeriod | null;
+  /** How many packs, the verified quantity; null for a membership (Issue #1921). */
+  packCount: number | null;
 }
 
 export type PackPrepared =
@@ -148,16 +190,24 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
   // veto a paid pack (plan §4: a later metadata change affects future sales
   // only; Codex, PR #1413 round 6).
   if (!isPackSession(verified.session)) return { kind: "noop", reason: "not_credit_pack" };
+  // The frozen terms are per pack; the purchase is the paid quantity of them (B6).
   const credits = Number(meta[PACK_SESSION_KEYS.credits]);
   const amountCents = Number(meta[PACK_SESSION_KEYS.amount]);
   const priceId = meta[PACK_SESSION_KEYS.price] ?? "";
-  // What was paid must be exactly the snapshot: one line, the snapshotted price, quantity one, its amount.
+  const maxQuantity = packMaxQuantityOf(meta);
+  // What was paid must be exactly the snapshot: one line, the snapshotted price, a quantity within the
+  // frozen range (exactly one for a session opened before quantity existed), an amount of price times
+  // quantity, and — where the session froze one (B4) — its currency, so an offer is never granted charged in another.
+  const frozenCurrency = meta[PACK_SESSION_KEYS.currency];
   const [line, ...more] = verified.lineItems;
+  const quantity = line?.quantity ?? 0;
   const paidOk = Number.isInteger(credits) && credits >= 1 && credits <= MAX_PACK_CREDITS
     && Number.isInteger(amountCents) && amountCents > 0
     && line != null && more.length === 0
-    && line.price?.id === priceId && (line.quantity ?? 0) === 1
-    && verified.amount === amountCents;
+    && line.price?.id === priceId
+    && maxQuantity !== null && Number.isInteger(quantity) && quantity >= PACK_QUANTITY.minimum && quantity <= maxQuantity
+    && verified.amount === amountCents * quantity
+    && (frozenCurrency === undefined || (verified.currency ?? "").toLowerCase() === frozenCurrency);
   if (!paidOk) {
     logger.error({ sessionId, paymentIntentId: verified.providerRef }, "credit pack: what was paid does not match the terms frozen at checkout — nothing granted");
     return { kind: "noop", reason: "terms_mismatch" };
@@ -171,7 +221,9 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
     grant: {
       purchaseKind: "pack", userId: verified.userId, paymentIntentId: verified.providerRef,
       ledgerRef: verified.providerRef, sessionId, invoiceId: null, priceId,
-      credits, amountCents, currency: verified.currency, livemode: verified.livemode,
+      credits: credits * quantity, amountCents: amountCents * quantity, currency: verified.currency, livemode: verified.livemode,
+      // The verified quantity: the paid line's, within the range frozen at checkout (B6).
+      membershipPeriod: null, packCount: quantity,
     },
   };
 }
@@ -239,11 +291,12 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
     granted = inserted.length > 0;
     const [lot] = await tx.select({ id: creditLedgerTable.id, userId: creditLedgerTable.userId }).from(creditLedgerTable)
       .where(and(eq(creditLedgerTable.kind, ledgerKind), eq(creditLedgerTable.ref, g.ledgerRef))).limit(1);
-    if (!lot || lot.userId !== g.userId) throw new Error(`credit ${g.purchaseKind} ${g.ledgerRef}: its grant belongs to another account`);
+    if (!lot || lot.userId !== g.userId) throw new Error(`Hypium ${g.purchaseKind} ${g.ledgerRef}: its grant belongs to another account`);
     await tx.insert(creditPurchasesTable).values({
       userId: g.userId, kind: g.purchaseKind, providerRef: g.paymentIntentId, checkoutSessionId: g.sessionId,
       invoiceId: g.invoiceId, priceId: g.priceId,
       credits: g.credits, amountCents: g.amountCents, currency: g.currency, livemode: g.livemode, lotId: lot.id,
+      membershipPeriod: g.membershipPeriod, packCount: g.packCount,
     }).onConflictDoNothing();
   }
   const [purchase] = await tx.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, prepared.paymentIntentId)).limit(1);
@@ -253,7 +306,10 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
   // unreadable mode rolls the whole apply back, and Stripe redelivers.
   const live = await readCreditMode(tx);
   const target = takebackFor(purchase, prepared.money.refundedCents + prepared.money.disputedCents);
-  const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target }, tx, live);
+  // Why it moves, from the stored reading the last reconciliation wrote to the new one (Issue #1921): the
+  // cause is recorded beside the movement, in this transaction.
+  const cause = (direction: "take" | "give") => causeOfMovement(direction, purchase, prepared.money);
+  const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target, cause }, tx, live);
   if (granted && reconciled === 0) await settleDeficits(purchase.userId, tx, live);
   await tx.update(creditPurchasesTable).set({
     refundedCents: prepared.money.refundedCents, disputedCents: prepared.money.disputedCents,

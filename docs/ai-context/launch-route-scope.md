@@ -44,6 +44,7 @@ or its issue), not re-proved here.
 | `/o/:slug` (:351) | `OverhypePage.tsx` | Added after the inventory: Phase 7 Overhypes | `OverhypePage.tsx` header: `PLAN_PHASE7_OVERHYPES.md`, launch Phase 6 Q14, `PLAN_ITEM_PAGES.md`; `PLAN_PHASE7_OVERHYPES.md:1` (Issue #1345); `PLAN_PHASE6_THE_LOOP.md:21,23` |
 | `/@handle` (regex, :353) | `CreatorPage.tsx` | GTL:88 (public creator pages); `PLAN_PHASE6_THE_LOOP.md:14` | `CreatorPage.tsx` header: launch Phase 6 inc 5, `PLAN_PHASE6_THE_LOOP.md`; `handles.ts` header: Phase 6 inc 5 |
 | `/pricing` (:354) | `Pricing.tsx` | Inv F2 (:254); GTL Phase 10 and Phase 7 | `Pricing.tsx` header: launch Phase 7 plan §5; `PLAN_PRICING_PAGE.md:1` (Issue #1447) |
+| `/checkout` (:357) | `Checkout.tsx` | Added after the inventory: buying on our own page | `Checkout.tsx` header: `PLAN_OWN_CHECKOUT_PAGE.md`, Phase 2 (Issue #1906, workstream #1903) |
 | `/login` (:355) | `Login.tsx` | Inv B1-B2 (:99-100); GTL:94 (local, Google, Apple) | `Login.tsx` header: Issue #1541; `PLAN_SIGNUP_ENTRY.md:1` ("one sign-in page with two visible sides") |
 | `/signup` (:356) | `Login.tsx` (same component) | Same as `/login` | `PLAN_SIGNUP_ENTRY.md:1`; `PLAN_SEED_NO_SIGNUP_WITHOUT_INVITE.md:1` (the invite gate on that side, #1816) |
 | `/sign-in/connect` (:357) | `SignInConnect.tsx` | Inv B5 (:103, link/unlink providers); GTL:94 (provider linking) | Header: Issue #846, `PLAN_LINKED_SIGN_IN.md:1`; `accounts-and-auth.md:44,268` |

@@ -75,6 +75,51 @@ export function useFragmentScroll(
 }
 
 /**
+ * Land on a `#fragment` when an admin screen is opened at one — the
+ * dashboard's links point at a section ("/admin/operations#incidents").
+ *
+ * The section usually renders only once the screen's own data has loaded, and
+ * a screen whose first read fails renders it only on a later retry
+ * (Operations retries every 15 seconds). So this waits for the section to
+ * appear, however long that takes, and scrolls to it ONCE. It stops waiting
+ * when the screen changes, and when the admin scrolls, taps or presses a key
+ * first: a section that turns up after they have started reading never pulls
+ * them away. A screen opened with no fragment is left alone.
+ *
+ * Help has its own chapter-aware scrolling (`useFragmentScroll`), so `skip`
+ * keeps this off it rather than give one page two mechanisms.
+ */
+export function useLandOnFragment(path: string, scopeRef: RefObject<HTMLElement | null>, skip = false): void {
+  useEffect(() => {
+    if (skip) return;
+    const hash = currentHash();
+    const scope = scopeRef.current;
+    if (!hash || !scope) return;
+    let done = false;
+    const stop = (): void => {
+      done = true;
+      observer.disconnect();
+      for (const ev of USER_SCROLL_EVENTS) scope.removeEventListener(ev, stop);
+    };
+    const tryLand = (): void => {
+      if (done) return;
+      const el = findById(scope, hash);
+      if (!el) return;
+      el.scrollIntoView({ block: "start" });
+      stop();
+    };
+    const observer = new MutationObserver(tryLand);
+    observer.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ["id"] });
+    for (const ev of USER_SCROLL_EVENTS) scope.addEventListener(ev, stop, { passive: true });
+    tryLand();
+    return stop;
+  }, [path, scopeRef, skip]);
+}
+
+/** The admin taking over the scroll: after any of these, a late section does not move the page. */
+const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+
+/**
  * `getElementById` restricted to a subtree.
  *
  * Compared by PROPERTY rather than by building a `#id` selector: heading ids

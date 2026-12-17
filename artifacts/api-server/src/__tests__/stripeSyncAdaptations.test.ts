@@ -160,3 +160,170 @@ describe("preview-invoice mirror adaptation", () => {
     assert.equal(reached, false);
   });
 });
+
+/** A checkout.session event whose session carries a form's payment secret, as an open embedded-form session does. */
+function sessionEvent(sessionId: string): Stripe.Event {
+  return {
+    id: `evt_test_${randomUUID().slice(0, 8)}`,
+    object: "event",
+    type: "checkout.session.completed",
+    livemode: false,
+    created: 1797312605,
+    api_version: "2026-08-26.dahlia",
+    pending_webhooks: 1,
+    request: { id: null, idempotency_key: null },
+    data: {
+      object: {
+        id: sessionId,
+        object: "checkout.session",
+        mode: "subscription",
+        ui_mode: "form",
+        status: "complete",
+        payment_status: "paid",
+        client_secret: `${sessionId}_secret_never_mirrored`,
+        customer: "cus_adaptation_test",
+        metadata: { userId: "user_adaptation_test" },
+        created: 1797312605,
+        livemode: false,
+      },
+    },
+  } as unknown as Stripe.Event;
+}
+
+describe("form-session secret is kept out of the mirror (PLAN_OWN_CHECKOUT_PAGE.md, Phase 1)", () => {
+  before(async () => {
+    // Mirrored rows reference their account; the library writes it on a real sync.
+    const sync = newSync();
+    await (sync as unknown as { postgresClient: { upsertAccount: (a: { raw_data: { id: string } }, h: string) => Promise<unknown> } })
+      .postgresClient.upsertAccount({ raw_data: { id: ACCOUNT } }, "hash_adaptation_test");
+  });
+
+  it("refuses to adapt a library with no session upsert, rather than mirror secrets silently", () => {
+    assert.throws(() => adaptStripeSync({ eventHandlers: {} }), /upsertCheckoutSessions not found/);
+  });
+
+  async function mirroredRow(sync: StripeSync, sessionId: string) {
+    const pool = (sync as unknown as { postgresClient: { pool: { query: (q: string, v: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> } } }).postgresClient.pool;
+    const { rows } = await pool.query(
+      `SELECT id, client_secret, _raw_data FROM stripe.checkout_sessions WHERE id = $1`,
+      [sessionId],
+    );
+    return rows[0];
+  }
+
+  function quiet(sync: StripeSync): void {
+    // Line items are fetched from Stripe after the session row is written; no network here.
+    (sync as unknown as { fillCheckoutSessionsLineItems: () => Promise<void> }).fillCheckoutSessionsLineItems = async () => {};
+  }
+
+  it("without the adaptation the library stores the secret (the gap, on the real table)", async () => {
+    const sync = newSync();
+    quiet(sync);
+    const id = `cs_test_unadapted_${randomUUID().slice(0, 8)}`;
+    await sync.processEvent(sessionEvent(id));
+    const row = await mirroredRow(sync, id);
+    assert.equal(row.client_secret, `${id}_secret_never_mirrored`);
+  });
+
+  it("with the adaptation a delivered session is mirrored whole except its secret", async () => {
+    const sync = newSync();
+    adaptStripeSync(sync);
+    quiet(sync);
+    const id = `cs_test_adapted_${randomUUID().slice(0, 8)}`;
+    await sync.processEvent(sessionEvent(id));
+    const row = await mirroredRow(sync, id);
+    assert.ok(row, "the session was mirrored");
+    assert.equal(row.client_secret, null);
+    const raw = row._raw_data as Record<string, unknown>;
+    assert.equal("client_secret" in raw, false);
+    assert.equal(raw.mode, "subscription");
+    assert.equal(raw.payment_status, "paid");
+    assert.deepEqual(raw.metadata, { userId: "user_adaptation_test" });
+  });
+
+  it("a backfill write (the list path) drops the secret too, and the caller's object is untouched", async () => {
+    const sync = newSync();
+    adaptStripeSync(sync);
+    quiet(sync);
+    const id = `cs_test_backfill_${randomUUID().slice(0, 8)}`;
+    const session = (sessionEvent(id).data.object as unknown) as Record<string, unknown>;
+    await (sync as unknown as { upsertCheckoutSessions: (s: unknown[], a: string, b: boolean) => Promise<unknown> })
+      .upsertCheckoutSessions([session], ACCOUNT, false);
+    const row = await mirroredRow(sync, id);
+    assert.equal(row.client_secret, null);
+    assert.equal(session.client_secret, `${id}_secret_never_mirrored`);
+  });
+});
+
+/**
+ * The payment-method sync (2026-12-15, David's admin Billing report: "Sync
+ * failed: Payment Methods — No such customer"). The library asks Stripe about
+ * every mirrored customer, every account's, and the first one Stripe no longer
+ * has fails the whole step. Runs the real library against the test database,
+ * with Stripe's list call stubbed.
+ */
+describe("payment-method sync adaptation", () => {
+  const OTHER_ACCOUNT = "acct_adaptation_other";
+  const tag = randomUUID().slice(0, 8);
+  const live = `cus_live_${tag}`;
+  const gone = `cus_gone_${tag}`;
+  const elsewhere = `cus_elsewhere_${tag}`;
+  const pm = `pm_${tag}`;
+
+  function noSuchCustomer(customer: string): Error {
+    return Object.assign(new Error(`No such customer: '${customer}'`), { type: "StripeInvalidRequestError", code: "resource_missing", statusCode: 404 });
+  }
+
+  /** Stripe's list, stubbed: one card for `live`, "no such customer" for `gone`, an empty list otherwise. */
+  function stubList(sync: StripeSync, asked: string[], fail: (customer: string) => Error | null = (c) => (c === gone ? noSuchCustomer(c) : null)) {
+    (sync as unknown as { stripe: unknown }).stripe = {
+      paymentMethods: {
+        list: ({ customer }: { customer: string }) => {
+          asked.push(customer);
+          return (async function* () {
+            const err = fail(customer);
+            if (err) throw err;
+            if (customer === live) yield { id: pm, object: "payment_method", customer: live, type: "card", created: 1795387757 };
+          })();
+        },
+      },
+    };
+  }
+
+  before(async () => {
+    const sync = newSync();
+    const pg = (sync as unknown as { postgresClient: { upsertAccount: (a: { raw_data: unknown }, hash: string) => Promise<void> } }).postgresClient;
+    for (const id of [ACCOUNT, OTHER_ACCOUNT]) await pg.upsertAccount({ raw_data: { id, object: "account" } }, `hash_${id}`);
+    const customer = (id: string) => ({ id, object: "customer", created: 1795387757 });
+    await sync.upsertCustomers([customer(live), customer(gone)] as Stripe.Customer[], ACCOUNT);
+    await sync.upsertCustomers([customer(elsewhere)] as Stripe.Customer[], OTHER_ACCOUNT);
+  });
+
+  it("without the adaptation one missing customer fails the whole step (the bug)", async () => {
+    const sync = newSync();
+    stubList(sync, []);
+    await assert.rejects(sync.syncPaymentMethods(), (err: unknown) => (err as { code?: string }).code === "resource_missing");
+  });
+
+  it("with the adaptation the missing customer is skipped, the others sync, and only this account's customers are asked about", async () => {
+    const sync = newSync();
+    adaptStripeSync(sync);
+    const asked: string[] = [];
+    stubList(sync, asked);
+    const result = await sync.syncPaymentMethods();
+    assert.ok(asked.includes(live) && asked.includes(gone), "this account's customers are asked about");
+    assert.ok(!asked.includes(elsewhere), "another account's customer is not");
+    assert.ok(result.synced >= 1);
+    const pg = (sync as unknown as { postgresClient: { query: (t: string, v: unknown[]) => Promise<{ rows: Array<{ customer: string }> }> } }).postgresClient;
+    const { rows } = await pg.query(`select customer from "stripe"."payment_methods" where id = $1`, [pm]);
+    assert.deepEqual(rows, [{ customer: live }]);
+  });
+
+  it("any other Stripe error still fails the step", async () => {
+    const sync = newSync();
+    adaptStripeSync(sync);
+    const outage = Object.assign(new Error("Stripe is down"), { type: "StripeAPIError", statusCode: 500 });
+    stubList(sync, [], (c) => (c === live ? outage : null));
+    await assert.rejects(sync.syncPaymentMethods(), /Stripe is down/);
+  });
+});

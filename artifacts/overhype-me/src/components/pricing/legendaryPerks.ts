@@ -3,12 +3,14 @@
  * @subsystem membership
  */
 import { MEME_DAILY_SAVE_CAP_LEGENDARY } from "@workspace/api-zod";
-import { CREDITS } from "@/lib/creditWord";
+import { HY, HYPIUM } from "@/lib/creditWord";
 
 /** Each perk by name, so an offer can lead with the one being unlocked at that moment. */
 export const LEGENDARY_PERK = {
   watermark: "No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)",
   private: "Private memes and Overhypes, only you can see them",
+  // The monthly redo (Phase 17 plan 2, C7), on Pricing and in help only once it works.
+  redo: `One redo each membership month: return an Overhype you're not happy with and get its ${HY} back`,
   memeLimit: `Save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} memes a day`,
   noAds: "No ads",
   captcha: "No CAPTCHAs when you comment",
@@ -20,13 +22,17 @@ export type LegendaryPerkKey = keyof typeof LEGENDARY_PERK;
 export const LEGENDARY_PERKS = [
   LEGENDARY_PERK.watermark,
   LEGENDARY_PERK.private,
+  LEGENDARY_PERK.redo,
   LEGENDARY_PERK.memeLimit,
   LEGENDARY_PERK.noAds,
   LEGENDARY_PERK.captcha,
 ] as const;
 
-/** The credits line where no plan's credit count is to hand. */
-export const LEGENDARY_CREDITS_PERK = `${CREDITS[0]!.toUpperCase()}${CREDITS.slice(1)} every month`;
+/** The redo in a few words, for the Legendary card's figures line (Product Intent 4). */
+export const LEGENDARY_REDO_SHORT = "One redo each membership month.";
+
+/** The Hypium line where no plan's Hy count is to hand. */
+export const LEGENDARY_CREDITS_PERK = `${HYPIUM} every month`;
 
 /** The short form after a credits lead: what else Legendary gives, in a few words. */
 export const LEGENDARY_GIST_TAIL = "No watermark, no ads, private memes and Overhypes.";
