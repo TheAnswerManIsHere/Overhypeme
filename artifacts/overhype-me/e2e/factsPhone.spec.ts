@@ -11,8 +11,8 @@
  *     below the bar on a smooth glide, with no momentum, even where the
  *     sticky bar's reported place lags the scroll as on iOS Safari (#1728);
  *     a wheel snaps to the
- *     nearest; the three picture cases; portrait and square on the right, a
- *     landscape picture whole under the fact, its card whole with the next
+ *     nearest; the three picture cases; portrait on the right, a square or
+ *     landscape picture whole under the fact (square: David, 2026-12-17), its card whole with the next
  *     peeking, on two phone sizes, with and without the strip; reduced motion
  *     places the card; a downward swipe at the first card is the browser's,
  *     and without the strip reaches the top and stays (#1730);
@@ -302,7 +302,7 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
       test.describe(`picture shapes at ${size.width}×${size.height}${withStrip ? ", with the strip" : ""}`, () => {
         test.use({ hasTouch: true, isMobile: true, viewport: size });
 
-        test("a landscape picture runs whole under the fact, above the actions; a square one stays on the right; each card rests whole with the next peeking", async ({ page }, info) => {
+        test("a landscape picture runs whole under the fact, above the actions; a square one runs whole under the fact too; each card rests whole with the next peeking", async ({ page }, info) => {
           await page.setViewportSize(size); // the suite's beforeEach sets 390×844
           if (withStrip) {
             await page.addInitScript((at) => localStorage.setItem("overhype_last_display_at", String(at)), Date.now() - 8 * DAY);
@@ -313,12 +313,15 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
           await page.goto("/goat");
           const card = (id: number) => page.locator(`[data-testid="hero-fact-card"][data-fact-id="${id}"]`);
           await expect(card(9101)).toHaveAttribute("data-picture-side", "bottom");
-          await expect(card(9100)).toHaveAttribute("data-picture-side", "right");
-          // Square: on the right, most of the card's height.
+          await expect(card(9100)).toHaveAttribute("data-picture-side", "bottom");
+          // Square: full width under the fact, whole (never cropped), no taller than wide.
           const sq = (await boxOf(card(9100).getByTestId("hero-picture")));
           const sqBox = (await boxOf(card(9100)));
-          expect(sq.x).toBeGreaterThan(sqBox.x + sqBox.width / 2 - 1);
-          expect(sq.height).toBeGreaterThan(sqBox.height * 0.6);
+          const sqText = (await boxOf(card(9100).getByRole("heading")));
+          expect(sq.width).toBeGreaterThan(sqBox.width - 4);
+          expect(sq.height).toBeLessThanOrEqual(sq.width + 1);
+          expect(sq.y).toBeGreaterThanOrEqual(sqText.y + sqText.height - 1);
+          expect(await card(9100).getByTestId("hero-picture").locator("img").evaluate((e) => getComputedStyle(e).objectFit)).toBe("contain");
           // Landscape: full width, under the fact, above the action row, 16:9.
           // With the strip, the first swipe brings the first card to rest.
           if (withStrip) {
