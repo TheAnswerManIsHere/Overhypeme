@@ -16,6 +16,7 @@ import { FactActionCluster } from "../FactActionCluster";
 import { FactComments } from "../FactComments";
 import type { HeroPicture } from "./heroPictures";
 import { PictureLightbox } from "./PictureLightbox";
+import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { useIsMobile, useShortScreen } from "@/hooks/use-mobile";
 
 /** The action row's padding and borders around the cluster (py-2.5, its border-t, the card's border). */
@@ -103,13 +104,17 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   // and carries its name, so this one is left out of the tab order and the
   // accessibility tree rather than read out twice.
   const [fullOpen, setFullOpen] = useState(false);
+  // The member's own Overhype, maxed: the "Maxed" label on its card (Phase 17 plan 3, M7).
+  const maxedMark = picture?.source === "own" && picture.maxed ? <MaxedLabel size="sm" className="absolute right-1.5 top-1.5 z-10" /> : null;
   const pictureLink = (children: React.ReactNode) => pictureOpensFull && src ? (
-    <button type="button" onClick={() => setFullOpen(true)} aria-label="See the picture large" className="block w-full h-full cursor-zoom-in" data-testid="hero-picture-full">
+    <button type="button" onClick={() => setFullOpen(true)} aria-label="See the picture large" className="relative block w-full h-full cursor-zoom-in" data-testid="hero-picture-full">
       {children}
+      {maxedMark}
     </button>
   ) : (
-    <Link href={`/facts/${fact.id}`} tabIndex={-1} aria-hidden="true" className="block w-full h-full" data-testid="hero-picture-link">
+    <Link href={`/facts/${fact.id}`} tabIndex={-1} aria-hidden="true" className="relative block w-full h-full" data-testid="hero-picture-link">
       {children}
+      {maxedMark}
     </Link>
   );
 

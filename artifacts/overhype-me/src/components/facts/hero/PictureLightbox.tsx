@@ -13,7 +13,8 @@ export function PictureLightbox({ picture, open, onOpenChange }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const src = picture.imageUrl;
+  // A member's own Overhype opens its full representation: the larger one once maxed (Phase 17 plan 3, M7).
+  const src = picture.source === "own" ? (picture.fullImageUrl ?? picture.imageUrl) : picture.imageUrl;
   if (!src) return null;
   return (
     <PictureModal open={open} onOpenChange={onOpenChange} title="The picture" description="The fact's picture, large." testId="picture-lightbox">

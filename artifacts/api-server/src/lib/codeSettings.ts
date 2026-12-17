@@ -27,6 +27,8 @@ import {
   MEME_DAILY_SAVE_CAP_LEGENDARY,
   UPLOAD_DAILY_LIMIT_FREE,
   UPLOAD_DAILY_LIMIT_LEGENDARY,
+  MAX_IT_FACTOR,
+  MAX_IT_ALLOWANCE,
 } from "@workspace/api-zod";
 
 export const CODE_SETTINGS = {
@@ -55,7 +57,7 @@ export const CODE_SETTINGS = {
   asyncJobRetentionDays: 30,
   pricingRefreshIntervalMs: 3_600_000,
   /** Extra fal.ai endpoints whose prices are cached, beyond every engine's own. */
-  falActiveEndpoints: ["fal-ai/flux-pro/v1.1", "fal-ai/seedvr/upscale/image", "bria/upscale/image/exact"] as readonly string[],
+  falActiveEndpoints: ["fal-ai/flux-pro/v1.1"] as readonly string[],
 
   // ── Product copy and limits ───────────────────────────────────────────────
   shareCopy: {
@@ -92,17 +94,9 @@ export const CODE_SETTINGS = {
   budgetPerCreditCeilingUsd: 0.3,
 
   // ── "Max it" (Phase 17 plan 3, increment 3; plan PLAN_PHASE17_LOOKS_MAXIT.md) ──
-  /**
-   * How many times wider and taller a maxed picture is (Amendment 1: David picks it
-   * from the factor comparison, Q96; 3 is the recommendation he was given).
-   */
-  maxItFactor: 3,
-  /**
-   * The allowance (Summary, "The limit"; Amendment 2): successful and reserved
-   * runs per period, a day or the member's membership month. Q97 decides it;
-   * the recommendation he was given is 20 a month.
-   */
-  maxItAllowance: { per: "month", count: 20 } as { readonly per: "day" | "month"; readonly count: number },
+  /** How many times wider and taller a maxed picture is, and the allowance: shared with the page's words (`@workspace/api-zod`, maxIt.ts; Q96, Q97). */
+  maxItFactor: MAX_IT_FACTOR,
+  maxItAllowance: MAX_IT_ALLOWANCE,
 
   // ── Admin alert switches ──────────────────────────────────────────────────
   emailAdminAbandonedAlertsEnabled: false,

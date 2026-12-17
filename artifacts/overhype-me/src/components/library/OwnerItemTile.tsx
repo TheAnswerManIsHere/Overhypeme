@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { ImageCard } from "@/components/ui/ImageCard";
+import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
@@ -27,13 +28,13 @@ const KIND: Record<OwnedKind, {
   /** The item's own page and its API, by slug. */
   page: string;
   api: string;
-  /** Download: the picture as its page serves it (a meme's image, an Overhype's marked copy), and its file type. */
+  /** Download: the picture as its page serves it (a meme's image; an Overhype's full representation, the larger one once maxed, Phase 17 plan 3, M7), and its file type. */
   download: (slug: string, imageUrl: string) => string;
   ext: string;
   upgrade: "private-meme" | "private-overhype";
 }> = {
   meme: { alt: "Meme", page: "/m/", api: "/api/memes/", download: (_slug, imageUrl) => imageUrl, ext: "jpg", upgrade: "private-meme" },
-  overhype: { alt: "Your Overhype", page: "/o/", api: "/api/overhypes/", download: (slug) => `/api/overhypes/${slug}/image`, ext: "png", upgrade: "private-overhype" },
+  overhype: { alt: "Your Overhype", page: "/o/", api: "/api/overhypes/", download: (slug) => `/api/overhypes/${slug}/full`, ext: "png", upgrade: "private-overhype" },
 };
 
 export interface OwnerItemTileProps {
@@ -54,6 +55,8 @@ export interface OwnerItemTileProps {
   madeWithAi: boolean;
   /** An Overhype the monthly redo can return now (Phase 17 plan 2, C7): its menu offers "Return for 1 Hy". */
   redoable?: boolean;
+  /** An Overhype "Max it" made a larger version of (Phase 17 plan 3, M7): the tile shows "Maxed". */
+  maxed?: boolean;
   onDelete: () => Promise<void> | void;
   /** Called after its visibility changed, to refresh the lists that show it. */
   onChanged: () => void;
@@ -63,7 +66,7 @@ export interface OwnerItemTileProps {
 }
 
 export function OwnerItemTile({
-  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, redoable = false, onDelete, onChanged, askBefore, footer,
+  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, redoable = false, maxed = false, onDelete, onChanged, askBefore, footer,
 }: OwnerItemTileProps) {
   const [, setLocation] = useLocation();
   const { entitlements } = useAuth();
@@ -103,7 +106,7 @@ export function OwnerItemTile({
   };
 
   const download = () => {
-    void downloadPicture(k.download(slug, imageUrl), `overhype-${slug}.${k.ext}`).then((ok) => {
+    void downloadPicture(k.download(slug, imageUrl), `overhype-${slug}${maxed ? "-maxed.jpg" : `.${k.ext}`}`).then((ok) => {
       if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" });
     });
   };
@@ -117,6 +120,7 @@ export function OwnerItemTile({
         href={href}
         noun={noun}
         madeWithAi={madeWithAi}
+        badges={maxed ? <MaxedLabel size="sm" /> : undefined}
         isPrivate={!isPublic || retained}
         onShare={retained ? undefined : () => setShareOpen(true)}
         onDownload={download}

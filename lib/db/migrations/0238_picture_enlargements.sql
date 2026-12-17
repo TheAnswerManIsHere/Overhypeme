@@ -66,17 +66,17 @@ CREATE TABLE IF NOT EXISTS "picture_enlargements" (
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now(),
   "finished_at" timestamptz,
-  CONSTRAINT "picture_enlargements_state_check" CHECK ("state" IN ('queued', 'running', 'done', 'failed')),
+  CONSTRAINT "picture_enlargements_state_check" CHECK (((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying])::text[]))),
   CONSTRAINT "picture_enlargements_done_check" CHECK ("state" <> 'done' OR ("enlarged_path" IS NOT NULL AND "enlarged_marked_path" IS NOT NULL AND "finished_at" IS NOT NULL))
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "UQ_picture_enlargements_active" ON "picture_enlargements" ("image_id") WHERE "state" IN ('queued', 'running', 'done') AND "image_id" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "UQ_picture_enlargements_active" ON "picture_enlargements" ("image_id") WHERE (((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying])::text[])) AND (image_id IS NOT NULL));
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "UQ_picture_enlargements_request" ON "picture_enlargements" ("user_id", "request_id");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "IDX_picture_enlargements_allowance" ON "picture_enlargements" ("user_id", "period_ref") WHERE "state" <> 'failed';
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "IDX_picture_enlargements_open" ON "picture_enlargements" ("updated_at") WHERE "state" IN ('queued', 'running');
+CREATE INDEX IF NOT EXISTS "IDX_picture_enlargements_open" ON "picture_enlargements" ("updated_at") WHERE ((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]));
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "IDX_picture_enlargements_image" ON "picture_enlargements" ("image_id");
 --> statement-breakpoint

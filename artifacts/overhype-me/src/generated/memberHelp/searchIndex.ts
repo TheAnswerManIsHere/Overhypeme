@@ -282,6 +282,12 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "overhypes",
+    "section": "what-is-max-it",
+    "sectionTitle": "What is \"Max it\"?",
+    "text": "What is \"Max it\"? If you're Legendary, Max it on your Overhype's page makes a sharper version of it, three times as wide and tall. Tap the picture to see it full screen, or download it: both give you the maxed version. The page itself, your Library and every list keep showing the usual size, so they stay quick, and a Maxed label shows the Overhype has a bigger version. You can max each of your Overhypes once, up to 20 a month (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends."
+  },
+  {
+    "doc": "overhypes",
     "section": "somethings-wrong-with-my-picture",
     "sectionTitle": "Something's wrong with my picture",
     "text": "Something's wrong with my picture What happens depends on what went wrong: It never arrived. If drawing fails, the Hy it used comes back to you automatically. You don't need to do anything. It arrived, but it's broken. The subject is missing, or the picture is badly corrupted: choose Something wrong with this picture? on your Overhype's page. It opens the contact form with your Overhype's link filled in. We look at it, and if the picture is unusable we add 1 Hy back to your balance. It's fine, you just don't like it. That's what the Legendary monthly redo is for: see Can I return an Overhype I'm not happy with? above."

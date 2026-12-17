@@ -59,14 +59,14 @@ export const pictureEnlargementsTable = pgTable("picture_enlargements", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 }, (t) => [
-  uniqueIndex("UQ_picture_enlargements_active").on(t.imageId).where(sql`state IN ('queued', 'running', 'done') AND image_id IS NOT NULL`),
+  uniqueIndex("UQ_picture_enlargements_active").on(t.imageId).where(sql`(((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying])::text[])) AND (image_id IS NOT NULL))`),
   uniqueIndex("UQ_picture_enlargements_request").on(t.userId, t.requestId),
   index("IDX_picture_enlargements_allowance").on(t.userId, t.periodRef).where(sql`state <> 'failed'`),
-  index("IDX_picture_enlargements_open").on(t.updatedAt).where(sql`state IN ('queued', 'running')`),
+  index("IDX_picture_enlargements_open").on(t.updatedAt).where(sql`((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))`),
   index("IDX_picture_enlargements_image").on(t.imageId),
   index("IDX_picture_enlargements_enlarged_path").on(t.enlargedPath).where(sql`enlarged_path IS NOT NULL`),
   index("IDX_picture_enlargements_enlarged_marked_path").on(t.enlargedMarkedPath).where(sql`enlarged_marked_path IS NOT NULL`),
-  check("picture_enlargements_state_check", sql`state IN ('queued', 'running', 'done', 'failed')`),
+  check("picture_enlargements_state_check", sql`((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying])::text[]))`),
   check("picture_enlargements_done_check", sql`state <> 'done' OR (enlarged_path IS NOT NULL AND enlarged_marked_path IS NOT NULL AND finished_at IS NOT NULL)`),
 ]);
 

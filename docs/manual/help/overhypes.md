@@ -62,6 +62,12 @@ If you're Legendary, yes: one redo each membership month. Return an Overhype you
 
 The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your [profile](https://overhype.me/profile) shows whether this month's is still available.
 
+## What is "Max it"?
+
+If you're Legendary, **Max it** on your Overhype's page makes a sharper version of it, three times as wide and tall. Tap the picture to see it full screen, or download it: both give you the maxed version. The page itself, your Library and every list keep showing the usual size, so they stay quick, and a **Maxed** label shows the Overhype has a bigger version.
+
+You can max each of your Overhypes once, up to 20 a month (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends.
+
 ## Something's wrong with my picture
 
 What happens depends on what went wrong:
