@@ -483,6 +483,14 @@ an hour after the refund, delivered all four (`pending_webhooks` went from
 
 So:
 
+- **First, one outside request to the webhook route tells the cases
+  apart**: `curl -X POST <dev site>/api/stripe/webhook -H
+  'content-type: application/json' -d '{}'`. The app's own `400
+  Missing stripe-signature` means the address is open and the app is up;
+  a `307` to Replit's sign-in means the Private preview switch is on
+  (*Replit's Private preview switch*, below), which no amount of waking
+  the app fixes; a bodyless `502`, a `404` or no answer means the app is
+  down.
 - **A bodyless `502` is consistent with the app being off, and is not by
   itself the diagnosis.** The webhook route's own failures answer `400`
   with a body (`artifacts/api-server/src/app.ts`), so a bodyless `502`
@@ -491,8 +499,8 @@ So:
   when the Stripe credentials are confirmed to belong to the wrong account
   (`artifacts/api-server/src/index.ts`). The next check is the existing
   one above (both workflows' state and `/api/healthz`, then the log) to
-  find which. Only a delivery that keeps failing while the app is up is a
-  product bug.
+  find which. Only a delivery that keeps failing while the app is up and
+  the address is open is a product bug.
 - **A missed delivery is visible, and recoverable, afterwards.** The admin
   Billing page's **Missed Stripe events** list shows events Stripe holds
   that the app never processed, with a Replay button that runs the same
@@ -543,7 +551,7 @@ other sessions. If he reports a different address, it is replaced in
 
 ## The dev preview address is public, so its admin shortcut needs a key
 
-### Replit's Private preview switch makes it private, and turned itself on once
+### Replit's Private preview switch makes it private, and it came on once without David
 
 The Repl's **Developer → Networking → Private preview** switch, when on,
 answers every outside request, Stripe's webhook POST included, with a
@@ -553,20 +561,25 @@ Everything below about the address answering the open internet assumes
 the switch is **off**, which is David's decision (Q21: 1, below).
 
 It came on without David between 2026-12-15 19:38 UTC (the last Stripe
-event delivered) and 2026-12-16 06:38 UTC (the first left pending), and
+event delivered) and 2026-12-16 06:38 UTC (the first left pending, read
+from `pending_webhooks` while the outage was still on), and
 was found on 2026-12-16 when a subscription's price never reached the
 card (Issue #1961). Who or what turned it on is unverified: Replit's
-development-URL docs now say development URLs are "private by default
-and require authentication", and no Replit changelog entry announcing a
+development-URL docs say development URLs are "private by default and
+require authentication" (read 2026-12-16), and no Replit changelog entry announcing a
 change was found. David switched it off on 2026-12-16 at about 23:45 UTC,
 and Stripe's next retry delivered.
 
-So, when a Stripe delivery to dev goes missing: before reading a bodyless
-`502` as the app being asleep, request the dev address from outside. A
-`307` to Replit's sign-in means the switch is on; turning it off is
-David's, in the Repl's Networking tab. Stripe's `pending_webhooks` on the
-Development Sandbox's events (the Stripe connector can read them) dates
-when deliveries stopped.
+So, when a Stripe delivery to dev goes missing, the outside request in
+*It shuts itself down within minutes of idleness*, above, is the first
+check, and a `307` means the switch is on; turning it off is David's, in
+the Repl's Networking tab. To bound when deliveries stopped, Stripe's
+`pending_webhooks` on the Development Sandbox's events (the Stripe
+connector can read them) is a clue only while the outage lasts: an event
+sent while the app was merely asleep is pending too, and a retry that
+succeeds returns the count to `0`, erasing the evidence. The endpoint's
+*Event deliveries* panel in Stripe's dashboard keeps each attempt's status
+after recovery, and is what establishes the window.
 
 
 The workspace preview address (`*.replit.dev`) answers the open internet
