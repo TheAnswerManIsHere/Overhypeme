@@ -1,0 +1,19 @@
+{
+  "next": "legal",
+  "last": {
+    "agent": "ai-context/accounts-and-auth.md",
+    "member": "help/README.md",
+    "admin": "manual/1-personalization-and-grammar.md",
+    "legal": null
+  },
+  "passes": [
+    {
+      "date": "2026-12-17",
+      "audited": [
+        "ai-context/accounts-and-auth.md",
+        "help/README.md",
+        "manual/1-personalization-and-grammar.md"
+      ]
+    }
+  ]
+}

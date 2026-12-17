@@ -311,7 +311,9 @@ jobs:
       # help and the legal pages declares the code it describes
       # (docs/doc-coverage/coverage.json). A change to that code, or to the
       # section's own text, fails here until the section is re-read and
-      # confirmed by name with docs:confirm.
+      # confirmed by name with docs:confirm. Agent-facing docs (Phase 3) are
+      # listed here as a worklist for the weekly doc-currency pass and fail
+      # nothing; a mistake in their declarations still fails.
       - name: Check help and legal sections are confirmed against the code they describe
         run: pnpm --filter @workspace/overhype-me run check:doc-coverage
 

@@ -308,13 +308,14 @@ Now, by heat.
 
 ## Profiles and Library — the self-view split
 
-**There is no public-facing profile page.** No `/u/:id` or similar route
-exists anywhere. This is not the same as "no one can see another user's
-memes" — `GET /facts/:factId/memes?visibility=community` returns every
-public meme for a fact to anyone, and a public meme's permalink is
-viewable by anyone who has it. What doesn't exist is a **per-user
-aggregated view** — nowhere can you see "everything user X has made,"
-public or not, the way you can see your own via `/library`.
+**The one public per-person page is the creator page, `/@handle`**
+(`pages/CreatorPage.tsx`, `api-server/src/lib/creators.ts`; launch Phase 6,
+increment 5): a header (name, chosen pronouns, member since, counts,
+reactions received) and lists of that person's **public** memes, Overhypes
+and approved facts. Nothing private appears there, and there is no
+`/u/:id` route. A public meme's permalink is also viewable by anyone who
+has it. What exists only for the owner is the **whole** collection,
+private items included, via `/library`.
 
 `/profile` (`Profile.tsx`) is the **private account-settings surface**,
 hard-gated to the signed-in owner (`Profile.tsx:748-754`) — identity,
@@ -328,8 +329,8 @@ signed-in owner. Tabs, in order: My Overhypes (the default, opened by
 Photos (`?tab=photos`; the old `?tab=images` still opens it), Liked Facts,
 Submissions, Search History, Recently Deleted (David, 2026-12-01). The
 Activity feed (`/activity`) is not a Library tab: it is the fourth link in
-the top navigation (`PrimaryNav.tsx`), right after Library (David, 2026-12-02). **This is entirely self-view — there is no equivalent for
-viewing another user's submissions or memes.**
+the top navigation (`PrimaryNav.tsx`), right after Library (David, 2026-12-02). **This is entirely self-view; another person's public work is on their
+creator page.**
 
 The open tab is in the address (`?tab=`). **Submissions** is
 `components/library/SubmissionsPanel.tsx`: tabs by type (Facts, Comments),
@@ -348,8 +349,8 @@ dead tab state, the Images, AI-images and Memes queries it left behind and
 the never-shown Memes count were deleted in launch Phase 4, removal 7
 (ledger [`docs/retired/README.md`](../retired/README.md)).
 
-**Private-meme visibility doesn't affect any profile display** (there's
-no public profile for it to leak through) — it gates `/library`'s "My
+**Private-meme visibility keeps a private item off the creator page**
+(its lists use the same public-listing rule below) — it gates `/library`'s "My
 Memes" tab implicitly (a user only ever sees their own), and it's enforced
 via one rule for memes and Overhypes alike, `artifacts/api-server/src/lib/memeVisibility.ts`
 (launch Phase 6, increment 1): `itemAccess()` decides per item (viewable,

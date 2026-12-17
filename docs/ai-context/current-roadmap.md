@@ -190,9 +190,9 @@ KITT work a launch phase needs and a second app would need identically;
   workstream #405, merged 2026-08-14, from the plan reviewed on PR #421).
   Nearly every product-feature permission check now resolves through one
   function (`featureAccess.ts`'s `can(principal, key)`), reading the
-  Feature Permission Grid — one documented exception remains (an
-  admin-only engine catalogue filter), tracked to close in a later phase
-  — and a CI guard
+  Feature Permission Grid — the exceptions that remain are named, each
+  with its reason, in the guards' own allowlists (the admin-only engine
+  catalogue filter this entry first recorded has since closed) — and a CI guard
   (`scripts/check-permission-chokepoint.mjs` + its frontend sibling) fails
   the build on the *habitual* forms of a new inline `tier`/`role`
   comparison outside it (a tripwire, not a proof against a deliberately
