@@ -254,7 +254,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
-    "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet: Legendary comes with Hypium, every month on Monthly or up front on Annual. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+    "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet. Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
   },
   {
     "doc": "overhypes",
@@ -410,13 +410,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "should-i-buy-a-hypium-pack-or-go-legendary",
     "sectionTitle": "Should I buy a Hypium pack or go Legendary?",
-    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. You can buy several packs in one payment: choose how many on the checkout page, beside the total. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the Hypium in each offer are shown on the pricing page . Payments are handled securely by Stripe."
+    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. You can buy several packs in one payment: choose how many on the checkout page, beside the total. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Each Hypium pack gives 10 Hy. Prices and the Hypium in each offer are shown on the pricing page . Payments are handled securely by Stripe."
   },
   {
     "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds Hypium: every month on Monthly, or up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Save up to 200 memes a day No ads No CAPTCHAs when you comment"
+    "text": "What does Legendary give me? Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Save up to 200 memes a day No ads No CAPTCHAs when you comment"
   },
   {
     "doc": "hypium-and-membership",

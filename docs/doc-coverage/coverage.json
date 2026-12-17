@@ -381,7 +381,8 @@
         "artifacts/overhype-me/src/pages/Checkout.tsx#PackQuantity",
         "artifacts/api-server/src/lib/credits/pack.ts#PACK_QUANTITY",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/credit-pack/checkout",
-        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout"
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES"
       ]
     },
     "help/hypium-and-membership.md#What can I do for free?": {
@@ -402,7 +403,8 @@
         "artifacts/api-server/src/lib/credits/redo.ts#REDO_CREDITS",
         "artifacts/api-server/src/lib/credits/membership.ts#membershipCreditsOf",
         "artifacts/api-server/src/lib/credits/membership.ts#creditPeriodOf",
-        "artifacts/api-server/src/lib/credits/membership.ts#prepareMembershipGrant"
+        "artifacts/api-server/src/lib/credits/membership.ts#prepareMembershipGrant",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES"
       ]
     },
     "help/hypium-and-membership.md#What happens to my Hypium if I delete my account?": {
@@ -589,7 +591,8 @@
         "artifacts/api-server/src/lib/credits/pictures.ts#spendPictureCredit",
         "artifacts/api-server/src/lib/madeWithAi.ts",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID",
-        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture"
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES"
       ]
     },
     "help/overhypes.md#What happens to my Overhype if its fact is taken off the site?": {
@@ -1393,7 +1396,8 @@
         "artifacts/api-server/src/lib/credits/redo.ts",
         "artifacts/api-server/src/lib/credits/ledger.ts",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant",
-        "artifacts/api-server/src/lib/membershipSources.ts#recomputeMembership"
+        "artifacts/api-server/src/lib/membershipSources.ts#recomputeMembership",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES"
       ]
     },
     "manual/10-payments-and-membership.md#Why it works this way": {

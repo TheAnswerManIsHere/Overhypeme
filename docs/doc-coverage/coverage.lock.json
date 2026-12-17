@@ -1316,14 +1316,15 @@
       }
     },
     "help/hypium-and-membership.md#Should I buy a Hypium pack or go Legendary?": {
-      "text": "6a8350fcc4129ef4b8548eea26eaf4d189d956c07b3786412c807de33bebb1fc",
+      "text": "9999f5daca694e51f9d802f1955f34fa66ca0ff1b143d7ea0825bb0467b4dce7",
       "sources": {
         "artifacts/api-server/src/lib/credits/pack.ts#PACK_QUANTITY": "9cbf1a3c2b99206e2b5d0f9c0f2750ea33c9c1421635d5b336f16391d08f898c",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout": "b8f06200eb7cc71142c5abddfbd5eb42e8050e70e672c9ef4c2a0bf992a0160f",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/credit-pack/checkout": "eee72d64ad459a9fc13d85d0ed382f3f809fc4a40e4cf90cd75603d4e166bdcc",
         "artifacts/overhype-me/src/pages/Checkout.tsx#PackQuantity": "f171de7d74521f97fe9dac0c64bd54961c433f87000d734486c6467fec7b2cd6",
         "artifacts/overhype-me/src/pages/Pricing.tsx": "f9c30967d6da1d26c32fce04a9df17a8bd661a9ebd996ad4a62db12716a09b53",
-        "artifacts/overhype-me/src/pages/pricingPlans.ts": "95f99e3d5e79984512140fefe0eefac32fda443a91d7436e9b1512db84b4b018"
+        "artifacts/overhype-me/src/pages/pricingPlans.ts": "95f99e3d5e79984512140fefe0eefac32fda443a91d7436e9b1512db84b4b018",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES": "34ccfed63ca03c9467db2ed01425ab384461a36017bc9dff47c1ea8bd927b3bb"
       }
     },
     "help/hypium-and-membership.md#What can I do for free?": {
@@ -1336,7 +1337,7 @@
       }
     },
     "help/hypium-and-membership.md#What does Legendary give me?": {
-      "text": "de866d2117afe1974f1595bc0416f36b1902f708baefb7a0ac1fa32f39a82994",
+      "text": "998e9a61de44f07f7ecc077fd7b6cfc0442a898effe765b42130b50e12a1830d",
       "sources": {
         "artifacts/api-server/src/lib/credits/membership.ts#creditPeriodOf": "bfdafef6f38f7153e0e24dfcfd43d389be7e7886ef5953bde9ff8ab00a0b6e37",
         "artifacts/api-server/src/lib/credits/membership.ts#membershipCreditsOf": "5694e579aec47ef56bc1c922aada6d6b2a31c0c1ab349758e88b246c96060ce5",
@@ -1346,7 +1347,8 @@
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/lib/featureAccess.ts#FEATURE_KEYS": "bc9406427853814758f3f46576f0b807be21eeaf9f6b53317299f602b8d02ae3",
         "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts": "ad33ffbb108c68615ca5a8009fb624d82cbff12fb42a9860d3f76aca9cc8c1e7",
-        "lib/api-zod/src/dailyLimits.ts": "8eb8a9f1e6bc38700e63c62b06bc4d88164536d6f71b94670cde36f3232b81b5"
+        "lib/api-zod/src/dailyLimits.ts": "8eb8a9f1e6bc38700e63c62b06bc4d88164536d6f71b94670cde36f3232b81b5",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES": "34ccfed63ca03c9467db2ed01425ab384461a36017bc9dff47c1ea8bd927b3bb"
       }
     },
     "help/hypium-and-membership.md#What happens to my Hypium if I delete my account?": {
@@ -1549,14 +1551,15 @@
       }
     },
     "help/overhypes.md#What does it cost?": {
-      "text": "84622a131c83b2021efd586ec56a9433c6c4793a89ed49e1ea82eead872bad18",
+      "text": "ed3982faf23c0f7900d95a4505139b5f9bf1266ab8441982f40a78d3b163ca87",
       "sources": {
         "artifacts/api-server/src/lib/credits/pictures.ts#spendPictureCredit": "8e2999fed4f5dfe1d34fca35a2a779dba15c645a5303e5d016ac0dac9a04c2c2",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/lib/madeWithAi.ts": "ddea24cb781745c6533d46255125229bc0d47f7cbe210bc37c6c24b40cd88a0b",
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "c4d55461e1255321068720fc3494dd985dc811f2446fa3071e8bda9d217d807c",
-        "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx": "d36e141f7b1d2def847cd99b04bab49c17520213226c78d47ff2b94139218a1b"
+        "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx": "d36e141f7b1d2def847cd99b04bab49c17520213226c78d47ff2b94139218a1b",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES": "34ccfed63ca03c9467db2ed01425ab384461a36017bc9dff47c1ea8bd927b3bb"
       }
     },
     "help/overhypes.md#What happens to my Overhype if its fact is taken off the site?": {
@@ -2227,7 +2230,7 @@
       "text": "c97aa23858b745f83d3428974790974d655951f77775dc527fceffa7f2b59bb5",
       "sources": {
         "artifacts/api-server/src/lib/accountDeletion.ts#advanceAccountDeletion": "4121e58b24b2bdbf5829670441a1d3344f13eb724d3e0d38399b62405e18b137",
-        "artifacts/api-server/src/lib/stripeCatalogue/definition.ts#LAUNCH_OFFERS": "fa6460b9460d494e0c4d37fbab9bbcf7d23c9f92223bee5b24cc041a0610f5c8",
+        "artifacts/api-server/src/lib/stripeCatalogue/definition.ts#LAUNCH_OFFERS": "55c0e0936a75932c3692674fccc03df244fb5d69d2ae61a8e69361f07ae1017c",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout": "b8f06200eb7cc71142c5abddfbd5eb42e8050e70e672c9ef4c2a0bf992a0160f",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/credit-pack/checkout": "eee72d64ad459a9fc13d85d0ed382f3f809fc4a40e4cf90cd75603d4e166bdcc",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
@@ -2443,7 +2446,7 @@
       }
     },
     "manual/10-payments-and-membership.md#What it does": {
-      "text": "cc0c72d098c8b1c417cf5ad706895b2df9aa20d0ce2991458b7d106305f05522",
+      "text": "c6bdb4ce4f8214cf972a4fbef1f88768dea13e7170a1636b3f5a1682480825c2",
       "sources": {
         "artifacts/api-server/src/lib/credits/ledger.ts": "f6c19f23bc20efcd937d1f18c3c95f36434a0353e9ed6b42382542372649a8ac",
         "artifacts/api-server/src/lib/credits/membership.ts#MEMBERSHIP_CREDITS_KEYS": "35f6e541e22dd25bf568de8be470ac3f43760025748fd029d2f16a7345f3973a",
@@ -2454,7 +2457,8 @@
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant": "4295b3f8f10714ec6b9674c20612a4a9a97dbec1ca398c846a0d95f67c611f1b",
         "artifacts/api-server/src/lib/membershipState.ts": "d9407e5463b027f5ebca31e23c9a21f85928663e6eaf5773dafe2b24e54603f5",
         "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts": "ad33ffbb108c68615ca5a8009fb624d82cbff12fb42a9860d3f76aca9cc8c1e7",
-        "lib/api-zod/src/dailyLimits.ts#MEME_DAILY_SAVE_CAP_LEGENDARY": "2d3f9f88710abf0656cdbffade6c7eeae95bf8f1f752564e88c01420edb015a3"
+        "lib/api-zod/src/dailyLimits.ts#MEME_DAILY_SAVE_CAP_LEGENDARY": "2d3f9f88710abf0656cdbffade6c7eeae95bf8f1f752564e88c01420edb015a3",
+        "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES": "34ccfed63ca03c9467db2ed01425ab384461a36017bc9dff47c1ea8bd927b3bb"
       }
     },
     "manual/10-payments-and-membership.md#Why it works this way": {
@@ -3619,7 +3623,7 @@
     "manual/README.md#How this manual relates to docs/ai-context/ > The one bounded exception: naming machinery without quantifying it": {
       "text": "f55d4dccbbc63c05b45ca612dfb0bfe820b7aa0504a91797d289dc27d6fd4046",
       "sources": {
-        "artifacts/overhype-me/scripts/doc-regions.ts": "d233457d41513b75015c538e7cc49956bfdc6207846c21d23fe5b84d9fdf506a",
+        "artifacts/overhype-me/scripts/doc-regions.ts": "e50b3badf1c60af64154caf0ff87a8fd8bb99fe11583446c34358a49fcf0e9e2",
         "artifacts/overhype-me/scripts/generate-doc-regions.ts": "568ee1346347fad19b70d379321db03ca563d08f840268527a1a744991889a0a",
         "scripts/check-manual-tuning-language.mjs": "9c21f6e69edff40fdea1e664332202c8680d8bdc1993dd67b5873aa90adcace6"
       }
