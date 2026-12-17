@@ -139,7 +139,7 @@
      dark (Issue #1843). When a frame's scheme differs from its page's, the
      browser paints an opaque backdrop behind it in the frame's own scheme:
      measured in Chromium, a see-through frame on this page turned solid
-     white. The sign-up check (Turnstile) and the payment form (Stripe) are
+     white. The comment check (Turnstile) and the payment form (Stripe) are
      frames that theme themselves dark; this keeps them see-through, as before. */
   iframe {
     color-scheme: normal;

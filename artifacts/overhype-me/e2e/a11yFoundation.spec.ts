@@ -151,7 +151,7 @@ test.describe("Keyboard foundation", () => {
   // box with light text on the dark page, because the site never told the
   // browser it is dark. The controls the browser draws itself follow the
   // declared colour scheme; embedded frames keep the normal one, or the
-  // browser paints a white backdrop behind the sign-up check and the payment form.
+  // browser paints a white backdrop behind the comment check and the payment form.
   test("the browser is told the site is dark, so the controls it draws itself are dark, and embedded frames are left as they were", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await seedIdentity(page);
