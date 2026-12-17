@@ -9,9 +9,13 @@
 -- shown so on Operations. A row the check could not update keeps its last state; the check's alert is raised
 -- before and independently of that write, so a lost write never silences an alert.
 --
--- Idempotent: IF NOT EXISTS throughout, and the CHECK is added only when missing.
+-- Idempotent: IF NOT EXISTS throughout.
 CREATE TABLE IF NOT EXISTS "delivery_check_results" (
   "check_id" varchar(64) PRIMARY KEY NOT NULL,
+  -- 'never', 'pending', 'passing', 'failing', 'not_running', 'interrupted' or
+  -- 'asleep', typed in code. No CHECK: an IN-list's printed form changes when
+  -- a dump is restored, and production receives its structure by Replit's
+  -- copy, so the structure check would report it on every run (as 0228).
   "status" varchar(24) DEFAULT 'never' NOT NULL,
   "reason" text,
   "failing" boolean DEFAULT false NOT NULL,
@@ -35,9 +39,3 @@ CREATE TABLE IF NOT EXISTS "delivery_check_results" (
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'delivery_check_results_status_check') THEN
-    ALTER TABLE "delivery_check_results" ADD CONSTRAINT "delivery_check_results_status_check"
-      CHECK ("status" IN ('never', 'pending', 'passing', 'failing', 'not_running', 'interrupted', 'asleep'));
-  END IF;
-END $$;

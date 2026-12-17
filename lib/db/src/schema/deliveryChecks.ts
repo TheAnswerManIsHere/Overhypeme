@@ -1,5 +1,4 @@
-import { pgTable, varchar, text, boolean, timestamp, check } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
+import { pgTable, varchar, text, boolean, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * The delivery checks' current results (Operations watch, Phase 1; plan
@@ -12,6 +11,7 @@ import { sql } from "drizzle-orm";
  * before and independently of any write here, and a missing or unreadable row
  * is shown as such on Operations, never read as a pass.
  */
+/** Typed in code, not by a CHECK (migration 0237 says why). */
 export const DELIVERY_CHECK_STATUSES = ["never", "pending", "passing", "failing", "not_running", "interrupted", "asleep"] as const;
 export type DeliveryCheckStatus = typeof DELIVERY_CHECK_STATUSES[number];
 
@@ -49,8 +49,6 @@ export const deliveryCheckResultsTable = pgTable("delivery_check_results", {
   isolationCheckedAt: timestamp("isolation_checked_at", { withTimezone: true }),
   isolationDetail: text("isolation_detail"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  check("delivery_check_results_status_check", sql`${t.status} IN ('never', 'pending', 'passing', 'failing', 'not_running', 'interrupted', 'asleep')`),
-]);
+});
 
 export type DeliveryCheckResult = typeof deliveryCheckResultsTable.$inferSelect;
