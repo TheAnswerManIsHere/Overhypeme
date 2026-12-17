@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's card on every screen (Issue #1673; plans docs/plans/PLAN_FACTS_HERO_HARDENING.md and, for desktop and short screens, PLAN_FACTS_CARDS_EVERYWHERE.md, Issue #1738): about half the screen, the fact in the visitor's name with its rank and hashtags, its picture (the member's own Overhype, else the gag example, else a placeholder; like the fact's text, it opens the fact's page) and the usual action row full width at the foot; comments open below with the shared draft kept. A portrait or square picture runs down the right side, most of the card's height (David, 2026-12-07); a landscape one runs full width under the fact, whole, the card growing to about three fifths of the screen so the fact keeps its room (David, 2026-12-08, Q21: 1). From tablet width up it is the width of the list's centred column and shows every hashtag; on a short screen (a phone held sideways) both picture shapes sit beside the text and the collapsed card fits the room the list measures (--hero-room). In the list's free mode ("Show them anyway" on a phone held sideways, Issue #1738) the card takes its upright-phone layout and sizes from the device's upright height (--upright-h, the screen's long side), never from the viewport's, so Safari's bars cannot squeeze it. Escape closes its comments, and its comment count counts a comment the moment it is posted, as the desktop card did.
+ * @purpose The Facts page's card on every screen (Issue #1673; plans docs/plans/PLAN_FACTS_HERO_HARDENING.md and, for desktop and short screens, PLAN_FACTS_CARDS_EVERYWHERE.md, Issue #1738): about half the screen, the fact in the visitor's name with its rank and hashtags, its picture (the member's own Overhype, else the gag example, else a placeholder; like the fact's text, it opens the fact's page) and the usual action row full width at the foot; comments open below with the shared draft kept. A portrait picture runs down the right side, most of the card's height (David, 2026-12-07); a landscape or square one runs full width under the fact, whole and centred, never cropped (square: David, 2026-12-17), the card growing to about three fifths of the screen so the fact keeps its room (David, 2026-12-08, Q21: 1). From tablet width up it is the width of the list's centred column and shows every hashtag; on a short screen (a phone held sideways) both picture shapes sit beside the text and the collapsed card fits the room the list measures (--hero-room). In the list's free mode ("Show them anyway" on a phone held sideways, Issue #1738) the card takes its upright-phone layout and sizes from the device's upright height (--upright-h, the screen's long side), never from the viewport's, so Safari's bars cannot squeeze it. Escape closes its comments, and its comment count counts a comment the moment it is posted, as the desktop card did.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -54,9 +54,12 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   const expanded = expansion.isExpanded(fact.id);
   const rank = showRank ? fact.rank : null;
   const src = picture?.imageUrl ?? null;
-  const wide = src != null && picture?.shape === "landscape";
+  // A square picture goes under the fact like a landscape one, in a square
+  // box: down the right side it was cropped to the column (David, 2026-12-17).
+  const square = src != null && picture?.shape === "square";
+  const wide = square || (src != null && picture?.shape === "landscape");
   const short = useShortScreen() && !upright;
-  // From tablet width up a portrait or square picture is shown whole at the
+  // From tablet width up a portrait picture is shown whole at the
   // card's full height, its column as wide as the picture is at that height
   // and the fact taking the rest: no crop and no box around it (David,
   // 2026-12-10). The width waits for the picture's own proportions; until it
@@ -167,14 +170,14 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
               by 44svh is about 24svh at full width; in the list's free mode,
               of the device's upright height, --upright-h, not the viewport's);
               the picture follows whole,
-              16:9 at full width. On a short phone that would push the card past
+              16:9 (or square, for a square one) at full width. On a short phone that would push the card past
               the bottom navigation, so its height is capped at the room the
               list measures for a card (--hero-room), less this card's own text
               box and action row (96 px with its border). Capped, the picture
               is letterboxed, never cropped. */}
           <div className="h-[max(165px,calc(var(--upright-h,100svh)*0.24))] flex flex-col p-3.5" data-testid="hero-text">{text}</div>
           <div
-            className="relative w-full aspect-[16/9]"
+            className={cn("relative w-full", square ? "aspect-square" : "aspect-[16/9]")}
             style={{ maxHeight: "calc(var(--hero-room, var(--upright-h, 100svh)) - max(calc(var(--upright-h, 100svh) * 0.24), 165px) - 96px)" }}
             data-testid="hero-picture"
           >

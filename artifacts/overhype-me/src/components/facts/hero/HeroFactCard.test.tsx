@@ -13,7 +13,7 @@ vi.mock("../example-mask/MaskedExample", () => ({ MaskedExampleImage: () => <spa
 vi.mock("@/hooks/use-mobile", () => ({ useShortScreen: () => short, useIsMobile: () => mobile }));
 
 const fact = { id: 42, text: "{NAME} wins.", hashtags: [], rank: 1, commentCount: 0 } as never;
-const picture = (source: "own" | "example", shape: "portrait" | "landscape") =>
+const picture = (source: "own" | "example", shape: "portrait" | "square" | "landscape") =>
   ({ factId: 42, imageUrl: "/p.png", source, shape, faceMask: null }) as never;
 
 describe("the hero card's picture opens the fact's page", () => {
@@ -73,5 +73,37 @@ describe("a portrait picture's column", () => {
     loadAs(col.querySelector("img")!, 9, 16);
     expect(col.className).toContain("w-[45%]");
     expect(col.style.width).toBe("");
+  });
+});
+
+describe("a square picture sits under the fact, whole, as a landscape one does (David, 2026-12-17)", () => {
+  it.each([["own", true], ["example", true], ["own", false], ["example", false]] as const)("%s, mobile %s", (source, isMobile) => {
+    short = false;
+    mobile = isMobile;
+    try {
+      render(<HeroFactCard fact={fact} showRank={false} picture={picture(source, "square")} />);
+      expect(screen.getByTestId("hero-fact-card").getAttribute("data-picture-side")).toBe("bottom");
+      expect(screen.queryByTestId("hero-body")).toBeNull();
+      const box = screen.getByTestId("hero-picture");
+      expect(box.className).toContain("aspect-square");
+      if (source === "own") expect(box.querySelector("img")!.className).toContain("object-contain");
+    } finally { mobile = true; }
+  });
+  it("a landscape picture keeps its 16:9 box", () => {
+    short = false;
+    render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "landscape")} />);
+    expect(screen.getByTestId("hero-picture").className).toContain("aspect-[16/9]");
+  });
+  it("a portrait picture still runs down the right side", () => {
+    short = false;
+    render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "portrait")} />);
+    expect(screen.getByTestId("hero-fact-card").getAttribute("data-picture-side")).toBe("right");
+  });
+  it("a short screen: a square picture beside the text, whole", () => {
+    short = true;
+    try {
+      render(<HeroFactCard fact={fact} showRank={false} picture={picture("own", "square")} />);
+      expect(screen.getByTestId("hero-picture").querySelector("img")!.className).toContain("object-contain");
+    } finally { short = false; }
   });
 });
