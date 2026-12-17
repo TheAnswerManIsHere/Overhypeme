@@ -260,6 +260,17 @@ describe("the Overhype page", () => {
     expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Make it is disabled until you upload a photo of them.");
   });
 
+  it("#717: their uploaded photo's thumbnail shows the stored image, never the original file", async () => {
+    stub();
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    uploadFriendPhoto();
+    const preview = (await screen.findByTestId("ai-picture-friend-preview", {}, S)) as HTMLImageElement;
+    expect(preview.getAttribute("src")).toBe("/api/storage/objects/uploads/friend.jpg");
+  });
+
   it("#1428: their uploaded photo stays chosen, with its own message, across a trip to My photos and back", async () => {
     checks = { "/objects/uploads/friend.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
     stub();

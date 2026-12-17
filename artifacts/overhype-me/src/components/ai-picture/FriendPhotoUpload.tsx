@@ -2,9 +2,9 @@
  * @purpose Someone Else's new photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): the picker's upload tab under Someone Else, sent as a friend's photo so the server keeps it out of the member's photos and deletes it once its Overhype is made. A stored photo chosen from the library instead stays the member's (PLAN_OVERHYPE_WHO_2.md, Q37).
  * @subsystem visual-pipeline
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { uploadUserImage } from "@/lib/image-upload";
-import { MEME_PICKER_ACCEPT, browserShows, imageTypeOf } from "@/lib/image-types";
+import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { failureCopy } from "@/lib/failure-copy";
@@ -28,7 +28,6 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
   const [error, setError] = useState<string | null>(null);
   // The refused upload, for the daily limit's Legendary offer (Phase 17, increment 5).
   const [failure, setFailure] = useState<unknown>(null);
-  useEffect(() => () => { if (photo?.previewUrl.startsWith("blob:")) URL.revokeObjectURL(photo.previewUrl); }, [photo]);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -38,8 +37,10 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
     onUploadStart?.();
     try {
       const res = await uploadUserImage(file, { kind: "meme", purpose: "friend" });
-      // A HEIC can't be shown from the file in most browsers, so it is shown from the stored JPEG.
-      const previewUrl = browserShows(imageTypeOf(file)) ? URL.createObjectURL(file) : toStorageUrl(res.objectPath);
+      // The thumbnail shows what was stored, never the original file: a transparent
+      // PNG is stored with black where it was clear, and the member sees that black
+      // here before the picture is made (Issue #717). A HEIC shows this way too.
+      const previewUrl = toStorageUrl(res.objectPath);
       onUploaded({ objectPath: res.objectPath, previewUrl });
     } catch (err) {
       onUploaded(null);
