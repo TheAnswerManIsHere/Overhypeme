@@ -24,7 +24,7 @@ import {
 import { liveContent } from "../contentVisibility";
 import { itemAccess, memeItem, overhypeItem } from "../memeVisibility";
 import { aiImageObjectPaths, enlargedPathsSql } from "../objectAccess";
-import { publishedEnlargementSql } from "../enlargements/files";
+import { enlargedFileOwnersSql, publishedEnlargementSql } from "../enlargements/files";
 import { memeObjectPaths } from "../storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { commentVisible } from "../comments/visibility";
@@ -203,8 +203,7 @@ export async function itemsWithHashes(hashes: string[], executor: Executor = db)
           or(
             inArray(userAiImagesTable.storagePath, files), inArray(userAiImagesTable.markedPath, files),
             // Either larger file "Max it" made is the Overhype's too (M6).
-            sql`${userAiImagesTable.id} IN (SELECT e.image_id FROM picture_enlargements e WHERE e.state <> 'failed'
-                 AND (e.enlarged_path IN (${sql.join(files.map((f) => sql`${f}`), sql`, `)}) OR e.enlarged_marked_path IN (${sql.join(files.map((f) => sql`${f}`), sql`, `)})))`,
+            sql`${userAiImagesTable.id} IN ${enlargedFileOwnersSql(sql.join(files.map((f) => sql`${f}`), sql`, `))}`,
           ),
           eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
         ))

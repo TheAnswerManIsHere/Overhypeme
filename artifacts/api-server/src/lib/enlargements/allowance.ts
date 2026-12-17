@@ -7,6 +7,7 @@ import { pictureEnlargementsTable, usersTable, ACTIVE_ENLARGEMENT_STATES } from 
 import { db } from "@workspace/db";
 import { CODE_SETTINGS } from "../codeSettings";
 import { membershipMonthAt } from "../credits/redo";
+import { utcDay } from "../costLedger/record";
 import type { Executor } from "../visualConceptOwner";
 
 export interface EnlargementAllowance {
@@ -33,7 +34,7 @@ export function periodAt(legendarySince: Date | null, now: Date): { per: "day" |
     const month = membershipMonthAt(legendarySince, now);
     return { per: "month", periodRef: `month:${legendarySince.toISOString()}:${month.index}`, renewsAt: month.next };
   }
-  return { per: "day", periodRef: `day:${now.toISOString().slice(0, 10)}`, renewsAt: startOfNextUtcDay(now) };
+  return { per: "day", periodRef: `day:${utcDay(now)}`, renewsAt: startOfNextUtcDay(now) };
 }
 
 /** The member's allowance as of `now`. Read under the account lock when it decides a reservation. */

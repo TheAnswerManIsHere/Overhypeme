@@ -5,11 +5,10 @@
 import type { Request } from "express";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { pictureEnlargementsTable, usersTable, ACTIVE_ENLARGEMENT_STATES, type PictureEnlargement } from "@workspace/db/schema";
+import { pictureEnlargementsTable, ACTIVE_ENLARGEMENT_STATES, type PictureEnlargement } from "@workspace/db/schema";
 import { can, principalFromRequest } from "../featureAccess";
 import { lockAccountForSpend } from "../credits/pictures";
-import { effectiveTierForRow } from "../membershipState";
-import { recomputeMembership } from "../membershipSources";
+import { ensureLegendaryStart } from "../credits/redo";
 import { loadOverhype, accessOf, type OverhypeRecord } from "../overhypes";
 import { countryOf, someoneElseRefusal, type SomeoneElseRefusal } from "../memberPictures/someoneElse";
 import { assertAiNotPaused, isAiPaused } from "../costLedger/pause";
@@ -106,13 +105,8 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
     throw err;
   }
 
-  // A Legendary member whose start is not recorded yet: the single tier writer records it first, in its
-  // own transaction, so the membership month the allowance counts in is stable (as the redo does).
-  const [member] = await db.select({ tier: usersTable.membershipTier, validUntil: usersTable.membershipValidUntil, since: usersTable.legendarySince })
-    .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  if (member && !member.since && effectiveTierForRow({ membershipTier: member.tier, membershipValidUntil: member.validUntil }, now) === "legendary") {
-    await db.transaction((tx) => recomputeMembership(tx, userId, { asOf: now }));
-  }
+  // The membership month the allowance counts in is stable: a missing start is recorded first, as the redo does.
+  await ensureLegendaryStart(userId, now);
 
   return db.transaction(async (tx) => {
     await lockAccountForSpend(userId, tx);

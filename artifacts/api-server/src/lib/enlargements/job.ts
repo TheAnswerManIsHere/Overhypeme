@@ -32,7 +32,8 @@ import {
   BRIA_ENDPOINT, ENLARGEMENT_COPY_HOLD_MS, ENLARGEMENT_ENDPOINTS, ENLARGEMENT_QUEUE, ENLARGEMENT_UPLOAD_LIFECYCLE, SEEDVR_ENDPOINT,
   enlargementInput, expectedSubmissionUsd, intendedSize, resultSizeOk, type EnlargementEndpoint, type Size,
 } from "./recipe";
-import { ENLARGEMENT_FAILURES, failRunIn, type EnlargementFailureCode } from "./settlement";
+import { ENLARGEMENT_FAILURES, failRun, failRunIn, type EnlargementFailureCode } from "./settlement";
+import { readStoredOrMissing } from "../reports/handlingCopies";
 
 const storage = new ObjectStorageService();
 
@@ -117,14 +118,11 @@ export const enlargementHandler: JobHandler = {
     }
 
     // The stored unmarked original, at full size (M4). The friend's or member's photo is never read again.
-    let original: Buffer;
-    try {
-      const res = await storage.downloadObject(await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(source.storagePath)), 0);
-      if (!res.ok) throw new Error(`storage answered ${res.status}`);
-      original = Buffer.from(await res.arrayBuffer());
-    } catch (err) {
-      return retry(`the original could not be read (${err instanceof Error ? err.message : String(err)})`);
-    }
+    // A file verifiably gone ends the run; one unreadable now is retried.
+    const stored = await readStoredOrMissing(storage, source.storagePath);
+    if (stored === "missing") return endFailed(runId, ENLARGEMENT_FAILURES.noOriginal, "This Overhype's original could not be read, so it can't be maxed.");
+    if (!stored) return retry("the original could not be read now");
+    const original = stored.bytes;
     const sourceSize = await sizeOf(original).catch(() => null);
     if (!sourceSize) return endFailed(runId, ENLARGEMENT_FAILURES.noOriginal, "This Overhype's original could not be read, so it can't be maxed.");
     const factor = Number(run.factor);
@@ -137,7 +135,7 @@ export const enlargementHandler: JobHandler = {
     const copyMeta = { kind: "overhype" as const, userId: run.userId, uploadObjectPath: source.storagePath };
     const sourceUrl = async (): Promise<string> => {
       copyUrl ??= await uploadRecordedCopy(
-        new Uint8Array(original), sniffImage(original).mime, ENLARGEMENT_UPLOAD_LIFECYCLE,
+        original, sniffImage(original).mime, ENLARGEMENT_UPLOAD_LIFECYCLE,
         { ...copyMeta, holdMs: ENLARGEMENT_COPY_HOLD_MS },
         await nonLiveReferenceUpload({ expiresIn: ENLARGEMENT_UPLOAD_LIFECYCLE }),
       );
@@ -227,10 +225,11 @@ export const enlargementHandler: JobHandler = {
         return await endFailed(runId, ENLARGEMENT_FAILURES.wrongSize,
           `The larger picture came back ${got ? `${got.width}×${got.height}` : "unreadable"}, not ${outputSize.width}×${outputSize.height}.`);
       }
+      const format = sniffImage(enlarged);
       // The same output check a new picture passes (M4), attributed to "Max it" by the job's context.
       let check;
       try {
-        check = await checkMemberPictureOutput({ attemptId: source.attemptId ?? 0, userId: run.userId, imageUrl: resultUrl, bytes: enlarged, mimeType: sniffImage(enlarged).mime });
+        check = await checkMemberPictureOutput({ attemptId: source.attemptId ?? 0, userId: run.userId, imageUrl: resultUrl, bytes: enlarged, mimeType: format.mime });
       } catch (err) {
         if (err instanceof MemberSpendRefusedError) return await endFailed(runId, ENLARGEMENT_FAILURES.spendRefused, "This account has reached its limit on AI work for now.");
         throw err;
@@ -243,7 +242,7 @@ export const enlargementHandler: JobHandler = {
       // uploads leaves files the run's failure or the sweep queues for deletion. A resumed run's earlier,
       // unpublished names are queued now.
       const stamp = Date.now();
-      const ext = sniffImage(enlarged).ext;
+      const ext = format.ext;
       const base = `ai-bg-v2/${source.factId}/${source.attemptId ?? "x"}-maxed-${runId}-${stamp}`;
       const subPathFor = (e: string) => `${base}.${e}`;
       const plannedOriginal = `/objects/${subPathFor(ext)}`;
@@ -257,12 +256,12 @@ export const enlargementHandler: JobHandler = {
       });
       if (stale.length) await cleanUpQueuedFiles(stale);
 
-      let storedOriginal: string;
-      let storedMarked: string;
+      // finishAndStore stores exactly the path it records, from the same `subPathFor` the names above came
+      // from, so the files are the ones the run names.
       try {
         const sourceProvenanceId = await provenanceIdOf(source.storagePath);
         const originalId = newProvenanceId();
-        [storedOriginal, storedMarked] = await Promise.all([
+        await Promise.all([
           finishAndStore({
             id: originalId, store: storage, subPathFor, bytes: enlarged, kind: "ai_enlarged", actor,
             // Kept exactly as the upscaler made it, like the picture's own original; its record holds the hash.
@@ -271,7 +270,7 @@ export const enlargementHandler: JobHandler = {
             attemptId: source.attemptId ?? undefined,
             factId: source.factId,
             snapshot: { enlargement: { runId, endpoint: usedEndpoint, factor, fellBack, source: sourceSize, output: got } },
-          }).then((f) => f.objectPath),
+          }),
           // The larger marked copy: the same marks, scaled with the picture, the AI mark, the metadata and the
           // invisible watermark, chained to the larger original (M4). Nothing new is drawn into it.
           storeMarkedCopy({
@@ -282,14 +281,6 @@ export const enlargementHandler: JobHandler = {
       } catch (err) {
         return retry(`the larger picture could not be saved (${err instanceof Error ? err.message : String(err)})`);
       }
-      if (storedOriginal !== plannedOriginal || storedMarked !== plannedMarked) {
-        logger.error({ runId, storedOriginal, plannedOriginal, storedMarked, plannedMarked }, "[enlargements] stored paths differ from the names recorded");
-        const extra = [storedOriginal, storedMarked].filter((p) => p !== plannedOriginal && p !== plannedMarked);
-        const queued = await fencedTransaction(db, (tx) => queueStoredFileDeletions(tx, extra, "enlargement_unpublished"));
-        if (queued.length) await cleanUpQueuedFiles(queued);
-        return endFailed(runId, ENLARGEMENT_FAILURES.wrongSize, "The larger picture could not be filed.");
-      }
-
       // Publication is one step (M5): both paths with `done`, only while this worker owns the job and the
       // picture is still its owner's, live and not restricted. The picture's row is locked, so a delete, a
       // purge or a restriction waits for this or finds it done.
@@ -317,8 +308,7 @@ export const enlargementHandler: JobHandler = {
   async onAbandon(row: AsyncJobRow): Promise<void> {
     const runId = (row.payload as { enlargementId?: unknown } | null)?.enlargementId;
     if (typeof runId !== "number") return;
-    const queued = await db.transaction((tx) => failRunIn(tx, runId, ENLARGEMENT_FAILURES.exhausted, "Maxing this picture kept failing, so it was stopped."));
-    if (queued?.length) await cleanUpQueuedFiles(queued);
+    await failRun(runId, ENLARGEMENT_FAILURES.exhausted, "Maxing this picture kept failing, so it was stopped.");
   },
 };
 

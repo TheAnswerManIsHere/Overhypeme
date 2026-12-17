@@ -5,6 +5,7 @@
 import { useRef, useState } from "react";
 import { Expand, Lock } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { newRequestId } from "@/lib/requestId";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -35,7 +36,6 @@ const MAX_IT_UNCONFIRMED = {
   description: "It's safe to try again: the same press can't start a second one.",
 } as const;
 
-const newRequestId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string; maxIt: MaxIt | undefined; onDownloadCurrent: () => void }) {
   const queryClient = useQueryClient();

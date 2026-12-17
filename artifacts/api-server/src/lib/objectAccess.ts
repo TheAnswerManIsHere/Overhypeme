@@ -14,6 +14,7 @@ import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+import { enlargedFileOwnersSql } from "./enlargements/files";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
@@ -49,8 +50,7 @@ export async function contentRowOfObject(objectPath: string): Promise<ContentRow
                bool_or(${rowRestricted("overhype")})
         FROM ${userAiImagesTable} WHERE ${userAiImagesTable.storagePath} = ${objectPath} OR ${userAiImagesTable.markedPath} = ${objectPath}
            -- A larger file "Max it" made (Phase 17 plan 3, M6): the picture's own, live and restricted with it.
-           OR ${userAiImagesTable.id} IN (SELECT e.image_id FROM picture_enlargements e
-                                          WHERE e.state <> 'failed' AND (e.enlarged_path = ${objectPath} OR e.enlarged_marked_path = ${objectPath}))
+           OR ${userAiImagesTable.id} IN ${enlargedFileOwnersSql(sql`${objectPath}`)}
         HAVING count(*) > 0
         LIMIT 1
       `).then((r) => r.rows.map((x) => ({ kind: "other" as const, isLive: Boolean(x.is_live), ownerId: x.owner_id, restricted: Boolean(x.restricted) })));

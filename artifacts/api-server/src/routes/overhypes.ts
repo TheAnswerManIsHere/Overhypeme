@@ -16,7 +16,7 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { userAiImagesTable } from "@workspace/db/schema";
-import { loadOverhype, overhypeForRequest, overhypeImageUrl } from "../lib/overhypes";
+import { loadOverhype, overhypeForRequest, overhypeImageUrl, type OverhypeRecord } from "../lib/overhypes";
 import { liveContent } from "../lib/contentVisibility";
 import { getViewerReactions, reactionFields, ownsItem } from "../lib/reactions";
 import { can, principalFromRequest } from "../lib/featureAccess";
@@ -51,9 +51,14 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   const o = access.overhype;
   if (o.someone) setNoIndex(res);
   const isOwner = req.user?.id === o.ownerId;
-  const viewerSet = (await getViewerReactions(req.user?.id, "overhype", [o.id])).get(o.id);
-  // Its one done "Max it" run, if any: the "Maxed" indication and the full representation both derive from it (M7).
-  const enlarged = await publishedEnlargementOf(o.id);
+  // Independent reads, together. Its one done "Max it" run, if any: the "Maxed" indication and the full
+  // representation both derive from it (M7).
+  const [viewerReactions, enlarged, owner] = await Promise.all([
+    getViewerReactions(req.user?.id, "overhype", [o.id]),
+    publishedEnlargementOf(o.id),
+    isOwner ? Promise.all([can(principalFromRequest(req), "meme_private_visibility"), redoEligibility(o.ownerId, o.id), maxItView(req, o)]) : null,
+  ]);
+  const viewerSet = viewerReactions.get(o.id);
   // A fact restricted by a report keeps its words withheld, here too (Amendment 1, B); a pulled one's stay.
   const withheld = o.factOff === "held" || o.factOff === "removed";
   res.json({
@@ -89,40 +94,43 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     ...(isOwner ? {
       aiImageId: o.id,
       drawnAs: o.drawnAs,
-      canMakePrivate: await can(principalFromRequest(req), "meme_private_visibility"),
+      canMakePrivate: owner![0],
       // The monthly redo, from its one rule (lib/credits/redo.ts): whether this picture can be returned now, and why not.
-      redo: redoView(await redoEligibility(o.ownerId, o.id)),
+      redo: redoView(owner![1]),
       // "Max it", from its one rule (lib/enlargements): the picture's run, and whether a new one could start now.
-      maxIt: await maxItView(req, o),
+      maxIt: owner![2],
     } : {}),
   });
 });
 
-router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
-  const slug = String(req.params["slug"] ?? "").trim();
-  const access = await overhypeForRequest(slug, req);
-  if (access.status !== "viewable" && access.status !== "retained") { setNoStore(res); res.status(404).end(); return; }
-  const o = access.overhype;
+/**
+ * Serve one of an Overhype's files to the audience `access` allows: publicly cached (with `etag`) only
+ * when `shared`, never into a shared cache otherwise. The one serving path `/image` and `/full` share.
+ */
+async function serveOverhypeFile(req: Request, res: Response, o: OverhypeRecord, file: { path: string; etag: string; shared: boolean; fallbackType: string }): Promise<void> {
   if (o.someone) setNoIndex(res);
-  const etag = `"overhype-${o.slug}"`;
-  // Shared caching only for a picture that is actually public: never its stored flag alone (Amendment 1, A).
-  const shared = access.status === "viewable" && o.isPublic;
-  if (shared) {
-    if (checkConditional(req, res, etag)) return;
-  }
+  if (file.shared && checkConditional(req, res, file.etag)) return;
   try {
-    const file = await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(o.servedPath));
-    const response = await storage.downloadObject(file, shared ? 86400 : 3600);
+    const stored = await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(file.path));
+    const response = await storage.downloadObject(stored, file.shared ? 86400 : 3600);
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
-    if (!response.headers.get("content-type")) res.setHeader("Content-Type", "image/png");
+    if (!response.headers.get("content-type")) res.setHeader("Content-Type", file.fallbackType);
     // A private Overhype's image, or one whose fact is off, is never cacheable at the edge.
-    if (shared) { setPublicCache(res, CACHE.MEME_IMAGE, etag); setPublicCors(res); } else { setNoStore(res); }
-    await sendStorageBody(res, response.body, { slug });
+    if (file.shared) { setPublicCache(res, CACHE.MEME_IMAGE, file.etag); setPublicCors(res); } else { setNoStore(res); }
+    await sendStorageBody(res, response.body, { slug: o.slug });
   } catch (err) {
-    req.log.error({ err, slug }, "[overhypes] the image could not be served");
+    req.log.error({ err, slug: o.slug, path: file.path }, "[overhypes] a picture could not be served");
     if (!res.headersSent) { setNoStore(res); res.status(404).end(); }
   }
+}
+
+router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
+  const access = await overhypeForRequest(String(req.params["slug"] ?? "").trim(), req);
+  if (access.status !== "viewable" && access.status !== "retained") { setNoStore(res); res.status(404).end(); return; }
+  const o = access.overhype;
+  // Shared caching only for a picture that is actually public: never its stored flag alone (Amendment 1, A).
+  await serveOverhypeFile(req, res, o, { path: o.servedPath, etag: `"overhype-${o.slug}"`, shared: access.status === "viewable" && o.isPublic, fallbackType: "image/png" });
 });
 
 /**
@@ -132,28 +140,16 @@ router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
  * download made after maxing never gets the smaller one from a cache.
  */
 router.get("/overhypes/:slug/full", async (req: Request, res: Response) => {
-  const slug = String(req.params["slug"] ?? "").trim();
-  const access = await overhypeForRequest(slug, req);
+  const access = await overhypeForRequest(String(req.params["slug"] ?? "").trim(), req);
   if (access.status !== "viewable" && access.status !== "retained") { setNoStore(res); res.status(404).end(); return; }
   const o = access.overhype;
-  if (o.someone) setNoIndex(res);
   const enlarged = await publishedEnlargementOf(o.id);
-  const path = enlarged?.markedPath ?? o.servedPath;
-  const shared = enlarged !== null && access.status === "viewable" && o.isPublic;
-  const etag = `"overhype-${o.slug}-full-${enlarged?.runId ?? 0}"`;
-  if (shared && checkConditional(req, res, etag)) return;
-  try {
-    const file = await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(path));
-    const response = await storage.downloadObject(file, shared ? 86400 : 3600);
-    res.status(response.status);
-    response.headers.forEach((value, key) => res.setHeader(key, value));
-    if (!response.headers.get("content-type")) res.setHeader("Content-Type", "image/jpeg");
-    if (shared) { setPublicCache(res, CACHE.MEME_IMAGE, etag); setPublicCors(res); } else { setNoStore(res); }
-    await sendStorageBody(res, response.body, { slug });
-  } catch (err) {
-    req.log.error({ err, slug }, "[overhypes] the full picture could not be served");
-    if (!res.headersSent) { setNoStore(res); res.status(404).end(); }
-  }
+  await serveOverhypeFile(req, res, o, {
+    path: enlarged?.markedPath ?? o.servedPath,
+    etag: `"overhype-${o.slug}-full-${enlarged?.runId ?? 0}"`,
+    shared: enlarged !== null && access.status === "viewable" && o.isPublic,
+    fallbackType: "image/jpeg",
+  });
 });
 
 /** A press of "Max it": a fresh request id per press, resent as is after a lost response. */
