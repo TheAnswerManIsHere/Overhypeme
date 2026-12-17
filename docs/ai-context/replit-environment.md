@@ -506,10 +506,13 @@ So:
   status and response. It is not in Stripe's public API, so the Stripe
   connector cannot read it; `pending_webhooks` on an event says only
   whether a delivery is still outstanding.
-- **A ping from a Claude session is not proven to keep the app awake.**
-  On #1456 a once-a-minute ping ran across the retry, but someone was also
-  using the app at 18:30 UTC, so the run does not separate the two. A ping
-  run with nobody on the app is the clean measurement, not yet made.
+- **A ping from a Claude session does not keep the app awake.**
+  Measured 2026-12-17 (Issue #1961), with nobody else on the app: a
+  request to `/api/healthz` through the dev address every minute got `200`
+  for about ten minutes after the API was started, then `404` from the
+  public address (00:03 UTC on), while the workspace's own
+  `localhost:8080` answered nothing. A ping run is no way to hold the app
+  up across a Stripe retry; replay the missed event instead.
 - **Testing webhook-dependent steps on the published deployment** is
   David's stated view (2026-12-02: "This seems like something we should
   be testing against the production environment which is much more
@@ -539,6 +542,32 @@ other sessions. If he reports a different address, it is replaced in
 `dev-site.md` and nowhere else.
 
 ## The dev preview address is public, so its admin shortcut needs a key
+
+### Replit's Private preview switch makes it private, and turned itself on once
+
+The Repl's **Developer → Networking → Private preview** switch, when on,
+answers every outside request, Stripe's webhook POST included, with a
+`307` to `replit.com/silent-auth?privateDevDomain=true…`. Stripe does not
+follow redirects, so no delivery lands, and the app records nothing.
+Everything below about the address answering the open internet assumes
+the switch is **off**, which is David's decision (Q21: 1, below).
+
+It came on without David between 2026-12-15 19:38 UTC (the last Stripe
+event delivered) and 2026-12-16 06:38 UTC (the first left pending), and
+was found on 2026-12-16 when a subscription's price never reached the
+card (Issue #1961). Who or what turned it on is unverified: Replit's
+development-URL docs now say development URLs are "private by default
+and require authentication", and no Replit changelog entry announcing a
+change was found. David switched it off on 2026-12-16 at about 23:45 UTC,
+and Stripe's next retry delivered.
+
+So, when a Stripe delivery to dev goes missing: before reading a bodyless
+`502` as the app being asleep, request the dev address from outside. A
+`307` to Replit's sign-in means the switch is on; turning it off is
+David's, in the Repl's Networking tab. Stripe's `pending_webhooks` on the
+Development Sandbox's events (the Stripe connector can read them) dates
+when deliveries stopped.
+
 
 The workspace preview address (`*.replit.dev`) answers the open internet
 while the dev app runs (measured 2026-11-18: from outside, the dev page and
