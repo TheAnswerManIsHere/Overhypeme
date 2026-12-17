@@ -305,7 +305,7 @@
     },
     "factsPhone.spec.ts": {
       "lane": "parallel",
-      "reason": "Public data is stubbed; its signed-in checks use its worker's own accounts and write nothing the database keeps. Its tests share nothing, so they spread across workers (describe.configure, parallel mode).",
+      "reason": "Public data is stubbed; its signed-in checks use its worker's own accounts and write nothing the database keeps. Kept whole on one worker: its wheel and touch checks pace events in real time, and spread across workers beside one another they failed (PR #1989, run 2).",
       "jobs": [
         "screens-pages"
       ]

@@ -137,11 +137,6 @@ async function swipe(page: Page, y0: number, y1: number, hold = 0) {
   await cdp.detach();
 }
 
-// The file's tests share no state (no module variables, no beforeAll), so they
-// spread across the workers rather than hold one worker for six minutes (CI
-// Phase 2a, Issue #1971).
-test.describe.configure({ mode: "parallel" });
-
 test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(PHONE);
