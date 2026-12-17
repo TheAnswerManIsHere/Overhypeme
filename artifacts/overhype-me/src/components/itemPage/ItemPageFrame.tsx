@@ -7,7 +7,8 @@ import { useState, type ReactNode } from "react";
 interface Slots {
   /** `meme` or `overhype`: the prefix of every test id the frame sets. */
   prefix: string;
-  picture: { src: string; alt: string; overlay?: ReactNode };
+  /** `onOpen`: a tap or Enter opens the picture's full-screen view (an Overhype's, Phase 17 plan 3, M7). */
+  picture: { src: string; alt: string; overlay?: ReactNode; onOpen?: () => void; openLabel?: string };
   /** Under the picture: admin media info, on the meme page. */
   belowPicture?: ReactNode;
   /** The fact beside the picture; left out where the picture already carries its words (a meme). */
@@ -47,13 +48,9 @@ export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, rea
  * shadow are the picture's. Before the picture has loaded its proportions are
  * unknown, so it is only kept within its column.
  */
-function ItemPicture({ prefix, src, alt, overlay }: { prefix: string; src: string; alt: string; overlay?: ReactNode }) {
+function ItemPicture({ prefix, src, alt, overlay, onOpen, openLabel }: { prefix: string; src: string; alt: string; overlay?: ReactNode; onOpen?: () => void; openLabel?: string }) {
   const [ratio, setRatio] = useState<number | null>(null);
-  return (
-    <div
-      className="relative max-w-full"
-      style={ratio ? { width: `min(100%, calc((100svh - var(--item-chrome)) * ${ratio}))` } : undefined}
-    >
+  const image = (
       <img
         src={src}
         alt={alt}
@@ -65,6 +62,17 @@ function ItemPicture({ prefix, src, alt, overlay }: { prefix: string; src: strin
         }}
         data-testid={`${prefix}-image`}
       />
+  );
+  return (
+    <div
+      className="relative max-w-full"
+      style={ratio ? { width: `min(100%, calc((100svh - var(--item-chrome)) * ${ratio}))` } : undefined}
+    >
+      {onOpen ? (
+        <button type="button" onClick={onOpen} aria-label={openLabel ?? "See it full screen"} className="block w-full cursor-zoom-in rounded-lg" data-testid={`${prefix}-image-open`}>
+          {image}
+        </button>
+      ) : image}
       {overlay}
     </div>
   );

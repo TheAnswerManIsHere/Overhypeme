@@ -119,6 +119,7 @@ const KIND_LABELS: Record<string, string> = {
   reference_research: "Reference research",
   submission_helper: "Sign-up and submission helpers",
   comment_screening: "Comment screening",
+  picture_enlargement: "Max it (enlarging Overhypes)",
   admin_analysis: "Admin analysis",
   triage_suggestion: "Triage suggestions",
   unlabelled: "Unlabelled work",

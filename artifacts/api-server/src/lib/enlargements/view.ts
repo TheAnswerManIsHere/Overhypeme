@@ -1,0 +1,61 @@
+/**
+ * @purpose "Max it" as the owner's Overhype page reads it (Phase 17 plan 3, M10): the picture's run (none, queued, running, done or failed, with member words for a failure), whether a new run could start now and, if not, why, and the allowance with when it renews. Read from the same rules `startEnlargement` enforces, so the button and the route never disagree.
+ * @subsystem studio
+ */
+import type { Request } from "express";
+import { desc, eq } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { pictureEnlargementsTable } from "@workspace/db/schema";
+import { can, principalFromRequest } from "../featureAccess";
+import type { OverhypeRecord } from "../overhypes";
+import { countryOf, someoneElseRefusal } from "../memberPictures/someoneElse";
+import { enlargementAllowance } from "./allowance";
+import { pictureRefusal, type EnlargementRefusal } from "./start";
+import { ENLARGEMENT_FAILURES } from "./settlement";
+
+/** Member words for a failed run: never the vendor's or the code's. */
+const FAILURE_WORDS: Record<string, string> = {
+  [ENLARGEMENT_FAILURES.refused]: "The upscaler wouldn't enlarge this picture.",
+  [ENLARGEMENT_FAILURES.outputRefused]: "The larger picture didn't pass our checks, so it wasn't kept.",
+  [ENLARGEMENT_FAILURES.paused]: "AI work was paused while this picture was being maxed.",
+  [ENLARGEMENT_FAILURES.spendRefused]: "Your account has reached its limit on AI work for now.",
+  [ENLARGEMENT_FAILURES.pictureGone]: "This Overhype changed while it was being maxed.",
+};
+const GENERIC_FAILURE = "Something went wrong while maxing this picture.";
+
+export function enlargementFailureWords(code: string | null): string {
+  return (code && FAILURE_WORDS[code]) || GENERIC_FAILURE;
+}
+
+export interface MaxItView {
+  /** The picture's latest run, or `none`. */
+  run: "none" | "queued" | "running" | "done" | "failed";
+  /** Member words for a failed run; null otherwise. */
+  failure: string | null;
+  /** A new run could start now. */
+  available: boolean;
+  /** Why it could not, when it could not and the picture is not maxed or in progress. */
+  reason: EnlargementRefusal | null;
+  /** The member holds `max_it`: false shows the lock and the offer. */
+  entitled: boolean;
+  allowance: { per: "day" | "month"; limit: number; used: number; renewsAt: string } | null;
+}
+
+/** The owner's view of "Max it" for their Overhype `o`. */
+export async function maxItView(req: Request, o: OverhypeRecord, now = new Date()): Promise<MaxItView> {
+  const t = pictureEnlargementsTable;
+  const [latest] = await db.select({ state: t.state, failureCode: t.failureCode }).from(t)
+    .where(eq(t.imageId, o.id)).orderBy(desc(t.id)).limit(1);
+  const run = latest?.state ?? "none";
+  const entitled = await can(principalFromRequest(req), "max_it");
+  const allowance = entitled && req.user ? await enlargementAllowance(req.user.id, db, now) : null;
+  const allowanceView = allowance ? { per: allowance.per, limit: allowance.limit, used: allowance.used, renewsAt: allowance.renewsAt.toISOString() } : null;
+  const base = { run, failure: run === "failed" ? enlargementFailureWords(latest!.failureCode) : null, entitled, allowance: allowanceView };
+  if (run === "done" || run === "queued" || run === "running") return { ...base, available: false, reason: null };
+  const reason: EnlargementRefusal | null =
+    pictureRefusal(o, req)
+    ?? (!entitled ? "not_entitled" : null)
+    ?? (o.someone && req.user ? await someoneElseRefusal(countryOf(req), req.user.id) : null)
+    ?? (allowance && allowance.used >= allowance.limit ? "over_limit" : null);
+  return { ...base, available: reason === null, reason };
+}

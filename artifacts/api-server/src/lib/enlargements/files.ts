@@ -1,0 +1,45 @@
+/**
+ * @purpose A maxed Overhype's two representations (Phase 17 plan 3, M7): the screen-size marked copy every inline display serves, and the larger marked copy its done run published, which only the full-screen view and a download serve. Both derive from the one done run, as does the "Maxed" indication, so they never disagree. The larger file's validator names the run, so a picture cached before it was maxed is served maxed after.
+ * @subsystem studio
+ */
+import { and, eq, sql, type SQL } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { pictureEnlargementsTable } from "@workspace/db/schema";
+import type { Executor } from "../visualConceptOwner";
+
+/**
+ * The larger marked copy the `user_ai_images` row in the enclosing query was maxed to, or null: the one
+ * done run's file. Spelled with the table's own name, like `enlargedPathsSql`.
+ */
+export const publishedEnlargementSql = sql<string | null>`(SELECT e.enlarged_marked_path FROM picture_enlargements e WHERE e.image_id = user_ai_images.id AND e.state = 'done' LIMIT 1)`;
+
+/** Whether the row in the enclosing query is maxed: what every list's "Maxed" indication reads. */
+export const maxedSql = sql<boolean>`EXISTS (SELECT 1 FROM picture_enlargements e WHERE e.image_id = user_ai_images.id AND e.state = 'done')`.mapWith(Boolean);
+
+export interface PublishedEnlargement {
+  runId: number;
+  /** The larger marked copy: what the full-screen view and a download serve. */
+  markedPath: string;
+  width: number | null;
+  height: number | null;
+  finishedAt: Date | null;
+}
+
+/** The picture's published enlargement, if it was maxed. */
+export async function publishedEnlargementOf(imageId: number, executor: Executor = db): Promise<PublishedEnlargement | null> {
+  const t = pictureEnlargementsTable;
+  const [r] = await executor.select({ runId: t.id, markedPath: t.enlargedMarkedPath, width: t.outputWidth, height: t.outputHeight, finishedAt: t.finishedAt })
+    .from(t).where(and(eq(t.imageId, imageId), eq(t.state, "done"))).limit(1);
+  return r?.markedPath ? { runId: r.runId, markedPath: r.markedPath, width: r.width, height: r.height, finishedAt: r.finishedAt } : null;
+}
+
+/**
+ * The pictures (`user_ai_images.id`) whose larger files include any of `paths` (a SQL list of path
+ * values): the one statement of "this file is a maxed picture's" for every path-to-owner lookup (M6).
+ * A failed run's files are not a picture's: they were queued for deletion when it failed.
+ */
+export const enlargedFileOwnersSql = (paths: SQL): SQL =>
+  sql`(SELECT e.image_id FROM picture_enlargements e WHERE e.state <> 'failed' AND (e.enlarged_path IN (${paths}) OR e.enlarged_marked_path IN (${paths})))`;
+
+/** The full representation's address: the full-screen view and a download fetch it. */
+export const overhypeFullImageUrl = (slug: string) => `/api/overhypes/${slug}/full`;

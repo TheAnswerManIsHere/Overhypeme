@@ -27,6 +27,8 @@ import {
   MEME_DAILY_SAVE_CAP_LEGENDARY,
   UPLOAD_DAILY_LIMIT_FREE,
   UPLOAD_DAILY_LIMIT_LEGENDARY,
+  MAX_IT_FACTOR,
+  MAX_IT_ALLOWANCE,
 } from "@workspace/api-zod";
 
 export const CODE_SETTINGS = {
@@ -90,6 +92,11 @@ export const CODE_SETTINGS = {
    * this many dollars for every credit the account has ever been granted.
    */
   budgetPerCreditCeilingUsd: 0.3,
+
+  // ── "Max it" (Phase 17 plan 3, increment 3; plan PLAN_PHASE17_LOOKS_MAXIT.md) ──
+  /** How many times wider and taller a maxed picture is, and the allowance: shared with the page's words (`@workspace/api-zod`, maxIt.ts; Q96, Q97). */
+  maxItFactor: MAX_IT_FACTOR,
+  maxItAllowance: MAX_IT_ALLOWANCE,
 
   // ── Admin alert switches ──────────────────────────────────────────────────
   emailAdminAbandonedAlertsEnabled: false,

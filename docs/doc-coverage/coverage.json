@@ -534,6 +534,16 @@
         "artifacts/api-server/src/routes/memberPictures.ts#POST /member-pictures/photo-check"
       ]
     },
+    "help/overhypes.md#What is \"Max it\"?": {
+      "covers": [
+        "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx",
+        "artifacts/api-server/src/lib/enlargements/start.ts",
+        "artifacts/api-server/src/lib/enlargements/allowance.ts",
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/max",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/full",
+        "lib/api-zod/src/maxIt.ts"
+      ]
+    },
     "help/overhypes.md#Can I return an Overhype I'm not happy with?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",

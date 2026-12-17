@@ -36,4 +36,5 @@ export * from "./textMatch";
 export * from "./exampleFaceMask";
 export * from "./contentRestoreWindow";
 export * from "./dailyLimits";
+export * from "./maxIt";
 export * from "./launchCatalogue";

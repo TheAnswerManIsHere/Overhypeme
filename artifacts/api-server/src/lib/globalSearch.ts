@@ -12,6 +12,7 @@ import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { overhypeListable } from "./creators";
 import { overhypeImageUrl } from "./overhypes";
+import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
 import { buildFactSummaries } from "./factSummaries";
 import { COUNT, allTermsMatch, factFields, factTagNames, factWords, queryTerms } from "./textMatch";
@@ -105,7 +106,7 @@ async function searchTags(q: string, w: Window): Promise<SearchGroup<SearchTag>>
 // ── Memes and Overhypes: their fact's words only, newest first ──
 
 export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi: boolean }
-export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
+export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed: boolean }
 
 /** A row's fact words, from the joined fact: never a saved caption or a subject's name (Q8 part 1). */
 const factWordsMatch = (q: string) => allTermsMatch(queryTerms(q), (p) => [sql`${factWords(factsTable.text)} ILIKE ${p}`]);
@@ -125,12 +126,14 @@ async function searchMemes(q: string, w: Window): Promise<SearchGroup<SearchMeme
 async function searchOverhypes(q: string, w: Window): Promise<SearchGroup<SearchOverhype>> {
   const a = userAiImagesTable;
   const where = and(overhypeListable(), factWordsMatch(q));
-  const rows = await db.select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal, total: TOTAL })
+  const rows = await db.select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal, maxed: maxedSql, total: TOTAL })
     .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
     .where(where).orderBy(desc(a.id)).limit(w.limit).offset(w.offset);
   return group(rows, w, (r) => ({
     id: r.id, slug: r.slug!, imageUrl: overhypeImageUrl(r.slug!), factId: r.factId,
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
+    // The "Maxed" indication wherever the Overhype is presented (Phase 17 plan 3, M7).
+    maxed: r.maxed,
   }), () => db.select(COUNT).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(where));
 }
 

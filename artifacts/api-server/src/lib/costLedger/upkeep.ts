@@ -23,13 +23,15 @@ import {
   aiCostDaysTable,
   costRecordingObservationsTable,
   imageGenerationRequestsTable,
+  pictureEnlargementsTable,
   serverStartsTable,
   type AiCostInitiator,
 } from "@workspace/db/schema";
 import { codeVersion } from "../codeVersion";
 import { logger } from "../logger";
 import { WORKER_INSTANCE_ID } from "../workerHeartbeats";
-import type { CostKind } from "./context";
+import { withCostContext, type CostKind } from "./context";
+import { intendedSize } from "../enlargements/recipe";
 import { falSubmissionCost } from "./pricing";
 import { ADVISORY_LOCK_KEYS } from "../advisoryLockKeys";
 import { DAY_MS, noteWriteResult, utcDay, writeSubmission } from "./record";
@@ -186,6 +188,7 @@ const PRODUCER_KIND: Record<string, CostKind> = {
   review_render: "review_render",
   eval_render: "engine_comparison",
   comparison_cell: "engine_comparison",
+  picture_enlargement: "picture_enlargement",
 };
 
 const ACTOR_INITIATOR: Record<string, AiCostInitiator> = {
@@ -200,6 +203,18 @@ const ACTOR_INITIATOR: Record<string, AiCostInitiator> = {
  * live write never landed. Funding cannot be read back here, so the repair
  * records unpaid: a fault errs towards the tripwire.
  */
+/**
+ * A "Max it" request names a factor, not a size: the repair prices it at the size the run was making (M8),
+ * from the original's size the run recorded before it submitted. Undefined for any other request.
+ */
+async function enlargementOutputSize(runId: number | null): Promise<{ width: number; height: number } | undefined> {
+  if (runId == null) return undefined;
+  const t = pictureEnlargementsTable;
+  const [run] = await db.select({ w: t.sourceWidth, h: t.sourceHeight, factor: t.factor }).from(t).where(eq(t.id, runId)).limit(1);
+  if (!run?.w || !run.h) return undefined;
+  return intendedSize({ width: run.w, height: run.h }, Number(run.factor));
+}
+
 export async function repairRenderReceipts(now = new Date()): Promise<{ confirmed: number; possible: number; failed: number }> {
   const counts = { confirmed: 0, possible: 0, failed: 0 };
   const [firstStart] = await db.select({ at: serverStartsTable.startedAt }).from(serverStartsTable)
@@ -230,7 +245,7 @@ export async function repairRenderReceipts(now = new Date()): Promise<{ confirme
     const status = row.vendorStatus;
     const outcome = row.vendorRequestId ? "answered" : status === "FAILED" ? "failed" : status === "LOST" || status == null ? "uncertain" : null;
     if (!outcome) continue;
-    const cost = await falSubmissionCost(row.endpointId, row.request);
+    const cost = await withCostContext({ outputSize: await enlargementOutputSize(row.enlargementId) }, () => falSubmissionCost(row.endpointId, row.request));
     try {
       const wrote = await writeSubmission(
         { provider: "fal", endpoint: row.endpointId, outcome, usd: cost.usd, basis: cost.basis, providerRequestId: row.vendorRequestId, at: row.createdAt },

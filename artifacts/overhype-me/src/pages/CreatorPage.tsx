@@ -5,6 +5,7 @@
  * What is listed is the server's (`GET /api/creators/:handle/:kind`, the
  * privacy rule's "listable to the public"): this page shows what it is given.
  */
+import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { VoiceLine } from "@/components/VoiceLine";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
@@ -212,7 +213,7 @@ function CreatorList({ handle, kind, filter, setFilter }: {
               <ImageCard key={m.id} src={m.imageUrl} alt="Meme" href={`/m/${m.permalinkSlug}`} noun="meme" madeWithAi={m.madeWithAi === true} testId="creator-meme" />
             ))
             : (items as CreatorOverhype[]).map((o) => (
-              <ImageCard key={o.id} src={o.imageUrl} alt="Overhype" href={`/o/${o.slug}`} noun="Overhype" madeWithAi testId="creator-overhype" />
+              <ImageCard key={o.id} src={o.imageUrl} alt="Overhype" href={`/o/${o.slug}`} noun="Overhype" madeWithAi badges={o.maxed ? <MaxedLabel size="sm" /> : undefined} testId="creator-overhype" />
             ))}
         </div>
       )}
