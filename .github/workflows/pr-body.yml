@@ -1,0 +1,38 @@
+# The PR-body guard on an edit (Issue #1971, plan PLAN_CI_SPEED.md, Phase 1).
+#
+# Build checks the body's `## UAT` section on every push (`Check UAT doc
+# format`). Build used to list `edited` among its triggers so an edit to the
+# body after the last push was checked too; that also cancelled the full run
+# in flight and started it again. This workflow carries that one check alone
+# on a body edit, so an edit costs a minute, not a full run. It is not a
+# required check, but a red run is a red check on the PR, which close-out
+# reads before any merge.
+name: PR body
+
+on:
+  pull_request:
+    types: [edited]
+    branches:
+      - main
+
+concurrency:
+  group: pr-body-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  uat-format:
+    name: PR body (UAT format)
+    # A title-only edit changes nothing this checks.
+    if: ${{ github.event.changes.body != null }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The guard checks the paths the section cites against the checkout.
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Check UAT doc format
+        run: node scripts/check-uat-format.mjs

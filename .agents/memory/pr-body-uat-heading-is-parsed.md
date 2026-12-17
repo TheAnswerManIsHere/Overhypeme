@@ -11,6 +11,6 @@ that heading still fails Build. This happened on at least four PRs in the
 note about testing under another heading. Before opening a PR that does owe
 one, run `node scripts/check-uat-format.mjs --body-file <body>`.
 
-Related, from the same window: editing a PR body re-runs CI (`edited` is one
-of the workflow's triggers, with cancel-in-progress). Open the PR with its
-full body, which also gives Codex's automatic pass its oracle.
+Related: since Issue #1971 an edit to a PR body re-runs only this guard
+(`.github/workflows/pr-body.yml`), not the full `Build`. Still open the PR
+with its full body, which gives Codex's automatic pass its oracle.

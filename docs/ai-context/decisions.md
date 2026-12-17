@@ -13,6 +13,31 @@
 
 ---
 
+### 2026-12-17 · A push to `main` reuses the merged PR's results when it tested exactly the same tree (Q5)
+- **Decision:** A push to `main` skips `Test`, `Frontend Test` and the browser
+  shards only when the merged PR's last full, green run recorded exactly the
+  tree now on `main` (the `Record tested tree` job's `verified-tree`
+  artifact), no `main is red` issue is open, and every lookup succeeded;
+  otherwise it runs everything (`scripts/ci-reuse.mjs`). `Main health`
+  counts such a skip as a pass, naming the reused run, and a reused result
+  never closes a `main is red` issue. This narrows the 2026-08-07 entry's
+  "push-to-main always runs": it still always runs to completion, but it no
+  longer re-tests code byte for byte identical to what just passed. Also in
+  the same change (plan `PLAN_CI_SPEED.md`, Phase 1): `Build` no longer
+  triggers on a PR edit (a separate `PR body` workflow re-runs the UAT-format
+  guard alone on a body edit), and `Rendering` runs nightly instead of on
+  every push to `main`.
+- **Why:** About a quarter of CI minutes were push-to-`main` re-runs, and the
+  repository going private makes every minute billed (2026-12-16 entry). A
+  squash commit whose tree equals the PR's test-merge tree is the same code;
+  running it again only re-rolls flaky tests. When `main` moved on before the
+  merge the trees differ and the full run happens.
+- **Approved by:** David, 2026-12-17, Q5: "yes as conditioned".
+- **Revisit if:** a defect reaches `main` that a full re-run would have
+  caught on an identical tree (a flake that matters), or tests start
+  depending on something outside the tree (time, external state) in a way a
+  second run would expose.
+
 ### 2026-12-16 · The code is proprietary now, and the repository goes private before Seed (Q1: 2)
 - **Decision:** The repository carries an all-rights-reserved `LICENSE` naming Availeron Consulting, Inc., the operator named in the Terms and the site's copyright line, and `package.json` says `"license": "UNLICENSED"` (npm's word for proprietary), replacing the `"MIT"` the workspace scaffold left there. David switches the repository to private before Seed, on a GitHub plan that keeps rulesets on private repositories (GitHub Pro for a personal account), so the `main` ruleset and the required `Review gate` survive the switch; it is readiness row 13 of `launch-definition.md`.
 - **Why:** David asked whether a public repository lets anyone take the app, rename it and launch a competitor. Two findings: `package.json` declared MIT, which reads as permission to do exactly that; and the repository's documents (the product strategy, the launch definition, prices, prompts, the moderation design, this log's legal analysis) are a competitor's playbook worth more than the code. A competitor needs no revenue on our side to act, so this reason does not wait for the 2026-10-12 entry's trigger. Copies already taken keep whatever terms they were taken under, and while the repository stays public its earlier revisions, `package.json`'s MIT line included, can still be fetched; what legal effect that line had is not settled here. Existing public forks survive the switch (GitHub's *Setting repository visibility*). Going private protects what comes after.

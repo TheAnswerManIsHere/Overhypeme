@@ -1,16 +1,11 @@
 name: Build
 
 on:
-  # `edited` was added (PR #304) because the retired `[LEDGER]` PR type made
-  # a PR's TITLE load-bearing for its own checks: retitling after the last
-  # push had to re-run the coverage gate, or a stale green check would stay
-  # attached. Nothing keys off the title any more — the metrics-store guard
-  # reads only the files in `.agents/metrics/` — so this trigger is now
-  # merely harmless rather than necessary. It is kept because a title edit
-  # re-running the suite costs one cheap run and losing the habit would be
-  # invisible if some future check does key on PR metadata again.
+  # No `edited`: nothing here keys off a PR's title or body, and with it an
+  # edit to the description cancelled the run in flight and started it again
+  # (Issue #1971, plan PLAN_CI_SPEED.md, Phase 1).
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
     branches:
       - main
   push:
@@ -51,7 +46,9 @@ jobs:
   # a pull request from merging, even if it is a required check."
   #
   # Every failure path lands on "run everything": push-to-main skips the
-  # classification entirely (main is the backstop — always full coverage), a
+  # path classification and reuses the merged PR's results only when that
+  # PR's full green run tested exactly the tree now on main (ci-reuse.mjs,
+  # below), otherwise it runs everything, a
   # failed file-listing API call yields an empty list which classifies as
   # heavy, a file list whose entry count disagrees with the PR's own
   # changed_files total (the API hard-caps at 3,000 files) forces heavy, and
@@ -66,8 +63,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # A push to main reads the merged PR's run and its recorded tree, and
+      # whether a `main is red` issue is open (ci-reuse.mjs).
+      actions: read
+      issues: read
     outputs:
       run-heavy: ${{ steps.classify.outputs.run-heavy }}
+      reused-run: ${{ steps.classify.outputs.reused-run }}
     steps:
       - name: Check out code
         uses: actions/checkout@v7
@@ -90,9 +92,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            # A push to main runs the heavy suites again unless the merged
+            # PR's last full green run tested exactly this tree, no `main is
+            # red` issue is open, and every lookup succeeded (Issue #1971,
+            # David's Q5). Any failure here prints run-heavy=true.
+            REPO='${{ github.repository }}' SHA='${{ github.sha }}' node scripts/ci-reuse.mjs >> "$GITHUB_OUTPUT" \
+              || echo "run-heavy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run-heavy=true" >> "$GITHUB_OUTPUT"
-            echo "push/schedule event — full suite unconditionally."
+            echo "non-PR event — full suite unconditionally."
             exit 0
           fi
           raw=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
@@ -209,6 +220,16 @@ jobs:
       # (Issue #1857): which make `main` red, and when its issue may close.
       - name: Check the main-health decision
         run: node --test scripts/__tests__/main-health.test.mjs
+
+      # When a push to `main` may reuse the merged PR's results rather than
+      # run the heavy suites again (Issue #1971, Q5).
+      - name: Check the main reuse decision
+        run: node --test scripts/__tests__/ci-reuse.test.mjs
+
+      # The weekly CI line's arithmetic (Issue #1971): percentiles, billable
+      # rounding, and that the cost is labelled a forecast.
+      - name: Check the CI metrics arithmetic
+        run: node --test scripts/__tests__/ci-metrics.test.mjs
 
       # Tracked .env files may hold only public VITE_ build values, and only
       # the files the guard names may be tracked (launch Phase 15, increment 4).
@@ -1008,17 +1029,55 @@ jobs:
           echo "::error::E2E shards did not all pass (result: $SHARDS)."
           exit 1
 
+  # Records the tree a pull request's full, green run tested — the test-merge
+  # commit's tree, the PR merged into `main` as it stood — so the push to
+  # `main` that lands it can see whether its tree is exactly that one and skip
+  # testing the same code twice (Issue #1971, Q5; scripts/ci-reuse.mjs). Only
+  # a run where every heavy suite actually ran and passed records anything.
+  record-tree:
+    name: Record tested tree
+    needs: [changes, build, test, frontend-test, e2e-smoke]
+    if: >-
+      ${{ github.event_name == 'pull_request'
+        && needs.changes.outputs.run-heavy == 'true'
+        && needs.build.result == 'success'
+        && needs.test.result == 'success'
+        && needs.frontend-test.result == 'success'
+        && needs.e2e-smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
+
+      - name: Write the tree
+        run: git rev-parse 'HEAD^{tree}' > tree.txt && cat tree.txt
+
+      - name: Upload it
+        uses: actions/upload-artifact@v6
+        with:
+          name: verified-tree
+          path: tree.txt
+          retention-days: 7
+
   # A broken `main` is loud (Issue #1857). Before this job a red run on
   # `main` rang nobody: 43 of 198 merges between 2026-12-03 and 2026-12-13
   # left it red and none was looked at. On a push to `main`, when any job
   # above failed, this opens the one `main is red` issue, assigned to the
   # repository's owner so GitHub notifies them, or adds a comment to it when
   # it is already open; when every job passed it closes that issue. A
-  # cancelled or skipped job is neither. It reports; it fixes nothing and
+  # cancelled or skipped job is neither, except Test and Frontend Test skipped
+  # because `changes` reused the merged PR's run, which pass with that run as
+  # evidence and never close the issue. It reports; it fixes nothing and
   # blocks nothing.
   main-health:
     name: Main health
-    needs: [build, test, frontend-test, e2e-smoke]
+    needs: [changes, build, test, frontend-test, e2e-smoke]
     if: ${{ !cancelled() && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
