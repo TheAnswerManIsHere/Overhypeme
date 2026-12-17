@@ -70,7 +70,7 @@ export function specPattern(rel) {
 
 /** The same pattern as a command-line filter for `playwright test`. */
 export function specFilter(rel) {
-  return `e2e/${rel}$`.replace(/\./g, "\\.");
+  return `e2e/${escapeRegExp(rel)}$`;
 }
 
 /**

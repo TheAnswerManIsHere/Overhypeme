@@ -68,6 +68,10 @@ test("a spec's pattern and filter match it and not a longer name beside it", () 
   const f = new RegExp(specFilter("exampleMask.spec.ts"));
   assert.ok(f.test("/w/e2e/exampleMask.spec.ts"));
   assert.ok(!f.test("/w/e2e/capture/exampleMask.capture.spec.ts"));
+  // Every regular-expression character in a name is taken literally, backslashes included.
+  const odd = new RegExp(specFilter("a+b(1)\\[x].spec.ts"));
+  assert.ok(odd.test("/w/e2e/a+b(1)\\[x].spec.ts"));
+  assert.ok(!odd.test("/w/e2e/aab1x.spec.ts"));
 });
 
 test("the repository's own classification is sound", () => {
