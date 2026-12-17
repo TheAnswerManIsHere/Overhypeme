@@ -99,32 +99,9 @@ export interface MemeBuilderProps {
   onCancel: () => void;
 }
 
-/* ─── Behavior cell ──────────────────────────────────────────────────────── */
+/* ─── Header copy ─────────────────────────────────────────────────────────── */
 
-/**
- * Distilled output of `resolveBehavior(mode, tier, entryFlow, entitlements)`.
- * Component branching reads from this object; nested conditionals on raw
- * (mode, tier, entryFlow) tuples are not allowed elsewhere.
- */
-export type Action = "download" | "save" | "share";
-
-export interface BehaviorCell {
-  /** When true, the matrix cell is invalid and a tier-locked panel is rendered instead of the builder. */
-  invalid: boolean;
-  /** Required tier to unlock the cell when invalid=true. */
-  upgradeTo?: Tier;
-  /** Copy shown in the locked-state panel. */
-  upgradeReason?: string;
-  /** Buttons to render in the action bar (in order). */
-  visibleActions: Action[];
-  /** Header copy key — copy.ts owns the strings. */
-  headerCopyKey: HeaderCopyKey;
-  /** The source area is always MyImagePicker (the stock picker went with Pexels). */
-  sourceArea: "my-image";
-  /** Default post-save behavior the parent should run. */
-  postSave: "back-to-fact" | "none";
-}
-
+/** Header copy key — copy.ts owns the strings. */
 export type HeaderCopyKey =
   | "make-this-your-own"
   | "build-your-meme";

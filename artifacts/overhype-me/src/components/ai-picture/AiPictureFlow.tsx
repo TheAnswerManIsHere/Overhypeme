@@ -15,7 +15,7 @@ import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types
 import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
-import { AspectRatioToggle } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
+import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
 import { lookOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
@@ -49,6 +49,9 @@ import { HelpTip } from "@/components/help/HelpTip";
 import { ReportBugButton } from "@/components/feedback/ReportBugButton";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
+
+/** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
+const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
 
 export interface AiPictureFlowProps {
   factId: string;
@@ -646,8 +649,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           )}
 
           <section className="space-y-2">
-            <StepHeading step={step("shape")} line="The shape your Overhype is drawn in.">Shape</StepHeading>
-            <AspectRatioToggle value={shape} onChange={setShape} />
+            <StepHeading
+              step={step("shape")}
+              line={<span id="layout-overhype-line">The AI draws your Overhype in this shape. Choose Turn this into a meme afterwards and your meme starts in the same shape.</span>}
+            >Layout</StepHeading>
+            <AspectRatioToggle value={shape} onChange={setShape} examples={OVERHYPE_LAYOUT_EXAMPLES} descriptionId="layout-overhype-line" />
           </section>
 
           <section className="space-y-2">

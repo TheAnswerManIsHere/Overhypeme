@@ -12,7 +12,8 @@ The steps, in order:
 - **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
-- **Shape**, then **Sharing**: who can see it and the watermark.
+- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your Overhype in that shape, and an example of each is shown.
+- **Sharing**: who can see it and the watermark.
 - **Make it**: check the cost and start.
 
 If a fact can't be Overhyped yet, the page says so and offers a meme instead.

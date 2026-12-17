@@ -146,4 +146,29 @@ test.describe("Keyboard foundation", () => {
     expect(motion.longest).toBeLessThan(0.001);
     expect(motion.scroll).toBe("auto");
   });
+
+  // Issue #1843: Safari's engine drew the support form's dropdown as a white
+  // box with light text on the dark page, because the site never told the
+  // browser it is dark. The controls the browser draws itself follow the
+  // declared colour scheme; embedded frames keep the normal one, or the
+  // browser paints a white backdrop behind the comment check and the payment form.
+  test("the browser is told the site is dark, so the controls it draws itself are dark, and embedded frames are left as they were", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await seedIdentity(page);
+    await page.goto("/support");
+    const dropdown = page.locator("#support-category");
+    await expect(dropdown).toBeVisible();
+    const schemes = await dropdown.evaluate((select) => {
+      const frame = document.createElement("iframe");
+      document.body.append(frame);
+      const found = {
+        page: getComputedStyle(document.documentElement).colorScheme,
+        dropdown: getComputedStyle(select).colorScheme,
+        frame: getComputedStyle(frame).colorScheme,
+      };
+      frame.remove();
+      return found;
+    });
+    expect(schemes).toEqual({ page: "dark", dropdown: "dark", frame: "normal" });
+  });
 });

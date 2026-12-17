@@ -26,7 +26,7 @@
     "e2e:surfaces": "playwright test memberHelp inviteOnly feedbackWidgetPlacement moderationKeyboard emailUnsubscribe supportAccessPage supportViewingLock adminEntryGesture adminQueueHealth adminSafetyFiling readOnlyMode readOnlyDisabledActions adminHelp adminPermissions comparisonJudging evalPage moderationHumorNote moderationReading bubbleSpeakers moderationTestRenders submitDuplicate submitHouseStyle dashboardLinks",
     "e2e:screens": "pnpm run e2e:screens:pages && pnpm run e2e:screens:member",
     "e2e:screens:pages": "playwright test publicScreens factsPhone e2e/exampleMask.spec adminScreens uploadConversion pricingFirstScreen pricingEntryPoints pricingAlreadyMember checkoutPackQuantity",
-    "e2e:screens:member": "playwright test identityFlow librarySubmissions profilePhotoCrop builderWideLayout builderCaptionSliders aiPictureFlow profileLanding profileRedesign",
+    "e2e:screens:member": "playwright test identityFlow librarySubmissions profilePhotoCrop builderWideLayout builderCaptionSliders aiPictureFlow layoutStep profileLanding profileRedesign",
     "e2e:accounts": "playwright test testAccounts",
     "e2e:auth": "playwright test authJourney oauthJourney analyticsOutbound",
     "e2e:loop": "playwright test loopJourney",
