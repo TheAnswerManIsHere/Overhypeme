@@ -655,7 +655,7 @@ without an approved gag** — the database itself refuses.
 
 ### Candidate Visual Concepts
 
-AI-drafted `{title, whyItWorks, sceneDescription}` options shown to a moderator
+AI-drafted `{title, whyItWorks, sceneDescription, bubbles}` options shown to a moderator
 to avoid blank-page authoring. A moderator uses one **whole** on a gag —
 instead of the default gag, as an additional gag, or in place of a named one —
 never partially merged into what's already there; it is saved as that gag's
@@ -664,28 +664,27 @@ pending change.
 
 ### Visual planner
 
-The frontier-model step (`generateImagePromptPlan`) that realizes the Visual
-Concept into a structured plan. **The plan call itself throws** on
-unrecoverable failure (`ImagePromptError`, caught by the async worker) — the
-no-throw guarantee belongs to a narrower piece inside it, engine resolution
-(`resolveImagePromptLLMSettings`), which falls back to the default utility
-LLM with a recorded reason rather than failing the whole plan over an engine
-problem.
+**Removed.** The frontier-model step (`generateImagePromptPlan`) that once
+realized the Visual Concept into a structured plan. There is no render planner
+since the switch (plan `PLAN_GAG_DIRECT_RENDER.md`, D; David, 2026-11-17): no AI
+call per picture, and the selected [gag](#gag) is compiled directly. Attempts
+it made keep their stored plan, readable but never compiled again.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Compiler
 
-The deterministic `compileForSubjectRenderMode` step that turns the plan into
-the engine prompt and owns identity/reference/text-policy language. The current
-image render path.
+The deterministic `compileDirect` step (`imagePrompt/compilers/nanoBanana2.ts`)
+that turns the selected [gag](#gag)'s scene, bubbles and cast directly into the
+engine prompt, one compiler for every engine, and owns the
+identity/reference/text-policy language. The current image render path.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Compiled prompt
 
-The final text sent to the image engine. An admin can preview it, but the
-preview runs the same non-deterministic model call a real render does — so it
-is a faithful preview of the *shape* of what will be sent, not a promise of
-byte-identical wording.
+The final text sent to the image engine. An admin can preview it; the preview
+makes no model call (`imagePrompt/preview.ts` compiles the one selected gag
+directly), so it shows the prompt a render of the same gag, photo, look,
+controls and wording sends.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Render mode
@@ -1023,18 +1022,18 @@ facts, fact count breaking ties. The other half of hashtag browsing, beside the
 
 ### Library
 
-Your own private collection — facts you submitted or liked, memes and images
-you made, your search history — visible only to you. Overhype.me has **no
-public profile pages**, so this is the only rounded-up per-person view that
-exists, and it exists only for yourself.
+Your own private collection — your Overhypes, memes and photos, facts you liked
+or submitted, your search history, and what you recently deleted — visible only
+to you (`/library`). The only public per-person view is a creator's page
+(`/@handle`), which lists just their public memes, Overhypes and approved facts.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Rich preview
 
-The image/title/description card that appears when a **meme** link is shared
-into a chat app or social post (the OG card). Respects the same privacy rule
-the meme does, and exists **only** for meme links — sharing a fact, a search,
-or the home page produces no rich preview. Not to be confused with
+The image/title/description card that appears when a **meme** or **Overhype**
+link is shared into a chat app or social post (the OG card). Respects the same
+privacy rule the item does, and exists **only** for those links — sharing a
+fact, a search, or the home page produces no rich preview. Not to be confused with
 [Preview](#preview), the submit-form step.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
@@ -1128,24 +1127,26 @@ the session.
 The free tier: the derived `registered` [membership tier](#membership-tier) —
 **not** simply "has an account." An [unregistered](#unregistered) account
 also has a row in the users table but is a distinct auth state the tier
-derivation deliberately never promotes out of, precisely so an admin-created
-unregistered account doesn't silently gain Registered's capabilities. A
+derivation deliberately never promotes out of, precisely so an unregistered
+account doesn't silently gain Registered's capabilities. A
 Registered user can submit facts, comment, rate, and build
 [photo memes](#photo-meme).
 → [membership-entitlements](./membership-entitlements.md)
 
 ### Unregistered
 
-A distinct, persisted account state below Registered — reachable only when an
-admin creates an account that way, not the normal signup default, and not the
-same thing as being signed out or having skipped [onboarding](#onboarding).
+A distinct state below Registered: the `unregistered` value of the tier
+enum, which the derivation never produces and never promotes out of. Nothing
+in the code writes it to an account today (new accounts start `registered`);
+it is the tier a signed-out visitor is treated as. Not the same thing as
+having skipped [onboarding](#onboarding).
 → [membership-entitlements](./membership-entitlements.md)
 
 ### Legendary
 
 The paid tier: Hypium (every month on Monthly, up front on Annual) and the
 perks Pricing lists from `LEGENDARY_PERKS`: no Overhype.me watermark on memes
-and Overhypes, private memes and Overhypes, a higher daily meme save limit, no
+and Overhypes, private memes and Overhypes, a monthly [redo](#redo), a higher daily meme save limit, no
 ads, and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
 email is free for everyone). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in

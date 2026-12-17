@@ -3906,16 +3906,9 @@
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Why it works this way",
-      "text": "Search is a plain text match today, not a smarter relevance search.",
+      "text": "Search is a plain word match, not a smarter relevance search.",
       "kind": "not-a-name",
       "reason": "emphasis"
-    },
-    {
-      "doc": "manual/7-public-site-and-sharing.md",
-      "section": "Why it works this way",
-      "text": "Needs David confirmation",
-      "kind": "not-a-name",
-      "reason": "structure"
     },
     {
       "doc": "manual/7-public-site-and-sharing.md",

@@ -4,7 +4,10 @@
       "none": "A list of links to help pages."
     },
     "help/README.md#_intro": {
-      "none": "Orientation to the help index; no product behaviour."
+      "covers": [
+        "artifacts/overhype-me/src/components/help/MemberHelpView.tsx",
+        "artifacts/overhype-me/src/components/help/memberHelpMap.ts#memberHelpPageFor"
+      ]
     },
     "help/account-status.md#I changed my mind about deleting": {
       "covers": [
@@ -1246,7 +1249,8 @@
         "artifacts/overhype-me/src/hooks/use-identity-gate.ts#renderIdentityFor",
         "artifacts/overhype-me/src/lib/render-fact.ts#renderFact",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard",
-        "artifacts/api-server/src/routes/users.ts#PATCH /users/me"
+        "artifacts/api-server/src/routes/users.ts#PATCH /users/me",
+        "artifacts/overhype-me/src/components/welcome-prototype/welcomeIdentity.ts"
       ]
     },
     "manual/1-personalization-and-grammar.md#How it works > For whoever writes the words": {
@@ -2523,7 +2527,24 @@
           "artifacts/api-server/src/routes/admin.ts#PATCH /admin/users/:id",
           "artifacts/api-server/src/routes/admin.ts#DELETE /admin/users/:id",
           "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/verify-email",
-          "artifacts/api-server/src/routes/admin.ts#GET /admin/users/:id/data-export"
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/users/:id/data-export",
+          "artifacts/api-server/src/lib/authUser.ts",
+          "artifacts/api-server/src/routes/seedInvites.ts",
+          "artifacts/api-server/src/routes/legalAcceptance.ts",
+          "artifacts/api-server/src/lib/accountEmails.ts",
+          "artifacts/api-server/src/routes/users.ts",
+          "artifacts/api-server/src/lib/devAdminLogin.ts",
+          "artifacts/api-server/src/lib/adminLockoutGuard.ts",
+          "artifacts/api-server/src/routes/adminMemberSupport.ts",
+          "artifacts/api-server/src/lib/adminMemberSupport.ts",
+          "artifacts/api-server/src/lib/supportViewing.ts",
+          "artifacts/api-server/src/lib/email.ts#SUSPENSION_PERMITTED_KINDS",
+          "artifacts/api-server/src/routes/support.ts",
+          "artifacts/api-server/src/routes/reports.ts",
+          "artifacts/api-server/src/routes/share.ts",
+          "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx",
+          "artifacts/overhype-me/src/components/profile/SignInCard.tsx",
+          "artifacts/overhype-me/src/lib/bearerToken.ts"
         ]
       },
       "ai-context/admin-console.md": {
@@ -3038,7 +3059,8 @@
           "artifacts/overhype-me/src/pages/Support.tsx",
           "cloudflare/og-router/src/index.ts",
           "cloudflare/og-router/src/ogShellPath.ts",
-          "@subsystem:public-site"
+          "@subsystem:public-site",
+          "artifacts/overhype-me/src/pages/CreatorPage.tsx"
         ]
       },
       "ai-context/security-model.md": {

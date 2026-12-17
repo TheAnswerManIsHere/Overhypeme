@@ -64,29 +64,36 @@ removal 11 (migration 0110; ledger [`docs/retired/README.md`](../retired/README.
 
 ## Comments
 
-> **Partly stale, awaiting the Seed harvest** (`deferred-work.md`). Launch
-> Phase 9 changed comments after this section was written: a new member's
-> comment is held and shown only to its author, posting is rate-limited, and
-> an author can delete their own comment (`__tests__/comments.phase9.test.ts`).
-> Where the text below says otherwise, the test is right.
-
-**Create:** `POST /facts/:factId/comments` (`facts.ts:454-508`, auth
+**Create:** `POST /facts/:factId/comments` (`routes/facts.ts:374-433`, auth
 required). Body requires `text` and a `captchaToken`
-(`AddCommentBody`, `lib/api-zod/src/generated/api.ts:370-375`).
+(`AddCommentBody`, `lib/api-zod/src/generated/api.ts`).
 
 **CAPTCHA is required by default**, verified via `verifyCaptcha()`
-(`facts.ts:474-479`) — bypassed only for admin/Legendary or accounts with
-the `comment_captcha_bypass` tier feature (`facts.ts:470-472`). **No
-route-level rate limiter** on comment creation (unlike fact-sharing,
-which has `checkSharedRateLimit`) and no pending-count cap analogous to
-fact submission's.
+(`facts.ts:397-402`) — bypassed only for accounts the grid gives the
+`comment_captcha_bypass` feature (`facts.ts:395`; Legendary and admin, and it
+honours "view as user"). **Posting is rate-limited per account**: 5 comments in
+10 minutes and 30 a day, admins exempt (`COMMENT_LIMITS`, `facts.ts:302-306`,
+checked at `facts.ts:404-416`).
 
-**Every new comment inserts as `status: "pending"` — always requires
-moderator approval, never auto-approved** (`facts.ts:481`). On insert:
-`notifyAdmins({type:"comment", ...})` emails every
-notification-opted-in admin (`facts.ts:483-497`). Response includes
-`pending: true` so the client can show an awaiting-moderation state
-immediately.
+**Where a new comment starts is decided by the comment lifecycle**
+(`artifacts/api-server/src/lib/comments/lifecycle.ts`, `startingState`,
+`postComment`), the one module that changes a comment's state and its fact's
+`comment_count`. An admin's comment posts at once. A member with fewer than
+`TRUST_THRESHOLD` (3) comments a person approved (`approval = 'human'`) is
+held as `pending` with `holdReason: "new_member"`: **a new member's comments
+are held for an admin** (David, 2026-12-03, Issue #1488). A trusted member's
+comment is screened by `artifacts/api-server/src/lib/comments/screening.ts` (`assessComment`, an AI
+call with an 8-second budget): it posts at once (`approval = 'screened'`)
+only on a `publish` verdict, and is held (`screen_held`) when the screen holds
+it, or held as `screen_unavailable` when it cannot answer — a timeout, a
+refusal, malformed output or an outage. The screen holds; it never rejects,
+and only the lifecycle acts on its verdict. For a new member's held comment a
+suggestion is recorded later (`recordSuggestion`) for the admin to read; it
+changes nothing. Trust is derived, never stored: a comment the screen let
+through does not count toward it. The response carries `status:
+"published" | "held"`, `pending` and `holdReason` so the client can show a
+waiting state at once (`facts.ts:421-432`). A comment that becomes visible
+tells the fact's submitter once, through the Activity feed.
 
 **Authorship is a real account, or a former member.** `authorId` is
 hard-set from `req.user.id` on the one and only comment-insert route. Since
@@ -98,44 +105,42 @@ removal deletes the comments instead;
 author with no marker comes from no live path; the admin UI still renders
 "Anonymous" for one defensively.
 
-**List:** `GET /facts/:factId/comments` (`facts.ts:408-451`) returns only
-`status:"approved" && flagged:false` — pending/rejected/flagged comments
-never appear publicly. `sort` is `"top"` (default,
+**List:** `GET /facts/:factId/comments` (`facts.ts:308-372`) returns the
+comments `commentVisible()` accepts (`artifacts/api-server/src/lib/comments/visibility.ts`:
+`status = 'approved'` and not hidden by a report), and, on the first page, the
+viewer's own comments still waiting, marked as waiting and never counted in
+`total`. `sort` is `"top"` (default,
 `desc(reactionPeople), desc(createdAt)`: the people who reacted) or `"new"`. Standard limit/offset
 pagination.
 
-**No self-service edit or delete.** Grep of every route confirms no
-`PUT`/`PATCH`/`DELETE /comments/:id` reachable by a non-admin — once
-posted, a comment can't be edited or withdrawn by its author.
+**A member can delete their own comment, for everyone**: `DELETE /comments/:id`
+(`facts.ts:435-445`, `deleteComment` with the author's id) removes it and its
+reactions, not reversibly; someone else's comment answers like a missing one.
+There is still no edit.
 
-**Comment moderation is human-only, admin-initiated — not the fact
-pipeline, and not AI-assisted despite dead code suggesting otherwise.**
-`GET /admin/comments/pending` feeds the live moderation queue.
-**`GET /admin/comments/flagged` (`admin.ts:2192-2205`), by contrast, is
-unreachable in practice** — it selects rows where `status:"approved" &&
-flagged:true`, but neither live status-changing action produces that
-combination: `approve()` sets `approved` with `flagged:false`
-(`admin.ts:2237`), and `reject()` sets `flagged:true` but with
-`status:"rejected"`, not `"approved"` (`admin.ts:2266`). The only thing
-that could have produced an approved-and-flagged row is the AI
-`moderateComment` detector below, which has no caller. This "Flagged"
-admin tab is dead UI over an empty, unreachable query, not a working
-parallel queue to "Pending."
-`POST /admin/comments/:id/approve` (`admin.ts:2229-2253`) flips to
-approved, clears `flagged`, increments `factsTable.commentCount`, and
-notifies the author through the Activity feed; `POST /admin/comments/:id/reject`
-(`admin.ts:2256-2285`) sets rejected+flagged with an optional admin note,
-decrements the count if it had been approved, and notifies the author.
-**There is no user-facing "report this comment" route** — a comment is
-only ever flagged by an admin action.
+**Comment moderation is a person's decision on every held comment; the AI
+screen only holds, never rejects.** `GET /admin/comments/pending`
+(`routes/admin.ts:1176`) feeds the moderation queue with each held comment's
+`holdReason` and the screen's `aiSuggestion` and `aiReason`, plus the
+`trustThreshold`; `/admin/comments/pending/count` is the nav badge (`admin.ts:1217`).
+`POST /admin/comments/:id/approve` (`admin.ts:1226`, `approveComment`) makes
+it visible, records `approval: 'human'` with the admin and the time (so it
+counts toward its author's trust) and notifies the author through the
+Activity feed; `POST /admin/comments/:id/reject` (`admin.ts:1237`,
+`rejectComment`) hides it with an optional note to the author; and
+`DELETE /admin/comments/:id` (`admin.ts:1251`) deletes it with its reactions.
+The `flagged` column and the "Flagged" admin list are gone. **A member can
+report a comment** through the one reports route, `POST /reports` (`comment`
+is one of the report target kinds, `lib/db/src/schema/reports.ts:14`); a
+reported comment hides after three distinct members report it, or when David
+confirms a report (`artifacts/api-server/src/lib/comments/visibility.ts`, `artifacts/api-server/src/lib/reports/`).
 
-**Dead code: `moderateComment` (an LLM-based spam/abuse detector,
-`routes/ai.ts:121-164`) is fully implemented and imported into
-`facts.ts:3` but never called anywhere** — comments get zero AI
-pre-screening in practice; every flag/approve/reject is a human admin
-action. `checkDuplicateInternal`, imported alongside it, is similarly
-unused within `facts.ts` (its real callers are the `/ai/check-duplicate`
-submit-page preview and the review duplicate verdict in `routes/reviews.ts`).
+**`moderateComment`, the earlier LLM detector in `routes/ai.ts`, no longer
+exists**; `artifacts/api-server/src/lib/comments/screening.ts` replaced it (its header says so). It had
+flagged a comment and moved the fact's count itself.
+`checkDuplicateInternal`, once imported beside it in `facts.ts`, is not a
+comments concern (its callers are the `/ai/check-duplicate` submit-page
+preview and the review duplicate verdict in `routes/reviews.ts`).
 
 ## Activity feed
 
@@ -275,12 +280,13 @@ matches every entry before paging.
 - `artifacts/api-server/src/lib/reactions.ts` — `computeWilsonScore`,
   `nextSet`, `refreshTargetCounts`, `toggleReaction`: the one reactions
   mechanism; `routes/reactions.ts` — its one write route and `canReactTo`.
-- `artifacts/api-server/src/routes/facts.ts` — comment create/list.
+- `artifacts/api-server/src/routes/facts.ts` — comment create/list/delete.
+- `artifacts/api-server/src/lib/comments/` — `lifecycle.ts` (every change to a
+  comment's state), `screening.ts` (the AI screen), `visibility.ts` (what is
+  publicly visible).
 - `artifacts/api-server/src/routes/activity.ts` — activity feed routes.
 - `artifacts/api-server/src/routes/admin.ts` — comment
-  approve/reject/pending/flagged queue.
-- `artifacts/api-server/src/routes/ai.ts` — `moderateComment` (dead,
-  never called), for context if ever wiring it up.
+  approve/reject/delete and the pending queue.
 - `artifacts/api-server/src/lib/activity.ts` — the one writer
   (`recordActivity`, `recordReaction`, `recordMadeFromFact`);
   `artifacts/api-server/src/lib/activityPass.ts` — the recurring pass;

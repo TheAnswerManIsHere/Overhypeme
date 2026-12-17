@@ -116,12 +116,11 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   stop being a shared thing — Hot Now and G.O.A.T only work
   as social objects because everyone is looking at the same pool, just
   reading it with their own name in it.
-- **Search is a plain text match today, not a smarter relevance search.**
-  Whether that's a deliberate product choice (search as quick lookup
-  rather than discovery, which the home feed and leaderboard already
-  cover) or simply not built yet isn't settled anywhere in the product
-  record — **Needs David confirmation** before treating it as intentional
-  design rather than a gap.
+- **Search is a plain word match, not a smarter relevance search.**
+  Every word typed must appear, in any order, and the same rule filters
+  every list. That is the settled design
+  (`docs/plans/PLAN_SEARCH_AND_FILTER.md`), which leaves typo-tolerant
+  matching and a search index for later, when the catalogue grows.
 - **A meme is treated as a finished object when you share it, and a fact
   is treated as something to hand to a specific person.** Those are
   genuinely different sharing intents — "look at this exact thing" versus

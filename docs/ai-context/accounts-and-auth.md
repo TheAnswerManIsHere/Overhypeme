@@ -16,16 +16,16 @@
 Three, all converging on the same server-side session:
 
 1. **Google OAuth** (OIDC via `openid-client`) — `GET /login/google`
-   (`auth.ts:466-515`; bare `/api/login` defaults to Google, `auth.ts:459-464`),
-   callback `GET /callback/google` (`auth.ts:588-596`). PKCE + state persisted
-   in `oauthPendingStatesTable` (`lib/db/src/schema/auth.ts:101-115`) so a
+   (`auth.ts:644`; bare `/api/login` defaults to Google, `auth.ts:637`),
+   callback `GET /callback/google` (`auth.ts:766`). PKCE + state persisted
+   in `oauthPendingStatesTable` (`lib/db/src/schema/auth.ts:174`) so a
    server restart mid-flow doesn't loop.
 2. **Apple OAuth** (OIDC, `response_mode=form_post` since Apple posts back
    in the request body, not the query string) — same `GET /login/apple`
-   route, callback `POST /callback/apple` (`auth.ts:598-620`).
+   route, callback `POST /callback/apple` (`auth.ts:776`).
 3. **Local email/password** — register `POST /auth/register`
-   (`localAuth.ts:84-218`), login `POST /auth/local-login`
-   (`localAuth.ts:220-311`).
+   (`localAuth.ts:79`), login `POST /auth/local-login`
+   (`localAuth.ts:238`).
 
 Both OAuth providers share `handleOAuthCallback()` (`routes/auth.ts`). Since
 Issue #846 (plan [`PLAN_LINKED_SIGN_IN.md`](../plans/PLAN_LINKED_SIGN_IN.md))
@@ -75,24 +75,24 @@ documented as security-model.md's C1 finding; this spec doesn't duplicate it.
 
 ## Account creation
 
-`POST /auth/register` (`localAuth.ts:84-218`) requires `email`, `password`
-(8–128 chars, `localAuth.ts:103-121`), `firstName`/`lastName`
-(`localAuth.ts:156-171`), and a sanitized `displayName`
-(`localAuth.ts:123-128`). **`pronouns` is optional at the API layer**
-(`localAuth.ts:146-154`) — the frontend's requirement that a submitter pick
-pronouns before registering (`Login.tsx:118-123`) is a client-side-only
-gate; the server accepts a registration with no `pronouns` field and stores
-`null`. Google/Apple signups present no pronoun selection at sign-up; since launch
+`POST /auth/register` (`localAuth.ts:79`) requires `email`, `password`
+(8–128 chars, `localAuth.ts:109-117`), `firstName`/`lastName`
+(`localAuth.ts:152-167`), and a sanitized `displayName`
+(`localAuth.ts:119-124`). **`pronouns` is optional at the API layer**
+(`localAuth.ts:142-150`) — `Login.tsx` asks no pronoun question of its own
+and sends `body.pronouns` only when a choice is already held
+(`Login.tsx:154-157,246`); the server accepts a registration with no
+`pronouns` field and stores `null`. Google/Apple signups present no pronoun selection at sign-up; since launch
 Phase 5 (0114) the column has **no default**, so such an account's pronouns
 are null — "not chosen yet" — until the onboarding screen asks. No account
 is assigned pronouns without a screen having been shown (the admin user
 editor sends pronouns only when it holds a value).
 
 On success: the row is inserted `isActive: true`
-(`localAuth.ts:173-185`); **a session is created and the cookie set
+(`localAuth.ts:177-193`); **a session is created and the cookie set
 immediately** — the user is logged in before doing anything else
-(`localAuth.ts:199-200`); a verification email fires asynchronously,
-non-blocking (`localAuth.ts:203-207`).
+(`localAuth.ts:209,217`); a verification email fires asynchronously,
+non-blocking (`localAuth.ts:220-225`).
 
 **There is no separate anonymous/guest account type.** Every `usersTable`
 row is a full account. Since launch Phase 5 (increment 3, #795) a signed-in
@@ -108,15 +108,18 @@ the server enforces it:
   (`userLeaving()`, § Account deletion), `unverified` while
   `email_verified_at` is null, `unonboarded` while
   `onboarding_completed_at` is null, `terms_unaccepted` while the account
-  holds no `legal_acceptances` row at the current version of both the Terms
-  and the Privacy page (§ Terms and Privacy acceptance), `uninvited` while
+  holds no `legal_acceptances` row, for both the Terms and the Privacy page,
+  at a version that still counts (`legalAcceptedExpr`, `artifacts/api-server/src/lib/legalAcceptance.ts`:
+  the current one and, after an editorial version, the substantive one it
+  follows and any editorial ones between; § Terms and Privacy acceptance), `uninvited` while
   no seed invite names the account as `joined_user_id` and it holds no admin
   tick (`invitedExpr`, `artifacts/api-server/src/lib/seedParticipation.ts`; launch Phase 18 — last,
   because its fix is not in the account's hands), else `eligible`.
   `authMiddleware` puts it on `req.user.eligibility`, with `is18Plus`
   derived from `date_of_birth` at read time, never stored.
-  `identityFieldsOf(row)` is the one derivation, spread by `authMiddleware`
-  and by the test app (`buildTestApp`), so a test double cannot drift from
+  `identityFieldsOf(row)` is the one derivation, spread by `requestUserOf`
+  (`lib/authUser.ts:71`, the `req.user` rebuild `authMiddleware` calls) and by
+  the test app (`buildTestApp`), so a test double cannot drift from
   production.
 - **The verified-actor gate** (`middlewares/requireEligibleActor.ts`,
   installed after `authMiddleware` in `app.ts`) refuses every unsafe-method
@@ -188,10 +191,12 @@ the server enforces it:
   date, so the set-up page lets it through (a corrected one finishes set-up and
   reaches the photo step) and the adults-only screen moves it on home; both use
   the one condition, so neither sends an account the other sends back.
-  Otherwise the current Terms and
-  Privacy versions the screen showed, `legalAcceptance: { terms, privacy }`,
-  checked server-side, then a fresh Turnstile token, then date of birth,
-  pronouns, each list's sign-up record — one `signup` row per list in
+  Otherwise, in this order: the date of birth (a stored one wins), a display
+  name, pronouns, a handle the member left on the screen (checked, then
+  claimed under its lock in the transaction), each list's answer, the current
+  Terms and Privacy versions the screen showed, `legalAcceptance: { terms, privacy }`,
+  checked server-side, then a fresh Turnstile token, then the writes: date of birth,
+  name, pronouns, each list's sign-up record — one `signup` row per list in
   `email_list_choice_history` with `signup_method`
   `default_checked`/`ticked`/`declined`, the wording version and the time,
   written whether or not a choice row already exists (Issue #1535; the
@@ -214,13 +219,16 @@ the server enforces it:
   (built from the raw `window.location.search`, because wouter's
   `useSearch` decodes it); the verification link lands on `/onboard`.
   Convenience only: the gate is the enforcement. Google/Apple sign-ups are
-  still sent to `/onboard` on their first login (`isNewUser`), which the
-  shell would do anyway.
+  still sent to `/onboard` on their first login (`POST
+  /auth/pending-identity/create` answers `/onboard?returnTo=…&signup=<provider>`),
+  which the shell would do anyway (`setupRedirectFor`, state `unonboarded`).
 - **The challenge is Cloudflare Turnstile** (launch Phase 5, increment 1,
   replacing hCaptcha): `artifacts/api-server/src/lib/captcha.ts` verifies the token server-side for
   every challenge-gated route — onboarding, a comment, tokenizing a fact
   for submission (an onboarded account skips that one, below), a share by
-  email —
+  email (only a request with no valid session is challenged,
+  `routes/share.ts:239-241`), the contact form (`routes/support.ts:101`) and
+  a legal report (`routes/reports.ts:139`) —
   with a 10-second siteverify timeout that fails closed. With no
   secret configured it fails closed in production and skips with a warning
   elsewhere. The comment challenge mounts only once someone starts writing.
@@ -294,11 +302,12 @@ copy of the address outlives the invite. A block already made stays in
 
 ## Email verification
 
-`GET /auth/verify-email?token=...` (`localAuth.ts:442-529`), `GET
-/auth/email-status` (`localAuth.ts:531-553`), `POST
-/auth/resend-verification` (rate-limited, `localAuth.ts:555-608`), and an
+`GET /auth/verify-email?token=...` (`localAuth.ts:529`; and `POST
+/auth/verify-email`, `:536`; both run `verifyEmail`, `:545`), `GET
+/auth/email-status` (`localAuth.ts:730`), `POST
+/auth/resend-verification` (rate-limited, `localAuth.ts:764`), and an
 admin override `POST /admin/users/:id/verify-email`
-(`routes/admin.ts:2300-2313`).
+(`routes/admin.ts:1262-1263`).
 
 A link is sent at registration and on resend — and by the "Check your email"
 screen on arrival, which calls resend with `{ ifNoneOut: true }`: that sends
@@ -386,10 +395,10 @@ is still open on it.
 **A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in (and the link's password) re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`). Registration's first session commits in the same transaction as its account (round 4), so the owner's attach can never see an account whose session is still to come; and a correct password given with the link refunds its per-IP hit, as the password sign-in does (Q5, Issue #1043).
 
 Token: raw 32-byte random value, only its SHA-256 hash stored
-(`emailVerificationTokensTable`, `lib/db/src/schema/auth.ts:72-84`), a fixed
-expiry, single-use via `usedAt` (`localAuth.ts:463-466,487-490`). Verifying
+(`emailVerificationTokensTable`, `lib/db/src/schema/auth.ts:145`), a fixed
+expiry, single-use via `usedAt` (`localAuth.ts:565,682`). Verifying
 a fresh registration mints/refreshes a session as a side effect
-(`localAuth.ts:499-526`) — clicking the link from a cold browser logs the
+(`mintVerifiedSession`, `localAuth.ts:508`) — clicking the link from a cold browser logs the
 user in.
 
 **`emailVerifiedAt` gates every write** since launch Phase 5's Increment 3:
@@ -398,27 +407,32 @@ verified-actor gate refuses an unverified account's writes outside the
 recovery routes (see *Account creation*, above).
 
 **A provider's verified claim sets it** (launch Phase 5, increment 2).
-`upsertUser` reads the ID token's `email_verified` — Google sends a boolean,
-Apple the string `"true"`; anything else is unverified
-(`providerEmailVerified`). A verified claim sets `email_verified_at` on a new
-account, and on an existing one that was never verified, without moving an
-earlier time. **An unverified claim that matches an existing account is
-refused** (`UnverifiedProviderEmailError`, redirect
-`/login?error=unverified_provider_email`, no session minted), because
-matching by email alone would hand that account to whoever controls the
-unverified claim; on a new account it is created unverified.
+`providerEmailVerified` (`artifacts/api-server/src/lib/signInIdentities.ts`) reads the ID token's
+`email_verified` — Google sends a boolean, Apple the string `"true"`; anything
+else is unverified. A verified claim sets `email_verified_at` on a new account
+(made only by `POST /auth/pending-identity/create`, `routes/auth.ts:895`; the
+callback no longer creates accounts) and, in `resolveProviderSignIn`
+(`signInIdentities.ts:274`), on an existing one that was never verified,
+without moving an earlier time. **An unverified claim that matches an existing
+account is refused** (`resolveProviderSignIn` returns `{ kind:
+"unverified_email" }`, `signInIdentities.ts:248`; the callback redirects
+`/login?error=unverified_provider_email`, `routes/auth.ts:459-461`, no session
+minted), because matching by email alone would hand that account to whoever
+controls the unverified claim; on a new account it is created unverified.
+`resolveProviderSignIn` also writes `lastSignInAt` for a connected identity
+(`:238`) before the session step.
 
 ## Password reset
 
-`POST /auth/forgot-password` (`localAuth.ts:315-365`) →
-`POST /auth/reset-password` (`localAuth.ts:367-440`).
+`POST /auth/forgot-password` (`localAuth.ts:379`) →
+`POST /auth/reset-password` (`localAuth.ts:421`).
 
 - Always returns the same generic confirmation regardless of whether the
-  email matches an account (`GENERIC_RESET_MESSAGE`, `localAuth.ts:313`) —
+  email matches an account (`GENERIC_RESET_MESSAGE`, `localAuth.ts:377`) —
   no account-existence disclosure. A suspended account is sent nothing,
   behind the same reply, and reset refuses a suspended owner's link before
   claiming it (§ Suspension).
-- Rate-limited by IP (`localAuth.ts:34-35,319-327`).
+- Rate-limited by IP (`localAuth.ts:44-45,383-386`).
 - **An account with no password yet (made by Google or Apple sign-in) gets
   the link too**, and following it sets its first password (#800): the
   sign-in refusal for an unconfirmed provider email points here, and before
@@ -426,8 +440,8 @@ unverified claim; on a new account it is created unverified.
   signed-in account can also add a first password with
   `POST /auth/set-password` (below).
 - Token: 32 random bytes, SHA-256 hash stored, fixed expiry
-  (`localAuth.ts:348`), row in `passwordResetTokensTable`
-  (`lib/db/src/schema/auth.ts:86-97`). The exact duration is already
+  (`RESET_TTL_MS`, `artifacts/api-server/src/lib/accountEmails.ts`), row in `passwordResetTokensTable`
+  (`lib/db/src/schema/auth.ts:159`). The exact duration is already
   user-facing product copy on `ForgotPassword.tsx`, not just an internal
   config value.
 - On successful reset: **atomically single-use** (launch Phase 5,
@@ -441,9 +455,9 @@ unverified claim; on a new account it is created unverified.
   `artifacts/api-server/src/lib/auth.ts`, covering the indexed `sessions.userId` column and the
   legacy `sess->'user'->>'id'` JSON path (also security-model.md's C8).
 
-**`POST /auth/set-password`** (`localAuth.ts:613-670`) is a distinct,
+**`POST /auth/set-password`** (`localAuth.ts:874`) is a distinct,
 authenticated in-session path: requires the *current* password only if one
-already exists (`localAuth.ts:650-661`), so an OAuth-only user can set a
+already exists (`localAuth.ts:912-919`), so an OAuth-only user can set a
 first local password with no current-password check — this is how a
 Google/Apple user adds a local-login fallback. It **ends every other session
 of the user** in the same transaction as the write and keeps the caller's
@@ -509,7 +523,10 @@ recovery after an interruption and an admin's Retry all pass the same check.
 - **Still sent:** the two suspension notices, `support_ack`, billing
   (`billing_payment_action`, `billing_renewal_reminder`, `billing_card_updated`,
   `access_revoked`; Q21) and account lifecycle
-  (`account_deletion_scheduled`, `account_deletion_cancelled`; Q22). Every
+  (`account_deletion_scheduled`, `account_deletion_cancelled`; Q22), the
+  report notices (`report_owner_notice`, `report_outcome`) and the
+  support-viewing asks (`support_access_request`, `support_access_approved`).
+  Every
   other kind, and a job with no kind, is held back.
 - **Held-back mail is dropped for good** (Q23): nothing replays it on
   reinstatement.
@@ -544,8 +561,9 @@ cancelled.
 The block has two layers:
 
 - **Every sign-in door refuses a suspended account**: local sign-in (403
-  `ACCOUNT_SUSPENDED`), Google and Apple sign-in (decided before the upsert
-  writes anything; redirect `/login?error=account_suspended`), and provider
+  `ACCOUNT_SUSPENDED`), Google and Apple sign-in (decided before anything is attached or
+  created: `resolveProviderSignIn` changes nothing for a suspended account and the
+  session step refuses; redirect `/login?error=account_suspended`), and provider
   linking. Every door creates its session through `createSignInSession`
   (`artifacts/api-server/src/lib/auth.ts`). That function reads `suspended_at` `FOR SHARE` and
   inserts the session in one transaction, so it serializes with
@@ -663,8 +681,8 @@ The callers:
   `DELETION_IN_PROGRESS` after that). Keeping makes the content live
   again; what had been deleted by hand stays deleted, and sessions are not
   restored. `GET /users/me/deletion` reads the pending request.
-- **An admin's removal** — the user editor's "Delete User", confirmed by
-  "Confirm Hard Delete" (`DELETE /admin/users/:id?hard=true`) purges at once
+- **An admin's removal** — the member sheet's "Delete member" (Content tab), confirmed by the
+  dialog's "Confirm Hard Delete" / "Delete Forever" (`DELETE /admin/users/:id?hard=true`) purges at once
   (`adminPurgeNow(id, { takeOver: true })`). It takes over a member's own
   pending request, so the admin rule applies to their contributions. A
   failed stage is recorded and answered with a 500 naming the stage, and
@@ -708,7 +726,7 @@ removes it. **Admin takedown** (R9): `POST /admin/content/takedown` with a
 recorded reason (`artifacts/api-server/src/lib/contentTakedown.ts`) does the same to any member's
 meme or photo, live or still restorable, clears a taken-down profile photo
 from the account, never touches quarantined content (it is evidence), and
-writes a `content_takedown` admin action. Its control is on Image Trace.
+writes a `content_takedown` admin action. Its control is on Image Trace and, for a profile photo, the member sheet's Account tab.
 
 ### A member's picture
 
@@ -744,7 +762,7 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   because no job worker runs there.
 - **Google's picture is offered, then copied in on Confirm.** A Google
   sign-in keeps the picture's address in its server-side session only
-  (`SessionData.providerPicture`, `artifacts/api-server/src/routes/auth.ts`);
+  (`SessionData.providerPicture`, `artifacts/api-server/src/lib/auth.ts:43`);
   nothing is fetched then. The web app asks `GET /users/me/provider-picture-offer`
   and, when it answers `offer: true`, asks once "Use your Google picture as your
   photo?" with the photo confirmation (launch Phase 14, increment 5; David's
@@ -753,7 +771,9 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   (`artifacts/api-server/src/lib/providerPicture.ts`): Google's image host over
   https only, no redirects, a timeout and a 5 MB cap, then the full upload
   pipeline, which records the confirmation before the moderation scans. Either
-  answer ends the offer for that sign-in, and "Cancel" changes nothing on the
+  answer ends the offer for that sign-in — except an accept answered `paused`
+  (paid AI work paused, #1928), which puts the offer back (`routes/users.ts`,
+  `returnProviderPicture`; `OFFER_WAITS` in `artifacts/api-server/src/lib/providerPicture.ts`) — and "Cancel" changes nothing on the
   account, so a later Google sign-in may offer again. The provider URL is never
   stored on the account or served. The offer is made only to a member it could
   apply to: an adult with no photo who never removed one or had one taken
@@ -794,7 +814,7 @@ groups, each a landing target `/profile#<id>` (`src/lib/profileLanding.ts`):
 **You** (`#you`: picture, display name, pronouns, first and last name, the
 handle), **Account** (`#account`: email and its change, sign-in methods and
 password, Sign Out and the admin-only session controls), **Membership and
-credits** (`#membership`), **Email and notifications** (`#email`, which every
+Hypium** (`#membership`), **Email and notifications** (`#email`, which every
 email footer links to) and **Delete account** (`#delete-account`).
 
 There is no edit mode. Its rules:
@@ -879,10 +899,13 @@ There is no edit mode. Its rules:
 - **Agreeing to the Terms and acknowledging the Privacy page is recorded**
   (launch Phase 14, increment 4; plan S-b): one `legal_acceptances` row per
   (account, document, version) with its time, document `terms` or
-  `privacy`; the unique index makes a repeated acceptance of one version add
+  `privacy`; the unique index (partial, on rows with no `upload_object_path`) makes a repeated acceptance of one version add
   nothing, and a new version is a new row beside the old. Never updated —
   append-only by convention (the code has no update path; the database does
-  not refuse one) — and removed with the account by cascade.
+  not refuse one) — and removed with the account by cascade. The table also
+  holds photo-confirmation rows (documents `photo` and `friend_photo`, with
+  `upload_object_path`; migration 0182; their own unique index per photo):
+  `lib/db/src/schema/legalAcceptances.ts`.
   No backfill: no account had accepted anything when it shipped.
 - **The current version is the one the page renders**: the legal generator
   writes `lib/db/src/generated/legalVersions.ts` (`CURRENT_LEGAL_VERSIONS`)
@@ -891,11 +914,15 @@ There is no edit mode. Its rules:
   the versions it showed; `checkAcceptance` (`artifacts/api-server/src/lib/legalAcceptance.ts`)
   refuses a missing one (`LEGAL_ACCEPTANCE_MISSING`) or one that is not
   current (`LEGAL_VERSION_OUTDATED`), so an old or invented version is
-  never recorded.
+  never recorded. What counts as accepted is wider than what is
+  recorded: `acceptedLegalVersions()` (`ACCEPTED_LEGAL_VERSIONS`) is the
+  current version and, after an editorial one, the substantive version it
+  follows and any editorial ones between.
 - **New accounts accept at set-up**, a required tick on the onboarding
   screen, recorded in the same transaction as the completion. **Existing
   accounts are asked once**, on `/account/terms` (`GET`/`POST
-  /users/me/legal-acceptance`), and again when either version changes. Until
+  /users/me/legal-acceptance`), and again when either document changes substantively (an editorial version
+  does not ask again). Until
   then they are `terms_unaccepted`: they read everything and act on
   nothing but accepting, leaving, asking for help and cancelling a
   membership; "Not now" lets them keep reading for the browser visit, and
@@ -905,25 +932,28 @@ There is no edit mode. Its rules:
 ## Session management
 
 Server-side opaque tokens in a Postgres `sessions` table — not JWT, no
-client-trusted claims (schema: `lib/db/src/schema/auth.ts:58-70`). `sid` =
-32 random bytes hex-encoded (`auth.ts:139`). A fixed TTL applies to every
+client-trusted claims (schema: `lib/db/src/schema/auth.ts:131`). `sid` =
+32 random bytes hex-encoded (`lib/auth.ts:162`). A fixed TTL applies to every
 session with no "remember me" variant — the same constant is exported from
-`auth.ts:9` and separately re-declared (not imported) inside
-`localAuth.ts`'s `setSessionCookie()` at `localAuth.ts:73`; keep both in
+`lib/auth.ts:13` and separately re-declared (not imported) inside
+`localAuth.ts`'s `setSessionCookie()` at `localAuth.ts:68`; keep both in
 sync if it ever changes. Cookie: `httpOnly, secure, sameSite: "none"`, name
 `"sid"` — `SameSite=None` specifically because the app runs inside the
-Replit preview iframe (`auth.ts:121-123`).
+Replit preview iframe (`setSessionCookie()`, `routes/auth.ts:217`).
 
 **Dual resolution: Bearer header, then cookie fallback**
-(`getSessionId()`, `auth.ts:188-194`; `authMiddleware.ts:65-85`) — works
+(`getSessionId()`, `lib/auth.ts:362`; `authMiddleware.ts:96-103`) — works
 around third-party-iframe cookie partitioning (Chrome/Windows CHIPS drops
 `Set-Cookie` in the Replit canvas preview). A global fetch interceptor
 (`main.tsx`) sends `localStorage["auth_token"]` as a Bearer header on every
 request when present, but **ordinary Google/Apple/local sign-ins never
-write that key** — the only runtime path that does is the wordmark gesture's call to
+write that key** — the runtime paths that do are the wordmark gesture's call to
 dev-admin-login (`Navbar.tsx`), which stores the token that dev-only route
-returns in its JSON body (launch Phase 15, increment 2). A stale Bearer
-session **is** evicted server-side — `authMiddleware.ts:74-85` deletes its
+returns in its JSON body (launch Phase 15, increment 2), and, when support
+viewing was entered with a Bearer token, `exitViewing` in
+`artifacts/overhype-me/src/lib/supportViewing.ts:86`, which stores the admin's
+parked token back through `storeBearerToken`. A stale Bearer
+session **is** evicted server-side — `authMiddleware.ts:105-116` deletes its
 DB row on the next request that presents it — but the server has no way to
 clear the browser's `localStorage` copy itself (no `Set-Cookie`-equivalent
 for that store), so the client keeps sending a token that will keep
@@ -931,7 +961,7 @@ resolving to nothing.
 
 **`req.user` is rebuilt from the DB on every authenticated request** — role,
 admin, and membership are never trusted from the session blob
-(`authMiddleware.ts:88-141`; also security-model.md invariant #3).
+(`authMiddleware.ts:121-132` calling `loadRequestUserRow`/`requestUserOf`, `artifacts/api-server/src/lib/authUser.ts`; also security-model.md invariant #3).
 There is no session-blob exception any more: the captcha flag that used to
 be OR-ed in from the session was retired in launch Phase 5.
 **No sliding expiration** — each session's `expire` is set once at creation
@@ -943,29 +973,34 @@ device just inserts another row. **Every sign-in creates its session
 through `createSignInSession`** (`artifacts/api-server/src/lib/auth.ts`; § Suspension), never by a
 bare `createSession` after an unlocked read. The bulk-revocation paths all
 go through `revokeUserSessions` in the transaction that makes the change:
-a password reset and an admin set-password (all sessions), a member's own
-set-password (all but the caller's), a suspension, and the acceptance of an
-account deletion. The purge's deletion of the user row then cascades to any
+a password reset (all sessions), a member's own
+set-password (all but the caller's), a suspension, the acceptance of an
+account deletion, an admin's `POST /admin/users/:id/sign-out-everywhere`
+(`routes/adminMemberSupport.ts:180`) and `endUnprovenWaysIn`
+(`lib/signInIdentities.ts:121`, Issue #1714; § Sign-in methods). The purge's deletion of the user row then cascades to any
 that remain, via `sessions.userId`'s `ON DELETE CASCADE`. None of them
-revokes selectively, and there is no list of sessions to review.
+revokes selectively, and a member has no list of sessions to review; the
+admin console's member sheet lists a member's live sign-ins (when, method,
+expiry, never the session id; `lib/adminMemberSupport.ts:155`).
 
 ## Role derivation
 
 `role` is never a stored column. It's derived from two independent
 inputs — `usersTable.isAdmin` (a real stored boolean,
-`lib/db/src/schema/auth.ts:22`) and `membershipTier` (itself computed; see
+`lib/db/src/schema/auth.ts:38`) and `membershipTier` (itself computed; see
 [`membership-entitlements.md`](./membership-entitlements.md)) — via
-`deriveUserRole(membershipTier, isAdmin)` (`lib/userRole.ts:35-43`):
+`deriveUserRole(membershipTier, isAdmin)` (`lib/userRole.ts:38-46`):
 admin beats Legendary beats registered beats unregistered.
 
 `authMiddleware` populates **two** role fields on `req.user`:
 `userRole` (uses the admin-mode-aware `isAdmin`, i.e. respects a "view as
 user" toggle) and `realUserRole` (uses `isRealAdmin`, ignoring that
 toggle). **`requireRole()`/`requireAdmin` gate on `realUserRole`
-specifically** (`tierMiddleware.ts:19-58`), never the toggle-able one, so
+specifically** (`tierMiddleware.ts:19-58`; `requireAdmin` is `requireRole("admin")`,
+defined in `routes/admin.ts:99`), never the toggle-able one, so
 backend authorization can never be affected by an admin's own UI view-mode.
 Client-side `useAuth()` mirrors this with `role`/`realRole`
-(`use-auth.ts:20-34,88-89`); the client-only `UserRole` type additionally
+(`lib/replit-auth-web/src/use-auth.ts:41-42,274-275`); the client-only `UserRole` type additionally
 has an `"anonymous"` value for the logged-out case, which the server-side
 type doesn't need (no session ⇒ no `req.user` at all).
 
@@ -1008,14 +1043,40 @@ budget exemption, the test-purchase default and the invite exemption.
 - `artifacts/api-server/src/middlewares/authMiddleware.ts` — `req.user`
   rebuild, Bearer/cookie resolution.
 - `artifacts/api-server/src/lib/userRole.ts` — role derivation.
+- `artifacts/api-server/src/lib/authUser.ts` — the `req.user` rebuild
+  (`loadRequestUserRow`, `requestUserOf`, where `identityFieldsOf` is spread).
+- `artifacts/api-server/src/lib/signInIdentities.ts` — Google/Apple identities:
+  `resolveProviderSignIn`, `endUnprovenWaysIn`, the sign-in methods.
+- `artifacts/api-server/src/lib/accountEmails.ts` — the verify-address and
+  reset-password senders and their link lifetimes.
+- `artifacts/api-server/src/lib/devAdminLogin.ts` — `isDevAdminLoginEnabled`,
+  the gate on the dev-admin login.
+- `artifacts/api-server/src/lib/adminLockoutGuard.ts` — the last-admin guard.
 - `artifacts/api-server/src/middlewares/tierMiddleware.ts` —
-  `requireRole`/`requireAdmin`.
+  `requireRole` (`requireAdmin`, its admin form, is defined in
+  `routes/admin.ts`).
 - `artifacts/api-server/src/lib/profilePicture.ts`,
   `artifacts/api-server/src/lib/profilePhoto.ts` and
   `artifacts/api-server/src/lib/providerPicture.ts` — a member's picture: the one reader, the one setter
   and its removal, and the Google copy ([*A member's picture*](#a-members-picture)).
 - `artifacts/api-server/src/routes/admin.ts` — user PATCH, the hard
   DELETE (the engine's admin removal), verify-email override.
+- `artifacts/api-server/src/routes/adminMemberSupport.ts` — the member sheet's
+  tabs, including a member's live sign-ins and sign-out-everywhere;
+  `artifacts/api-server/src/lib/supportViewing.ts` — sign in as a member, look
+  only.
+- `artifacts/api-server/src/routes/users.ts` — the `/users/me` routes (profile,
+  email change, profile image, the Google picture offer).
+- `artifacts/api-server/src/routes/ageCorrection.ts` — support's correction of
+  a mistyped date of birth.
+- `artifacts/api-server/src/lib/legalAcceptance.ts`,
+  `routes/legalAcceptance.ts` — which versions count, the check, and the
+  `/users/me/legal-acceptance` screen's routes.
+- `artifacts/api-server/src/lib/seedInvites.ts`, `routes/seedInvites.ts`,
+  `artifacts/api-server/src/lib/seedParticipation.ts` — seed invites and the participation (`uninvited`)
+  read.
+- `artifacts/api-server/src/lib/profilePhotoCheck.ts` — the photo check that
+  gates the profile-photo setter.
 - `artifacts/api-server/src/lib/eligibility.ts` and
   `middlewares/requireEligibleActor.ts` — the account states and the gate.
 - `artifacts/api-server/src/routes/onboarding.ts`, `artifacts/api-server/src/lib/captcha.ts` —
@@ -1040,5 +1101,9 @@ budget exemption, the test-purchase default and the invite exemption.
   `pages/VerifyEmail.tsx`, `pages/AccountDeletion.tsx`,
   `pages/AccountSuspended.tsx`, `components/account/DeleteAccountSection.tsx`,
   `components/admin/AccountDeletionsPanel.tsx`, `artifacts/overhype-me/src/lib/setup-redirect.ts`.
+- Frontend, Profile's Account group: `components/profile/EmailAddressCard.tsx`
+  (the email card and its change), `components/profile/SignInCard.tsx`
+  (connected sign-ins and the password); `artifacts/overhype-me/src/lib/bearerToken.ts`
+  — the `auth_token` Bearer slot.
 - For everything about *what a session/role is trusted for* rather than
   *how it's produced*: [`security-model.md`](./security-model.md#authentication--sessions).

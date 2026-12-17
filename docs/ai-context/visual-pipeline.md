@@ -1093,8 +1093,9 @@ candidate is preflighted at generation time through
 (Codex P2, PR #231 doc-review) — so "pickable" proves the candidate's own
 scene+bubbles fit their own pools **in isolation**, never that the eventual
 *combined* save will succeed. The real, authoritative gate is the **same**
-validator running again at actual Save time (`admin.ts`/`reviews.ts`, against
-the full submitted override) — one function, two call sites, so there's no
+validator running again at actual Save time (`gags/gagStore.ts` when a
+gag's content is written, and `gags/fold.ts` when a cast is folded, against
+the full submitted content) — one function, two call sites, so there's no
 second formula to drift, but a candidate marked pickable can still fail Save
 if the rest of the VSO is already near its own budget ceiling. Future work
 should not read "pickable" as removing the need for that final save-time
