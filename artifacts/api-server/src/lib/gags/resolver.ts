@@ -240,6 +240,11 @@ export function exampleImagePath(attemptId: number): string {
   return `/api/member-pictures/examples/${attemptId}/image`;
 }
 
+/** The address of an offered example's saved copy with its face cut-out baked in (#1910): served while the example is offered and has a placement. */
+export function exampleCutoutPath(attemptId: number): string {
+  return `/api/member-pictures/examples/${attemptId}/cutout`;
+}
+
 export class GagNotAvailableError extends Error {
   constructor(public readonly factId: number, public readonly gagId: number | null) {
     super(gagId == null ? `Fact ${factId} has no available gag.` : `Gag ${gagId} is not available on fact ${factId}.`);

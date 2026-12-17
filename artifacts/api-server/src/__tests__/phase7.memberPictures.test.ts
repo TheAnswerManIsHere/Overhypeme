@@ -777,6 +777,39 @@ describe("Phase 7 inc 2: the member's routes", () => {
     assert.equal(gone.headers["x-origin-cache-control"], undefined);
   });
 
+  it("the gag chooser gets an example with a placed oval as its saved copy, the oval baked in; one with none, as the picture (#1910)", async () => {
+    const userId = await newMember(1);
+    const { factId, gagIds } = await liveFact();
+    const examples = await giveExampleSet(factId, gagIds[0]!, {}, "approved");
+    for (const id of [examples.male, examples.female]) {
+      await db.update(imagePromptAttemptsTable).set({ generatedImageObjectPath: await photos.seed(null) }).where(eq(imagePromptAttemptsTable.id, id));
+    }
+    const options = await request(app(userId)).get(`/api/facts/${factId}/picture-options`);
+    assert.equal(options.status, 200);
+    const shown = options.body.gags[0].examples as { male: string; female: string };
+    // giveExampleSet places an oval on the male example only.
+    assert.equal(shown.male, `/api/member-pictures/examples/${examples.male}/cutout`);
+    assert.equal(shown.female, `/api/member-pictures/examples/${examples.female}/image`);
+
+    const copy = await request(app(null)).get(shown.male);
+    assert.equal(copy.status, 200);
+    assert.equal(copy.headers["content-type"], "image/jpeg");
+    assert.equal(copy.headers["x-origin-cache-control"], "public, max-age=300, s-maxage=300");
+    const bare = await request(app(null)).get(`/api/member-pictures/examples/${examples.male}/image`);
+    assert.notDeepEqual(copy.body, bare.body, "the oval is baked in");
+    assert.deepEqual((await request(app(null)).get(shown.male)).body, copy.body, "the same saved copy each time");
+    const records = await db.select({ kind: imageProvenanceTable.kind }).from(imageProvenanceTable)
+      .where(and(eq(imageProvenanceTable.attemptId, examples.male), eq(imageProvenanceTable.kind, "ai_marked")));
+    assert.equal(records.length, 1, "the copy has its own provenance record, made once");
+
+    // No placement, or no longer offered: nothing to show at this address.
+    assert.equal((await request(app(null)).get(`/api/member-pictures/examples/${examples.female}/cutout`)).status, 404);
+    await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, factId));
+    const gone = await request(app(null)).get(shown.male);
+    assert.equal(gone.status, 404);
+    assert.equal(gone.headers["cache-control"], "no-store");
+  });
+
   it("the public example route refuses a draft example and a removed gag's example", async () => {
     const { factId, gagIds } = await liveFact(["{NAME} one.", "{NAME} two."]);
     const approved = await giveExampleSet(factId, gagIds[0]!, {}, "approved");
@@ -795,7 +828,7 @@ describe("Phase 7 inc 2: the member's routes", () => {
     assert.equal((await get(approved.male)).status, 200);
   });
 
-  it("the command answers 202 then 200 for the same id, refuses in words, and a failed picture says its credit was returned", async () => {
+  it("the command answers 202 then 200 for the same id, refuses in words, and a failed picture says its Hy was returned", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const uploadKey = await photos.seed(userId);
@@ -810,7 +843,7 @@ describe("Phase 7 inc 2: the member's routes", () => {
     const broke = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).send({ ...body, requestId: `req-${randomUUID()}` });
     assert.equal(broke.status, 402);
     assert.equal(broke.body.error, "no_credit");
-    assert.match(broke.body.message, /no credits/);
+    assert.match(broke.body.message, /no Hypium/);
 
     const attemptId = first.body.picture.attemptId as number;
     await prompt(attemptId);
@@ -1301,9 +1334,14 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const { factId } = await liveFact();
     const { attemptId } = await requestMemberPicture(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone() }));
     await deliverIt(attemptId);
-    const [prov] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.attemptId, attemptId));
-    assert.ok(prov, "a provenance record");
-    assert.ok(!("memberConsent" in ((prov!.snapshot as { attempt: Record<string, unknown> }).attempt)), "no consent in the provenance snapshot");
+    // Every provenance row of the attempt, in no particular order: the picture's own (`ai_render`,
+    // which snapshots the attempt) and its marked copy's (`ai_marked`, which snapshots only the marks).
+    // Reading whichever came back first read the marked copy's now and then (Issue #1853).
+    const provs = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.attemptId, attemptId));
+    const render = provs.find((p) => p.kind === "ai_render");
+    assert.ok(render, "the picture's provenance record");
+    assert.ok((render!.snapshot as { attempt?: Record<string, unknown> }).attempt, "it snapshots the attempt");
+    for (const p of provs) assert.ok(!JSON.stringify(p.snapshot).includes("memberConsent"), `no consent in the ${p.kind} provenance snapshot`);
 
     const fks = await db.execute(sql`SELECT count(*)::int AS n FROM pg_constraint WHERE conrelid = 'someone_permission_events'::regclass AND contype = 'f'`);
     assert.equal((fks.rows[0] as { n: number }).n, 0, "no foreign key to cascade through");

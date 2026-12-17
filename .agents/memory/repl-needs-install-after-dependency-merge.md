@@ -20,6 +20,16 @@ conclusion from a failing check, then re-run the check. On PR #472 this
 installed 78 packages and turned the failing gate straight to
 `generate:help --check: up to date (16 files)`.
 
+**A page answering 200 proves nothing about a new web dependency.** On PR
+#1909 (2026-12-15) the close-out sync skipped the install, the post-merge
+check `GET /checkout` answered 200, and David's first UAT step hit Vite's
+overlay: `Failed to resolve import "@stripe/stripe-js/pure"`. The dev server
+serves the page shell whatever its modules do. So after any merge that
+changes `pnpm-lock.yaml`, the close-out request installs before restarting
+the workflows, and a check of a page with a new client dependency fetches
+the module itself on the dev site (the `.tsx` path under `/src/...`, which Vite
+should answer with the import error — not yet measured on the Repl), not the page address.
+
 **Diagnose before installing, though.** Two things are worth checking first,
 because they change how you report it:
 

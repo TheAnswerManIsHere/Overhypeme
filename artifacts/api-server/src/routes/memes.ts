@@ -1,3 +1,4 @@
+import { memeMadeWithAi } from "../lib/madeWithAi";
 import { can, requireFeature } from "../lib/featureAccess";
 import { settleItemStatus, statusAnswer, withItemStatus } from "../lib/itemStatus";
 import { isPermalinkSlugShape } from "../lib/permalinkSlug";
@@ -15,6 +16,7 @@ import {
   SaveMemeBody,
 } from "../lib/validators/memeBuilder";
 import { createMemeRecord, CreateMemeError } from "../lib/createMemeRecord";
+import { recordMemeMadeFromFact } from "../lib/activity";
 import { z } from "zod";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { ownedAiImageServedPath } from "../lib/objectAccess";
@@ -33,7 +35,7 @@ import { requireAdmin } from "./admin";
 import { getUploadImageMetadata } from "./storage";
 import { CACHE, setPublicCache, setPublicCors, checkConditional, setNoStore } from "../lib/cacheHeaders";
 import { itemAccess, itemByteAccess, memeItem, publiclyListable } from "../lib/memeVisibility";
-import { RESTORED, deletionStamp, liveContent, publicHandleOf, restorable } from "../lib/contentVisibility";
+import { RESTORED, deletionStamp, legendaryMarkOf, liveContent, publicHandleOf, restorable } from "../lib/contentVisibility";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 
 const router: IRouter = Router();
@@ -264,6 +266,8 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   let createdByName: string | null = null;
   // The creator page the name links to (launch Phase 6, increment 5).
   let createdByHandle: string | null = null;
+  // The maker carries the Legendary mark (Phase 17, increment 5).
+  let createdByLegendary = false;
 
   if (!factText) {
     const [fact] = await db
@@ -275,12 +279,13 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     let creatorPronouns: string | null = null;
     if (meme.createdById) {
       const [user] = await db
-        .select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns, handle: publicHandleOf() })
+        .select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns, handle: publicHandleOf(), legendary: legendaryMarkOf() })
         .from(usersTable)
         .where(and(eq(usersTable.id, meme.createdById), eq(usersTable.isActive, true)))
         .limit(1);
       createdByName = user?.displayName ?? null;
       createdByHandle = user?.handle ?? null;
+      createdByLegendary = user?.legendary === true;
       creatorPronouns = user?.pronouns ?? null;
     }
 
@@ -290,12 +295,13 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
       : (fact?.canonicalText ?? fact?.text ?? "");
   } else if (meme.createdById) {
     const [user] = await db
-      .select({ displayName: usersTable.displayName, handle: publicHandleOf() })
+      .select({ displayName: usersTable.displayName, handle: publicHandleOf(), legendary: legendaryMarkOf() })
       .from(usersTable)
       .where(and(eq(usersTable.id, meme.createdById), eq(usersTable.isActive, true)))
       .limit(1);
     createdByName = user?.displayName ?? null;
     createdByHandle = user?.handle ?? null;
+    createdByLegendary = user?.legendary === true;
   }
 
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
@@ -314,6 +320,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     createdById: meme.createdById ?? null,
     createdByName,
     createdByHandle,
+    createdByLegendary,
     originalWidth: meme.originalWidth ?? null,
     originalHeight: meme.originalHeight ?? null,
     uploadFileSizeBytes: meme.uploadFileSizeBytes ?? null,
@@ -390,6 +397,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
       uploadFileSizeBytes: m.uploadFileSizeBytes ?? null,
+      madeWithAi: memeMadeWithAi(m.imageSource),
       ...reactionFields(m.reactionCounts, viewerReactions.get(m.id), ownsItem(m.createdById, userId)),
     })),
   });
@@ -613,10 +621,16 @@ router.patch("/memes/:slug/visibility", async (req: Request, res: Response) => {
     }
   }
 
-  await db
-    .update(memesTable)
-    .set({ isPublic: parsed.data.isPublic })
-    .where(and(eq(memesTable.id, meme.id), liveContent(memesTable)));
+  await db.transaction(async (tx) => {
+    const [changed] = await tx
+      .update(memesTable)
+      .set({ isPublic: parsed.data.isPublic })
+      .where(and(eq(memesTable.id, meme.id), liveContent(memesTable)))
+      .returning({ id: memesTable.id });
+    // Made public for the first time: its fact's submitter is told, once per meme, if it is genuinely open
+    // (Phase 17 plan 1, increment 6). Made public again later writes nothing more.
+    if (changed && parsed.data.isPublic && !meme.isPublic) await recordMemeMadeFromFact(tx, meme.id);
+  });
   setNoStore(res);
   res.json({ isPublic: parsed.data.isPublic });
 });

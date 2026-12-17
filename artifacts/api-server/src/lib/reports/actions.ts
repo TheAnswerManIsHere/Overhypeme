@@ -8,6 +8,7 @@
  * item: no dismissal, lift or restoration releases it (`liftRestrictions`
  * never lifts one), and every handling copy of the item is marked governed.
  */
+import { returnCreditsUnderReport } from "../memberPictures/removalReturn";
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
@@ -31,7 +32,8 @@ import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
-import { positiveInt } from "./targets";
+import { positiveInt, reportActivityData } from "./targets";
+import { recordActivity } from "../activity";
 import { ReportActionError, auditFactId, insertReportAudit, record, type Tx } from "./common";
 import { acceptNoticeIn } from "./copyright";
 import { discoverCopies, enterCopyBoundary, isIntimate } from "./copyMatching";
@@ -132,6 +134,10 @@ async function liftForReport(tx: Tx, report: ContentReport, adminId: string, rea
  */
 async function settleDecided(tx: Tx, report: ContentReport): Promise<void> {
   await settleLifted(tx, [{ kind: report.targetKind, key: report.targetKey }, ...report.knownCopies]);
+  // Every Overhype the decision now removes returns its credit, once, in this transaction (Phase 17 plan 1,
+  // Amendment 1, C): the reported one (a hold placed at intake included), its known copies and same-photo
+  // pictures, private ones too. A dismissal lifted them first, so it returns nothing.
+  await returnCreditsUnderReport(tx, report.id);
 }
 
 /** Close in `tx`; the report's existing handling copies take the Q13 deadline (a later one takes it at publish). */
@@ -147,6 +153,18 @@ async function close(tx: Tx, report: ContentReport, adminId: string, resolution:
   }
   // The decision is recorded: the item's and its copies' status records now say what was decided.
   await settleDecided(tx, report);
+  // A member who reported it is told whether action was taken, never what was done to whom (Phase 17 plan 1,
+  // increment 6), with the decision.
+  if (report.intake === "member" && report.reporterUserId) {
+    await recordActivity(tx, {
+      userId: report.reporterUserId, kind: "report_outcome", key: `report:${report.id}:outcome`,
+      data: {
+        ...reportActivityData(report.id, report.targetKind, report.targetKey, report.targetSnapshot as Record<string, unknown> | null),
+        actionTaken: resolution === "upheld" || resolution === "child_safety",
+      },
+      at: now,
+    });
+  }
 }
 
 function notMinor(report: ContentReport): void {

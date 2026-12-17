@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 import { PhotoConfirmationProvider, pageReload } from "./PhotoConfirmationProvider";
 import { FocusedDialog } from "./FocusedDialog";
@@ -34,6 +34,10 @@ class Boundary extends Component<{ children: ReactNode }, { crashed: boolean }> 
 
 describe("PhotoConfirmationProvider: the dialog's code failing to load", () => {
   const realFetch = window.fetch;
+  // The real dialog's code, compiled once up front and outside the mock, so a test's own load of it
+  // is quick; compiling it inside findBy's one-second wait outran that wait on a loaded runner (Issue #1871).
+  // A failed load in the mock above still fails: this does not go through it.
+  beforeAll(async () => { await vi.importActual("./PhotoConfirmationDialog"); });
   afterEach(() => { window.fetch = realFetch; globalThis.fetch = realFetch; chunk.failuresLeft = 0; vi.restoreAllMocks(); });
 
   // First in the file: the dialog's code never loads here, and once a later test has
@@ -58,7 +62,8 @@ describe("PhotoConfirmationProvider: the dialog's code failing to load", () => {
     const fallback = await screen.findByTestId("photo-confirmation-load-failed");
     const cancel = screen.getByTestId("photo-confirmation-load-cancel");
     const retry = screen.getByTestId("photo-confirmation-load-retry");
-    expect(document.activeElement).toBe(cancel);
+    // Focus moves in from the fallback's own effect, which can run after findBy resolves (Issue #1871).
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
 
     const key = (k: string, shiftKey = false) =>
       document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true }));

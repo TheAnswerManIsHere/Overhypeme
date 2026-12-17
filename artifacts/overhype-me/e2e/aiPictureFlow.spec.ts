@@ -13,75 +13,15 @@
  * `phase7.overhypes.*.test.ts`).
  */
 import { confirmPhoto } from "./helpers/photoConfirmation";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { NO_REACTIONS, factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
+import { FACT_ID, FACT_TEXT, SLUG, PIXEL, SOMEONE_ELSE_OFFERED, TICK, json, overhypePage, stubOverhypes, upload } from "./helpers/overhypeStubs";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
+import { anyLineOf } from "./helpers/voiceLines";
+import { boxOf } from "./helpers/box";
 
-const FACT_ID = 1331;
-const FACT_TEXT = "{NAME} out-lifted the forklift.";
-const SLUG = "rexlift01";
-const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
-
-const json = (route: Route, body: unknown, status = 200) =>
-  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-
-const upload = (objectPath: string) => ({
-  objectPath, width: 800, height: 800, isLowRes: false, fileSizeBytes: 1, createdAt: "2026-01-01T00:00:00Z",
-  transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false,
-});
-
-/** The Overhype's state as the server returns it: its shape and drawn identity are the command's. */
-const picture = (status: "drawing" | "done", sent: Record<string, unknown>) => ({
-  attemptId: 5, factId: FACT_ID, status, reason: null, creditReturned: false,
-  aiImageId: status === "done" ? 77 : null,
-  imageUrl: status === "done" ? "/api/memes/ai-user/image?storagePath=pic.png" : null,
-  aspectRatio: sent["aspectRatio"], caption: null,
-  drawnAs: { name: (sent["subject"] as { name?: string }).name ?? "Alex", pronouns: (sent["subject"] as { pronouns?: string }).pronouns ?? null },
-  slug: status === "done" ? SLUG : null, createdAt: "2026-11-27T00:00:00Z",
-});
-
-/** The Overhype's own page, as its owner or a visitor reads it. */
-const overhypePage = (owner: boolean) => ({
-  slug: SLUG, factId: FACT_ID, factText: "Rex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,
-  aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
-  id: 77, ...NO_REACTIONS,
-  ...(owner ? { aiImageId: 77, drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false } : {}),
-});
-
-/** The server's answer when Someone Else is offered (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1). */
-const TICK = { version: "2026-12-03", person: "I know them personally, I have their permission, and they're 18 or older.", pet: "I have permission from their owner to use this photo." };
-const SOMEONE_ELSE_OFFERED = { available: true, reason: null, message: null, tick: TICK };
-
-/** Stubs every route the Overhype page, its own page and the builder read; the Overhype draws until `finish()`. */
-async function stubOverhypes(page: Page, opts: { finished?: boolean; someoneElse?: unknown } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
-  const commands: Array<Record<string, unknown>> = [];
-  let done = false;
-  const state = () => picture(done ? "done" : "drawing", commands[0]!);
-  await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/rex.jpg", subjectCheck: { state: "checked", subject: "pet" } }));
-  await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, { uploads: [upload("/objects/uploads/rex.jpg")], nextCursor: null }));
-  await page.route(/\/api\/storage\/objects\//, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(/\/api\/memes\/ai-user\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, {
-    images: opts.finished ? [{ id: 77, storagePath: "pic.png", permalinkSlug: SLUG }] : [], nextCursor: null,
-  }));
-  await page.route(/\/api\/look-styles$/, (r) => json(r, []));
-  await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
-    gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", examples: { male: null, female: null, pet: null } }],
-    choice: false, credits: 3, nextIsFree: false, someoneElse: opts.someoneElse ?? SOMEONE_ELSE_OFFERED,
-  }));
-  await page.route(new RegExp(`/api/facts/${FACT_ID}/member-pictures$`), (r) => {
-    commands.push(r.request().postDataJSON() as Record<string, unknown>);
-    return json(r, { picture: state(), credits: 2 }, 202);
-  });
-  await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: commands.length ? [state()] : [], credits: 2 }));
-  await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: state(), credits: 2 }));
-  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
-  await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
-  return { commands, finish: () => { done = true; } };
-}
 
 async function wizardDraft(page: Page): Promise<Record<string, unknown>> {
   return page.evaluate((id) => JSON.parse(window.sessionStorage.getItem(`pending_meme_wizard_v2::${id}`) ?? "{}"), String(FACT_ID));
@@ -137,7 +77,8 @@ test("the builder's picker has Photos and Overhypes tabs; an empty Overhypes tab
   await page.goto(`/facts/${FACT_ID}/meme`);
   await expect(page.getByTestId("picker-tab-photos")).toHaveAttribute("aria-selected", "true");
   await page.getByTestId("picker-tab-overhypes").click();
-  await expect(page.getByTestId("overhypes-empty")).toHaveText(/You haven't Overhyped this fact yet\./);
+  // A rotating voice line: any of its lines may show (Issue #1877).
+  await expect(page.getByTestId("overhypes-empty")).toHaveText(anyLineOf("builderNoOverhype"));
   await page.getByTestId("overhypes-empty-link").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`));
 });
@@ -401,8 +342,8 @@ test("an older Overhype's \"Made with AI\" label sits on the picture's lower-lef
       await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(shape.w);
       const label = page.getByTestId("made-with-ai");
       await expect(label).toBeVisible();
-      const pic = (await image.boundingBox())!;
-      const tag = (await label.boundingBox())!;
+      const pic = (await boxOf(image));
+      const tag = (await boxOf(label));
       const where = `${viewport.width}px wide, a ${shape.w}×${shape.h} picture`;
       expect(tag.y, `the label is inside the picture, ${where}`).toBeGreaterThanOrEqual(pic.y);
       expect(tag.y + tag.height, `the label's foot is on the picture, ${where}`).toBeLessThanOrEqual(pic.y + pic.height);
@@ -472,3 +413,4 @@ test("on a phone, a long fact shows in full in the share dialog and the name fie
   await next.click();
   await expect(dialog.getByTestId("share-options")).toBeVisible();
 });
+

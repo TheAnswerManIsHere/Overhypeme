@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 2026-12-05
+version: 2026-12-16
 editorial: true
 summary: The agreement between you and the company that runs Overhype.me.
 ---
@@ -54,7 +54,7 @@ The full list of what we allow is in our [Community Guidelines](/guidelines).
 - **You can cancel at any time** from your profile. Your membership then stays active until the end of the period you have paid for and does not renew.
 - If you think you were charged in error, write to support@overhype.me.
 - Where we offer a one-time purchase, its terms are shown when you buy it.
-- **Credits are not refunded when you delete your account.** Credits you bought, or that came with a membership, and have not spent end with your account.
+- **Hypium is not refunded when you delete your account.** Hypium (Hy) you bought, or that came with a membership, and have not spent ends with your account.
 
 ## 7. Copyright complaints
 
@@ -83,7 +83,7 @@ These Terms are governed by the laws of the State of New York and the federal la
 
 ## 13. Changes to these Terms
 
-We may change these Terms. When we do, we will update the version at the top of this page and ask you to accept the new version before you continue using your account. If you do not accept it, you can delete your account.
+We may change these Terms. When we do, we will update the version at the top of this page. When a change is more than a matter of wording, we will ask you to accept the new version before you continue using your account. If you do not accept it, you can delete your account.
 
 ## 14. Contact
 

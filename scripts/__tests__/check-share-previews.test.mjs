@@ -36,3 +36,17 @@ test("the permalinks come from the command line, a fact's carrying the recipient
   assert.deepEqual(t[1].expect, { titleIncludes: "Sam" });
   assert.deepEqual(targets([]), []);
 });
+
+test("an item's image that sets a cookie fails; the home page's is allowed one (launch Phase 17, increment 7)", () => {
+  assert.match(imageFailures("fact", 200, "image/png", "GAESA=x; path=/")[0], /sets a cookie/);
+  assert.deepEqual(imageFailures("home", 200, "image/png", "GAESA=x; path=/", true), []);
+  assert.match(imageFailures("home", 404, "text/html", null, true)[0], /answered 404/);
+});
+
+test("--home checks the home page, whose card is the site card", () => {
+  const t = targets(["--home", "--base", "https://dev.example/"]);
+  assert.deepEqual(t, [{ label: "home page", url: "https://dev.example/", expect: { home: true } }]);
+  const site = parseOg(`<meta property="og:title" content="Overhype.me" /><meta property="og:image" content="https://overhype.me/og-default.png" />`);
+  assert.deepEqual(shellFailures("home", 200, site, { home: true }), []);
+  assert.equal(shellFailures("home", 200, {}, { home: true }).length, 2);
+});

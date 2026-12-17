@@ -176,7 +176,11 @@
    until the notice is dismissed (David's choice, #1611 Q1). From 768px up the
    notice sits at the bottom right, clear of it. */
 @media (max-width: 767px), (max-height: 500px) {
-  body:has([data-testid="analytics-notice"]) #sentry-feedback {
+  /* Not while a bar's own Report a Bug button is on screen
+     (components/feedback/ReportBugButton.tsx): the floating button is then
+     already hidden by that button, and the host also holds the form the bar
+     button opens, which must show (PR #1907 round 1). */
+  body:has([data-testid="analytics-notice"]):not(:has([data-report-bug-inbar])) #sentry-feedback {
     display: none;
   }
 }

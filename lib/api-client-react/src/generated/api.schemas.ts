@@ -267,6 +267,8 @@ export interface FactSummary {
    * @nullable
    */
   submittedByHandle?: string | null;
+  /** The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing. */
+  submittedByLegendary?: boolean;
   createdAt: string;
   /**
    * The fact's real rank, never its position in a response: its place in the tab's
@@ -493,6 +495,8 @@ export interface Comment {
   authorHandle?: string | null;
   /** @nullable */
   authorImage?: string | null;
+  /** The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing. */
+  authorLegendary?: boolean;
   createdAt: string;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
@@ -840,6 +844,8 @@ export interface MemeDetail {
    * @nullable
    */
   createdByHandle?: string | null;
+  /** The account carries the Legendary mark beside its name (its membership, never the admin role); the one thing a public payload says about a member's billing. */
+  createdByLegendary?: boolean;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;

@@ -15,8 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const line = (id: number, kind: MemberCreditLine["kind"], credits: number, balanceAfter: number, picture: MemberCreditLine["picture"] = null): MemberCreditLine =>
-  ({ id, kind, credits, balanceAfter, createdAt: "2026-12-01T12:00:00.000Z", picture });
+const line = (id: number, kind: MemberCreditLine["kind"], credits: number, balanceAfter: number, picture: MemberCreditLine["picture"] = null, facts: MemberCreditLine["facts"] = null): MemberCreditLine =>
+  ({ id, kind, credits, balanceAfter, createdAt: "2026-12-01T12:00:00.000Z", picture, facts });
 
 function renderCard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -45,23 +45,23 @@ describe("CreditsCard", () => {
         line(5, "picture", 0, 5, { state: "returned", slug: null }),
         line(4, "picture", -1, 5, { state: "delivered", slug: "abc123" }),
         line(3, "admin_debit", -1, 6),
-        line(2, "pack_grant", 6, 7),
+        line(2, "pack_grant", 6, 7, null, { purchase: "pack", plan: null, packs: 3, cause: null }),
         line(1, "free_grant", 1, 1),
       ],
     }));
     renderCard();
-    expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("5 credits");
+    expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("5 Hy");
     const t = texts();
-    expect(t[0]).toContain("Overhype didn't render — credit returned");
+    expect(t[0]).toContain("Your Overhype couldn't be made, so we returned the 1 Hy it cost");
     expect(t[0]).toContain("±0");
-    expect(t[1]).toContain("Overhype");
+    expect(t[1]).toContain("You generated an Overhype");
     expect(t[1]).not.toContain("Picture");
     expect(t[1]).toContain("−1");
-    expect(t[2]).toContain("Removed by Overhype support");
-    expect(t[3]).toContain("Credit pack");
+    expect(t[2]).toContain("Overhype support removed Hypium from your account");
+    expect(t[3]).toContain("You bought 3 Hypium packs");
     expect(t[3]).toContain("+6");
     expect(t[3]).toContain("balance 7");
-    expect(t[4]).toContain("Free credit for verifying your account");
+    expect(t[4]).toContain("Free Hypium for verifying your account");
     const link = within(screen.getAllByTestId("profile-credits-line")[1]!).getByRole("link");
     expect(link.getAttribute("href")).toBe("/o/abc123");
     expect(within(screen.getAllByTestId("profile-credits-line")[0]!).queryByRole("link")).toBeNull();
@@ -70,23 +70,27 @@ describe("CreditsCard", () => {
   });
 
   it("explains a balance below zero", async () => {
-    stub(() => ({ balance: -2, hasOlder: false, matches: null, lines: [line(2, "reversal", -5, -2), line(1, "pack_grant", 3, 3)] }));
+    stub(() => ({ balance: -2, hasOlder: false, matches: null, lines: [
+      line(2, "reversal", -5, -2, null, { purchase: "membership", plan: "annual", packs: null, cause: "refund" }),
+      line(1, "membership_grant", 3, 3, null, { purchase: "membership", plan: "annual", packs: null, cause: null }),
+    ] }));
     renderCard();
     expect((await screen.findByTestId("profile-credits-below-zero")).textContent).toMatch(/refund or payment dispute.*a new Overhype waits/);
-    expect(texts()[0]).toContain("Taken back after a refund or payment dispute");
+    expect(texts()[0]).toContain("Taken back because your payment for Legendary Annual was refunded");
+    expect(texts()[1]).toContain("Legendary Annual Hypium from this year's membership payment");
   });
 
   it("says so when there are no changes yet", async () => {
     stub(() => ({ balance: 0, hasOlder: false, matches: null, lines: [] }));
     renderCard();
-    expect(await screen.findByText(/^No credit changes yet\./)).toBeTruthy();
+    expect(await screen.findByText(/^No Hypium changes yet\./)).toBeTruthy();
   });
 
   it("shows a retry when the first read fails, and loads on retry", async () => {
     stub((_, call) => (call === 0 ? { status: 500 } : { balance: 1, hasOlder: false, matches: null, lines: [line(1, "free_grant", 1, 1)] }));
     renderCard();
     fireEvent.click(await screen.findByText("Try again"));
-    expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 credit");
+    expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 Hy");
   });
 
   it("Show more asks for more of the newest lines and replaces what is shown with that one reading", async () => {
@@ -99,7 +103,7 @@ describe("CreditsCard", () => {
     expect(texts()).toHaveLength(10);
     fireEvent.click(screen.getByText("Show more"));
     await waitFor(() => expect(texts()).toHaveLength(13));
-    expect(screen.getByTestId("profile-credits-balance").textContent).toBe("13 credits");
+    expect(screen.getByTestId("profile-credits-balance").textContent).toBe("13 Hy");
     expect(texts()[0]).toContain("balance 13");
     expect(fn).toHaveBeenLastCalledWith("/api/me/credits?limit=20", expect.anything());
     expect(screen.queryByText("Show more")).toBeNull();
@@ -120,13 +124,13 @@ describe("CreditsCard", () => {
       ? { balance: 1, hasOlder: false, matches: null, lines: [line(1, "free_grant", 1, 1)] }
       : { balance: 31, hasOlder: false, matches: null, lines: [line(2, "membership_grant", 30, 31), line(1, "free_grant", 1, 1)] }));
     renderCard();
-    expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 credit");
+    expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 Hy");
     await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
-    await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 credits"));
-    expect(texts()[0]).toContain("Membership credits");
+    await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 Hy"));
+    expect(texts()[0]).toContain("Legendary Hypium from a membership payment");
   });
 
-  it("offers Get more credits, to the credit pack, while loading, after a failed read and once loaded (#1502)", async () => {
+  it("offers Get more Hypium, to the Hypium pack, while loading, after a failed read and once loaded (#1502)", async () => {
     const link = () => screen.getByTestId("profile-credits-get-more");
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     const loading = renderCard();
@@ -135,7 +139,7 @@ describe("CreditsCard", () => {
 
     stub(() => ({ status: 500 }));
     const failed = renderCard();
-    await screen.findByText("Couldn't load your credits.");
+    await screen.findByText("Couldn't load your Hypium.");
     expect(link().getAttribute("href")).toBe("/pricing#credits");
     failed.unmount();
 
@@ -143,7 +147,7 @@ describe("CreditsCard", () => {
     renderCard();
     await screen.findByTestId("profile-credits-balance");
     expect(link().getAttribute("href")).toBe("/pricing#credits");
-    expect(link().textContent).toContain("Get more credits");
+    expect(link().textContent).toContain("Get more Hypium");
   });
 
   it("keeps re-reading while a filter is on, so a late grant reaches the balance (PR #1658 round 1)", async () => {
@@ -154,10 +158,10 @@ describe("CreditsCard", () => {
         ? { balance: 1, hasOlder: false, matches: 0, lines: [] }
         : { balance: 31, hasOlder: false, matches: 1, lines: [line(2, "membership_grant", 30, 31)] }));
       renderCard();
-      expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 credit");
+      expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 Hy");
       await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
-      await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 credits"));
-      expect(texts()[0]).toContain("Membership credits");
+      await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 Hy"));
+      expect(texts()[0]).toContain("Legendary Hypium from a membership payment");
     } finally {
       window.history.replaceState(null, "", "/");
     }
@@ -168,7 +172,7 @@ describe("CreditsCard", () => {
     try {
       const fn = stub(() => ({ balance: 9, hasOlder: false, matches: 1, lines: [line(2, "pack_grant", 6, 7)] }));
       renderCard();
-      expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("9 credits");
+      expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("9 Hy");
       expect(String(fn.mock.calls[0]![0])).toContain("q=pack");
       expect(texts()).toHaveLength(1);
       expect(texts()[0]).toContain("balance 7");

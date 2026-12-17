@@ -14,12 +14,30 @@
 ## What it does
 
 Overhype.me has two tiers: **[Registered](../ai-context/glossary.md#registered)** (free — the default for anyone who signs up) and
-**Legendary** (paid — credits every month, no Overhype.me watermark on your
-memes, private memes and no CAPTCHAs when you comment, the list the pricing
-page shows; your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); its AI identity memes went with PuLID in launch
-Phase 4, ledger [`docs/retired/README.md`](../retired/README.md)).
-Legendary can be bought as a recurring subscription or a one-time "Legendary
-for Life" purchase, and an admin can comp it to someone directly.
+**Legendary** (paid). Legendary gives Hypium, every month on Monthly or up
+front on Annual, and the perks the pricing page lists:
+
+<!-- derived: legendary-perks -->
+- No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)
+- Private memes and Overhypes, only you can see them
+- One redo each membership month: return an Overhype you're not happy with and get its Hy back
+- Save up to 200 memes a day <!-- tuning-ok -->
+- No ads
+- No CAPTCHAs when you comment
+<!-- /derived -->
+
+Your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); Legendary's AI identity memes went with PuLID in launch
+Phase 4, ledger [`docs/retired/README.md`](../retired/README.md).
+Legendary is bought as a monthly or annual subscription, and an admin can comp
+it to someone directly. Legendary for Life is no longer sold; a lifetime
+purchase made before that still counts.
+
+Pictures are paid for in **[Hypium](../ai-context/glossary.md#hypium)**, the
+site's currency: "Hypium" on its own, "Hy" after a number, 1 Hy for one
+Overhype. It comes free once, in Hypium packs, or with every Legendary payment,
+and it never expires. Members and admins only ever read that name; the code and
+the data keep an older internal name (`credit_ledger`, `/me/credits`), and a build
+check stops the old word coming back into anything a person reads.
 
 The one thing worth understanding before anything else: **once an account
 exists, nobody sets its tier.** It's computed. At any moment, a user is
@@ -31,22 +49,24 @@ and the computed answer changes on its own. There is no button, script, or
 admin field that sets "Legendary" directly. (The one designed exception,
 [reinstating](../ai-context/glossary.md#reinstate) a [deactivated](../ai-context/glossary.md#deactivate) account, was retired in launch
 Phase 5 with deactivation itself.) (Account creation itself is a separate,
-one-time case — a new account starts Registered or [Unregistered](../ai-context/glossary.md#unregistered) by direct
-choice, never Legendary; see the deep spec for the mechanics.)
+one-time case — every new account starts Registered, never Legendary; see the
+deep spec for the mechanics.)
 
 ## How it works
 
 ### For the visitor / user
 
-Buying Legendary goes through ordinary Stripe Checkout — pick a plan
-(monthly or annual), pay, land back on the profile page as Legendary.
+Buying Legendary, or a Hypium pack, happens on Overhype.me's own checkout
+page, with Stripe's card form embedded in it — pick a plan (monthly or
+annual), pay without leaving the site, land on the profile page as Legendary
+(a pack lands on Pricing with its Hypium).
 Legendary for Life is no longer sold; a lifetime purchase made before that,
 and a lifetime grant from an admin, keep counting exactly as before. From
 there:
 
-- **Cancel** ends the subscription at the end of the current billing period —
+- **Cancel Subscription** ends the subscription at the end of the current billing period —
   access continues until then, exactly as you'd expect.
-- **[Reactivate](../ai-context/glossary.md#reactivate)** undoes a pending cancellation before it takes effect.
+- **[Reactivate Subscription](../ai-context/glossary.md#reactivate)** undoes a pending cancellation before it takes effect.
 - **[Switch to Annual](../ai-context/glossary.md#switch-to-annual)** moves a monthly subscriber to the annual plan with a
   prorated charge shown before confirming — reliably so for the common case
   of a subscription with a single item. See *Boundaries & known limitations*
@@ -71,14 +91,35 @@ there:
 - Holding **two** sources of Legendary at once (say, a lifetime purchase and a
   subscription) means cancelling one doesn't touch the other. Access is lost
   only when the *last* qualifying source goes away.
-- **A lifetime source next to a subscription: the subscription keeps
-  billing, and the card no longer offers its controls.** A member who has a
-  lifetime purchase or an admin's lifetime grant, and no subscription, may
-  still subscribe. Once they hold both, the Membership card shows Legendary
-  for Life, with no Cancel, Reactivate or Switch to Annual, and the server
-  refuses them, and the switch preview, for them too. The subscription goes on charging
-  until it is cancelled some other way, so an admin who grants lifetime to a
-  paying subscriber has not stopped that subscriber's billing.
+- **A lifetime source next to a subscription: the member manages the
+  subscription from their card** (Issue #1870). A member who has a lifetime
+  purchase or an admin's lifetime grant, and no subscription, may still
+  subscribe. Once they hold both, the Membership card still reads Legendary
+  for Life, and below it a *Your subscription* section shows the subscription's
+  plan, price and renewal or end date, the line "Your lifetime membership
+  already covers you. Cancelling this subscription won't change your access.",
+  and the same Cancel, Reactivate and Switch to Annual a plain subscriber has.
+  Its cancel wording says the subscription ends and lifetime access continues;
+  it also says the member keeps the Hypium they have but gets no more from
+  that subscription's renewals, since lifetime itself brings none. The section
+  shows only while the subscription still counts toward membership: once it
+  has ended, or a dispute has disqualified it, the card is the plain Legendary
+  for Life card again, and the server refuses the four actions with the
+  lifetime wording. A subscription a dispute disqualified can still charge at
+  Stripe with no control on anyone's card; that gap is every member's, not a
+  lifetime one. An admin who grants lifetime to a paying subscriber still has
+  not stopped that subscriber's billing; the member can now stop it themselves.
+- **Every member action names the subscription the card showed.** Cancel,
+  Reactivate, the switch preview and the switch each carry it, and a cancel
+  also carries whether its dialog showed the lifetime wording. When either no
+  longer matches what the server selects (a second subscription, a lifetime
+  granted or revoked meanwhile), the server changes nothing and answers
+  "changed", and the card closes the dialog, re-reads, and asks again. A read
+  that changes either while a dialog is open closes it the same way.
+
+If the panel cannot read the membership at all, it says so with a Try again
+button and keeps showing what it last knew; a failed read is never drawn as
+the Free plan.
 
 Occasionally the subscription panel shows an amber notice saying its own
 records "haven't caught up yet" after a change. That's not an error — the
@@ -115,15 +156,15 @@ may already have gone through.
 
 ### For the admin
 
-**Admin → Users → a user's Membership screen** is where membership is managed
+**Admin → Users → a user → Billing** is where membership is managed
 by hand. There is deliberately **no tier dropdown** — an admin cannot type
 "Legendary" into a field. Instead:
 
 - **[Grant Legendary for Life](../ai-context/glossary.md#admin-grant)** creates a recorded grant: who granted it, when,
   and why. It shows up distinctly from a real purchase (no amount, no
   payment id) so nobody mistakes a comp for revenue. It changes nothing at Stripe:
-  a subscription the user already has keeps billing, and its controls leave
-  their card (*For the visitor / user*, above).
+  a subscription the user already has keeps billing, and they can still
+  cancel it from their card (*For the visitor / user*, above).
 - **Revoke** ends that grant. It stays visible in the history, marked
   revoked — a revoke only ends it, never deletes it. History is retained for
   the lifetime of the account. [Deleting the account](../ai-context/glossary.md#account-deletion) — by its owner, after
@@ -139,9 +180,9 @@ by hand. There is deliberately **no tier dropdown** — an admin cannot type
 account it is talking to, separately for test and live mode. Switching between
 test and live is refused, with the reason, unless the target mode's account
 checks out first, and the dev app refuses live mode outright. After a switch,
-memberships and credits bought in the other mode stop counting, and count
+memberships and Hypium bought in the other mode stop counting, and count
 again if it is switched back; nothing is deleted, and free or admin-granted
-credits count in both. Once an account is confirmed, the server still has to
+Hypium counts in both. Once an account is confirmed, the server still has to
 register the webhook Stripe sends its events to (a subscription starting, a
 refund); until that finishes, the status reads **Account verified — Stripe
 setup not finished**, with the step that failed if one did, rather than an
@@ -153,13 +194,13 @@ Once a day, with nobody starting it, the server reads Stripe, compares it with
 our own records in both directions, and puts right what it can, exactly as
 the lost Stripe message would have: access that should have ended is ended,
 access that should exist is restored, a payment never recorded is recorded,
-and credits are granted or taken back to match what was paid or refunded.
+and Hypium is granted or taken back to match what was paid or refunded.
 It also replays the lost messages it safely can. Every change is in the admin
 History. What it cannot fix waits on the panel, each item saying what is
 wrong, why it was not fixed and what to do; each also raises a phone alert
 once, and keeps the site's health check red until a later check confirms it
 is resolved. One kind waits on purpose: if a single run would end access or
-take credits from more than five members (a setting), none of those removals
+take Hypium from more than five members (a setting), none of those removals
 is made and the admin is asked to confirm, since that many at once is more
 likely a fault than a coincidence. **Check now** and a per-item **Repair from
 Stripe** are there for an admin who wants them, never required. Beside it, the
@@ -250,7 +291,7 @@ down.
 - **No member generates anything that costs per render today**, so nothing new
   reaches a member's spend record: the last such path went with PuLID in
   launch Phase 4 (ledger [`docs/retired/README.md`](../retired/README.md)),
-  and paid generation returns in Phase 7, on credits sold as packs and with
+  and paid generation returns in Phase 7, on Hypium sold as packs and with
   membership ([product strategy](../ai-context/product-strategy.md#what-is-paid)). The two spend limitations below
   describe the record as it stands and the gate as it will run again.
 - **Spend recorded during a past pricing outage is permanently missing, and
@@ -297,7 +338,7 @@ down.
   its original plan.
 - **A lost Stripe message is put right by the next daily check, not at
   once.** If Stripe can never deliver a message (a cancellation, a refund, a
-  purchase), the member's access and credits stay as they were until the
+  purchase), the member's access and Hypium stay as they were until the
   daily check finds it, usually within a day; a check that cannot read all of
   Stripe changes nothing and tries again within the hour. What it leaves for
   a person includes removals over the five-member brake, a payment it cannot

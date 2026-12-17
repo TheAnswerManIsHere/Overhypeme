@@ -121,6 +121,11 @@ class ModalErrorBoundary extends Component<ModalErrorBoundaryProps, ErrorBoundar
 // own "sending" / "delivered" / "abandoned"). Issue #1000 increment 3: a
 // held-back email is `failed`, and its Retry must be reachable from here.
 type OutboxStatus = "pending" | "recovering" | "processing" | "done" | "failed";
+const OUTBOX_STATUSES: readonly OutboxStatus[] = ["pending", "recovering", "processing", "done", "failed"];
+export function statusFromSearch(search: string): "" | OutboxStatus {
+  const s = new URLSearchParams(search).get("status");
+  return OUTBOX_STATUSES.includes(s as OutboxStatus) ? (s as OutboxStatus) : "";
+}
 
 /** A row whose life is over until a person acts: no next attempt to show. */
 const isFinished = (status: string): boolean => status === "done" || status === "failed";
@@ -418,7 +423,8 @@ export default function AdminEmailQueue() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState<"" | OutboxStatus>("");
+  // `?status=failed` opens the queue filtered (the dashboard's failed-email links).
+  const [statusFilter, setStatusFilter] = useState<"" | OutboxStatus>(() => statusFromSearch(typeof window === "undefined" ? "" : window.location.search));
   const [retrying, setRetrying] = useState<Set<number>>(new Set());
   const [retryErrors, setRetryErrors] = useState<Record<number, string>>({});
   const [clearing, setClearing] = useState<"done" | "failed" | "pending" | null>(null);
@@ -540,6 +546,7 @@ export default function AdminEmailQueue() {
               <button
                 key={opt.value || "all"}
                 onClick={() => changeFilter(opt.value)}
+                aria-pressed={active}
                 className={`px-2.5 py-1 text-xs font-medium rounded-sm border transition-colors ${
                   active
                     ? "bg-primary text-primary-foreground border-primary"

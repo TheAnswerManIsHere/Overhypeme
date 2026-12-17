@@ -222,6 +222,9 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     const halfHeic = PHONE_HEIC.subarray(0, Math.floor(PHONE_HEIC.length / 2));
     const res = await upload("image/heic", halfHeic);
     assert.equal(res.status, 429, JSON.stringify(res.body));
+    // The limit arrives as a code and data, for the client's words and its Legendary offer (Phase 17, increment 5).
+    assert.equal(res.body.code, "upload_limit_reached");
+    assert.equal(typeof res.body.limit, "number");
     // Both slots are free: the refused request did not keep one.
     const a = reserveHeicSlot();
     const b = reserveHeicSlot();

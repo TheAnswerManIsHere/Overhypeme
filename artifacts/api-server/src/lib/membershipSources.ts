@@ -27,6 +27,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 import {
   deriveEffectiveMembership,
+  effectiveTierForRow,
   qualifySource,
   GRACE_WINDOW_MS,
   type DerivedMembership,
@@ -162,6 +163,7 @@ export async function recomputeMembership(
     .select({
       tier: usersTable.membershipTier,
       validUntil: usersTable.membershipValidUntil,
+      legendarySince: usersTable.legendarySince,
     })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
@@ -182,10 +184,13 @@ export async function recomputeMembership(
   const horizonChanged =
     (user.validUntil?.getTime() ?? null) !== (derived.validUntil?.getTime() ?? null);
 
-  if (tierChanged || horizonChanged) {
+  const nextLegendarySince = legendarySinceAfter(user, nextTier, asOf);
+  const sinceChanged = (user.legendarySince?.getTime() ?? null) !== (nextLegendarySince?.getTime() ?? null);
+
+  if (tierChanged || horizonChanged || sinceChanged) {
     await tx
       .update(usersTable)
-      .set({ membershipTier: nextTier, membershipValidUntil: derived.validUntil })
+      .set({ membershipTier: nextTier, membershipValidUntil: derived.validUntil, legendarySince: nextLegendarySince })
       .where(eq(usersTable.id, userId));
   }
 
@@ -206,6 +211,25 @@ export async function recomputeMembership(
     previousValidUntil: user.validUntil,
     changed: tierChanged || horizonChanged,
   };
+}
+
+/**
+ * The start of the member's uninterrupted Legendary membership after this
+ * derivation (Phase 17 plan 2, C2; migration 0236): the redo's anniversary.
+ * Kept while they were and stay Legendary, whatever source now qualifies them;
+ * set to `asOf` when they become Legendary (a stored Legendary whose horizon
+ * had already passed was lapsed, so rejoining starts anew); cleared when they
+ * stop. Also set when a Legendary member has none yet (a row the earlier
+ * release wrote), which starts their anniversary at this recompute.
+ */
+export function legendarySinceAfter(
+  user: { tier: string; validUntil: Date | null; legendarySince: Date | null },
+  nextTier: MembershipTier,
+  asOf: Date,
+): Date | null {
+  if (nextTier !== "legendary") return null;
+  const wasLegendary = effectiveTierForRow({ membershipTier: user.tier, membershipValidUntil: user.validUntil }, asOf) === "legendary";
+  return wasLegendary && user.legendarySince ? user.legendarySince : asOf;
 }
 
 // ---------------------------------------------------------------------------
@@ -338,6 +362,8 @@ export async function applySubscriptionSource(
   sourceId: number | null;
   /** The status this row carried BEFORE this write, or null when there was no prior row. */
   previousLifecycleStatus: string | null;
+  /** Whether this row was set to end at its period's end BEFORE this write, or null when there was no prior row. */
+  previousCancelAtPeriodEnd: boolean | null;
 }> {
   const token = await nextSourceStateToken(tx);
 
@@ -347,6 +373,7 @@ export async function applySubscriptionSource(
     .select({
       id: membershipEntitlementsTable.id,
       lifecycleStatus: membershipEntitlementsTable.lifecycleStatus,
+      cancelAtPeriodEnd: membershipEntitlementsTable.cancelAtPeriodEnd,
       graceStartedAt: membershipEntitlementsTable.graceStartedAt,
       graceExpiresAt: membershipEntitlementsTable.graceExpiresAt,
       sourceStateAsOf: membershipEntitlementsTable.sourceStateAsOf,
@@ -395,6 +422,7 @@ export async function applySubscriptionSource(
       created: false,
       sourceId: existing.id,
       previousLifecycleStatus: existing.lifecycleStatus,
+      previousCancelAtPeriodEnd: existing.cancelAtPeriodEnd,
     };
   }
 
@@ -422,6 +450,7 @@ export async function applySubscriptionSource(
     created: inserted.length > 0,
     sourceId: inserted[0]?.id ?? null,
     previousLifecycleStatus: null,
+    previousCancelAtPeriodEnd: null,
   };
 }
 

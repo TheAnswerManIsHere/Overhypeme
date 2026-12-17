@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useUploadModeration } from "../hooks/useUploadModeration";
 import { UPLOAD_ERROR_COPY } from "../copy";
+import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
@@ -20,7 +21,7 @@ interface Props {
 export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const { status, error, image, upload, reset } = useUploadModeration();
+  const { status, error, image, upload, reset, failure } = useUploadModeration();
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -91,6 +92,7 @@ export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true 
       {status === "error" && error && (
         <div className="space-y-3">
           <p className="text-sm text-destructive">{UPLOAD_ERROR_COPY[error]}</p>
+          <LimitOffer failure={failure} className="justify-center" />
           <PausedWhenReadOnly>
           <Button type="button" variant="secondary" onClick={() => { reset(); inputRef.current?.click(); }}>
             Try another

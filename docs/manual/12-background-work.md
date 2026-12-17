@@ -50,9 +50,7 @@ pattern rather than inventing a new one. The full contract, including why
 "skipped" and "still running" are first-class states and why the UI never
 imposes a timeout on a legitimately long job, is
 [`async-ui-status.md`](../ai-context/async-ui-status.md) — this chapter
-doesn't restate it. The **[Bulk Media Backfill](../ai-context/glossary.md#bulk-media-backfill)** panel (Admin → Taxonomy
-Health) is a second reference implementation of the same [two-altitude](../ai-context/glossary.md#two-altitudes)
-contract, for the corpus-wide AI-meme backfill queue.
+doesn't restate it.
 
 ### The machinery
 
@@ -60,9 +58,10 @@ Everything rides **one real database table**, not an in-memory queue or a
 separate pub/sub system. That single choice buys the property this whole
 chapter rests on: a crash or a redeploy never loses queued work, and at any
 moment an ordinary SQL query shows the queue's recorded state — what is
-waiting, what has been [claimed](../ai-context/glossary.md#claim), what failed. (Recorded, not live: an
-individual job carries no lease, so a job a crashed worker left behind still
-reads as claimed until a [recovery sweep](../ai-context/glossary.md#recovery-sweep) picks it up. Whether the *workers*
+waiting, what has been [claimed](../ai-context/glossary.md#claim), what failed. (Recorded, not live: a
+claimed job carries a lease its worker keeps renewing, so a job a crashed
+worker left behind still reads as claimed until that lease runs out and a
+[recovery sweep](../ai-context/glossary.md#recovery-sweep) takes it back. Whether the *workers*
 themselves are alive is tracked separately — see the known limitation below.)
 The table's shape and the exact status flow are in
 [`architecture-map.md`](../ai-context/architecture-map.md#async-jobs-and-queues).
@@ -130,7 +129,7 @@ X is still ticking lane Y, N jobs in flight" — because the queue table alone
 can't tell you a worker has died: a `pending` row looks identical whether a
 worker is about to claim it or every worker crashed an hour ago. Admin →
 **[Queue Health](../ai-context/glossary.md#queue-health)** is the fleet-wide view built on those heartbeats, and it's a
-**third** reference implementation of the two-altitude contract above — this
+**second** reference implementation of the two-altitude contract above — this
 time at the level of "is the whole background-work system alive," not one
 queue's items:
 
@@ -201,20 +200,19 @@ elsewhere.
   real contention under load. The current sizing and the reasoning behind it
   are in
   [`architecture-map.md`](../ai-context/architecture-map.md#async-jobs-and-queues).
-- **A crashed job is recovered, but on a deliberate delay.** Work is never silently
-  lost — a job whose process died mid-run is put back in the queue rather than
-  stranded forever. But recovery runs **on a deliberate delay** rather than
-  the moment a job goes quiet, and the wait is not something to plan around:
-  a job must look stuck before the sweep will touch it, and a busy queue
-  pushes that further out. The delay is the safe choice, not an oversight.
-  The app **can** run as
-  several instances at once, and a faster sweep would sometimes grab a job
-  another instance is still legitimately working on — running it twice. For an
-  email, that means a real person gets the message twice. Delayed recovery of
-  a rare crash is the
-  better trade, and the mechanism that would let it be both fast and safe is
-  tracked as follow-up work in
-  [`deferred-work.md`](../engineering/deferred-work.md#code-level-tech-debt).
+- **A crashed job is recovered, but not the moment it goes quiet.** Work is
+  never silently lost — a job whose process died mid-run is put back in the
+  queue rather than stranded forever. A running job's worker keeps renewing
+  its lease; once a crashed worker stops, the lease runs out and the sweep
+  takes the job back. A queue built to pick up safely where an interrupted
+  run stopped (email among them) is taken back a short time after the lease
+  runs out; a queue not built that way still waits a much longer while after
+  the job was claimed. The app **can** run as several instances at once, so
+  a job can be taken back from an instance that was only slow. That run has
+  lost its lease, so the changes it then tries to make are refused, it checks
+  before any paid call, and an email carries a key that stops the provider
+  sending it twice. The exact timings are in
+  [`architecture-map.md`](../ai-context/architecture-map.md#async-jobs-and-queues).
 - **Retention is not an audit log.** Old `done`/`failed` rows are purged after
   a configurable number of days per queue; `async_jobs` is operational state,
   not permanent history.

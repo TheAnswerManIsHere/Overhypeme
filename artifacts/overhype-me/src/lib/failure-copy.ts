@@ -3,7 +3,7 @@
  * @subsystem frontend-shell
  */
 import { READ_ONLY_REFUSED_FULL, isReadOnlyAnswer } from "@/lib/readOnlyCopy";
-import { CREDITS } from "@/lib/creditWord";
+import { HYPIUM } from "@/lib/creditWord";
 
 /** What can be told apart about a failure. Never carries server prose except `memberMessage`. */
 export interface Failure {
@@ -40,7 +40,11 @@ export const TOO_LARGE = "That file is too large. Choose a smaller one and try a
 /** The plain line a surface uses when it has nothing more specific to say: what happened, then the next step. */
 export const TRY_AGAIN: FailureSurface = { fallback: "That didn't work. Try again." };
 
-const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${CREDITS}. Try again later.`;
+/** The day's photo uploads are used up: one line wherever a photo is uploaded. */
+export const UPLOAD_LIMIT_REACHED = "You've reached today's photo upload limit. Try again tomorrow.";
+
+/** Paid AI work is paused (the stop or the tripwire): one line wherever a paid action is refused. */
+export const AI_PAUSED_LINE = `AI pictures are paused for a moment. Nothing was taken from your ${HYPIUM}. Try again later.`;
 const AGREE_TO_TERMS = "Agree to the Terms and acknowledge the Privacy Policy to continue.";
 
 /**
@@ -96,15 +100,16 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   source_hidden: "This picture is hidden while we review a report about it.",
   profile_photo_required: "Add a profile photo to make a meme of yourself.",
   conversion_busy: "Photo conversion is busy. Try again in a moment.",
-  upload_limit_reached: "You've reached today's photo upload limit. Try again tomorrow.",
+  upload_limit_reached: UPLOAD_LIMIT_REACHED,
   render_failed: "This picture couldn't be made into a meme. Try another photo or Overhype.",
   storage_unavailable: "The meme couldn't be saved. Try again.",
   daily_cap_reached: "You've saved the most memes allowed today. Try again tomorrow.",
   private_not_allowed: "Keeping it private is a Legendary feature.",
   watermark_required: "Removing the Overhype.me watermark is a Legendary feature.",
-  no_credit: `You have no ${CREDITS} left for a picture.`,
+  no_credit: `You have no ${HYPIUM} left for a picture.`,
   // Money.
   membership_already_active: "You already have a membership.",
+  offer_updating: "This offer is being updated. Refresh the page to see what's on sale. No charge was made.",
   test_purchases_not_allowed: "Buying is open to testers only right now.",
   target_changed: "Your subscription changed since this page loaded. Refresh and try again. Nothing was changed.",
   missing_at_provider: "We couldn't find this subscription at our payment provider. Contact support and we'll sort it out.",

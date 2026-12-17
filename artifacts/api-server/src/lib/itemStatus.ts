@@ -9,6 +9,7 @@ import {
   type ItemStatusClassification, type ItemStatusKind, type ItemStatusReason,
 } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
+import { recordActivity, type ActivityKind } from "./activityRecord";
 import { factPublic, rowRestricted } from "./reports/restrictionSql";
 
 /** Anything that can run the record's reads and writes: `db` or a transaction. */
@@ -40,54 +41,73 @@ interface ItemNow {
   restricted: boolean;
   /** An Overhype's fact, when that fact is active but held by a restriction: the Overhype is under review with it. */
   factHeldId?: number;
+  /** An Overhype's fact, whose restrictions it inherits while the fact is off. */
+  factId?: number;
+  /** Who its Activity entries go to: a fact's submitter, a meme's or an Overhype's maker. */
+  ownerId: string | null;
 }
 
 async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise<ItemNow | null> {
   const id = Number(key);
   if (!Number.isSafeInteger(id)) return null;
   if (kind === "fact") {
-    const [f] = await ex.select({ isActive: factsTable.isActive, restricted: rowRestricted("fact") })
+    const [f] = await ex.select({ isActive: factsTable.isActive, restricted: rowRestricted("fact"), ownerId: factsTable.submittedById })
       .from(factsTable).where(eq(factsTable.id, id)).limit(1);
     if (!f) return null;
-    return { address: String(id), publicNow: f.isActive && !f.restricted, deleted: false, ownerLeaving: false, held: false, factInactive: !f.isActive, restricted: f.restricted };
+    return { address: String(id), publicNow: f.isActive && !f.restricted, deleted: false, ownerLeaving: false, held: false, factInactive: !f.isActive, restricted: f.restricted, ownerId: f.ownerId };
   }
   if (kind === "meme") {
     const m = memesTable;
     const [row] = await ex.select({
       slug: m.permalinkSlug, isPublic: m.isPublic, status: m.status, deleted: sql<boolean>`(${m.deletedAt} IS NOT NULL)`.mapWith(Boolean),
-      live: liveContent(m), restricted: rowRestricted("meme"),
+      live: liveContent(m), restricted: rowRestricted("meme"), ownerId: m.createdById,
     }).from(m).where(eq(m.id, id)).limit(1);
     if (!row) return null;
     return {
       address: row.slug, publicNow: row.isPublic && row.live && row.status === "live" && !row.restricted,
-      deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: row.status !== "live", factInactive: false, restricted: row.restricted,
+      deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: row.status !== "live", factInactive: false, restricted: row.restricted, ownerId: row.ownerId,
     };
   }
   const a = userAiImagesTable;
   const [row] = await ex.select({
     slug: a.permalinkSlug, isPublic: a.isPublic, deleted: sql<boolean>`(${a.deletedAt} IS NOT NULL)`.mapWith(Boolean),
     live: liveContent(a), restricted: rowRestricted("overhype"),
-    factPublic: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factId: a.factId, factActive: factsTable.isActive,
+    factPublic: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factId: a.factId, factActive: factsTable.isActive, ownerId: a.userId,
   }).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(eq(a.id, id)).limit(1);
   if (!row) return null;
   return {
     address: row.slug, publicNow: row.isPublic && row.live && row.factPublic && !row.restricted,
-    deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: false, factInactive: !row.factPublic, restricted: row.restricted,
+    deleted: row.deleted, ownerLeaving: !row.live && !row.deleted, held: false, factInactive: !row.factPublic, restricted: row.restricted, ownerId: row.ownerId,
     ...(row.factActive && !row.factPublic ? { factHeldId: row.factId } : {}),
+    factId: row.factId,
   };
 }
 
+interface RestrictionsSay {
+  removed: boolean;
+  reason: ItemStatusReason | null;
+  /** The report category the owner's Activity entry names: the upheld report's when removed, else the earliest hold's. */
+  category: string | null;
+  /** A child-safety matter holds the item (its cause, a report about a minor, or child safety's disposition): its owner is never told. */
+  childSafety: boolean;
+}
+
 /** What the item's unlifted restrictions say: a decided removal (with its public reason), a hold under review, or nothing. */
-async function restrictionsSay(ex: StatusExecutor, kind: ItemKind, key: string): Promise<{ removed: boolean; reason: ItemStatusReason | null } | null> {
+async function restrictionsSay(ex: StatusExecutor, kind: ItemKind, key: string): Promise<RestrictionsSay | null> {
   const { rows } = await ex.execute<{ cause: string; resolution: string | null; category: string | null }>(sql`
     SELECT x.cause, r.resolution, r.category
     FROM content_restrictions x LEFT JOIN content_reports r ON r.id = x.report_id
-    WHERE x.target_kind = ${kind} AND x.target_key = ${key} AND x.lifted_at IS NULL`);
+    WHERE x.target_kind = ${kind} AND x.target_key = ${key} AND x.lifted_at IS NULL
+    ORDER BY x.id`);
   if (rows.length === 0) return null;
+  const disposed = rows.some((r) => r.cause === "child_safety" || r.resolution === "child_safety");
+  const childSafety = disposed || rows.some((r) => r.category === "minor");
   const upheld = rows.filter((r) => r.resolution === "upheld");
-  if (upheld.length > 0) return { removed: true, reason: upheld.some((r) => r.category === "copyright") ? "copyright" : "guidelines" };
-  if (rows.some((r) => r.cause === "child_safety" || r.resolution === "child_safety")) return { removed: true, reason: null };
-  return { removed: false, reason: null };
+  if (upheld.length > 0) {
+    return { removed: true, reason: upheld.some((r) => r.category === "copyright") ? "copyright" : "guidelines", category: upheld[0]!.category, childSafety };
+  }
+  if (disposed) return { removed: true, reason: null, category: null, childSafety };
+  return { removed: false, reason: null, category: rows.find((r) => r.category)?.category ?? null, childSafety };
 }
 
 /** Whether a stranger may see the item now; what a writer captures before the write that may hide it. */
@@ -117,13 +137,16 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
   const t = itemStatusRecordsTable;
   const mine = and(eq(t.itemKind, kind), eq(t.itemKey, k));
   if (now.publicNow) {
-    await ex.delete(t).where(mine);
+    const [existing] = await ex.delete(t).where(mine).returning();
+    // Visible again under the complete access rule: its owner is told, when they were told it went (increment 6).
+    if (existing && existing.classification !== "maker_deleted") await tellOwner(ex, kind, k, now, existing.recordedAt, { back: true });
     return;
   }
   const [existing] = await ex.select().from(t).where(mine).limit(1);
   const deletedBy = opts.deletedBy ?? (now.deleted ? existing?.deletedBy ?? null : null);
-  // Only an item a restriction holds needs its restrictions read.
+  // Only an item a restriction holds needs its restrictions read; an Overhype whose fact is off, its fact's too.
   const restrictions = now.restricted ? await restrictionsSay(ex, kind, k) : null;
+  const factSays = kind === "overhype" && now.factInactive && now.factId !== undefined ? await restrictionsSay(ex, "fact", String(now.factId)) : null;
   let classification: ItemStatusClassification;
   let reason: ItemStatusReason | null = null;
   if (restrictions?.removed) {
@@ -134,7 +157,7 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
   else if (now.factInactive) {
     // Its fact pulled: removed. Its fact held by a report: under review with it, until that is decided. Never
     // the fact's complaint as the picture's reason.
-    const factHold = now.factHeldId === undefined ? null : await restrictionsSay(ex, "fact", String(now.factHeldId));
+    const factHold = now.factHeldId === undefined ? null : factSays;
     classification = factHold && !factHold.removed ? "under_review" : "removed";
   }
   else if (deletedBy === "maker" || now.ownerLeaving) classification = "maker_deleted";
@@ -142,12 +165,77 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
     await ex.delete(t).where(mine);
     return;
   }
+  // Its owner's Activity entry (increment 6): its fact taken off the site, or a moderation outcome — never the
+  // maker's own delete, and never while a child-safety matter holds the item or an Overhype's fact, whatever
+  // else hides it: nobody is told about one, the owners of a fact's Overhypes included (David, Q95: 1).
+  const byFact = kind === "overhype" && !now.restricted && !now.held && deletedBy !== "takedown" && now.factInactive;
+  const told: Gone | null = restrictions?.childSafety || factSays?.childSafety || classification === "maker_deleted" ? null
+    : byFact ? { off: "fact" }
+    : { off: classification, category: restrictions?.category ?? null };
   if (existing) {
     await ex.update(t).set({ classification, reason, deletedBy, address: now.address, updatedAt: new Date() }).where(mine);
+    // Already unavailable: a removal decided now is news, and so is any decision about a picture its owner kept
+    // when its fact went off — judged by what this stretch told them, never by the record's classification.
+    if (told && told.off !== "fact") {
+      const removedNow = told.off === "removed" && existing.classification !== "removed";
+      if (removedNow || (await stretchSaid(ex, now.ownerId, stretchOf(kind, k, existing.recordedAt))).has("fact_off")) {
+        await tellOwner(ex, kind, k, now, existing.recordedAt, told);
+      }
+    }
   } else if (opts.wasPublic) {
-    await ex.insert(t).values({ itemKind: kind, itemKey: k, address: now.address, classification, reason, deletedBy, wasPublic: true })
-      .onConflictDoUpdate({ target: [t.itemKind, t.itemKey], set: { classification, reason, deletedBy, address: now.address, updatedAt: new Date() } });
+    const [row] = await ex.insert(t).values({ itemKind: kind, itemKey: k, address: now.address, classification, reason, deletedBy, wasPublic: true })
+      .onConflictDoUpdate({ target: [t.itemKind, t.itemKey], set: { classification, reason, deletedBy, address: now.address, updatedAt: new Date() } })
+      .returning({ recordedAt: t.recordedAt });
+    if (told && row) await tellOwner(ex, kind, k, now, row.recordedAt, told);
   }
+}
+
+/** Why an item just stopped being public, as its owner's Activity entry says it. */
+type Gone = { off: "fact" } | { off: "under_review" | "removed"; category: string | null };
+
+/** One stretch of being unavailable: from when the item was first hidden to when it is public again. */
+function stretchOf(kind: ItemKind, key: string, recordedAt: Date): string {
+  return `status:${kind}:${key}:${recordedAt.getTime()}`;
+}
+
+/** What this stretch has told the owner so far: the suffixes of its entries in their Activity. */
+async function stretchSaid(ex: StatusExecutor, ownerId: string | null, stretch: string): Promise<Set<string>> {
+  if (!ownerId) return new Set();
+  const keys = ["hidden", "removed", "fact_off"].map((s) => `${stretch}:${s}`);
+  const { rows } = await ex.execute<{ event_key: string }>(sql`
+    SELECT event_key FROM activity_feed WHERE user_id = ${ownerId} AND event_key IN (${sql.join(keys.map((x) => sql`${x}`), sql`, `)})`);
+  return new Set(rows.map((r) => r.event_key.slice(stretch.length + 1)));
+}
+
+/** The page a fact, meme or Overhype opens at: a fact by its id, the others by their slug. The one place these paths are spelt. */
+export function itemHref(kind: ItemKind, address: string): string {
+  return kind === "fact" ? `/facts/${address}` : kind === "meme" ? `/m/${address}` : `/o/${address}`;
+}
+
+/**
+ * The owner's Activity entry for one change of a public item's availability (Phase 17 plan 1, increment 6;
+ * Amendment 1, D), in the transition's own transaction. Its occurrence is the status record: one record spans
+ * one stretch of being unavailable, from when the item was first hidden (`recordedAt`) to when the complete
+ * access rule shows it again, so overlapping restrictions tell once, and a second hiding tells again. Coming
+ * back is told only when going was: its entry follows the one this stretch wrote.
+ */
+async function tellOwner(ex: StatusExecutor, kind: ItemKind, key: string, item: ItemNow, recordedAt: Date, what: Gone | { back: true }): Promise<void> {
+  const ownerId = item.ownerId;
+  if (!ownerId || !item.address) return;
+  const stretch = stretchOf(kind, key, recordedAt);
+  let entry: { kind: ActivityKind; suffix: string };
+  if ("back" in what) {
+    const said = await stretchSaid(ex, ownerId, stretch);
+    if (said.has("hidden") || said.has("removed")) entry = { kind: "content_restored", suffix: "restored" };
+    else if (said.has("fact_off")) entry = { kind: "overhype_fact_back", suffix: "fact_back" };
+    else return;
+  } else if (what.off === "fact") entry = { kind: "overhype_fact_off", suffix: "fact_off" };
+  else entry = what.off === "removed" ? { kind: "content_removed", suffix: "removed" } : { kind: "content_hidden", suffix: "hidden" };
+  const category = "category" in what ? what.category : null;
+  await recordActivity(ex, {
+    userId: ownerId, kind: entry.kind, key: `${stretch}:${entry.suffix}`,
+    data: { itemKind: kind, itemId: Number(key), href: itemHref(kind, item.address), ...(category ? { category } : {}) },
+  });
 }
 
 /** Run a write that may hide or restore an item, with its status record captured before and settled after. */

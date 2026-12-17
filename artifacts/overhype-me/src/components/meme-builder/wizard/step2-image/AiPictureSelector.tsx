@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { VoiceLine } from "@/components/VoiceLine";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
+import { progressHref } from "@/components/library/MemberPicturesSection";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -80,7 +81,7 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
           {drawing.map((p) => (
             <li key={p.attemptId} className="flex items-center justify-between gap-2 rounded-md border border-white/10 px-3 py-2 text-sm">
               <span role="status"><BusyLabel>{STATUS_WORDS[p.status]}</BusyLabel></span>
-              <Link href={overhypePagePath(factId)} className="shrink-0 text-xs underline">Follow it</Link>
+              <Link href={progressHref(p)} className="shrink-0 text-xs underline">Follow it</Link>
             </li>
           ))}
         </ul>
@@ -102,10 +103,11 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
                   onClick={() => onPicture({ aiImageId: f.id, imageUrl: url })}
                   className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >
-                  <img src={url} alt="" className="h-20 w-16 rounded object-cover" loading="lazy" />
-                  {/* Always laid over, marked copy or not: at this size the drawn mark is cropped out or
-                      too small to read, so this is the only "Made with AI" anyone sees here (PR #1408 round 1). */}
-                  <MadeWithAiLabel className="absolute bottom-0.5 left-0.5 scale-75 origin-bottom-left" />
+                  {/* The whole picture, never cropped (Phase 17, increment 4), wide enough for the label to read. */}
+                  <img src={url} alt="" className="h-28 w-24 rounded bg-black object-contain" loading="lazy" />
+                  {/* Always laid over, marked copy or not: at this size the drawn mark is too small to read,
+                      so this is the only "Made with AI" anyone sees here (PR #1408 round 1). */}
+                  <MadeWithAiLabel size="sm" className="absolute bottom-0.5 left-0.5" />
                 </button>
               );
             })}

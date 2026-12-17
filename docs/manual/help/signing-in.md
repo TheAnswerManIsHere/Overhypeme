@@ -25,9 +25,9 @@ If this screen says the sign-in expired, just start again from the [sign-in page
 
 ## I forgot my password
 
-Choose **Forgot password?** on the sign-in page and enter your email. If an account with that email has a password, we send a link to set a new one. The link expires, so use it soon.
+Choose **Forgot password?** on the sign-in page and enter your email. If an account uses that email, we send a link to set a new password. The link expires, so use it soon.
 
-If you only ever signed in with Google or Apple, you don't have a password. Sign in with Google or Apple, then set one under **Sign-in Methods** on your profile if you'd like one.
+If you only ever signed in with Google or Apple, you don't have a password yet. The same link sets your first one, or sign in with Google or Apple and set one under **Sign-in Methods** on your profile.
 
 ## My verification or reset link didn't work
 

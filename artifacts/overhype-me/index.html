@@ -4,6 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>Overhype.me</title>
+    <!--
+      The home page's link preview (launch Phase 17, increment 7): static, the
+      site's own card. A crawler reaching any page the Cloudflare worker does
+      not route to an OG shell (/m, /o, /facts, /@handle) reads these. No
+      og:url, so a preview of another page is never filed under the home page.
+      The tagline is the OG shells' (api-server routes/og.ts, SITE_TAGLINE).
+    -->
+    <meta name="description" content="Where legends are made up." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="overhype.me" />
+    <meta property="og:title" content="Overhype.me" />
+    <meta property="og:description" content="Where legends are made up." />
+    <meta property="og:image" content="https://overhype.me/og-default.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Overhype.me" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Overhype.me" />
+    <meta name="twitter:description" content="Where legends are made up." />
+    <meta name="twitter:image" content="https://overhype.me/og-default.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- The default caption face (names-and-fonts plan): the builder preview draws only once it has loaded. -->
     <link rel="preload" href="/fonts/caption/Anton-Regular.ttf" as="font" type="font/ttf" crossorigin>

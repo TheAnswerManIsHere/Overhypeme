@@ -194,15 +194,23 @@ export function overhypePagePath(factId: string | number, opts: { gagId?: number
 }
 
 /** An Overhype's own page, as `GET /api/overhypes/:slug` answers it. The owner's fields are present only for the owner. */
+/** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): the server's one reading of it. */
+export type FactOff = "pulled" | "held" | "removed";
+
 export interface OverhypeView {
   /** The reaction row's target id. */
   id: number;
   slug: string;
   factId: number;
-  /** The fact, read in the name and pronouns it was drawn with: the share copy's and the image's alt text. */
-  factText: string;
+  /** The fact, read in the name and pronouns it was drawn with: the share copy's and the image's alt text. Null while a report keeps the fact's words withheld. */
+  factText: string | null;
   /** What `factText` was rendered from, for the shared renderer (#1384); null when `factText` is the neutral text. */
   factReading?: { template: string; name: string; pronouns: string } | null;
+  /**
+   * Why its fact is off the site, when it is (Phase 17 plan 1, Amendment 1): then only its owner gets the
+   * page, and nothing on it may put the Overhype in front of anyone else.
+   */
+  factOff?: FactOff | null;
   imageUrl: string;
   /** "Made with AI" is drawn into the picture; false only for one made before marked copies (#1398). */
   marked?: boolean;
@@ -211,6 +219,8 @@ export interface OverhypeView {
   ownerName: string | null;
   /** The creator page the owner's name links to (launch Phase 6, increment 5). */
   ownerHandle?: string | null;
+  /** The owner carries the Legendary mark beside their name (Phase 17, increment 5). */
+  ownerLegendary?: boolean;
   createdAt: string;
   reactionCounts: ReactionCounts;
   reactionTotal: number;
@@ -223,6 +233,51 @@ export interface OverhypeView {
   aiImageId?: number;
   drawnAs?: { name: string; pronouns: string | null } | null;
   canMakePrivate?: boolean;
+  /** The owner's monthly redo for this picture (Phase 17 plan 2, C7): the server's one rule, read as it stands now. */
+  redo?: OverhypeRedo;
+}
+
+/** Why a picture cannot be returned now: the server's reasons (`lib/credits/redo.ts`). */
+export type RedoReason = "not_legendary" | "suspended" | "used" | "not_found" | "before_month" | "request_reused";
+
+export interface OverhypeRedo {
+  eligible: boolean;
+  reason: RedoReason | null;
+  legendary: boolean;
+  available: boolean;
+  /** When the next redo arrives (the member's next membership month); null when not Legendary. */
+  nextAt: string | null;
+}
+
+/** A refused return, with the server's reason and when the next redo arrives. */
+export class RedoRefusedError extends Error {
+  constructor(readonly reason: RedoReason, readonly nextAt: string | null) {
+    super(`redo refused: ${reason}`);
+    this.name = "RedoRefusedError";
+  }
+}
+
+/**
+ * Return this Overhype for 1 Hy. The request id is made once per confirmation, so a retry after a lost answer
+ * is the same return: the server answers it with the original success (`applied: false`).
+ */
+export async function returnOverhypeForRedo(slug: string, requestId: string): Promise<{ applied: boolean; balance: number; nextAt: string | null }> {
+  let r: Response;
+  try {
+    r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/redo`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId }),
+    });
+  } catch {
+    // The request never completed: whether it was made is not known, and the page says to try again (C3).
+    throw new PictureRequestError(failureOf(null, null));
+  }
+  const body = (await r.json().catch(() => null)) as { code?: string; reason?: RedoReason; nextAt?: string | null; applied?: boolean; balance?: number } | null;
+  if (r.status === 409 && body?.code === "REDO_REFUSED" && body.reason) throw new RedoRefusedError(body.reason, body.nextAt ?? null);
+  if (!r.ok) throw new PictureRequestError(failureOf(r.status, body));
+  return { applied: body?.applied === true, balance: body?.balance ?? 0, nextAt: body?.nextAt ?? null };
 }
 
 /** One Overhype's page; `private` when it is someone else's private one; null when there is none. */

@@ -105,7 +105,7 @@ notifications; library tabs.
 and one AI picture per verified account**; no templates, no stock photos, no
 user-facing text-to-image, and no pictures of generic people as meme
 backgrounds. **AI pictures of a real person** (yourself or a friend) cost
-credits, from the engine matched to the look
+Hypium, from the engine matched to the look
 ([product strategy](./product-strategy.md#pictures-and-engines)). Each
 fact shows **an example picture for each approved gag** (its male one; female
 and pet examples are optional and not shown,
@@ -133,13 +133,16 @@ construction — the inventory's D9 boundary); anonymous visitors browse,
 personalise text and see examples but render nothing, and download, save and
 share need a verified account; budget-reached states.
 
-**Paying (no existing purchases to honour):** one **credit** balance that never
-expires; a **credit pack** anyone can buy; and **membership**, monthly or
-annual, which adds credits every month and carries the perks: private memes,
-the branded watermark removed (free downloads carry one) and
-multiple saved reference photos. The balance is shown wherever credits are
-spent. Prices are placeholders until real bills at screen size are read
-([product strategy](./product-strategy.md#what-is-paid)). Early access, ad-free
+**Paying (no existing purchases to honour):** one **Hypium** balance that never
+expires (Hy after a number; the code calls it a credit); a **Hypium pack**
+anyone can buy, $2.99 for 10 Hy, several in one checkout; and **membership**,
+$4.99 a month with 20 Hy or $39.99 a year with 240 Hy up front, which carries
+the perks: private memes, the branded watermark removed (free downloads carry
+one), no ads, the meme limit lifted and a monthly redo. The balance is shown
+wherever Hypium is spent. These are the launch prices adopted on 2026-12-12
+(Q48: 1), built by Phase 17 plan 2
+([product strategy](./product-strategy.md#what-is-paid)); the Seed buys them
+with test cards. Early access, ad-free
 and priority rendering are grid rows with nothing to gate yet; the beta
 opt-in overlay that would give "early access" something to show is
 post-launch (see the cut list). **The entitlement grid is the definition.** Checkout, confirm,
@@ -205,7 +208,7 @@ to throw the baby out with the bathwater"*; the record's shape, David,
 2026-10-21: [decision](./decisions.md#2026-10-21--a-cut-features-record-is-a-ledger-row-plus-a-lessons-page-only-where-a-rebuild-needs-one)).
 
 Video (pipeline, legacy path, PuLID stage, video engines); PuLID everywhere;
-lifetime as a new sale (annual returns at launch, with credits —
+lifetime as a new sale (annual returns at launch, with Hypium —
 [product strategy](./product-strategy.md#what-is-paid)); Zazzle/merch and the Affiliate screen; Video
 Styles; templates; stock photos and **Pexels entirely**; the standalone
 hashtags page; dead admin files; Debug mode; route-visit counters; the tester
@@ -240,7 +243,7 @@ research leads behind them are `docs/plans/research/phase14-compliance/`.
   geolocation (Crimea) are enough.
 - Whether a picture hidden on report counts as removed under the TAKE IT DOWN
   Act (`PLAN_PHASE9_COMMUNITY_TAKEDOWN.md`); Phase 9's report forms.
-- Whether prepaid credits are stored value in any state.
+- Whether prepaid Hypium is stored value in any state.
 - Retention: a support mailbox end date and providers' ceilings; child-safety
   case rows kept after evidence deletion; a deleted account's id and email
   kept indefinitely in provenance records (`PLAN_IMAGE_TRACING.md`, David,
@@ -310,6 +313,7 @@ outstanding and never becomes an earlier stage's pass.
 | 10 | Launch runbook with a go/no-go that reads this table | Seed go/no-go | Soft go/no-go | US go/no-go | Global go/no-go | — |
 | 11 | Every gag offered to users has its male example (female and pet are optional since 2026-11-28): no gag is grandfathered, counted on the production database (`fact_gags` with approved content and `approved_before_example_sets` or `approved_carried_over` set) (David, 2026-11-15, Q11) | must | — | — | — | — |
 | 12 | Accessibility (Issue #1596, [`PLAN_ACCESSIBILITY.md`](../plans/PLAN_ACCESSIBILITY.md); David, 2026-12-04, Q1: 1, Q2: 1, Q3: 2): the axe guard runs in required CI over every route and standalone page by construct; **before Soft** every page and admin screen is keyboard-operable — every keyboard journey passes and no keyboard-related baseline entry remains; **before Full (US)** customer-facing surfaces meet WCAG 2.2 AA — the baseline empty, the per-criterion map complete with evidence, the accessibility statement live. Each go/no-go flips `artifacts/overhype-me/e2e/a11y/launchStage.json`, so the guard itself fails while that stage's entries remain | — | guard in required CI; keyboard journeys pass; no keyboard baseline entry | WCAG 2.2 AA on customer surfaces; baseline empty; criterion map; statement live | — | — |
+| 13 | The repository is private and proprietary: an all-rights-reserved `LICENSE`; visibility private on a GitHub plan that keeps the `main` ruleset and the required `Review gate`; CI billable minutes cut and re-measured first, with a spending budget set and its kind (hard stop or alert) recorded (Q2: 1); what replaces or retires code scanning, dependency review and secret scanning decided before the switch; after it, a PR that runs the heavy suites merges through the ordinary workflow with its required checks and Codex review passing, and the Repl's sync confirmed ([`decisions.md`](./decisions.md), 2026-12-16) | must | — | — | — | — |
 
 **The Stripe evidence split (S7).** Stripe forbids real payment details in
 live mode, so the literal live-mode rehearsal of every adverse event is not

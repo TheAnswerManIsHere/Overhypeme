@@ -99,10 +99,22 @@ function checkRunLine(d: Detail): string | null {
 const REPAIR_OUTCOME: Record<string, string> = {
   repaired: "repaired from Stripe",
   nothing_to_change: "nothing to change: already matched Stripe",
-  held: "held: it would remove access or credits, over the run's limit",
+  held: "held: it would remove access or Hypium, over the run's limit",
   refused: "refused",
   failed: "failed",
 };
+
+/** An apply of the launch catalogue (Phase 17, Plan 2, B5): which mode, how it ended, how much it changed. */
+function catalogueApplyLine(d: Detail): string | null {
+  const mode = d.mode === "live" ? "Live account" : d.mode === "test" ? "Test account" : null;
+  const changes = Array.isArray(d.changes) ? d.changes.length : 0;
+  const outcome = d.status === "applied" ? `${changes} change(s) made in Stripe`
+    : d.status === "nothing_to_do" ? "Stripe already matched; nothing changed"
+    : d.status === "failed" ? `stopped part-way after ${changes} change(s)${typeof d.reason === "string" ? `: ${d.reason}` : ""}`
+    : d.status === "unreadable" ? "Stripe could not be read; nothing changed"
+    : null;
+  return [mode, outcome].filter(Boolean).join(" · ") || null;
+}
 
 /** A repair from Stripe in words: the object, and what came of it (launch Phase 10, increment 4b). */
 function repairLine(d: Detail): string | null {
@@ -191,6 +203,10 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   stripe_check_repair: {
     title: "Repair from Stripe",
     detail: (d) => repairLine(d),
+  },
+  stripe_catalogue_applied: {
+    title: "Apply the approved offers to Stripe",
+    detail: (d) => catalogueApplyLine(d),
   },
   look_sample_set: { title: "Look sample set" },
   report_upheld: { title: "A report upheld: kept hidden" },

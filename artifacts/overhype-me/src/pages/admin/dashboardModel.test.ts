@@ -178,6 +178,54 @@ describe("stripTiles", () => {
     });
     for (const t of tiles) expect(t.tone, t.key).not.toBe("good");
   });
+
+  // David, 2026-12-16: every dashboard item opens the screen that deals with it.
+  it("every tile opens the section that deals with what it shows", () => {
+    const hrefs = (strip: Parameters<typeof stripTiles>[0]) => Object.fromEntries(stripTiles(strip).map((t) => [t.key, t.href]));
+    expect(hrefs({
+      site: ok({ healthy: false, ongoingIncidents: 1 }),
+      readOnly: ok({ enforcing: "off" as const, status: "ok" as const }),
+      ai: ok({ enforcing: "running" as const, paused: false }),
+      background: ok({ stuckQueues: 0, heldJobs: 0, failedEmails: 11, judged: true }),
+      stripe: ok({ mode: "test" as const, paymentsHealthy: false }),
+    })).toEqual({
+      site: "/admin/operations#incidents",
+      readOnly: "/admin/operations#read-only",
+      ai: "/admin/costs#paid-ai-work",
+      background: "/admin/email-queue?status=failed",
+      stripe: "/admin/billing#missed-stripe-events",
+    });
+    expect(hrefs({
+      site: ok({ healthy: false, ongoingIncidents: 0 }),
+      readOnly: { status: "unavailable" },
+      ai: { status: "unavailable" },
+      background: ok({ stuckQueues: 1, heldJobs: 0, failedEmails: 3, judged: true }),
+      stripe: ok({ mode: "live" as const, paymentsHealthy: true }),
+    })).toEqual({
+      site: "/admin/operations#uptime-check",
+      readOnly: "/admin/operations#read-only",
+      ai: "/admin/costs#paid-ai-work",
+      background: "/admin/operations#stuck-jobs",
+      stripe: "/admin/billing#check-against-stripe",
+    });
+    // Jobs not checked does not hide a known email failure.
+    expect(hrefs({
+      site: ok({ healthy: true, ongoingIncidents: 0 }),
+      readOnly: ok({ enforcing: "off" as const, status: "ok" as const }),
+      ai: ok({ enforcing: "running" as const, paused: false }),
+      background: ok({ stuckQueues: 0, heldJobs: 0, failedEmails: 2, judged: false }),
+      stripe: ok({ mode: "live" as const, paymentsHealthy: true }),
+    }).background).toBe("/admin/email-queue?status=failed");
+  });
+
+  it("held comments and failed emails open their own view, not the screen's default", () => {
+    const { rows } = needsRows(needs({
+      heldComments: ok({ count: 1, oldest: hoursAgo(3) }),
+      failedEmails: ok({ count: 4, since: hoursAgo(5) }),
+    }), NOW);
+    expect(rows.find((r) => r.key === "comments")!.href).toBe("/admin/moderation?section=comments");
+    expect(rows.find((r) => r.key === "emails")!.href).toBe("/admin/email-queue?status=failed");
+  });
 });
 
 describe("payment problems from the check against Stripe (launch Phase 10, increment 4)", () => {
@@ -195,7 +243,7 @@ describe("payment problems from the check against Stripe (launch Phase 10, incre
     expect(rows.map((r) => r.key)).toEqual(["disputes", "payment-problems", "triage"]);
     const row = rows.find((r) => r.key === "payment-problems")!;
     expect(row.title).toBe("2 payment mismatches need you");
-    expect(row.href).toBe("/admin/billing");
+    expect(row.href).toBe("/admin/billing#check-against-stripe");
   });
 
   it("a check that could not finish is a row; nothing waiting and a complete run is none", () => {

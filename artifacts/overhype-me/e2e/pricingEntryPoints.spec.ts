@@ -7,15 +7,16 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedIdentity } from "./helpers/identity";
 import { expectInViewUncovered } from "./helpers/viewport";
 import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { boxOf } from "./helpers/box";
 
 /** The credit pack's name, price and Buy action are all in view and uncovered. */
 async function expectLandedOnPack(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/pricing#credits$/);
-  await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$4.99");
+  await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$2.99");
   // The landing runs a frame after the page settles.
   await page.waitForTimeout(150);
   const pack = page.getByTestId("pricing-offer-pack");
-  await expectInViewUncovered(page, pack.getByRole("heading", { name: "Credit pack" }), "the pack's name");
+  await expectInViewUncovered(page, pack.getByRole("heading", { name: "Hypium pack" }), "the pack's name");
   await expectInViewUncovered(page, page.getByTestId("pricing-offer-pack-price"), "the pack's price");
   await expectInViewUncovered(page, page.getByTestId("credit-pack-buy"), "the pack's Buy button");
 }
@@ -95,7 +96,7 @@ test.describe("Pricing entry points (#1502)", () => {
       const tops: number[] = [];
       for (const c of controls) {
         await expect(c).toBeVisible();
-        const box = (await c.boundingBox())!;
+        const box = (await boxOf(c));
         expect(box.x, "starts on screen").toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, "ends on screen").toBeLessThanOrEqual(320);
         tops.push(box.y);
@@ -120,7 +121,7 @@ test.describe("Pricing entry points (#1502)", () => {
       const boxes = [];
       for (const c of [nav.getByPlaceholder("Search facts, creators, tags, memes…"), chip(page), nav.getByRole("button", { name: "Open your profile" })]) {
         await expect(c).toBeVisible();
-        boxes.push((await c.boundingBox())!);
+        boxes.push((await boxOf(c)));
       }
       for (let i = 1; i < boxes.length; i += 1) {
         expect(boxes[i].x, `control ${i} starts after control ${i - 1} ends`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width);
@@ -129,7 +130,7 @@ test.describe("Pricing entry points (#1502)", () => {
     });
   }
 
-  test("phone, free account: Profile shows Go Legendary at the top and Get more credits on the Credits card", async ({ page }) => {
+  test("phone, free account: Profile shows Go Legendary at the top and Get more Hypium on the Hypium card", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await stubPricingReads(page);
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
@@ -140,7 +141,7 @@ test.describe("Pricing entry points (#1502)", () => {
     await expectLandedOnPack(page);
   });
 
-  test("phone, Legendary account: no Go Legendary, and Get more credits is still there", async ({ page }) => {
+  test("phone, Legendary account: no Go Legendary, and Get more Hypium is still there", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await stubPricingReads(page);
     await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);

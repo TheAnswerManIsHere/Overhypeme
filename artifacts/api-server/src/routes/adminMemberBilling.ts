@@ -51,7 +51,7 @@ router.get("/admin/users/:id/billing/purchases", requireAdmin, bounded({ params:
     res.json(await readMemberPurchases(id, offset, limit));
   } catch (err) {
     logger.error({ err, userId: id }, "[admin] member credit purchases read failed");
-    res.status(500).json({ error: "Couldn't load the credit purchases." });
+    res.status(500).json({ error: "Couldn't load the Hypium purchases." });
   }
 });
 

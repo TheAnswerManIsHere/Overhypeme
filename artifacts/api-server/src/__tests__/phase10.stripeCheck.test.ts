@@ -64,6 +64,7 @@ import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { readStripeCheckView } from "../lib/stripeCheck/panel.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
 const DAY = 86_400;
@@ -98,6 +99,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     __setStripeCheckAccountForTest(() => acct);
     // The comparison's own proof: every finding is recorded, none repaired (increment 4b's repairs are proven in phase10.stripeRepair.test.ts).
     __setStripeCheckDepsForTest({ repairs: false });
+    await fillFakeCatalogueMirror();
     alerts = [];
     __setAlertCaptureForTest((message, context) => {
       alerts.push({ title: message, extra: ((context as { extra?: Record<string, unknown> })?.extra ?? {}) });
@@ -337,7 +339,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     const items = await openItems();
     const byObject = new Map(items.map((i) => [i.objectId, i]));
     assert.equal(byObject.get(unrecorded.session.id)?.kind, "payment_unrecorded", JSON.stringify(items));
-    assert.match(byObject.get(unrecorded.session.id)!.sentence, new RegExp(`${FAKE_PACK_CREDITS} credits`));
+    assert.match(byObject.get(unrecorded.session.id)!.sentence, new RegExp(`${FAKE_PACK_CREDITS} Hy`));
     assert.equal(byObject.get(recorded.paymentIntent.id)?.kind, "credits_not_taken_back", JSON.stringify(items));
     assert.equal(items.length, 2);
   });
@@ -462,12 +464,15 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     await deliver(...bought.events);
     const pi = account.paymentIntentOfInvoice(bought.invoice.id);
     account.failNextReads("dispute_list", 1);
+    // Stripping the Hy makes the catalogue differ from the launch offers, which the
+    // check rightly reports as catalogue items; this test's subject is the payment's.
+    const paymentItems = async () => (await openItems()).filter((i) => i.kind !== "catalogue_differs");
     const first = await check();
     assert.equal(first.complete, false);
-    assert.deepEqual((await openItems()).map((i) => `${i.kind}:${i.objectId}`), [`unreadable:${pi}`]);
+    assert.deepEqual((await paymentItems()).map((i) => `${i.kind}:${i.objectId}`), [`unreadable:${pi}`]);
     const second = await check();
     assert.equal(second.complete, true, second.incomplete.join("; "));
-    assert.deepEqual(await openItems(), [], "read in full, the payment's item resolves");
+    assert.deepEqual(await paymentItems(), [], "read in full, the payment's item resolves");
   });
 
   it("the daily step, skipping a run that happened inside the day, asks to be woken when the next is due", async () => {

@@ -126,7 +126,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "member_picture_settlement",
-    label: "AI picture settlement (credits returned for pictures that failed)",
+    label: "AI picture settlement (Hypium returned for pictures that failed)",
     site: "index.ts",
     cadenceMs: () => MINUTE,
     firstRunMs: MINUTE,
@@ -245,6 +245,17 @@ export const RECURRING_TASKS = [
     graceMs: 15 * MINUTE,
   },
   {
+    id: "activity_pass",
+    label: "Activity feed: Hypium, Overhypes and membership",
+    site: "index.ts",
+    // Phase 17 plan 1, increment 6c: the feed's entries read from the permanent record after commit. Every
+    // five minutes, so a finished Overhype's entry follows its delivery soon; a missed run's entries are
+    // written by the next (lib/activityPass.ts), so a late one costs only latency.
+    cadenceMs: () => 5 * MINUTE,
+    firstRunMs: 2 * MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "fingerprint_fill",
     label: "Duplicate fingerprint fill",
     site: "index.ts",
@@ -288,6 +299,17 @@ export const RECURRING_TASKS = [
     site: "index.ts",
     cadenceMs: () => DAY,
     firstRunMs: 10 * MINUTE,
+    graceMs: 6 * HOUR,
+  },
+  {
+    // Issue #1921: the facts a Hypium history line names, filled in for purchases and movements recorded before
+    // they were (lib/credits/historyFill.ts). Daily; each pass visits every awaiting purchase once, and a purchase
+    // Stripe could not be read for is retried by the next pass, so a late run costs only how specific old lines read.
+    id: "credit_history_fill",
+    label: "Hypium history: filling in older purchases' plans, packs and causes",
+    site: "index.ts",
+    cadenceMs: () => DAY,
+    firstRunMs: 12 * MINUTE,
     graceMs: 6 * HOUR,
   },
   {

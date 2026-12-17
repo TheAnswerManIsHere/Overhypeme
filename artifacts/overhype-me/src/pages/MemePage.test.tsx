@@ -227,11 +227,12 @@ describe("MemePage — the owner's visibility and delete controls (#875)", () =>
     role = "registered";
     const location = renderAt("/m/abc");
     fireEvent.click(await screen.findByTestId("meme-delete"));
-    const message = (await screen.findByTestId("meme-delete-message")).textContent;
+    const message = (await screen.findByTestId("delete-confirm-message")).textContent;
     expect(message).toMatch(/Recently deleted/);
+    expect(message).toMatch(/30 days/);
     expect(message).toMatch(/up to a day/);
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    fireEvent.click(screen.getByTestId("meme-delete-confirm"));
+    fireEvent.click(screen.getByTestId("delete-confirm-delete"));
     await waitFor(() => expect(location.history.at(-1)).toBe("/library?tab=deleted"));
     expect(calls.find((c) => c.method === "DELETE")!.url).toBe("/api/memes/abc");
   });

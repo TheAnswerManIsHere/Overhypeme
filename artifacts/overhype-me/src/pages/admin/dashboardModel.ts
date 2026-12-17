@@ -97,32 +97,58 @@ export function money(usd: number): string {
 
 // ─── The strip ──────────────────────────────────────────────────────────────
 
-export interface StripTile { key: string; label: string; text: string; tone: "good" | "warn" | "bad" | "unknown" }
+/**
+ * Every tile opens the screen that deals with what it shows, at the section
+ * that shows it (David, 2026-12-16: "1 incident open" should take you to the
+ * incident). A tile whose source could not be read opens the same screen,
+ * where the reading is repeated in full.
+ */
+export interface StripTile { key: string; label: string; text: string; tone: "good" | "warn" | "bad" | "unknown"; href: string }
+
+/** Where each tile goes when nothing in its reading picks a narrower place. */
+export const STRIP_HREFS = {
+  site: "/admin/operations#uptime-check",
+  incidents: "/admin/operations#incidents",
+  readOnly: "/admin/operations#read-only",
+  ai: "/admin/costs#paid-ai-work",
+  background: "/admin/operations#background-work",
+  stuckJobs: "/admin/operations#stuck-jobs",
+  failedEmails: "/admin/email-queue?status=failed",
+  heldComments: "/admin/moderation?section=comments",
+  stripe: "/admin/billing#check-against-stripe",
+  webhooksBehind: "/admin/billing#missed-stripe-events",
+} as const;
 
 export function stripTiles(s: DashboardData["strip"]): StripTile[] {
-  const tile = <T,>(key: string, label: string, sec: Section<T>, f: (d: T) => Pick<StripTile, "text" | "tone">): StripTile =>
-    sec.status === "ok" ? { key, label, ...f(sec.data) } : { key, label, text: "Couldn't check", tone: "unknown" };
+  const tile = <T,>(key: string, label: string, sec: Section<T>, href: string, f: (d: T) => Pick<StripTile, "text" | "tone"> & { href?: string }): StripTile =>
+    sec.status === "ok" ? { key, label, href, ...f(sec.data) } : { key, label, text: "Couldn't check", tone: "unknown", href };
   return [
-    tile("site", "Site", s.site, (d) =>
+    tile("site", "Site", s.site, STRIP_HREFS.site, (d) =>
       d.healthy ? { text: "Healthy", tone: "good" }
-      : { text: d.ongoingIncidents ? plural(d.ongoingIncidents, "incident open", "incidents open") : "Something is unhealthy", tone: "bad" }),
-    tile("readOnly", "Read-only mode", s.readOnly, (d) =>
+      : d.ongoingIncidents
+        ? { text: plural(d.ongoingIncidents, "incident open", "incidents open"), tone: "bad", href: STRIP_HREFS.incidents }
+        : { text: "Something is unhealthy", tone: "bad" }),
+    tile("readOnly", "Read-only mode", s.readOnly, STRIP_HREFS.readOnly, (d) =>
       d.status === "unavailable" ? { text: "Not confirmed", tone: "warn" }
       : d.enforcing === "on" ? { text: "On", tone: "warn" } : { text: d.status === "stale" ? "Off (not refreshed)" : "Off", tone: d.status === "stale" ? "warn" : "good" }),
-    tile("ai", "Paid AI work", s.ai, (d) =>
+    tile("ai", "Paid AI work", s.ai, STRIP_HREFS.ai, (d) =>
       d.enforcing === "unconfirmed" ? { text: "Not confirmed", tone: "warn" }
       : d.enforcing === "paused" ? { text: "Paused", tone: "bad" } : { text: "Running", tone: "good" }),
-    tile("background", "Background work", s.background, (d) => {
+    tile("background", "Background work", s.background, STRIP_HREFS.background, (d) => {
       const parts: string[] = [];
       if (d.stuckQueues + d.heldJobs > 0) parts.push(plural(d.stuckQueues + d.heldJobs, "job stuck", "jobs stuck"));
       if (d.failedEmails > 0) parts.push(plural(d.failedEmails, "email failed", "emails failed"));
       if (!d.judged) parts.push("jobs not checked");
-      return parts.length ? { text: parts.join(" · "), tone: d.stuckQueues + d.heldJobs > 0 ? "bad" : "warn" } : { text: "Running", tone: "good" };
+      // Stuck jobs are the worse news, so they choose the screen; failed emails
+      // alone open the email queue.
+      const stuck = d.stuckQueues + d.heldJobs > 0;
+      const href = stuck ? STRIP_HREFS.stuckJobs : d.failedEmails > 0 ? STRIP_HREFS.failedEmails : undefined;
+      return parts.length ? { text: parts.join(" · "), tone: stuck ? "bad" : "warn", ...(href ? { href } : {}) } : { text: "Running", tone: "good" };
     }),
-    tile("stripe", "Stripe", s.stripe, (d) => {
+    tile("stripe", "Stripe", s.stripe, STRIP_HREFS.stripe, (d) => {
       const mode = d.mode === "live" ? "Live" : "Test mode";
       if (d.paymentsHealthy === null) return { text: `${mode} · webhooks not checked`, tone: "warn" };
-      return d.paymentsHealthy ? { text: `${mode} · webhooks OK`, tone: d.mode === "live" ? "good" : "warn" } : { text: `${mode} · webhooks behind`, tone: "bad" };
+      return d.paymentsHealthy ? { text: `${mode} · webhooks OK`, tone: d.mode === "live" ? "good" : "warn" } : { text: `${mode} · webhooks behind`, tone: "bad", href: STRIP_HREFS.webhooksBehind };
     }),
   ];
 }
@@ -175,7 +201,7 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
     rows.push({
       key: "disputes", urgency: "today",
       title: `${plural(d.count, "payment dispute needs", "payment disputes need")} a response`,
-      detail: d.source === "records" ? "Stripe not reachable — from our records, no deadlines" : "Memberships and credit packs; Stripe's deadline applies",
+      detail: d.source === "records" ? "Stripe not reachable — from our records, no deadlines" : "Memberships and Hypium packs; Stripe's deadline applies",
       when: d.nextDueBy ? until(d.nextDueBy, now) : d.source === "records" ? "deadline not available" : "",
       hot: !!d.nextDueBy && new Date(d.nextDueBy).getTime() - now.getTime() < 48 * 3_600_000,
       href: "/admin/refunds-disputes", action: "Open disputes",
@@ -188,9 +214,9 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
   if (p?.status === "ok") {
     const d = p.data;
     if (d.open > 0) {
-      rows.push({ key: "payment-problems", urgency: "today", title: `${plural(d.open, "payment mismatch needs", "payment mismatches need")} you`, detail: "Found by the automatic check against Stripe, which could not fix them", when: d.oldestOpenAt ? `oldest ${ago(d.oldestOpenAt, now).replace(" ago", "")}` : "", href: "/admin/billing", action: "Open Billing" });
+      rows.push({ key: "payment-problems", urgency: "today", title: `${plural(d.open, "payment mismatch needs", "payment mismatches need")} you`, detail: "Found by the automatic check against Stripe, which could not fix them", when: d.oldestOpenAt ? `oldest ${ago(d.oldestOpenAt, now).replace(" ago", "")}` : "", href: STRIP_HREFS.stripe, action: "Open Billing" });
     } else if (d.overdue || (d.lastRun && !d.lastRun.complete)) {
-      rows.push({ key: "payment-problems", urgency: "today", title: "The check against Stripe could not finish", detail: d.overdue ? "No complete run for over a day" : "Its last run could not read everything", when: d.lastRun ? ago(d.lastRun.at, now) : "", href: "/admin/billing", action: "Open Billing" });
+      rows.push({ key: "payment-problems", urgency: "today", title: "The check against Stripe could not finish", detail: d.overdue ? "No complete run for over a day" : "Its last run could not read everything", when: d.lastRun ? ago(d.lastRun.at, now) : "", href: STRIP_HREFS.stripe, action: "Open Billing" });
     }
   }
   if (n.triage.status === "ok" && n.triage.data.count > 0) {
@@ -226,11 +252,11 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
   }
   if (n.heldComments.status === "ok" && n.heldComments.data.count > 0) {
     const d = n.heldComments.data;
-    rows.push({ key: "comments", urgency: "free", title: `${plural(d.count, "comment held", "comments held")}`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation", action: "Open" });
+    rows.push({ key: "comments", urgency: "free", title: `${plural(d.count, "comment held", "comments held")}`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: STRIP_HREFS.heldComments, action: "Open" });
   }
   if (n.failedEmails.status === "ok" && n.failedEmails.data.count > 0) {
     const d = n.failedEmails.data;
-    rows.push({ key: "emails", urgency: "free", title: `${plural(d.count, "email failed", "emails failed")} to send`, when: d.since ? `since ${ago(d.since, now)}` : "", href: "/admin/email-queue", action: "Email queue" });
+    rows.push({ key: "emails", urgency: "free", title: `${plural(d.count, "email failed", "emails failed")} to send`, when: d.since ? `since ${ago(d.since, now)}` : "", href: STRIP_HREFS.failedEmails, action: "Email queue" });
   }
   rows.sort((a, b) => NEEDS_ORDER.indexOf(a.key as (typeof NEEDS_ORDER)[number]) - NEEDS_ORDER.indexOf(b.key as (typeof NEEDS_ORDER)[number]));
   return { rows, unavailable, allAnswered: unavailable.length === 0 && partly.length === 0 };
@@ -254,7 +280,8 @@ export function pipelineColumns(p: { stages: Record<"triage" | "reading" | "gags
 
 // ─── The eight numbers ──────────────────────────────────────────────────────
 
-export interface NumberTile { key: string; label: string; value: string; sub: string }
+/** `href`: the screen holding what the number counts; a number with no such screen (memes, shares, link opens, Overhypes) has none. */
+export interface NumberTile { key: string; label: string; value: string; sub: string; href?: string }
 
 function revenueWords(m: MoneyWindow): string {
   if (m.revenue.length === 0) return "$0.00";
@@ -282,14 +309,14 @@ export function numberTiles(d: NumbersData): NumberTile[] {
         return { key: "money", label: "Money in − AI cost", value: `${revenueWords(c)} − ${money(c.aiUsd)}`, sub: `net ${net}${flags ? ` · ${flags}` : ""}` };
       })();
   return [
-    pairTile("newMembers", "New members", d.newMembers),
-    pairTile("factsSubmitted", "Facts submitted", d.factsSubmitted),
+    { ...pairTile("newMembers", "New members", d.newMembers), href: "/admin/users" },
+    { ...pairTile("factsSubmitted", "Facts submitted", d.factsSubmitted), href: "/admin/moderation" },
     pairTile("memesMade", "Memes made", d.memesMade),
     pairTile("shares", "Shared with a friend", d.shares),
     opens,
     pairTile("overhypes", "Overhypes made", d.overhypes),
-    paying,
-    moneyTile,
+    { ...paying, href: "/admin/users" },
+    { ...moneyTile, href: "/admin/costs" },
   ];
 }
 

@@ -25,7 +25,8 @@ import { logger } from "../logger";
 import { setCommentRestriction } from "../comments/lifecycle";
 import { holdBoundaryExclusive, placeClaim } from "./preservation";
 import { lockReportTarget, placeRestriction } from "./restrictions";
-import { findKnownCopies, resolveTarget } from "./targets";
+import { findKnownCopies, reportActivityData, resolveTarget } from "./targets";
+import { recordActivity } from "../activity";
 import { enterCopyBoundary, recordHashes } from "./copyMatching";
 import { mergeCopies, qualifyingReportSql, snapshotOf, someoneLineageOf } from "./someoneElse";
 import { makeHandlingCopy } from "./handlingCopies";
@@ -136,6 +137,14 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       knownCopies: mergeCopies(target.exists && intimate ? await findKnownCopies(target, tx) : [], someone?.copies ?? []),
     }).onConflictDoNothing().returning({ id: contentReportsTable.id });
     if (!report) return { duplicate: true as const };
+    // Its reporter is told it arrived, with the report (Phase 17 plan 1, increment 6; Q55's one requested
+    // exception). Only a signed-in member's own report: a legal notice is answered by mail.
+    if (!legal && input.reporterUserId) {
+      await recordActivity(tx, {
+        userId: input.reporterUserId, kind: "report_received", key: `report:${report.id}:received`,
+        data: reportActivityData(report.id, input.kind, target.key, target.snapshot),
+      });
+    }
     if (input.category === "copyright") {
       await registerNotice(tx, report.id, input.notice ?? { receivedAt: now, channel: "form", enteredBy: null });
     }

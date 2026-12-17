@@ -20,16 +20,21 @@
  *     stays the attempt's own record, deleted copies included;
  *   - with a filter (plan PLAN_SEARCH_AND_FILTER.md §3), lines are kept by the words the card shows for them
  *     (`memberCreditLineWords`, by the shared rule) only after all of the above, so a kept line shows the same
- *     balance after it as unfiltered and the account balance is unchanged; the `limit` then counts kept lines.
+ *     balance after it as unfiltered and the account balance is unchanged; the `limit` then counts kept lines;
+ *   - each line carries the facts recorded when it happened (Issue #1921, `./lineFacts.ts`): its purchase's plan
+ *     or pack count, and why a take-back or give-back moved. They are read in one batch before the filter, so
+ *     the search matches exactly the words shown;
+ *   - an Overhype whose attempt is gone (permanent fact deletion refuses an unsettled one, so it settled) and
+ *     whose Hy was not returned was generated: it reads as delivered, with no link (plan, C6).
  */
 import { sql } from "drizzle-orm";
-import { factPublicRaw } from "../reports/restrictions";
 import { db, type CreditLedgerKind } from "@workspace/db";
 import {
   CREDIT_BOOKKEEPING_KINDS,
   CREDIT_COVER_LINE_KINDS,
   CREDIT_PICTURE_KINDS,
   type CreditKind,
+  type CreditLineFacts,
   type MemberCreditLine,
   type MemberCreditLineKind,
   type MemberCreditStatement,
@@ -42,6 +47,7 @@ import type { Executor } from "../visualConceptOwner";
 import { overhypeOpenableByOwner } from "../memeVisibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { resolveCreditMode, visibleInMode } from "./mode";
+import { creditLineFacts } from "./lineFacts";
 
 // The words list in api-zod and the ledger's kinds are one list: a kind added
 // to either without the other does not compile.
@@ -57,6 +63,7 @@ interface RawLine {
   created_at: string;
   returned: boolean;
   delivered: boolean;
+  attempt_exists: boolean;
   slug: string | null;
 }
 
@@ -108,29 +115,34 @@ export async function memberCreditStatement(
           'created_at', n.created_at, 'returned', n.returned,
           -- Delivered is the attempt's own record, as settlement.ts's isDelivered reads it: never the member's copy alone.
           'delivered', (a.generated_image_object_path IS NOT NULL OR EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = a.id)),
+          'attempt_exists', a.id IS NOT NULL,
           -- Only a page its owner could open (the shared rule beside itemAccess): never a link to "not found".
-          'slug', CASE WHEN ${overhypeOpenableByOwner(factPublicRaw("f"))} THEN user_ai_images.permalink_slug END
+          'slug', CASE WHEN ${overhypeOpenableByOwner()} THEN user_ai_images.permalink_slug END
         ) ORDER BY n.id DESC)
         FROM newest n
         LEFT JOIN image_prompt_attempts a
           ON n.kind = 'picture' AND a.id = NULLIF(substring(n.ref FROM '^picture:([0-9]+)$'), '')::bigint AND a.user_id = ${userId}
         LEFT JOIN user_ai_images
           ON user_ai_images.attempt_id = a.id AND user_ai_images.user_id = ${userId} AND user_ai_images.image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
-        LEFT JOIN facts f ON f.id = user_ai_images.fact_id
       ), '[]'::json) AS lines
   `);
   const row = result.rows[0] as { balance: number; lines: RawLine[] };
-  const lines = row.lines.map(toLine);
+  const facts = await creditLineFacts(userId, row.lines.filter((r) => FACT_KINDS.has(r.kind)).map((r) => r.id), executor);
+  const lines = row.lines.map((r) => toLine(r, facts.get(r.id) ?? null));
   const kept = filtered ? lines.filter((line) => matchesAllWords(q, [memberCreditLineWords(line)])) : lines;
   // One line past the page says whether older lines remain.
   return { balance: row.balance, lines: kept.slice(0, limit), hasOlder: kept.length > limit, matches: filtered ? kept.length : null };
 }
 
+/** The line kinds that concern a purchase, and so carry its facts. */
+const FACT_KINDS = new Set<string>(["pack_grant", "membership_grant", "reversal", "reversal_release"]);
+
 function pictureState(r: RawLine): MemberPictureCreditState {
-  return r.returned ? "returned" : r.delivered ? "delivered" : "in_progress";
+  // An attempt that no longer exists settled before its fact was deleted; with no return, it was generated.
+  return r.returned ? "returned" : r.delivered || !r.attempt_exists ? "delivered" : "in_progress";
 }
 
-function toLine(r: RawLine): MemberCreditLine {
+function toLine(r: RawLine, facts: CreditLineFacts | null): MemberCreditLine {
   return {
     id: r.id,
     kind: r.kind as MemberCreditLineKind,
@@ -138,5 +150,6 @@ function toLine(r: RawLine): MemberCreditLine {
     balanceAfter: r.balance_after,
     createdAt: new Date(r.created_at).toISOString(),
     picture: r.kind === "picture" ? { state: pictureState(r), slug: r.slug } : null,
+    facts,
   };
 }

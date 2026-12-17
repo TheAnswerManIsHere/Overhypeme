@@ -11,7 +11,7 @@ import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
 import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import type { VisibilityCopy } from "@/components/meme-builder/copy";
-import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
+import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
 import type { ItemActions } from "./itemActions";
 
 /** The outlined large button's look, for the one next step that is a link. */
@@ -27,7 +27,8 @@ export interface MakerControls {
   onSetPublic: (next: boolean) => void;
   onRequestUpgrade: () => void;
   visibilityCopy?: VisibilityCopy;
-  onDelete: () => void;
+  /** Runs the delete, once the one confirmation is answered. */
+  onDelete: () => Promise<unknown> | void;
 }
 
 interface Props {
@@ -43,9 +44,11 @@ interface Props {
   overhypeItHref?: string | null;
   busy: boolean;
   maker?: MakerControls;
+  /** The plain notice shown in place of the primary when the item is its maker's alone (`retained`). */
+  retainedNotice?: ReactNode;
 }
 
-export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoMeme, overhypeItHref, busy, maker }: Props) {
+export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoMeme, overhypeItHref, busy, maker, retainedNotice }: Props) {
   const share = (primary: boolean) => (
     <Button variant={primary ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={onShare} data-testid={`${prefix}-share`}>
       <Share2 className="h-4 w-4" /> Share
@@ -53,7 +56,13 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   );
 
   let primary: ReactNode;
-  if (actions.primary === "share") primary = share(true);
+  if (actions.primary === "retained") {
+    primary = (
+      <p role="status" className="rounded-md border border-white/10 bg-white/5 p-4 text-sm leading-snug" data-testid={`${prefix}-retained`}>
+        {retainedNotice}
+      </p>
+    );
+  } else if (actions.primary === "share") primary = share(true);
   else if (actions.primary === "make-public") {
     primary = (
       <PausedWhenReadOnly className="w-full">
@@ -100,12 +109,12 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
     <div className="space-y-3">
       {primary}
       {next}
-      {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} {...maker} />}
+      {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} visibilitySwitch={actions.visibilitySwitch} {...maker} />}
     </div>
   );
 }
 
-function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete }: MakerControls & { prefix: string; busy: boolean }) {
+function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean; visibilitySwitch: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="space-y-4 pt-2" data-testid={`${prefix}-owner`}>
@@ -118,7 +127,7 @@ function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePriva
       <Button variant="outline" size="md" className="w-full gap-2" onClick={onDownload} data-testid={`${prefix}-download`}>
         <Download className="h-4 w-4" /> Download
       </Button>
-      <PausedWhenReadOnly className="w-full">
+      {visibilitySwitch && <PausedWhenReadOnly className="w-full">
         <VisibilityToggle
           isPublic={isPublic}
           onChange={(next) => { if (!busy) onSetPublic(next); }}
@@ -127,25 +136,20 @@ function MakerExtras({ prefix, busy, whatNow, onDownload, isPublic, canMakePriva
           copy={visibilityCopy}
           stored
         />
-      </PausedWhenReadOnly>
+      </PausedWhenReadOnly>}
       <PausedWhenReadOnly className="w-full">
-        <div className="space-y-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (confirming ? onDelete() : setConfirming(true))}
-            className="flex items-center gap-2 text-sm text-destructive underline disabled:opacity-50"
-            data-testid={confirming ? `${prefix}-delete-confirm` : `${prefix}-delete`}
-          >
-            <Trash2 className="h-4 w-4" /> {confirming ? "Confirm delete" : "Delete"}
-          </button>
-          {confirming && (
-            <p className="text-xs text-muted-foreground" data-testid={`${prefix}-delete-message`}>
-              It leaves Overhype.me now and moves to Recently deleted in your Library, where you can restore it. {CACHED_COPY_NOTICE}
-            </p>
-          )}
-        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirming(true)}
+          className="flex items-center gap-2 text-sm text-destructive underline disabled:opacity-50"
+          data-testid={`${prefix}-delete`}
+        >
+          <Trash2 className="h-4 w-4" /> Delete
+        </button>
       </PausedWhenReadOnly>
+      {/* The one delete confirmation (Phase 17, increment 4). */}
+      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={prefix} onConfirm={onDelete} />
     </div>
   );
 }

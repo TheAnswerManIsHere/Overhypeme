@@ -1,7 +1,7 @@
 <!-- support-category: account -->
 # Your profile
 
-Your [profile](https://overhype.me/profile) is where you change your name, photo, handle, sign-in and email choices, and see your credits and membership. It has five groups: You, Account, Membership and credits, Email and notifications, and Delete account. Everything is changed right where it sits. Your public page shows others what you've made public.
+Your [profile](https://overhype.me/profile) is where you change your name, photo, handle, sign-in and email choices, and see your Hypium and membership. It has five groups: You, Account, Membership and Hypium, Email and notifications, and Delete account. Everything is changed right where it sits. Your public page shows others what you've made public.
 
 ## How do I change my name, pronouns or email?
 
@@ -25,11 +25,11 @@ Your handle is the address of your public page, which shows your name, pronouns 
 
 Change it on the **Your handle** card. How often you can change it is limited, and the card shows when you can next change it. Links to your old handle still lead to your page for a while.
 
-## Where can I see my credits?
+## Where can I see my Hypium?
 
-Under **Membership and credits**, the credits card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page.
+Under **Membership and Hypium**, the Hypium card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page.
 
-See [Credits and membership](credits-and-membership.md).
+See [Hypium and membership](hypium-and-membership.md).
 
 ## How do I manage how I sign in?
 
@@ -41,6 +41,6 @@ Under **Email and notifications** you can turn **Fact of the Day** and **Product
 
 ## How do I leave?
 
-**Sign Out** signs you out on this device. To cancel a membership, use **Membership and credits**. To delete your account for good, use **Delete account** at the bottom.
+**Sign Out** signs you out on this device. To cancel a membership, use **Membership and Hypium**. To delete your account for good, use **Delete account** at the bottom.
 
 It explains exactly what happens before you confirm. See [Your account's status](account-status.md#your-account-is-scheduled-for-deletion).

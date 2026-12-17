@@ -123,7 +123,7 @@ async function spend(userId: string, n: number): Promise<number[]> {
 async function takeBack(userId: string, p: { lotId: number; providerRef: string }, target: number, active: boolean): Promise<void> {
   await db.transaction(async (tx) => {
     await lockAccountForSpend(userId, tx);
-    await reconcileTakeback({ userId, providerRef: p.providerRef, lotId: p.lotId, target }, tx, active);
+    await reconcileTakeback({ userId, providerRef: p.providerRef, lotId: p.lotId, target, cause: () => "unknown" }, tx, active);
   });
 }
 

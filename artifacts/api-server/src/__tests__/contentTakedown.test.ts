@@ -9,7 +9,7 @@ import express from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { adminActionsTable, factsTable, memesTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
+import { activityFeedTable, adminActionsTable, factsTable, memesTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -37,6 +37,8 @@ async function cleanup(): Promise<void> {
   await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
   await db.delete(uploadImageMetadataTable).where(like(uploadImageMetadataTable.userId, `${PREFIX}%`));
   if (factIds.length > 0) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
+  // A takedown tells the owner in Activity (Phase 17, increment 6b); their entries go before they do.
+  await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
 

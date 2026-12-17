@@ -416,7 +416,7 @@ describe("the Overhype page", () => {
   });
 
   it("paid AI paused: the 503 says so, nothing started, and the next try is a new request (Phase 11, increment 4)", async () => {
-    const message = "AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.";
+    const message = "AI pictures are paused for a moment. Nothing was taken from your Hypium. Please try again later.";
     stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "ai_paused", message, memberMessage: message }] : undefined));
     renderFlow();
     await ready();
@@ -555,7 +555,7 @@ describe("the Overhype page", () => {
     await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), S);
   }, 20000);
 
-  it("a picture that fails while watched plays no reveal: its reason, the credit returned and Make another show as before", async () => {
+  it("a picture that fails while watched plays no reveal: its reason, the Hy returned and Make another show as before", async () => {
     let status = "drawing";
     const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: null, showOrdinal: 0, showSeed: 3,
       ...(status === "failed" ? { reason: "This picture took too long to draw, so it was stopped.", creditReturned: true } : {}) });
@@ -564,7 +564,7 @@ describe("the Overhype page", () => {
     await screen.findByTestId("ai-picture-drawing-progress", {}, S);
     status = "failed";
     const done = await screen.findByTestId("ai-picture-status", {}, { timeout: 6000 });
-    expect(done.textContent).toContain("This picture took too long to draw, so it was stopped. Your credit was returned.");
+    expect(done.textContent).toContain("This picture took too long to draw, so it was stopped. Your Hypium was returned.");
     expect(screen.getByTestId("ai-picture-make-another")).toBeTruthy();
     expect(screen.queryByTestId("ai-picture-drawing-progress")).toBeNull();
     expect(screen.queryByText("Overhype complete!")).toBeNull();
@@ -756,7 +756,7 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     expect(how.compareDocumentPosition(firstStep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(how.textContent).toContain("acting out this fact");
     expect(how.textContent).toContain("Library → My Overhypes");
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 credit."), S);
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 Hy."), S);
   });
 
   it("the cost follows the same free-credit answer as the confirm line", async () => {
@@ -781,7 +781,7 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     // A new look: no time until its own answer arrives; the previous look's is not shown meanwhile.
     fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
     await waitFor(() => expect(screen.queryByTestId("ai-picture-how-time")).toBeNull(), S);
-    expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 credit.");
+    expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 Hy.");
     releaseComic();
     await waitFor(() => expect(screen.getByTestId("ai-picture-how-time").textContent).toContain("about 30 seconds"), S);
   });
@@ -789,7 +789,7 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
   it("says nothing about time when the engine is unmeasured or the time can't be read", async () => {
     stub((url) => (url === typicalUrl(null) ? { pacing: null } : url === typicalUrl("comic") ? new Error("offline") : undefined));
     renderFlow();
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 credit."), S);
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 Hy."), S);
     fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
     await waitFor(() => expect(calls.some((c) => c.url === typicalUrl("comic"))).toBe(true), S);
     expect(screen.queryByTestId("ai-picture-how-time")).toBeNull();

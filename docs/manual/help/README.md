@@ -12,7 +12,7 @@ These pages explain what you can do on each part of Overhype.me, in plain words.
 - [Overhypes](overhypes.md)
 - [Submitting a fact](submitting-facts.md)
 - [Your profile](your-profile.md)
-- [Credits and membership](credits-and-membership.md)
+- [Hypium and membership](hypium-and-membership.md)
 - [Signing in](signing-in.md)
 - [Invites](invites.md)
 - [Your account's status](account-status.md)

@@ -20,8 +20,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, memeItem, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
+import { boxOf } from "./helpers/box";
 
 const FACT = 5421;
+const TESS = "e2e-tess";
 const now = () => new Date().toISOString();
 
 async function viewingTab(page: Page) {
@@ -35,13 +37,19 @@ async function viewingTab(page: Page) {
   });
   await stubPublicFacts(page, {
     facts: [factDetail({ id: FACT, text: "{NAME} out-stared the storm.", hashtags: ["weather"], canOverhype: true })],
-    memes: { [FACT]: [memeItem({ id: 54211, factId: FACT, permalinkSlug: "e2e-lock-meme" })] },
+    // Tess's own meme: since Phase 17, increment 4, only an owner's tile has a menu.
+    memes: { [FACT]: [memeItem({ id: 54211, factId: FACT, permalinkSlug: "e2e-lock-meme", createdById: TESS })] },
     images: ["/api/memes/e2e-lock-meme/image"],
   });
   await page.route(/\/api\/support-viewing(\?.*)?$/, (route) => route.fulfill({
     json: state.ended
       ? { state: "ended", member: { name: "Tess", handle: null }, endsAt: null, endReason: "member_stopped", now: now() }
       : { state: "live", member: { name: "Tess", handle: null }, endsAt: new Date(Date.now() + 20 * 60_000).toISOString(), endReason: null, now: now() },
+  }));
+  // The page as Tess sees it: signed in as her, so her meme's tile is hers.
+  // Once the viewing ends, this read is refused like every other.
+  await page.route(/\/api\/auth\/user$/, (route) => state.ended ? route.fallback() : route.fulfill({
+    json: { user: { id: TESS, displayName: "Tess", pronouns: "she/her", role: "registered", eligibility: "eligible" }, entitlements: {} },
   }));
   await page.route(/\/api\/support-viewing\/exit$/, (route) => { state.exits += 1; return route.fulfill({ json: { restored: true } }); });
   // The credential is set once; after Exit drops it, the next page has none.
@@ -72,12 +80,12 @@ test("an open picture menu: nothing beneath answers, and Exit by keyboard leaves
   await page.goto(`/facts/${FACT}`);
   await expect(page.getByTestId("support-viewing-bar")).toContainText("Viewing as Tess");
   await page.getByRole("img", { name: "Meme" }).first().hover();
-  await page.getByLabel("Image actions").first().click();
+  await page.getByTestId("tile-menu").first().click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
-  const copy = menu.getByRole("menuitem", { name: /copy link/i });
-  const box = (await copy.boundingBox())!;
-  const link = (await page.getByRole("link", { name: "#weather" }).first().boundingBox())!;
+  const copy = menu.getByRole("menuitem", { name: /details/i });
+  const box = (await boxOf(copy));
+  const link = (await boxOf(page.getByRole("link", { name: "#weather" }).first()));
 
   await endIt(page, state);
   const before = page.url();
@@ -100,7 +108,7 @@ test("an open dialog: nothing beneath answers, and Exit by pointer still works o
   await page.goto(`/facts/${FACT}?share=1`);
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const box = (await dialog.boundingBox())!;
+  const box = (await boxOf(dialog));
 
   await endIt(page, state);
   const before = page.url();
@@ -125,7 +133,7 @@ test("on a touch screen, with the dialog open, a tap beneath does nothing and a 
   await phone.goto(`/facts/${FACT}?share=1`);
   const dialog = phone.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const box = (await dialog.boundingBox())!;
+  const box = (await boxOf(dialog));
 
   await endIt(phone, state);
   const before = phone.url();

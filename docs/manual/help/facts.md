@@ -5,15 +5,17 @@ A fact's page shows one fact with the name you chose, the memes people made from
 
 ## How do I make a fact about someone else?
 
-Use the name tag at the top of the page: beside **As:** on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose **Apply**. Every fact then reads as if it were written about them. Signed in, change the name on your profile instead.
+To make a fact about a friend, share it with them: tap **Share** and type their name and pronouns. The link we make puts their name in the fact when they open it. See [How do I share a fact with a friend?](#how-do-i-share-a-fact-with-a-friend)
+
+To read facts about someone else yourself, use the name tag at the top of the page: beside **As:** on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose **Apply**. Every fact then reads as if it were written about them. Signed in, change the name on your profile instead.
 
 Changing the name only changes how facts look to you. Nobody else sees the name you typed.
 
 ## What's the difference between Overhype me and Make a meme?
 
-**Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses credits. **Make a meme** puts the fact as a caption over your own photo or an Overhype you already made.
+**Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. **Make a meme** puts the fact as a caption over your own photo or an Overhype you already made.
 
-See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step. Under these buttons, **See it drawn** shows example pictures of how the fact can look as an Overhype.
+See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step.
 
 ## How do reactions work?
 
@@ -29,12 +31,12 @@ You can also send it by email straight from the share options.
 
 ## How do comments work?
 
-Write in the comment box under the fact and choose **Post**. Some comments wait for a quick review before anyone else sees them; until then yours is marked **Waiting for review** and only you can see it.
+Write in the comment box under the fact and choose **Post**. Some comments wait for a quick review before anyone else sees them; until then yours is marked **Waiting for review · only you can see this**.
 
 You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by **Top** or **Newest**.
 
 ## What are the Community and Mine tabs?
 
-**Community** shows memes other people made from this fact. **Mine** shows the memes you made, each marked **Public** or **Private**. Sort either list by **Top** or **Newest**.
+**Community** shows memes other people made from this fact. **Mine** shows the memes you made; a lock marks a private one. Sort either list by **Top** or **Newest**.
 
-Your memes are public unless you make them private. Making a meme private is part of [Legendary](credits-and-membership.md#what-does-legendary-give-me).
+Your memes are public unless you make them private. Making a meme private is part of [Legendary](hypium-and-membership.md#what-does-legendary-give-me).

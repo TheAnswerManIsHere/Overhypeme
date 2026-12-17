@@ -4,6 +4,11 @@ import { AlertTriangle } from "lucide-react";
 import type { MemberPictureState } from "@/components/ai-picture/pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
+/** An Overhype's progress page: the fact's Overhype page, following this one (Phase 17, increment 4). */
+export function progressHref(p: Pick<MemberPictureState, "factId" | "attemptId">): string {
+  return `/facts/${p.factId}/overhype?attempt=${p.attemptId}`;
+}
+
 /**
  * The Library's My Overhypes tab (launch Phase 7; plan PLAN_PHASE7_OVERHYPES.md
  * §9): the Overhypes still drawing, the ones that failed recently, and the
@@ -25,18 +30,28 @@ export function MemberPicturesSection({ drawing, recentlyFailed, list, empty, ch
   if (drawing.length === 0 && recentlyFailed.length === 0 && !list.isLoading && !list.isError && !hasItems) return <>{empty ?? null}</>;
   return (
     <div data-testid="my-ai-pictures">
-      <p className="text-sm text-muted-foreground mb-6">You or your pet, drawn into a fact. Open one to share it or turn it into a meme.</p>
+      <p className="text-sm text-muted-foreground mb-6">You, a friend or your pet, drawn into a fact. Open one to turn it into a meme, or share it from its tile.</p>
       {(drawing.length > 0 || recentlyFailed.length > 0) && (
-        <ul className="mb-6 space-y-2" aria-live="polite">
-          {drawing.map((p) => (
-            <li key={p.attemptId} className="rounded-sm border-2 border-border bg-card px-3 py-2 text-sm">
-              {p.status === "queued" ? <BusyLabel>Waiting to start drawing…</BusyLabel> : <BusyLabel>Drawing…</BusyLabel>}{" "}
-              <Link href={`/facts/${p.factId}`} className="underline text-muted-foreground">this fact</Link>
-            </li>
-          ))}
-          {recentlyFailed.map((p) => (
-            <li key={p.attemptId} className="rounded-sm border-2 border-border bg-card px-3 py-2 text-sm">
-              {p.reason} {p.creditReturned ? "Your credit was returned." : "Your credit will be returned shortly."}
+        // Each one still drawing, or failed, is a tile that opens its progress page (F12; Phase 17, increment 4).
+        <ul className="mb-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4" aria-live="polite" data-testid="my-ai-pictures-in-progress">
+          {[...drawing, ...recentlyFailed].map((p) => (
+            <li key={p.attemptId}>
+              <Link
+                href={progressHref(p)}
+                className="flex aspect-square flex-col items-center justify-center gap-2 rounded-sm border-2 border-border bg-black p-3 text-center text-sm hover:border-primary/60"
+                data-testid={p.status === "failed" ? "my-ai-picture-failed" : "my-ai-picture-drawing"}
+              >
+                {p.status === "failed" ? (
+                  <>
+                    <AlertTriangle className="h-6 w-6 text-destructive/70" aria-hidden="true" />
+                    <span>{p.reason ?? "This Overhype didn't finish."}</span>
+                    <span className="text-xs text-muted-foreground">{p.creditReturned ? "Your Hypium was returned." : "Your Hypium will be returned shortly."}</span>
+                  </>
+                ) : (
+                  <span role="status">{p.status === "queued" ? <BusyLabel>Waiting to start drawing…</BusyLabel> : <BusyLabel>Drawing…</BusyLabel>}</span>
+                )}
+                <span className="text-xs underline text-muted-foreground">See its progress</span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -49,7 +64,7 @@ export function MemberPicturesSection({ drawing, recentlyFailed, list, empty, ch
       ) : list.isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="aspect-[3/4] bg-card border-2 border-border rounded-sm animate-pulse" />
+            <div key={i} className="aspect-square bg-card border-2 border-border rounded-sm animate-pulse" />
           ))}
         </div>
       ) : (

@@ -415,7 +415,7 @@ describe("the fake Stripe driver and the database partition", () => {
                (SELECT count(*) FROM stripe.prices WHERE _account_id = ${FAKE_ACCOUNT_ID})::int AS prices,
                (SELECT count(*) FROM stripe._managed_webhooks WHERE account_id = ${FAKE_ACCOUNT_ID})::int AS webhooks`);
       // No managed-webhook row: start-up never creates an endpoint (Phase 15, increment 4).
-      assert.deepEqual(counts.rows[0], { products: 1, prices: 3, webhooks: 0 });
+      assert.deepEqual(counts.rows[0], { products: 2, prices: 3, webhooks: 0 });
 
       const catalog = await stripeStorage.listProductsWithPrices(false);
       const legendary = catalog.find((p) => p.id === "prod_fake_legendary");
@@ -423,7 +423,7 @@ describe("the fake Stripe driver and the database partition", () => {
       assert.equal(legendary.metadata.overhype_membership, "true");
       assert.deepEqual(
         legendary.prices.map((p) => p.id).sort(),
-        ["price_fake_legendary_annual", "price_fake_legendary_lifetime", "price_fake_legendary_monthly"],
+        ["price_fake_legendary_annual", "price_fake_legendary_monthly"],
       );
 
       const run = runScopedSync(sync);
@@ -466,7 +466,7 @@ describe("the fake Stripe driver and the database partition", () => {
         const legendary = catalog.find((p) => p.id === "prod_fake_legendary")!;
         assert.deepEqual(
           legendary.prices.map((p) => p.id).sort(),
-          ["price_fake_legendary_annual", "price_fake_legendary_lifetime", "price_fake_legendary_monthly"],
+          ["price_fake_legendary_annual", "price_fake_legendary_monthly"],
           "a price the old account left on a shared product id is not listed",
         );
         // Live mode declares no account under the fake: nothing is listed.

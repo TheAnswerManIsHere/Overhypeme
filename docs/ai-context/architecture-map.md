@@ -85,8 +85,8 @@ Routes in `artifacts/api-server/src/routes/*`; domain logic in
   `adminComparison.ts`) — admin surfaces, all guarded by `requireAdmin`.
 - `routes/stripe.ts` + webhook handlers — billing/checkout.
 - Domain libs (`artifacts/api-server/src/lib/`): `imagePrompt/`,
-  `factImagePipeline.ts`, `factEnrichment*.ts`, `enrichmentVersioning.ts`,
-  `taxonomyHealth/`, `factTokenizer.ts`, `engines/`,
+  `imagePromptJobs.ts`, `factEnrichment*.ts`, `enrichmentVersioning.ts`,
+  `factTokenizer.ts`, `engines/`,
   `moderation/` (safety scanners), `stripe*`, `budgetGate.ts`. (The token
   *renderer*, `render-fact.ts`, is a **frontend** file —
   `artifacts/overhype-me/src/lib/render-fact.ts` — not an api-server lib.)
@@ -586,7 +586,7 @@ deliberately excludes them and points here instead.
 | --- | --- |
 | Visual pipeline / prompts / renders | [`visual-pipeline.md`](./visual-pipeline.md), `imagePrompt/`, `.agents/memory/image-prompt-preview-parity.md` |
 | Moderation flow | [`moderation-workflow.md`](./moderation-workflow.md), `lib/api-zod/src/moderationWorkflow.ts`, `routes/reviews.ts` |
-| Enrichment / taxonomy | [`taxonomy-and-enrichment.md`](./taxonomy-and-enrichment.md), `factEnrichment*.ts`, `enrichmentVersioning.ts`, `taxonomyHealth/` |
+| Enrichment / taxonomy | [`taxonomy-and-enrichment.md`](./taxonomy-and-enrichment.md), `factEnrichment*.ts`, `enrichmentVersioning.ts` |
 | Tokenizer / grammar | [`token-rendering-and-grammar.md`](./token-rendering-and-grammar.md), `factTokenizer.ts`, `templateGrammar.ts`, `render-fact.ts` |
 | Schema / migration / backfill | [`../engineering/migrations-and-backfills.md`](../engineering/migrations-and-backfills.md), `lib/db/src/schema/*` |
 | Billing / membership | [`membership-entitlements.md`](./membership-entitlements.md), `routes/stripe.ts`, `routes/admin.ts` (grant/revoke), `lib/membershipState.ts`, `lib/membershipSources.ts`, `lib/stripeCheck/` (the daily check against Stripe), `lib/db/src/schema/membershipEntitlements.ts` |

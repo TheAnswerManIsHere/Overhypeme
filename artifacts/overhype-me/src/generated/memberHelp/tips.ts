@@ -5,20 +5,20 @@ import type { MemberTip } from "./tipIds";
 
 /** Each tip is the opening paragraph of the help section it names. */
 export const MEMBER_TIPS: Record<string, MemberTip> = {
-  "credits-and-membership#what-are-credits": {
-    "text": "Credits are what you spend to make Overhypes. You have one balance, whether you bought a pack or get credits with Legendary, and credits never expire.",
-    "page": "credits-and-membership",
-    "section": "what-are-credits",
-    "title": "What are credits?"
-  },
   "getting-started#what-is-my-handle": {
     "text": "Your handle is the address of your public page, where the memes, Overhypes and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you.",
     "page": "getting-started",
     "section": "what-is-my-handle",
     "title": "What is my handle?"
   },
+  "hypium-and-membership#what-is-hypium": {
+    "text": "Hypium is what you spend to make Overhypes, and each Overhype costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.",
+    "page": "hypium-and-membership",
+    "section": "what-is-hypium",
+    "title": "What is Hypium?"
+  },
   "making-memes#what-is-the-watermark": {
-    "text": "The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it. A meme made from an Overhype always keeps its Made with AI mark.",
+    "text": "The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. A meme made from an Overhype always keeps its Made with AI mark.",
     "page": "making-memes",
     "section": "what-is-the-watermark",
     "title": "What is the watermark?"

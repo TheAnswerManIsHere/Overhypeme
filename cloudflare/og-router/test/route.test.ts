@@ -90,3 +90,21 @@ test("anything but GET or HEAD passes straight through", async () => {
   assert.deepEqual(h.passed, ["https://overhype.me/facts/7"]);
   assert.equal(h.calls.length, 0);
 });
+
+test("a fact card's picture is served through the edge path, for a crawler and a person alike, its cookie stripped and its public answer stored (launch Phase 17, increment 7)", async () => {
+  const h = harness();
+  const origin = h.deps.fetch;
+  h.deps.fetch = async (url, init) => {
+    const res = await origin(url, init);
+    res.headers.set("Set-Cookie", "GAESA=x; path=/");
+    return res;
+  };
+  for (const ua of [BOT, PERSON]) {
+    const res = await route(req("/api/og/facts/7/image", ua), h.deps);
+    assert.equal(res.headers.get("Set-Cookie"), null, ua);
+  }
+  await h.settle();
+  assert.deepEqual(h.passed, [], "nothing passes straight through to the origin");
+  assert.deepEqual(h.calls, ["https://overhype.me/api/og/facts/7/image"], "the second request is answered from the cache");
+  assert.ok(h.store.has("https://overhype.me/api/og/facts/7/image"));
+});

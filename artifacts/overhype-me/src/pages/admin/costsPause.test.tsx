@@ -54,7 +54,7 @@ describe("the AI pause panel", () => {
     render(<AiPausePanel />);
     const paused = await screen.findByTestId("costs-pause-paused");
     expect(paused.textContent).toContain("paused by the tripwire");
-    expect(paused.textContent).toContain("Nothing was taken from your credits");
+    expect(paused.textContent).toContain("Nothing was taken from your Hypium");
     expect(paused.textContent, "re-arms at today's unpaid spending plus one level").toContain("$51.00");
     fireEvent.click(screen.getByRole("button", { name: "Resume paid AI work" }));
     await screen.findByTestId("costs-pause-running");

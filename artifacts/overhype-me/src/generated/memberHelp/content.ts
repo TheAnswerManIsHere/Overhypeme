@@ -12,7 +12,7 @@ const LOADERS: Record<string, () => Promise<{ html: string }>> = {
   "overhypes": () => import("./content/overhypes"),
   "submitting-facts": () => import("./content/submitting-facts"),
   "your-profile": () => import("./content/your-profile"),
-  "credits-and-membership": () => import("./content/credits-and-membership"),
+  "hypium-and-membership": () => import("./content/hypium-and-membership"),
   "signing-in": () => import("./content/signing-in"),
   "invites": () => import("./content/invites"),
   "account-status": () => import("./content/account-status"),

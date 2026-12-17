@@ -17,7 +17,8 @@ import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityTogg
 import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
-import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
+import { UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
+import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -45,6 +46,7 @@ import {
 } from "./pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
+import { ReportBugButton } from "@/components/feedback/ReportBugButton";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
@@ -62,6 +64,8 @@ export interface AiPictureFlowProps {
   initialGagId: number | null;
   /** Who to start on: "someone" when arriving from Fact of the Day's "Overhype It" (launch Phase 12). */
   initialWho?: "me" | "someone";
+  /** One of the member's Overhypes of this fact to follow from the start: a Library tile's progress page (Phase 17, increment 4). */
+  initialAttemptId?: number | null;
   /** The server's answer for `meme_private_visibility`. */
   canSetPrivate: boolean;
   /** The server's answer for `remove_watermark` (Q41); absent is false. */
@@ -100,7 +104,16 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#111] px-4 py-3">
         <button type="button" onClick={onBack} className="text-sm underline" data-testid="ai-picture-back">Back</button>
         <h1 className="font-display text-lg tracking-wide">Overhype Me</h1>
-        <span className="w-12" aria-hidden />
+        {/* "Report a Bug" lives up here while this page is open, so Sentry's
+            floating button never sits over "Make it" (launch Phase 17,
+            increment 7; David's F49). Its 3rem slot keeps the title centred
+            whether or not monitoring is on. */}
+        <span className="flex w-12 justify-end">
+          <ReportBugButton
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+            testId="ai-picture-report-bug"
+          />
+        </span>
       </div>
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
         {!drawable ? (
@@ -138,7 +151,7 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
@@ -158,8 +171,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [lookStyleId, setLookStyleId] = useState<string | null>(null);
   const [shape, setShape] = useState<AspectRatio>("portrait");
   const [isPublic, setIsPublic] = useState(true);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [activeId, setActiveId] = useState<number | null>(null);
+  // The Legendary offer open, and for which locked control (Phase 17, increment 5): null when closed.
+  const [upgradeContext, setUpgradeContext] = useState<UpgradeModalContext | null>(null);
+  const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // One request per confirmation, id and parameters together: a retried
@@ -317,7 +331,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   const credits = active.data?.credits ?? options.data?.credits ?? 0;
   const canAfford = credits >= 1;
-  const cost = options.data?.nextIsFree ? "your free Overhype" : "1 credit";
+  const cost = options.data?.nextIsFree ? "your free Overhype" : "1 Hy";
   // Who the Overhype will show, in the style sample's caption.
   const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
 
@@ -350,7 +364,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     // A failed re-read leaves the last answer cached; its cost line may be stale, so it waits for Try again.
     if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
     if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
-    if (!canAfford) return "You have no credits left for an Overhype.";
+    if (!canAfford) return "You have no Hypium left for an Overhype.";
     if (someone && !tick) return "Make it is disabled while the permission wording loads…";
     if (someone && !consent) return "Make it is disabled until you tick the box to confirm you have permission.";
     return null;
@@ -462,7 +476,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           {picture.status === "failed" && (
             <p className="text-sm text-muted-foreground">
               {picture.reason}
-              {picture.creditReturned ? " Your credit was returned." : " Your credit will be returned shortly."}
+              {picture.creditReturned ? " Your Hypium was returned." : " Your Hypium will be returned shortly."}
             </p>
           )}
           {picture.status === "done" && !picture.slug && (
@@ -624,10 +638,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               isPublic={isPublic}
               onChange={setIsPublic}
               canSetPrivate={canSetPrivate}
-              onRequestUpgrade={() => setUpgradeOpen(true)}
+              onRequestUpgrade={() => setUpgradeContext("private-overhype")}
               copy={OVERHYPE_VISIBILITY_COPY}
             />
-            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} />
+            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgradeContext("watermark-overhype")} />
             <p className="text-xs text-muted-foreground">Every Overhype carries a small "Made with AI" mark.</p>
           </section>
 
@@ -635,7 +649,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             <StepHeading step={step("make")} line="Check the cost, then tap Make it. Drawing starts straight away.">Make it</StepHeading>
             <p className="text-sm" data-testid="ai-picture-cost">
               {options.data ? (
-                <>Costs {cost}. {canAfford ? `${credits - 1} ${credits - 1 === 1 ? "credit" : "credits"} left after.` : ""}</>
+                <>Costs {cost}. {canAfford ? `${credits - 1} Hy left after.` : ""}</>
               ) : null}
             </p>
             {someone && subject && tick && (
@@ -658,14 +672,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               </button>
             </PausedWhenReadOnly>
             {blocker && !unconfirmed && <p className="text-xs text-muted-foreground" data-testid="ai-picture-blocker">{blocker.endsWith("…") ? <BusyLabel>{blocker}</BusyLabel> : blocker}</p>}
-            {/* Out of credits: the way to more (launch Phase 7, increment 4). */}
+            {/* Out of credits: buy more, or Legendary which includes them (launch Phase 7, increment 4; Phase 17, increment 5). */}
             {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && (
-              <a href="/pricing#credits" className="text-xs font-medium text-primary underline underline-offset-2" data-testid="ai-picture-buy-credits">Get more credits</a>
+              <OutOfCreditsOffer />
             )}
           </section>
         </>
       )}
-      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-overhype" />
+      {upgradeContext && <UnifiedUpgradeModal open onClose={() => setUpgradeContext(null)} context={upgradeContext} />}
     </>
   );
 }

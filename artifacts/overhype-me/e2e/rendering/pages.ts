@@ -128,8 +128,8 @@ async function accountName(page: Page, name: string): Promise<void> {
   });
 }
 
-/** ImageCard's menu button sits over its picture link by design, on every page that lists pictures. */
-const IMAGE_CARD_MENU: RuleException = { rule: "R2", selector: '[aria-label="Image actions"]', reason: "ImageCard draws its menu button over the picture's link on purpose" };
+/** A tile's menu button and its Share sit over its picture link by design, on every page that lists pictures (Phase 17, increment 4). */
+const IMAGE_CARD_MENU: RuleException = { rule: "R2", selector: '[data-testid="tile-menu"], [data-testid="tile-share"]', reason: "a picture tile draws its menu button and its Share over the picture's link on purpose" };
 
 // ── The pages ───────────────────────────────────────────────────────────────
 

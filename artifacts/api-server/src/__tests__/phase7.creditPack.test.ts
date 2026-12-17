@@ -27,11 +27,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { and, eq, inArray, like } from "drizzle-orm";
-import { db, usersTable, creditLedgerTable, creditPurchasesTable } from "@workspace/db";
+import { db, usersTable, creditLedgerTable, creditMovementCausesTable, creditPurchasesTable } from "@workspace/db";
 import { isTerminalDisputeStatus, stripeProcessedEventsTable, stripeWebhookAuditTable } from "@workspace/db/schema";
 import type { StripeApi } from "../lib/stripeApi.js";
-import { applyPack, packCreditsOf, preparePackGrant, preparePackReconcile, releasePackPrepared, readDisputes, readRefunds, PACK_SESSION_KEYS, type PackPrepared } from "../lib/credits/pack.js";
-import { takebackFor, unspentOfLot, hasDeficit } from "../lib/credits/reversals.js";
+import { applyPack, isClosedDispute, packCreditsOf, preparePackGrant, preparePackReconcile, releasePackPrepared, readDisputes, readRefunds, PACK_SESSION_KEYS, type PackPrepared } from "../lib/credits/pack.js";
+import { causeOfMovement, takebackFor, unspentOfLot, hasDeficit } from "../lib/credits/reversals.js";
 import { applyAdminAdjustment, creditBalance, CreditAdjustmentError } from "../lib/credits/ledger.js";
 import { settleDeficits } from "../lib/credits/reversals.js";
 import { openDispute } from "../lib/accountDeletion.js";
@@ -42,7 +42,7 @@ const RUN = randomUUID().slice(0, 8);
 const userIds: string[] = [];
 const eventIds: string[] = [];
 
-interface Purchase { session: Stripe.Checkout.Session; pi: Stripe.PaymentIntent; line: Stripe.LineItem }
+interface Purchase { session: Stripe.Checkout.Session; pi: Stripe.PaymentIntent; line: Stripe.LineItem; extra?: Stripe.LineItem }
 
 /** An in-memory Stripe holding exactly what a pack's verification and reconciliation read. */
 class FakeStripe {
@@ -53,19 +53,20 @@ class FakeStripe {
   private n = 0;
 
   /** A paid pack session for `customer`, with the terms the checkout route would freeze. */
-  buy(customer: string, userId: string, opts: { credits?: number; amount?: number; paid?: number; productMeta?: Record<string, string>; sessionMeta?: Record<string, string> } = {}): { sessionId: string; pi: string } {
+  buy(customer: string, userId: string, opts: { credits?: number; amount?: number; paid?: number; quantity?: number; linePrice?: string; extraLine?: boolean; productMeta?: Record<string, string>; sessionMeta?: Record<string, string> } = {}): { sessionId: string; pi: string } {
     const id = `${RUN}_${++this.n}_${randomUUID().slice(0, 6)}`;
     const credits = opts.credits ?? 30;
     const amount = opts.amount ?? 499;
+    const quantity = opts.quantity ?? 1;
     const terms = {
       userId, [PACK_SESSION_KEYS.pack]: "true", [PACK_SESSION_KEYS.credits]: String(credits),
       [PACK_SESSION_KEYS.price]: `price_pack_${RUN}`, [PACK_SESSION_KEYS.amount]: String(amount), ...opts.sessionMeta,
     };
-    const pi = { id: `pi_${id}`, object: "payment_intent", status: "succeeded", amount: opts.paid ?? amount, currency: "usd", livemode: false, metadata: terms } as unknown as Stripe.PaymentIntent;
+    const pi = { id: `pi_${id}`, object: "payment_intent", status: "succeeded", amount: opts.paid ?? amount * quantity, currency: "usd", livemode: false, metadata: terms } as unknown as Stripe.PaymentIntent;
     const product = { id: `prod_pack_${RUN}`, object: "product", metadata: opts.productMeta ?? { overhype_credit_pack: "true", overhype_credits: String(credits) } } as unknown as Stripe.Product;
-    const line = { id: `li_${id}`, object: "item", quantity: 1, price: { id: `price_pack_${RUN}`, object: "price", product } } as unknown as Stripe.LineItem;
+    const line = { id: `li_${id}`, object: "item", quantity, price: { id: opts.linePrice ?? `price_pack_${RUN}`, object: "price", product } } as unknown as Stripe.LineItem;
     const session = { id: `cs_${id}`, object: "checkout.session", mode: "payment", customer, payment_status: "paid", payment_intent: pi.id, metadata: terms } as unknown as Stripe.Checkout.Session;
-    this.sessions.set(session.id, { session, pi, line });
+    this.sessions.set(session.id, { session, pi, line, extra: opts.extraLine ? { ...line, id: `li2_${id}`, quantity: 1 } as Stripe.LineItem : undefined });
     this.pis.set(pi.id, pi);
     return { sessionId: session.id, pi: pi.id };
   }
@@ -92,7 +93,7 @@ class FakeStripe {
     return {
       checkout: { sessions: {
         retrieve: (id: string) => this.sessions.has(id) ? Promise.resolve(this.sessions.get(id)!.session) : missing("session"),
-        listLineItems: (id: string) => page(this.sessions.has(id) ? [this.sessions.get(id)!.line] : []),
+        listLineItems: (id: string) => page(this.sessions.has(id) ? [this.sessions.get(id)!.line, ...(this.sessions.get(id)!.extra ? [this.sessions.get(id)!.extra!] : [])] : []),
       } },
       paymentIntents: { retrieve: (id: string) => this.pis.has(id) ? Promise.resolve(this.pis.get(id)!) : missing("payment_intent") },
       products: { retrieve: (id: string) => missing(`product ${id}`) },
@@ -454,7 +455,7 @@ describe("the webhook routes a pack's events", () => {
     const { pi } = stripe.buy(customer, userId);
     stripe.refund(pi, 499);
     const early = event("charge.refunded", { id: "ch_x", payment_intent: pi, amount: 499, amount_refunded: 499, currency: "usd", customer });
-    await assert.rejects(processAuthenticEvent(stripe.api(), early, "webhook"), /retryable prepare failure \(credit pack\): source_unknown/);
+    await assert.rejects(processAuthenticEvent(stripe.api(), early, "webhook"), /retryable prepare failure \(Hypium pack\): source_unknown/);
   });
 
   it("a dispute event for a pack reconciles it", async () => {
@@ -465,6 +466,187 @@ describe("the webhook routes a pack's events", () => {
     const dp = stripe.dispute(pi, 499, "under_review");
     assert.equal(await processAuthenticEvent(stripe.api(), event("charge.dispute.updated", { id: dp, payment_intent: pi, status: "under_review", amount: 499, currency: "usd" }), "webhook"), "processed");
     assert.equal(await creditBalance(userId), 0);
+  });
+});
+
+// Phase 17, Plan 2, B6: 1 to 99 packs in one checkout, one payment, one purchase and one lot for the totals.
+describe("buying several packs in one checkout (Phase 17, Plan 2, B6)", () => {
+  // The launch pack: $2.99 for 10 Hy, on a session that froze the 1–99 range.
+  const launch = { credits: 10, amount: 299, sessionMeta: { [PACK_SESSION_KEYS.maxQuantity]: "99", [PACK_SESSION_KEYS.currency]: "usd" } };
+
+  it("three packs are one $8.97 payment granting 30 Hy once, across confirm, webhook and replay", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const { sessionId, pi } = stripe.buy(customer, userId, { ...launch, quantity: 3 });
+    const first = await grant(stripe, sessionId, { expectedUserId: userId });
+    assert.equal(first?.granted, true);
+    const sess = stripe.sessions.get(sessionId)!.session;
+    const evId = `evt_${RUN}_${randomUUID().slice(0, 8)}`;
+    eventIds.push(evId);
+    const completed = { id: evId, object: "event", type: "checkout.session.completed", livemode: false, created: 0, data: { object: { ...sess } } } as unknown as Stripe.Event;
+    assert.equal(await processAuthenticEvent(stripe.api(), completed, "webhook"), "processed");
+    assert.equal((await grant(stripe, sessionId))?.granted, false, "a replay grants nothing more");
+    assert.equal(await creditBalance(userId), 30);
+    const purchases = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, pi));
+    assert.equal(purchases.length, 1, "one purchase");
+    assert.deepEqual([purchases[0]!.credits, purchases[0]!.amountCents, purchases[0]!.priceId, purchases[0]!.packCount], [30, 897, `price_pack_${RUN}`, 3]);
+    const grants = await db.select().from(creditLedgerTable).where(and(eq(creditLedgerTable.userId, userId), eq(creditLedgerTable.kind, "pack_grant")));
+    assert.deepEqual(grants.map((g) => [g.credits, g.id === purchases[0]!.lotId]), [[30, true]], "one lot for the totals");
+  });
+
+  it("the prepared grant carries this purchase's Hy, also on a replay", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const { sessionId } = stripe.buy(customer, userId, { ...launch, quantity: 4 });
+    const prepared = await preparePackGrant(stripe.api(), sessionId, { expectedUserId: userId });
+    try {
+      assert.equal(prepared.kind, "credit_pack");
+      assert.equal(prepared.kind === "credit_pack" ? prepared.grant?.credits : null, 40);
+    } finally { await releasePackPrepared(prepared); }
+    const replay = await preparePackGrant(stripe.api(), sessionId, { expectedUserId: userId });
+    try {
+      assert.equal(replay.kind === "credit_pack" ? replay.grant?.credits : null, 40, "a replay still names this purchase's 40 Hy");
+    } finally { await releasePackPrepared(replay); }
+  });
+
+  it("99 packs grant; a line outside the range, at another price, with a second line, or a wrong amount grants nothing", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const max = stripe.buy(customer, userId, { ...launch, quantity: 99 });
+    assert.equal((await grant(stripe, max.sessionId))?.granted, true);
+    assert.equal(await creditBalance(userId), 990);
+    const refused = [
+      stripe.buy(customer, userId, { ...launch, quantity: 100 }),
+      stripe.buy(customer, userId, { ...launch, quantity: 0, paid: 299 }),
+      stripe.buy(customer, userId, { ...launch, quantity: 3, linePrice: `price_other_${RUN}` }),
+      stripe.buy(customer, userId, { ...launch, quantity: 3, paid: 299 }),
+      stripe.buy(customer, userId, { ...launch, quantity: 3, paid: 299 * 3 + 1 }),
+      stripe.buy(customer, userId, { ...launch, quantity: 2, extraLine: true }),
+      stripe.buy(customer, userId, { ...launch, quantity: 3, sessionMeta: { ...launch.sessionMeta, [PACK_SESSION_KEYS.maxQuantity]: "2" } }),
+      stripe.buy(customer, userId, { ...launch, quantity: 3, sessionMeta: { ...launch.sessionMeta, [PACK_SESSION_KEYS.maxQuantity]: "abc" } }),
+    ];
+    for (const r of refused) {
+      const prepared = await preparePackGrant(stripe.api(), r.sessionId);
+      assert.deepEqual(prepared, { kind: "noop", reason: "terms_mismatch" }, r.sessionId);
+    }
+    assert.equal(await creditBalance(userId), 990, "nothing more granted");
+  });
+
+  it("a session opened before quantity existed grants one pack, and only one", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const old = { credits: 10, amount: 299 };
+    const one = stripe.buy(customer, userId, { ...old, quantity: 1 });
+    assert.equal((await grant(stripe, one.sessionId))?.granted, true);
+    const three = stripe.buy(customer, userId, { ...old, quantity: 3 });
+    assert.deepEqual(await preparePackGrant(stripe.api(), three.sessionId), { kind: "noop", reason: "terms_mismatch" });
+    assert.equal(await creditBalance(userId), 10);
+  });
+
+  it("a partial refund and a dispute of a multi-pack purchase reverse in proportion", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const { sessionId, pi } = stripe.buy(customer, userId, { ...launch, quantity: 3 });
+    await grant(stripe, sessionId);
+    stripe.refund(pi, 299);
+    await reconcile(stripe, pi);
+    assert.equal(await creditBalance(userId), 20, "one pack's refund takes back one pack's Hy");
+    stripe.dispute(pi, 598, "needs_response");
+    await reconcile(stripe, pi);
+    assert.equal(await creditBalance(userId), 0, "a dispute of the rest takes back the rest");
+  });
+});
+
+// Issue #1921 (plan PLAN_CREDIT_HISTORY_WORDS.md): the facts a history line names, recorded when they happen.
+describe("Issue #1921: a pack records its count, and every take-back and give-back records why it moved", () => {
+  /** Each reversal or release of a purchase, oldest first, with its recorded cause. */
+  async function causesOf(pi: string): Promise<Array<{ kind: string; cause: string | null }>> {
+    const rows = await db.select({ kind: creditLedgerTable.kind, cause: creditMovementCausesTable.cause })
+      .from(creditLedgerTable)
+      .leftJoin(creditMovementCausesTable, eq(creditMovementCausesTable.ledgerId, creditLedgerTable.id))
+      .where(and(inArray(creditLedgerTable.kind, ["reversal", "reversal_release"]), like(creditLedgerTable.ref, `${pi}#%`)))
+      .orderBy(creditLedgerTable.id);
+    return rows;
+  }
+
+  it("the cause is what moved in the movement's direction, and nothing else (unit)", () => {
+    const at = (refundedCents: number, disputedCents: number, disputeClosed = false) => ({ refundedCents, disputedCents, disputeClosed });
+    assert.equal(causeOfMovement("take", at(0, 0), at(250, 0)), "refund");
+    assert.equal(causeOfMovement("take", at(0, 0), at(0, 500)), "dispute");
+    assert.equal(causeOfMovement("take", at(0, 0), at(250, 500)), "both");
+    assert.equal(causeOfMovement("take", at(0, 500), at(250, 0)), "refund", "a dispute ending while a refund appears: the take-back is the refund's");
+    assert.equal(causeOfMovement("give", at(0, 500), at(250, 0, true)), "dispute_closed", "…and a give-back is the closed dispute's");
+    assert.equal(causeOfMovement("give", at(250, 0), at(0, 0)), "refund_failed");
+    assert.equal(causeOfMovement("give", at(0, 500), at(0, 0, false)), "unknown", "a dispute that stopped counting without closing is not called closed");
+    assert.equal(causeOfMovement("give", at(250, 500), at(0, 0, true)), "unknown", "both totals falling is unknown");
+    assert.equal(causeOfMovement("take", at(0, 0), at(0, 0)), "unknown");
+    assert.equal(isClosedDispute({ status: "won" }), true);
+    for (const s of ["lost", "needs_response", "under_review", "warning_closed", "warning_needs_response"] as const) assert.equal(isClosedDispute({ status: s }), false, s);
+  });
+
+  it("a pack purchase records one pack, and no membership period", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const { sessionId, pi } = stripe.buy(customer, userId);
+    await grant(stripe, sessionId);
+    const [p] = await db.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, pi));
+    assert.equal(p!.packCount, 1);
+    assert.equal(p!.membershipPeriod, null);
+  });
+
+  it("a refund, a dispute, and a refund before the grant each record their cause; a redelivery records nothing twice", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const a = stripe.buy(customer, userId);
+    await grant(stripe, a.sessionId);
+    stripe.refund(a.pi, 499);
+    await reconcile(stripe, a.pi);
+    await reconcile(stripe, a.pi);
+    assert.deepEqual(await causesOf(a.pi), [{ kind: "reversal", cause: "refund" }]);
+
+    const b = stripe.buy(customer, userId);
+    await grant(stripe, b.sessionId);
+    stripe.dispute(b.pi, 499, "needs_response");
+    await reconcile(stripe, b.pi);
+    assert.deepEqual(await causesOf(b.pi), [{ kind: "reversal", cause: "dispute" }]);
+
+    const c = stripe.buy(customer, userId);
+    stripe.refund(c.pi, 499);
+    await grant(stripe, c.sessionId);
+    assert.deepEqual(await causesOf(c.pi), [{ kind: "reversal", cause: "refund" }], "a refund the grant reads is a refund");
+  });
+
+  it("a half refund, then a full dispute, then the dispute won: each line names what moved it (Q10)", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const { sessionId, pi } = stripe.buy(customer, userId, { amount: 500 });
+    await grant(stripe, sessionId);
+    stripe.refund(pi, 250);
+    await reconcile(stripe, pi);
+    const dp = stripe.dispute(pi, 500, "needs_response");
+    await reconcile(stripe, pi);
+    stripe.setDispute(pi, dp, "won");
+    await reconcile(stripe, pi);
+    assert.deepEqual(await causesOf(pi), [
+      { kind: "reversal", cause: "refund" },
+      { kind: "reversal", cause: "dispute" },
+      { kind: "reversal_release", cause: "dispute_closed" },
+    ]);
+  });
+
+  it("a refund that succeeds and then fails gives back as a failed refund (Q7); an inquiry alone records nothing", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const { sessionId, pi } = stripe.buy(customer, userId);
+    await grant(stripe, sessionId);
+    stripe.dispute(pi, 499, "warning_needs_response");
+    await reconcile(stripe, pi);
+    assert.deepEqual(await causesOf(pi), [], "an inquiry moves no Hypium");
+    const re = stripe.refund(pi, 499);
+    await reconcile(stripe, pi);
+    stripe.setRefund(pi, re, "failed");
+    await reconcile(stripe, pi);
+    assert.deepEqual(await causesOf(pi), [{ kind: "reversal", cause: "refund" }, { kind: "reversal_release", cause: "refund_failed" }]);
   });
 });
 });

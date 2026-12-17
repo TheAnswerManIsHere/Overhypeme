@@ -185,6 +185,14 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    */
   memberDeliveredAt: timestamp("member_delivered_at", { withTimezone: true }),
   /**
+   * What delivery actually did (migration 0231; Phase 17 plan 1, Amendment 1, D): publicly available at the
+   * moment it was delivered, by the complete access rule, and the decided report under which it arrived
+   * already removed (no foreign key: an audit reference). Written once in the delivery transaction. NULL on
+   * every other attempt and on pictures delivered before 0231, read as "not recorded".
+   */
+  memberDeliveredPublic: boolean("member_delivered_public"),
+  memberArrivalReportId: bigint("member_arrival_report_id", { mode: "number" }),
+  /**
    * The typical time chosen for a member's picture when it was created
    * (migration 0180): the median and 90th percentile of its routed engine's
    * recent samples, in milliseconds. Written in the insert, never rewritten, so
@@ -200,6 +208,8 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   index("IDX_ipa_member_friend_upload").on(t.memberFriendUpload).where(sql`${t.memberFriendUpload} IS NOT NULL`),
   index("IDX_ipa_user_id").on(t.userId),
   index("IDX_ipa_created_at").on(t.createdAt.desc()),
+  // The Activity pass reads one span of deliveries at a time (migration 0233).
+  index("IDX_ipa_member_delivered_at").on(t.memberDeliveredAt).where(sql`${t.memberDeliveredAt} IS NOT NULL`),
   index("IDX_ipa_subject_render_mode").on(t.subjectRenderMode),
   // Latest-attempt-per-scenario lookup for the moderation Step-2 grid.
   index("IDX_ipa_review_scenario_created").on(t.reviewId, t.reviewRenderScenarioKey, t.createdAt.desc()),

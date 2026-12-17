@@ -1,11 +1,12 @@
 /**
- * @purpose Member help at its own public address (launch Phase 13, increment 5, amendment): `/help` lists every topic with search, and `/help/<page>` shows one page, readable signed out, suspended or during read-only mode, so a support reply can link to an answer. An unknown page is the not-found page.
+ * @purpose Member help at its own public address (launch Phase 13, increment 5, amendment): `/help` lists every topic with search, and `/help/<page>` shows one page, readable signed out, suspended or during read-only mode, so a support reply can link to an answer. An address that moved (the Hypium rename) is replaced by its new one; an unknown page is the not-found page.
  * @subsystem public-site
  */
 import { useEffect, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { MemberHelpView } from "@/components/help/MemberHelpView";
+import { currentHelpAddress } from "@/components/help/memberHelpMoved";
 import { MEMBER_HELP_INDEX_TITLE, findMemberHelpPage } from "@/generated/memberHelp/manifest";
 import NotFound from "@/pages/not-found";
 
@@ -16,9 +17,13 @@ function sectionFromAddress(): string {
 export default function HelpPage() {
   const [, params] = useRoute("/help/:page");
   const [, setLocation] = useLocation();
-  const page = params?.page ?? "";
+  const [addressSection, setSection] = useState(sectionFromAddress);
+  // An old address (a page or passage renamed with the currency) shows its new answer at once,
+  // and the address bar is rewritten to match below.
+  const asked = params?.page ?? "";
+  const { page, section } = asked === "" ? { page: "", section: addressSection } : currentHelpAddress(asked, addressSection);
+  const moved = page !== asked || section !== addressSection;
   const meta = page === "" ? null : findMemberHelpPage(page);
-  const [section, setSection] = useState(sectionFromAddress);
 
   // The section is the address's fragment, which the router does not watch:
   // follow it on Back, Forward and a hand-edited fragment.
@@ -31,6 +36,13 @@ export default function HelpPage() {
       window.removeEventListener("hashchange", follow);
     };
   }, []);
+
+  // Replace, so Back does not bounce through the old address.
+  useEffect(() => {
+    if (!moved) return;
+    setLocation(`/help/${page}${section ? `#${encodeURIComponent(section)}` : ""}`, { replace: true });
+    setSection(section);
+  }, [moved, page, section, setLocation]);
 
   useEffect(() => {
     document.title = `${meta ? meta.title : MEMBER_HELP_INDEX_TITLE} · Overhype.me`;

@@ -11,6 +11,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { uploadUserImage } from "@/lib/image-upload";
+import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
@@ -106,7 +107,7 @@ function ProfilePhotoThumbnailPicker({
               title={isCurrent ? "Current profile photo" : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
               data-unusable={unusable || undefined}
             >
-              <img src={url} alt="" loading="lazy" className={`h-full w-full object-cover ${unusable ? "opacity-40 grayscale" : ""}`} />
+              <img src={url} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable ? "opacity-40 grayscale" : ""}`} />
               {unusable && (
                 <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-unusable">
                   Can't use
@@ -143,6 +144,8 @@ export interface ProfilePhoto {
   /** What a busy control says: uploading, then checking the photo. */
   busyLabel: string;
   error: string;
+  /** The refused upload behind `error`, for the daily limit's Legendary offer (Phase 17, increment 5). */
+  uploadFailure: unknown;
   /** The file input and the crop dialog; rendered once, wherever the page likes. */
   inputs: ReactElement;
   /** Re-tags one of the member's uploads as their picture. */
@@ -162,6 +165,8 @@ export function useProfilePhoto(): ProfilePhoto {
   const [cropError, setCropError] = useState("");
   // The framed photo was refused by the photo check: the editor offers a different photo instead (#1836).
   const [cropRefused, setCropRefused] = useState(false);
+  // The last refused upload, for the daily limit's Legendary offer (Phase 17, increment 5); cleared on the next try.
+  const [uploadFailure, setUploadFailure] = useState<unknown>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /** The picture changed: the profile, the picker and the Library all re-read it, so a Profile badge never lingers. */
@@ -226,6 +231,7 @@ export function useProfilePhoto(): ProfilePhoto {
     }
 
     setError("");
+    setUploadFailure(null);
     // A GIF is sent verbatim so its animation is preserved; any other photo is
     // framed by the member in the crop editor first.
     if (file.type === "image/gif") {
@@ -233,6 +239,7 @@ export function useProfilePhoto(): ProfilePhoto {
         await uploadAndSetPhoto(file);
       } catch (err: unknown) {
         setError(messageOf(err, PHOTO_UPLOAD_FAILED));
+        setUploadFailure(err);
       }
       return;
     }
@@ -245,12 +252,14 @@ export function useProfilePhoto(): ProfilePhoto {
   async function handleCropConfirm(cropped: File) {
     setCropError("");
     setCropRefused(false);
+    setUploadFailure(null);
     try {
       await uploadAndSetPhoto(cropped);
       setCropFile(null);
     } catch (err: unknown) {
       setCropError(messageOf(err, PHOTO_UPLOAD_FAILED));
       setCropRefused(err instanceof ProfilePhotoRefusedError);
+      setUploadFailure(err);
     }
   }
 
@@ -268,6 +277,7 @@ export function useProfilePhoto(): ProfilePhoto {
   async function pick(objectPath: string): Promise<void> {
     if (uploading) return;
     setError("");
+    setUploadFailure(null);
     setUploading(true);
     try {
       await setProfileImageFromUpload(objectPath);
@@ -289,6 +299,7 @@ export function useProfilePhoto(): ProfilePhoto {
   async function remove(): Promise<void> {
     if (uploading) return;
     setError("");
+    setUploadFailure(null);
     setUploading(true);
     try {
       const res = await fetch(`${BASE_URL}api/users/me/profile-image`, { method: "DELETE", credentials: "include" });
@@ -331,13 +342,14 @@ export function useProfilePhoto(): ProfilePhoto {
               cancelLabel="Cancel"
             />
           )}
+          {cropFile && cropError && <LimitOffer failure={uploadFailure} />}
         </DialogContent>
       </Dialog>
     </>
   );
 
   const busyLabel = checking ? CHECKING_PHOTO_LABEL : "Saving…";
-  return { choose: () => fileInputRef.current?.click(), uploading, busyLabel, error, inputs, pick, remove };
+  return { choose: () => fileInputRef.current?.click(), uploading, busyLabel, error, uploadFailure, inputs, pick, remove };
 }
 
 /** The You group's picture card: the picture itself, change or remove it, and the uploads to pick from. */
@@ -422,6 +434,7 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
             </div>
           )}
           {photo.error && <p className="text-xs text-destructive mt-2" role="alert" data-testid="profile-photo-error">{photo.error}</p>}
+          {photo.error && <LimitOffer failure={photo.uploadFailure} className="mt-2 text-xs" />}
         </div>
       </div>
       <PausedWhenReadOnly className="w-full">

@@ -211,10 +211,21 @@ export default defineConfig({
     strictPort: true,
     host: "0.0.0.0",
     allowedHosts: true,
+    // No live-update link, as in production: the page is never updated or
+    // reloaded by the dev server, and you reload it yourself to pick up a code
+    // change. With the link on, iPad Safari dropped it on every app switch and
+    // Vite then reloaded the page (docs/investigations/ipados-app-switch-reload.md;
+    // David, 2026-12-16: "How does it work in production? Just do that!").
+    ws: false,
     fs: {
       strict: true,
       deny: ["**/.*"],
     },
+    // Vite's own default (this machine's origins), plus Stripe's form frame,
+    // which fetches our self-hosted Inter on the checkout page
+    // (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2); the published server answers fonts
+    // to any origin (server/serve.mjs).
+    cors: { origin: [/^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/, "https://js.stripe.com"] },
     // On Replit, the platform's path router (.replit `router = "path"`) sends
     // /api to the api-server workflow before requests ever reach Vite, so no
     // proxy is needed there (and this block is skipped — REPL_ID is Replit's

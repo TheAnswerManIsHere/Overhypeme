@@ -5,6 +5,7 @@
 import { VoiceLine } from "@/components/VoiceLine";
 import type { ReactNode } from "react";
 import { Link, Redirect, useSearch } from "wouter";
+import { ImageCard } from "@/components/ui/ImageCard";
 import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { ArrowLeft, Clock, Hash, Search as SearchIcon } from "lucide-react";
 import { factsTagsHref, tagsOnlySearch } from "@/lib/facts-view";
@@ -14,6 +15,7 @@ import { LoadMore } from "@/components/ui/LoadMore";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { GlobalSearchBox } from "@/components/search/GlobalSearchBox";
 import { UserAvatar } from "@/components/UserAvatar";
+import { LegendaryMark } from "@/components/creators/LegendaryMark";
 import { useRecentSearches, useSubmitSearch } from "@/hooks/use-search-history";
 import {
   SEARCH_TYPES, TYPE_LABEL, creatorInitial, creatorResultHref, fetchSearch, isSearchType, memeHref, overhypeHref, searchHref, searchKeys, tagResultHref,
@@ -155,9 +157,12 @@ function GroupItems(rows: SearchRows) {
           {rows.items.map((c) => (
             <li key={c.handle}>
               <Link href={creatorResultHref(c)} className="flex items-center gap-3 rounded-md border border-border bg-card p-3 hover:border-primary/40" data-testid="search-creator">
-                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} size="lg" />
+                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} isLegendary={c.legendary === true} size="lg" />
                 <span className="min-w-0">
-                  <span className="block truncate font-medium text-foreground">{c.displayName ?? c.handle}</span>
+                  <span className="flex items-center truncate font-medium text-foreground">
+                    <span className="truncate">{c.displayName ?? c.handle}</span>
+                    {c.legendary && <LegendaryMark className="ml-1 shrink-0" />}
+                  </span>
                   <span className="block truncate font-mono text-xs text-muted-foreground">@{c.handle}</span>
                 </span>
               </Link>
@@ -177,22 +182,14 @@ function GroupItems(rows: SearchRows) {
         </div>
       );
     case "memes":
-      return <Grid>{rows.items.map((m) => <Tile key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" testId="search-meme" />)}</Grid>;
+      return <Grid>{rows.items.map((m) => <ImageCard key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" noun="meme" madeWithAi={m.madeWithAi === true} testId="search-meme" />)}</Grid>;
     case "overhypes":
-      return <Grid>{rows.items.map((o) => <Tile key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" testId="search-overhype" />)}</Grid>;
+      return <Grid>{rows.items.map((o) => <ImageCard key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" noun="Overhype" madeWithAi testId="search-overhype" />)}</Grid>;
   }
 }
 
 function Grid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{children}</div>;
-}
-
-function Tile({ href, src, alt, testId }: { href: string; src: string; alt: string; testId: string }) {
-  return (
-    <Link href={href} className="block overflow-hidden rounded-md bg-white/5" data-testid={testId}>
-      <img src={src} alt={alt} loading="lazy" className="aspect-square w-full object-cover" />
-    </Link>
-  );
 }
 
 function Loading() {

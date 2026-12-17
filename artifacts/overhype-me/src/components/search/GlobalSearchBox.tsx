@@ -9,6 +9,7 @@ import { Clock, Hash, Search as SearchIcon } from "lucide-react";
 import { MAX_QUERY_LENGTH } from "@workspace/api-zod";
 import { useRecentSearches, useSubmitSearch } from "@/hooks/use-search-history";
 import { UserAvatar } from "@/components/UserAvatar";
+import { LegendaryMark } from "@/components/creators/LegendaryMark";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -132,8 +133,9 @@ export function GlobalSearchBox({
             key: `c${c.handle}`, type: t, href: creatorResultHref(c),
             content: (
               <span className="flex items-center gap-2 min-w-0">
-                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} size="xs" />
+                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} isLegendary={c.legendary === true} size="xs" />
                 <span className="truncate">{c.displayName ?? c.handle}</span>
+                {c.legendary && <LegendaryMark className="shrink-0" />}
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">@{c.handle}</span>
               </span>
             ),
@@ -154,11 +156,11 @@ export function GlobalSearchBox({
         }
         case "memes": {
           const m = s.item;
-          return { key: `m${m.id}`, type: t, href: memeHref(m), content: <Thumb src={m.imageUrl} label="Meme" createdAt={m.createdAt} /> };
+          return { key: `m${m.id}`, type: t, href: memeHref(m), content: <Thumb src={m.imageUrl} label="Meme" createdAt={m.createdAt} madeWithAi={m.madeWithAi === true} /> };
         }
         case "overhypes": {
           const o = s.item;
-          return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} /> };
+          return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} madeWithAi /> };
         }
       }
     });
@@ -283,11 +285,13 @@ export function GlobalSearchBox({
   );
 }
 
-function Thumb({ src, label, createdAt }: { src: string; label: string; createdAt: string }) {
+/** A suggestion's picture, whole (never cropped); an AI picture says so in the row, where a 40-pixel thumbnail could not (Phase 17, increment 4). */
+function Thumb({ src, label, createdAt, madeWithAi = false }: { src: string; label: string; createdAt: string; madeWithAi?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <img src={src} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />
+      <img src={src} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded bg-black object-contain" />
       <span>{label}</span>
+      {madeWithAi && <span className="text-xs text-muted-foreground" data-testid="made-with-ai">· Made with AI</span>}
       <span className="font-mono text-xs text-muted-foreground">{new Date(createdAt).toLocaleDateString()}</span>
     </span>
   );

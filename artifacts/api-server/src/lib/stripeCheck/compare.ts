@@ -103,6 +103,7 @@ const ACTION_OF: Record<StripeCheckKind, StripeCheckAction> = {
   no_owner: "another_action",
   unverifiable: "another_action",
   unreadable: "reread",
+  catalogue_differs: "another_action",
 };
 
 export interface Finding {
@@ -414,7 +415,7 @@ async function checkCreditPurchase(
   stripe: StripeApi,
   p: { userId: string; kind: string; providerRef: string; lotId: number; credits: number; amountCents: number; invoiceId: string | null; checkoutSessionId: string | null; disputeOpen: boolean; refundedCents: number; disputedCents: number },
 ): Promise<void> {
-  const what = p.kind === "pack" ? "credit pack payment" : "membership invoice payment";
+  const what = p.kind === "pack" ? "Hypium pack payment" : "membership invoice payment";
   let prepared: PackPrepared | { kind: "not_pack" };
   try {
     prepared = await preparePackReconcile(stripe, p.providerRef);
@@ -437,25 +438,25 @@ async function checkCreditPurchase(
     const related = [p.invoiceId, p.checkoutSessionId].filter((x): x is string => !!x);
     if (target > taken) {
       run.add("credits_not_taken_back", p.providerRef, p.userId,
-        `${target - taken} of the ${p.credits} credits from this ${p.kind === "pack" ? "credit pack" : "membership payment"} should have been taken back for a refund or dispute, and were not.`, related);
+        `${target - taken} of the ${p.credits} Hy from this ${p.kind === "pack" ? "Hypium pack" : "membership payment"} should have been taken back for a refund or dispute, and were not.`, related);
     } else if (target < taken) {
       run.add("credits_owed_back", p.providerRef, p.userId,
-        `${taken - target} credits taken back from this ${p.kind === "pack" ? "credit pack" : "membership payment"} are owed back: Stripe no longer counts a refund or dispute against it.`, related);
+        `${taken - target} Hy taken back from this ${p.kind === "pack" ? "Hypium pack" : "membership payment"} are owed back: Stripe no longer counts a refund or dispute against it.`, related);
     }
     // The refunded and disputed amounts the purchase stores (what admin
     // Credits suggests for a refund) — compared only when the credits agree,
     // so one mismatch is one finding.
     else if (prepared.money.refundedCents !== p.refundedCents || prepared.money.disputedCents !== p.disputedCents) {
       run.add("record_differs", p.providerRef, p.userId,
-        `Our record of this ${p.kind === "pack" ? "credit pack" : "membership payment"}'s refunds and disputes is out of date (${p.refundedCents + p.disputedCents} cents returned here, ${prepared.money.refundedCents + prepared.money.disputedCents} in Stripe); its credits are right.`, related);
+        `Our record of this ${p.kind === "pack" ? "Hypium pack" : "membership payment"}'s refunds and disputes is out of date (${p.refundedCents + p.disputedCents} cents returned here, ${prepared.money.refundedCents + prepared.money.disputedCents} in Stripe); its Hy are right.`, related);
     }
     // Whether a dispute is open is its own fact, apart from the credits: an
     // open dispute holds the account's deletion, and a lost one moves the same
     // credits as an open one, so the takeback above cannot see it change.
     if (prepared.money.disputeOpen !== p.disputeOpen) {
       run.add("dispute_differs", p.providerRef, p.userId, prepared.money.disputeOpen
-        ? `Stripe has an open dispute on this ${p.kind === "pack" ? "credit pack" : "membership payment"}, but our record has none, so it is not holding the account's deletion.`
-        : `Our record says a dispute on this ${p.kind === "pack" ? "credit pack" : "membership payment"} is still open, but Stripe has closed it; until this is put right it holds the account's deletion.`, related);
+        ? `Stripe has an open dispute on this ${p.kind === "pack" ? "Hypium pack" : "membership payment"}, but our record has none, so it is not holding the account's deletion.`
+        : `Our record says a dispute on this ${p.kind === "pack" ? "Hypium pack" : "membership payment"} is still open, but Stripe has closed it; until this is put right it holds the account's deletion.`, related);
     }
   } finally {
     await releasePackPrepared(prepared);
@@ -513,7 +514,7 @@ async function checkCheckoutSession(run: Run, stripe: StripeApi, session: Stripe
     run.add("no_owner", sid, null, `A paid checkout of ${day(session.created)} is tagged as ours, but no account owns it. Find its customer in Stripe's dashboard.`, pi ? [pi] : []);
     return;
   }
-  const what = pack ? "credit pack checkout" : "one-time checkout";
+  const what = pack ? "Hypium pack checkout" : "one-time checkout";
   if (pack) {
     let prepared: PackPrepared;
     try { prepared = await preparePackGrant(stripe, sid, { expectedUserId: owner.userId }); } catch { run.unreadable(sid, owner.userId, what, "Stripe did not answer", pi ? [pi] : []); return; }
@@ -521,7 +522,7 @@ async function checkCheckoutSession(run: Run, stripe: StripeApi, session: Stripe
       if (prepared.kind === "credit_pack" && prepared.grant) {
         run.examined.add(sid);
         run.add("payment_unrecorded", sid, owner.userId,
-          `A credit pack of ${prepared.grant.credits} credits was paid for on ${day(session.created)}, and we have no record of it.`, [prepared.paymentIntentId]);
+          `A Hypium pack purchase of ${prepared.grant.credits} Hy was paid for on ${day(session.created)}, and we have no record of it.`, [prepared.paymentIntentId]);
       } else if (prepared.kind === "noop") {
         notGranted(run, sid, owner.userId, what, prepared.reason, session, pi);
       }
@@ -635,7 +636,7 @@ async function checkSubscriptionsAndInvoices(
         if (prepared.kind === "credit_pack" && prepared.grant) {
           run.examined.add(iid);
           run.add("credits_missing", iid, userId,
-            `The membership invoice paid on ${day(invoice.status_transitions?.paid_at ?? invoice.created)} should have granted ${prepared.grant.credits} credits, and none were granted.`,
+            `The membership invoice paid on ${day(invoice.status_transitions?.paid_at ?? invoice.created)} should have granted ${prepared.grant.credits} Hy, and none were granted.`,
             [sub.id, prepared.paymentIntentId]);
         } else if (prepared.kind === "noop") {
           if (UNREADABLE_CODES.has(prepared.reason)) run.unreadable(iid, userId, "invoice", reasonInWords(prepared.reason), [sub.id]);

@@ -44,6 +44,26 @@ const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); user = { id: "owner-1" }; });
 
+describe("an Overhype whose fact is off the site, to its owner (Phase 17 plan 1, Amendment 1)", () => {
+  it("a pulled fact: the plain notice, Download and Delete, and nothing that shows it to anyone else", async () => {
+    renderAt("/o/rex01", () => ok({ ...owned, factOff: "pulled" }));
+    expect((await screen.findByTestId("overhype-retained")).textContent).toMatch(/taken off the site.*still yours.*only you can see it now/i);
+    expect(screen.getByTestId("overhype-fact").textContent, "a pulled fact's words stay").toBe("Rex lifts cars.");
+    expect(screen.getByTestId("overhype-download")).toBeTruthy();
+    expect(screen.getByTestId("overhype-delete")).toBeTruthy();
+    for (const id of ["overhype-share", "overhype-make-public", "overhype-turn-into-meme"]) expect(screen.queryByTestId(id), id).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText("See the fact")).toBeNull();
+  });
+
+  it("a fact held after a report: its words are withheld, and the notice says it is being looked at", async () => {
+    renderAt("/o/rex01", () => ok({ ...owned, factOff: "held", factText: null, factReading: null }));
+    expect((await screen.findByTestId("overhype-retained")).textContent).toMatch(/being looked at after a report/);
+    expect(screen.queryByTestId("overhype-fact")?.textContent ?? "").toBe("");
+    expect(screen.queryByText("Rex lifts cars.")).toBeNull();
+  });
+});
+
 describe("an Overhype's own page", () => {
   it("#1384: draws the fact through the shared renderer, the name it was drawn with in the brand orange", async () => {
     user = null;
@@ -70,8 +90,10 @@ describe("an Overhype's own page", () => {
     const { location, invalidated } = renderAt("/o/rex01", (url, init) =>
       init?.method === "DELETE" ? ok({ ok: true }) : ok(owned));
     fireEvent.click(await screen.findByTestId("overhype-delete"));
-    expect(screen.getByTestId("overhype-delete-message").textContent).toMatch(/Recently deleted/);
-    fireEvent.click(screen.getByTestId("overhype-delete-confirm"));
+    const message = (await screen.findByTestId("delete-confirm-message")).textContent;
+    expect(message).toMatch(/Recently deleted/);
+    expect(message).toMatch(/Hypium is not returned/);
+    fireEvent.click(screen.getByTestId("delete-confirm-delete"));
     await waitFor(() => expect(location.history.at(-1)).toBe("/library?tab=deleted"));
     expect(invalidated).toEqual(expect.arrayContaining([
       ["member-pictures", "finished", "42"], ["my-member-pictures"], ["my-recently-deleted"],

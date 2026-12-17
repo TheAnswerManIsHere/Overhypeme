@@ -77,12 +77,12 @@ test("a script the page's policy blocked fails: something put it there", () => {
 });
 
 test("every allowed provider is named on the Privacy page: as it reads today, all are", () => {
-  const privacy = `${"Policy text. ".repeat(50)} Cloudflare | Network, security, bot checks. Sentry | Finds errors. Google Analytics | Counts visits. PostHog | Shows how visitors move.`;
+  const privacy = `${"Policy text. ".repeat(50)} Cloudflare | Network, security, bot checks. Sentry | Finds errors. Google Analytics | Counts visits. PostHog | Shows how visitors move. Stripe | Payments, and fraud prevention on the checkout page.`;
   assert.deepEqual(disclosureFailures(privacy), []);
 });
 
 test("a provider dropped from the Privacy page fails, so the allowance cannot outlive the disclosure", () => {
-  const privacy = `${"Policy text. ".repeat(50)} Cloudflare. Sentry. Google Analytics.`;
+  const privacy = `${"Policy text. ".repeat(50)} Cloudflare. Sentry. Google Analytics. Stripe.`;
   const f = disclosureFailures(privacy);
   assert.deepEqual(f, ["this check allows PostHog, but the live Privacy page no longer names it"]);
 });

@@ -54,6 +54,8 @@ import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { clearStripeEnv, setStoredMode } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
+import { applyAdminGrant, recomputeMembership, writeAdminRevocation } from "../lib/membershipSources.js";
+import { authorizeAdminGrant } from "../lib/entitlementVerification.js";
 
 const RUN = randomUUID().slice(0, 6);
 const userIds: string[] = [];
@@ -424,9 +426,10 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
       assert.deepEqual(ledger, [], "no ledger row");
 
       // The control: the membership price from the same buyer gets past this
-      // refusal, to session creation (which the fake does not do: its 501).
+      // refusal, to session creation, which hands out a form.
       const ok = await post("/stripe/checkout", buyer.sid, { priceId: FAKE_MEMBER_MONTHLY_PRICE_ID, clientRequestId: randomUUID() });
-      assert.equal(ok.status, 501, `the membership price passes the gate: ${ok.status} ${JSON.stringify(ok.body)}`);
+      assert.equal(ok.status, 200, `the membership price passes the gate: ${ok.status} ${JSON.stringify(ok.body)}`);
+      assert.equal(ok.body.state, "open");
     });
   });
 
@@ -434,7 +437,7 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
     it("cancel asks Stripe for cancel-at-period-end, the member's subscription reads it, access stays; reactivate clears it", async () => {
       const m = await monthlyMember();
 
-      const cancelled = await post("/stripe/subscription/cancel", m.sid);
+      const cancelled = await post("/stripe/subscription/cancel", m.sid, { subscriptionId: m.subscriptionId, lifetimeAssured: false });
       assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
       assert.deepEqual(sent.map((s) => [s.call, s.params]), [["subscriptions.update", { cancel_at_period_end: true }]]);
       assert.equal(cancelled.body.subscription.cancel_at_period_end, true);
@@ -446,16 +449,51 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
       assert.equal(read.body.appSubscription.stripeSubscriptionId, m.subscriptionId);
       assert.equal(await tier(m.userId), "legendary", "access runs to the period end");
 
-      const reactivated = await post("/stripe/subscription/reactivate", m.sid);
+      const reactivated = await post("/stripe/subscription/reactivate", m.sid, { subscriptionId: m.subscriptionId });
       assert.equal(reactivated.status, 200, JSON.stringify(reactivated.body));
       assert.deepEqual(sent[1], { call: "subscriptions.update", params: { cancel_at_period_end: false } });
       assert.equal(account.subscriptions.get(m.subscriptionId)!.cancel_at_period_end, false);
       assert.equal((await get("/stripe/subscription", m.sid)).body.appSubscription.cancelAtPeriodEnd, false);
 
-      const again = await post("/stripe/subscription/reactivate", m.sid);
+      const again = await post("/stripe/subscription/reactivate", m.sid, { subscriptionId: m.subscriptionId });
       assert.equal(again.status, 400, "a subscription not set to cancel has nothing to reactivate");
       assert.deepEqual(again.body, { error: "Subscription is not set to cancel" });
       assert.equal(sent.length, 2, "and nothing more was sent to Stripe");
+    });
+  });
+
+  describe("Phase 17 increment 6c: membership history and the Activity it tells", () => {
+    it("records set to end and ending undone once each, and the pass tells started, renewed, set to end, ending undone and ended once", async () => {
+      const startedAt = new Date(Date.now() - 1000);
+      const m = await monthlyMember();
+      assert.equal((await post("/stripe/subscription/cancel", m.sid, { subscriptionId: m.subscriptionId, lifetimeAssured: false })).status, 200);
+      assert.equal((await post("/stripe/subscription/reactivate", m.sid, { subscriptionId: m.subscriptionId })).status, 200);
+      // Stripe's own echoes of the two changes arrive later: the flag they carry is already stored, so nothing more.
+      await deliver(...double.events);
+      const renewal = account.renew(m.subscriptionId, { paid: true });
+      await deliver(...renewal.events);
+      await deliver(...account.cancel(m.subscriptionId));
+
+      const history = (await db.select({ event: membershipHistoryTable.event }).from(membershipHistoryTable)
+        .where(eq(membershipHistoryTable.userId, m.userId)).orderBy(membershipHistoryTable.id)).map((h) => h.event);
+      const count = (e: string) => history.filter((h) => h === e).length;
+      assert.equal(count("subscription_set_to_end"), 1, JSON.stringify(history));
+      assert.equal(count("subscription_end_undone"), 1, JSON.stringify(history));
+      assert.ok(history.indexOf("subscription_set_to_end") < history.indexOf("subscription_end_undone"));
+      assert.equal(count("invoice_paid"), 2, "the first invoice and the renewal");
+      assert.equal(count("subscription_cancelled"), 1);
+      assert.deepEqual(await db.select().from(activityFeedTable).where(eq(activityFeedTable.userId, m.userId)), [],
+        "no payment transaction wrote an entry");
+
+      const { recordSpan } = await import("../lib/activityPass.js");
+      // This member's rows only: other suites run beside this one in the same database.
+      const span = { from: startedAt, to: new Date(Date.now() + 1000), users: [m.userId] };
+      await recordSpan(span);
+      await recordSpan(span);
+      const told = (await db.select({ kind: activityFeedTable.actionType }).from(activityFeedTable)
+        .where(eq(activityFeedTable.userId, m.userId))).map((e) => e.kind).filter((k) => k.startsWith("membership_")).sort();
+      assert.deepEqual(told, ["membership_ended", "membership_ending_undone", "membership_renewed", "membership_set_to_end", "membership_started"],
+        "each once: the first invoice is the start, not a renewal, and a second run writes nothing");
     });
   });
 
@@ -469,7 +507,7 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
       assert.equal(account.subscriptions.get(m.subscriptionId)!.status, "past_due");
       assert.equal(await tier(m.userId), "legendary", "still inside the 14-day grace");
 
-      const res = await post("/stripe/subscription/cancel", m.sid);
+      const res = await post("/stripe/subscription/cancel", m.sid, { subscriptionId: m.subscriptionId, lifetimeAssured: false });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.deepEqual(sent.map((s) => s.params), [{ cancel_at_period_end: true }]);
       assert.equal(account.subscriptions.get(m.subscriptionId)!.cancel_at_period_end, true);
@@ -482,14 +520,14 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
       const m = await monthlyMember();
       account.now += 10 * 86_400; // ten days into the month
 
-      const preview = await get(`/stripe/subscription/switch-preview?targetPriceId=${FAKE_MEMBER_ANNUAL_PRICE_ID}`, m.sid);
+      const preview = await get(`/stripe/subscription/switch-preview?targetPriceId=${FAKE_MEMBER_ANNUAL_PRICE_ID}&subscriptionId=${m.subscriptionId}`, m.sid);
       assert.equal(preview.status, 200, JSON.stringify(preview.body));
       const lines = preview.body.lines as Array<{ description: string; amount: number }>;
       assert.ok(lines.some((l) => l.amount < 0), "the unused monthly time is credited");
       assert.equal(preview.body.amountDue, lines.reduce((s, l) => s + l.amount, 0), "the lines add up to what is due");
       assert.equal(preview.body.currency, "usd");
 
-      const switched = await post("/stripe/subscription/switch-plan", m.sid, { targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID });
+      const switched = await post("/stripe/subscription/switch-plan", m.sid, { targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID, subscriptionId: m.subscriptionId });
       assert.equal(switched.status, 200, JSON.stringify(switched.body));
       assert.equal(charged.get(m.subscriptionId), preview.body.amountDue, "the switch charges what the preview showed");
 
@@ -510,7 +548,7 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
       // Stripe accepts the switch; every re-read our refresh then makes fails.
       double.afterUpdate = () => account.failNextReads("subscription", 20);
 
-      const switched = await post("/stripe/subscription/switch-plan", m.sid, { targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID });
+      const switched = await post("/stripe/subscription/switch-plan", m.sid, { targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID, subscriptionId: m.subscriptionId });
       while (account.takeFault("subscription")) { /* clear what the refresh did not consume */ }
       assert.equal(switched.status, 200, JSON.stringify(switched.body));
       assert.equal(switched.body.localStateStale, true, "the signal the Membership card shows its amber notice on");
@@ -543,4 +581,139 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
       assert.ok(history.some((h) => h.event === "subscription_activated" && h.plan === "annual"), "and the activation, as annual");
     });
   });
+
+  describe("Issue #1870: a lifetime member who also subscribes manages that subscription", () => {
+    const LIFETIME = (verb: string) => ({ error: `Legendary for Life members do not have a recurring subscription to ${verb}` });
+
+    /** A monthly subscriber who then also holds a lifetime source of the given kind. */
+    async function lifetimeSubscriber(kind: "admin_grant" | "purchase") {
+      const m = await monthlyMember();
+      await giveLifetime(m, kind);
+      return m;
+    }
+
+    async function giveLifetime(m: { userId: string; customer: string }, kind: "admin_grant" | "purchase"): Promise<void> {
+      if (kind === "purchase") {
+        await deliver(...account.buyOnce(m.customer, m.userId, "lifetime").events);
+      } else {
+        // The grant the admin route writes, through its one constructor (the route's own admin gates are not this test's).
+        const admin = await member({ admin: true });
+        const outcome = await applyAdminGrant(authorizeAdminGrant({
+          userId: m.userId, grantedByAdminId: admin.userId, grantedByAdminLabel: "Test admin", grantReason: "Issue 1870 test",
+        }));
+        assert.equal(outcome.created, true);
+      }
+    }
+
+    /** The four member actions, each naming `subscriptionId` (cancel also states its lifetime assurance, or "omit" leaves it out). */
+    function actions(m: { sid: string }, subscriptionId: string | undefined, lifetimeAssured: boolean | "omit" = true) {
+      const named = subscriptionId === undefined ? {} : { subscriptionId };
+      const query = subscriptionId === undefined ? "" : `&subscriptionId=${subscriptionId}`;
+      return {
+        cancel: () => post("/stripe/subscription/cancel", m.sid, { ...named, ...(lifetimeAssured === "omit" ? {} : { lifetimeAssured }) }),
+        reactivate: () => post("/stripe/subscription/reactivate", m.sid, named),
+        preview: () => get(`/stripe/subscription/switch-preview?targetPriceId=${FAKE_MEMBER_ANNUAL_PRICE_ID}${query}`, m.sid),
+        switch: () => post("/stripe/subscription/switch-plan", m.sid, { targetPriceId: FAKE_MEMBER_ANNUAL_PRICE_ID, ...named }),
+      };
+    }
+
+    for (const kind of ["admin_grant", "purchase"] as const) {
+      it(`with a ${kind === "admin_grant" ? "granted" : "bought"} lifetime: the read says the subscription qualifies, and cancel, reactivate, preview and switch all act on it`, async () => {
+        const m = await lifetimeSubscriber(kind);
+        const read = await get("/stripe/subscription", m.sid);
+        assert.equal(read.body.isLifetime, true);
+        assert.equal(read.body.subscriptionQualifies, true, "the card is told this subscription is live");
+        assert.equal(read.body.appSubscription.stripeSubscriptionId, m.subscriptionId);
+
+        const act = actions(m, m.subscriptionId);
+        const cancelled = await act.cancel();
+        assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+        assert.equal(account.subscriptions.get(m.subscriptionId)!.cancel_at_period_end, true);
+        const reactivated = await act.reactivate();
+        assert.equal(reactivated.status, 200, JSON.stringify(reactivated.body));
+        assert.equal(account.subscriptions.get(m.subscriptionId)!.cancel_at_period_end, false);
+
+        account.now += 10 * 86_400;
+        const preview = await act.preview();
+        assert.equal(preview.status, 200, JSON.stringify(preview.body));
+        const switched = await act.switch();
+        assert.equal(switched.status, 200, JSON.stringify(switched.body));
+        assert.equal(charged.get(m.subscriptionId), preview.body.amountDue, "the switch charges what the preview showed");
+        assert.equal((await get("/stripe/subscription", m.sid)).body.appSubscription.plan, "annual");
+        assert.equal(await tier(m.userId), "legendary");
+      });
+    }
+
+    it("once the subscription has ended: the read says it does not qualify, all four are refused with the lifetime wording, nothing reaches Stripe, and the member stays Legendary", async () => {
+      const m = await lifetimeSubscriber("admin_grant");
+      await deliver(...account.cancel(m.subscriptionId));
+      assert.equal(await tier(m.userId), "legendary", "the lifetime holds access when the subscription ends");
+      const read = await get("/stripe/subscription", m.sid);
+      assert.equal(read.body.isLifetime, true);
+      assert.equal(read.body.subscriptionQualifies, false, "a retained, ended subscription is history, not a live one");
+      assert.equal(read.body.appSubscription.stripeSubscriptionId, m.subscriptionId, "still shown for history");
+
+      const act = actions(m, m.subscriptionId);
+      for (const [verb, call] of [["cancel", act.cancel], ["reactivate", act.reactivate], ["switch", act.preview], ["switch", act.switch]] as const) {
+        const res = await call();
+        assert.equal(res.status, 400, JSON.stringify(res.body));
+        assert.deepEqual(res.body, LIFETIME(verb));
+      }
+      assert.deepEqual(sent, [], "no Stripe mutation or preview was sent");
+    });
+
+    it("a lifetime member who never subscribed is refused exactly as before, and a plain non-member gets 'No active subscription found'", async () => {
+      useAccount();
+      const m = await member({ buyer: true });
+      await giveLifetime(m, "admin_grant");
+      const read = await get("/stripe/subscription", m.sid);
+      assert.equal(read.body.subscriptionQualifies, false);
+      const act = actions(m, undefined, "omit");
+      for (const [verb, call] of [["cancel", act.cancel], ["reactivate", act.reactivate], ["switch", act.preview], ["switch", act.switch]] as const) {
+        assert.deepEqual((await call()).body, LIFETIME(verb));
+      }
+      const plain = await member({ buyer: true });
+      assert.deepEqual((await actions(plain, undefined, "omit").cancel()).body, { error: "No active subscription found" });
+      assert.deepEqual(sent, []);
+    });
+
+    it("an action naming another subscription, or none, is refused as changed and changes nothing", async () => {
+      const m = await lifetimeSubscriber("admin_grant");
+      for (const id of ["sub_not_this_one", undefined]) {
+        const act = actions(m, id);
+        for (const call of [act.cancel, act.reactivate, act.preview, act.switch]) {
+          const res = await call();
+          assert.equal(res.status, 409, JSON.stringify(res.body));
+          assert.equal(res.body.code, "target_changed");
+        }
+      }
+      assert.deepEqual(sent, [], "no Stripe mutation or preview was sent");
+      assert.equal(account.subscriptions.get(m.subscriptionId)!.cancel_at_period_end, false);
+    });
+
+    it("a cancel whose lifetime assurance is no longer true, either way, is refused as changed", async () => {
+      const m = await lifetimeSubscriber("admin_grant");
+      // The dialog showed the plain wording, but a lifetime now qualifies; and an assurance left out.
+      for (const assured of [false, "omit"] as const) {
+        const res = await actions(m, m.subscriptionId, assured).cancel();
+        assert.equal(res.status, 409, JSON.stringify(res.body));
+        assert.equal(res.body.code, "target_changed");
+      }
+      // The dialog promised lifetime, and an admin revoked it before the click.
+      const admin = await member({ admin: true });
+      await db.transaction(async (tx) => {
+        const { revoked } = await writeAdminRevocation(tx, m.userId, {
+          revokedByAdminId: admin.userId, revokedByAdminLabel: "Test admin", revokedReason: "Issue 1870 test", revokedAt: new Date(),
+        });
+        assert.equal(revoked, true);
+        await recomputeMembership(tx, m.userId);
+      });
+      const res = await actions(m, m.subscriptionId, true).cancel();
+      assert.equal(res.status, 409, JSON.stringify(res.body));
+      assert.equal(res.body.code, "target_changed");
+      assert.deepEqual(sent, [], "nothing was cancelled");
+      assert.equal(account.subscriptions.get(m.subscriptionId)!.cancel_at_period_end, false);
+    });
+  });
+
 });

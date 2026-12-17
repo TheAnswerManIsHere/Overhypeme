@@ -53,7 +53,7 @@ import {
 
 export const MEMBER_STRIPE_CHECK_QUEUE = "stripe_check_member";
 /** Findings judged across several objects, which a member's read cannot see all of: it records them, never resolves them. */
-const ACCOUNT_WIDE_KINDS: ReadonlySet<string> = new Set(["two_billable_subscriptions"]);
+const ACCOUNT_WIDE_KINDS: ReadonlySet<string> = new Set(["two_billable_subscriptions", "catalogue_differs"]);
 const dedupeKeyOf = (memberId: string) => `stripe-check-member:${memberId}`;
 
 /** What a member's re-check found and did, in words the Billing tab shows. */

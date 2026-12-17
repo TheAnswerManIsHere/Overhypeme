@@ -76,7 +76,7 @@ export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
     mechanism: "provider setting",
   },
   openai: {
-    holds: "text sent for writing aids and checks, a first name for pronouns, a photo in some checks",
+    holds: "text sent for writing aids and checks, a photo in some checks",
     period: "up to 30 days (OpenAI's API data controls)",
     mechanism: "provider default",
   },
@@ -202,7 +202,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Payment records",
     howLong: "While your account exists. Stripe keeps its own record of each payment under its terms; records of payment notices are kept 90 days",
-    covers: ["membership_entitlements", "credit_ledger", "credit_purchases", "entitlement_source_disputes", "membership_history", "stripe_checkout_request_ledger", "stripe_processed_events", "stripe_webhook_audit", "stripe_check_items", "stripe"],
+    covers: ["membership_entitlements", "credit_ledger", "credit_purchases", "credit_movement_causes", "entitlement_source_disputes", "membership_history", "stripe_checkout_request_ledger", "stripe_processed_events", "stripe_webhook_audit", "stripe_check_items", "stripe"],
   },
   {
     information: "Messages you send to support",

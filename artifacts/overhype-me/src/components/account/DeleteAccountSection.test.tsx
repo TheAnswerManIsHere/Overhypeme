@@ -95,11 +95,11 @@ describe("DeleteAccountSection", () => {
     expect(go).toHaveBeenCalledWith("/api/login/google?returnTo=%2Fprofile%3Fdelete%3Dconfirm%23delete-account");
   });
 
-  it("says how many paid credits deleting loses, and that they are not refunded; says nothing when there are none (Phase 7, Q8: 1)", async () => {
+  it("says how many paid Hy deleting loses, and that they are not refunded; says nothing when there are none (Phase 7, Q8: 1)", async () => {
     vi.stubGlobal("fetch", respond(200, {}, 37));
     const { unmount } = renderSection({ hasPassword: true, linkedProviders: [] });
     open();
-    expect((await screen.findByTestId("delete-unspent-credits")).textContent).toMatch(/You will lose 37 unspent credits you paid for\.\s*Credits are not refunded when you delete your account\./);
+    expect((await screen.findByTestId("delete-unspent-credits")).textContent).toMatch(/You will lose 37 unspent Hy you paid for\.\s*Hypium is not refunded when you delete your account\./);
     unmount();
     vi.stubGlobal("fetch", respond(200, {}, 0));
     renderSection({ hasPassword: true, linkedProviders: [] });

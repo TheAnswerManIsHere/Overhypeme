@@ -154,7 +154,7 @@ export async function applyAdminAdjustment(input: AdminAdjustment): Promise<{ ap
       // Bounded by the balance as well as the open lots, as a member's spend is
       // (pictures.ts): a debit never takes the balance below zero (plan §1).
       if (lots.reduce((s, l) => s + l.remaining, 0) < owed || (await creditBalance(input.userId, tx, live)) < owed) {
-        throw new CreditAdjustmentError("insufficient_balance", "The account does not hold that many credits.");
+        throw new CreditAdjustmentError("insufficient_balance", "The account does not hold that much Hypium.");
       }
       for (const lot of lots) {
         if (owed === 0) break;

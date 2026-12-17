@@ -86,8 +86,8 @@ function OverviewTab({ member, flags, onJump }: { member: AdminMember; flags: Me
         <Fields>
           <Field label="Joined">{when(member.createdAt)}</Field>
           <Field label="Tier">{member.membershipTier.replace(/^./, (c) => c.toUpperCase())}</Field>
-          <Field label="Credits">
-            <span data-testid="member-overview-credits">{balance === null ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-label="Loading the credit balance" /> : balance === "error" ? "Couldn't load" : balance}</span>
+          <Field label="Hypium">
+            <span data-testid="member-overview-credits">{balance === null ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-label="Loading the Hypium balance" /> : balance === "error" ? "Couldn't load" : balance}</span>
           </Field>
           <Field label="Member id" mono><span className="select-all text-xs">{member.id}</span></Field>
           {member.isAdmin && <Field label="Role"><span className="inline-flex items-center gap-1"><Shield className="w-3.5 h-3.5 text-primary" /> Administrator</span></Field>}
@@ -100,10 +100,10 @@ function OverviewTab({ member, flags, onJump }: { member: AdminMember; flags: Me
 // ── Credits ──────────────────────────────────────────────────────────────────
 
 function CreditsTab({ member, onDirty }: TabProps) {
-  const onCreditsDirty = useCallback((dirty: boolean) => onDirty("the credit adjustment", dirty), [onDirty]);
-  useEffect(() => () => onDirty("the credit adjustment", false), [onDirty]);
+  const onCreditsDirty = useCallback((dirty: boolean) => onDirty("the Hypium adjustment", dirty), [onDirty]);
+  useEffect(() => () => onDirty("the Hypium adjustment", false), [onDirty]);
   return (
-    <Section title="Credits">
+    <Section title="Hypium">
       <UserCredits key={`${member.id}:${member.emailVerifiedAt ?? ""}`} userId={member.id} onDirtyChange={onCreditsDirty} />
     </Section>
   );

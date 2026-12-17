@@ -391,6 +391,7 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     "/api/callback",
     "/api/admin",
     "/api/stripe/checkout",
+    "/api/stripe/credit-pack/checkout",
     "/api/stripe/portal",
     "/api/stripe/subscription",
     "/api/stripe/webhook",

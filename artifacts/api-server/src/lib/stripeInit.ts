@@ -31,6 +31,7 @@
  * signal for a confirmed fact.
  */
 
+import { backfillEachStage } from "./stripeBackfill";
 import { logger } from "./logger";
 import {
   BOOT_VERIFY_TIMEOUT_MS,
@@ -178,7 +179,8 @@ const productionDeps: Omit<StripeInitDeps, "getSiteBaseUrl"> = {
           requiredEvents: sync.getSupportedEventTypes(),
         });
       },
-      syncBackfill: (opts: { object: "all" }) => sync.syncBackfill(opts),
+      // One type at a time, so a type that fails does not stop the ones after it (lib/stripeBackfill.ts).
+      syncBackfill: () => backfillEachStage(sync),
       liveMode,
     };
   },

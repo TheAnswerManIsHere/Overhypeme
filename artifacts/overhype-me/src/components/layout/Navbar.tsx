@@ -203,8 +203,8 @@ export function Navbar() {
 
             {/* Avatar / login — chrome contains navigation only; SHARE / SUBMIT
                 / LEGENDARY no longer live here. The avatar opens Profile,
-                which carries Edit Profile, Admin Panel, Exit/Resume Admin,
-                Forget Me and Sign Out in both layouts, and Go Legendary for
+                which carries Edit Profile, Admin Panel (for an admin) and
+                Sign Out, and Go Legendary for
                 non-members; the credits chip beside it opens the credit pack
                 (#1502); Submit lives on /library. (There is no avatar dropdown — see AccountMenu.tsx
                 for the two destinations Profile does not cover.) */}

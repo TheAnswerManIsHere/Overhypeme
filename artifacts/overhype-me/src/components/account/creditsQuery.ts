@@ -28,5 +28,3 @@ export const creditStatementQuery = (limit: number, filter = "") => ({
   queryFn: () => fetchCreditStatement(limit, filter),
 });
 
-/** "1 credit", "−1 credit", "5 credits": the one pluralisation rule for a credit count. */
-export const creditsWord = (n: number): string => (Math.abs(n) === 1 ? "credit" : "credits");

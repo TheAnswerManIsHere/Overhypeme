@@ -34,8 +34,8 @@ export class NoCreditError extends Error {
   readonly code = "no_credit";
   constructor(readonly balance: number) {
     super(balance < 0
-      ? "Your balance is below zero after a refund, so a new picture has to wait until more credits arrive."
-      : "You have no credits left for a picture.");
+      ? "Your balance is below zero after a refund, so a new picture has to wait until more Hypium arrives."
+      : "You have no Hypium left for a picture.");
     this.name = "NoCreditError";
   }
 }
@@ -90,13 +90,30 @@ export async function spendPictureCredit(userId: string, attemptId: number, tx: 
  * returned. Refused by the database if the picture was delivered.
  */
 export async function returnPictureCredit(attemptId: number, tx: Executor): Promise<boolean> {
+  return writePictureReturn("picture_return", attemptId, tx);
+}
+
+/** Copy this picture's spend rows back to their lots as `kind`, once (`(kind, ref, lot)` is unique). */
+async function writePictureReturn(kind: "picture_return" | "picture_removed_return", attemptId: number, tx: Pick<Executor, "select" | "insert">): Promise<boolean> {
   const spent = await tx.select({ userId: creditLedgerTable.userId, credits: creditLedgerTable.credits, lotId: creditLedgerTable.lotId })
     .from(creditLedgerTable)
     .where(and(eq(creditLedgerTable.kind, "picture_spend"), eq(creditLedgerTable.ref, pictureRef(attemptId))));
   if (spent.length === 0) return false;
-  const rows = spent.map((s) => ({ userId: s.userId, kind: "picture_return" as const, credits: -s.credits, ref: pictureRef(attemptId), lotId: s.lotId! }));
+  const rows = spent.map((s) => ({ userId: s.userId, kind, credits: -s.credits, ref: pictureRef(attemptId), lotId: s.lotId! }));
   const written = await tx.insert(creditLedgerTable).values(rows).onConflictDoNothing().returning({ id: creditLedgerTable.id });
   return written.length > 0;
+}
+
+/**
+ * Return a delivered Overhype's credit because a decision removed the picture itself (Phase 17 plan 1,
+ * Amendment 1, C; David's Q61: 1, Q93: 1): its spend copied as `picture_removed_return`, to the same lot and
+ * owner, so a free credit returns as a free credit. Inside the removal's own transaction. Once per spend,
+ * ever: `(kind, ref, lot)` is unique, so a repeated, retried or reversed-and-repeated removal writes nothing
+ * more. An Overhype with no attempt, or an attempt with no spend, writes nothing. True when a return was
+ * written now. The caller decides that the picture is removed by a decision (`memberPictures/removalReturn.ts`).
+ */
+export async function returnRemovedPictureCredit(attemptId: number, tx: Pick<Executor, "select" | "insert">): Promise<boolean> {
+  return writePictureReturn("picture_removed_return", attemptId, tx);
 }
 
 /** Whether this picture's credit was spent and whether it was returned. */
@@ -120,9 +137,13 @@ const PURCHASED_LOT_KINDS = new Set(["pack_grant", "membership_grant"]);
 
 /**
  * Whether the lot a picture drew on was bought: "paid" for a pack's or a
- * membership's credits, "unpaid" for a free or an admin-granted one.
+ * membership's credits, "unpaid" for a free or an admin-granted one; a redo's,
+ * as stored at its grant.
  */
 export async function pictureFunding(lotId: number, tx: Executor): Promise<"paid" | "unpaid"> {
-  const [lot] = await tx.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, lotId)).limit(1);
-  return lot && PURCHASED_LOT_KINDS.has(lot.kind) ? "paid" : "unpaid";
+  const [lot] = await tx.select({ kind: creditLedgerTable.kind, lotPaid: creditLedgerTable.lotPaid }).from(creditLedgerTable).where(eq(creditLedgerTable.id, lotId)).limit(1);
+  if (!lot) return "unpaid";
+  // A redo lot's funding was fixed at its grant (migration 0236; Phase 17 plan 2, C4).
+  if (lot.kind === "redo_grant") return lot.lotPaid ? "paid" : "unpaid";
+  return PURCHASED_LOT_KINDS.has(lot.kind) ? "paid" : "unpaid";
 }

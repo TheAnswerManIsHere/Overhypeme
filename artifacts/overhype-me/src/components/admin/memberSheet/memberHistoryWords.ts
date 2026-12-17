@@ -83,8 +83,8 @@ export function describeMemberHistory(entry: MemberHistoryEntry): { title: strin
     case "credits": {
       const n = typeof d["credits"] === "number" ? d["credits"] : Number(d["credits"]);
       const note = typeof d["note"] === "string" && d["note"].trim() ? `“${d["note"].trim()}”` : null;
-      const amount = Number.isFinite(n) ? `${n > 0 ? "+" : ""}${n} credits` : null;
-      return { title: n < 0 ? "Credits removed" : "Credits added", detail: [amount, note].filter(Boolean).join(" · ") || null };
+      const amount = Number.isFinite(n) ? `${n > 0 ? "+" : ""}${n} Hy` : null;
+      return { title: n < 0 ? "Hypium removed" : "Hypium added", detail: [amount, note].filter(Boolean).join(" · ") || null };
     }
     case "handle":
       return { title: "Handle replaced", detail: typeof d["handle"] === "string" ? `@${d["handle"]} replaced with a system-assigned handle` : null };

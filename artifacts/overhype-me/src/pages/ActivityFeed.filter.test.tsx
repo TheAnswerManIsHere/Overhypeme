@@ -14,7 +14,10 @@ vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
-const entry = { id: 1, actionType: "review_approved", message: "Your fact about the moon is live", metadata: null, read: true, createdAt: "2026-12-01T00:00:00Z" };
+const entry = {
+  id: 1, kind: "review_approved", read: true, createdAt: "2026-12-01T00:00:00Z", label: "Fact approved",
+  text: "Your fact about the moon is live", excerpt: null, details: [], link: null,
+};
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -32,7 +35,29 @@ describe("the Activity filter", () => {
     expect(screen.getByTestId("list-filter-count").textContent).toBe("0 matches");
 
     fireEvent.click(within(screen.getByTestId("list-filter-empty")).getByRole("button", { name: "Clear filter" }));
-    expect(await screen.findByText(entry.message)).toBeTruthy();
+    expect(await screen.findByText(entry.text)).toBeTruthy();
     await waitFor(() => expect(location.history.at(-1)).toBe("/activity"));
+  });
+});
+
+describe("an Activity entry (Phase 17 plan 1, increment 6)", () => {
+  it("shows the server's words as given: label, text, excerpt, each detail, and where it opens", async () => {
+    const worded = {
+      id: 2, kind: "review_rejected", read: false, createdAt: "2026-12-01T00:00:00Z", label: "Fact not added",
+      text: "Your fact was reviewed and couldn't be added.", excerpt: "{NAME} quotes poems",
+      details: [{ label: "Reason", value: "Already on the site" }, { label: "Note", value: "Seen before" }],
+      link: { href: "/facts/9", text: "View fact" },
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ entries: [worded], total: 1, unread: 1, page: 1, limit: 20 })));
+    const location = memoryLocation({ path: "/activity", record: true });
+    render(<Router hook={location.hook}><ActivityFeed /></Router>);
+
+    const card = await screen.findByTestId("activity-entry");
+    expect(within(card).getByText("Fact not added")).toBeTruthy();
+    expect(within(card).getByText(worded.text)).toBeTruthy();
+    expect(within(card).getByText('"{NAME} quotes poems"')).toBeTruthy();
+    expect(card.textContent).toContain("Reason: Already on the site");
+    expect(card.textContent).toContain("Note: Seen before");
+    expect(within(card).getByRole("link").getAttribute("href")).toBe("/facts/9");
   });
 });

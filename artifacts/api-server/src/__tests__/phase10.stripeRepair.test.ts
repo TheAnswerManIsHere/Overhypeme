@@ -69,6 +69,7 @@ import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
 const DAY = 86_400;
@@ -103,6 +104,8 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const acct = `acct_repair_${RUN}_${accountIds.length}`;
     accountIds.push(acct);
     __setStripeCheckAccountForTest(() => acct);
+    __setStripeCheckDepsForTest({});
+    await fillFakeCatalogueMirror();
     alerts = [];
     __setAlertCaptureForTest((message, context) => {
       alerts.push({ title: message, extra: ((context as { extra?: Record<string, unknown> })?.extra ?? {}) });
@@ -473,7 +476,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     account.advance(60);
     const cancel = account.cancel(sub.subscription.id); // withheld
     const pack = account.buyOnce(m.customer, m.userId, "pack"); // withheld
-    __setStripeCheckDepsForTest({
+    __setStripeCheckDepsForTest({ 
       repair: async (req, opts) => req.objectId === sub.subscription.id
         ? { outcome: "failed", reason: "Stripe did not answer" }
         : repairFromStripe(req, opts),

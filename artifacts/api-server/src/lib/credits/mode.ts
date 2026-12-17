@@ -10,6 +10,11 @@
  * every row naming it count in both, and a neutral credit used in one mode is
  * used in both. Nothing is written when the mode switches, so a switch back
  * restores the earlier view exactly.
+ *
+ * A redo lot (migration 0236; Phase 17 plan 2, C4) belongs to no purchase, so
+ * its mode is stored on the lot itself at the grant (`lot_livemode`): the mode
+ * of the bought membership that qualified the member, or null — neutral — when
+ * only a complimentary one did. The rule reads either record the same way.
  */
 import { sql, type SQL } from "drizzle-orm";
 import { readStripeLiveModeStrict } from "../stripeModeRead";
@@ -19,7 +24,7 @@ import type { Executor } from "../visualConceptOwner";
 export class CreditModeUnreadableError extends Error {
   readonly code = "credit_mode_unreadable";
   constructor(cause: unknown) {
-    super("Your credits can't be checked right now, so nothing was spent. Try again in a minute.");
+    super("Your Hypium can't be checked right now, so nothing was spent. Try again in a minute.");
     this.name = "CreditModeUnreadableError";
     this.cause = cause;
   }
@@ -52,10 +57,12 @@ export async function resolveCreditMode(live: boolean | undefined, executor: Exe
 /**
  * SQL: the `credit_ledger` row under `alias` is visible in mode `live`. The
  * row's lot is `lot_id` when it names one, else the row itself; the row is
- * hidden only when that lot was paid for in the other mode. The one statement
+ * hidden only when that lot was paid for, or earned on a membership paid for,
+ * in the other mode. The one statement
  * of the rule: every reader applies it, none restates it.
  */
 export function visibleInMode(live: boolean, alias = "credit_ledger"): SQL {
   const row = sql.raw(`"${alias}"`);
-  return sql`NOT EXISTS (SELECT 1 FROM credit_purchases mode_p WHERE mode_p.lot_id = COALESCE(${row}.lot_id, ${row}.id) AND mode_p.livemode <> ${live})`;
+  return sql`NOT EXISTS (SELECT 1 FROM credit_purchases mode_p WHERE mode_p.lot_id = COALESCE(${row}.lot_id, ${row}.id) AND mode_p.livemode <> ${live})
+    AND NOT EXISTS (SELECT 1 FROM credit_ledger mode_l WHERE mode_l.id = COALESCE(${row}.lot_id, ${row}.id) AND mode_l.lot_livemode IS NOT NULL AND mode_l.lot_livemode <> ${live})`;
 }

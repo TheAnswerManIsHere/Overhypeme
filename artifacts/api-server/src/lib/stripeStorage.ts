@@ -3,6 +3,7 @@ import { usersTable, membershipHistoryTable } from "@workspace/db/schema";
 import { eq, desc, sql, and, gte, isNull } from "drizzle-orm";
 import { effectiveTierForRow, effectiveTierPredicate } from "./membershipState";
 import { expectedAccountIdFor } from "./stripeAccountGuard.js";
+import { classifyPrice, type ClassifiablePrice, type ClassifiableProduct } from "./stripeCatalogue/definition.js";
 
 // Membership history events that indicate the user lost Legendary access
 // involuntarily (refund or chargeback). These trigger an in-app notice so
@@ -196,6 +197,12 @@ export class StripeStorage {
    * checkout because the checkout client is built for the declared one. So the
    * account is part of the read, resolved here rather than by each caller, and
    * an environment that declares no account for the mode lists nothing.
+   *
+   * Only offers on sale as approved are listed (Phase 17, Plan 2, B4: the sale
+   * gate's display half): each mirrored price is classified with its product,
+   * from the Stripe objects the mirror stores, by the one classification
+   * (`stripeCatalogue/definition.ts`), and a price that is not a match is left
+   * out, so Pricing and the cost report never show an offer checkout refuses.
    */
   async listProductsWithPrices(liveMode: boolean = false) {
     const accountId = expectedAccountIdFor(liveMode);
@@ -210,7 +217,9 @@ export class StripeStorage {
             pr.unit_amount,
             pr.currency,
             pr.recurring,
-            pr.active as price_active
+            pr.active as price_active,
+            pr._raw_data as price_raw,
+            p._raw_data as product_raw
           FROM stripe.products p
           LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true AND pr.livemode = ${liveMode}
             AND pr._account_id = ${accountId}
@@ -237,7 +246,7 @@ export class StripeStorage {
           prices: [],
         });
       }
-      if (row.price_id) {
+      if (row.price_id && classifyPrice(row.price_raw as ClassifiablePrice, row.product_raw as ClassifiableProduct).kind === "match") {
         productsMap.get(pid)!.prices.push({
           id: row.price_id as string,
           unit_amount: row.unit_amount as number,

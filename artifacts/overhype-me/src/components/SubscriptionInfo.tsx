@@ -162,7 +162,8 @@ export function SubscriptionInfo({ data, variant, liveMode = false, reactivateBu
                             href={`/api/stripe/invoice/${rec.stripeInvoiceId}/receipt`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="View receipt"
+                            title="View receipt (opens Stripe in a new tab)"
+                            aria-label="View receipt (opens Stripe in a new tab)"
                             className="text-muted-foreground hover:text-primary transition-colors"
                           >
                             <ExternalLink className="w-3 h-3" />
@@ -208,14 +209,6 @@ export function SubscriptionInfo({ data, variant, liveMode = false, reactivateBu
               {isLifetime ? "— access never expires" : "subscription · unlocks the AI generations of you"}
             </p>
           </div>
-        </div>
-      )}
-
-      {/* Lifetime note */}
-      {isLifetime && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Crown className="w-4 h-4 text-amber-400" />
-          <span className="text-amber-400 font-medium">Legendary for Life — access never expires</span>
         </div>
       )}
 
@@ -306,7 +299,8 @@ export function SubscriptionInfo({ data, variant, liveMode = false, reactivateBu
                           href={`/api/stripe/invoice/${record.stripeInvoiceId}/receipt`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title="View receipt"
+                          title="View receipt (opens Stripe in a new tab)"
+                            aria-label="View receipt (opens Stripe in a new tab)"
                           className="text-muted-foreground hover:text-primary transition-colors"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />

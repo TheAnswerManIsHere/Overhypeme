@@ -1,18 +1,10 @@
 /**
- * MBFO-2 stub of the cross-app "Go Legendary" upgrade modal.
- *
- * MBFO-5 WIRE-UP: the body, value-prop list, and CTA are placeholders. The
- * final version will embed Stripe Checkout (Stripe Embedded Checkout) instead
- * of redirecting to /pricing.
- *
- * Used by:
- *   - Wizard Step 2 AI source tab (free / unregistered)  — MBFO-3
- *   - Phase-5 detail-page upsells                          — MBFO-5
- *
- * Context drives the headline; the body is constant.
+ * @purpose The one "Go Legendary" offer (MBFO-2; Phase 17, increment 5): every Legendary-only control and every limit Legendary raises opens it with its own context, whose headline and first perk name the thing being made and the thing being unlocked at that moment (the upsell-matches rule, F14, F47, F48); the rest of the list is the pricing page's, worded once in `legendaryPerks.ts`. The button goes to Pricing; MBFO-5 will embed Stripe Checkout instead.
+ * @subsystem membership
  */
 
 import { Crown } from "lucide-react";
+import { UPLOAD_DAILY_LIMIT_LEGENDARY } from "@workspace/api-zod";
 import {
   Dialog,
   DialogContent,
@@ -22,18 +14,28 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { pageNavigation } from "@/lib/navigation";
-import { LEGENDARY_CREDITS_PERK, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
+import {
+  LEGENDARY_CREDITS_PERK,
+  LEGENDARY_PERK,
+  LEGENDARY_PERKS,
+  type LegendaryPerkKey,
+} from "@/components/pricing/legendaryPerks";
 
+/** Where the offer was opened: the locked control or the limit the member met. */
 export type UpgradeModalContext =
   | "private-meme"
   | "private-overhype"
-  | "detail-upsell";
+  | "redo-overhype"
+  | "watermark-meme"
+  | "watermark-overhype"
+  | "meme-limit"
+  | "upload-limit";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   context: UpgradeModalContext;
-  /** Optional override for the headline. Defaults to a context-aware string. */
+  /** Optional override for the headline. Defaults to the context's own. */
   headline?: string;
 }
 
@@ -47,17 +49,37 @@ function navigateToUpgrade() {
   upgradeNavigation.go("/pricing");
 }
 
-const CONTEXT_HEADLINES: Record<UpgradeModalContext, string> = {
-  "private-meme": "Go Legendary to keep memes private.",
-  "private-overhype": "Go Legendary to keep Overhypes private.",
-  "detail-upsell": "Go Legendary to unlock the full kit.",
+interface Offer {
+  headline: string;
+  /** The perk being unlocked here: a perk from the pricing list, or a line only this offer states. */
+  unlock: LegendaryPerkKey | { line: string };
+}
+
+/** Each context's words: the thing being made and the thing being unlocked (the upsell-matches rule). */
+export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
+  "private-meme": { headline: "Go Legendary to keep memes private.", unlock: "private" },
+  "private-overhype": { headline: "Go Legendary to keep Overhypes private.", unlock: "private" },
+  "redo-overhype": { headline: "Go Legendary to return an Overhype you're not happy with.", unlock: "redo" },
+  "watermark-meme": { headline: "Go Legendary to make memes without the watermark.", unlock: "watermark" },
+  "watermark-overhype": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
+  "meme-limit": { headline: "Go Legendary to save more memes today.", unlock: "memeLimit" },
+  // Not on the pricing list (Phase 17 plan, increment 5: the list gains no ads and the meme limit only).
+  "upload-limit": {
+    headline: "Go Legendary to upload more photos today.",
+    unlock: { line: `Upload up to ${UPLOAD_DAILY_LIMIT_LEGENDARY} photos a day` },
+  },
 };
 
-// What Legendary gives, worded as the pricing page words it (#1483).
-const VALUE_PROPS = [LEGENDARY_CREDITS_PERK, ...LEGENDARY_PERKS];
+/** The offer's perk lines: the one being unlocked first, then credits and the rest of the pricing list. */
+export function offerPerkLines(context: UpgradeModalContext): string[] {
+  const { unlock } = UPGRADE_OFFERS[context];
+  const lead = typeof unlock === "string" ? LEGENDARY_PERK[unlock] : unlock.line;
+  return [lead, LEGENDARY_CREDITS_PERK, ...LEGENDARY_PERKS.filter((perk) => perk !== lead)];
+}
 
 export function UnifiedUpgradeModal({ open, onClose, context, headline }: Props) {
-  const title = headline ?? CONTEXT_HEADLINES[context];
+  const title = headline ?? UPGRADE_OFFERS[context].headline;
+  const [lead, ...rest] = offerPerkLines(context);
 
   const handleUpgrade = () => {
     // MBFO-5 WIRE-UP: replace with Stripe Embedded Checkout in-modal.
@@ -81,7 +103,11 @@ export function UnifiedUpgradeModal({ open, onClose, context, headline }: Props)
         </DialogHeader>
 
         <ul className="space-y-2 text-sm text-white/80">
-          {VALUE_PROPS.map((prop) => (
+          <li className="flex items-start gap-2 font-semibold text-foreground" data-testid="unified-upgrade-unlock">
+            <span className="text-[#ff6b35] mt-0.5" aria-hidden="true">★</span>
+            <span>{lead}</span>
+          </li>
+          {rest.map((prop) => (
             <li key={prop} className="flex items-start gap-2">
               <span className="text-[#ff6b35] mt-0.5" aria-hidden="true">★</span>
               <span>{prop}</span>

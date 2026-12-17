@@ -31,6 +31,7 @@
 import { AI_PAUSE_CONFIG_KEY, AI_UNPAID_LEVEL_CONFIG_KEY } from "./costLedger/pause";
 import { READ_ONLY_CONFIG_KEY } from "./readOnlyMode";
 import { RENDER_APPROVAL_AUDIT_KEY } from "./renderApprovalAudit";
+import { ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY } from "./activityPassKeys";
 import { SOMEONE_ELSE_CONFIG_KEY } from "./memberPictures/someoneElse";
 import { MEMBERSHIP_CONFIG } from "./membershipTiming";
 import { HEAT_CONFIG } from "./heat";
@@ -69,7 +70,7 @@ export const SETTINGS_LEVERS: readonly SettingsLever[] = [
     fallback: String(STRIPE_CHECK_BRAKE_DEFAULT),
     label: "Payment check: members one run may remove",
     description:
-      "The daily check against Stripe always restores access or credits. It removes them only while one run's removals reach this many members or fewer; above that it removes nothing, lists each removal as held on Billing, and alerts. 0 holds every removal for a person.",
+      "The daily check against Stripe always restores access or Hypium. It removes them only while one run's removals reach this many members or fewer; above that it removes nothing, lists each removal as held on Billing, and alerts. 0 holds every removal for a person.",
   },
   {
     key: "stripe_live_mode",
@@ -135,6 +136,13 @@ export const RUNNING_STATE_KEYS: readonly string[] = [
   "ncmec_backlog_audit_cutoff",
   "ncmec_backlog_audit_completed_at",
 ];
+
+/**
+ * Running state added after migration 0222, whose kept list `RUNNING_STATE_KEYS` mirrors as it stood: rows the
+ * product writes itself, refused by the generic route like the rest. The Activity pass's cutoff and watermark
+ * (Phase 17 plan 1, increment 6c; lib/activityPass.ts).
+ */
+export const LATER_RUNNING_STATE_KEYS: readonly string[] = [ACTIVITY_PASS_SINCE_KEY, ACTIVITY_PASS_SCANNED_TO_KEY];
 
 // ── Moved into code ──────────────────────────────────────────────────────────
 
@@ -221,7 +229,7 @@ export const RETIRED_SETTING_KEYS: readonly string[] = [
 /** Which list a key is in, or `unknown`. */
 export function classifySettingKey(key: string): "lever" | "running_state" | "moved" | "retired" | "unknown" {
   if (LEVERS_BY_KEY.has(key)) return "lever";
-  if (RUNNING_STATE_KEYS.includes(key)) return "running_state";
+  if (RUNNING_STATE_KEYS.includes(key) || LATER_RUNNING_STATE_KEYS.includes(key)) return "running_state";
   if (Object.prototype.hasOwnProperty.call(MOVED_SETTINGS, key)) return "moved";
   if (Object.prototype.hasOwnProperty.call(MOVED_SETTINGS_0224, key)) return "moved";
   if (RETIRED_SETTING_KEYS.includes(key)) return "retired";

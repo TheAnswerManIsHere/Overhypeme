@@ -398,7 +398,7 @@ describe("the pause (launch Phase 11, increment 4)", () => {
       const res = await request(app()).get("/api/thing");
       assert.equal(res.status, 503);
       assert.equal(res.body.code, "AI_PAUSED");
-      assert.match(res.body.message, /Nothing was taken from your credits/);
+      assert.match(res.body.message, /Nothing was taken from your Hypium/);
     });
 
     it("an admin's says why and where to resume", async () => {

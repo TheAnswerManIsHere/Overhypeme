@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { fetchMemberPictures } from "@/components/ai-picture/pictureApi";
 import { planIntervalOf } from "@/lib/membershipPlan";
+import { useIsLegendaryMember } from "@/lib/legendaryMember";
 
 /** `undefined` while loading, `null` when the read failed: neither is ever shown as a value. */
 export interface AccountSummary {
@@ -34,10 +35,10 @@ export function membershipLabel(body: SubscriptionBody): string {
 }
 
 export function useAccountSummary(confirmedBalance?: number): AccountSummary | null {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
   // Membership-status display, not a feature gate: which membership the
   // account strip names, and whether Legendary offers Join or Manage.
-  const isLegendary = user?.membershipTier === "legendary";
+  const isLegendary = useIsLegendaryMember();
   const [credits, setCredits] = useState<number | null | undefined>(undefined);
   const [membership, setMembership] = useState<string | null | undefined>(undefined);
 

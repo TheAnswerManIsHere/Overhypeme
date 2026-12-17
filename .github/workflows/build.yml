@@ -295,6 +295,28 @@ jobs:
       # alternative and was rejected: it would force two Postgres boots and a
       # Chromium download onto every prose edit, which is the cost the
       # classifier exists to avoid.
+      # Derived regions (#1933): text in docs/manual/ the code already holds,
+      # written from it by generate:doc-regions. Runs first, so a stale region
+      # is named as such rather than as a stale help bundle. Same reason to live
+      # here as the two checks below: a docs-only PR skips the heavy suites.
+      - name: Check derived regions in docs/manual/ match their source
+        run: pnpm --filter @workspace/overhype-me run check:doc-regions
+
+      # Anchored names (#1933): every name member help tells a reader to find is
+      # checked against the control that renders it on the screen it names.
+      - name: Check help's names match the controls on their screens
+        run: pnpm --filter @workspace/overhype-me run check:doc-anchors
+
+      # Covered sections (#1933, Phase 2): every section of member help, admin
+      # help and the legal pages declares the code it describes
+      # (docs/doc-coverage/coverage.json). A change to that code, or to the
+      # section's own text, fails here until the section is re-read and
+      # confirmed by name with docs:confirm. Agent-facing docs (Phase 3) are
+      # listed here as a worklist for the weekly doc-currency pass and fail
+      # nothing; a mistake in their declarations still fails.
+      - name: Check help and legal sections are confirmed against the code they describe
+        run: pnpm --filter @workspace/overhype-me run check:doc-coverage
+
       - name: Check admin help content is in sync with docs/manual/
         run: pnpm --filter @workspace/overhype-me run check:help-content
 
@@ -322,6 +344,30 @@ jobs:
       # See scripts/check-member-error-text.mjs.
       - name: Member error text check
         run: node --test scripts/__tests__/check-member-error-text.test.mjs && pnpm run check:member-error-text
+
+      # The currency is Hypium where a person reads it (Phase 17 plan 2,
+      # increment 1): "credit" in client, server or shared text, or in help,
+      # Manual or legal prose, fails unless a non-currency sense is named.
+      # See scripts/check-currency-word.mjs.
+      - name: Currency word check
+        run: node --test scripts/__tests__/check-currency-word.test.mjs && pnpm run check:currency-word
+
+      # Nothing opens a new tab or window in member code (Phase 17, increment 4):
+      # a member stays inside the product, except the permitted exits (payment,
+      # sign-in provider, share target), each named with how it says it leaves.
+      # See scripts/check-no-new-tab.mjs.
+      - name: New tab check
+        run: node --test scripts/__tests__/check-no-new-tab.test.mjs && pnpm run check:no-new-tab
+
+      # A browser test measures an element only once it is laid out (Issue
+      # #1862): no `(await x.boundingBox())!`; see e2e/helpers/box.ts.
+      - name: Browser test box check
+        run: node --test scripts/__tests__/e2e-boxes.test.mjs
+
+      # Every job that installs system packages first narrows the runner to
+      # Ubuntu's archive (Issue #1864); see scripts/apt-ubuntu-sources-only.sh.
+      - name: Package source check
+        run: node --test scripts/__tests__/apt-sources.test.mjs
 
       # Every in-progress status message ("Uploading…", "Checking your
       # photo…") shows a spinner beside it (docs/ai-context/async-ui-status.md).
@@ -451,6 +497,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Ubuntu's archive only, so a third-party package source being
+      # down cannot fail the install (Issue #1864).
+      - name: Use Ubuntu's package archive only
+        run: sudo bash scripts/apt-ubuntu-sources-only.sh
 
       # pg_dump/psql must be >= the pg16 server the runner clones schemas from.
       # Put the v16 bin dir first on PATH so they resolve to v16 even if an older
@@ -659,6 +710,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # Ubuntu's archive only, so a third-party package source being
+      # down cannot fail the install (Issue #1864).
+      - name: Use Ubuntu's package archive only
+        run: sudo bash scripts/apt-ubuntu-sources-only.sh
 
       - name: Install Playwright Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'

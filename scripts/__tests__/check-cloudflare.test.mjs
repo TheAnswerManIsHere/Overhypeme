@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   EDGE_RATE_LIMIT_BODY, EXPECTED_SETTINGS, RENDER_SPELLINGS, GEO_EXPRESSION, MAINTENANCE_URL, RATE_LIMIT_EXPRESSION, REDIRECT_RULES,
-  WORKER_CRON, WORKER_ROUTES, hstsCount, hstsFailures, isEdgeRateLimit, rateLimitFailures, redirectFailures, settingsFailures,
+  WORKER_CRON, WORKER_ROUTES, hstsCount, hstsFailures, isEdgeRateLimit, pageKind, rateLimitFailures, redirectFailures, settingsFailures,
   webAnalyticsFailures, workerFailures,
 } from "../check-cloudflare.mjs";
 
@@ -128,4 +128,36 @@ test("HSTS: Replit's one two-year header passes; missing, doubled, weakened or n
   assert.match(hstsFailures("api", `${replit}, max-age=15552000`, 1)[0], /2 header\(s\)/);
   assert.match(hstsFailures("web", "max-age=86400; includeSubDomains", 1)[0], /max-age=86400, under the one year/);
   assert.match(hstsFailures("web", "max-age=63072000", 1)[0], /no longer covers subdomains/);
+});
+
+// Issue #1931: the app's index.html gained link-preview tags of its own, so
+// the probe must tell the shell from the app by what only one of them carries.
+// The app side reads the real file; the shell side is the OG route's template
+// shape, and the API's OG route test holds the real route's output to it.
+const SHELL = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Not found · overhype.me</title>
+<link rel="canonical" href="https://overhype.me/m/zz-check-cloudflare" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="overhype.me" />
+<meta property="og:url" content="https://overhype.me/m/zz-check-cloudflare" />
+<meta http-equiv="refresh" content="0;url=https://overhype.me/m/zz-check-cloudflare" />
+</head>
+<body><h1>Not found · overhype.me</h1></body>
+</html>
+`;
+
+test("the app's own index.html is the app, though it carries og:site_name", () => {
+  const index = readFileSync(new URL("../../artifacts/overhype-me/index.html", import.meta.url), "utf8");
+  assert.ok(index.includes('property="og:site_name"'), "the case this guards: the app now has preview tags");
+  assert.equal(pageKind(index), "app");
+});
+
+test("the OG shell is the shell; a page that is both or neither is neither", () => {
+  assert.equal(pageKind(SHELL), "shell");
+  assert.equal(pageKind(SHELL.replace("<body>", '<body><div id="root"></div>')), "neither");
+  assert.equal(pageKind('<html><head><meta property="og:site_name" content="overhype.me" /></head><body></body></html>'), "neither");
+  assert.equal(pageKind("error code: 1015"), "neither");
 });

@@ -9,9 +9,9 @@
  * do not; the other mode's subscription does not; a Stripe read that fails
  * fails the checkout rather than letting it through.
  *
- * "Not refused" is read as reaching session creation: the fake does not
- * create checkout sessions, and answers that with its own typed 501
- * (`stripe_fake_unsupported`), which only a request past the refusal meets.
+ * "Not refused" is read as reaching session creation: the fake creates the
+ * form session and the start answers its client secret, which only a request
+ * past the refusal receives.
  */
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -20,14 +20,13 @@ import request from "supertest";
 import type Stripe from "stripe";
 import { eq, inArray } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { adminConfigTable } from "@workspace/db/schema";
+import { adminConfigTable, stripeCheckoutRequestLedgerTable } from "@workspace/db/schema";
 
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { __setStripeDriverForTests } from "../lib/stripeDriver.js";
 import { __setFakeLiveModeForTests, __setFakeStripeAccountForTests, fakeStripeDriver } from "../lib/stripeFakeDriver.js";
 import { FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_PACK_PRICE_ID, FakeStripeAccount } from "../lib/stripeFakeAccount.js";
-import { STRIPE_FAKE_UNSUPPORTED_CODE } from "../lib/stripeFakeErrors.js";
 import { __setPartitionReaderForTests } from "../lib/stripeDatabasePartition.js";
 import { __resetVerificationStateForTests } from "../lib/stripeAccountGuard.js";
 import { __endCachedSyncForTests, invalidateStripeSync } from "../lib/stripeClient.js";
@@ -83,8 +82,9 @@ function assertRefused(res: request.Response, why: string): void {
 }
 
 function assertNotRefused(res: request.Response, why: string): void {
-  assert.equal(res.status, 501, `${why}: ${res.status} ${JSON.stringify(res.body)}`);
-  assert.equal(res.body.code, STRIPE_FAKE_UNSUPPORTED_CODE, `${why}: reached checkout session creation`);
+  assert.equal(res.status, 200, `${why}: ${res.status} ${JSON.stringify(res.body)}`);
+  assert.equal(res.body.state, "open", `${why}: reached checkout session creation`);
+  assert.ok(res.body.clientSecret, `${why}: a form was handed out`);
 }
 
 describe("membership checkout refuses a second subscription (launch Phase 10, section D)", () => {
@@ -120,7 +120,10 @@ describe("membership checkout refuses a second subscription (launch Phase 10, se
   });
 
   after(async () => {
-    if (userIds.length) await db.delete(usersTable).where(inArray(usersTable.id, userIds));
+    if (!userIds.length) return;
+    // A start that is not refused now opens a session, and records it in the ledger.
+    await db.delete(stripeCheckoutRequestLedgerTable).where(inArray(stripeCheckoutRequestLedgerTable.userId, userIds));
+    await db.delete(usersTable).where(inArray(usersTable.id, userIds));
   });
 
   for (const status of BILLABLE_SUBSCRIPTION_STATUSES) {
@@ -172,7 +175,7 @@ describe("membership checkout refuses a second subscription (launch Phase 10, se
     a.failNextReads("subscription_list");
     const res = await checkout(u.sid);
     assert.equal(res.status, 500, `${res.status} ${JSON.stringify(res.body)}`);
-    assert.notEqual(res.body.code, STRIPE_FAKE_UNSUPPORTED_CODE, "it never reached session creation");
+    assert.equal(res.body.clientSecret, undefined, "it never reached session creation");
     assert.notEqual(res.body.code, "membership_already_active");
   });
 
@@ -184,6 +187,7 @@ describe("membership checkout refuses a second subscription (launch Phase 10, se
     const res = await request(app).post("/api/stripe/credit-pack/checkout").set("authorization", `Bearer ${u.sid}`)
       .send({ priceId: FAKE_PACK_PRICE_ID, clientRequestId: randomUUID() });
     assert.notEqual(res.status, 409, JSON.stringify(res.body));
-    assert.equal(res.body.code, STRIPE_FAKE_UNSUPPORTED_CODE, "the pack checkout reached session creation");
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.ok(res.body.clientSecret, "the pack checkout reached session creation");
   });
 });

@@ -15,9 +15,15 @@
       rule excepts /unsubscribe and /api/email/unsubscribe) and for a member
       the app would hold at a sign-in step. It starts no analytics. The token
       rides in the address's fragment, which is never sent to a server.
-      Opening the page changes nothing by itself being fetched: the change is
-      this script's POST, so a mail scanner that follows the link changes
-      nothing.
+      Opening the page changes nothing: arriving only reads the choices (a
+      POST of the token alone), and unsubscribing takes a tap, on the email's
+      own list ("Unsubscribe from <list>"), a row, or Unsubscribe from all.
+      Mail security scanners (Microsoft 365's link protection among them)
+      open links in a browser that runs this script, so an arrival that
+      unsubscribed would let a scanner unsubscribe a member who never chose
+      to (2026-12-14, after the same flaw blocked an invite on /stop-invites).
+      The mail app's own Unsubscribe button (RFC 8058) is a separate route,
+      /api/email/unsubscribe/one-click, and stays one step.
 
       Everything on the page is drawn from the server's last confirmed answer
       (choices and address) and the last confirmed action; nothing is changed
@@ -68,7 +74,7 @@
 
       <section id="working">
         <h1>One moment…</h1>
-        <p>Updating your email choices.</p>
+        <p>Checking your email choices.</p>
       </section>
 
       <section id="invalid" hidden>
@@ -78,7 +84,7 @@
 
       <section id="failed" hidden>
         <h1>That didn't work</h1>
-        <p>We couldn't update your email choices just now.</p>
+        <p>We couldn't check your email choices just now.</p>
         <button type="button" class="primary" id="retry">Try again</button>
       </section>
 
@@ -86,6 +92,7 @@
         <div class="result" role="status">
           <h1 id="done-title" tabindex="-1">Your email lists</h1>
           <p id="done-text"></p>
+          <button type="button" class="primary" id="confirm" hidden></button>
           <button type="button" id="oops" hidden>Oops, don't unsubscribe</button>
         </div>
 
@@ -172,7 +179,13 @@
 
         function renderResult() {
           var a = state.action, title, name = a && a.topic ? NAMES[a.topic] : "";
-          if (a.kind === "arrival") {
+          if (a.kind === "offer" && state.choices[a.topic]) {
+            title = "Unsubscribe from " + name + "?";
+            sentence("We send " + name + " emails to ", ". Tap below and we'll stop.");
+          } else if (a.kind === "offer") {
+            title = "You're not subscribed to " + name;
+            sentence("We don't send " + name + " emails to ", ".");
+          } else if (a.kind === "arrival") {
             title = "You're unsubscribed from " + name;
             sentence("We won't send any more " + name + " emails to ", "." + DONE);
           } else if (a.kind === "all") {
@@ -198,6 +211,9 @@
           $("for-address").textContent = state.address;
           renderResult();
           $("oops").hidden = state.undo === null;
+          var offering = state.action.kind === "offer" && !!state.choices[state.action.topic];
+          $("confirm").hidden = !offering;
+          if (offering) $("confirm").textContent = "Unsubscribe from " + NAMES[state.action.topic];
           $("all-block").hidden = !anyOn(state.choices);
           document.querySelectorAll(".list").forEach(function (row) {
             var t = row.getAttribute("data-topic"), on = !!state.choices[t];
@@ -240,6 +256,9 @@
             state.address = out.address;
             state.action = p.action;
             state.undo = null;
+            if (p.action.kind === "arrival") {
+              state.undo = { body: { topic: p.action.topic, subscribed: true }, action: { kind: "oops-arrival", topic: p.action.topic } };
+            }
             if (p.action.kind === "all") {
               // Oops restores what the server replaced. After an unconfirmed
               // first attempt, a retry's `previous` with any list on proves
@@ -262,22 +281,27 @@
           });
         }
 
-        // The first request: unsubscribe from the email's own list, or, with
-        // no list named, just read the choices.
+        // The first request only reads the choices: arriving never writes
+        // (see the comment at the top). With a list named, the page offers
+        // that list's unsubscribe as its first button.
         function start() {
           show("working");
-          post(topic ? { topic: topic, subscribed: false } : {}).then(function (out) {
+          post({}).then(function (out) {
             if (out.invalid) return show("invalid");
             state.choices = copy(out.choices);
             state.address = out.address;
-            state.action = topic ? { kind: "arrival", topic: topic } : { kind: "read" };
-            state.undo = topic ? { body: { topic: topic, subscribed: true }, action: { kind: "oops-arrival", topic: topic } } : null;
+            state.action = topic ? { kind: "offer", topic: topic } : { kind: "read" };
+            state.undo = null;
             show("done");
             render();
           }, function () { show("failed"); });
         }
 
         $("oops").addEventListener("click", function () { act(state.undo); });
+        $("confirm").addEventListener("click", function () {
+          var t = state.action.topic;
+          act({ body: { topic: t, subscribed: false }, action: { kind: "arrival", topic: t } });
+        });
         $("all").addEventListener("click", function () {
           var off = {};
           TOPICS.forEach(function (t) { off[t] = false; });

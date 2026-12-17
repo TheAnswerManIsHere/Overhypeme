@@ -21,6 +21,13 @@
  * @purpose The values of every former admin setting that is not an incident lever or running state, at the value production held when it moved into code.
  * @subsystem admin
  */
+import {
+  CONTENT_RESTORE_WINDOW_DAYS,
+  MEME_DAILY_SAVE_CAP_FREE,
+  MEME_DAILY_SAVE_CAP_LEGENDARY,
+  UPLOAD_DAILY_LIMIT_FREE,
+  UPLOAD_DAILY_LIMIT_LEGENDARY,
+} from "@workspace/api-zod";
 
 export const CODE_SETTINGS = {
   // ── Child-safety and legal ────────────────────────────────────────────────
@@ -42,7 +49,7 @@ export const CODE_SETTINGS = {
   /** 0 keeps image provenance indefinitely. */
   imageProvenanceRetentionDays: 0,
   transientRenderRetentionDays: 30,
-  contentRestoreWindowDays: 30,
+  contentRestoreWindowDays: CONTENT_RESTORE_WINDOW_DAYS,
   emailOutboxRetentionDays: 30,
   /** Retention of a finished background job, per queue, when the queue sets none. */
   asyncJobRetentionDays: 30,
@@ -71,12 +78,13 @@ export const CODE_SETTINGS = {
   userMaxImages: 1000,
   bgDisplayLimitUpload: 20,
   memberPicturesMaxInProgress: 3,
-  memeDailySaveCapFree: 30,
-  memeDailySaveCapLegendary: 200,
+  /** The daily limits Legendary raises live in `@workspace/api-zod` (dailyLimits.ts), which the offers state. */
+  memeDailySaveCapFree: MEME_DAILY_SAVE_CAP_FREE,
+  memeDailySaveCapLegendary: MEME_DAILY_SAVE_CAP_LEGENDARY,
   /** Photos a free or signed-out member may upload in a day. */
-  uploadDailyLimitFree: 20,
+  uploadDailyLimitFree: UPLOAD_DAILY_LIMIT_FREE,
   /** Photos a paying (Legendary) member may upload in a day. */
-  uploadDailyLimitPaying: 200,
+  uploadDailyLimitPaying: UPLOAD_DAILY_LIMIT_LEGENDARY,
   /**
    * The backstop on what one account can cost in AI engine charges on record:
    * this many dollars for every credit the account has ever been granted.

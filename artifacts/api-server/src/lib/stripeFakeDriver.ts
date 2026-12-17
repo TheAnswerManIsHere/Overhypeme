@@ -49,6 +49,7 @@
 import type Stripe from "stripe";
 import type { StripeApi } from "./stripeApi.js";
 import type { StripeDriver } from "./stripeDriverTypes.js";
+import { STRIPE_API_VERSION } from "./stripeApiVersion.js";
 import { StripeFakeUnsupportedError } from "./stripeFakeErrors.js";
 import { FAKE_ACCOUNT_ID, FAKE_PRICES, FAKE_PRODUCTS } from "./stripeFakeFixture.js";
 import { getSiteBaseUrl } from "./siteUrl.js";
@@ -253,6 +254,42 @@ function listUnderParent<T extends { id: string }>(
 // Stripe's default omits cancelled subscriptions; `status: "all"` includes them.
 const listSubscriptions = listFrom((a, p) => a.listSubscriptions(p as { customer?: string; status?: string }));
 
+/** A list Stripe fails: awaiting it or paging through it rejects, as the SDK's does. */
+function failingList<T>(err: Error): Stripe.ApiListPromise<T> {
+  const rejected = Promise.reject(err);
+  rejected.catch(() => undefined); // a caller that only iterates must not leave it unhandled
+  return Object.assign(rejected, {
+    [Symbol.asyncIterator]() { return { next: async () => { throw err; } }; },
+    autoPagingEach: async () => { throw err; },
+    autoPagingToArray: async () => { throw err; },
+  }) as unknown as Stripe.ApiListPromise<T>;
+}
+
+/** A catalogue list, filtered by `active` as Stripe filters it. */
+function catalogueList<T extends { id: string; active: boolean }>(
+  kind: string, params: unknown, own: (a: FakeStripeAccount) => T[], fixture: readonly T[],
+): Stripe.ApiListPromise<T> {
+  const failed = fault("catalogue_list", kind);
+  if (failed) return failingList<T>(failed);
+  const active = asParams(params).active;
+  const items = (account_ ? own(account_) : [...fixture]).map(clone);
+  return list(typeof active === "boolean" ? items.filter((i) => i.active === active) : items, params);
+}
+
+const idempotencyKeyOf = (options: unknown): string | undefined => (options as { idempotencyKey?: string } | undefined)?.idempotencyKey;
+
+/** A catalogue write on the installed account (apply, B5); a due `catalogue_write` fault is Stripe's 500. */
+function catalogueWrite<T>(member: string, write: (a: FakeStripeAccount) => T): Promise<Stripe.Response<T>> {
+  if (!account_) return refuse(member);
+  const failed = fault("catalogue_write", member);
+  if (failed) return Promise.reject(failed);
+  try {
+    return respond(clone(write(account_)));
+  } catch (err) {
+    return Promise.reject(err);
+  }
+}
+
 /** A price, with its product expanded when the caller asks for `expand: ["product"]`, as Stripe does. */
 async function retrievePrice(id: string, params?: unknown): Promise<Stripe.Response<Stripe.Price>> {
   const failed = fault("price", id);
@@ -309,14 +346,24 @@ const appSurface: StripeApi = {
   },
   checkout: {
     sessions: {
-      create: () => refuse("checkout.sessions.create"),
+      // Form sessions and their replay by idempotency key (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2).
+      create: (params?: unknown, options?: unknown) => account_
+        ? respond(clone(account_.createSession(params as Stripe.Checkout.SessionCreateParams, (options as { idempotencyKey?: string } | undefined)?.idempotencyKey)))
+        : refuse("checkout.sessions.create"),
+      expire: (id: string) => {
+        if (!account_?.sessions.has(id)) return Promise.reject(resourceMissing("checkout.session", id));
+        return respond(clone(account_.expireSession(id)));
+      },
       list: listFrom((a, p) => a.listSessions(p as Parameters<FakeStripeAccount["listSessions"]>[0])),
       listLineItems: (id: string, params?: unknown) => listFrom((a) => a.sessionLines.get(id) ?? [])(params),
       retrieve: fromAccount("checkout.session", (a) => a.sessions),
     },
   },
   customers: {
-    create: () => refuse("customers.create"),
+    // A buyer's first checkout makes their customer (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2: the purchase starts run for real).
+    create: (params?: unknown) => account_
+      ? respond(clone(account_.createCustomer(String((asParams(params).metadata as Record<string, string> | undefined)?.userId ?? ""))))
+      : refuse("customers.create"),
     retrieve: fromAccount("customer", (a) => a.customers),
   },
   disputes: {
@@ -345,8 +392,27 @@ const appSurface: StripeApi = {
     retrieve: fromAccount("invoice", (a) => a.invoices),
   },
   paymentIntents: { retrieve: fromAccount("payment_intent", (a) => a.paymentIntents) },
-  prices: { retrieve: retrievePrice },
-  products: { retrieve: retrieveProduct },
+  // The catalogue comparison's reads (Phase 17, Plan 2, B3): the installed
+  // account's catalogue, else the read-path fixture's; a due `catalogue_list`
+  // fault answers Stripe's 500. A fake account sells through no payment link.
+  paymentLinks: {
+    list: (params?: unknown) => account_ ? list([...account_.paymentLinks.values()].map(clone), params) : empty<Stripe.PaymentLink>(params),
+    listLineItems: (id: string, params?: unknown) => list((account_?.paymentLinkLines.get(id) ?? []).map(clone), params),
+  },
+  // Apply's writes (B5): on the installed account, a due `catalogue_write` fault answering Stripe's 500;
+  // with no account installed they refuse, as every other mutation does.
+  prices: {
+    create: (params?: unknown, options?: unknown) => catalogueWrite("prices.create", (a) => a.createPrice(params as Stripe.PriceCreateParams, idempotencyKeyOf(options))),
+    list: (params?: unknown) => catalogueList("price", params, (a) => [...a.prices.values()], FAKE_PRICES),
+    retrieve: retrievePrice,
+    update: (id: string, params?: unknown) => catalogueWrite("prices.update", (a) => a.updatePrice(id, (params ?? {}) as Stripe.PriceUpdateParams)),
+  },
+  products: {
+    create: (params?: unknown, options?: unknown) => catalogueWrite("products.create", (a) => a.createProduct(params as Stripe.ProductCreateParams, idempotencyKeyOf(options))),
+    list: (params?: unknown) => catalogueList("product", params, (a) => [...a.products.values()], FAKE_PRODUCTS),
+    retrieve: retrieveProduct,
+    update: (id: string, params?: unknown) => catalogueWrite("products.update", (a) => a.updateProduct(id, (params ?? {}) as Stripe.ProductUpdateParams)),
+  },
   refunds: { list: listUnderParent("payment_intent", "payment_intent", (a) => a.paymentIntents, (a, p) => a.listRefunds(p as { payment_intent?: string; charge?: string })) },
   subscriptionItems: {
     list: listFrom((a, p) => a.subscriptionItems(String(p.subscription))),
@@ -375,8 +441,9 @@ const librarySurface = {
   // Signature verification of a delivery, as the SDK does it: pure crypto with
   // the configured signing secret (`stripeFakeAccount.ts`), never a network call.
   webhooks: { constructEventAsync: constructFakeEvent },
-  products: { list: (params?: unknown) => list(FAKE_PRODUCTS, params) },
-  prices: { list: (params?: unknown) => list(FAKE_PRICES, params) },
+  products: { list: (params?: unknown) => list(FAKE_PRODUCTS, params), retrieve: (id: string) => retrieveProduct(id) },
+  // `retrieve`: the mirror's refresh of one price or product after apply (`syncSingleEntity`, B5).
+  prices: { list: (params?: unknown) => list(FAKE_PRICES, params), retrieve: (id: string) => retrievePrice(id) },
   plans: { list: empty },
   customers: { list: listFrom((a) => [...a.customers.values()]) },
   subscriptions: { list: listSubscriptions },
@@ -509,6 +576,7 @@ export const fakeStripeDriver: StripeDriver = {
     const sync = new StripeSync({
       poolConfig: { connectionString: process.env.DATABASE_URL!, max: 2 },
       stripeSecretKey: secretKey,
+      stripeApiVersion: STRIPE_API_VERSION,
       ...(webhookSecret ? { stripeWebhookSecret: webhookSecret } : {}),
     });
     // The library builds its own SDK client in its constructor, with no way to

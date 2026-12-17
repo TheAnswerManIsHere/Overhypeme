@@ -276,6 +276,9 @@ describe("POST /api/memes (photos in the local storage double)", () => {
         });
       assert.equal(res.status, 429);
       assert.equal(res.body.error, "daily_cap_reached");
+      // The limit arrives as a code and data, for the client's words and its offer (Phase 17, increment 5).
+      assert.equal(res.body.code, "daily_cap_reached");
+      assert.equal(res.body.limit, 30);
     });
 
     it("excludes soft-deleted memes from the cap count", async () => {

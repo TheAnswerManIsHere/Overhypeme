@@ -2,10 +2,11 @@
  * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public Overhypes, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an Overhype also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
  * @subsystem studio
  */
+import { memeMadeWithAi } from "./madeWithAi";
 import { and, desc, eq, isNotNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { factsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
-import { publicPageShown } from "./contentVisibility";
+import { legendaryMarkOf, publicPageShown } from "./contentVisibility";
 import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
@@ -33,6 +34,8 @@ export interface CreatorHeader {
   counts: { memes: number; overhypes: number; facts: number };
   /** The five counted reactions on everything listed; the 👎 never leaves the server. */
   reactionsReceived: number;
+  /** The Legendary mark beside the name (Phase 17, increment 5). */
+  legendary: boolean;
 }
 
 const tally = (sum: SQL) => ({ n: sql<number>`count(*)::int`, r: sql<number>`coalesce(sum(${sum}), 0)::int` });
@@ -42,7 +45,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
   const [[u], [m], [o], [f]] = await Promise.all([
     db.select({
       handle: usersTable.handle, displayName: usersTable.displayName, profileImageUrl: usersTable.profileImageUrl,
-      pronouns: usersTable.pronouns, createdAt: usersTable.createdAt,
+      pronouns: usersTable.pronouns, createdAt: usersTable.createdAt, legendary: legendaryMarkOf(),
     }).from(usersTable).where(and(eq(usersTable.id, userId), publicPageShown())),
     db.select(tally(sql`${memesTable.reactionTotal}`)).from(memesTable)
       .where(and(eq(memesTable.createdById, userId), publiclyListable(memesTable))),
@@ -63,6 +66,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
     memberSince: u.createdAt.toISOString(),
     counts: { memes: m!.n, overhypes: o!.n, facts: f!.n },
     reactionsReceived: m!.r + o!.r + f!.r,
+    legendary: u.legendary,
   };
 }
 
@@ -108,6 +112,7 @@ export async function listCreatorMemes(userId: string, cursor: number | null, q?
   return { ...page(rows, (r) => ({
     id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: r.imageUrl, factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
+    madeWithAi: memeMadeWithAi(r.imageSource),
   })), matches };
 }
 

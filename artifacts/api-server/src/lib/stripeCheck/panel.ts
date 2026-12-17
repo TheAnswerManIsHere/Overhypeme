@@ -25,15 +25,16 @@ const KIND_TITLE: Record<StripeCheckKind, string> = {
   access_missing: "Access missing that is paid for",
   record_differs: "Membership record out of date",
   payment_unrecorded: "Payment with no record here",
-  credits_missing: "Credits not granted",
-  credits_not_taken_back: "Credits not taken back",
-  credits_owed_back: "Credits owed back",
+  credits_missing: "Hypium not granted",
+  credits_not_taken_back: "Hypium not taken back",
+  credits_owed_back: "Hypium owed back",
   dispute_unrecorded: "Dispute with no record here",
   dispute_differs: "Dispute record out of date",
   two_billable_subscriptions: "Two memberships billing",
   no_owner: "Payment with no account",
   unverifiable: "Payment that could not be verified",
   unreadable: "Could not be read from Stripe",
+  catalogue_differs: "Offers differ from the approved prices",
 };
 
 /** Why the last run did not repair a remaining item, read from its summary (increment 4b). */
@@ -58,9 +59,9 @@ function whatToDo(action: StripeCheckAction, explained: boolean, last: LastAttem
       if (last.kind === "held") {
         return {
           why: last.limit === 0
-            ? "It would remove access or credits, and every removal is held for a person (the limit is 0)."
-            : `It would remove access or credits, and the last check's removals reached ${last.members} members, more than its limit of ${last.limit}. None was applied.`,
-          todo: "Confirm in Stripe's dashboard that this member's access or credits should go, then press Repair from Stripe.",
+            ? "It would remove access or Hypium, and every removal is held for a person (the limit is 0)."
+            : `It would remove access or Hypium, and the last check's removals reached ${last.members} members, more than its limit of ${last.limit}. None was applied.`,
+          todo: "Confirm in Stripe's dashboard that this member's access or Hypium should go, then press Repair from Stripe.",
         };
       }
       if (last.kind === "not_repaired") {
@@ -167,7 +168,12 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
         action: i.action,
         sentence: i.sentence,
         explained: i.explained,
-        ...whatToDo(i.action, i.explained, last, repairable),
+        ...(i.kind === "catalogue_differs"
+          ? {
+              why: "The account's offers do not match the approved launch prices, so the app refuses to sell any offer that differs; the check itself never changes Stripe's catalogue.",
+              todo: "Read Offers on this page for every difference, then press Apply there to make the account match. Wording on a product is the one thing to change by hand, in Stripe's dashboard.",
+            }
+          : whatToDo(i.action, i.explained, last, repairable)),
         repairable,
         heldByBrake: last.kind === "held",
         member: u ? { id: u.id, label: memberLabel(u) } : null,

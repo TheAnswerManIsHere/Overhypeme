@@ -27,6 +27,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
+import { boxOf } from "../helpers/box";
 
 export const CAPTURE_DIR = path.resolve(process.env["UAT_CAPTURE_DIR"] ?? "test-results/uat-captures");
 /**
@@ -134,8 +135,7 @@ export async function setSlider(slider: Locator, value: number, min: number, max
   // can never leave it under the builder's fixed action bar, where the click
   // would land on the bar instead.
   await track.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const box = await track.boundingBox();
-  if (!box) throw new Error("slider track has no box");
+  const box = await boxOf(track, "the slider track");
   const frac = (value - min) / (max - min);
   await slider.page().mouse.click(box.x + box.width * frac, box.y + box.height / 2);
 }

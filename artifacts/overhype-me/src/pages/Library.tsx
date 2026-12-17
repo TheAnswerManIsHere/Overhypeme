@@ -1,4 +1,5 @@
 import { isInFlight, type MemberPictureState } from "@/components/ai-picture/pictureApi";
+import type { FactOff } from "@/components/ai-picture/pictureApi";
 import { formatShortDate } from "@/lib/formatDate";
 import { creatorKeys, fetchMyHandle } from "@/components/creators/creatorApi";
 import { creatorHref } from "@/components/creators/CreatorName";
@@ -22,11 +23,12 @@ import { useToast } from "@/hooks/use-toast";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, ChevronLeft, ChevronRight, Clock,
-  FileText, ImageIcon, Images, Lock, Plus, RotateCcw, Sparkles, ThumbsUp, Trash2,
+  FileText, ImageIcon, Images, Plus, RotateCcw, Sparkles, ThumbsUp, Trash2,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { MemberPicturesSection } from "@/components/library/MemberPicturesSection";
-import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
+import { OwnerItemTile } from "@/components/library/OwnerItemTile";
+import { AddPhotoTile } from "@/components/library/AddPhotoTile";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
 import { matchesAllWords } from "@workspace/api-zod";
@@ -85,7 +87,6 @@ interface UploadItem {
 interface AiImageItem {
   id: number;
   factId: number;
-  gender: string;
   storagePath: string;
   imageType: string;
   createdAt: string;
@@ -93,12 +94,18 @@ interface AiImageItem {
   permalinkSlug?: string | null;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
+  /** An Overhype's: who can see it, and its counts, shown as its owner's (Phase 17, increment 4). */
+  isPublic?: boolean;
+  reactionCounts?: ReactionCounts;
+  reactionTotal?: number;
+  /** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): then it is its owner's alone. */
+  factOff?: FactOff | null;
 }
 
 type DeletedItem =
   | { kind: "photo"; key: string; objectPath: string; deletedAt: string; purgeAfter: string }
   | { kind: "generated"; key: string; id: number; storagePath: string; deletedAt: string; purgeAfter: string }
-  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string };
+  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi?: boolean };
 
 interface RecentlyDeleted {
   items: DeletedItem[];
@@ -139,6 +146,8 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
     moreFailed: query.isFetchNextPageError,
     /** With a filter, how many items match, as the first page says; null without one. */
     matches: (query.data?.pages[0]?.matches as number | null | undefined) ?? null,
+    /** The first page as the server sent it, for a list-wide field beside its items. */
+    first: query.data?.pages[0],
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMore: () => { void query.fetchNextPage(); },
@@ -164,6 +173,8 @@ interface MyMemeItem {
   viewerReactions: ViewerReactions;
   /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
   viewerOwns: boolean;
+  /** Built on an Overhype: its tile says "Made with AI" (Phase 17, increment 4). */
+  madeWithAi?: boolean;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
 }
@@ -228,6 +239,8 @@ export default function Library() {
     "my-member-pictures", withFilter(`${BASE_URL}api/users/me/ai-images?imageType=member_picture`, filter),
     (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "overhypes",
   );
+  // While this membership month's redo is still to use, when that month began (Phase 17 plan 2, C7).
+  const redoSince = (memberPictures.first?.redoSince as string | null | undefined) ?? null;
   const { data: drawingData } = useQuery<{ pictures: MemberPictureState[] }>({
     queryKey: ["my-member-pictures-drawing"],
     queryFn: async () => {
@@ -490,24 +503,33 @@ export default function Library() {
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {(memberPictures.items ?? []).map((img) => {
                   if (img.restricted) {
-                    return (
-                      <HiddenForReviewCard key={img.id} aspectRatio="aspect-[3/4]" onDelete={() => deleteAiImage(img.id)}
-                        deleteConfirmMessage={`Delete this Overhype? It moves to Recently deleted, where you can restore it for ${windowDays} days. Its credit is not returned.`} />
-                    );
+                    return <HiddenForReviewCard key={img.id} kind="overhype" onDelete={() => deleteAiImage(img.id)} />;
                   }
                   const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
+                  const admin = <AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />;
+                  // An Overhype with no page of its own (made before pages) keeps the picture and its delete.
+                  if (!img.permalinkSlug) {
+                    return (
+                      <ImageCard key={img.id} src={imgUrl} alt="Your Overhype" isAuthProtected noun="Overhype" modalTitle="Your Overhype" madeWithAi
+                        onDelete={() => deleteAiImage(img.id)} deleteKind="overhype" footer={admin} />
+                    );
+                  }
                   return (
-                    <ImageCard
+                    <OwnerItemTile
                       key={img.id}
-                      src={imgUrl}
-                      alt="Your Overhype"
+                      kind="overhype"
+                      slug={img.permalinkSlug}
+                      imageUrl={imgUrl}
                       isAuthProtected
-                      aspectRatio="aspect-[3/4]"
-                      href={img.permalinkSlug ? `/o/${img.permalinkSlug}` : undefined}
-                      actions={["delete", "openFull"]}
+                      isPublic={img.isPublic ?? true}
+                      factId={img.factId}
+                      factOff={img.factOff ?? null}
+                      createdAt={img.createdAt}
+                      madeWithAi
+                      redoable={!!redoSince && new Date(img.createdAt) >= new Date(redoSince)}
                       onDelete={() => deleteAiImage(img.id)}
-                      deleteConfirmMessage={`Delete this Overhype? It moves to Recently deleted, where you can restore it for ${windowDays} days. Its credit is not returned.`}
-                      footer={<AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />}
+                      onChanged={() => void queryClient.invalidateQueries({ queryKey: ["my-member-pictures"] })}
+                      footer={<><OwnCounts targetType="overhype" targetId={img.id} counts={img.reactionCounts} total={img.reactionTotal} />{admin}</>}
                     />
                   );
                 })}
@@ -518,7 +540,10 @@ export default function Library() {
 
           {activeTab === "photos" && (
             <div>
-              <p className="text-sm text-muted-foreground mb-6">Photos you've uploaded for your memes and Overhypes. Click an image to open it full size. The one marked Profile is your picture and can't be deleted; choose another on your Profile to change it.</p>
+              <p className="text-sm text-muted-foreground mb-2">Photos you've uploaded for your memes and Overhypes. Tap one to see it large.</p>
+              <p className="text-sm text-muted-foreground mb-6" data-testid="library-photos-private">
+                Only you can see these, except the one marked Profile: that's your profile picture, which anyone can see. It can't be deleted; choose another on your Profile first.
+              </p>
               {uploads.isError ? (
                 <div className="text-center py-12 bg-card border-2 border-destructive/30 rounded-sm">
                   <AlertTriangle className="w-10 h-10 text-destructive/60 mx-auto mb-3" />
@@ -533,29 +558,28 @@ export default function Library() {
               ) : uploads.items && uploads.items.length > 0 ? (
                 <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  <AddPhotoTile />
                   {uploads.items.map((upload) => {
                     if (upload.restricted) {
                       return (
-                        <HiddenForReviewCard key={upload.objectPath}
-                          onDelete={upload.isProfile ? undefined : () => deleteUpload(upload.objectPath)}
-                          deleteConfirmMessage={`Delete this photo? It moves to Recently deleted, where you can restore it for ${windowDays} days.`} />
+                        <HiddenForReviewCard key={upload.objectPath} kind="photo"
+                          onDelete={upload.isProfile ? undefined : () => deleteUpload(upload.objectPath)} />
                       );
                     }
                     const imgUrl = `${BASE_URL}api/storage${upload.objectPath}`;
-                    const permalink = `${window.location.origin}${BASE_URL}api/storage${upload.objectPath}`;
+                    // A photo is never shared and its storage address never handed out (Phase 17, increment 4): its menu is Delete alone.
                     return (
                       <ImageCard
                         key={upload.objectPath}
                         src={imgUrl}
-                        alt="Uploaded image"
+                        alt="Your photo"
                         isAuthProtected
-                        aspectRatio="aspect-square"
-                        actions={["delete", "copyLink", "openFull"]}
+                        noun="photo"
+                        modalTitle="Your photo"
                         onDelete={upload.isProfile ? undefined : () => deleteUpload(upload.objectPath)}
-                        deleteConfirmMessage={`Delete this photo? It moves to Recently deleted, where you can restore it for ${windowDays} days. Memes you made with it stay as they are.`}
-                        permalink={permalink}
-                        imageOverlay={upload.isProfile || upload.isLowRes ? (
-                          <div className="absolute top-1 left-1 flex gap-1 z-10">
+                        deleteKind="photo"
+                        badges={upload.isProfile || upload.isLowRes ? (
+                          <>
                             {upload.isProfile && (
                               <span data-testid="library-profile-badge" className="bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-sm">
                                 PROFILE
@@ -566,7 +590,7 @@ export default function Library() {
                                 LOW RES<span className="sr-only">: this photo is small, so a meme made with it may look soft.</span>
                               </span>
                             )}
-                          </div>
+                          </>
                         ) : undefined}
                         footer={<AdminMediaInfo fileName={getFileNameFromUrl(upload.objectPath)} fileSizeBytes={upload.fileSizeBytes} mimeType={getMimeTypeFromUrl(upload.objectPath)} width={upload.width} height={upload.height} />}
                       />
@@ -579,8 +603,8 @@ export default function Library() {
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <Images className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
                   <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoPhotos" /></p>
-                  <p className="text-muted-foreground text-sm mb-6">A photo you upload while making a meme or an Overhype is kept here, ready to use again.</p>
-                  <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
+                  <p className="text-muted-foreground text-sm mb-6">Add one here, or upload one while making a meme or an Overhype. It's kept here, ready to use again.</p>
+                  <div className="mx-auto w-40"><AddPhotoTile /></div>
                 </div>
               )}
 
@@ -599,10 +623,7 @@ export default function Library() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                       {aiImages.items!.map((img) => {
                         if (img.restricted) {
-                          return (
-                            <HiddenForReviewCard key={img.id} onDelete={() => deleteAiImage(img.id)}
-                              deleteConfirmMessage={`Delete this image? It moves to Recently deleted, where you can restore it for ${windowDays} days.`} />
-                          );
+                          return <HiddenForReviewCard key={img.id} kind="background" onDelete={() => deleteAiImage(img.id)} />;
                         }
                         const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
                         return (
@@ -611,15 +632,11 @@ export default function Library() {
                             src={imgUrl}
                             alt="AI reference background"
                             isAuthProtected
-                            aspectRatio="aspect-square"
-                            actions={["delete", "openFull"]}
+                            noun="background"
+                            modalTitle="AI reference background"
+                            madeWithAi
                             onDelete={() => deleteAiImage(img.id)}
-                            deleteConfirmMessage={`Delete this image? It moves to Recently deleted, where you can restore it for ${windowDays} days.`}
-                            imageOverlay={
-                              <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-1.5 py-0.5 z-10">
-                                <span className="text-[10px] text-white/70 uppercase tracking-wider">{img.gender}</span>
-                              </div>
-                            }
+                            deleteKind="background"
                             footer={<AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />}
                           />
                         );
@@ -637,60 +654,36 @@ export default function Library() {
             <div>
               <p className="text-sm text-muted-foreground mb-6">Memes you've created.</p>
               {myMemes.isLoading ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="aspect-video bg-card border-2 border-border rounded-sm animate-pulse" />
+                    <div key={i} className="aspect-square bg-card border-2 border-border rounded-sm animate-pulse" />
                   ))}
                 </div>
               ) : myMemes.items && myMemes.items.length > 0 ? (
                 <>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {myMemes.items.map(meme => {
                     if (meme.restricted) {
-                      return (
-                        <HiddenForReviewCard key={meme.id} aspectRatio="aspect-video" onDelete={() => deleteMeme(meme.permalinkSlug)}
-                          deleteConfirmMessage={`Delete this meme? It moves to Recently deleted, where you can restore it for ${windowDays} days.`} />
-                      );
+                      return <HiddenForReviewCard key={meme.id} kind="meme" onDelete={() => deleteMeme(meme.permalinkSlug)} />;
                     }
-                    const memePermalink = `${window.location.origin}/m/${meme.permalinkSlug}`;
+                    // Dates and the fact sit behind the menu's Details (Q39).
                     return (
-                      <div key={meme.id} className="space-y-1.5">
-                        <ImageCard
-                          src={meme.imageUrl}
-                          alt="Meme"
-                          href={`/m/${meme.permalinkSlug}`}
-                          aspectRatio="aspect-video"
-                          actions={["delete", "copyLink", "openFull"]}
-                          onDelete={() => deleteMeme(meme.permalinkSlug)}
-                          deleteConfirmMessage={`Delete this meme? It leaves Overhype.me now and moves to Recently deleted, where you can restore it for ${windowDays} days. ${CACHED_COPY_NOTICE}`}
-                          permalink={memePermalink}
-                           imageOverlay={!meme.isPublic ? (
-                             <div
-                               className="absolute top-2 left-2 z-10 inline-flex items-center justify-center rounded-sm bg-black/70 p-1.5 text-white shadow-sm"
-                               title="Private meme"
-                               aria-label="Private meme"
-                             >
-                               <Lock className="w-4 h-4" aria-hidden="true" />
-                               <span className="sr-only">Private meme</span>
-                             </div>
-                           ) : undefined}
-                          footer={<AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />}
-                        />
-                        <div className="px-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                          <ReactionRow
-                            targetType="meme"
-                            targetId={meme.id}
-                            initialCounts={meme.reactionCounts}
-                            initialViewerReactions={meme.viewerReactions}
-                            ownContent={meme.viewerOwns}
-                            stopPropagation
-                          />
-                          <span className="text-[11px] text-muted-foreground text-right" data-testid="library-meme-meta">
-                            {formatShortDate(meme.createdAt)} ·{" "}
-                            <Link href={`/facts/${meme.factId}`} className="underline underline-offset-2 hover:text-foreground">Fact</Link>
-                          </span>
-                        </div>
-                      </div>
+                      <OwnerItemTile
+                        key={meme.id}
+                        kind="meme"
+                        slug={meme.permalinkSlug}
+                        imageUrl={meme.imageUrl}
+                        isPublic={meme.isPublic}
+                        factId={meme.factId}
+                        createdAt={meme.createdAt}
+                        madeWithAi={meme.madeWithAi === true}
+                        onDelete={() => deleteMeme(meme.permalinkSlug)}
+                        onChanged={() => void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] })}
+                        footer={<>
+                          <OwnCounts targetType="meme" targetId={meme.id} counts={meme.reactionCounts} total={meme.reactionTotal} />
+                          <AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />
+                        </>}
+                      />
                     );
                   })}
                 </div>
@@ -835,7 +828,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
       <p className="text-sm text-muted-foreground mb-6">
         Photos, images and memes you deleted. Each stays here for {windowDays} days after you delete it,
         then it is removed from Overhype.me for good. Restore puts it back exactly as it was; Delete now
-        removes it for good straight away. Click an image to open it full size.
+        removes it for good straight away. Tap a picture to see it large.
       </p>
       {isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -851,12 +844,11 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
               const left = daysLeft(item.purgeAfter);
               return (
                 <div key={id} className="bg-card border-2 border-border rounded-sm overflow-hidden flex flex-col">
-                  <a href={deletedItemSrc(item)} target="_blank" rel="noopener noreferrer"
-                    className={`${item.kind === "meme" ? "aspect-video" : "aspect-square"} bg-secondary block`}
-                    data-testid="deleted-item-open" title="Open full size">
-                    <img src={deletedItemSrc(item)} alt={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
-                      className="w-full h-full object-cover opacity-60" loading="lazy" />
-                  </a>
+                  {/* Tap: the picture whole, in the site's own modal (Phase 17, increment 4). */}
+                  <ImageCard src={deletedItemSrc(item)} alt={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
+                    noun={KIND_LABEL[item.kind].toLowerCase()} modalTitle={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
+                    madeWithAi={item.kind === "generated" || (item.kind === "meme" && item.madeWithAi === true)}
+                    className="[&>div]:border-0 [&>div]:rounded-none" testId="deleted-item-open" />
                   <div className="p-3 flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold uppercase tracking-wider text-foreground">{KIND_LABEL[item.kind]}</span>
@@ -906,6 +898,21 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
           <p className="text-muted-foreground text-lg font-medium"><VoiceLine k="recentlyDeletedEmpty" /></p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The reactions on one of the member's own items: counts only, and only when there are some (Q38: 1). */
+function OwnCounts({ targetType, targetId, counts, total }: {
+  targetType: "meme" | "overhype";
+  targetId: number;
+  counts: ReactionCounts | undefined;
+  total: number | undefined;
+}) {
+  if (!counts || !total) return null;
+  return (
+    <div className="px-1 pt-1.5" data-testid="library-own-counts">
+      <ReactionRow targetType={targetType} targetId={targetId} initialCounts={counts} initialViewerReactions={[]} ownContent stopPropagation />
     </div>
   );
 }

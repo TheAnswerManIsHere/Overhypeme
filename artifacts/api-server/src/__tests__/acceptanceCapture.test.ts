@@ -14,18 +14,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CAPTURE_DOCS, captureRefusals, extForFormat, manifestLine, writeShot } from "../testing/acceptance/captureShots.js";
+import { JOURNEYS } from "../testing/acceptance/captureJourneys.js";
 import { captureRedReasons } from "../testing/acceptance/verdict.js";
 
 const API_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "capture-test-"));
 const KEYS = { FAL_AI_API_KEY: "x", OPENAI_API_KEY: "x" };
+/** A declared capture for the refusal tests; none is declared on main now. */
+const DOCS = { EXAMPLE_UAT: ["example-s1-render"] };
 const base = (over: Partial<Parameters<typeof captureRefusals>[0]> = {}) =>
-  captureRefusals({ env: KEYS, allowance: "2", out: path.join(tmp(), "new"), doc: "PR229_BUBBLE_CONTROLS_UAT", variant: "fixture", control: undefined, ...over });
+  captureRefusals({ env: KEYS, allowance: "2", out: path.join(tmp(), "new"), doc: "EXAMPLE_UAT", variant: "fixture", control: undefined, ...over }, DOCS);
 
 describe("the capture manifest", () => {
   it("has exactly the browser capture kit's keys, in its order", () => {
     const bytes = Buffer.from("image bytes");
-    const line = manifestLine("pr229-s6-render", "pr229-s6-render.png", { doc: "PR229_BUBBLE_CONTROLS_UAT", step: "6", shows: "a render" }, "abc123", bytes);
+    const line = manifestLine("example-s1-render", "example-s1-render.png", { doc: "EXAMPLE_UAT", step: "1", shows: "a render" }, "abc123", bytes);
     assert.deepEqual(Object.keys(line), ["shot", "file", "doc", "step", "shows", "commit", "sha256", "bytes"]);
     assert.equal(line.sha256, createHash("sha256").update(bytes).digest("hex"));
     assert.equal(line.bytes, bytes.length);
@@ -35,11 +38,11 @@ describe("the capture manifest", () => {
   it("writes the bytes unaltered beside an appended manifest line, and refuses an empty image", () => {
     const dir = tmp();
     const bytes = Buffer.alloc(5000, 7);
-    writeShot(dir, "pr229-s6-render", bytes, "jpeg", { doc: "PR229_BUBBLE_CONTROLS_UAT", step: "6", shows: "x" }, "c1");
-    writeShot(dir, "pr229-s6-second", bytes, "png", { doc: "PR229_BUBBLE_CONTROLS_UAT", step: "6", shows: "y" }, "c1");
-    assert.ok(fs.readFileSync(path.join(dir, "pr229-s6-render.jpg")).equals(bytes));
+    writeShot(dir, "example-s1-render", bytes, "jpeg", { doc: "EXAMPLE_UAT", step: "1", shows: "x" }, "c1");
+    writeShot(dir, "example-s1-second", bytes, "png", { doc: "EXAMPLE_UAT", step: "1", shows: "y" }, "c1");
+    assert.ok(fs.readFileSync(path.join(dir, "example-s1-render.jpg")).equals(bytes));
     const lines = fs.readFileSync(path.join(dir, "manifest.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    assert.deepEqual(lines.map((l) => l.file), ["pr229-s6-render.jpg", "pr229-s6-second.png"]);
+    assert.deepEqual(lines.map((l) => l.file), ["example-s1-render.jpg", "example-s1-second.png"]);
     assert.throws(() => writeShot(dir, "empty", Buffer.alloc(10), "png", { doc: "d", step: "1", shows: "z" }, "c1"), /is 10 bytes/);
     assert.equal(fs.existsSync(path.join(dir, "empty.png")), false);
     assert.equal(extForFormat("webp"), "webp");
@@ -70,10 +73,15 @@ describe("the capture run's refusals", () => {
   });
 
   it("refuses a run that names no one UAT doc, or a doc it has no captures for", () => {
-    assert.match(base({ doc: undefined }).join("\n"), /needs --doc <UAT doc stem>, one of: PR229_BUBBLE_CONTROLS_UAT$/m);
+    assert.match(base({ doc: undefined }).join("\n"), /needs --doc <UAT doc stem>, one of: EXAMPLE_UAT$/m);
     assert.match(base({ doc: "PR398_MEME_SPLIT_CAPTION_PERSONALIZATION_UAT" }).join("\n"), /\(got PR398_MEME_SPLIT_CAPTION_PERSONALIZATION_UAT\)/);
     assert.match(base({ doc: "toString" }).join("\n"), /needs --doc/);
-    assert.deepEqual(base({ doc: "PR229_BUBBLE_CONTROLS_UAT" }), []);
+    assert.deepEqual(base({ doc: "EXAMPLE_UAT" }), []);
+  });
+
+  it("refuses every doc while none is declared, and says so", () => {
+    const r = captureRefusals({ env: KEYS, allowance: "2", out: path.join(tmp(), "new"), doc: "EXAMPLE_UAT", variant: "fixture", control: undefined }, {});
+    assert.deepEqual(r, ["capture mode needs --doc <UAT doc stem>, and no UAT declares a real-render capture now (captureShots.ts, CAPTURE_DOCS) (got EXAMPLE_UAT)"]);
   });
 
   it("is applied by the runner before anything is created", () => {
@@ -90,14 +98,8 @@ describe("the capture run's refusals", () => {
 });
 
 describe("the real-render captures, by doc", () => {
-  it("name UAT docs that exist, and each doc's shots are written by its journey alone", () => {
-    const journeys = fs.readFileSync(path.join(API_ROOT, "src/testing/acceptance/captureJourneys.ts"), "utf8");
-    for (const [doc, shots] of Object.entries(CAPTURE_DOCS)) {
-      assert.ok(fs.existsSync(path.join(API_ROOT, "../../docs/tests/UAT", `${doc}.md`)), `${doc}.md exists`);
-      const block = journeys.slice(journeys.indexOf(`if (opts.doc === "${doc}")`));
-      const own = block.slice(0, block.indexOf("\n  }\n"));
-      for (const shot of shots) assert.match(own, new RegExp(`shot\\("${shot}"`), `${doc} writes ${shot}`);
-    }
+  it("each declared doc has a journey, and each journey a declared doc", () => {
+    assert.deepEqual(Object.keys(JOURNEYS).sort(), Object.keys(CAPTURE_DOCS).sort());
   });
 });
 
@@ -107,7 +109,7 @@ describe("the capture run's verdict", () => {
   });
 
   it("is red on a missing shot, a setup or inner failure, or journeys that never ran", () => {
-    assert.deepEqual(captureRedReasons({ capture: { problems: ["pr229-s6-render: no image was produced"] } }), ["pr229-s6-render: no image was produced"]);
+    assert.deepEqual(captureRedReasons({ capture: { problems: ["example-s1-render: no image was produced"] } }), ["example-s1-render: no image was produced"]);
     assert.deepEqual(captureRedReasons({ setupError: "no db", capture: { problems: [] } }), ["setup: no db"]);
     assert.deepEqual(captureRedReasons({ innerError: "boom\nstack", capture: { problems: [] } }), ["the inner program failed: boom"]);
     assert.deepEqual(captureRedReasons({}), ["the capture journeys never ran"]);
