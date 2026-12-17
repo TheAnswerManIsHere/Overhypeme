@@ -1,9 +1,12 @@
 name: Build
 
 on:
-  # No `edited`: nothing here keys off a PR's title or body, and with it an
-  # edit to the description cancelled the run in flight and started it again
-  # (Issue #1971, plan PLAN_CI_SPEED.md, Phase 1).
+  # No `edited` (Issue #1971, plan PLAN_CI_SPEED.md, Phase 1): with it, an
+  # edit to the description cancelled the run in flight and started it again.
+  # The one step here that reads the body, `Check UAT doc format`, is re-run
+  # on any edit by its own small workflow, pr-body.yml. A body fixed by an
+  # edit after this job failed on it still needs a push to clear this job.
+  # A base-branch change (retarget) no longer starts a run either.
   pull_request:
     types: [opened, synchronize, reopened]
     branches:

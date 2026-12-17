@@ -32,7 +32,8 @@
   longer re-tests code byte for byte identical to what just passed. Also in
   the same change (plan `PLAN_CI_SPEED.md`, Phase 1): `Build` no longer
   triggers on a PR edit (a separate `PR body` workflow re-runs the UAT-format
-  guard alone on a body edit), and `Rendering` runs nightly instead of on
+  guard alone on any edit; a body fixed by an edit after Build failed on it
+  still needs a push to clear Build), and `Rendering` runs nightly instead of on
   every push to `main`.
 - **Why:** About a quarter of CI minutes were push-to-`main` re-runs, and the
   repository going private makes every minute billed (2026-12-16 entry). A

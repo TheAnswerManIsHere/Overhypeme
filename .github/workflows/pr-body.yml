@@ -4,7 +4,7 @@
 # format`). Build used to list `edited` among its triggers so an edit to the
 # body after the last push was checked too; that also cancelled the full run
 # in flight and started it again. This workflow carries that one check alone
-# on a body edit, so an edit costs a minute, not a full run. It is not a
+# on any edit, so an edit costs a minute, not a full run. It is not a
 # required check, but a red run is a red check on the PR, which close-out
 # reads before any merge.
 name: PR body
@@ -25,8 +25,11 @@ permissions:
 jobs:
   uat-format:
     name: PR body (UAT format)
-    # A title-only edit changes nothing this checks.
-    if: ${{ github.event.changes.body != null }}
+    # Runs on EVERY edit, title-only included, never skipped: every `edited`
+    # event carries the whole current body, so the newest run always checks
+    # the newest body, and cancelling an older run loses nothing. A skip
+    # here would let a title edit cancel a pending body check and leave no
+    # red behind (Codex on PR #1983).
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
