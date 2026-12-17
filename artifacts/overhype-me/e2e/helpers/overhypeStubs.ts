@@ -31,9 +31,9 @@ export const picture = (status: "drawing" | "done", sent: Record<string, unknown
 });
 
 /** The Overhype's own page, as its owner or a visitor reads it. */
-export const overhypePage = (owner: boolean) => ({
+export const overhypePage = (owner: boolean, aspectRatio: unknown = "landscape") => ({
   slug: SLUG, factId: FACT_ID, factText: "Rex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,
-  aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
+  aspectRatio, isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
   id: 77, ...NO_REACTIONS,
   ...(owner ? { aiImageId: 77, drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false } : {}),
 });
@@ -66,7 +66,7 @@ export async function stubOverhypes(page: Page, opts: { finished?: boolean; some
   });
   await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: commands.length ? [state()] : [], credits: 2 }));
   await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: state(), credits: 2 }));
-  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
+  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true, commands[0]?.["aspectRatio"] ?? "landscape")));
   await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
   return { commands, finish: () => { done = true; } };
 }
