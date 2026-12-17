@@ -10,8 +10,9 @@ import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
-import { OverhypeRedo } from "@/components/ai-picture/OverhypeRedo";
-import { OverhypeMaxIt } from "@/components/ai-picture/OverhypeMaxIt";
+import { OverhypeRedo, redoLocked } from "@/components/ai-picture/OverhypeRedo";
+import { OverhypeMaxIt, maxItLocked } from "@/components/ai-picture/OverhypeMaxIt";
+import { OverhypeLegendaryOffer } from "@/components/ai-picture/OverhypeLegendaryOffer";
 import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { PictureModal } from "@/components/ui/PictureModal";
 import { useState } from "react";
@@ -214,7 +215,9 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
           />
           {/* Its maker's monthly redo and the way to report a broken picture (Phase 17, plan 2, C7 and D). */}
           {o.isOwner && !retained && <OverhypeMaxIt slug={o.slug} maxIt={o.maxIt} onDownloadCurrent={download} />}
-          {o.isOwner && <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad} />}
+          {/* Locked controls stay, greyed, under one Legendary offer naming each (#1995). */}
+          {o.isOwner && <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad}
+            offer={<OverhypeLegendaryOffer maxIt={!retained && maxItLocked(o.maxIt)} redo={redoLocked(o.redo)} />} />}
           </>
         }
         footer={

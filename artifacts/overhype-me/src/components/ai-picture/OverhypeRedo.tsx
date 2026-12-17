@@ -1,8 +1,8 @@
 /**
- * @purpose The owner's monthly redo on their Overhype's page (launch Phase 17, plan 2, C7 and D; PLAN_PHASE17_HYPIUM_PRICES.md): "Return for 1 Hy" with a confirmation that the picture stays, or one line why it can't be returned now (used this month, with the date the next arrives; made before this membership month; not Legendary, with the matching offer); and, for every owner, "Something wrong with this picture?" to the contact form. Whether a picture can be returned is the server's one rule (`lib/credits/redo.ts`); this shows what it says.
+ * @purpose The owner's monthly redo on their Overhype's page (launch Phase 17, plan 2, C7 and D; PLAN_PHASE17_HYPIUM_PRICES.md): "Return for 1 Hy" with a confirmation that the picture stays, or one line why it can't be returned now (used this month, with the date the next arrives; made before this membership month; not Legendary, the button stays greyed and not clickable, and the page's one Legendary offer names it, #1995); and, for every owner, "Something wrong with this picture?" to the contact form. Whether a picture can be returned is the server's one rule (`lib/credits/redo.ts`); this shows what it says.
  * @subsystem membership
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { RotateCcw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
+import { LegendaryLockedButton } from "@/components/upgrade/LegendaryLockedButton";
 import { useToast } from "@/hooks/use-toast";
 import { formatShortDate } from "@/lib/formatDate";
 import { HY, hy } from "@/lib/creditWord";
@@ -30,6 +30,11 @@ export function redoUnavailableLine(reason: RedoReason | null, nextAt: string | 
   }
 }
 
+/** Whether Return shows locked: the server says only Legendary can return. The page reads it to place the one offer. */
+export function redoLocked(redo: Redo | undefined): boolean {
+  return !!redo && !redo.eligible && redo.reason === "not_legendary";
+}
+
 /** Where "Something wrong with this picture?" goes: the contact form, about a bug, naming this Overhype. */
 export function brokenPictureHref(slug: string): string {
   const link = `${typeof window !== "undefined" ? window.location.origin : ""}/o/${slug}`;
@@ -45,7 +50,7 @@ export const REDO_UNCONFIRMED = {
 } as const;
 
 
-export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean }) {
+export function OverhypeRedo({ slug, redo, openOnLoad = false, offer }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean; offer?: ReactNode }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -82,7 +87,7 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
     }
   };
 
-  const line = redo && !redo.eligible ? redoUnavailableLine(redo.reason, redo.nextAt) : null;
+  const line = redo && !redo.eligible && !redoLocked(redo) ? redoUnavailableLine(redo.reason, redo.nextAt) : null;
 
   return (
     <div className="space-y-3" data-testid="overhype-redo">
@@ -93,12 +98,9 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
           </Button>
         </PausedWhenReadOnly>
       )}
-      {line && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground" data-testid="overhype-redo-unavailable">
-          <p>{line}</p>
-          {redo?.reason === "not_legendary" && <UpgradeOfferButton context="redo-overhype" testId="overhype-redo-upgrade" />}
-        </div>
-      )}
+      {redoLocked(redo) && <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} testId="overhype-redo-locked" />}
+      {line && <p className="text-sm text-muted-foreground" data-testid="overhype-redo-unavailable">{line}</p>}
+      {offer}
       <p className="text-sm">
         <Link href={brokenPictureHref(slug)} className="underline hover:text-primary" data-testid="overhype-broken-picture">Something wrong with this picture?</Link>
       </p>
