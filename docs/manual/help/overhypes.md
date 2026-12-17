@@ -52,7 +52,7 @@ You can change who can see an Overhype later from its page.
 
 ## What can I do on an Overhype's page?
 
-On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch and **Delete**, then **Max it** if you're Legendary (see *What is "Max it"?* below), **Return for 1 Hy** when your monthly redo can take it, and **Something wrong with this picture?**. Tap the picture to see it full screen. Deleted Overhypes go to **Recently Deleted** in your Library.
+On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch and **Delete**, then **Max it** (see *What is "Max it"?* below), **Return for 1 Hy** when your monthly redo can take it, and **Something wrong with this picture?**. Max it and Return come with Legendary: without it, both buttons are shown greyed out, with one **Go Legendary** offer beneath them saying what each does. Tap the picture to see it full screen. Deleted Overhypes go to **Recently Deleted** in your Library.
 
 On someone else's Overhype, **Make your own** starts one of your own from the same fact.
 
