@@ -7,6 +7,8 @@ An invite link lets you create an Overhype.me account. This page explains what t
 
 Open the link from your invite email and choose **Create my account**. Create your account in the same browser you opened the invite in, so the invite is kept for your sign-up.
 
+The sign-up form is filled in with the name and email address your invite was sent to. Change any of them if you like: your display name starts as your first and last name, and it's the name shown publicly with your facts and comments.
+
 Already have an account? Choose **I already have an account** and sign in instead.
 
 ## Can I use an invite more than once?

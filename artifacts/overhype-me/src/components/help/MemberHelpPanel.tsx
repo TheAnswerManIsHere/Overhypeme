@@ -88,7 +88,7 @@ export function MemberHelpPanel({
         onInteractOutside={keepOpen}
         onOpenAutoFocus={noteOpener}
         onCloseAutoFocus={giveFocusBack}
-        className="flex w-full flex-col overflow-hidden shadow-2xl sm:max-w-md"
+        className="flex w-full flex-col overflow-hidden shadow-2xl sm:max-w-md short:gap-2 short:py-3"
         data-testid="member-help-panel"
         data-modal={sideBySide ? "false" : "true"}
       >

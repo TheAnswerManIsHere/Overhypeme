@@ -467,21 +467,27 @@ test.describe("keyboard journeys: admin screens (Q2: 1, keyboard operability)", 
     await expectFocusKept(page, "Generate Images");
   });
 
-  test("Invites: addresses typed, then Send by Enter", async ({ page }) => {
+  test("Invites: a named invite typed, then Send by Enter (#1600)", async ({ page }) => {
     let sent: unknown = null;
     await page.route(/\/api\/admin\/invites$/, async (r) => {
-      if (r.request().method() === "POST") { sent = r.request().postDataJSON(); return r.fulfill({ json: { results: [{ email: "k@example.test", outcome: "sent" }] } }); }
+      if (r.request().method() === "POST") { sent = r.request().postDataJSON(); return r.fulfill({ json: { results: [{ address: "k@example.test", outcome: "sent" }] } }); }
       return r.fallback();
     });
     await page.goto("/admin/invites");
-    await expect(page.getByTestId("invites-addresses")).toBeVisible();
+    await expect(page.getByTestId("invites-first-name")).toBeVisible();
     await startOfPage(page);
-    await tabTo(page, page.getByTestId("invites-addresses"));
+    await tabTo(page, page.getByTestId("invites-first-name"));
+    await page.keyboard.type("Kim");
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("invites-last-name")).toBeFocused();
+    await page.keyboard.type("Park");
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("invites-email")).toBeFocused();
     await page.keyboard.type("k@example.test");
     await tabTo(page, page.getByTestId("invites-send-button"));
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("invites-results")).toBeVisible();
-    expect(sent).not.toBeNull();
+    expect(sent).toEqual({ people: [{ firstName: "Kim", lastName: "Park", email: "k@example.test" }] });
     await expectFocusKept(page, "sending invites");
   });
 

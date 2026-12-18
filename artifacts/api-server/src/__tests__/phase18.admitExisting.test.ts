@@ -192,7 +192,7 @@ describe("Admit: an account registered before the invite gate (issue #1828)", ()
 
   it("sends no email, where a Send to a fresh address in the same way does", async () => {
     const fresh = `${PREFIX}fresh-${RUN}@test.local`;
-    assert.deepEqual(await kindsQueuedBy(fresh, () => sendSeedInvite(admin, fresh)), ["seed_invite"], "the observation sees a real send");
+    assert.deepEqual(await kindsQueuedBy(fresh, () => sendSeedInvite(admin, { firstName: "Sam", lastName: "Lee", email: fresh })), ["seed_invite"], "the observation sees a real send");
     const m = await account();
     assert.deepEqual(await kindsQueuedBy(m.email, () => admitExistingAccount(admin, m.email)), []);
     assert.equal((await invitesOf(m.id)).length, 1);

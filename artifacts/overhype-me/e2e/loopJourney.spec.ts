@@ -21,7 +21,7 @@ import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
 import { clickFinishSetUp } from "./helpers/finishSetUp";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } from "./helpers/testAccounts";
-import { followSeededInvite } from "./helpers/seedInvite";
+import { POOL_INVITEE, followSeededInvite } from "./helpers/seedInvite";
 
 const FACT_ID = 6301;
 const FACT_TEXT = "{NAME} taught a shark to apologise.";
@@ -87,10 +87,10 @@ async function copiedLink(page: Page): Promise<string> {
 /**
  * A new person, in a browser that has never been here: registers through the
  * real form from wherever the button sent them (checking the name the form
- * starts from), confirms through the captured email, onboards, and lands
+ * starts from: the invite's, #1600), confirms through the captured email, onboards, and lands
  * where the sign-up recorded.
  */
-async function registerConfirmOnboard(page: Page, email: string, name: string, prefilled = ""): Promise<void> {
+async function registerConfirmOnboard(page: Page, email: string, name: string): Promise<void> {
   // Issue #1541: the button lands on Create account, already selected, with
   // Sign in beside it; nothing is clicked to get there.
   await expect(page).toHaveURL(/\/signup\?from=/);
@@ -104,7 +104,11 @@ async function registerConfirmOnboard(page: Page, email: string, name: string, p
   await followSeededInvite(page);
   await page.reload();
   const registeredAt = new Date();
-  await expect(page.getByPlaceholder(/How facts will address you/), "what the sign-up form starts from").toHaveValue(prefilled);
+  // The invite's name fills First and Last, ahead of any name this browser was
+  // personalized with, and Display Name starts as the two (#1600).
+  const invited = `${POOL_INVITEE.firstName} ${POOL_INVITEE.lastName}`;
+  await expect(page.getByPlaceholder("First"), "what the sign-up form starts from").toHaveValue(POOL_INVITEE.firstName);
+  await expect(page.getByPlaceholder(/How facts will address you/), "what the sign-up form starts from").toHaveValue(invited);
   await page.getByPlaceholder("your@email.com").fill(email);
   await page.getByPlaceholder(/How facts will address you/).fill(name);
   await page.getByPlaceholder("First").fill(name);
@@ -233,9 +237,10 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
     await page.getByTestId("fact-make-meme").click();
     // Straight to Create account, which says why, returning to the builder (Issue #1731, version 3).
     await expect(page.getByText("To make your own meme, you'll need to create an account first.")).toBeVisible();
-    // The link's name personalises this browser (identity flow) and pre-fills
-    // the sign-up form; the account takes whatever the person submits.
-    await registerConfirmOnboard(page, `loop-fact+${Date.now()}@example.test`, "Casey", "Sam");
+    // The link's name personalises this browser (identity flow); the invite's
+    // name fills the sign-up form ahead of it (#1600), and the account takes
+    // whatever the person submits.
+    await registerConfirmOnboard(page, `loop-fact+${Date.now()}@example.test`, "Casey");
     await expectBuilderOnFact(page);
     expect((await currentUser(page))?.["displayName"], "the account carries the name the person gave, not the link's").toBe("Casey");
     await page.context().close();

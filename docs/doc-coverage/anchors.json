@@ -2594,7 +2594,7 @@
       "screen": "/admin/invites",
       "render": "artifacts/overhype-me/src/pages/admin/invites.tsx",
       "channel": "text",
-      "count": 1
+      "count": 2
     },
     {
       "doc": "manual/11-admin-console.md",

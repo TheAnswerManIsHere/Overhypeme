@@ -7,7 +7,7 @@ Your [profile](https://overhype.me/profile) is where you change your name, photo
 
 Type into the **Name and pronouns** card under **You** and choose its **Save**. Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you.
 
-Under **Your real name**, your first name is used to greet you in emails about your account. It isn't shown on the site.
+Under **Your real name**, your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there.
 
 To change your email, type the new address on the **Email address** card under **Account** and send the link. The change happens once you click the link we send to the new address.
 

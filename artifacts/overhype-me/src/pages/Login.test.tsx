@@ -1,7 +1,7 @@
 /**
  * The sign-in page's word to a suspended account (#1099; launch Phase 16 plan, design E).
  *
- * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541); that a new email account goes straight to the one "Check your email" screen, carrying where it was headed, with no check-your-email panel of the sign-up page's own shown first; and that the Create account side shows no form and no Google or Apple button until the server confirms a followed invite, the invite panel, a checking line or a retry standing in for them (#1816).
+ * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541); that a new email account goes straight to the one "Check your email" screen, carrying where it was headed, with no check-your-email panel of the sign-up page's own shown first; and that the Create account side shows no form and no Google or Apple button until the server confirms a followed invite, the invite panel, a checking line or a retry standing in for them (#1816); and that a followed invite fills in First Name, Last Name and Email, all editable, with Display Name following First and Last until edited, cut at the name limit, and shown to be public (#1600).
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -14,7 +14,8 @@ vi.mock("wouter", () => ({
 }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/legal/LegalLinks", () => ({ LegalNotice: () => null }));
-vi.mock("@/hooks/use-person-name", () => ({ usePersonName: () => ({ name: "", pronouns: "", pronounsSupplied: false }) }));
+const person = vi.hoisted(() => ({ name: "", pronouns: "", pronounsSupplied: false }));
+vi.mock("@/hooks/use-person-name", () => ({ usePersonName: () => person }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 const auth = vi.hoisted(() => ({ refreshUser: vi.fn(async () => true) }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));
@@ -30,6 +31,7 @@ beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => {
+  person.name = "";
   route.path = "/login";
   route.navigate.mockReset();
   auth.refreshUser.mockReset();
@@ -82,7 +84,7 @@ describe("Login — an email sign-up carries the page it started from (Issue #12
   async function registerFrom(search: string) {
     window.history.replaceState(null, "", `/signup${search}`);
     route.path = "/signup";
-    fetchMock.mockImplementation((url: string) => (url === "/api/invite/held" ? answer(200, { held: true }) : answer(201, { user: { id: "u1", email: "alex@example.com" } })));
+    fetchMock.mockImplementation((url: string) => (url === "/api/invite/registration" ? answer(200, { held: true }) : answer(201, { user: { id: "u1", email: "alex@example.com" } })));
     render(<Login />);
     fireEvent.change(await screen.findByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
     fireEvent.change(screen.getByPlaceholderText("First"), { target: { value: "Alex" } });
@@ -110,7 +112,7 @@ describe("Login — a new email account goes straight to Check your email (one s
   async function register(search: string) {
     window.history.replaceState(null, "", `/signup${search}`);
     route.path = "/signup";
-    fetchMock.mockImplementation((url: string) => (url === "/api/invite/held" ? answer(200, { held: true }) : answer(201, { user: { id: "u1", email: "alex@example.com" } })));
+    fetchMock.mockImplementation((url: string) => (url === "/api/invite/registration" ? answer(200, { held: true }) : answer(201, { user: { id: "u1", email: "alex@example.com" } })));
     render(<Login />);
     fireEvent.change(await screen.findByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
     fireEvent.change(screen.getByPlaceholderText("First"), { target: { value: "Alex" } });
@@ -199,7 +201,7 @@ describe("Login — no account-creation controls without a followed invite (#181
     window.history.replaceState(null, "", "/signup");
     route.path = "/signup";
     fetchMock.mockImplementation((url: string) => {
-      if (url !== "/api/invite/held") return register ?? answer(500, {});
+      if (url !== "/api/invite/registration") return register ?? answer(500, {});
       if (held === "hang") return new Promise<Response>(() => {});
       if (held === "fail") return answer(500, {});
       return answer(200, { held });
@@ -256,7 +258,7 @@ describe("Login — no account-creation controls without a followed invite (#181
     render(<Login />);
     expect(screen.getByPlaceholderText("your@email.com")).toBeTruthy();
     expect(screen.getByText(/CONTINUE WITH GOOGLE/)).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalledWith("/api/invite/held", expect.anything());
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/invite/registration", expect.anything());
   });
 
   it("an invited sign-up the server still refuses shows the server's words and the way to support", async () => {
@@ -268,5 +270,96 @@ describe("Login — no account-creation controls without a followed invite (#181
     fireEvent.submit(document.querySelector("form")!);
     expect(await screen.findByText(/invite-only for now/i)).toBeTruthy();
     expect(screen.getByTestId("login-invite-support").getAttribute("href")).toBe("/support?category=account");
+  });
+});
+
+describe("Login — Create account filled in from the invite (#1600)", () => {
+  const field = (placeholder: string) => screen.getByPlaceholderText(placeholder) as HTMLInputElement;
+  const displayName = () => field("How facts will address you (e.g. David Franklin)");
+
+  function invited(invitee: { firstName: string | null; lastName: string | null; email: string | null } | null) {
+    window.history.replaceState(null, "", "/signup");
+    route.path = "/signup";
+    fetchMock.mockImplementation((url: string) => (url === "/api/invite/registration"
+      ? answer(200, invitee ? { held: true, invitee } : { held: true })
+      : answer(201, { user: { id: "u1", email: "x@example.com" } })));
+    return render(<Login />);
+  }
+
+  it("fills in First, Last and Email from a named invite, orders the fields, and Display Name reads First Last", async () => {
+    invited({ firstName: "Sam", lastName: "Lee", email: "sam@example.com" });
+    await waitFor(() => expect(field("First").value).toBe("Sam"));
+    expect(field("Last").value).toBe("Lee");
+    expect(field("your@email.com").value).toBe("sam@example.com");
+    expect(displayName().value).toBe("Sam Lee");
+    const order = ["First", "Last", "How facts will address you (e.g. David Franklin)", "your@email.com"].map((p) => field(p));
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(screen.getByTestId("display-name-public").textContent).toMatch(/Shown publicly/);
+  });
+
+  it("every filled field stays editable, and the account is made with what was submitted", async () => {
+    invited({ firstName: "Sam", lastName: "Lee", email: "sam@example.com" });
+    await waitFor(() => expect(field("First").value).toBe("Sam"));
+    fireEvent.change(field("First"), { target: { value: "Samantha" } });
+    fireEvent.change(field("your@email.com"), { target: { value: "other@example.com" } });
+    expect(displayName().value).toBe("Samantha Lee");
+    fireEvent.change(field("Min 8 characters"), { target: { value: "hunter2222" } });
+    fireEvent.submit(document.querySelector("form")!);
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[0] === "/api/auth/register")).toBe(true));
+    const [, init] = fetchMock.mock.calls.find((c) => c[0] === "/api/auth/register") as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ email: "other@example.com", firstName: "Samantha", lastName: "Lee", displayName: "Samantha Lee" });
+  });
+
+  it("Display Name stops following once edited, a cleared one included", async () => {
+    invited(null);
+    fireEvent.change(await screen.findByPlaceholderText("First"), { target: { value: "Ana" } });
+    fireEvent.change(field("Last"), { target: { value: "Ruiz" } });
+    expect(displayName().value).toBe("Ana Ruiz");
+    fireEvent.change(displayName(), { target: { value: "" } });
+    fireEvent.change(field("Last"), { target: { value: "Ruiz Soto" } });
+    expect(displayName().value).toBe("");
+    fireEvent.change(displayName(), { target: { value: "Ana R" } });
+    fireEvent.change(field("First"), { target: { value: "Anabel" } });
+    expect(displayName().value).toBe("Ana R");
+  });
+
+  it("cuts a derived Display Name at the limit, saying so, and never shortens First or Last", async () => {
+    invited(null);
+    const first = "A".repeat(30);
+    const last = "B".repeat(30);
+    fireEvent.change(await screen.findByPlaceholderText("First"), { target: { value: first } });
+    fireEvent.change(field("Last"), { target: { value: last } });
+    expect(field("First").value).toBe(first);
+    expect(field("Last").value).toBe(last);
+    expect(displayName().value).toBe(`${first} ${"B".repeat(19)}`);
+    expect(screen.getAllByTestId("name-field-hint").some((h) => /so the rest wasn't added/.test(h.textContent ?? ""))).toBe(true);
+  });
+
+  it("a named invite's names beat the saved personalization name; an unnamed invite keeps it", async () => {
+    person.name = "Chris Park";
+    const { unmount } = invited({ firstName: "Sam", lastName: "Lee", email: "sam@example.com" });
+    await waitFor(() => expect(field("First").value).toBe("Sam"));
+    expect(field("Last").value).toBe("Lee");
+    unmount();
+    invited({ firstName: null, lastName: null, email: "sam@example.com" });
+    await waitFor(() => expect(field("your@email.com").value).toBe("sam@example.com"));
+    expect(field("First").value).toBe("Chris");
+    expect(field("Last").value).toBe("Park");
+  });
+
+  it("never replaces an email the person typed, and drops an invite's email on leaving the side", async () => {
+    const { rerender } = invited({ firstName: "Sam", lastName: "Lee", email: "sam@example.com" });
+    await waitFor(() => expect(field("your@email.com").value).toBe("sam@example.com"));
+    route.path = "/login";
+    rerender(<Login />);
+    await waitFor(() => expect(field("your@email.com").value).toBe(""));
+    fireEvent.change(field("your@email.com"), { target: { value: "mine@example.com" } });
+    route.path = "/signup";
+    rerender(<Login />);
+    expect(await screen.findByTestId("invite-check-checking")).toBeTruthy();
+    await waitFor(() => expect(field("First").value).toBe("Sam"));
+    expect(field("your@email.com").value).toBe("mine@example.com");
   });
 });
