@@ -10,7 +10,7 @@ import type { Request } from "express";
 import { db } from "@workspace/db";
 import {
   adminActionsTable, contentReportsTable, factsTable, handlingCopiesTable, memesTable, ncmecReportsTable,
-  preservationClaimsTable, quarantinedMemesTable, userAiImagesTable, usersTable,
+  pictureEnlargementsTable, preservationClaimsTable, quarantinedMemesTable, uploadImageMetadataTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -125,6 +125,7 @@ before(async () => {
 after(async () => {
   await db.execute(sql`DELETE FROM memes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM user_ai_images WHERE user_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM upload_image_metadata WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)).catch(() => undefined);
   await db.delete(factsTable).where(inArray(factsTable.id, factIds)).catch(() => undefined);
   await photos.tearDown();
@@ -277,6 +278,36 @@ describe("child-safety disposal", () => {
     const served = await contentRowOfObject(path);
     assert.ok(served && served.kind === "other" && served.restricted, "the serving path still refuses the file");
     assert.equal(await audits("overhype", key), 0);
+  });
+
+  it("a governed photo that was maxed loses its photo, its larger copy and its row; its run keeps its place (PLAN_PHASE17_MEME_MAXIT.md D4)", async () => {
+    const owner = await user();
+    const path = await storage.uploadObjectBuffer({ subPath: `uploads/${RUN}-${randomUUID()}.jpg`, buffer: solidJpeg(32, 32), contentType: "image/jpeg" });
+    const larger = await storage.uploadObjectBuffer({ subPath: `photo-maxed/${RUN}-${randomUUID()}.png`, buffer: solidJpeg(96, 96), contentType: "image/png" });
+    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 32, height: 32, fileSizeBytes: 100, userId: owner } as never);
+    // A done photo run: its own run names the larger copy, and has no picture by its source check.
+    const [run] = await db.insert(pictureEnlargementsTable).values({
+      sourceKind: "photo", photoPath: path, userId: owner, requestId: randomUUID(), state: "done", periodRef: "day:2026-12-18", factor: 3,
+      enlargedPath: larger, outputWidth: 96, outputHeight: 96, finishedAt: new Date(),
+    }).returning({ id: pictureEnlargementsTable.id });
+    await db.insert(preservationClaimsTable).values({ targetKind: "photo", targetKey: path, kind: "hold", material: { objectPaths: [path, larger], ownerId: owner } });
+    await db.transaction((tx) => placeRestriction(tx, { kind: "photo", key: path, cause: "child_safety", reportId: null, placedBy: admin }));
+    const [q] = await db.insert(quarantinedMemesTable).values({
+      evidenceObjectPath: `/objects/restricted/quarantine/${RUN}-${randomUUID()}.jpg`, source: "human_report", reportIntent: true,
+      requestMetadata: { targetKind: "photo", targetKey: path },
+    } as never).returning({ id: quarantinedMemesTable.id });
+    await recoverMissingCaseRows();
+    await evidenceDestroyed(q!.id);
+
+    const rm = remover();
+    const out = await disposeChildSafetyMaterial({ storage: rm, only: [{ kind: "photo", key: path }] });
+    assert.deepEqual(out, { destroyed: 1, failed: 0 }, "its own run's larger copy is not another row naming the file");
+    assert.ok(rm.deleted.includes(path) && rm.deleted.includes(larger), "both files are destroyed");
+    assert.equal(await holdOpen("photo", path), false);
+    assert.equal((await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, path))).length, 0, "the row is gone");
+    const [after] = await db.select().from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.id, run!.id));
+    assert.equal(after!.state, "done", "the run stays, and keeps its place in the allowance");
+    assert.equal(after!.photoPath, null, "unnamed, by its foreign key");
   });
 
   it("a disposal failure fails the daily maintenance judgement", () => {

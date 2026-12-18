@@ -28,7 +28,7 @@ import { factPublicForWrite } from "../lib/factWriteGuard";
 import { redoEligibility, returnForRedo, RedoRefusedError, REDO_REQUEST_ID_MAX } from "../lib/credits/redo";
 import { publishedEnlargementOf, overhypeFullImageUrl } from "../lib/enlargements/files";
 import { maxItView } from "../lib/enlargements/view";
-import { startEnlargement, EnlargementRefusedError } from "../lib/enlargements/start";
+import { startEnlargement, EnlargementRefusedError, EnlargementSourceUnreadableError } from "../lib/enlargements/start";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -153,7 +153,7 @@ router.get("/overhypes/:slug/full", async (req: Request, res: Response) => {
 });
 
 /** A press of "Max it": a fresh request id per press, resent as is after a lost response. */
-const maxBody = z.object({ requestId: z.string().uuid() }).strict();
+const maxBody = z.object({ requestId: z.string().uuid(), override: z.boolean().optional() }).strict();
 
 router.post("/overhypes/:slug/max", async (req: Request, res: Response) => {
   if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
@@ -162,9 +162,13 @@ router.post("/overhypes/:slug/max", async (req: Request, res: Response) => {
   const parsed = maxBody.safeParse(req.body);
   if (!isPermalinkSlugShape(slug) || !parsed.success) { res.status(400).json({ error: "A request id is required" }); return; }
   try {
-    const run = await startEnlargement({ req, slug, requestId: parsed.data.requestId });
+    const run = await startEnlargement({ req, slug, requestId: parsed.data.requestId, override: parsed.data.override === true });
     res.status(202).json({ run: { id: run.id, state: run.state } });
   } catch (err) {
+    if (err instanceof EnlargementSourceUnreadableError) {
+      res.status(503).json({ error: "This picture can't be read just now. Try again in a moment.", code: "MAX_IT_RETRY" });
+      return;
+    }
     if (err instanceof EnlargementRefusedError) {
       if (err.reason === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
       res.status(403).json({

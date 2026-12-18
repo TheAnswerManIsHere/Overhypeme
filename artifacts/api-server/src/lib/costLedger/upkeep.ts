@@ -204,13 +204,15 @@ const ACTOR_INITIATOR: Record<string, AiCostInitiator> = {
  * records unpaid: a fault errs towards the tripwire.
  */
 /**
- * A "Max it" request names a factor, not a size: the repair prices it at the size the run was making (M8),
- * from the original's size the run recorded before it submitted. Undefined for any other request.
+ * A "Max it" request names a factor, not a size: the repair prices it at the size the run was making (M8,
+ * D3): its planned output, or for a run from before the plan was stored, the original's size the run
+ * recorded before it submitted times its factor. Undefined for any other request.
  */
 async function enlargementOutputSize(runId: number | null): Promise<{ width: number; height: number } | undefined> {
   if (runId == null) return undefined;
   const t = pictureEnlargementsTable;
-  const [run] = await db.select({ w: t.sourceWidth, h: t.sourceHeight, factor: t.factor }).from(t).where(eq(t.id, runId)).limit(1);
+  const [run] = await db.select({ w: t.sourceWidth, h: t.sourceHeight, iw: t.intendedWidth, ih: t.intendedHeight, factor: t.factor }).from(t).where(eq(t.id, runId)).limit(1);
+  if (run?.iw && run.ih) return { width: run.iw, height: run.ih };
   if (!run?.w || !run.h) return undefined;
   return intendedSize({ width: run.w, height: run.h }, Number(run.factor));
 }

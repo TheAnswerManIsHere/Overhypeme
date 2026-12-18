@@ -32,6 +32,13 @@ export const memesTable = pgTable("memes", {
    * chosen framing.
    */
   framingTransform: jsonb("framing_transform"),
+  /**
+   * The "include the Overhype.me watermark" choice the meme was saved with
+   * (migration 0240; PLAN_PHASE17_MEME_MAXIT.md D6), written on every save
+   * from that release. Null on an older meme, which "Max it" never redraws
+   * (Q2: 1): its choice is not guessed.
+   */
+  watermark: boolean("watermark"),
   /** Whether this meme is visible in the public gallery. Non-legendary users always get true; legendary can set false. */
   isPublic: boolean("is_public").notNull().default(true),
   /** Flagged true if the uploaded image longest edge is below LOW_RES_THRESHOLD_PX (default 1500px). */
