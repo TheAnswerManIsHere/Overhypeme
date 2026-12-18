@@ -2,6 +2,7 @@
  * @purpose "Max it" on its owner's Overhype page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the button stays, greyed and not clickable; the page's one Legendary offer (`OverhypeLegendaryOffer`) names it (#1995). Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
  * @subsystem studio
  */
+import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { HelpTip } from "@/components/help/HelpTip";
 import { useRef, useState } from "react";
 import { Expand } from "lucide-react";
@@ -47,6 +48,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   // One request id per confirmation: a resend after a lost answer is the same run.
   const requestId = useRef<string | null>(null);
@@ -95,7 +97,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
         </p>
       ) : maxItLocked(maxIt) ? (
         <div className="flex items-center gap-2">
-          <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" testId="overhype-max-it-locked" />
+          <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" onRequestUpgrade={() => setUpgradeOpen(true)} testId="overhype-max-it-locked" />
           <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
         </div>
       ) : (
@@ -140,6 +142,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="max-it-overhype" />
     </div>
   );
 }

@@ -91,19 +91,19 @@ describe("the Max it control", () => {
     expect(screen.getByTestId("overhype-max-it-open").textContent).toContain("Try Max it again");
   });
 
-  // #1995: the button stays, greyed and not clickable, with the LEGENDARY badge; the page's one offer names it.
-  it("a member without Legendary sees Max it greyed out and unclickable, and no offer of its own", () => {
+  // #1995, then the UAT of PR #1980: the button stays, greyed with its LEGENDARY badge, and a tap opens the
+  // Legendary offer for Max it, as the Private pill's does. Its "?" sits beside it.
+  it("a member without Legendary sees Max it greyed out, and a tap opens the Legendary offer for Max it", async () => {
     const locked = { ...idle, entitled: false, available: false, reason: "not_entitled", allowance: null } as const;
     renderMaxIt(locked);
     const button = screen.getByTestId("overhype-max-it-locked") as HTMLButtonElement;
-    // Its "?" sits beside the button, as the public/private switch's does (UAT of PR #1980).
     expect(screen.getByTestId("help-tip").getAttribute("data-passage")).toBe("overhypes#what-is-max-it");
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.textContent).toContain("Max it");
     expect(button.textContent).toContain("LEGENDARY");
     fireEvent.click(button);
+    expect(await screen.findByText("Go Legendary to max your Overhypes.")).toBeTruthy();
     expect(screen.queryByTestId("overhype-max-it-confirm")).toBeNull();
-    expect(screen.queryByText("Go Legendary")).toBeNull();
     expect(maxItLocked(locked)).toBe(true);
     expect(maxItLocked({ ...locked, run: "done" })).toBe(false);
     expect(maxItLocked(idle)).toBe(false);
