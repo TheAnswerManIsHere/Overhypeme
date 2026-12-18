@@ -14,7 +14,8 @@
  * starts the step, and the step starts from Enter; the step's own screens are the vendor's.
  *
  * The page-wide walks are `a11yKeyboard.spec.ts`. Run: `pnpm --filter @workspace/overhype-me
- * run e2e:smoke`, with the dev stack up and the E2E accounts seeded.
+ * run e2e:surfaces`, with the dev stack up and the E2E accounts seeded (it moved
+ * from e2e:smoke in CI Phase 2a, Issue #1971, to even out the shards).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";

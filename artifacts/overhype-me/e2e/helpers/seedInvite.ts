@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
+import { ACCOUNT_COPIES, workerCopyIndex } from "./testAccounts";
 
 const definitionsPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -23,12 +24,23 @@ export function seededInviteToken(i: number): string {
 }
 
 /**
+ * Where this worker starts in the pool: the pool split evenly across the
+ * workers that may run at once (CI Phase 2a, Issue #1971), by the worker's
+ * parallelIndex. Workers start apart, so two at once never follow the same
+ * unused invite and race to sign up with it; a worker that uses up its part
+ * walks on into the next.
+ */
+export function inviteStart(env: NodeJS.ProcessEnv = process.env): number {
+  return (workerCopyIndex(env) * Math.floor(invitePool.size / ACCOUNT_COPIES)) % invitePool.size;
+}
+
+/**
  * Follows a working invite from the pool in this page's browser context and
- * returns its token. A random start spreads parallel workers across the pool;
- * an invite another journey already used is skipped.
+ * returns its token, starting from this worker's part of the pool; an invite
+ * an earlier journey already used is skipped.
  */
 export async function followSeededInvite(page: Page): Promise<string> {
-  const start = Math.floor(Math.random() * invitePool.size);
+  const start = inviteStart();
   for (let k = 0; k < invitePool.size; k++) {
     const token = seededInviteToken((start + k) % invitePool.size);
     const res = await page.request.post("/api/invite/open", { data: { token } });

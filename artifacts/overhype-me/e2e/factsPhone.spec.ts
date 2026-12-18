@@ -126,14 +126,26 @@ async function restingCard(page: Page): Promise<string | null> {
   });
 }
 
-/** A real touch swipe on the list from y0 to y1, as fast as the browser takes it (`hold` ms still before lifting), then lifted. */
+/**
+ * A real touch swipe on the list from y0 to y1, a move every 16 ms (`hold` ms
+ * still before lifting), then lifted.
+ *
+ * Each event carries its own timestamp, as a finger's events do. The list
+ * reads a swipe's speed from those timestamps, and the protocol delivers the
+ * events one awaited call at a time, so on a loaded machine they arrived
+ * spread out and a quick flick read as a slow drag that glides back: the
+ * glide and burst checks failed on CI's runners, never on the code (CI Phase
+ * 2a, Issue #1971). The timestamps make every run the same swipe.
+ */
 async function swipe(page: Page, y0: number, y1: number, hold = 0) {
   const cdp = await page.context().newCDPSession(page);
   const point = (y: number) => [{ x: 195, y, id: 1 }];
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(y0) });
-  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y0 + ((y1 - y0) * i) / 6) });
+  const t0 = Date.now() / 1000;
+  const at = (ms: number) => t0 + ms / 1000;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(y0), timestamp: at(0) });
+  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y0 + ((y1 - y0) * i) / 6), timestamp: at(16 * i) });
   if (hold) await page.waitForTimeout(hold);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: at(16 * 6 + hold) });
   await cdp.detach();
 }
 

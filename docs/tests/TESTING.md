@@ -179,14 +179,47 @@ foundation (`a11yFoundation.spec.ts`), the keyboard walks (`a11yKeyboard.spec.ts
 Tab and Shift+Tab through every inventory entry not deferred to increment 2b in
 `e2e/a11y/keyboardScope.ts`, failing on a hidden or unringed stop, a pointer-only
 control, a tab or radio group without arrow keys, a window that drops focus) and
-the keyboard journeys (`a11yJourneys.spec.ts`: every form and multi-step flow on
-those screens completed with the keyboard alone; `a11yAdminJourneys.spec.ts`: the
-same for the admin screens rebuilt after increment 2a, each also walked with its
-data in); `e2e:surfaces`
+the admin keyboard journeys (`a11yAdminJourneys.spec.ts`: every form and
+multi-step flow on the admin screens rebuilt after increment 2a, completed with
+the keyboard alone and walked with its data in); `e2e:surfaces`
 is the admin-surface suite drained out of the UAT documents (Queue Health and
-Admin Help). They are separate scripts rather than one so a red build names
+Admin Help) plus the member keyboard journeys (`a11yJourneys.spec.ts`: every
+form and multi-step flow on the member screens completed with the keyboard
+alone), moved there in CI Phase 2a to even out the shards. They are separate scripts rather than one so a red build names
 which suite broke — but a developer following this page should exercise
 everything the gate does, or the local check quietly covers less than CI.
+
+**Several workers at once, in two lanes** (CI Phase 2a, Issue #1971). Each
+`e2e:*` script is `node e2e/run-job.mjs <job>`: it runs the job's **parallel
+lane** with one worker per CPU (at most the seeded account copies; `E2E_WORKERS`
+lowers it), then its **serial lane** with one worker, alone on the stack. Which
+spec is in which lane and job, and why, is `artifacts/overhype-me/e2e/lanes.json`,
+the one list: `playwright.config.ts` builds its `parallel` and `serial` projects
+from it, and `scripts/check-e2e-lanes.mjs` (in Build) fails on a spec in no lane
+or no job, or a job no CI step runs. `pnpm --filter @workspace/overhype-me run e2e`
+runs every spec once, the same way; a bare `playwright test` would run both
+lanes at the same time, so it is not how to run the suite.
+
+- **A spec goes in the serial lane** when it changes admin-owned or server-wide
+  state (the read-only switch, an admin config row, the dev admin's own
+  preferences, the global Stripe sync, the Fact of the Day clock), asserts a
+  server-wide count another spec's writes would move (the Moderation badge,
+  member counts), or needs a quiet stack for a timing it measures. Everything
+  else is parallel. A new spec is classified in the same change that adds it;
+  its reason is written in words.
+- **Each worker is its own member.** The seed writes `workerCopies.count` copies
+  of the free and paid accounts (`e2e-test-accounts.json`; copy *k* is the
+  address with `+w<k>` before the `@`, copy 0 the address as written), and
+  `FREE_ACCOUNT` / `PAID_ACCOUNT` are the worker's own copy, chosen by its
+  `parallelIndex`. So one worker editing its profile never shows in another's,
+  and the per-address sign-in throttle is per worker. The per-IP limits are
+  not: every worker on a stack shares them.
+- **The invite pool is split** across the workers by the same index
+  (`helpers/seedInvite.ts`), so two never race to use the same invite.
+- **The capture set** keeps one session file and one manifest per worker; the
+  run's global teardown merges the manifests into `manifest.jsonl`.
+- **The tests inside a file stay in order on one worker**, unless the file says
+  otherwise: the accessibility scans and keyboard walks spread across workers.
 
 Outside Replit (CI, or a bare Claude Code environment) there's no platform
 path-router splitting `/api` from the SPA, so two env-gated escape hatches in
@@ -451,7 +484,7 @@ transparent proxy, and the loop journey passed; try that before editing the
 allowlist.)
 
 The journey fails, rather than skipping, when `E2E_MAIL_SINK_DIR` is unset — so
-a plain `playwright test` against the dev stack reports it red. Run the named
+a run of every spec against the dev stack (`run e2e`) reports it red. Run the named
 suites (`e2e:smoke`, `e2e:surfaces`, `e2e:accounts`, `e2e:auth`, `e2e:loop`) instead.
 
 ---
@@ -784,9 +817,11 @@ outright (`docs/ai-context/decisions.md`).
   capture set, and the journeys under the published site's enforced web CSP
   (the `enforced-csp` shard: the production build served by `serve.mjs`
   through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
-  increment 3f). They run as six parallel shards (`E2E Smoke (<shard>)`, the
+  increment 3f). They run as seven parallel shards (`E2E Smoke (<shard>)`, the
   `e2e-shard` job; the described screens are two of them, `screens-pages`
-  and `screens-member`, since 2026-12-13), each on its own runner with its own stack and database;
+  and `screens-member`, since 2026-12-13, and the Facts page's real-time
+  gesture checks a third, `facts-phone`, alone on its runner since CI Phase 2a),
+  each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
 - **`Rendering (<engine>)` and `Rendering gallery`** — advisory, never
