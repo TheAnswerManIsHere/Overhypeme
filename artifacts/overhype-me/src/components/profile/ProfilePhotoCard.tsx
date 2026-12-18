@@ -179,6 +179,9 @@ export function useProfilePhoto(): ProfilePhoto {
   // The last refused upload, for the daily limit's Legendary offer (Phase 17, increment 5); cleared on the next try.
   const [uploadFailure, setUploadFailure] = useState<unknown>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Each photo action takes a number; a size check that finishes after a newer
+  // action (another file, a stored photo, Remove) is dropped (PR #2025, round 1).
+  const latestAction = useRef(0);
 
   /** The picture changed: the profile, the picker and the Library all re-read it, so a Profile badge never lingers. */
   async function refreshPicture(): Promise<void> {
@@ -228,6 +231,7 @@ export function useProfilePhoto(): ProfilePhoto {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const mine = ++latestAction.current;
     // A picker opened before the pause would otherwise upload once a file is chosen (#1109).
     if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
 
@@ -248,9 +252,10 @@ export function useProfilePhoto(): ProfilePhoto {
     try {
       await assertPhotoMeetsMinimum(file);
     } catch (err: unknown) {
-      setError(messageOf(err, PHOTO_UPLOAD_FAILED));
+      if (latestAction.current === mine) setError(messageOf(err, PHOTO_UPLOAD_FAILED));
       return;
     }
+    if (latestAction.current !== mine) return;
     // A GIF is sent verbatim so its animation is preserved; any other photo is
     // framed by the member in the crop editor first.
     if (file.type === "image/gif") {
@@ -295,6 +300,7 @@ export function useProfilePhoto(): ProfilePhoto {
 
   async function pick(objectPath: string): Promise<void> {
     if (uploading) return;
+    latestAction.current++;
     setError("");
     setUploadFailure(null);
     setUploading(true);
@@ -317,6 +323,7 @@ export function useProfilePhoto(): ProfilePhoto {
    */
   async function remove(): Promise<void> {
     if (uploading) return;
+    latestAction.current++;
     setError("");
     setUploadFailure(null);
     setUploading(true);

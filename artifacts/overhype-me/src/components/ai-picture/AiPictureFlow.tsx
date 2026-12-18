@@ -228,6 +228,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // PLAN_MIN_PHOTO_SIZE.md); a different photo clears it.
   const [sizeRefusal, setSizeRefusal] = useState<string | null>(null);
   useEffect(() => { setSizeRefusal(null); }, [uploadKey]);
+  // The photo on screen now: a late refusal about an earlier photo is not shown against it.
+  const currentKey = useRef(uploadKey);
+  currentKey.current = uploadKey;
+  const showSizeRefusal = (forKey: string | null, failure: Parameters<typeof failureCopy>[0]) => {
+    if (forKey === currentKey.current) setSizeRefusal(failureCopy(failure, { fallback: PHOTO_TOO_SMALL_MESSAGE }));
+  };
   const photoCheck = useQuery({
     queryKey: pictureKeys.photoCheck(uploadKey ?? ""),
     queryFn: () => readPhotoCheck(uploadKey!),
@@ -244,13 +250,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const checkAgainMutation = useMutation({
     mutationFn: (key: string) => requestPhotoCheck(key),
     onSuccess: (state, key) => queryClient.setQueryData(pictureKeys.photoCheck(key), state),
-    onError: (err) => {
+    onError: (err, key) => {
       // Someone Else became unavailable while the page was open (Issue #1533):
       // its own sentence, the form back on Me, and the options read again so
       // the page stops offering it. Anything else reads the photo's state again.
       const failure = readFailure(err);
       if (isPhotoSizeRefusal(failure.code)) {
-        setSizeRefusal(failureCopy(failure, { fallback: PHOTO_TOO_SMALL_MESSAGE }));
+        showSizeRefusal(key, failure);
         return;
       }
       if (failure.code?.startsWith("someone_else_")) {
@@ -439,14 +445,20 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       // admission, so no credit was spent and nothing started. Final, like a 4xx.
       const failure = failureOf(res.status, body);
       const paused = failure.code === "ai_paused" || failure.code === "AI_PAUSED";
+      // A size refusal is final whatever its status (an unreadable size answers
+      // 503): refused before admission, so the next try is a new request for
+      // the photo then on screen (PR #2025, round 1).
+      if (isPhotoSizeRefusal(failure.code)) {
+        const forKey = pending.current?.body.uploadKey ?? null;
+        pending.current = null;
+        setUnconfirmed(false);
+        showSizeRefusal(typeof forKey === "string" ? forKey : null, failure);
+        return;
+      }
       if ((res.status >= 400 && res.status < 500) || paused) {
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
         setUnconfirmed(false);
-        if (isPhotoSizeRefusal(failure.code)) {
-          setSizeRefusal(failureCopy(failure, { fallback: PHOTO_TOO_SMALL_MESSAGE }));
-          return;
-        }
         setSubmitError(failureCopy(failure, { fallback: "We couldn't start this Overhype. Try again." }));
         // A members-only look refused (L1): the offer naming it opens, and the locks are read again.
         if (failure.code === "look_members_only") {

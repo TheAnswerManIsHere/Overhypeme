@@ -447,6 +447,20 @@ describe("the Overhype page", () => {
     expect(sent()[1]!["requestId"], "a refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
   });
 
+  it("a photo whose size can't be read: the 503 shows the size line against the photo, never the unsure line, and the next try is a new request (PR #2025, round 1)", async () => {
+    const message = "We couldn't read this photo's size. Try again.";
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "photo_size_unreadable", message, memberMessage: message }] : undefined));
+    renderFlow();
+    await ready();
+    fireEvent.click(confirm());
+    expect((await screen.findByTestId("ai-picture-size-refusal", {}, S)).textContent).toBe(message);
+    expect(screen.queryByText(/couldn't tell whether/i)).toBeNull();
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(2), S);
+    expect(sent()[1]!["requestId"], "a size refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
+  });
+
   it("a started Overhype refreshes the shared credits read, so the header chip shows the spend now (#1502)", async () => {
     const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));

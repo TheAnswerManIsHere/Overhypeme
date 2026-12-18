@@ -133,6 +133,8 @@ export default function Onboard() {
   const captchaRef = useRef<TurnstileHandle>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Each pick takes a number; a size check that finishes after a newer pick is dropped (PR #2025, round 1).
+  const latestPick = useRef(0);
 
   const [step, setStep] = useState<Step>("loading");
   // Finishing set-up replaces the form with the photo step, so its heading takes focus (Issue #1596).
@@ -369,6 +371,7 @@ export default function Onboard() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const mine = ++latestPick.current;
     setPhotoError("");
     if (!file.type.startsWith("image/")) {
       setPhotoError("Please choose an image file.");
@@ -383,14 +386,16 @@ export default function Onboard() {
     try {
       await assertPhotoMeetsMinimum(file);
     } catch (err) {
-      setPhotoError(failureCopy(err, TRY_AGAIN));
+      if (latestPick.current === mine) setPhotoError(failureCopy(err, TRY_AGAIN));
       return;
     }
+    if (latestPick.current !== mine) return;
     // The member frames it in the crop editor; nothing is uploaded until they confirm.
     setPhotoSource(file);
   }
 
   function clearPhoto() {
+    latestPick.current++;
     setPhotoSource(null);
     setPhotoError("");
     setPhotoRefused(false);
