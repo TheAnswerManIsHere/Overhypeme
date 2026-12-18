@@ -393,6 +393,8 @@ export async function createMemeRecord(
     createdById: userId,
     aspectRatio,
     renderedFactText: renderedFactText ?? null,
+    // The choice the bake above drew with, kept so "Max it" redraws the meme with the same marks (D6).
+    watermark: input.watermark !== false,
     artifactType: "image",
     bakedAt: new Date(),
   };

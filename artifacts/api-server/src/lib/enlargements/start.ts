@@ -1,5 +1,5 @@
 /**
- * @purpose Starting a "Max it" run (Phase 17 plan 3, M1, M2): who may max which picture, decided on the server, and the reservation of the picture's one run and a place in the member's allowance under the account's lock, with the job enqueued in the same transaction. A resend of a press, or a second press with a new request id, answers the run that already exists and reserves nothing.
+ * @purpose Starting a "Max it" run (Phase 17 plan 3, M1, M2; PLAN_PHASE17_MEME_MAXIT.md D1, D3): who may max which picture, decided on the server; the picture's size as the meme renderer draws it, read from the stored original before anything is reserved, which decides whether it is too small or not needed and fixes the output the run makes (at most 36 MP); and the reservation of the picture's one run and a place in the member's allowance under the account's lock, with the job enqueued in the same transaction. A resend of a press, or a second press with a new request id, answers the run that already exists and reserves nothing.
  * @subsystem studio
  */
 import type { Request } from "express";
@@ -14,8 +14,11 @@ import { countryOf, someoneElseRefusal, type SomeoneElseRefusal } from "../membe
 import { assertAiNotPaused, isAiPaused } from "../costLedger/pause";
 import { withCostContext } from "../costLedger/context";
 import { enqueueJob } from "../asyncJobs";
+import { ObjectStorageService } from "../objectStorage";
+import { readStoredOrMissing } from "../reports/handlingCopies";
 import { enlargementAllowance } from "./allowance";
-import { ENLARGEMENT_ENDPOINTS, ENLARGEMENT_OUTPUT_FORMAT, ENLARGEMENT_QUEUE, enlargementFactor } from "./recipe";
+import { ENLARGEMENT_OUTPUT_FORMAT, ENLARGEMENT_QUEUE, endpointsFor, plannedEnlargement, sizeRefuses, sizeVerdict, type Size, type SizeVerdict } from "./recipe";
+import { drawnSize } from "./sourcePicture";
 import type { Executor } from "../visualConceptOwner";
 
 /** Why a run cannot start, as the route answers it and the page words it. */
@@ -24,6 +27,7 @@ export type EnlargementRefusal =
   | "not_entitled"
   | "not_available"
   | SomeoneElseRefusal
+  | SizeVerdict
   | "over_limit"
   | "ai_paused";
 
@@ -32,6 +36,30 @@ export class EnlargementRefusedError extends Error {
     super(`"Max it" refused: ${reason}`);
     this.name = "EnlargementRefusedError";
   }
+}
+
+/** The stored original could not be read just now: nothing was reserved, and a press later may succeed. */
+export class EnlargementSourceUnreadableError extends Error {
+  constructor(readonly objectPath: string) {
+    super(`"Max it" could not read ${objectPath} now`);
+    this.name = "EnlargementSourceUnreadableError";
+  }
+}
+
+const storage = new ObjectStorageService();
+
+/**
+ * A source's size as the meme renderer draws it, read from its stored file (D3): the one size
+ * eligibility, the planned output and the run's checks use. A file verifiably gone, or one the renderer
+ * cannot decode, is `not_available`; one unreadable now throws `EnlargementSourceUnreadableError`.
+ */
+export async function sourceSizeOf(objectPath: string): Promise<Size> {
+  const stored = await readStoredOrMissing(storage, objectPath);
+  if (stored === "missing") throw new EnlargementRefusedError("not_available");
+  if (!stored) throw new EnlargementSourceUnreadableError(objectPath);
+  const size = await drawnSize(stored.bytes);
+  if (!size) throw new EnlargementRefusedError("not_available");
+  return size;
 }
 
 /** The run the member's request names or holds: the route answers it as is. */
@@ -74,7 +102,7 @@ export function pictureRefusal(o: OverhypeRecord | null, req: Request): "not_fou
  * Start a run on the Overhype at `slug`, or answer the run that already exists. Throws
  * `EnlargementRefusedError` when the rule refuses.
  */
-export async function startEnlargement(input: { req: Request; slug: string; requestId: string }, now = new Date()): Promise<StartedRun> {
+export async function startEnlargement(input: { req: Request; slug: string; requestId: string; override?: boolean }, now = new Date()): Promise<StartedRun> {
   const { req, slug, requestId } = input;
   const userId = req.user?.id;
   if (!userId) throw new EnlargementRefusedError("not_found");
@@ -105,6 +133,13 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
     throw err;
   }
 
+  // The size decides before anything is reserved (D3): an Overhype is about 1,024 px a side, so in
+  // practice it is never too small or not needed, but the rule is the one every source passes.
+  const size = await sourceSizeOf(picture.storagePath);
+  const verdict = sizeVerdict(size);
+  if (sizeRefuses(verdict, input.override === true)) throw new EnlargementRefusedError(verdict!);
+  const planned = plannedEnlargement(size);
+
   // The membership month the allowance counts in is stable: a missing start is recorded first, as the redo does.
   await ensureLegendaryStart(userId, now);
 
@@ -115,8 +150,9 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
     if (again) return again;
     const allowance = await enlargementAllowance(userId, tx, now);
     if (allowance.used >= allowance.limit) throw new EnlargementRefusedError("over_limit", allowance.renewsAt);
-    const factor = enlargementFactor();
+    const { factor, output } = planned;
     const [run] = await tx.insert(pictureEnlargementsTable).values({
+      sourceKind: "overhype",
       imageId: picture.id,
       userId,
       attemptId: null,
@@ -125,7 +161,11 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
       state: "queued",
       periodRef: allowance.periodRef,
       factor,
-      recipe: { factor, endpoints: [...ENLARGEMENT_ENDPOINTS], outputFormat: ENLARGEMENT_OUTPUT_FORMAT },
+      sourceWidth: size.width,
+      sourceHeight: size.height,
+      intendedWidth: output.width,
+      intendedHeight: output.height,
+      recipe: { factor, endpoints: endpointsFor(size), outputFormat: ENLARGEMENT_OUTPUT_FORMAT },
     }).returning(runColumns);
     // Paid for by no Hy: the member's own unpaid work, named so the ledger counts it as "Max it" (M8).
     await withCostContext({ kind: "picture_enlargement", initiator: "member", funding: "unpaid" }, () =>

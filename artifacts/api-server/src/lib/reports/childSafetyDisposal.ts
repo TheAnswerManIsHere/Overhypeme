@@ -33,7 +33,7 @@
  * Text targets (fact, comment) have no case, so the non-empty case set
  * excludes them by construction.
  */
-import { enlargedFileOwnersSql } from "../enlargements/files";
+import { enlargedFileOwnersSql, enlargedPhotoOwnersSql } from "../enlargements/files";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
@@ -175,6 +175,8 @@ async function otherRowsNaming(tx: Tx, kind: PictureKind, key: string, paths: st
       + (SELECT count(*) FROM user_ai_images a WHERE (a.storage_path IN (${list}) OR a.marked_path IN (${list})) AND NOT (${kind} = 'overhype' AND a.id::text = ${key}))
       -- A larger file "Max it" made is its own picture's (Phase 17 plan 3, M6): only another picture's run counts.
       + (SELECT count(*) FROM ${enlargedFileOwnersSql(list)} AS o(image_id) WHERE NOT (${kind} = 'overhype' AND o.image_id::text = ${key}))
+      -- A larger copy of a photo is its own photo's (D4): only another photo's run counts.
+      + (SELECT count(*) FROM ${enlargedPhotoOwnersSql(list)} AS o(photo_path) WHERE NOT (${kind} = 'photo' AND o.photo_path = ${key}))
     )::int AS n
   `);
   return r.rows[0]?.n ?? 0;

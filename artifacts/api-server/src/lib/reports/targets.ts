@@ -24,7 +24,7 @@ import {
 import { liveContent } from "../contentVisibility";
 import { itemAccess, memeItem, overhypeItem } from "../memeVisibility";
 import { aiImageObjectPaths, enlargedPathsSql } from "../objectAccess";
-import { enlargedFileOwnersSql, publishedEnlargementSql } from "../enlargements/files";
+import { enlargedFileOwnersSql, enlargedPhotoOwnersSql, photoEnlargedPathsSql, publishedEnlargementSql, uploadObjectPaths } from "../enlargements/files";
 import { memeObjectPaths } from "../storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { commentVisible } from "../comments/visibility";
@@ -125,7 +125,10 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
     }
     case "photo": {
       const [p] = await executor
-        .select({ path: uploadImageMetadataTable.objectPath, ownerId: uploadImageMetadataTable.userId, isLive: liveContent(uploadImageMetadataTable), restricted: rowRestricted("photo") })
+        .select({
+          path: uploadImageMetadataTable.objectPath, ownerId: uploadImageMetadataTable.userId, isLive: liveContent(uploadImageMetadataTable), restricted: rowRestricted("photo"),
+          enlargedPaths: photoEnlargedPathsSql,
+        })
         .from(uploadImageMetadataTable)
         .where(eq(uploadImageMetadataTable.objectPath, key))
         .limit(1);
@@ -133,7 +136,9 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
       return {
         exists: true, kind, key: p.path, ownerId: p.ownerId,
         snapshot: { objectPath: p.path, ownerId: p.ownerId },
-        material: { objectPaths: [p.path], ownerId: p.ownerId },
+        // The photo and the larger copy "Max it" made of it (D4, D7): both are preserved, and both are found
+        // again by their hashes. The larger copy is never served, so the snapshot names only the photo.
+        material: { objectPaths: uploadObjectPaths({ objectPath: p.path, enlargedPaths: p.enlargedPaths }), ownerId: p.ownerId },
         viewableBy: () => p.isLive && !p.restricted,
       };
     }
@@ -194,16 +199,19 @@ export async function itemsWithHashes(hashes: string[], executor: Executor = db)
     SELECT DISTINCT object_path, meme_slug FROM image_provenance WHERE sha256 IN (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})`);
   const slugs = [...new Set(exact.rows.map((r) => r.meme_slug).filter((x): x is string => !!x))];
   const files = [...new Set(exact.rows.filter((r) => !r.meme_slug && r.object_path).map((r) => r.object_path!))];
-  const [memes, uploads, scanned, overhypes] = await Promise.all([
+  const fileList = files.length ? sql.join(files.map((f) => sql`${f}`), sql`, `) : null;
+  const [memes, uploads, enlargedPhotos, scanned, overhypes] = await Promise.all([
     slugs.length ? executor.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.permalinkSlug, slugs)) : [],
     files.length ? executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, files)) : [],
+    // A larger copy "Max it" made of a photo is the photo's too (D7), found by the run's enlarged path.
+    fileList ? executor.execute<{ p: string }>(sql`SELECT o.photo_path AS p FROM ${enlargedPhotoOwnersSql(fileList)} AS o(photo_path)`).then((r) => r.rows) : [],
     executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.arachnidSha256Hex, hashes)),
     files.length
       ? executor.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(and(
           or(
             inArray(userAiImagesTable.storagePath, files), inArray(userAiImagesTable.markedPath, files),
             // Either larger file "Max it" made is the Overhype's too (M6).
-            sql`${userAiImagesTable.id} IN ${enlargedFileOwnersSql(sql.join(files.map((f) => sql`${f}`), sql`, `))}`,
+            sql`${userAiImagesTable.id} IN ${enlargedFileOwnersSql(fileList!)}`,
           ),
           eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
         ))
@@ -211,7 +219,7 @@ export async function itemsWithHashes(hashes: string[], executor: Executor = db)
   ]);
   return [
     ...memes.map((m): KnownCopy => ({ kind: "meme", key: String(m.id), why: "exact" })),
-    ...[...uploads, ...scanned].map((u): KnownCopy => ({ kind: "photo", key: u.p, why: "exact" })),
+    ...[...uploads, ...enlargedPhotos, ...scanned].map((u): KnownCopy => ({ kind: "photo", key: u.p, why: "exact" })),
     ...overhypes.map((o): KnownCopy => ({ kind: "overhype", key: String(o.id), why: "exact" })),
   ];
 }
@@ -263,7 +271,10 @@ export async function memesBuiltOn(field: "uploadKey" | "aiImageId", keys: strin
 
 /** The stored files of an item by its canonical key (a report's `target_key`), whatever its state; empty when it has none. */
 export async function originalPaths(kind: ReportTargetKind, key: string, executor: Executor = db): Promise<string[]> {
-  if (kind === "photo") return [key];
+  if (kind === "photo") {
+    const [p] = await executor.select({ objectPath: uploadImageMetadataTable.objectPath, enlargedPaths: photoEnlargedPathsSql }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, key)).limit(1);
+    return uploadObjectPaths(p ?? { objectPath: key, enlargedPaths: [] });
+  }
   const id = positiveInt(key);
   if (id === null) return [];
   if (kind === "meme") {
