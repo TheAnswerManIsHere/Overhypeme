@@ -28,6 +28,7 @@ export type ContentRowOfObject =
   | { kind: "other"; isLive: boolean; ownerId: string | null; restricted: boolean };
 
 export async function contentRowOfObject(objectPath: string): Promise<ContentRowOfObject | null> {
+  // A meme's own file, or the larger one "Max it" drew of it (D5, `memeSlugOfObjectPath`): the meme's.
   const memeSlug = memeSlugOfObjectPath(objectPath);
   if (memeSlug) {
     const [m] = await db

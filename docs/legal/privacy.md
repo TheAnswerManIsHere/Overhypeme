@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-17
+version: 2026-12-18
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---

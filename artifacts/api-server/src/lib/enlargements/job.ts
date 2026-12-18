@@ -11,6 +11,7 @@ import {
 } from "@workspace/db/schema";
 import { registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "../asyncJobs";
 import { assertJobOwnership, fencedTransaction } from "../jobFence";
+import { holdBoundaryShared } from "../reports/preservation";
 import { drawOrCollect } from "../renderRequestRecovery";
 import { actorForUser, finishAndStore, newProvenanceId, recordGenerationRequest } from "../provenance/records";
 import { storeMarkedCopy } from "../memberPictures/markedCopy";
@@ -34,6 +35,7 @@ import {
   type EnlargementEndpoint, type Size,
 } from "./recipe";
 import { drawnSource } from "./sourcePicture";
+import { scheduleMemeRedraws } from "./memes";
 import { ENLARGEMENT_FAILURES, failRun, failRunIn, type EnlargementFailureCode } from "./settlement";
 import { readStoredOrMissing } from "../reports/handlingCopies";
 import type { Executor } from "../visualConceptOwner";
@@ -359,7 +361,9 @@ export const enlargementHandler: JobHandler = {
       // Publication is one step (M5): the paths with `done`, only while this worker owns the job and the
       // source is still its owner's, live and not restricted. The source's row is locked, so a delete, a
       // purge or a restriction waits for this or finds it done.
+      // Under the preservation boundary first, as every publisher of a file a report may claim (D7).
       const published = await fencedTransaction(db, async (tx) => {
+        await holdBoundaryShared(tx);
         let still: boolean;
         if (source.kind === "overhype") {
           const a = userAiImagesTable;
@@ -377,6 +381,8 @@ export const enlargementHandler: JobHandler = {
           outputWidth: got.width, outputHeight: got.height, attemptId,
           recipe: { ...run.recipe, fellBack }, finishedAt: sql`now()` as never, updatedAt: sql`now()` as never,
         }).where(and(eq(t.id, runId), eq(t.state, "running"))).returning({ id: t.id });
+        // Every eligible meme of the source gets its larger file, scheduled with the run's done (D5).
+        if (done) await scheduleMemeRedraws(tx, { runId });
         return done ? { done: true as const } : { queued: null };
       });
       if ("done" in published) return { ok: true, result: { runId, endpoint: usedEndpoint, fellBack } };

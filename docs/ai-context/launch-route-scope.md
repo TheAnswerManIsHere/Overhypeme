@@ -138,7 +138,7 @@ Doc gap: `admin-console.md:26-39` has no table rows for `/admin/safety`, `/admin
 | `/hashtags` | `hashtags.ts` | Inv A7 (:57) (the standalone page was cut, Inv A8 :58) | Inv:57-58 |
 | `/search` | `search.ts` | Inv A12 (:62) | Header: `PLAN_SEARCH_AND_FILTER.md` |
 | `/ai/check-duplicate`, `/ai/tokenize-fact`, `/ai/suggest-hashtags`, `/ai/tokenize-enrichment` (admin) | `ai.ts` | Inv C2-C4 (:141-143), A3 (:53); the pronoun suggestion is gone (`PLAN_PHASE6_THE_LOOP.md:96`) | Header silent; registrations at `ai.ts:377,393,490,547` |
-| `/memes`, `/facts/...` | `memes.ts` | Inv D20-D27 (:209-216) | Header silent; Inv rows cited |
+| `/memes`, `/facts/...` | `memes.ts` | Inv D20-D27 (:209-216); a meme's full representation, the larger file "Max it" makes (`PLAN_PHASE17_MEME_MAXIT.md` D5) | Header silent; Inv rows cited; the plan's D5 and D9 |
 | `/overhypes` | `overhypes.ts` | `PLAN_PHASE7_OVERHYPES.md:1` (Issue #1345) | Header: that plan |
 | `/member-pictures`, `/facts/...` | `memberPictures.ts` | GTL Phase 7 (:556); `PLAN_PHOTO_IS_YOUR_PICTURE.md:1` | Header: launch Phase 7 inc 2 |
 | `/me` credits | `memberCredits.ts` | Credit statement on Profile | Header: Issue #1461, `PLAN_MEMBER_CREDIT_HISTORY.md:1` |
