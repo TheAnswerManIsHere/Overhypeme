@@ -26,6 +26,7 @@ import { itemAccess, memeItem, overhypeItem } from "../memeVisibility";
 import { aiImageObjectPaths, enlargedPathsSql } from "../objectAccess";
 import { enlargedFileOwnersSql, enlargedPhotoOwnersSql, photoEnlargedPathsSql, publishedEnlargementSql, uploadObjectPaths } from "../enlargements/files";
 import { memeEnlargedPathsSql, memeFilePaths, publishedLargerMemeSql } from "../enlargements/memes";
+import { memeObjectPaths } from "../storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { commentVisible } from "../comments/visibility";
 import { factPublic, rowRestricted, type Executor } from "./restrictions";
@@ -98,7 +99,7 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
         exists: true, kind, key: String(m.id), ownerId: m.createdById,
         // Which file each view was served at intake (D7), as an Overhype's: a report taken before the meme's
         // larger file was published records none and keeps referring to the version it saw.
-        snapshot: { slug: m.slug, ownerId: m.createdById, text: m.text, factId: m.factId, isPublic: m.isPublic, served: { screen: memeFilePaths({ slug: m.slug, enlargedPaths: [] })[0], full: m.fullPath ?? null } },
+        snapshot: { slug: m.slug, ownerId: m.createdById, text: m.text, factId: m.factId, isPublic: m.isPublic, served: { screen: memeObjectPaths(m.slug)[0], full: m.fullPath ?? null } },
         material: { objectPaths: memeFilePaths({ slug: m.slug, enlargedPaths: m.enlargedPaths }), ownerId: m.createdById },
         viewableBy: (req) => itemAccess(memeItem(m), req) === "viewable",
       };

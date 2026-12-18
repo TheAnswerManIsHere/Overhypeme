@@ -18,6 +18,10 @@
 --     when the account's purge removes both.
 --   - A done row's file is at most 36,000,000 px (Q108: 1).
 --
+-- The pass that schedules what was missed starts from done runs
+-- (IDX_picture_enlargements_done) and counts a pair's failures
+-- (IDX_meme_enlargements_failed), each an index lookup.
+--
 -- memes gains an index on its photo (`image_source->>'uploadKey'`), as 0218
 -- gave it one on its Overhype: a maxed photo's memes are found by it.
 --
@@ -44,12 +48,12 @@ CREATE TABLE IF NOT EXISTS "meme_enlargements" (
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now(),
   "finished_at" timestamptz,
-  CONSTRAINT "meme_enlargements_state_check" CHECK ("state" IN ('queued', 'running', 'done', 'failed')),
+  CONSTRAINT "meme_enlargements_state_check" CHECK (((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying])::text[]))),
   CONSTRAINT "meme_enlargements_done_check" CHECK ("state" <> 'done' OR ("path" IS NOT NULL AND "finished_at" IS NOT NULL AND "width" IS NOT NULL AND "height" IS NOT NULL)),
   CONSTRAINT "meme_enlargements_ceiling_check" CHECK ("width" IS NULL OR "height" IS NULL OR "width"::bigint * "height" <= 36000000)
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "UQ_meme_enlargements_active" ON "meme_enlargements" ("meme_id", "enlargement_id") WHERE "state" IN ('queued', 'running', 'done');
+CREATE UNIQUE INDEX IF NOT EXISTS "UQ_meme_enlargements_active" ON "meme_enlargements" ("meme_id", "enlargement_id") WHERE ((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying])::text[]));
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "IDX_meme_enlargements_meme" ON "meme_enlargements" ("meme_id");
 --> statement-breakpoint
@@ -59,4 +63,8 @@ CREATE INDEX IF NOT EXISTS "IDX_meme_enlargements_path" ON "meme_enlargements" (
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "IDX_memes_image_source_upload_key" ON "memes" ((image_source->>'uploadKey')) WHERE image_source->>'uploadKey' IS NOT NULL;
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "IDX_meme_enlargements_open" ON "meme_enlargements" ("updated_at") WHERE "state" IN ('queued', 'running');
+CREATE INDEX IF NOT EXISTS "IDX_meme_enlargements_open" ON "meme_enlargements" ("updated_at") WHERE ((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]));
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "IDX_meme_enlargements_failed" ON "meme_enlargements" ("meme_id", "enlargement_id") WHERE (state)::text = 'failed'::text;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "IDX_picture_enlargements_done" ON "picture_enlargements" ("id") WHERE (state)::text = 'done'::text;

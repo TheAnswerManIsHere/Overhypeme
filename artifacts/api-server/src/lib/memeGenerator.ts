@@ -337,10 +337,10 @@ export async function generateMemeBuffer(
    */
   marks: { watermark?: boolean; madeWithAi?: boolean } = {},
   /**
-   * The output's bounds: by default at most MAX_PHOTO_RENDER_PX on the longest edge. A larger meme
+   * The output's bound: by default at most MAX_PHOTO_RENDER_PX on the longest edge. A larger meme
    * ("Max it", PLAN_PHASE17_MEME_MAXIT.md D5) is bounded by its pixel count instead.
    */
-  limits: { maxLongestPx?: number; maxPixels?: number } = {},
+  limits: { maxPixels?: number } = {},
 ): Promise<Buffer> {
   ensureFontsRegistered();
   const { w: logicalW, h: logicalH } = MEME_CANVAS_DIMS[aspectRatio];
@@ -354,19 +354,15 @@ export async function generateMemeBuffer(
   let renderW = Math.max(logicalW, Math.round(logicalW / placement.ratio));
   let renderH = Math.round(renderW * (logicalH / logicalW));
   const longest = Math.max(renderW, renderH);
-  const maxLongest = limits.maxLongestPx ?? MAX_PHOTO_RENDER_PX;
-  if (longest > maxLongest) {
-    const shrink = maxLongest / longest;
+  if (limits.maxPixels === undefined && longest > MAX_PHOTO_RENDER_PX) {
+    const shrink = MAX_PHOTO_RENDER_PX / longest;
     renderW = Math.round(renderW * shrink);
     renderH = Math.round(renderW * (logicalH / logicalW));
   }
-  if (limits.maxPixels && renderW * renderH > limits.maxPixels) {
+  if (limits.maxPixels !== undefined && renderW * renderH > limits.maxPixels) {
+    // Floored on both sides, so the product never passes the bound whatever the ratio.
     renderW = Math.floor(Math.sqrt(limits.maxPixels * (logicalW / logicalH)));
-    renderH = Math.round(renderW * (logicalH / logicalW));
-    while (renderW * renderH > limits.maxPixels) {
-      renderW--;
-      renderH = Math.round(renderW * (logicalH / logicalW));
-    }
+    renderH = Math.floor(renderW * (logicalH / logicalW));
   }
 
   const canvas: Canvas = createCanvas(renderW, renderH);

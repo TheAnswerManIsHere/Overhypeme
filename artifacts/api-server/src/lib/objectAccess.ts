@@ -15,7 +15,6 @@ import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { enlargedFileOwnersSql, enlargedPhotoOwnersSql } from "./enlargements/files";
-import { largerMemeSlugOfPath } from "./enlargements/memes";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
@@ -29,8 +28,8 @@ export type ContentRowOfObject =
   | { kind: "other"; isLive: boolean; ownerId: string | null; restricted: boolean };
 
 export async function contentRowOfObject(objectPath: string): Promise<ContentRowOfObject | null> {
-  // A meme's own file, or the larger one "Max it" drew of it (D5): the meme's, live and private with it.
-  const memeSlug = memeSlugOfObjectPath(objectPath) ?? largerMemeSlugOfPath(objectPath);
+  // A meme's own file, or the larger one "Max it" drew of it (D5, `memeSlugOfObjectPath`): the meme's.
+  const memeSlug = memeSlugOfObjectPath(objectPath);
   if (memeSlug) {
     const [m] = await db
       .select({ isLive: liveContent(memesTable), createdById: memesTable.createdById, isPublic: memesTable.isPublic, status: memesTable.status, restricted: rowRestricted("meme") })

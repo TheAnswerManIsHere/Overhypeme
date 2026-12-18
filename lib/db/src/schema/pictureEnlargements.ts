@@ -88,6 +88,8 @@ export const pictureEnlargementsTable = pgTable("picture_enlargements", {
   index("IDX_picture_enlargements_allowance").on(t.userId, t.periodRef).where(sql`state <> 'failed'`),
   index("IDX_picture_enlargements_open").on(t.updatedAt).where(sql`((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))`),
   index("IDX_picture_enlargements_image").on(t.imageId),
+  // The larger-meme pass starts from done runs (migration 0241).
+  index("IDX_picture_enlargements_done").on(t.id).where(sql`(state)::text = 'done'::text`),
   index("IDX_picture_enlargements_enlarged_path").on(t.enlargedPath).where(sql`enlarged_path IS NOT NULL`),
   index("IDX_picture_enlargements_enlarged_marked_path").on(t.enlargedMarkedPath).where(sql`enlarged_marked_path IS NOT NULL`),
   check("picture_enlargements_state_check", sql`((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying])::text[]))`),
@@ -129,6 +131,7 @@ export const memeEnlargementsTable = pgTable("meme_enlargements", {
   index("IDX_meme_enlargements_meme").on(t.memeId),
   index("IDX_meme_enlargements_enlargement").on(t.enlargementId),
   index("IDX_meme_enlargements_path").on(t.path).where(sql`path IS NOT NULL`),
+  index("IDX_meme_enlargements_failed").on(t.memeId, t.enlargementId).where(sql`(state)::text = 'failed'::text`),
   index("IDX_meme_enlargements_open").on(t.updatedAt).where(sql`(state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[])`),
   check("meme_enlargements_state_check", sql`(state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying])::text[])`),
   check("meme_enlargements_done_check", sql`state <> 'done' OR (path IS NOT NULL AND finished_at IS NOT NULL AND width IS NOT NULL AND height IS NOT NULL)`),

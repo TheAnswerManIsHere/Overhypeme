@@ -19,7 +19,7 @@ import { captionPlainText, generateMemeBuffer, type FramingTransform, type TextO
 import { isAiDrawnSource } from "../memeComposite";
 import { finishMeme } from "../provenance/meme";
 import { SYSTEM_ACTOR } from "../provenance/records";
-import { hashPrefix, memeKey, memeObjectPaths } from "../storageKeys";
+import { memeEnlargedKey, memeKey, memeObjectPaths } from "../storageKeys";
 import { ObjectStorageService } from "../objectStorage";
 import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDeletions";
 import { logger } from "../logger";
@@ -32,8 +32,8 @@ export const MEME_ENLARGEMENT_QUEUE = "meme_enlargement";
 export const memeEnlargementJobKey = (rowId: number): string => `meme-enlargement:${rowId}`;
 
 /** A row with no live job this long after its last change is stranded; one not done this long after it began is stopped. */
-export const MEME_ENLARGEMENT_STRANDED_AFTER_MS = 5 * 60_000;
-export const MEME_ENLARGEMENT_DEADLINE_MS = 60 * 60_000;
+const MEME_ENLARGEMENT_STRANDED_AFTER_MS = 5 * 60_000;
+const MEME_ENLARGEMENT_DEADLINE_MS = 60 * 60_000;
 /** A failed redraw is scheduled again, free, after this long, until it has failed this many times (D5). */
 export const MEME_REDRAW_RETRY_AFTER_MS = 10 * 60_000;
 export const MEME_REDRAW_MAX_FAILURES = 3;
@@ -51,17 +51,6 @@ export type MemeEnlargementFailureCode = (typeof MEME_ENLARGEMENT_FAILURES)[keyo
 
 // ── Files ────────────────────────────────────────────────────────────────
 
-/** Where a meme's larger file is stored: beside its own file, named by its row. */
-export function largerMemeKey(slug: string, rowId: number): string {
-  return `memes/${hashPrefix(`${slug}.jpg`)}/${slug}-max-${rowId}.jpg`;
-}
-
-/** The slug whose larger file `objectPath` is, or null for any other path. */
-export function largerMemeSlugOfPath(objectPath: string): string | null {
-  const m = /^\/objects\/memes\/([0-9a-f]{2})\/([A-Za-z0-9]+)-max-(\d+)\.jpg$/.exec(objectPath);
-  return m && `/objects/${largerMemeKey(m[2]!, Number(m[3]))}` === objectPath ? m[2]! : null;
-}
-
 /**
  * Every larger file named for the `memes` row in the enclosing query, by a row that has not failed (a
  * running row's file is the meme's until its publication or failure settles it). Select it beside the
@@ -76,20 +65,8 @@ export function memeFilePaths(row: { slug: string; enlargedPaths: readonly strin
 
 /** The larger file the `memes` row in the enclosing query has published, or null. */
 export const publishedLargerMemeSql = sql<string | null>`(SELECT x.path FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.state = 'done' ORDER BY x.finished_at DESC LIMIT 1)`;
-
-export interface PublishedLargerMeme { rowId: number; path: string; width: number; height: number }
-
-/** The meme's published larger file, if it has one. */
-export async function publishedLargerMemeOf(memeId: number, executor: Executor = db): Promise<PublishedLargerMeme | null> {
-  const x = memeEnlargementsTable;
-  const [r] = await executor.select({ rowId: x.id, path: x.path, width: x.width, height: x.height }).from(x)
-    .where(and(eq(x.memeId, memeId), eq(x.state, "done"))).orderBy(desc(x.finishedAt)).limit(1);
-  return r?.path ? { rowId: r.rowId, path: r.path, width: r.width!, height: r.height! } : null;
-}
-
-/** The memes (`memes.id`) whose larger file is any of `paths` (a SQL list): the path-to-owner rule (D7). */
-export const largerMemeOwnersSql = (paths: SQL): SQL =>
-  sql`(SELECT x.meme_id FROM meme_enlargements x WHERE x.path IN (${paths}) AND x.state <> 'failed')`;
+/** The row of that file, for its cache identity. */
+export const publishedLargerMemeIdSql = sql<number | null>`(SELECT x.id FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.state = 'done' ORDER BY x.finished_at DESC LIMIT 1)`.mapWith((v) => (v == null ? null : Number(v)));
 
 // ── Which memes are owed a larger file ───────────────────────────────────
 
@@ -190,6 +167,8 @@ async function endFailed(rowId: number, code: MemeEnlargementFailureCode, messag
 /** What the meme's bake drew (`memeSnapshot`): the words exactly as drawn, and how they were laid out. */
 interface BakeRecord {
   id: number;
+  /** The meme's own file's width, as its record measured it: a larger file must exceed it. */
+  width: number | null;
   captionRuns: MemeCaption;
   textOptions: TextOptions | null;
   aspectRatio: MemeAspectRatio;
@@ -200,13 +179,14 @@ interface BakeRecord {
 /** The meme's bake record: the one stored at its own file's key. Null for a meme baked before tracing. */
 async function bakeRecordOf(slug: string): Promise<BakeRecord | null> {
   const p = imageProvenanceTable;
-  const [row] = await db.select({ id: p.id, snapshot: p.snapshot }).from(p)
+  const [row] = await db.select({ id: p.id, width: p.width, snapshot: p.snapshot }).from(p)
     .where(and(eq(p.memeSlug, slug), eq(p.kind, "meme_bake"), eq(p.objectPath, `/objects/${memeKey(slug, "jpg")}`)))
     .orderBy(desc(p.createdAt)).limit(1);
   const s = row?.snapshot as Record<string, unknown> | undefined;
   if (!row || !s?.["captionRuns"]) return null;
   return {
     id: row.id,
+    width: row.width,
     captionRuns: s["captionRuns"] as MemeCaption,
     textOptions: (s["textOptions"] ?? null) as TextOptions | null,
     aspectRatio: ((s["aspectRatio"] as string | undefined) ?? "landscape") as MemeAspectRatio,
@@ -253,14 +233,18 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
   const source = await readStoredOrMissing(storage, run.enlargedPath);
   if (source === "missing") return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.gone, "The larger picture this meme is made from is gone.");
   if (!source) return retry("the larger picture could not be read now");
-  const existing = await readStoredOrMissing(storage, `/objects/${memeKey(meme.slug, "jpg")}`);
-  if (existing === "missing") return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.gone, "The meme's own file is gone.");
-  if (!existing) return retry("the meme's own file could not be read now");
-  const before = await sharp(existing.bytes).metadata();
+  // The meme's own width, from its bake record; read from its file only for a record that did not measure it.
+  let beforeWidth = bake.width;
+  if (beforeWidth == null) {
+    const existing = await readStoredOrMissing(storage, `/objects/${memeKey(meme.slug, "jpg")}`);
+    if (existing === "missing") return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.gone, "The meme's own file is gone.");
+    if (!existing) return retry("the meme's own file could not be read now");
+    beforeWidth = (await sharp(existing.bytes).metadata()).width ?? null;
+  }
 
   // The file is named on the row before it is stored (D5): a worker stopped after storing it leaves a file
   // the row's failure or the pass queues for deletion. A resumed row's earlier name is queued now.
-  const path = `/objects/${largerMemeKey(meme.slug, row.id)}`;
+  const path = `/objects/${memeEnlargedKey(meme.slug, row.id)}`;
   const named = await fencedTransaction(db, async (tx) => {
     const [prior] = await tx.select({ path: x.path }).from(x).where(eq(x.id, row.id)).for("update");
     const [r] = await tx.update(x).set({ path, updatedAt: sql`now()` as never }).where(and(eq(x.id, row.id), eq(x.state, "running"))).returning({ id: x.id });
@@ -304,16 +288,16 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
         bake.captionRuns,
         watermarkId,
         { watermark: meme.watermark !== false, madeWithAi: isAiDrawnSource(bake.imageSource) },
-        { maxLongestPx: Number.POSITIVE_INFINITY, maxPixels: ENLARGEMENT_MAX_PIXELS },
+        { maxPixels: ENLARGEMENT_MAX_PIXELS },
       ),
     );
     bytes = finished.bytes;
   } catch (err) {
     return retry(`the larger meme could not be drawn (${err instanceof Error ? err.message : String(err)})`);
   }
-  const drawn = await sharp(bytes).metadata();
-  if (!drawn.width || !drawn.height || !before.width || drawn.width <= before.width) {
-    return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.notLarger, `The redraw came out ${drawn.width}×${drawn.height}, no larger than the meme's ${before.width}×${before.height}.`);
+  const { width, height } = await sharp(bytes).metadata();
+  if (!width || !height || !beforeWidth || width <= beforeWidth) {
+    return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.notLarger, `The redraw came out ${width} px wide, no wider than the meme's ${beforeWidth} px.`);
   }
 
   const discard = async () => {
@@ -321,7 +305,7 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
     await cleanUpQueuedFiles(queued);
   };
   try {
-    await storage.uploadObjectBuffer({ subPath: largerMemeKey(meme.slug, row.id), buffer: bytes, contentType: "image/jpeg" });
+    await storage.uploadObjectBuffer({ subPath: memeEnlargedKey(meme.slug, row.id), buffer: bytes, contentType: "image/jpeg" });
   } catch (err) {
     await discard();
     return retry(`the larger meme could not be saved (${err instanceof Error ? err.message : String(err)})`);
@@ -334,19 +318,21 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
     if (!(await stillEligible(tx, row.memeId, row.enlargementId))) {
       return { queued: await failMemeEnlargementIn(tx, row.id, MEME_ENLARGEMENT_FAILURES.gone, "The meme or its picture was removed while its larger version was being prepared.") };
     }
-    const [done] = await tx.update(x).set({ state: "done", width: drawn.width!, height: drawn.height!, finishedAt: sql`now()` as never, updatedAt: sql`now()` as never })
+    const [done] = await tx.update(x).set({ state: "done", width, height, finishedAt: sql`now()` as never, updatedAt: sql`now()` as never })
       .where(and(eq(x.id, row.id), eq(x.state, "running"))).returning({ id: x.id });
     return done ? { done: true as const } : { queued: null };
   });
-  if ("done" in published) return { ok: true, result: { rowId: row.id, width: drawn.width, height: drawn.height } };
+  if ("done" in published) return { ok: true, result: { rowId: row.id, width, height } };
   if (published.queued?.length) await cleanUpQueuedFiles(published.queued);
   else await discard();
   return terminalFailure(MEME_ENLARGEMENT_FAILURES.gone, "The meme or its picture was removed while its larger version was being prepared.");
 }
 
 export function registerMemeEnlargementHandler(): void {
-  // Reading a large picture, drawing up to 36 MP and storing it: ten minutes covers it with room to spare.
-  registerJobHandler(MEME_ENLARGEMENT_QUEUE, memeEnlargementHandler, { lane: "render", executionLimitMs: 10 * 60_000 });
+  // Reading a large picture, drawing up to 36 MP and storing it: ten minutes covers it with room to spare. A
+  // redraw calls no vendor and names its file before storing it, so a stopped holder's row is simply run again,
+  // at once: the rerun queues the file it named for deletion and names a new one.
+  registerJobHandler(MEME_ENLARGEMENT_QUEUE, memeEnlargementHandler, { lane: "render", executionLimitMs: 10 * 60_000, recoveryProtocol: 1, fastReclaim: true });
 }
 
 // ── The pass ─────────────────────────────────────────────────────────────

@@ -430,6 +430,7 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       "lib/contentTakedown.ts": "marks the photo's row ended; its files, the larger copy included, follow the row through objectAccess and the purge",
       "lib/contentVisibility.ts": "the live rule over rows",
       "lib/imagePromptAttempts.ts": "names a photo as a drawing's reference; reads rows",
+      "lib/enlargements/memes.ts": "reads whether a maxed photo is still live and unrestricted before redrawing its memes; never its files",
       "lib/memberPictures/friendPhoto.ts": "a friend's photo is never maxed (D2), so it has no larger copy",
       "lib/memberPictures/photoCheckJob.ts": "the subject check of a photo; reads the photo, never its copies",
       "lib/memberPictures/someoneElse.ts": "Someone Else permission over rows",

@@ -1,4 +1,4 @@
-import { publishedLargerMemeOf } from "../lib/enlargements/memes";
+import { publishedLargerMemeIdSql, publishedLargerMemeSql } from "../lib/enlargements/memes";
 import { memeMadeWithAi } from "../lib/madeWithAi";
 import { can, requireFeature } from "../lib/featureAccess";
 import { settleItemStatus, statusAnswer, withItemStatus } from "../lib/itemStatus";
@@ -574,14 +574,14 @@ router.get("/memes/:slug/full", async (req: Request, res: Response) => {
   const slug = req.params["slug"] as string;
   if (!slug) { res.status(400).end(); return; }
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme"), largerPath: publishedLargerMemeSql, largerId: publishedLargerMemeIdSql })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
   const access = itemByteAccess(meme && memeItem(meme), req);
   if (access === "refuse" || !meme) { setNoStore(res); res.status(404).end(); return; }
   if (await memeEmbedsSomeone(meme)) setNoIndex(res);
-  const larger = await publishedLargerMemeOf(meme.id);
+  const larger = meme.largerPath && meme.largerId != null ? { path: meme.largerPath, rowId: meme.largerId } : null;
   // Not maxed (or a legacy meme): the meme's own file, through the one route that serves it, never cached here.
   const path = larger?.path ?? (meme.bakedAt ? memeObjectPaths(slug)[0]! : null);
   if (!path) { setNoStore(res); res.redirect(302, `/api/memes/${slug}/image`); return; }

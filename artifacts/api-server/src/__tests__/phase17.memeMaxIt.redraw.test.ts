@@ -28,12 +28,12 @@ import { recordedVersions } from "../lib/reports/representation.js";
 import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
 import { enlargementAllowance } from "../lib/enlargements/allowance.js";
 import {
-  MEME_ENLARGEMENT_FAILURES, MEME_REDRAW_MAX_FAILURES, largerMemeKey, memeEnlargementHandler, runMemeEnlargementPass, scheduleMemeRedraws,
+  MEME_ENLARGEMENT_FAILURES, MEME_REDRAW_MAX_FAILURES, memeEnlargementHandler, runMemeEnlargementPass, scheduleMemeRedraws,
 } from "../lib/enlargements/memes.js";
 import { plannedEnlargement } from "../lib/enlargements/recipe.js";
 import { finishAndStore } from "../lib/provenance/records.js";
 import { readWatermark } from "../lib/provenance/watermark.js";
-import { memeKey } from "../lib/storageKeys.js";
+import { memeEnlargedKey, memeKey } from "../lib/storageKeys.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -169,7 +169,7 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
       assert.equal(result.ok, true, JSON.stringify(result));
       const [done] = await rowsOf(m.id);
       assert.equal(done!.state, "done");
-      assert.equal(done!.path, `/objects/${largerMemeKey(m.permalinkSlug, done!.id)}`);
+      assert.equal(done!.path, `/objects/${memeEnlargedKey(m.permalinkSlug, done!.id)}`);
       const larger = await bytesAt(done!.path!);
       const [b, l] = [await sharp(before!).metadata(), await sharp(larger!).metadata()];
       assert.ok(l.width! > b.width!, `larger: ${l.width} > ${b.width}`);
@@ -329,10 +329,10 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
   describe("the meme inventory oracle (Testing Plan, Lifecycle and identification)", () => {
     // Every file that finds or handles a meme's stored file handles the larger one (it names one of the
     // larger-meme helpers), or is recorded here as not needing to, with why.
-    const HANDLES = /memeEnlargedPathsSql|memeFilePaths|largerMemeSlugOfPath|publishedLargerMemeOf/;
+    const HANDLES = /memeEnlargedPathsSql|memeFilePaths|memeEnlargedKey|publishedLargerMemeSql/;
     const DOES_NOT_TOUCH_FILES: Record<string, string> = {
       "lib/memeBake.ts": "bakes a meme's own file; the larger one is the redraw's",
-      "lib/storageKeys.ts": "the meme's own key forms; the larger key is `largerMemeKey`",
+      "lib/objectAccess.ts": "maps a path to its meme through `memeSlugOfObjectPath`, which recognises the larger file's key",
       "testing/legacyFixture/export.ts": "the fixture predates the larger meme",
       "testing/legacyFixture/load.ts": "the fixture predates the larger meme",
       "testing/legacyFixture/media.ts": "the fixture predates the larger meme",
@@ -351,7 +351,7 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
       walk(root);
       const unclassified = files.filter((f) => !HANDLES.test(readFileSync(join(root, f), "utf8")) && !(f in DOES_NOT_TOUCH_FILES));
       assert.deepEqual(unclassified, [], "a new file handling a meme's file: handle the larger one, or record why not");
-      for (const f of ["jobs/contentPurger.ts", "lib/accountDeletion.ts", "lib/objectAccess.ts", "lib/reports/targets.ts", "routes/memes.ts"]) {
+      for (const f of ["jobs/contentPurger.ts", "lib/accountDeletion.ts", "lib/storageKeys.ts", "lib/reports/targets.ts", "routes/memes.ts"]) {
         assert.match(readFileSync(join(root, f), "utf8"), HANDLES, `${f} handles the larger file`);
       }
     });
