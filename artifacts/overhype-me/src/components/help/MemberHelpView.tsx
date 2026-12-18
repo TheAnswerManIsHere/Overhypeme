@@ -1,8 +1,8 @@
 /**
- * @purpose One member help page as members read it, in the side panel or at its public `/help` address (launch Phase 13, increment 5): the page's generated text with its loading and "help couldn't load" states, search across member help, links that move within help or to the site, and "Still stuck? Contact us" opening the contact page with this page's category chosen. Lives only in help's own chunks.
+ * @purpose One member help page as members read it, in the side panel (its topic and search pinned above the scrolling text, Issue #1623) or at its public `/help` address (launch Phase 13, increment 5): the page's generated text with its loading and "help couldn't load" states, search across member help, links that move within help or to the site, and "Still stuck? Contact us" opening the contact page with this page's category chosen. Lives only in help's own chunks.
  * @subsystem public-site
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Loader2, Search, LifeBuoy, ChevronLeft } from "lucide-react";
 import { MEMBER_HELP_INDEX_TITLE, MEMBER_HELP_PAGES, findMemberHelpPage } from "@/generated/memberHelp/manifest";
@@ -11,9 +11,13 @@ import { MEMBER_HELP_SEARCH_INDEX } from "@/generated/memberHelp/searchIndex";
 import { searchHelp } from "@/components/admin/helpSearch";
 import { Button } from "@/components/ui/Button";
 
+/** A help page's title, in its text or pinned above it in the panel. */
+const TITLE = "font-display text-2xl font-bold uppercase tracking-wide text-foreground";
+
 /** Styling for generated member help HTML; the admin help page's, sized for a panel. */
 const PROSE = [
   "text-[15px] leading-relaxed text-foreground/90",
+  // The same look as TITLE (spelled out: the stylesheet is built from the class names as written).
   "[&_h1]:font-display [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:uppercase [&_h1]:tracking-wide [&_h1]:text-foreground [&_h1]:mb-4",
   "[&_h2]:font-display [&_h2]:text-lg [&_h2]:font-bold [&_h2]:uppercase [&_h2]:tracking-wide [&_h2]:text-foreground [&_h2]:mt-8 [&_h2]:mb-2 [&_h2]:scroll-mt-4",
   "[&_h3]:font-semibold [&_h3]:text-base [&_h3]:text-foreground [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:scroll-mt-4",
@@ -24,7 +28,22 @@ const PROSE = [
   "[&_strong]:font-semibold [&_strong]:text-foreground",
 ].join(" ");
 
-type LoadState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; html: string };
+type LoadState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; page: string; html: string };
+
+/** In the panel the topic's title is pinned above the text, so the article's own title is not shown twice. */
+const PANEL_PROSE = `${PROSE} [&_h1]:hidden`;
+
+/** How far down the page the site's sticky navigation reaches, measured as it stands (none on a short screen). */
+function stickyNavBottom(): number {
+  let bottom = 0;
+  for (const el of document.querySelectorAll<HTMLElement>("[data-sticky-nav]")) {
+    const position = getComputedStyle(el).position;
+    if (position !== "sticky" && position !== "fixed") continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0) bottom = Math.max(bottom, rect.bottom);
+  }
+  return bottom;
+}
 
 export interface MemberHelpViewProps {
   /** A page slug, or "" for the help index. */
@@ -47,7 +66,12 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const bodyRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
+  // A search pick is a fresh request to show its destination, even the one already open (Issue #1507's gap).
+  const [pick, setPick] = useState(0);
+  const applied = useRef<{ page: string; section: string; pick: number } | null>(null);
+  const showingResults = query.trim().length >= 2;
 
   useEffect(() => {
     let cancelled = false;
@@ -55,18 +79,43 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
     const load = loadMemberHelpContent(page);
     if (!load) { setState({ kind: "error" }); return; }
     load.then(
-      (m) => { if (!cancelled) setState({ kind: "ready", html: m.html }); },
+      (m) => { if (!cancelled) setState({ kind: "ready", page, html: m.html }); },
       () => { if (!cancelled) setState({ kind: "error" }); },
     );
     return () => { cancelled = true; };
   }, [page, attempt]);
 
-  // Land on the section once its text is on screen; the top of the page otherwise.
+  // Show where the member asked to go, once that page's text is on screen. Each request (a page and
+  // section, or a search pick) is applied once: the text reappearing after a search is cleared asks for
+  // nothing. In the panel, a page with no section, a destination that is the page's own title (pinned
+  // above), or an anchor that isn't there starts the text at its top. On the /help page, navigation is
+  // what it always was, except that picking from search the answer already open brings it back into
+  // view, clear of the site's sticky navigation.
   useEffect(() => {
-    if (state.kind !== "ready") return;
-    if (!section) return;
-    bodyRef.current?.querySelector(`[id="${CSS.escape(section)}"]`)?.scrollIntoView({ block: "start" });
-  }, [state, section]);
+    if (state.kind !== "ready" || state.page !== page || showingResults) return;
+    const previous = applied.current;
+    const samePlace = previous?.page === page && previous.section === section;
+    if (samePlace && previous.pick === pick) return;
+    applied.current = { page, section, pick };
+    const found = section ? document.getElementById(section) : null;
+    const target = found && bodyRef.current?.contains(found) ? found : null;
+    if (surface === "panel") {
+      if (target && target.tagName !== "H1") target.scrollIntoView({ block: "start" });
+      else if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      return;
+    }
+    if (!target) return;
+    if (samePlace) {
+      window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - stickyNavBottom() - 16 });
+    } else {
+      target.scrollIntoView({ block: "start" });
+    }
+  }, [state, page, section, pick, showingResults, surface]);
+
+  // A new search shows its best matches first, wherever the text was scrolled to.
+  useEffect(() => {
+    if (showingResults && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [query, showingResults]);
 
   const hits = useMemo(() => searchHelp(MEMBER_HELP_SEARCH_INDEX, query, titleOf), [query]);
 
@@ -92,22 +141,24 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
   const meta = page === "" ? null : findMemberHelpPage(page);
   const category = meta?.supportCategory ?? "other";
 
-  return (
-    <div className="space-y-5">
-      <label className="relative block">
-        <span className="sr-only">Search help</span>
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search help"
-          data-testid="member-help-search"
-          className="w-full rounded-sm border border-border bg-background py-2 pl-9 pr-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        />
-      </label>
+  const searchBox = (
+    <label className="relative block">
+      <span className="sr-only">Search help</span>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search help"
+        data-testid="member-help-search"
+        className="w-full rounded-sm border border-border bg-background py-2 pl-9 pr-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      />
+    </label>
+  );
 
-      {query.trim().length >= 2 ? (
+  const content: ReactNode = (
+    <>
+      {showingResults ? (
         <section aria-label="Search results" data-testid="member-help-results">
           {hits.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing in help matches that. Try another word.</p>
@@ -117,7 +168,7 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
                 <li key={`${h.doc}#${h.section}`}>
                   <button
                     type="button"
-                    onClick={() => { setQuery(""); onHelpNavigate(h.doc, h.section); }}
+                    onClick={() => { setQuery(""); setPick((n) => n + 1); onHelpNavigate(h.doc, h.section); }}
                     className="w-full rounded-sm border border-border p-3 text-left hover:border-primary/60"
                   >
                     <span className="block text-xs uppercase tracking-wide text-muted-foreground">{h.docTitle}</span>
@@ -156,7 +207,7 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
             )}
             {state.kind === "ready" && (
               // Generated at build time from docs/manual/help/, with nothing executable (the generator asserts it).
-              <div className={PROSE} onClick={onBodyClick} dangerouslySetInnerHTML={{ __html: state.html }} />
+              <div className={surface === "panel" ? PANEL_PROSE : PROSE} onClick={onBodyClick} dangerouslySetInnerHTML={{ __html: state.html }} />
             )}
           </div>
 
@@ -205,6 +256,32 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
           )}
         </>
       )}
+    </>
+  );
+
+  if (surface === "page") {
+    return (
+      <div className="space-y-5">
+        {searchBox}
+        {content}
+      </div>
+    );
+  }
+
+  // The panel: the topic and search stay pinned above the one region that scrolls (Issue #1623).
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 space-y-3 border-b border-border pb-4" data-testid="member-help-header">
+        {page !== "" && (
+          <h1 className={TITLE} data-testid="member-help-title">
+            {titleOf(page)}
+          </h1>
+        )}
+        {searchBox}
+      </div>
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pt-4" data-testid="member-help-scroll">
+        {content}
+      </div>
     </div>
   );
 }

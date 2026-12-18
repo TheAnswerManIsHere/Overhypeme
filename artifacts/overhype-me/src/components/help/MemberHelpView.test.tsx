@@ -1,9 +1,9 @@
 /**
- * @purpose Proves a member help page shows its loading and "help couldn't load" states, renders the page's text, moves within help on a help link, leaves for the site on a site link, finds sections by search, and ends with "Still stuck? Contact us" opening the contact page with that page's category (launch Phase 13, increment 5).
+ * @purpose Proves a member help page shows its loading and "help couldn't load" states, renders the page's text (in the panel under a pinned title and search, Issue #1623), shows where the member asked to go (a repeat search pick included, Issue #1507's gap), moves within help on a help link, leaves for the site on a site link, finds sections by search, and ends with "Still stuck? Contact us" opening the contact page with that page's category (launch Phase 13, increment 5).
  * @subsystem public-site
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 
 const load = vi.fn();
 vi.mock("@/generated/memberHelp/content", () => ({ loadMemberHelpContent: (slug: string) => load(slug) }));
@@ -30,19 +30,39 @@ vi.mock("wouter", () => ({
 
 import { MemberHelpView } from "./MemberHelpView";
 
-const HTML = `<h1 id="signing-in">Signing in</h1><p>See <a href="/help/credits-and-membership#what-a-credit-buys" data-help-page="credits-and-membership" data-help-fragment="what-a-credit-buys">credits</a> or <a href="/pricing" data-app-link="/pricing">pricing</a>.</p>`;
+const HTML = `<h1 id="signing-in">Signing in</h1><p>Sign in with your email. See <a href="/help/credits-and-membership#what-a-credit-buys" data-help-page="credits-and-membership" data-help-fragment="what-a-credit-buys">credits</a> or <a href="/pricing" data-app-link="/pricing">pricing</a>.</p>`;
 
+/** A long page with a section partway down, the search fixture's destination. */
+const CREDITS = `<h1 id="credits-and-membership">Credits and membership</h1><p>Credits pay for pictures.</p><h2 id="what-a-credit-buys">What a credit buys</h2><p>One picture.</p>`;
+
+let scrolledInto: Element[];
 beforeEach(() => {
   load.mockReset();
   setLocation.mockReset();
-  Element.prototype.scrollIntoView = vi.fn();
+  scrolledInto = [];
+  Element.prototype.scrollIntoView = vi.fn(function (this: Element) { scrolledInto.push(this); });
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 
-function view(page = "signing-in") {
+function view(page = "signing-in", section = "", surface: "panel" | "page" = "panel") {
   const onHelpNavigate = vi.fn();
   const onLeave = vi.fn();
-  render(<MemberHelpView surface="panel" page={page} section="" onHelpNavigate={onHelpNavigate} onLeave={onLeave} />);
-  return { onHelpNavigate, onLeave };
+  const utils = render(<MemberHelpView surface={surface} page={page} section={section} onHelpNavigate={onHelpNavigate} onLeave={onLeave} />);
+  const rerender = (nextSection: string, nextPage = page) =>
+    utils.rerender(<MemberHelpView surface={surface} page={nextPage} section={nextSection} onHelpNavigate={onHelpNavigate} onLeave={onLeave} />);
+  return { onHelpNavigate, onLeave, rerender };
+}
+
+/** Records every value the panel's scrolling region's scrollTop is set to (jsdom does not scroll). */
+function watchScrollTop(): number[] {
+  const set: number[] = [];
+  Object.defineProperty(screen.getByTestId("member-help-scroll"), "scrollTop", { configurable: true, get: () => 0, set: (v: number) => { set.push(v); } });
+  return set;
+}
+
+async function pickFromSearch(word: string, result: string) {
+  fireEvent.change(screen.getByTestId("member-help-search"), { target: { value: word } });
+  fireEvent.click(await screen.findByText(result));
 }
 
 describe("MemberHelpView", () => {
@@ -52,7 +72,8 @@ describe("MemberHelpView", () => {
     view();
     expect(screen.getByText("Loading help…")).toBeTruthy();
     resolve({ html: HTML });
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Signing in" })).toBeTruthy());
+    // The article's own text, not the title: the pinned title comes from the manifest and shows before it.
+    await screen.findByText(/Sign in with your email/);
   });
 
   it("says help couldn't load, and tries again", async () => {
@@ -60,7 +81,77 @@ describe("MemberHelpView", () => {
     view();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Help couldn't load/));
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Signing in" })).toBeTruthy());
+    await screen.findByText(/Sign in with your email/);
+  });
+
+  it("pins the topic's title and search above the scrolling text in the panel, and the index under the panel's own title", async () => {
+    load.mockResolvedValue({ html: HTML });
+    view();
+    const header = screen.getByTestId("member-help-header");
+    expect(header.querySelector("h1")?.textContent).toBe("Signing in");
+    expect(header.contains(screen.getByTestId("member-help-search"))).toBe(true);
+    await screen.findByText(/Sign in with your email/);
+    expect(screen.getByTestId("member-help-scroll").contains(screen.getByTestId("member-help-body"))).toBe(true);
+    cleanup();
+    view("");
+    expect(screen.getByTestId("member-help-header").querySelector("h1")).toBeNull();
+  });
+
+  it("keeps the /help page as one flow, with no pinned header", async () => {
+    load.mockResolvedValue({ html: HTML });
+    view("signing-in", "", "page");
+    await screen.findByText(/Sign in with your email/);
+    expect(screen.queryByTestId("member-help-header")).toBeNull();
+    expect(screen.queryByTestId("member-help-scroll")).toBeNull();
+  });
+
+  it("in the panel, brings a section into view, and starts at the top for no section, the page's title, or a missing anchor", async () => {
+    load.mockResolvedValue({ html: CREDITS });
+    const { rerender } = view("credits-and-membership", "what-a-credit-buys");
+    await waitFor(() => expect(scrolledInto.map((e) => e.id)).toEqual(["what-a-credit-buys"]));
+    for (const section of ["", "credits-and-membership", "no-such-anchor"]) {
+      const tops = watchScrollTop();
+      rerender(section);
+      await waitFor(() => expect(tops).toContain(0));
+    }
+    expect(scrolledInto).toHaveLength(1);
+  });
+
+  it("brings the open section back into view when it is picked again from search, but not when a search is just cleared", async () => {
+    load.mockResolvedValue({ html: CREDITS });
+    const { onHelpNavigate } = view("credits-and-membership", "what-a-credit-buys");
+    await waitFor(() => expect(scrolledInto).toHaveLength(1));
+    fireEvent.change(screen.getByTestId("member-help-search"), { target: { value: "picture" } });
+    await screen.findByTestId("member-help-results");
+    fireEvent.change(screen.getByTestId("member-help-search"), { target: { value: "" } });
+    await screen.findByText("One picture.");
+    expect(scrolledInto).toHaveLength(1);
+    await pickFromSearch("picture", "What a credit buys");
+    expect(onHelpNavigate).toHaveBeenCalledWith("credits-and-membership", "what-a-credit-buys");
+    await waitFor(() => expect(scrolledInto.map((e) => e.id)).toEqual(["what-a-credit-buys", "what-a-credit-buys"]));
+  });
+
+  it("shows a new search from its first result, wherever the text was scrolled to", async () => {
+    load.mockResolvedValue({ html: CREDITS });
+    view("credits-and-membership");
+    await screen.findByText("One picture.");
+    const tops = watchScrollTop();
+    fireEvent.change(screen.getByTestId("member-help-search"), { target: { value: "picture" } });
+    await screen.findByTestId("member-help-results");
+    expect(tops).toContain(0);
+  });
+
+  it("on a /help page, lands a repeat pick clear of the site's navigation, and otherwise navigates as before", async () => {
+    load.mockResolvedValue({ html: CREDITS });
+    const { rerender } = view("credits-and-membership", "no-such-anchor", "page");
+    await screen.findByText("One picture.");
+    rerender("what-a-credit-buys");
+    await waitFor(() => expect(scrolledInto.map((e) => e.id)).toEqual(["what-a-credit-buys"]));
+    // An unknown fragment, and the first landing, never move the window themselves.
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    await pickFromSearch("picture", "What a credit buys");
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledTimes(1));
+    expect(scrolledInto).toHaveLength(1);
   });
 
   it("moves within help on a help link, and leaves for the site on a site link", async () => {

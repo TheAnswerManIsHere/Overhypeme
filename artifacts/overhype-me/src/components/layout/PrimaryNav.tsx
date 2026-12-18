@@ -35,7 +35,7 @@ export function PrimaryNav() {
   return (
     <>
       {/* Tablet+ horizontal row, sits beneath the top header */}
-      <div className="hidden md:flex sticky top-16 z-40 w-full bg-background/95 backdrop-blur border-b border-border">
+      <div data-sticky-nav className="hidden md:flex sticky top-16 z-40 w-full bg-background/95 backdrop-blur border-b border-border">
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-1 h-11">
             {DESTINATIONS.map(({ href, label, Icon }) => {
