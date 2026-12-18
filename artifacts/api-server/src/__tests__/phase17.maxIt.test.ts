@@ -44,7 +44,7 @@ const PREFIX = `t-maxit-${randomUUID().slice(0, 6)}-`;
 const storage = new ObjectStorageService();
 const factIds: number[] = [];
 let factId = 0;
-const SRC = { width: 40, height: 24 };
+const SRC = { width: 640, height: 512 };
 
 const token = async () => Number((await db.execute<{ t: string }>(sql`SELECT nextval('membership_source_state_seq') AS t`)).rows[0]!.t);
 
@@ -168,10 +168,11 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
   describe("the recipe", () => {
     it("accepts exactly the intended size and ratio, within the tolerance", () => {
-      assert.equal(resultSizeOk(SRC, { width: SRC.width * 3, height: SRC.height * 3 }, 3), true);
-      assert.equal(resultSizeOk(SRC, { width: SRC.width * 3 + 1, height: SRC.height * 3 - 1 }, 3), true, "rounding at the upscaler");
-      assert.equal(resultSizeOk(SRC, { width: SRC.width * 3 + 7, height: SRC.height * 3 }, 3), false);
-      assert.equal(resultSizeOk(SRC, { width: SRC.width * 2, height: SRC.height * 2 }, 3), false, "the wrong factor");
+      const want = { width: SRC.width * 3, height: SRC.height * 3 };
+      assert.equal(resultSizeOk(want, { width: SRC.width * 3, height: SRC.height * 3 }), true);
+      assert.equal(resultSizeOk(want, { width: SRC.width * 3 + 1, height: SRC.height * 3 - 1 }), true, "rounding at the upscaler");
+      assert.equal(resultSizeOk(want, { width: SRC.width * 3 + 7, height: SRC.height * 3 }), false);
+      assert.equal(resultSizeOk(want, { width: SRC.width * 2, height: SRC.height * 2 }), false, "the wrong factor");
     });
     it("counts by the membership month, or by the UTC day for an account with no recorded start", () => {
       const since = new Date("2026-01-15T10:00:00Z");

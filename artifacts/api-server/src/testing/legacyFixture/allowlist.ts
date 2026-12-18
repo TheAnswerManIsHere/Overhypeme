@@ -437,6 +437,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       imageSource: "shape:imageSource",
       // 0204: the fixture predates Someone Else, so every meme takes the default (false).
       searchExcluded: "drop",
+      // 0240: the fixture predates the recorded watermark choice, so every meme takes null (Q2: 1).
+      watermark: "drop",
       framingTransform: "shape:framingTransform",
       isPublic: "keep",
       isLowRes: "keep",

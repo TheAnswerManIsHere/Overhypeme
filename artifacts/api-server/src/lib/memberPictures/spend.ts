@@ -15,6 +15,7 @@ import { SPEND_BACKSTOP_ERROR_CODE } from "./failures";
 import { falCallPrice } from "../falClient";
 import { perCallBoundUsd, perImagePrice, type PriceModel } from "../engines";
 import { logger } from "../logger";
+import { rateUnits } from "../enlargements/recipe";
 
 /** The gate refused a paid call for this account: the picture ends "temporarily unavailable" and its credit returns. */
 export class MemberSpendRefusedError extends Error {
@@ -77,6 +78,12 @@ const PRICE_FRESH_MS = 60 * 60_000;
  * catalogue's figure (`isEstimated: true`). Never throws (`recordCost`), and
  * never calls the pricing API from inside a render.
  */
+/** The output size a request names (`image_size` as width and height), if it names one. */
+function sizeOf(input: Record<string, unknown>): { width: number; height: number } | null {
+  const s = input["image_size"] as { width?: unknown; height?: unknown } | undefined;
+  return s && typeof s.width === "number" && typeof s.height === "number" ? { width: s.width, height: s.height } : null;
+}
+
 export async function recordEngineRequestCost(args: {
   userId: string;
   engine: PricedEngine;
@@ -95,8 +102,10 @@ export async function recordEngineRequestCost(args: {
   const published = cached && Date.now() - cached.fetchedAt.getTime() <= PRICE_FRESH_MS
     ? falCallPrice({ prices: [{ endpoint_id: args.engine.endpointId, unit_price: Number(cached.unitPrice), unit: cached.unit }] }, args.engine.endpointId, args.input)
     : null;
+  // A per-picture rate is billed by the units the request's output costs (a large Bria upscale, D3).
+  const units = cached ? rateUnits(args.engine.endpointId, cached.unit, sizeOf(args.input)) : 1;
   const priced = published != null && cached
-    ? { unitPriceAtCreation: Number(cached.unitPrice), billingUnits: /megapixel/i.test(cached.unit) ? Math.ceil(args.megapixels) : 1, computedCostUsd: published, pricingFetchedAt: cached.fetchedAt, isEstimated: false }
+    ? { unitPriceAtCreation: Number(cached.unitPrice), billingUnits: /megapixel/i.test(cached.unit) ? Math.ceil(args.megapixels) : units, computedCostUsd: published * units, pricingFetchedAt: cached.fetchedAt, isEstimated: false }
     : (() => {
         const usd = expectedCallUsd(args.engine) ?? UNPRICED_CALL_BOUND_USD;
         return { unitPriceAtCreation: usd, billingUnits: 1, computedCostUsd: usd, pricingFetchedAt: new Date(), isEstimated: true };

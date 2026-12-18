@@ -1,5 +1,5 @@
 /**
- * @purpose A maxed Overhype's two representations (Phase 17 plan 3, M7): the screen-size marked copy every inline display serves, and the larger marked copy its done run published, which only the full-screen view and a download serve. Both derive from the one done run, as does the "Maxed" indication, so they never disagree. The larger file's validator names the run, so a picture cached before it was maxed is served maxed after.
+ * @purpose A maxed Overhype's two representations (Phase 17 plan 3, M7): the screen-size marked copy every inline display serves, and the larger marked copy its done run published, which only the full-screen view and a download serve. Both derive from the one done run, as does the "Maxed" indication, so they never disagree. The larger file's validator names the run, so a picture cached before it was maxed is served maxed after. A maxed photo's one larger private copy (PLAN_PHASE17_MEME_MAXIT.md D4) is gathered and owned here too, so every place that handles a photo's files finds it.
  * @subsystem studio
  */
 import { and, eq, sql, type SQL } from "drizzle-orm";
@@ -43,3 +43,23 @@ export const enlargedFileOwnersSql = (paths: SQL): SQL =>
 
 /** The full representation's address: the full-screen view and a download fetch it. */
 export const overhypeFullImageUrl = (slug: string) => `/api/overhypes/${slug}/full`;
+
+/**
+ * The larger photo "Max it" made from the `upload_image_metadata` row in the enclosing query
+ * (PLAN_PHASE17_MEME_MAXIT.md D4): every path a photo run that has not failed names, published or not,
+ * as `enlargedPathsSql` does for an Overhype. Select it beside the photo's path wherever a photo's files
+ * are gathered; `uploadObjectPaths` requires it. Spelled with the table's own name.
+ */
+export const photoEnlargedPathsSql = sql<string[]>`(SELECT coalesce(array_agg(e.enlarged_path ORDER BY e.enlarged_path), ARRAY[]::text[]) FROM picture_enlargements e WHERE e.photo_path = upload_image_metadata.object_path AND e.state <> 'failed' AND e.enlarged_path IS NOT NULL)`;
+
+/** Every stored file of an uploaded photo: the photo itself and the larger copy "Max it" made of it (D4). */
+export function uploadObjectPaths(row: { objectPath: string; enlargedPaths: readonly string[] | null }): string[] {
+  return [row.objectPath, ...(row.enlargedPaths ?? [])];
+}
+
+/**
+ * The photos (`upload_image_metadata.object_path`) whose larger copy is any of `paths` (a SQL list of path
+ * values): the photo counterpart of `enlargedFileOwnersSql`, for every path-to-owner lookup (D4, D7).
+ */
+export const enlargedPhotoOwnersSql = (paths: SQL): SQL =>
+  sql`(SELECT e.photo_path FROM picture_enlargements e WHERE e.enlarged_path IN (${paths}) AND e.state <> 'failed' AND e.photo_path IS NOT NULL)`;
