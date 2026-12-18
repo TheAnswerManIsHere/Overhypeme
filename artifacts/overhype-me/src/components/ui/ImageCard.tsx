@@ -38,6 +38,8 @@ export interface ImageCardProps {
   href?: string;
   /** With no `href`, a tap opens the picture whole in the site's modal, under this heading. */
   modalTitle?: string;
+  /** What that modal shows, when not `src`: a larger representation (a maxed meme's, PLAN_PHASE17_MEME_MAXIT.md D9). */
+  modalSrc?: string;
   /** What it is, in the menu's name and the share button's: "meme", "Overhype", "photo". */
   noun?: string;
   /** An AI picture: the "Made with AI" label, which a thumbnail always shows. */
@@ -184,6 +186,7 @@ export function ImageCard({
   isAuthProtected = false,
   href,
   modalTitle = "The picture",
+  modalSrc,
   noun = "picture",
   madeWithAi = false,
   isPrivate = false,
@@ -201,6 +204,9 @@ export function ImageCard({
   testId,
 }: ImageCardProps) {
   const displaySrc = useBlobSrc(src, isAuthProtected);
+  // Read only when it differs: a tile without one fetches its picture once.
+  const modalBlobSrc = useBlobSrc(modalSrc ?? "", isAuthProtected);
+  const modalDisplaySrc = modalSrc ? modalBlobSrc : displaySrc;
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -355,7 +361,7 @@ export function ImageCard({
         <DeleteConfirmDialog open onOpenChange={setConfirmingDelete} kind={deleteKind} onConfirm={onDelete} />
       )}
       {modalOpen && !href && displaySrc && (
-        <PictureModal open onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} src={displaySrc} alt={alt} testId="tile-modal" />
+        <PictureModal open onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} src={modalDisplaySrc ?? displaySrc} alt={alt} testId="tile-modal" />
       )}
     </div>
   );

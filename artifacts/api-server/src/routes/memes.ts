@@ -1,4 +1,6 @@
 import { publishedLargerMemeIdSql, publishedLargerMemeSql } from "../lib/enlargements/memes";
+import { memeMaxItView, startMaxItFromMeme } from "../lib/enlargements/memeMaxIt";
+import { EnlargementRefusedError, EnlargementSourceUnreadableError } from "../lib/enlargements/start";
 import { memeMadeWithAi } from "../lib/madeWithAi";
 import { can, requireFeature } from "../lib/featureAccess";
 import { settleItemStatus, statusAnswer, withItemStatus } from "../lib/itemStatus";
@@ -231,7 +233,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   if (!isPermalinkSlugShape(slug)) { res.status(404).json({ error: "Meme not found", code: "BAD_ADDRESS" }); return; }
 
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme"), largerPath: publishedLargerMemeSql })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -306,7 +308,14 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   }
 
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
-  const viewerSet = (await getViewerReactions(viewerId, "meme", [meme.id])).get(meme.id);
+  const maxed = meme.largerPath != null;
+  const [viewerReactions, maxIt] = await Promise.all([
+    getViewerReactions(viewerId, "meme", [meme.id]),
+    // "Max it" (PLAN_PHASE17_MEME_MAXIT.md D8): everyone learns whether the larger file is published; its
+    // owner, from the one rule the press enforces, where both steps stand and whether a press would start.
+    memeMaxItView(req, meme, maxed),
+  ]);
+  const viewerSet = viewerReactions.get(meme.id);
 
   res.json({
     id: meme.id,
@@ -330,6 +339,11 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     isNsfw: meme.isNsfw ?? false,
     imageTransform: meme.imageTransform ?? null,
     imageSource: meme.imageSource ?? null,
+    // The page and every inline display keep `imageUrl`; only the full-screen view and a download open
+    // `fullImageUrl`, the larger file once it is published (D5, D9; Intent 7).
+    maxed,
+    fullImageUrl: `/api/memes/${meme.permalinkSlug}/full`,
+    maxIt,
   });
 });
 
@@ -606,6 +620,44 @@ router.get("/memes/:slug/full", async (req: Request, res: Response) => {
 // from Recently deleted for the restore window; the content purger removes
 // its row and its file after that (plan S2, jobs/contentPurger.ts). Its photo
 // is untouched (S14).
+/** A press of "Max it" on a meme (D2): a fresh request id per press, resent as is after a lost response. */
+const memeMaxBody = z.object({ requestId: z.string().uuid(), override: z.boolean().optional() }).strict();
+
+router.post("/memes/:slug/max", async (req: Request, res: Response) => {
+  if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
+  setNoStore(res);
+  const slug = String(req.params["slug"] ?? "").trim();
+  const parsed = memeMaxBody.safeParse(req.body);
+  if (!isPermalinkSlugShape(slug) || !parsed.success) { res.status(400).json({ error: "A request id is required" }); return; }
+  const [meme] = await db
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
+    .from(memesTable)
+    .where(eq(memesTable.permalinkSlug, slug))
+    .limit(1);
+  if (!meme) { res.status(404).json({ error: "Meme not found" }); return; }
+  try {
+    const started = await startMaxItFromMeme({ req, meme, requestId: parsed.data.requestId, override: parsed.data.override === true });
+    res.status(202).json(started);
+  } catch (err) {
+    if (err instanceof EnlargementSourceUnreadableError) {
+      res.status(503).json({ error: "This picture can't be read just now. Try again in a moment.", code: "MAX_IT_RETRY" });
+      return;
+    }
+    if (err instanceof EnlargementRefusedError) {
+      if (err.reason === "not_found") { res.status(404).json({ error: "Meme not found" }); return; }
+      res.status(403).json({
+        error: "This meme can't be maxed now",
+        code: "MAX_IT_REFUSED",
+        reason: err.reason,
+        ...(err.reason === "not_entitled" ? { upgradeRequired: true, feature: "max_it" } : {}),
+        renewsAt: err.renewsAt?.toISOString() ?? null,
+      });
+      return;
+    }
+    throw err;
+  }
+});
+
 router.delete("/memes/:slug", async (req: Request, res: Response) => {
   if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
   const slug = req.params["slug"] as string;

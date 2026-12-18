@@ -78,8 +78,12 @@ export const publishedLargerMemeIdSql = sql<number | null>`(SELECT x.id FROM mem
  * one a redraw rechecks before it publishes. A row that failed because the meme or source left is neither
  * counted nor waited on: a restored meme or source is owed its file at once.
  */
-function eligibleRedrawsSql(scope: SQL, owed: boolean): SQL {
-  const notOwed = owed
+function eligibleRedrawsSql(scope: SQL, owed: boolean | "manual"): SQL {
+  // A member's own "Try again" after the free retries ran out (D8) waits for no delay and counts no failures.
+  const notOwed = owed === "manual"
+    ? sql`
+      AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state <> 'failed')`
+    : owed
     ? sql`
       AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state <> 'failed')
       AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state = 'failed'
@@ -115,12 +119,13 @@ const scopeSql = (scope: RedrawScope): SQL =>
 
 /**
  * Schedule a redraw, in `tx`, for every pair `scope` covers that is owed one: a queued row and its job
- * (D5). Called by a source run's publication, a meme's save, and the reconciliation pass. Returns the rows.
+ * (D5). Called by a source run's publication, a meme's save, and the reconciliation pass; `manual` is the
+ * owner's "Try again" once the free retries have run out (D8), which schedules one more, free. Returns the rows.
  */
-export async function scheduleMemeRedraws(tx: Executor, scope: RedrawScope, limit = 200): Promise<number[]> {
+export async function scheduleMemeRedraws(tx: Executor, scope: RedrawScope, limit = 200, manual = false): Promise<number[]> {
   const inserted = await tx.execute<{ id: number }>(sql`
     INSERT INTO meme_enlargements (meme_id, enlargement_id)
-    SELECT o.meme_id, o.enlargement_id FROM ${eligibleRedrawsSql(scopeSql(scope), true)} AS o
+    SELECT o.meme_id, o.enlargement_id FROM ${eligibleRedrawsSql(scopeSql(scope), manual ? "manual" : true)} AS o
     ORDER BY o.meme_id LIMIT ${limit}
     ON CONFLICT DO NOTHING
     RETURNING id`);
@@ -135,6 +140,25 @@ export async function scheduleMemeRedraws(tx: Executor, scope: RedrawScope, limi
 async function stillEligible(executor: Executor, memeId: number, runId: number): Promise<boolean> {
   const r = await executor.execute<{ ok: number }>(sql`SELECT 1 AS ok FROM ${eligibleRedrawsSql(sql`memes.id = ${memeId} AND e.id = ${runId}`, false)} AS o LIMIT 1`);
   return r.rows.length > 0;
+}
+
+/**
+ * Where a meme's larger file from the done run `runId` stands, for its owner's page (D8): whether the pair
+ * is eligible now, the latest row's state, and how many counted failures it has had (a "gone" failure is
+ * not counted). Read by `memeMaxItView` only.
+ */
+export async function memeRedrawState(memeId: number, runId: number): Promise<{ eligible: boolean; latest: MemeEnlargement["state"] | null; failures: number }> {
+  const x = memeEnlargementsTable;
+  const [eligible, rows] = await Promise.all([
+    stillEligible(db, memeId, runId),
+    db.select({ state: x.state, failureCode: x.failureCode }).from(x)
+      .where(and(eq(x.memeId, memeId), eq(x.enlargementId, runId))).orderBy(desc(x.id)),
+  ]);
+  return {
+    eligible,
+    latest: rows[0]?.state ?? null,
+    failures: rows.filter((r) => r.state === "failed" && r.failureCode !== MEME_ENLARGEMENT_FAILURES.gone).length,
+  };
 }
 
 // ── Ending a row ─────────────────────────────────────────────────────────

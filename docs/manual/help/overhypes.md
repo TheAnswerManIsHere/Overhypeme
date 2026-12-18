@@ -72,6 +72,10 @@ If you're Legendary, **Max it** on your Overhype's page makes a sharper, larger 
 
 You can max each of your Overhypes once, within a monthly allowance that the page shows beside the button (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends.
 
+**Max it** is on your own memes' pages too. It never enlarges the finished meme: it maxes the picture the meme was made from (your Overhype, or your photo, your profile photo included), then redraws the meme from the larger picture with the same words, framing and marks. Every meme of yours from that picture gets a larger full-screen view and download, earlier and later ones alike, for free; the picture itself counts once against your allowance, whichever page you maxed it from. Your photo itself is kept as it is. Memes made before Max it worked on memes can't be maxed.
+
+Some pictures don't need it. A picture under 512 pixels on its shorter side is too small to max. One already 3,000 pixels or more on its shorter side doesn't need it, though you can choose **Max it anyway**; at 24 megapixels or more there's no override. Nothing Max it makes is ever larger than 36 megapixels.
+
 ## Something's wrong with my picture
 
 What happens depends on what went wrong:

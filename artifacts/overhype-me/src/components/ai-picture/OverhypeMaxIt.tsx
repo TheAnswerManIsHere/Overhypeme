@@ -17,17 +17,25 @@ import { formatShortDate } from "@/lib/formatDate";
 import { maxItFactorWords } from "@workspace/api-zod";
 import { MaxItRefusedError, pictureKeys, startMaxIt, type MaxItReason, type OverhypeMaxIt as MaxIt } from "./pictureApi";
 
-/** The words for a "Max it" the rule refuses, by its reason. Null: say nothing. */
-export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"]): string | null {
+/** The words for a "Max it" the rule refuses, by its reason, on an Overhype's page or a meme's. Null: say nothing. */
+export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"], on: "overhype" | "meme" = "overhype"): string | null {
   const when = renewsAt ? formatShortDate(renewsAt) : null;
+  const item = on === "meme" ? "meme" : "Overhype";
   switch (reason) {
     case "over_limit":
-      return `You've maxed ${allowance?.limit ?? "your"} Overhypes this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
+      return `You've maxed ${allowance?.limit ?? "your"} ${on === "meme" ? "pictures" : "Overhypes"} this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
     case "ai_paused": return "Max it is paused for a moment. Please try again later.";
-    case "not_available": return "This Overhype can't be maxed while its fact is off the site.";
+    case "not_available": return on === "meme"
+      ? "This meme's picture can't be maxed: it's no longer available to use."
+      : "This Overhype can't be maxed while its fact is off the site.";
     case "off":
     case "location":
-    case "account": return "This Overhype is of someone else, and pictures of someone else can't be maxed here right now.";
+    case "account": return `This ${item} is of someone else, and pictures of someone else can't be maxed here right now.`;
+    // The size rule (D3): the words David chose for a small picture (Q5: 2), "not needed" for a large one.
+    case "too_small": return "This picture is too small to max.";
+    case "not_needed": return "This picture is already large, so maxing it isn't needed. You can still max it if you like.";
+    case "not_needed_final": return "This picture is already large, so maxing it isn't needed.";
+    case "before_max_it": return "This meme was made before Max it for memes, so it can't be maxed.";
     default: return null;
   }
 }
@@ -48,18 +56,20 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  // "Max it anyway": the confirmation was opened past a "not needed" answer (D3).
+  const [override, setOverride] = useState(false);
   // One request id per confirmation: a resend after a lost answer is the same run.
   const requestId = useRef<string | null>(null);
   if (!maxIt) return null;
 
-  const open = () => { requestId.current = newRequestId(); setConfirming(true); };
+  const open = (anyway = false) => { requestId.current = newRequestId(); setOverride(anyway); setConfirming(true); };
   const refresh = () => queryClient.invalidateQueries({ queryKey: pictureKeys.overhype(slug) });
 
   const start = async () => {
     if (!requestId.current) requestId.current = newRequestId();
     setBusy(true);
     try {
-      await startMaxIt(slug, requestId.current);
+      await startMaxIt(slug, requestId.current, override);
       setConfirming(false);
       requestId.current = null;
     } catch (err) {
@@ -106,7 +116,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
           {maxIt.available && (
             <div className="flex items-center gap-2">
               <PausedWhenReadOnly className="w-full">
-                <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-max-it-open">
+                <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => open()} data-testid="overhype-max-it-open">
                   <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.run === "failed" ? "Try Max it again" : "Max it"}
                 </Button>
               </PausedWhenReadOnly>
@@ -114,7 +124,14 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
             </div>
           )}
           {line && <p className="text-sm text-muted-foreground" data-testid="overhype-max-it-unavailable">{line}</p>}
-          {maxIt.available && allowanceLine && <p className="font-mono text-xs text-muted-foreground" data-testid="overhype-max-it-allowance">{allowanceLine}</p>}
+          {maxIt.canOverride && (
+            <PausedWhenReadOnly className="w-full">
+              <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => open(true)} data-testid="overhype-max-it-anyway">
+                <Expand className="h-4 w-4" aria-hidden="true" /> Max it anyway
+              </Button>
+            </PausedWhenReadOnly>
+          )}
+          {(maxIt.available || maxIt.canOverride) && allowanceLine && <p className="font-mono text-xs text-muted-foreground" data-testid="overhype-max-it-allowance">{allowanceLine}</p>}
         </>
       )}
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
@@ -123,7 +140,9 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
             <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this Overhype?</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
-                <p>We make a sharper version, {maxItFactorWords()} as wide and tall. Its full-screen view and its download become that version, for everyone who can see it. The page itself looks the same.</p>
+                <p>{override
+                  ? "This picture is already large. We make a sharper version anyway, as large as Max it makes any picture."
+                  : `We make a sharper version, ${maxItFactorWords()} as wide and tall.`} Its full-screen view and its download become that version, for everyone who can see it. The page itself looks the same.</p>
                 <p>There's no way back to the current version afterwards. If you want to keep it, download it first.</p>
                 {maxIt.allowance && <p>This uses 1 of your {maxIt.allowance.limit} this {maxIt.allowance.per}.</p>}
               </div>

@@ -19,6 +19,8 @@ import { readStoredOrMissing } from "../reports/handlingCopies";
 import { enlargementAllowance } from "./allowance";
 import { ENLARGEMENT_OUTPUT_FORMAT, ENLARGEMENT_QUEUE, endpointsFor, plannedEnlargement, sizeRefuses, sizeVerdict, type Size, type SizeVerdict } from "./recipe";
 import { drawnSize } from "./sourcePicture";
+import { userOwnsUpload } from "../uploadOwnership";
+import { isPhotoConfirmed } from "../photoConfirmation";
 import type { Executor } from "../visualConceptOwner";
 
 /** Why a run cannot start, as the route answers it and the page words it. */
@@ -29,7 +31,9 @@ export type EnlargementRefusal =
   | SomeoneElseRefusal
   | SizeVerdict
   | "over_limit"
-  | "ai_paused";
+  | "ai_paused"
+  /** A meme saved before its watermark choice was recorded: never redrawn, so never maxed from (Q2: 1). */
+  | "before_max_it";
 
 export class EnlargementRefusedError extends Error {
   constructor(readonly reason: EnlargementRefusal, readonly renewsAt: Date | null = null) {
@@ -54,12 +58,43 @@ const storage = new ObjectStorageService();
  * cannot decode, is `not_available`; one unreadable now throws `EnlargementSourceUnreadableError`.
  */
 export async function sourceSizeOf(objectPath: string): Promise<Size> {
+  const known = sizeCache.get(objectPath);
+  if (known) return known;
   const stored = await readStoredOrMissing(storage, objectPath);
   if (stored === "missing") throw new EnlargementRefusedError("not_available");
   if (!stored) throw new EnlargementSourceUnreadableError(objectPath);
   const size = await drawnSize(stored.bytes);
   if (!size) throw new EnlargementRefusedError("not_available");
+  rememberSize(objectPath, size);
   return size;
+}
+
+/**
+ * Sizes already read, by path. A stored file is written once and never rewritten, so a path's size never
+ * changes and this can never be stale; it only spares the page a second decode of the same file.
+ */
+const sizeCache = new Map<string, Size>();
+const SIZE_CACHE_LIMIT = 1_000;
+function rememberSize(objectPath: string, size: Size): void {
+  if (sizeCache.size >= SIZE_CACHE_LIMIT) sizeCache.delete(sizeCache.keys().next().value!);
+  sizeCache.set(objectPath, size);
+}
+
+/**
+ * The size rule's verdict for a page to show before a press (D3, D8), or null when the file cannot be read
+ * now (the press then decides). `recorded` is a size stored at upload: the rule reads only the shorter
+ * side and the area, which a quarter turn of orientation and an animation's first frame leave unchanged,
+ * so a recorded size answers it as the renderer's would; an avatar records 0 × 0, and is read from its file.
+ */
+export async function sizeVerdictFor(objectPath: string, recorded?: Size | null): Promise<{ verdict: SizeVerdict | null } | null> {
+  if (recorded && recorded.width > 0 && recorded.height > 0) return { verdict: sizeVerdict(recorded) };
+  try {
+    return { verdict: sizeVerdict(await sourceSizeOf(objectPath)) };
+  } catch (err) {
+    if (err instanceof EnlargementSourceUnreadableError) return null;
+    if (err instanceof EnlargementRefusedError) return null;
+    throw err;
+  }
 }
 
 /** The run the member's request names or holds: the route answers it as is. */
@@ -80,6 +115,13 @@ async function runByRequest(userId: string, requestId: string, executor: Executo
 export async function activeRunOf(imageId: number, executor: Executor = db): Promise<StartedRun | null> {
   const t = pictureEnlargementsTable;
   const [r] = await executor.select(runColumns).from(t).where(and(eq(t.imageId, imageId), inArray(t.state, [...ACTIVE_ENLARGEMENT_STATES]))).limit(1);
+  return r ?? null;
+}
+
+/** The photo's one queued, running or done run, if it has one (D1: one run per photo path, as per picture). */
+export async function activeRunOfPhoto(photoPath: string, executor: Executor = db): Promise<StartedRun | null> {
+  const t = pictureEnlargementsTable;
+  const [r] = await executor.select(runColumns).from(t).where(and(eq(t.photoPath, photoPath), inArray(t.state, [...ACTIVE_ENLARGEMENT_STATES]))).limit(1);
   return r ?? null;
 }
 
@@ -136,9 +178,26 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
   // The size decides before anything is reserved (D3): an Overhype is about 1,024 px a side, so in
   // practice it is never too small or not needed, but the rule is the one every source passes.
   const size = await sourceSizeOf(picture.storagePath);
+
+  return reserveRun({ userId, requestId, source: { kind: "overhype", imageId: picture.id }, factId: picture.factId, size, override: input.override === true }, now);
+}
+
+/** What a run enlarges, as it is reserved: an Overhype by its row, or a photo by its stored path. */
+type RunSource = { kind: "overhype"; imageId: number } | { kind: "photo"; photoPath: string };
+
+const activeRunOfSource = (source: RunSource, executor: Executor) =>
+  source.kind === "overhype" ? activeRunOf(source.imageId, executor) : activeRunOfPhoto(source.photoPath, executor);
+
+/**
+ * The size rule, then the reservation of the source's one run and a place in the member's allowance under
+ * the account's lock, with the job enqueued in the same transaction: the one tail every start shares, so an
+ * Overhype's page and a meme's can never reserve two runs, or two places, for one source (D1).
+ */
+async function reserveRun(input: { userId: string; requestId: string; source: RunSource; factId: number | null; size: Size; override: boolean }, now: Date): Promise<StartedRun> {
+  const { userId, requestId, source, size } = input;
   const verdict = sizeVerdict(size);
-  if (sizeRefuses(verdict, input.override === true)) throw new EnlargementRefusedError(verdict!);
-  const planned = plannedEnlargement(size);
+  if (sizeRefuses(verdict, input.override)) throw new EnlargementRefusedError(verdict!);
+  const { factor, output } = plannedEnlargement(size);
 
   // The membership month the allowance counts in is stable: a missing start is recorded first, as the redo does.
   await ensureLegendaryStart(userId, now);
@@ -146,17 +205,17 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
   return db.transaction(async (tx) => {
     await lockAccountForSpend(userId, tx);
     // Under the lock nothing else of this account's can reserve: these reads decide.
-    const again = (await runByRequest(userId, requestId, tx)) ?? (await activeRunOf(picture.id, tx));
+    const again = (await runByRequest(userId, requestId, tx)) ?? (await activeRunOfSource(source, tx));
     if (again) return again;
     const allowance = await enlargementAllowance(userId, tx, now);
     if (allowance.used >= allowance.limit) throw new EnlargementRefusedError("over_limit", allowance.renewsAt);
-    const { factor, output } = planned;
     const [run] = await tx.insert(pictureEnlargementsTable).values({
-      sourceKind: "overhype",
-      imageId: picture.id,
+      sourceKind: source.kind,
+      imageId: source.kind === "overhype" ? source.imageId : null,
+      photoPath: source.kind === "photo" ? source.photoPath : null,
       userId,
       attemptId: null,
-      factId: picture.factId,
+      factId: input.factId,
       requestId,
       state: "queued",
       periodRef: allowance.periodRef,
@@ -172,4 +231,44 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
       enqueueJob({ queue: ENLARGEMENT_QUEUE, payload: { enlargementId: run!.id }, dedupeKey: `enlargement:${run!.id}` }, tx));
     return run!;
   });
+}
+
+/**
+ * The photo a meme was made from, as Max it may enlarge it (D2, Q1: 1): the member's own live, unrestricted,
+ * plain upload (never a friend's photo), carrying their confirmation. Null when it is not; the meme's own
+ * checks are the caller's.
+ */
+export async function maxablePhotoRefusal(userId: string, photoPath: string): Promise<"not_available" | null> {
+  if (!(await userOwnsUpload(photoPath, userId))) return "not_available";
+  if (!(await isPhotoConfirmed(userId, photoPath))) return "not_available";
+  return null;
+}
+
+/**
+ * Start the run on the uploaded photo at `photoPath` a meme of `userId`'s was made from (D1, D2, D4), or
+ * answer the run that already exists. The meme's own checks (owner, live, unrestricted, a recorded
+ * watermark choice) are the caller's; this checks the photo, the entitlement, the pause, the size and the
+ * allowance, in the order an Overhype's start does. Throws `EnlargementRefusedError` when the rule refuses.
+ */
+export async function startPhotoEnlargement(input: { req: Request; photoPath: string; factId: number | null; requestId: string; override?: boolean }, now = new Date()): Promise<StartedRun> {
+  const { req, photoPath, requestId } = input;
+  const userId = req.user?.id;
+  if (!userId) throw new EnlargementRefusedError("not_found");
+  const earlier = await runByRequest(userId, requestId, db);
+  if (earlier) return earlier;
+
+  const refusal = await maxablePhotoRefusal(userId, photoPath);
+  if (refusal) throw new EnlargementRefusedError(refusal);
+  const existing = await activeRunOfPhoto(photoPath);
+  if (existing) return existing;
+
+  if (!(await can(principalFromRequest(req), "max_it"))) throw new EnlargementRefusedError("not_entitled");
+  try {
+    await assertAiNotPaused();
+  } catch (err) {
+    if (isAiPaused(err)) throw new EnlargementRefusedError("ai_paused");
+    throw err;
+  }
+  const size = await sourceSizeOf(photoPath);
+  return reserveRun({ userId, requestId, source: { kind: "photo", photoPath }, factId: input.factId, size, override: input.override === true }, now);
 }

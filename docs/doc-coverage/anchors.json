@@ -4935,6 +4935,17 @@
     {
       "doc": "help/overhypes.md",
       "section": "What is \"Max it\"?",
+      "text": "Max it",
+      "occurrence": 2,
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MemeMaxIt.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What is \"Max it\"?",
       "text": "Maxed",
       "kind": "name",
       "screen": "/o/:slug",
@@ -4959,6 +4970,36 @@
       "kind": "name",
       "screen": "/o/:slug",
       "render": "artifacts/overhype-me/src/components/upgrade/UpgradeOfferButton.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What is \"Max it\"?",
+      "text": "Max it anyway",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MemeMaxIt.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Max it",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MemeMaxIt.tsx",
+      "channel": "text",
+      "count": 2
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Maxed",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/MaxedLabel.tsx",
       "channel": "text",
       "count": 1
     }
