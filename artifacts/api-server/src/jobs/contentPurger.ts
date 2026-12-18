@@ -14,9 +14,9 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { aiImageIsOwnersOwn, lockOwnerContent, ownerStaying, purgeDue, type ContentTable } from "../lib/contentVisibility";
 import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { memeObjectPaths } from "../lib/storageKeys";
 import { aiImageObjectPaths, enlargedPathsSql } from "../lib/objectAccess";
 import { photoEnlargedPathsSql, uploadObjectPaths } from "../lib/enlargements/files";
+import { memeEnlargedPathsSql, memeFilePaths } from "../lib/enlargements/memes";
 
 const BATCH = 50;
 
@@ -178,11 +178,11 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
   await purgeTable({
     table: memes, key: memes.id, owner: memes.createdById, only: scope.memeIds, kind: "meme",
     destroy: async (tx, id: number) => {
-      const [row] = await tx.select({ slug: memes.permalinkSlug }).from(memes).where(eq(memes.id, id));
-      // The meme's own file only, in every key form it can use: never the
-      // photo it was made from (S14). A key it never used is absent, which
-      // counts as deleted.
-      if (row) await destroyStoredFiles(tx, storage, memeObjectPaths(row.slug));
+      const [row] = await tx.select({ slug: memes.permalinkSlug, enlargedPaths: memeEnlargedPathsSql }).from(memes).where(eq(memes.id, id));
+      // The meme's own files only, in every key form it can use, and its larger
+      // file (D5): never the photo it was made from (S14). A key it never used
+      // is absent, which counts as deleted.
+      if (row) await destroyStoredFiles(tx, storage, memeFilePaths(row));
       await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, id)));
       await tx.delete(memes).where(eq(memes.id, id));
       await dropOnPurge(tx, "meme", [id]);

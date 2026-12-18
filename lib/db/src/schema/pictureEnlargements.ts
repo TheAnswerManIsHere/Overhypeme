@@ -2,7 +2,7 @@ import { pgTable, bigserial, bigint, integer, varchar, text, uuid, numeric, json
 import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 import { userAiImagesTable } from "./userAiImages";
-import { uploadImageMetadataTable } from "./memes";
+import { memesTable, uploadImageMetadataTable } from "./memes";
 
 /** Where a "Max it" run stands (migration 0239). */
 export const ENLARGEMENT_STATES = ["queued", "running", "done", "failed"] as const;
@@ -97,3 +97,42 @@ export const pictureEnlargementsTable = pgTable("picture_enlargements", {
 ]);
 
 export type PictureEnlargement = typeof pictureEnlargementsTable.$inferSelect;
+
+/** Where a larger meme file stands (migration 0241). */
+export const MEME_ENLARGEMENT_STATES = ["queued", "running", "done", "failed"] as const;
+export type MemeEnlargementState = (typeof MEME_ENLARGEMENT_STATES)[number];
+
+/**
+ * One larger file of a meme (migration 0241; PLAN_PHASE17_MEME_MAXIT.md D5): the meme redrawn from its
+ * source's done "Max it" run (`enlargementId`) with its own frozen words, framing, ratio and recorded
+ * watermark choice. The meme's existing file is never rewritten; this file sits beside it and is what the
+ * full-screen view and a download serve once `state` is done. At most one queued, running or done row per
+ * meme and run; a failed row stays and a retry is a new row, free. `path` is named before the file is
+ * stored, so a file never published is always found and queued for deletion.
+ */
+export const memeEnlargementsTable = pgTable("meme_enlargements", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  memeId: integer("meme_id").notNull().references(() => memesTable.id, { onDelete: "cascade" }),
+  enlargementId: bigint("enlargement_id", { mode: "number" }).notNull().references(() => pictureEnlargementsTable.id, { onDelete: "cascade" }),
+  state: varchar("state", { length: 12 }).notNull().default("queued").$type<MemeEnlargementState>(),
+  path: text("path"),
+  width: integer("width"),
+  height: integer("height"),
+  attempts: integer("attempts").notNull().default(0),
+  failureCode: varchar("failure_code", { length: 48 }),
+  failureMessage: text("failure_message"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("UQ_meme_enlargements_active").on(t.memeId, t.enlargementId).where(sql`(state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying])::text[])`),
+  index("IDX_meme_enlargements_meme").on(t.memeId),
+  index("IDX_meme_enlargements_enlargement").on(t.enlargementId),
+  index("IDX_meme_enlargements_path").on(t.path).where(sql`path IS NOT NULL`),
+  index("IDX_meme_enlargements_open").on(t.updatedAt).where(sql`(state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[])`),
+  check("meme_enlargements_state_check", sql`(state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying])::text[])`),
+  check("meme_enlargements_done_check", sql`state <> 'done' OR (path IS NOT NULL AND finished_at IS NOT NULL AND width IS NOT NULL AND height IS NOT NULL)`),
+  check("meme_enlargements_ceiling_check", sql`width IS NULL OR height IS NULL OR width::bigint * height <= 36000000`),
+]);
+
+export type MemeEnlargement = typeof memeEnlargementsTable.$inferSelect;

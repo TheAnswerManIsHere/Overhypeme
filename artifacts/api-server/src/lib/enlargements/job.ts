@@ -34,6 +34,7 @@ import {
   type EnlargementEndpoint, type Size,
 } from "./recipe";
 import { drawnSource } from "./sourcePicture";
+import { scheduleMemeRedraws } from "./memes";
 import { ENLARGEMENT_FAILURES, failRun, failRunIn, type EnlargementFailureCode } from "./settlement";
 import { readStoredOrMissing } from "../reports/handlingCopies";
 import type { Executor } from "../visualConceptOwner";
@@ -377,6 +378,8 @@ export const enlargementHandler: JobHandler = {
           outputWidth: got.width, outputHeight: got.height, attemptId,
           recipe: { ...run.recipe, fellBack }, finishedAt: sql`now()` as never, updatedAt: sql`now()` as never,
         }).where(and(eq(t.id, runId), eq(t.state, "running"))).returning({ id: t.id });
+        // Every eligible meme of the source gets its larger file, scheduled with the run's done (D5).
+        if (done) await scheduleMemeRedraws(tx, { runId });
         return done ? { done: true as const } : { queued: null };
       });
       if ("done" in published) return { ok: true, result: { runId, endpoint: usedEndpoint, fellBack } };

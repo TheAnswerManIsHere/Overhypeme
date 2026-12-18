@@ -1,5 +1,5 @@
 /**
- * @purpose Which picture a report about a maxed Overhype is about (launch Phase 17, plan 3, M6): the versions recorded as served at intake, in one rule every report consumer reads (the one view to assess, the child-safety handoff, the admin preview).
+ * @purpose Which picture a report about a maxed Overhype or a meme with a larger file is about (launch Phase 17, plan 3, M6; PLAN_PHASE17_MEME_MAXIT.md D7): the versions recorded as served at intake, in one rule every report consumer reads (the one view to assess, the child-safety handoff, the admin preview).
  * @subsystem moderation
  */
 import { and, eq, isNull } from "drizzle-orm";
@@ -17,7 +17,8 @@ export interface RecordedVersion { label: string; path: string }
  * neither stands in for the other. Null for every other report, whose evidence is read as before.
  */
 export function recordedVersions(report: Pick<ContentReport, "targetKind" | "targetSnapshot">): RecordedVersion[] | null {
-  if (report.targetKind !== "overhype") return null;
+  // A meme's larger file follows the same rule (D7): recorded at intake, the larger one first.
+  if (report.targetKind !== "overhype" && report.targetKind !== "meme") return null;
   const served = (report.targetSnapshot as { served?: { screen?: string | null; full?: string | null } }).served;
   if (!served?.full) return null;
   const versions: RecordedVersion[] = [{ label: "Maxed version (full screen and download)", path: served.full }];
