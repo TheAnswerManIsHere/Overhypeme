@@ -32,6 +32,7 @@ import { logger } from "../logger";
 import { reportOperationalAlert, type AlertSource } from "../operationalAlerts";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import type { StripeApi } from "../stripeApi";
+import { envName, plainReason, sandboxName } from "./reasons";
 import { readCheckRecord, writeCheckRecord, type DeliveryCheckPatch, type DeliveryCheckResult } from "./record";
 import {
   CANARY_ATTEMPT_KEY,
@@ -122,6 +123,10 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
     logger.error({ err }, "[deliveryChecks] the heartbeat's record could not be read");
   }
   const source = deliveryCheck(CHECK).failureSource(deps.environment)!;
+  const env = envName(deps.environment);
+  const sandbox = sandboxName(deps.environment);
+  const serverLog = `The ${deps.environment} server log has the error (search "[deliveryChecks]").`;
+  const stripeOrKey = `If it repeats, check Stripe's status page and the Stripe key this environment uses for ${sandbox}.`;
   /** Writes, and keeps this run's view of the record in step with what it wrote, whether or not the write landed. */
   const save = async (patch: DeliveryCheckPatch): Promise<boolean> => {
     record = { ...(record ?? ({ checkId: CHECK } as DeliveryCheckResult)), ...patch };
@@ -158,7 +163,15 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
   // outcome cannot be established, so this hour's attempt fails at once.
   if (!recordReadable) {
     const attemptId = attemptIdFor(deps.environment, now);
-    return { outcome: await fail(attemptId, "The check's own record could not be read, so its last attempt could not be judged.") };
+    return {
+      outcome: await fail(
+        attemptId,
+        plainReason(
+          `${env}'s hourly Stripe check could not read its own saved result, so it could not tell whether its last test event arrived.`,
+          `${serverLog} Once the database answers again, the next hour's check clears this.`,
+        ),
+      ),
+    };
   }
 
   // ── 1. Judge the outstanding attempt ──────────────────────────────────────
@@ -167,12 +180,12 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
     const attemptId = record.outstandingAttemptId;
     const emittedAt = new Date(record.outstandingEmittedAt);
     const age = now.getTime() - emittedAt.getTime();
-    const evidence = await findEvidence(deps, record, attemptId);
+    const evidence = await findEvidence(deps, record, attemptId, { env, sandbox, serverLog, stripeOrKey });
     if (evidence.kind === "delivered") {
       reportedHere.delete(attemptId);
       await save({
         status: "passing",
-        reason: "Stripe's test event for this hour arrived as a signed delivery and was processed.",
+        reason: `${env}: Stripe delivered this hour's test event to this site as a signed delivery, and it was processed.`,
         failing: false,
         failingSince: null,
         lastPassAt: now,
@@ -190,7 +203,7 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
       // evidence it kept is not enough: not judged, and no failure cleared.
       await save({
         status: "interrupted",
-        reason: "The development app went to sleep before this hour's test event could be judged; it is not counted either way.",
+        reason: `${env}: the app went to sleep before this hour's test event could be judged, so this hour is not counted either way. Nothing to do; the check runs again in the next hour the app is awake.`,
         outstandingAttemptId: null,
         outstandingEmittedAt: null,
       });
@@ -210,17 +223,17 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
   const attemptId = attemptIdFor(deps.environment, now);
   try {
     const { client, liveMode } = await deps.stripe().catch((err: unknown) => {
-      throw new Refusal(`Stripe could not be reached to send the test event (${errorText(err)}).`);
+      throw new Refusal(plainReason(`${env}'s hourly Stripe check could not reach Stripe, so it sent no test event this hour.`, stripeOrKey, errorText(err)));
     });
     if (liveMode) {
       // Q2: 1 (David, 2026-12-17): live mode stays off until it is proven
       // isolated. Not a failure, and it clears none.
-      const reason = "Not running in live mode: the hourly test event is sent only in test mode until its live check is proven safe.";
+      const reason = `${env}'s hourly Stripe check is off in live mode: it sends its test event only in test mode until a live check is proven safe. Nothing to do.`;
       await save({ status: "not_running", reason, lastAttemptId: attemptId, lastAttemptAt: now, lastJudgedAt: now, livemode: true });
       return { outcome: { kind: "not_running", reason } };
     }
-    const accountId = await establishIsolation(deps, client, liveMode);
-    const customerId = await ensureCanaryCustomer(deps, client, record, accountId, liveMode);
+    const accountId = await establishIsolation(deps, client, liveMode, { env, sandbox, stripeOrKey });
+    const customerId = await ensureCanaryCustomer(deps, client, record, accountId, liveMode, { env, sandbox });
     await client.customers
       .update(
         customerId,
@@ -228,11 +241,17 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
         { idempotencyKey: attemptIdempotencyKey(attemptId, accountId, liveMode) },
       )
       .catch((err: unknown) => {
-        throw new Refusal(`Stripe refused this hour's test event (${errorText(err)}).`);
+        throw new Refusal(
+          plainReason(
+            `${env}'s hourly Stripe check could not send its test event: Stripe refused this hour's change to the check's test customer.`,
+            `Stripe's message is in the details; if it repeats, the request is in the Stripe Dashboard (Developers → Logs) for ${sandbox}.`,
+            errorText(err),
+          ),
+        );
       });
     const recorded = await save({
       status: "pending",
-      reason: "This hour's test event was sent; waiting for Stripe to deliver it.",
+      reason: `${env}: this hour's test event was sent; waiting for Stripe to deliver it (judged within 15 minutes).`,
       lastAttemptId: attemptId,
       lastAttemptAt: now,
       outstandingAttemptId: attemptId,
@@ -244,11 +263,18 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
     if (!recorded) {
       // Sent but not recorded: the next run could not find it to judge, and a
       // later hour's attempt would pass over it. Unjudgeable now is a failure.
-      return { outcome: await fail(attemptId, "This hour's test event was sent, but the check could not record it, so it cannot be judged.", { lastAttemptId: attemptId, lastAttemptAt: now }) };
+      const reason = plainReason(
+        `${env}'s hourly Stripe check sent its test event but could not save that it did, so it cannot judge whether the event arrived.`,
+        `${serverLog} The next hour's check starts fresh.`,
+      );
+      return { outcome: await fail(attemptId, reason, { lastAttemptId: attemptId, lastAttemptAt: now }) };
     }
     return { outcome: { kind: "pending", attemptId }, followUpMs: EARLY_LOOK_MS };
   } catch (err) {
-    const reason = err instanceof Refusal ? err.message : `The test event could not be sent (${errorText(err)}).`;
+    const reason =
+      err instanceof Refusal
+        ? err.message
+        : plainReason(`${env}'s hourly Stripe check hit an unexpected error and sent no test event this hour.`, serverLog, errorText(err));
     if (!(err instanceof Refusal)) logger.error({ err }, "[deliveryChecks] the heartbeat failed unexpectedly");
     return { outcome: await fail(attemptId, reason, { lastAttemptId: attemptId, lastAttemptAt: now, ...(err instanceof Refusal ? err.patch : {}) }) };
   }
@@ -258,29 +284,55 @@ export async function runHeartbeat(deps: HeartbeatDeps): Promise<{ outcome: Hear
 
 type Evidence = { kind: "delivered" } | { kind: "missing"; reason: string };
 
+/** The run's names for the environment, its sandbox and where to look, shared by every reason it writes. */
+interface Words {
+  env: string;
+  sandbox: string;
+  serverLog: string;
+  stripeOrKey: string;
+}
+
 /** The attempt's own event, and whether it arrived as a delivery. Anything unread is "missing", with the reason. */
-async function findEvidence(deps: HeartbeatDeps, record: DeliveryCheckResult, attemptId: string): Promise<Evidence> {
+async function findEvidence(deps: HeartbeatDeps, record: DeliveryCheckResult, attemptId: string, w: Words): Promise<Evidence> {
+  const { env, sandbox, serverLog, stripeOrKey } = w;
+  const missing = (what: string, next: string, details?: string): Evidence => ({ kind: "missing", reason: plainReason(what, next, details) });
+  const inStripe = `Open the event in the Stripe Dashboard (Developers → Events) for ${sandbox}: its delivery attempts show whether Stripe sent it and what this site answered.`;
   const customerId = record.canaryCustomerId;
-  if (!customerId) return { kind: "missing", reason: "The check has no canary customer recorded, so its test event could not be found." };
+  if (!customerId) {
+    return missing(
+      `${env}'s hourly Stripe check lost track of its test customer, so it could not look for this hour's test event.`,
+      `The next hour's check finds the customer again; if this repeats, ${serverLog.charAt(0).toLowerCase()}${serverLog.slice(1)}`,
+    );
+  }
   let event: Stripe.Event | null;
   try {
     const { client } = await deps.stripe();
     event = await findAttemptEvent(client, customerId, attemptId, hourStart(new Date(record.outstandingEmittedAt!)));
   } catch (err) {
-    return { kind: "missing", reason: `Stripe could not be read to find this hour's test event (${errorText(err)}).` };
+    return missing(`${env}'s hourly Stripe check could not read Stripe's event list, so it could not tell whether this hour's test event arrived.`, stripeOrKey, errorText(err));
   }
-  if (!event) return { kind: "missing", reason: "Stripe holds no test event for this hour: the change to the canary customer made none." };
+  if (!event) {
+    return missing(
+      `${env}: Stripe raised no event when the check changed its test customer this hour, so there was nothing to deliver.`,
+      `Look in the Stripe Dashboard (Developers → Events) for ${sandbox} for this hour's "customer.updated" event; if it is missing there too, Stripe did not raise one, and the next hour tries again.`,
+    );
+  }
   let completion: Completion;
   try {
     completion = await deps.completion(event.id);
   } catch (err) {
-    return { kind: "missing", reason: `The webhook record could not be read to judge this hour's test event (${errorText(err)}).` };
+    return missing(
+      `${env}'s hourly Stripe check could not read this site's record of received webhooks, so it could not tell whether this hour's test event arrived.`,
+      serverLog,
+      errorText(err),
+    );
   }
   if (completion === "delivered") return { kind: "delivered" };
   if (completion === "replay_only") {
-    return { kind: "missing", reason: `This hour's test event (${event.id}) was only replayed by an admin; Stripe's own delivery never arrived.` };
+    return missing(`${env}: Stripe never delivered this hour's test event to this site; it arrived only as an admin's replay.`, inStripe, `event ${event.id}`);
   }
-  return { kind: "missing", reason: `Stripe's test event for this hour (${event.id}) never arrived as a delivery within 15 minutes.` };
+  const replit = deps.environment === "development" ? " For development, also check the Repl's Networking settings (Private preview)." : "";
+  return missing(`${env}: Stripe's test event for this hour did not arrive at this site within 15 minutes.`, `${inStripe}${replit}`, `event ${event.id}`);
 }
 
 /** The `customer.updated` event whose snapshot carries this attempt's marker on the canary customer. */
@@ -313,66 +365,145 @@ async function findAttemptEvent(client: Pick<StripeApi, "events">, customerId: s
  * throws a Refusal naming what failed. Read fresh every time: an earlier
  * success is never a reason to skip it.
  */
-async function establishIsolation(deps: HeartbeatDeps, client: HeartbeatStripe, liveMode: boolean): Promise<string> {
+async function establishIsolation(
+  deps: HeartbeatDeps,
+  client: HeartbeatStripe,
+  liveMode: boolean,
+  w: Pick<Words, "env" | "sandbox" | "stripeOrKey">,
+): Promise<string> {
+  const { env, sandbox, stripeOrKey } = w;
   // The refusal is reported before anything is written: its diagnostic rides
-  // on the failure's own save (no database write gates an alert).
-  const refuse = async (why: string): Promise<never> => {
-    throw new Refusal(`Not sent: ${why}`, { isolationCheckedAt: deps.now(), isolationDetail: `refused: ${why}` });
+  // on the failure's own save (no database write gates an alert). The reason
+  // is the plain one (Issue #1997); the diagnostic keeps the technical one.
+  const refuse = async (technical: string, what: string, next: string, details?: string): Promise<never> => {
+    throw new Refusal(plainReason(`${env}'s hourly Stripe check did not send its test event: ${what}`, next, details), {
+      isolationCheckedAt: deps.now(),
+      isolationDetail: `refused: ${technical}`,
+    });
   };
+  const webhooks = `the Stripe Dashboard (Developers → Webhooks) for ${sandbox}`;
   let account: Stripe.Account;
   try {
     account = await client.accounts.retrieve(null);
   } catch (err) {
-    return refuse(`the Stripe account could not be read (${errorText(err)})`);
+    return refuse(`the Stripe account could not be read (${errorText(err)})`, "it could not read which Stripe account its key belongs to.", stripeOrKey, errorText(err));
   }
   const expected = deps.expectedAccountId(liveMode);
-  if (!expected || account.id !== expected) return refuse(`the Stripe key belongs to ${account.id}, not the account this environment declares`);
+  if (!expected || account.id !== expected) {
+    return refuse(
+      `the Stripe key belongs to ${account.id}, not the account this environment declares`,
+      `the Stripe key this environment uses belongs to a different account than ${sandbox}, so the event could go somewhere unexpected.`,
+      `Check that this environment's Stripe test key is the key for ${sandbox}.`,
+      `the key's account is ${account.id}; expected ${expected ?? "none declared"}`,
+    );
+  }
   const controller = (account as { controller?: { type?: string } }).controller;
-  if (controller?.type === "application") return refuse(`${account.id} is controlled by a Connect platform, which can receive its events`);
+  if (controller?.type === "application") {
+    return refuse(
+      `${account.id} is controlled by a Connect platform, which can receive its events`,
+      `${sandbox} is controlled by a Connect platform, which would receive the event too.`,
+      "Look at the account's Connect settings in the Stripe Dashboard; the check will not run on an account a platform controls.",
+      `account ${account.id}`,
+    );
+  }
   if (!deps.isolationEstablished(account.id)) {
-    return refuse(`nobody has yet confirmed that no installed Stripe app can read ${account.id}'s events (its Installed apps page)`);
+    return refuse(
+      `nobody has yet confirmed that no installed Stripe app can read ${account.id}'s events (its Installed apps page)`,
+      `nobody has yet confirmed that no installed Stripe app can read ${sandbox}'s events.`,
+      "Someone has to read the account's Installed apps page in the Stripe Dashboard and, if it is clear, add the account to the confirmed list in code (deliveryChecks/table.ts, ISOLATION_ESTABLISHED).",
+      `account ${account.id}`,
+    );
   }
 
   let own: Awaited<ReturnType<HeartbeatDeps["ownEndpoint"]>>;
   try {
     own = await deps.ownEndpoint(client, liveMode);
   } catch (err) {
-    return refuse(`this site's own webhook endpoint could not be read (${errorText(err)})`);
+    return refuse(
+      `this site's own webhook endpoint could not be read (${errorText(err)})`,
+      `it could not read this site's own webhook endpoint in ${sandbox}.`,
+      stripeOrKey,
+      errorText(err),
+    );
   }
-  if (!own.ok) return refuse(own.detail);
+  if (!own.ok) {
+    return refuse(
+      own.detail,
+      `this site's own webhook endpoint in ${sandbox} is not set up the way the site needs.`,
+      `Fix it in ${webhooks}, or in this environment's Stripe settings, as the details say.`,
+      own.detail,
+    );
+  }
 
-  const others: string[] = [];
+  // Every enabled destination other than this site's own, by id. Stripe lists
+  // a webhook endpoint in both lists (Issue #1997), so one destination is one
+  // entry, described by its address when the endpoint list gives one.
+  const others = new Map<string, string>();
+  const tooMany = () =>
+    refuse(
+      "the destination lists are too long to read in full",
+      `${sandbox} has more webhook destinations than the check can read in full, so it cannot be sure only this site would receive the event.`,
+      `Remove the destinations no longer used, in ${webhooks}.`,
+    );
   try {
     let startingAfter: string | undefined;
     for (let page = 0; ; page++) {
-      if (page >= 10) return refuse("the webhook endpoint list is too long to read in full");
+      if (page >= 10) return tooMany();
       const result = await client.webhookEndpoints.list({ limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) });
       for (const e of result.data) {
-        if (e.id !== own.endpointId && e.status === "enabled") others.push(`${e.id} (${e.url})`);
-        if (e.id === own.endpointId && e.url !== own.url) return refuse(`endpoint ${e.id} now points at ${e.url}`);
+        if (e.id !== own.endpointId && e.status === "enabled") others.set(e.id, e.url);
+        if (e.id === own.endpointId && e.url !== own.url) {
+          return refuse(
+            `endpoint ${e.id} now points at ${e.url}`,
+            `this site's own webhook endpoint in ${sandbox} now sends to a different address.`,
+            `Point it back at this site in ${webhooks}.`,
+            `${e.id} sends to ${e.url}; this site is ${own.url}`,
+          );
+        }
       }
       if (!result.has_more || result.data.length === 0) break;
       startingAfter = result.data[result.data.length - 1]!.id;
     }
     let pageUrl: string | null = null;
     for (let page = 0; ; page++) {
-      if (page >= 10) return refuse("the event destination list is too long to read in full");
+      if (page >= 10) return tooMany();
       const result = (await client.v2.core.eventDestinations.list(pageUrl ? ({ page: pageUrl } as never) : undefined)) as unknown as {
         data: Array<{ id: string; status?: string; type?: string }>;
         next_page_url?: string | null;
       };
       for (const d of result.data) {
-        if (d.id !== own.endpointId && d.status !== "disabled") others.push(`${d.id} (${d.type ?? "destination"})`);
+        if (d.id !== own.endpointId && d.status !== "disabled" && !others.has(d.id)) others.set(d.id, d.type ?? "destination");
       }
       if (!result.next_page_url) break;
       pageUrl = new URL(result.next_page_url, "https://api.stripe.com").searchParams.get("page");
-      if (!pageUrl) return refuse("the event destination list could not be paged");
+      if (!pageUrl) {
+        return refuse(
+          "the event destination list could not be paged",
+          `it could not page through ${sandbox}'s list of event destinations, so it cannot be sure only this site would receive the event.`,
+          "If it repeats, the check's paging needs a look in code (deliveryChecks/heartbeat.ts).",
+        );
+      }
     }
   } catch (err) {
     if (err instanceof Refusal) throw err;
-    return refuse(`Stripe's destination lists could not be read in full (${errorText(err)})`);
+    return refuse(
+      `Stripe's destination lists could not be read in full (${errorText(err)})`,
+      `it could not read ${sandbox}'s list of webhook destinations in full, so it cannot be sure only this site would receive the event.`,
+      stripeOrKey,
+      errorText(err),
+    );
   }
-  if (others.length > 0) return refuse(`another destination can receive this account's events: ${[...new Set(others)].join(", ")}`);
+  if (others.size > 0) {
+    const listed = [...others].map(([id, what]) => `${id} (${what})`).join(", ");
+    const one = others.size === 1;
+    return refuse(
+      `another destination can receive this account's events: ${listed}`,
+      `${sandbox} has ${one ? "another webhook destination" : `${others.size} other webhook destinations`} besides this site's own, which would receive the event too.`,
+      `Remove or disable ${one ? "it" : "them"} in ${webhooks}; the check tries again at the top of the next hour. ` +
+        `If ${one ? "it is" : "they are"} meant to stay, the check has to be changed in code to allow ${one ? "it" : "them"}.`,
+      `${one ? "destination" : "destinations"} ${listed}`,
+    );
+  }
   await deps.write({ isolationCheckedAt: deps.now(), isolationDetail: `isolated: only ${own.endpointId} receives ${account.id}'s events` });
   return account.id;
 }
@@ -392,6 +523,7 @@ async function ensureCanaryCustomer(
   record: DeliveryCheckResult | null,
   accountId: string,
   liveMode: boolean,
+  w: Pick<Words, "env" | "sandbox">,
 ): Promise<string> {
   if (record?.canaryCustomerId && record.stripeAccountId === accountId && record.livemode === liveMode) return record.canaryCustomerId;
   const marker = canaryMarker(deps.environment);
@@ -412,7 +544,13 @@ async function ensureCanaryCustomer(
     await deps.write({ canaryCustomerId: created.id, stripeAccountId: accountId, livemode: liveMode });
     return created.id;
   } catch (err) {
-    throw new Refusal(`the canary customer could not be found or made (${errorText(err)})`);
+    throw new Refusal(
+      plainReason(
+        `${w.env}'s hourly Stripe check did not send its test event: it could not find or make its test customer in ${w.sandbox}.`,
+        `Stripe's message is in the details; if it repeats, the request is in the Stripe Dashboard (Developers → Logs) for ${w.sandbox}.`,
+        errorText(err),
+      ),
+    );
   }
 }
 
