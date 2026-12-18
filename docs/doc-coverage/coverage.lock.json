@@ -1225,7 +1225,7 @@
     "help/home.md#What are Hot Now, G.O.A.T, Freshly Minted and Discover?": {
       "text": "959bd093dc0265d60ed4e6bf9639c1f559ac7884a8c53a742851a4cda6b40087",
       "sources": {
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "eb73b8e3830a0105824c3fafed028deba6f400b5d993cb618f89c3b8c3b6fcef",
+        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "75d60a155b31804b35425dec7cfd3e7eb24d89b4fc0a48107cf3a75d44e6e7f3",
         "artifacts/api-server/src/lib/factTabs.ts": "3e9cd4759e2260ca8b007572dabf1a87d7113cc9454628662a2e968a7b4973e3",
         "artifacts/api-server/src/lib/heat.ts#HEAT_CONFIG": "7499e96fea476636132eda57f722a00155003a628f293129b64a0d4c8b6a7f4e",
         "artifacts/api-server/src/lib/heat.ts#creditHeat": "39dc2db10e87ee97011c0601dbb2f7fcfa10ea69ebfc91257b0341f2d9084839",
@@ -1452,7 +1452,7 @@
     "help/making-memes.md#What is the watermark?": {
       "text": "805631422e4373b47a1bca4a4df6dca2f653386389ba167aeaa7b73a6c4c3715",
       "sources": {
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "eb73b8e3830a0105824c3fafed028deba6f400b5d993cb618f89c3b8c3b6fcef",
+        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "75d60a155b31804b35425dec7cfd3e7eb24d89b4fc0a48107cf3a75d44e6e7f3",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/lib/madeWithAi.ts": "ddea24cb781745c6533d46255125229bc0d47f7cbe210bc37c6c24b40cd88a0b",
         "artifacts/overhype-me/src/components/meme-builder/parts/WatermarkCheckbox.tsx": "c1f7debe52e1a7747e7a0fab723e7ce656ab2f94e72cc7bed80000371162c201"
@@ -1461,7 +1461,7 @@
     "help/making-memes.md#Who can see my meme?": {
       "text": "8d125658c1882004f544be45827d7c52be2b30380ee6a4927a82f63857424d7f",
       "sources": {
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "eb73b8e3830a0105824c3fafed028deba6f400b5d993cb618f89c3b8c3b6fcef",
+        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "75d60a155b31804b35425dec7cfd3e7eb24d89b4fc0a48107cf3a75d44e6e7f3",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/routes/memes.ts#GET /facts/:factId/memes": "ba7530f2e3df8076fa7487e8ec2ce962a075e091df77ae37d2fb99f6eb65accb",
         "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug": "2b495ef589eeecd475d219b2ce69a321b8be28a6e679b186c607f2ae1453cc47",
@@ -1585,9 +1585,9 @@
       "text": "bea7be62a666173ff591f333bdb3b7c34d1ea5a75351c1e1f972f8827c12b05e",
       "sources": {
         "artifacts/api-server/src/lib/enlargements/allowance.ts": "c5ff251e1b660a06a177030d7cfc707bb558cade313cc956b529987d9b131558",
-        "artifacts/api-server/src/lib/enlargements/start.ts": "dca795e63cac5a2eef9ef732267095891f62f61a2d96d4c458738beb4ad52470",
+        "artifacts/api-server/src/lib/enlargements/start.ts": "a3477beb1d077470d3c4806789465cd46efe414c550d0c0ea26a3f8be74ae3c4",
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/full": "ea82e9b98b28123936dbf9f1541eacba93e35bd31e07dd7d9cdf90a5f31e3160",
-        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/max": "642488fd81dc92c01a38c9c3bcf99e7e7dd89be945ec9e3fb9ead4518b6d4238",
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/max": "c20466d64f08f22fc0928e63a061b6d6e4c97222772e156cb756e657fc36ee06",
         "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx": "89139e0ba31986ae402a53c0348fa77d8612f5de8f3fdd270ec832ccb9de5412",
         "lib/api-zod/src/maxIt.ts": "2d219a923305ec7596cbd97d1bfd3889ba5daa22ec8f2ad4f99c821d987c43f1"
       }
@@ -2360,7 +2360,7 @@
       "sources": {
         "artifacts/api-server/src/lib/budgetGate.ts": "c8eff8300f91497400d86cb5dc56843a6dec09495dae80938ea68a4eaf895944",
         "artifacts/api-server/src/lib/costComputation.ts": "5cd382f08878745bc20d8923c53b1083cdcc22d69cc8e5328dcb5842cd840aab",
-        "artifacts/api-server/src/lib/costLedger/pricing.ts": "60a17d21a77e9a0a7d426da8cbd649a4befc08a176f0d1f2c8eb51029ea7542b",
+        "artifacts/api-server/src/lib/costLedger/pricing.ts": "d57e8f9b3de83211e9bc3c874e75afdd1354d6de4d83950b38f9f8df1204156a",
         "artifacts/api-server/src/lib/entitlementVerification.ts": "8494d2670dd79f214c07a2660020e1755b5191da02a5aa92a1fb0a4d88d48a6f",
         "artifacts/api-server/src/lib/membershipGraceSweep.ts": "b8e5826fb8a6bb2e696fd809dd4c7d340c00e09162afed69759154211229bdd9",
         "artifacts/api-server/src/lib/membershipRefresh.ts": "b954a8e6978f0697d073f75efc05bb352989cff50511cad988cc43ba799f55b8",
@@ -2390,7 +2390,7 @@
     "manual/10-payments-and-membership.md#How it works > For the admin": {
       "text": "13d6a0c5e525a345c20948f60f76f21b5390aeaa182fc674256a8625cf490b11",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "e253a4bf9cdb71a84e76476b7bec27b7c6d11b3159ae3c28e6bbe0e0b42e0439",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "ebc03ad55de47fd9eb00e40a18962dba49222d2bf48bc3ff7ef698897cfe4b31",
         "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant": "4295b3f8f10714ec6b9674c20612a4a9a97dbec1ca398c846a0d95f67c611f1b",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminRevocation": "b464148e93d5b36efd62e2a6e405f11683f7ea52ad1baf2835ef7ad7a2edd120",
@@ -3147,7 +3147,7 @@
     "manual/6-meme-and-video-studio.md#Boundaries & known limitations": {
       "text": "4c86e4cc6d77ea69403fb671a768d7b1aab0a582dcab104aaa65eaa4e6abdcfe",
       "sources": {
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "eb73b8e3830a0105824c3fafed028deba6f400b5d993cb618f89c3b8c3b6fcef",
+        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "75d60a155b31804b35425dec7cfd3e7eb24d89b4fc0a48107cf3a75d44e6e7f3",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "351e9e35dd8e90219f942a20649faf478a0cdcded4973918cce9783be18bf2ff"
       }
     },
@@ -3179,7 +3179,7 @@
     "manual/6-meme-and-video-studio.md#How it works > What actually gets saved": {
       "text": "205b2ea05abf359d318a9a3aad1097ce3d3d59f7798cd307a4ff5b167fe4e434",
       "sources": {
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "eb73b8e3830a0105824c3fafed028deba6f400b5d993cb618f89c3b8c3b6fcef",
+        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "75d60a155b31804b35425dec7cfd3e7eb24d89b4fc0a48107cf3a75d44e6e7f3",
         "artifacts/api-server/src/lib/createMemeRecord.ts#resolveMemeDecisions": "d3a5216604d25607e499ac1cb75c1521886ec1ad510e27093dc09e3c19a0c17e",
         "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe": "1657455a5550915b61b0f169dc6d9d67fab6ea3b1c0b91ef9ca7449c52aedf8f",
         "artifacts/api-server/src/lib/memeBake.ts#storeMemeFile": "4f4aeea32ebb405b702043389dbf2afe5515fe9c3644ff21e8c2201749efff31",
@@ -3199,7 +3199,7 @@
     "manual/6-meme-and-video-studio.md#What it does": {
       "text": "50801ee58069b618aa69bbb0ecfffa4ebf4ff5c53f7887d7d1182fb879404484",
       "sources": {
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "eb73b8e3830a0105824c3fafed028deba6f400b5d993cb618f89c3b8c3b6fcef",
+        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "75d60a155b31804b35425dec7cfd3e7eb24d89b4fc0a48107cf3a75d44e6e7f3",
         "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe": "1657455a5550915b61b0f169dc6d9d67fab6ea3b1c0b91ef9ca7449c52aedf8f",
         "artifacts/overhype-me/src/components/meme-builder/wizard/MemeBuilderWizard.tsx#MemeBuilderWizard": "ef686ce7c51145620ef972d8663c08ed7626fba630bce3da372e12745c690b7d"
       }
@@ -3207,7 +3207,7 @@
     "manual/6-meme-and-video-studio.md#Why it works this way": {
       "text": "ccde75f6d8ff57e5f091f97769bd8408f47269254441e0627fb25ce9cdbc4bfc",
       "sources": {
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "eb73b8e3830a0105824c3fafed028deba6f400b5d993cb618f89c3b8c3b6fcef",
+        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "75d60a155b31804b35425dec7cfd3e7eb24d89b4fc0a48107cf3a75d44e6e7f3",
         "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe": "1657455a5550915b61b0f169dc6d9d67fab6ea3b1c0b91ef9ca7449c52aedf8f",
         "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug/image": "f992c27530eebd4333159934eac492f71d6f103a123f11481affeb101ac8c579"
       }
@@ -3447,7 +3447,7 @@
     "manual/9-accounts-and-auth.md#How it works > Deleting things from your Library": {
       "text": "6bcdcfe2f5432c558e7f5dfa3d2100eb177f1af3c310f7b878f1418b60b56806",
       "sources": {
-        "artifacts/api-server/src/jobs/contentPurger.ts": "ab39e984652385b1b9e07ea20946aaaf9564df7f996f68f9b7d7e7c6cbde2b4d",
+        "artifacts/api-server/src/jobs/contentPurger.ts": "ee25b5091dab60697ad50eed4215618124b32fb4a68db632bb2460a0c4436e7b",
         "artifacts/api-server/src/lib/contentVisibility.ts#restoreWindowDays": "9fb96c8806be3a38bdb7ea82958ee44939ad5fe50264b6609e1724e849965fc5",
         "artifacts/api-server/src/lib/myContent.ts": "8d51138ae7fe98f2060f4e0818f6728d16f81a95e12c32606195b42c9401a6fb",
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/uploads": "b50941a71c708426f5b49118a7440e4fe86e0d82180135abc51ec0cd6adffb36",
@@ -3497,7 +3497,7 @@
     "manual/9-accounts-and-auth.md#How it works > Staying signed in": {
       "text": "63f3d268b350841f332acecb6d83dcd62a9f0831f2e6c335319ca185a9074103",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "e253a4bf9cdb71a84e76476b7bec27b7c6d11b3159ae3c28e6bbe0e0b42e0439",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "ebc03ad55de47fd9eb00e40a18962dba49222d2bf48bc3ff7ef698897cfe4b31",
         "artifacts/api-server/src/lib/accountSuspension.ts": "871451562a26ac06b457524b014a37854ab116106f3d67a52cc753dc831170eb",
         "artifacts/api-server/src/lib/auth.ts#SESSION_TTL": "1018e037fa9b8d1da4bd5030b1d9fe3c38535faab4dc8136415b3fac75aba769",
         "artifacts/api-server/src/lib/auth.ts#createSignInSession": "e9e418aa7714ff1b1f87f676fa1e96be4e766b68c613615ddc65bf8468d12838",
@@ -3529,7 +3529,7 @@
     "manual/9-accounts-and-auth.md#How it works > When an account is deleted": {
       "text": "6f7ca92c05efb1ef9190c2b801d8be3b56d9aa3f33543e5caa85a965b31336f8",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "e253a4bf9cdb71a84e76476b7bec27b7c6d11b3159ae3c28e6bbe0e0b42e0439",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "ebc03ad55de47fd9eb00e40a18962dba49222d2bf48bc3ff7ef698897cfe4b31",
         "artifacts/api-server/src/lib/adminLockoutGuard.ts": "28b7e90dcc4da864c6896b5991ae3f98dfc893e13289823528767f33f00d0063",
         "artifacts/api-server/src/lib/openDispute.ts": "12ac06f20459fabd1b1cf234c3f927feb25a485894378a9a5c7e842915d6cce4",
         "artifacts/api-server/src/routes/accountDeletion.ts": "1df02fa48d91c243bf96c194274fc8f151b768f197468ac7da67dd1c8fd23882",
@@ -3583,7 +3583,7 @@
     "manual/9-accounts-and-auth.md#Why it works this way": {
       "text": "4e1badaf183d3d647bf29272fb50d40dbea7ff11a645a9328568a0445e38fb22",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "e253a4bf9cdb71a84e76476b7bec27b7c6d11b3159ae3c28e6bbe0e0b42e0439",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "ebc03ad55de47fd9eb00e40a18962dba49222d2bf48bc3ff7ef698897cfe4b31",
         "artifacts/api-server/src/lib/accountSuspension.ts": "871451562a26ac06b457524b014a37854ab116106f3d67a52cc753dc831170eb",
         "artifacts/api-server/src/lib/auth.ts#revokeUserSessions": "e8a640d1074604393874b6eac854dba503858c6f50a62588d1dd0e82973a28b4",
         "artifacts/api-server/src/lib/authUser.ts#requestUserOf": "d5ac7d7b00449ee63cf4cbfb6c3abb957fe895e4991d8289d7336e830ba1aea5",
