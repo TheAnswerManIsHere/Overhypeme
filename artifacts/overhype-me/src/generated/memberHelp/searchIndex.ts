@@ -92,7 +92,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "getting-started",
     "section": "should-i-add-a-photo",
     "sectionTitle": "Should I add a photo?",
-    "text": "Should I add a photo? After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your memes. It's optional: choose Skip for now and add one later on your profile."
+    "text": "Should I add a photo? After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your Overhypes and memes. It's optional: choose Skip for now and add one later on your profile."
   },
   {
     "doc": "finding-facts",
@@ -362,7 +362,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "what-is-my-profile-picture-for",
     "sectionTitle": "What is my profile picture for?",
-    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the memes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. You can also remove it."
+    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. You can also remove it."
   },
   {
     "doc": "your-profile",

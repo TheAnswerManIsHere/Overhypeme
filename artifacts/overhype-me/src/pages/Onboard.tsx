@@ -459,7 +459,7 @@ export default function Onboard() {
               Add a real photo of you
             </h1>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              The meme builder uses your face so the memes actually look like{" "}
+              We use your face so your Overhypes and memes actually look like{" "}
               <span className="text-foreground font-semibold">you</span>. One
               photo, reused everywhere — you can change it any time on your
               profile.
