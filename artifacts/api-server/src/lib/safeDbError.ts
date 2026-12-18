@@ -22,19 +22,18 @@ export class SafeDbError extends Error {
   readonly code: string | null;
   constructor(context: string, err: unknown) {
     const code = sqlStateOf(err);
-    const kind = err instanceof Error ? (err.name !== "Error" ? err.name : err.constructor.name) : typeof err;
+    const kind = err instanceof Error ? err.constructor.name : typeof err;
     super(`${context}: database write failed (${kind}${code ? `, SQLSTATE ${code}` : ""})`);
     this.name = "SafeDbError";
     this.code = code;
   }
 }
 
-/** Whether an error came from the database driver or drizzle, so may quote what was written. */
-export function isDatabaseError(err: unknown): boolean {
-  return err instanceof DrizzleQueryError || sqlStateOf(err) !== null;
-}
-
-/** A database error replaced by a SafeDbError; any other error returned as it is. */
+/**
+ * A database error (drizzle's, or the driver's: anything carrying a SQLSTATE),
+ * which may quote what was written, replaced by a SafeDbError; any other error
+ * returned as it is.
+ */
 export function withoutStatementText(context: string, err: unknown): unknown {
-  return isDatabaseError(err) ? new SafeDbError(context, err) : err;
+  return err instanceof DrizzleQueryError || sqlStateOf(err) !== null ? new SafeDbError(context, err) : err;
 }

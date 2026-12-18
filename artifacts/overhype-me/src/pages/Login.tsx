@@ -4,7 +4,7 @@
  */
 import { useVoiceLine } from "@/lib/voiceLines";
 import { NAME_CUT_HINT, NameFieldHint, useNameField } from "@/hooks/use-name-field";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { LegalNotice } from "@/components/legal/LegalLinks";
@@ -147,7 +147,10 @@ export default function Login() {
   const mode: "login" | "register" = location === SIGN_UP_PATH ? "register" : "login";
   // Read once: this device's last successful sign-in method (Issue #846).
   const [lastUsed] = useState(() => lastSignInMethod());
-  const [email, setEmailValue] = useState("");
+  // Email fills in from the invite unless the person typed one; only what the
+  // person typed is held, so leaving the side (which drops the invite's answer)
+  // drops an invite-supplied address with it.
+  const [typedEmail, setEmail] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   // Sign-up asks no pronoun question of its own (identity-flow Phase 2,
   // following #801's single onboarding question): a choice this browser
@@ -160,36 +163,16 @@ export default function Login() {
   // invite (#1816); the same read brings who the invite was sent to (#1600).
   const invite = useInviteRegistration(mode === "register");
   const invitee = invite.status === "held" ? invite.invitee : null;
+  const email = typedEmail ?? invitee?.email ?? "";
 
-  // First and Last fill in from a named invite, else from the name this browser
+  // First and Last come from a named invite, else from the name this browser
   // was personalized with (first word, then the rest), until the person types in them.
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const firstNameTouched = useRef(false);
-  const lastNameTouched = useRef(false);
+  const named = invitee?.firstName && invitee.lastName ? invitee : null;
   const savedParts = identity.name.trim().split(/\s+/).filter(Boolean);
-  const savedFirst = savedParts[0] ?? "";
-  const savedLast = savedParts.slice(1).join(" ");
-  const inviteFirst = invitee?.firstName && invitee.lastName ? invitee.firstName : null;
-  const inviteLast = inviteFirst ? invitee!.lastName : null;
-  useEffect(() => {
-    if (mode !== "register") return;
-    if (!firstNameTouched.current) setFirstName(inviteFirst ?? savedFirst);
-    if (!lastNameTouched.current) setLastName(inviteLast ?? savedLast);
-  }, [mode, inviteFirst, inviteLast, savedFirst, savedLast]);
-
-  // Email fills in from the invite unless the person typed one. Only a value
-  // the invite supplied is ever replaced: by another invite's, or by nothing
-  // once the answer is dropped (a side switch).
-  const emailTyped = useRef(false);
-  const emailFromInvite = useRef(false);
-  const setEmail = (v: string) => { emailTyped.current = true; emailFromInvite.current = false; setEmailValue(v); };
-  const inviteEmail = mode === "register" ? invitee?.email ?? null : null;
-  useEffect(() => {
-    if (emailTyped.current) return;
-    if (inviteEmail) { emailFromInvite.current = true; setEmailValue(inviteEmail); }
-    else if (emailFromInvite.current) { emailFromInvite.current = false; setEmailValue(""); }
-  }, [inviteEmail]);
+  const [ownFirstName, setOwnFirstName] = useState<string | null>(null);
+  const [ownLastName, setOwnLastName] = useState<string | null>(null);
+  const firstName = ownFirstName ?? named?.firstName ?? savedParts[0] ?? "";
+  const lastName = ownLastName ?? named?.lastName ?? savedParts.slice(1).join(" ");
 
   // Display Name is "First Last" and follows those two fields until the person
   // edits it; from then on it is theirs, cleared included. A name past the
@@ -212,14 +195,8 @@ export default function Login() {
   // Every name field follows the shared name rule (identity-flow Phase 2).
   const displayNameField = useNameField(displayName, setOwnDisplayName);
   const displayNameHint = ownDisplayName === null && derivedCut ? NAME_CUT_HINT : displayNameField.hint;
-  const firstNameField = useNameField(firstName, (v) => {
-    firstNameTouched.current = true;
-    setFirstName(v);
-  });
-  const lastNameField = useNameField(lastName, (v) => {
-    lastNameTouched.current = true;
-    setLastName(v);
-  });
+  const firstNameField = useNameField(firstName, setOwnFirstName);
+  const lastNameField = useNameField(lastName, setOwnLastName);
   const [loading, setLoading] = useState(false);
   // Q41: Sign in and Create account each rotate four lines; one pick per visit to the page.
   const signInLine = useVoiceLine("signIn");

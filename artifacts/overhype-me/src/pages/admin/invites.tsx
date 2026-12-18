@@ -3,7 +3,7 @@
  * @subsystem admin-console
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { INVITEE_BATCH_MAX as SEED_INVITE_BATCH_MAX, parseInviteeList, type Invitee } from "@workspace/api-zod";
+import { INVITEE_BATCH_MAX, parseInviteeList, type Invitee } from "@workspace/api-zod";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/admin/ResponsiveTable";
 import { Button } from "@/components/ui/Button";
@@ -54,7 +54,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
     ...(oneComplete ? [{ invitee: { firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim() }, line: null }] : []),
     ...lines.flatMap((l) => (l.invitee ? [{ invitee: l.invitee, line: l.line }] : [])),
   ];
-  const tooMany = entries.length > SEED_INVITE_BATCH_MAX;
+  const tooMany = entries.length > INVITEE_BATCH_MAX;
   const blocked = sending || entries.length === 0 || (oneStarted && !oneComplete) || tooMany;
 
   const send = async () => {
@@ -72,11 +72,10 @@ function SendForm({ onSent }: { onSent: () => void }) {
       const body = (await r.json()) as { results: SendResultRow[] };
       // Results come back one per person, in the order sent.
       setResults(body.results.map((x, i) => ({ ...x, name: entries[i] ? `${entries[i].invitee.firstName} ${entries[i].invitee.lastName}` : "" })));
-      const retry = new Set(entries.filter((_, i) => body.results[i] && stayInBox(body.results[i].outcome)));
-      const single = entries.find((e) => e.line == null);
-      if (single && !retry.has(single)) { setFirstName(""); setLastName(""); setEmail(""); }
+      const kept = entries.filter((_, i) => body.results[i] && stayInBox(body.results[i].outcome));
+      if (oneComplete && !kept.some((e) => e.line == null)) { setFirstName(""); setLastName(""); setEmail(""); }
       // What wasn't sent stays in the box to be corrected: unreadable lines, and people the server could not send.
-      setList([...unreadable.map((l) => l.line), ...entries.filter((e) => e.line != null && retry.has(e)).map((e) => e.line!)].join("\n"));
+      setList([...unreadable, ...kept].flatMap((e) => (e.line != null ? [e.line] : [])).join("\n"));
       onSent();
     } catch {
       setError("The invites could not be sent: the connection failed. Nothing you can see below was changed by this attempt; try again.");
@@ -109,7 +108,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         <p className="text-xs text-destructive mb-3" role="status">Fill in all three: first name, last name and email.</p>
       )}
       <label className="block text-xs text-muted-foreground mb-1" htmlFor="invites-people">
-        Or a list of up to {SEED_INVITE_BATCH_MAX} people, one per line as first name, last name, email. Rows copied from a spreadsheet work too.
+        Or a list of up to {INVITEE_BATCH_MAX} people, one per line as first name, last name, email. Rows copied from a spreadsheet work too.
       </label>
       <textarea
         id="invites-people"
@@ -130,7 +129,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         </div>
       )}
       {tooMany && (
-        <p className="text-xs text-destructive mb-2" role="status">That's {entries.length} people; send up to {SEED_INVITE_BATCH_MAX} at a time.</p>
+        <p className="text-xs text-destructive mb-2" role="status">That's {entries.length} people; send up to {INVITEE_BATCH_MAX} at a time.</p>
       )}
       <Button variant="primary" onClick={send} disabled={blocked} data-testid="invites-send-button">
         {sending

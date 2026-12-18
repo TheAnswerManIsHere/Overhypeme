@@ -23,6 +23,7 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
+import { INVITEE_BATCH_MAX } from "@workspace/api-zod";
 import { requireAdmin } from "./admin";
 import { bounded, text } from "../lib/adminInputBounds";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
@@ -30,7 +31,6 @@ import { isReadOnly } from "../lib/readOnlyMode";
 import { logger } from "../lib/logger";
 import {
   ADDRESS_MAX,
-  SEED_INVITE_BATCH_MAX,
   admitExistingAccount,
   type AdmitOutcome,
   inviteForRegistration,
@@ -92,7 +92,7 @@ router.get("/admin/invites/summary", requireAdmin, bounded(), async (_req: Reque
 router.post("/admin/invites", requireAdmin, bounded({
   // A malformed request is refused whole; a person whose names or address the
   // rules refuse is one outcome among the others.
-  body: z.strictObject({ people: z.array(inviteeSchema).max(SEED_INVITE_BATCH_MAX) }),
+  body: z.strictObject({ people: z.array(inviteeSchema).max(INVITEE_BATCH_MAX) }),
 }), async (req: Request, res: Response): Promise<void> => {
   const adminId = req.user!.id;
   const { people } = req.body as { people: Array<z.infer<typeof inviteeSchema>> };

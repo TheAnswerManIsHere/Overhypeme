@@ -32,7 +32,6 @@ type Executor = DbTransaction | typeof db;
 /** An invite's link works for this long after its latest send. */
 const SEED_INVITE_EXPIRY_DAYS = 30;
 /** The most people one send takes (plan: "up to 50 at a time"); the Invites screen's parser holds the same bound. */
-export { INVITEE_BATCH_MAX as SEED_INVITE_BATCH_MAX } from "@workspace/api-zod";
 /** The HTTP-only cookie that carries a followed invite's token to the sign-up that consumes it. */
 export const INVITE_COOKIE = "oh_invite";
 /** Where an invite's link lands; the token rides in the fragment, so it is never in a request line, a Referer or a page view. */
@@ -190,12 +189,10 @@ export async function resendSeedInvite(
   id: number,
   givenNames?: { firstName?: unknown; lastName?: unknown },
 ): Promise<InviteActionResult> {
-  let names: { firstName: string; lastName: string } | null = null;
-  if (givenNames && (givenNames.firstName !== undefined || givenNames.lastName !== undefined)) {
-    const checked = await validNames(givenNames.firstName, givenNames.lastName);
-    if (!checked.ok) return { ok: false, status: 400, code: "INVALID_NAME", error: checked.error };
-    names = { firstName: checked.firstName, lastName: checked.lastName };
-  }
+  const given = givenNames && (givenNames.firstName !== undefined || givenNames.lastName !== undefined)
+    ? await validNames(givenNames.firstName, givenNames.lastName)
+    : null;
+  if (given && !given.ok) return { ok: false, status: 400, code: "INVALID_NAME", error: given.error };
   return inviteTransaction("resend", async (tx): Promise<InviteActionResult> => {
     const [peek] = await tx.select({ email: seedInvitesTable.email }).from(seedInvitesTable).where(eq(seedInvitesTable.id, id));
     if (!peek) return NOT_FOUND;
@@ -212,8 +209,8 @@ export async function resendSeedInvite(
       return conflict("ALREADY_INVITED", "A newer invite to this address is still open.");
     }
     if (await suppressionBlock(tx, "invite", email)) return conflict("ADDRESS_BLOCKED", "This address asked not to receive invites.");
-    const firstName = names?.firstName ?? row.firstName;
-    const lastName = names?.lastName ?? row.lastName;
+    const firstName = given?.firstName ?? row.firstName;
+    const lastName = given?.lastName ?? row.lastName;
     if (!firstName || !lastName) {
       return conflict("NAMES_REQUIRED", "This invite was sent before invites had names. Give the person's first and last name to resend it.");
     }
