@@ -305,7 +305,7 @@ describe("the producer inventory", () => {
   it("the untraced meme-drawing functions are called only by the traced wrappers", async () => {
     const { readdir, readFile } = await import("node:fs/promises");
     const ALLOWED: Record<string, string[]> = {
-      generateMemeBuffer: ["lib/memeGenerator.ts", "lib/memeComposite.ts", "lib/memeBake.ts"],
+      generateMemeBuffer: ["lib/memeGenerator.ts", "lib/memeComposite.ts", "lib/memeBake.ts", "lib/enlargements/memes.ts"],
       composeMeme: ["lib/memeComposite.ts"],
       renderMemeRecipe: ["lib/memeBake.ts"],
     };

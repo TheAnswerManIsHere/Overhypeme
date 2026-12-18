@@ -251,6 +251,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },
   picture_enlargements: { class: "product" },
+  meme_enlargements: { class: "product" },
   // Screen-size copies of pictures (0241; Issue #2017): published copies are derived product data; attempts
   // and the per-kind conversion gate are this environment's own working state.
   picture_copies: { class: "product" },

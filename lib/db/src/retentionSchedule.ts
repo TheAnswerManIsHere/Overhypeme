@@ -199,8 +199,15 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
+  meme_enlargements: {
+    personal: "the larger file of a member's meme, redrawn from the picture or photo they maxed",
+    rules: [
+      { kind: "with-parent", parent: "memes" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
   picture_enlargements: {
-    personal: "which of a member's Overhypes they maxed, and its larger files",
+    personal: "which of a member's Overhypes or uploaded photos they maxed, and its larger files",
     rules: [
       { kind: "account-deletion", effect: "deleted" },
       { kind: "kept", reason: "a run outlives its purged picture (whose files are deleted with it), so the member's \"Max it\" allowance still counts it (plan PLAN_PHASE17_LOOKS_MAXIT.md, M2)" },
@@ -263,7 +270,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   seed_invites: {
-    personal: "an invited address and the invitee's first and last name (migration 0242), the random credential its email's block link carries (which resolves only while the address is kept), the admin who sent or revoked the invite, and the account that joined with it",
+    personal: "an invited address and the invitee's first and last name (migration 0243), the random credential its email's block link carries (which resolves only while the address is kept), the admin who sent or revoked the invite, and the account that joined with it",
     rules: [
       { kind: "job", job: "retention-windows", window: `the invited address and name are cleared ${SEED_INVITE_ADDRESS_RETENTION_DAYS} days after the invite expires or is revoked, and once the account that joined with it is deleted (a name left beside an already-cleared address is cleared on the next run); the row keeps its dates and state` },
       { kind: "account-deletion", effect: "anonymised" },

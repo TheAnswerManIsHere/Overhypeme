@@ -111,6 +111,8 @@ export const memesTable = pgTable("memes", {
   index("IDX_memes_unbaked").on(table.id).where(sql`${table.bakedAt} IS NULL AND ${table.imageSource} IS NOT NULL AND ${table.deletedAt} IS NULL`),
   // The memes built on an Overhype (migration 0218; PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4).
   index("IDX_memes_image_source_ai_image").on(sql`(image_source->>'aiImageId')`).where(sql`image_source->>'aiImageId' IS NOT NULL`),
+  // The memes made from a photo (migration 0242; PLAN_PHASE17_MEME_MAXIT.md D5): a maxed photo's memes.
+  index("IDX_memes_image_source_upload_key").on(sql`(image_source->>'uploadKey')`).where(sql`image_source->>'uploadKey' IS NOT NULL`),
   check("memes_audience_check", sql`${table.audience} IN ('general','adult')`),
   check(
     "memes_image_transform_chk",
