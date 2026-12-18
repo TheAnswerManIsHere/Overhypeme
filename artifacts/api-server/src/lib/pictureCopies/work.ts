@@ -9,8 +9,9 @@ import { enqueueJob, registerJobHandler, terminalFailure, JOB_PRIORITY, RESUMES_
 import { ObjectNotFoundError, ObjectStorageService } from "../objectStorage";
 import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDeletions";
 import { logger } from "../logger";
-import { makeCopiesOf, uploadEligibleSql, type CopyOutcome } from "./maker";
-import { APPLICABLE_SIZES, SIZE_RULES } from "./sizes";
+import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
+import { makeCopiesOf, memeEligibleSql, outstandingSizes, overhypeEligibleSql, sourceOf, uploadEligibleSql, type CopyOutcome } from "./maker";
+import { APPLICABLE_SIZES, GENERATED_KINDS, ruleFor, type SourceKind } from "./sizes";
 
 export const PICTURE_COPY_QUEUE = "picture_copies";
 
@@ -22,19 +23,52 @@ export const ATTEMPT_LEASE = "30 minutes";
 export const LATE_UPLOAD_WINDOW = "1 hour";
 
 /**
- * Scope of automatic work over member uploads: eligible ones (the maker's own rule), and until the conversion
- * has started only those stored since the release.
+ * A baked meme's stored path, in SQL over `memes` aliased `alias`: `memeObjectPaths(slug)[0]`, the key
+ * `memeKey(slug, "jpg")` names (`memes/<first two hex of sha256("<slug>.jpg")>/<slug>.jpg`).
  */
-function uploadsInScope(alias: string): ReturnType<typeof sql> {
-  const u = sql.raw(alias);
-  return sql`(${uploadEligibleSql(alias)}
-    AND EXISTS (SELECT 1 FROM picture_copy_conversion c WHERE c.kind = 'member_upload'
-                AND (c.started_at IS NOT NULL OR ${u}.created_at >= c.covers_since)))`;
+export function memeBakePathSql(alias: string): ReturnType<typeof sql> {
+  const m = sql.raw(alias);
+  return sql`('/objects/memes/' || left(encode(sha256(convert_to(${m}.permalink_slug || '.jpg', 'UTF8')), 'hex'), 2) || '/' || ${m}.permalink_slug || '.jpg')`;
 }
 
-/** Whether automatic work may make this source's copies now (the conversion gate). */
+/**
+ * Every source of a kind, as rows (`path`, `created_at`, `eligible`), optionally narrowed to one row by its
+ * key (an upload's path; a meme's or an Overhype's id). A meme's source is its baked file: a meme stored before
+ * recipes is reached only by read-triggered repair, which knows which of its older paths holds its file.
+ */
+function sourcesSql(kind: SourceKind, key?: string): ReturnType<typeof sql> {
+  switch (kind) {
+    case "member_upload":
+      return sql`SELECT u.object_path AS path, u.created_at, ${uploadEligibleSql("u")} AS eligible
+        FROM upload_image_metadata u WHERE u.purpose IS DISTINCT FROM 'friend' ${key !== undefined ? sql`AND u.object_path = ${key}` : sql``}`;
+    case "meme_bake":
+      return sql`SELECT ${memeBakePathSql("m")} AS path, m.created_at, ${memeEligibleSql("m")} AS eligible
+        FROM memes m WHERE m.baked_at IS NOT NULL ${key !== undefined ? sql`AND m.id = ${Number(key)}` : sql``}`;
+    case "overhype":
+      return sql`SELECT coalesce(o.marked_path, o.storage_path) AS path, o.created_at, ${overhypeEligibleSql("o")} AS eligible
+        FROM user_ai_images o WHERE o.image_type = ${MEMBER_PICTURE_IMAGE_TYPE} ${key !== undefined ? sql`AND o.id = ${Number(key)}` : sql``}`;
+  }
+}
+
+/**
+ * The conversion gate over a source row aliased `s`: until a kind's conversion has started (its backfill's
+ * write pass, run only after the dry run's report has been given to David), automatic work reaches only the
+ * pictures stored since that kind's release.
+ */
+function gateSql(kind: SourceKind): ReturnType<typeof sql> {
+  return sql`EXISTS (SELECT 1 FROM picture_copy_conversion c WHERE c.kind = ${kind}
+    AND (c.started_at IS NOT NULL OR s.created_at >= c.covers_since))`;
+}
+
+/** Whether automatic work may make this source's copies now: it is a source, eligible, and inside its kind's gate. */
 export async function inAutomaticScope(sourcePath: string): Promise<boolean> {
-  const r = await db.execute(sql`SELECT 1 FROM upload_image_metadata u WHERE u.object_path = ${sourcePath} AND ${uploadsInScope("u")} LIMIT 1`);
+  const info = await sourceOf(db, sourcePath);
+  if (!info || !GENERATED_KINDS.includes(info.kind)) return false;
+  const key = info.kind === "member_upload" ? sourcePath : info.target.key;
+  // A meme stored before recipes has no baked path: its row is matched by id, whatever older path holds its file.
+  const r = info.kind === "meme_bake"
+    ? await db.execute(sql`SELECT 1 FROM memes s WHERE s.id = ${Number(key)} AND ${memeEligibleSql("s")} AND ${gateSql("meme_bake")} LIMIT 1`)
+    : await db.execute(sql`SELECT 1 FROM (${sourcesSql(info.kind, key)}) s WHERE s.path = ${sourcePath} AND s.eligible AND ${gateSql(info.kind)} LIMIT 1`);
   return r.rows.length > 0;
 }
 
@@ -178,24 +212,24 @@ export async function recoverCopyAttempts(): Promise<RecoveryResult> {
 
 // ─── The hourly sweep and the backfill ────────────────────────────────────────
 
-/** Sources in scope that are missing at least one applicable copy row (`member_upload` only in Phase 1). */
-async function sourcesMissingCopies(limit: number, afterPath: string | null): Promise<string[]> {
-  const sizes = sql.join(APPLICABLE_SIZES.member_upload.map((s) => sql`${s}`), sql`, `);
+/** Sources of a kind in scope that are missing at least one applicable copy row, in path order. */
+async function sourcesMissingCopies(kind: SourceKind, limit: number, afterPath: string | null): Promise<string[]> {
+  const sizes = sql.join(APPLICABLE_SIZES[kind].map((sz) => sql`${sz}`), sql`, `);
   const r = await db.execute(sql`
-    SELECT u.object_path FROM upload_image_metadata u
-    WHERE ${uploadsInScope("u")}
-      ${afterPath ? sql`AND u.object_path > ${afterPath}` : sql``}
-      AND (SELECT count(*) FROM picture_copies pc WHERE pc.source_object_path = u.object_path AND pc.size IN (${sizes})) < ${APPLICABLE_SIZES.member_upload.length}
-    ORDER BY u.object_path LIMIT ${limit}`);
-  return (r.rows as { object_path: string }[]).map((x) => x.object_path);
+    SELECT s.path FROM (${sourcesSql(kind)}) s
+    WHERE s.eligible AND ${gateSql(kind)}
+      ${afterPath ? sql`AND s.path > ${afterPath}` : sql``}
+      AND (SELECT count(*) FROM picture_copies pc WHERE pc.source_object_path = s.path AND pc.size IN (${sizes})) < ${APPLICABLE_SIZES[kind].length}
+    ORDER BY s.path LIMIT ${limit}`);
+  return (r.rows as { path: string }[]).map((x) => x.path);
 }
 
-/** Every in-scope source missing a copy row, in path order, at most `cap` of them. */
-async function* missingSources(cap: number): AsyncGenerator<string> {
+/** Every in-scope source of a kind missing a copy row, in path order, at most `cap` of them. */
+async function* missingSources(kind: SourceKind, cap: number): AsyncGenerator<string> {
   let after: string | null = null;
   let seen = 0;
   for (;;) {
-    const batch = await sourcesMissingCopies(Math.min(500, cap - seen), after);
+    const batch = await sourcesMissingCopies(kind, Math.min(500, cap - seen), after);
     for (const p of batch) yield p;
     seen += batch.length;
     if (!batch.length || seen >= cap) return;
@@ -208,17 +242,19 @@ export async function runCopySweep(): Promise<{ recovery: RecoveryResult; queued
   const recovery = await recoverCopyAttempts();
   let queued = 0;
   // The rest next hour; jobs dedupe per source.
-  for await (const p of missingSources(5000)) {
-    await enqueueCopies(p);
-    queued++;
+  for (const kind of GENERATED_KINDS) {
+    for await (const p of missingSources(kind, 5000)) {
+      await enqueueCopies(p);
+      queued++;
+    }
   }
   if (queued || recovery.abandoned || recovery.requeued) logger.info({ queued, ...recovery }, "[picture-copies] sweep");
   return { recovery, queued };
 }
 
-/** The backfill's dry-run counts for member uploads (plan, *Backfill*). Reads only. */
+/** The backfill's dry-run counts for one kind (plan, *Backfill*). Reads only. */
 export interface DryRunReport {
-  kind: "member_upload";
+  kind: SourceKind;
   sources: number;
   /** Every applicable size already has a row. */
   complete: number;
@@ -228,73 +264,105 @@ export interface DryRunReport {
   eligible: number;
   /** Skipped: restricted, held, purge-due, or the owner is leaving. */
   ineligible: number;
-  /** No provenance record (from before tracing): copies get a record naming the source's path and hash. */
+  /** No provenance record (from before tracing): copies get a record naming the source's path and hash, and are not marked. */
   noProvenanceRecord: number;
   /** Sources whose file is missing from storage (sampled check off by default; counted when `checkStorage`). */
   missingFile: number | null;
+  /** Sources with no known byte size (no record and no non-zero recorded size), left out of the estimate. */
+  unknownSize: number;
   /** Estimated bytes the copies would add, from each source's recorded size and the sizes' areas. */
   estimatedAddedBytes: number;
+  /** Memes only: memes stored before recipes, not reached by the backfill (their copies are made when first asked for at a size). */
+  legacyMemes?: number;
 }
 
 /**
- * Count, without writing, what the member-upload backfill would do. The added bytes are estimated from each
- * source's recorded byte size scaled by the area each copy keeps (a JPEG's size roughly tracks its area);
- * the write pass reports the true figure.
+ * The size and dimensions a kind's rows are measured by, beside `sourcesSql`'s: the source's newest record,
+ * then, for an upload, its own recorded size and dimensions when they are not zero (zero is "unknown" there).
  */
-export async function dryRunMemberUploads(opts: { checkStorage?: boolean } = {}): Promise<DryRunReport> {
-  const sizes = APPLICABLE_SIZES.member_upload;
-  const sizeList = sql.join(sizes.map((s) => sql`${s}`), sql`, `);
+function hintsSql(kind: SourceKind): ReturnType<typeof sql> {
+  return kind === "member_upload"
+    ? sql`(SELECT nullif(u.file_size_bytes, 0) FROM upload_image_metadata u WHERE u.object_path = s.path) AS bytes_hint,
+          (SELECT nullif(u.width, 0) FROM upload_image_metadata u WHERE u.object_path = s.path) AS w_hint,
+          (SELECT nullif(u.height, 0) FROM upload_image_metadata u WHERE u.object_path = s.path) AS h_hint`
+    : sql`NULL::bigint AS bytes_hint, NULL::int AS w_hint, NULL::int AS h_hint`;
+}
+
+/**
+ * Count, without writing, what a kind's backfill would do. The added bytes are estimated from each source's
+ * recorded byte size scaled by the area each copy keeps (a JPEG's size roughly tracks its area); a zero
+ * recorded size is unknown, never a size. The write pass reports the true figure.
+ */
+export async function dryRun(kind: SourceKind, opts: { checkStorage?: boolean } = {}): Promise<DryRunReport> {
+  const sizes = APPLICABLE_SIZES[kind];
+  const sizeList = sql.join(sizes.map((sz) => sql`${sz}`), sql`, `);
   const r = await db.execute(sql`
-    SELECT u.object_path, u.file_size_bytes,
-      coalesce(p.width, nullif(u.width, 0)) AS w, coalesce(p.height, nullif(u.height, 0)) AS h, p.id IS NOT NULL AS has_record,
-      (SELECT count(*) FROM picture_copies pc WHERE pc.source_object_path = u.object_path AND pc.size IN (${sizeList}))::int AS rows,
-      ${uploadEligibleSql("u")} AS eligible
-    FROM upload_image_metadata u
-    LEFT JOIN LATERAL (SELECT ip.id, ip.width, ip.height FROM image_provenance ip WHERE ip.object_path = u.object_path ORDER BY ip.created_at DESC LIMIT 1) p ON true
-    WHERE u.purpose IS DISTINCT FROM 'friend'`);
-  const report: DryRunReport = { kind: "member_upload", sources: 0, complete: 0, withinEveryBound: 0, eligible: 0, ineligible: 0, noProvenanceRecord: 0, missingFile: opts.checkStorage ? 0 : null, estimatedAddedBytes: 0 };
-  type Row = { object_path: string; file_size_bytes: number; w: number | null; h: number | null; has_record: boolean; rows: number; eligible: boolean };
+    SELECT s.path, s.eligible, p.id IS NOT NULL AS has_record,
+      coalesce(nullif(p.byte_size, 0), h.bytes_hint) AS bytes, coalesce(p.width, h.w_hint) AS w, coalesce(p.height, h.h_hint) AS h,
+      (SELECT count(*) FROM picture_copies pc WHERE pc.source_object_path = s.path AND pc.size IN (${sizeList}))::int AS rows
+    FROM (${sourcesSql(kind)}) s
+    CROSS JOIN LATERAL (SELECT ${hintsSql(kind)}) h
+    LEFT JOIN LATERAL (SELECT ip.id, ip.width, ip.height, ip.byte_size FROM image_provenance ip WHERE ip.object_path = s.path ORDER BY ip.created_at DESC LIMIT 1) p ON true`);
+  const report: DryRunReport = { kind, sources: 0, complete: 0, withinEveryBound: 0, eligible: 0, ineligible: 0, noProvenanceRecord: 0, missingFile: opts.checkStorage ? 0 : null, unknownSize: 0, estimatedAddedBytes: 0 };
+  type Row = { path: string; bytes: number | string | null; w: number | null; h: number | null; has_record: boolean; rows: number; eligible: boolean };
   for (const row of r.rows as Row[]) {
     report.sources++;
     if (!row.has_record) report.noProvenanceRecord++;
     if (row.rows >= sizes.length) { report.complete++; continue; }
     if (!row.eligible) { report.ineligible++; continue; }
-    if (opts.checkStorage && report.missingFile != null && !(await objectExists(row.object_path).catch(() => true))) { report.missingFile++; continue; }
+    if (opts.checkStorage && report.missingFile != null && !(await objectExists(row.path).catch(() => true))) { report.missingFile++; continue; }
     report.eligible++;
+    const bytes = row.bytes == null ? 0 : Number(row.bytes);
+    if (!bytes) report.unknownSize++;
     if (row.w && row.h) {
       let within = true;
-      for (const s of sizes) {
-        const rule = SIZE_RULES[s];
+      for (const sz of sizes) {
+        const rule = ruleFor(sz, kind);
         const keep = rule.crop === "square" ? Math.min(1, (Math.min(rule.side, row.w, row.h) ** 2) / (row.w * row.h)) : Math.min(1, rule.w / row.w, rule.h / row.h) ** 2;
-        if (keep < 1 || (rule.crop === "square" && row.w !== row.h)) { within = false; report.estimatedAddedBytes += Math.round(row.file_size_bytes * keep); }
+        if (keep < 1 || (rule.crop === "square" && row.w !== row.h)) { within = false; report.estimatedAddedBytes += Math.round(bytes * keep); }
       }
       if (within) report.withinEveryBound++;
     }
   }
+  if (kind === "meme_bake") {
+    const legacy = await db.execute(sql`SELECT count(*)::int AS n FROM memes WHERE image_source IS NULL AND baked_at IS NULL`);
+    report.legacyMemes = (legacy.rows[0] as { n: number }).n;
+  }
   return report;
+}
+
+/** The member-upload dry run (Phase 1's name). */
+export function dryRunMemberUploads(opts: { checkStorage?: boolean } = {}): Promise<DryRunReport> {
+  return dryRun("member_upload", opts);
 }
 
 /** The backfill's write pass outcome counts (row states: new, no-op, skipped, failed, partial). */
 export interface BackfillResult {
+  kind: SourceKind;
   sources: number;
   outcomes: Record<CopyOutcome, number>;
   addedBytes: number;
 }
 
 /**
- * Start the member-upload conversion and make every missing copy, in order, through the write order. Run only
- * after the dry run's report has been given to David. Idempotent: a second pass makes nothing.
+ * Start a kind's conversion and make every missing copy, in order, through the write order. Run only after
+ * that kind's dry-run report has been given to David. Idempotent: a second pass makes nothing.
  */
-export async function backfillMemberUploads(opts: { startedBy: string; limit?: number }): Promise<BackfillResult> {
-  await db.execute(sql`UPDATE picture_copy_conversion SET started_at = coalesce(started_at, now()), started_by = coalesce(started_by, ${opts.startedBy}) WHERE kind = 'member_upload'`);
+export async function backfill(kind: SourceKind, opts: { startedBy: string; limit?: number }): Promise<BackfillResult> {
+  await db.execute(sql`UPDATE picture_copy_conversion SET started_at = coalesce(started_at, now()), started_by = coalesce(started_by, ${opts.startedBy}) WHERE kind = ${kind}`);
   const outcomes = { published: 0, within: 0, exists: 0, not_applicable: 0, ineligible: 0, missing: 0, failed: 0 } satisfies Record<CopyOutcome, number>;
   const before = await addedBytes();
   let sources = 0;
-  for await (const p of missingSources(opts.limit ?? Number.MAX_SAFE_INTEGER)) {
+  for await (const p of missingSources(kind, opts.limit ?? Number.MAX_SAFE_INTEGER)) {
     sources++;
     for (const o of Object.values(await makeCopiesOf(p))) outcomes[o]++;
   }
-  return { sources, outcomes, addedBytes: (await addedBytes()) - before };
+  return { kind, sources, outcomes, addedBytes: (await addedBytes()) - before };
+}
+
+/** The member-upload backfill (Phase 1's name). */
+export function backfillMemberUploads(opts: { startedBy: string; limit?: number }): Promise<BackfillResult> {
+  return backfill("member_upload", opts);
 }
 
 async function addedBytes(): Promise<number> {
@@ -321,16 +389,17 @@ export async function copyWorkHealth(): Promise<CopyWorkHealth> {
       (SELECT count(*) FROM picture_copy_attempts WHERE state = 'abandoned' AND discharged_at IS NULL)::int AS awaiting`);
   const row = r.rows[0] as { waiting: number; failed: number; pending: number; awaiting: number };
   // A failed job whose source still lacks a copy row: fixed sources drop off as soon as their copies exist.
-  const sizes = APPLICABLE_SIZES.member_upload.length;
   const failed = await db.execute(sql`
-    SELECT f.p FROM (
-      SELECT payload->>'sourcePath' AS p, max(updated_at) AS at FROM async_jobs
-      WHERE queue = ${PICTURE_COPY_QUEUE} AND status = 'failed' AND updated_at > now() - interval '7 days'
-      GROUP BY payload->>'sourcePath') f
-    WHERE f.p IS NOT NULL AND (SELECT count(*) FROM picture_copies pc WHERE pc.source_object_path = f.p) < ${sizes}
-    ORDER BY f.at DESC LIMIT 10`);
+    SELECT payload->>'sourcePath' AS p, max(updated_at) AS at FROM async_jobs
+    WHERE queue = ${PICTURE_COPY_QUEUE} AND status = 'failed' AND updated_at > now() - interval '7 days' AND payload->>'sourcePath' IS NOT NULL
+    GROUP BY payload->>'sourcePath' ORDER BY at DESC LIMIT 50`);
+  const failedSources: string[] = [];
+  for (const { p } of failed.rows as { p: string }[]) {
+    if (failedSources.length >= 10) break;
+    if ((await outstandingSizes(p).catch(() => [])).length) failedSources.push(p);
+  }
   return {
     jobsWaiting: row.waiting, jobsFailed: row.failed, attemptsPending: row.pending, attemptsAwaitingDischarge: row.awaiting,
-    failedSources: (failed.rows as { p: string }[]).map((x) => x.p),
+    failedSources,
   };
 }
