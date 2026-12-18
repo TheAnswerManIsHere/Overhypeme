@@ -189,7 +189,7 @@ describe("the heartbeat passes only on its own attempt's event arriving as a del
     assert.equal(final.outcome.kind, "failed");
     assert.equal(h.record!.failing, true);
     assert.deepEqual(h.reports.map((r) => r.source), ["canary_production"]);
-    assert.match(String(h.reports[0]!.detail.reason), /never arrived as a delivery/);
+    assert.match(String(h.reports[0]!.detail.reason), /did not arrive at this site within 15 minutes/);
   });
 
   it("an event that was only replayed by an admin fails", async () => {
@@ -199,7 +199,7 @@ describe("the heartbeat passes only on its own attempt's event arriving as a del
     arrive("replay_only");
     at("2026-12-17T10:15:00Z");
     assert.equal((await run()).outcome.kind, "failed");
-    assert.match(h.record!.reason!, /only replayed/);
+    assert.match(h.record!.reason!, /only as an admin's replay/);
   });
 
   it("an earlier hour's success never satisfies a later attempt", async () => {
@@ -222,7 +222,7 @@ describe("the heartbeat passes only on its own attempt's event arriving as a del
     at("2026-12-17T10:00:00Z");
     const r = await run();
     assert.equal(r.outcome.kind, "failed");
-    assert.match(h.record!.reason!, /refused this hour's test event/);
+    assert.match(h.record!.reason!, /Stripe refused this hour's change/);
     assert.equal(h.reports.length, 1);
   });
 
@@ -235,7 +235,7 @@ describe("the heartbeat passes only on its own attempt's event arriving as a del
     };
     at("2026-12-17T10:15:00Z");
     assert.equal((await run()).outcome.kind, "failed");
-    assert.match(h.record!.reason!, /webhook record could not be read/);
+    assert.match(h.record!.reason!, /record of received webhooks/);
   });
 });
 
@@ -247,7 +247,7 @@ describe("an attempt the check could not record (round 1, Astra)", () => {
     const r = await x.run();
     assert.equal(x.s.events.length > 0, true, "the event was sent");
     assert.equal(r.outcome.kind, "failed");
-    assert.match((r.outcome as { reason: string }).reason, /could not record it/);
+    assert.match((r.outcome as { reason: string }).reason, /could not save that it did/);
     assert.equal(x.h.reports.length, 1);
   });
 });
@@ -371,12 +371,12 @@ describe("the isolation gate: nothing is created or sent unless only this site c
     assert.equal(x.s.writes, 0);
   });
 
-  it("another enabled webhook endpoint", () => refused((x) => x.s.endpoints.push({ id: "we_other", url: "https://elsewhere.example/hook", status: "enabled" }), /another destination/));
+  it("another enabled webhook endpoint", () => refused((x) => x.s.endpoints.push({ id: "we_other", url: "https://elsewhere.example/hook", status: "enabled" }), /another webhook destination/));
   it("another event destination in Stripe's newer list", () => refused((x) => x.s.destinations.push({ id: "ed_bridge", status: "enabled", type: "amazon_eventbridge" }), /ed_bridge/));
-  it("an endpoint list that cannot be read", () => refused((x) => { x.s.failEndpointList = true; }, /could not be read in full/));
+  it("an endpoint list that cannot be read", () => refused((x) => { x.s.failEndpointList = true; }, /list of webhook destinations in full/));
   it("an account a Connect platform controls", () => refused((x) => { x.s.controller = "application"; }, /Connect platform/));
   it("an account nobody has established is free of installed apps", () => refused((x) => { x.h.established = false; }, /installed Stripe app/));
-  it("a key for another account", () => refused((x) => { x.s.accountId = "acct_someone_else"; }, /not the account this environment declares/));
+  it("a key for another account", () => refused((x) => { x.s.accountId = "acct_someone_else"; }, /belongs to a different account/));
 
   it("an account verified earlier is refused once its destinations change", async () => {
     const { h, s, at, run, arrive } = harness();
@@ -728,5 +728,125 @@ describe("isDeliveryCheckEvent: the Billing label (Operations watch, Phase 1)", 
     assert.equal(isDeliveryCheckEvent(ev({ metadata: { [CANARY_MARKER_KEY]: 1 } })), false);
     assert.equal(isDeliveryCheckEvent(ev({})), false);
     assert.equal(isDeliveryCheckEvent({}), false);
+  });
+});
+
+// ─── Issue #1997: every reason reads plainly, then says where to look ───────
+
+/** A Stripe object id, or a URL: identifiers that belong after the plain sentence, never in it. */
+const IDENTIFIER = /\b(?:we|ed|acct|evt|cus)_\w+|https?:\/\//;
+/** The first sentence: up to the first full stop that ends one (not inside "e.g." or a host name). */
+const firstSentence = (reason: string) => /^.*?[.!?](?=\s|$)/.exec(reason)?.[0] ?? reason;
+/** The plain-reason contract (Issue #1997): one plain sentence naming the environment, no identifier in it, then what to do. */
+function assertPlain(reason: string, label: string, opts: { needsNextStep: boolean }) {
+  const first = firstSentence(reason);
+  assert.match(first, /\b(production|development)\b/i, `${label}: the first sentence names the environment: ${reason}`);
+  assert.doesNotMatch(first, IDENTIFIER, `${label}: no identifier before the plain sentence ends: ${reason}`);
+  if (opts.needsNextStep) {
+    assert.ok(reason.length > first.length + 10, `${label}: a failing reason goes on to say where to look or what to do: ${reason}`);
+  }
+}
+
+describe("the delivery checks' reasons read plainly and say where to look (Issue #1997)", () => {
+  it("the reported case: a second webhook destination in the Development sandbox is named once, after a plain sentence and a next step", async () => {
+    const x = harness({ env: "development" });
+    // Stripe lists a v1 webhook endpoint in both of its lists: once with its URL, once as an event destination.
+    x.s.endpoints.push({ id: "we_1UnnviBYg36SqRmT8Pi70SNB", url: "https://example.com/uat-pr1985", status: "enabled" });
+    x.s.destinations.push({ id: "we_1UnnviBYg36SqRmT8Pi70SNB", status: "enabled", type: "webhook_endpoint" });
+    x.at("2026-12-17T10:00:00Z");
+    assert.equal((await x.run()).outcome.kind, "failed");
+    const reason = x.h.record!.reason!;
+    assertPlain(reason, "extra destination", { needsNextStep: true });
+    assert.match(firstSentence(reason), /Development Stripe sandbox/);
+    assert.match(reason, /Developers → Webhooks/, "says where in Stripe to fix it");
+    assert.equal(reason.split("we_1UnnviBYg36SqRmT8Pi70SNB").length - 1, 1, `the destination appears once: ${reason}`);
+    assert.match(reason, /we_1UnnviBYg36SqRmT8Pi70SNB \(https:\/\/example\.com\/uat-pr1985\)/, "described by its address, the more useful of the two");
+    assert.equal(x.h.reports[0]!.detail.reason, reason, "the push carries the same words");
+    assert.match(x.h.record!.isolationDetail!, /^refused: /, "the technical diagnostic is still kept");
+  });
+
+  it("two other destinations are counted, each named once", async () => {
+    const x = harness();
+    x.s.endpoints.push({ id: "we_a", url: "https://a.example/hook", status: "enabled" });
+    x.s.destinations.push({ id: "we_a", status: "enabled", type: "webhook_endpoint" }, { id: "ed_bridge", status: "enabled", type: "amazon_eventbridge" });
+    x.at("2026-12-17T10:00:00Z");
+    await x.run();
+    const reason = x.h.record!.reason!;
+    assert.match(firstSentence(reason), /2 other webhook destinations/);
+    assert.equal(reason.split("we_a").length - 1, 1);
+    assert.equal(reason.split("ed_bridge").length - 1, 1);
+  });
+
+  it("the class: every reason the heartbeat writes", async () => {
+    type Setup = (x: ReturnType<typeof harness>) => void | Promise<void>;
+    const cases: Array<[string, "production" | "development", Setup]> = [
+      ["another destination", "production", (x) => { x.s.endpoints.push({ id: "we_other", url: "https://elsewhere.example/hook", status: "enabled" }); }],
+      ["endpoint list unreadable", "production", (x) => { x.s.failEndpointList = true; }],
+      ["Connect platform", "development", (x) => { x.s.controller = "application"; }],
+      ["installed apps unconfirmed", "development", (x) => { x.h.established = false; }],
+      ["another account's key", "production", (x) => { x.s.accountId = "acct_someone_else"; }],
+      ["own endpoint wrong", "production", (x) => { x.h.deps.ownEndpoint = async () => ({ ok: false, detail: "no webhook endpoint is named (STRIPE_WEBHOOK_ENDPOINT_ID)" }); }],
+      ["own endpoint repointed", "production", (x) => { x.s.endpoints[0]!.url = "https://elsewhere.example/hook"; }],
+      ["account unreadable", "production", (x) => { (x.h.deps as { stripe: HeartbeatDeps["stripe"] }).stripe = async () => { throw new Error("connection reset"); }; }],
+      ["Stripe refused the event", "development", (x) => { x.s.failUpdate = true; }],
+      ["record unreadable", "production", (x) => { x.h.readFails = true; }],
+    ];
+    for (const [label, env, setup] of cases) {
+      __forgetReportedForTests();
+      const x = harness({ env });
+      await setup(x);
+      x.at("2026-12-17T10:00:00Z");
+      const r = await x.run();
+      assert.equal(r.outcome.kind, "failed", label);
+      const reason = (r.outcome as { reason: string }).reason;
+      assertPlain(reason, label, { needsNextStep: true });
+      assert.match(firstSentence(reason), env === "production" ? /Production/ : /Development/, `${label}: names its own environment`);
+    }
+
+    // Judged outcomes: never arrived, replay only, audit unreadable, and the pass.
+    for (const [label, how] of [["never arrived", "none"], ["replay only", "replay_only"], ["audit unreadable", "throw"]] as const) {
+      __forgetReportedForTests();
+      const x = harness({ env: "development" });
+      x.at("2026-12-17T10:00:00Z");
+      await x.run();
+      if (how === "throw") x.h.deps.completion = async () => { throw new Error("database unavailable"); };
+      else if (how !== "none") x.arrive(how);
+      x.at("2026-12-17T10:15:00Z");
+      const r = await x.run();
+      assert.equal(r.outcome.kind, "failed", label);
+      assertPlain((r.outcome as { reason: string }).reason, label, { needsNextStep: true });
+    }
+    const ok = harness();
+    ok.at("2026-12-17T10:00:00Z");
+    await ok.run();
+    assertPlain(ok.h.record!.reason!, "pending", { needsNextStep: false });
+    ok.arrive();
+    ok.at("2026-12-17T10:03:00Z");
+    await ok.run();
+    assertPlain(ok.h.record!.reason!, "passing", { needsNextStep: false });
+    const live = harness();
+    live.h.liveMode = true;
+    live.at("2026-12-17T10:00:00Z");
+    await live.run();
+    assertPlain(live.h.record!.reason!, "live mode", { needsNextStep: false });
+  });
+
+  it("the class: every reason the probe writes", async () => {
+    const cases: Array<[string, { webhook: HttpReading; healthz: HttpReading; alerts?: HttpReading }, boolean]> = [
+      ["redirect", { webhook: { status: 307, location: "https://replit.com/auth", body: "" }, healthz: { status: 307, location: "https://replit.com/auth", body: "" } }, true],
+      ["up, route wrong", { webhook: { status: 404, location: null, body: "Not found" }, healthz: { status: 200, location: null, body: "ok" } }, true],
+      ["could not check", { webhook: { error: "timed out" }, healthz: { error: "timed out" } }, true],
+      ["dev check overdue", { webhook: { status: 400, location: null, body: "Missing stripe-signature" }, healthz: { status: 200, location: null, body: "ok" }, alerts: { status: 503, location: null, body: JSON.stringify({ canary: { state: "unhealthy", overdue: 1, failing: 0 } }) } }, true],
+      ["dev verdict unreadable", { webhook: { status: 400, location: null, body: "Missing stripe-signature" }, healthz: { status: 200, location: null, body: "ok" }, alerts: { status: 500, location: null, body: "oops" } }, true],
+      ["dev failing itself", { webhook: { status: 400, location: null, body: "Missing stripe-signature" }, healthz: { status: 200, location: null, body: "ok" }, alerts: { status: 503, location: null, body: JSON.stringify({ canary: { state: "unhealthy", overdue: 0, failing: 1 } }) } }, false],
+      ["fine", { webhook: { status: 400, location: null, body: "Missing stripe-signature" }, healthz: { status: 200, location: null, body: "ok" }, alerts: { status: 200, location: null, body: JSON.stringify({ canary: { state: "ok", overdue: 0, failing: 0 } }) } }, false],
+      ["asleep", { webhook: { status: 502, location: null, body: "" }, healthz: { status: 502, location: null, body: "" } }, false],
+    ];
+    for (const [label, responses, failing] of cases) {
+      const { hour } = probeHarness(responses);
+      const r = await hour("2026-12-17T10:05:00Z");
+      assert.equal(r.status === "failing", failing, `${label}: ${r.status}`);
+      assertPlain(r.reason, label, { needsNextStep: failing });
+    }
   });
 });

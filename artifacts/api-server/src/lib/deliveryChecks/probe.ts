@@ -13,6 +13,7 @@
  */
 import { logger } from "../logger";
 import { reportOperationalAlert, type AlertSource } from "../operationalAlerts";
+import { plainReason } from "./reasons";
 import { readCheckRecord, writeCheckRecord, type DeliveryCheckPatch, type DeliveryCheckResult } from "./record";
 import { DEV_SITE_BASE_URL, UNCHECKABLE_PUSH_AFTER_MS, attemptIdFor, previousAttemptId } from "./table";
 
@@ -54,13 +55,34 @@ export function classifyProbe(webhook: HttpReading, healthz: HttpReading): Probe
   if (isMissingSignature(webhook)) return { kind: "reachable" };
   if ("status" in webhook && webhook.status >= 300 && webhook.status < 400) {
     const to = webhook.location ? ` to ${new URL(webhook.location, DEV_SITE_BASE_URL).host}` : "";
-    return { kind: "intercepted", detail: `Replit answered the payment address with a ${webhook.status} redirect${to}: Private preview may be on (Repl → Networking).` };
+    return {
+      kind: "intercepted",
+      detail: plainReason(
+        `Development's payment address is blocked: Replit redirected it${to}, so Stripe's deliveries to development are not arriving.`,
+        "Turn off Private preview in the Repl (Networking), then check that the next hourly check passes.",
+        `the payment address answered a ${webhook.status} redirect`,
+      ),
+    };
   }
   if ("status" in healthz && healthz.status === 200) {
-    return { kind: "intercepted", detail: `The development app is up but its payment address answered ${describe(webhook)} instead of the route's own refusal.` };
+    return {
+      kind: "intercepted",
+      detail: plainReason(
+        "The development app is running, but its payment address does not reach the payment route, so Stripe's deliveries to development are probably not arriving.",
+        "Check the Repl's Networking settings first (Private preview), then the development server log.",
+        `the payment address answered ${describe(webhook)} instead of the route's own refusal`,
+      ),
+    };
   }
   if (isAsleep(webhook) && isAsleep(healthz)) return { kind: "asleep" };
-  return { kind: "unchecked", detail: `The development address answered ${describe(webhook)} (payment address) and ${describe(healthz)} (health address), which matches neither an awake nor a sleeping app.` };
+  return {
+    kind: "unchecked",
+    detail: plainReason(
+      "Production could not tell whether the development site is awake or asleep: its answers match neither, so the development payment address could not be checked.",
+      "Open the development site in a browser to see what it shows; if it is up and working, Replit may have changed its pages, and the probe needs updating in code (deliveryChecks/probe.ts).",
+      `the payment address answered ${describe(webhook)}; the health address answered ${describe(healthz)}`,
+    ),
+  };
 }
 
 function describe(r: HttpReading): string {
@@ -125,16 +147,23 @@ export async function runProbe(deps: ProbeDeps): Promise<ProbeOutcome> {
     if (canary.kind === "overdue") {
       status = "failing";
       source = "canary_stopped_development";
-      reason = "The development payment address is open, but development's own hourly delivery check has stopped producing results while the app is awake.";
+      reason = plainReason(
+        "Development's own hourly Stripe check has stopped producing results, though the development app is awake and its payment address is open.",
+        'Look at Admin → Operations on the development site, and the development server log (search "[deliveryChecks]").',
+      );
     } else if (canary.kind === "unreadable") {
       status = "failing";
       source = "dev_webhook_unchecked";
-      reason = `The development payment address is open, but development's delivery check could not be read: ${canary.detail}.`;
+      reason = plainReason(
+        "The development payment address is open, but production could not read how development's own Stripe check is doing.",
+        "Open Admin → Operations on the development site to see its checks; if they show there, the development health address has changed and the probe needs updating in code (deliveryChecks/probe.ts).",
+        canary.detail,
+      );
     } else {
       status = "passing";
       reason = canary.kind === "failing"
-        ? "The development payment address is open. Development's own delivery check is failing; development reports that itself."
-        : "The development payment address is open and development's own delivery check is running.";
+        ? "The development payment address is open. Development's own Stripe check is failing and reports that itself (Admin → Operations on the development site)."
+        : "The development payment address is open, and development's own Stripe check is running.";
     }
   } else if (reading.kind === "intercepted") {
     status = "failing";
@@ -142,7 +171,7 @@ export async function runProbe(deps: ProbeDeps): Promise<ProbeOutcome> {
     reason = reading.detail;
   } else if (reading.kind === "asleep") {
     status = "asleep";
-    reason = "The development app is asleep, not checked. Stripe's deliveries wait for it; nothing is wrong with the address.";
+    reason = "The development app is asleep, so it was not checked. Stripe holds its deliveries until it wakes; nothing to do.";
   } else {
     status = "failing";
     source = "dev_webhook_unchecked";
