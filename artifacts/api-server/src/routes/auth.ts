@@ -311,10 +311,18 @@ async function storePendingIdentity(res: Response, claims: ProviderClaims, retur
   setSignInCookie(res, PENDING_IDENTITY_COOKIE, token);
 }
 
+/**
+ * Back to `returnTo` with the link's outcome in its query. The outcome goes
+ * before any fragment, so a return to `/profile#account` arrives as
+ * `/profile?linked=1#account` and lands on that section (Issue #1598).
+ */
 function linkRedirect(res: Response, returnTo: string, query: string): void {
   const basePath = process.env.BASE_PATH || "";
-  const sep = returnTo.includes("?") ? "&" : "?";
-  res.redirect(`${basePath}${returnTo}${sep}${query}`);
+  const hashAt = returnTo.indexOf("#");
+  const path = hashAt === -1 ? returnTo : returnTo.slice(0, hashAt);
+  const hash = hashAt === -1 ? "" : returnTo.slice(hashAt);
+  const sep = path.includes("?") ? "&" : "?";
+  res.redirect(`${basePath}${path}${sep}${query}${hash}`);
 }
 
 /** The link callback's answer for each outcome of the proven connect, read by Profile. */
