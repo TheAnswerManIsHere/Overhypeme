@@ -670,6 +670,8 @@ describe("the Overhype page", () => {
     stub();
     renderFlow({ signedIn: false });
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
+    // Its sign-up gate names what this page makes (Issue #2002).
+    expect(screen.getByText("Sign up or sign in to make an Overhype with your photo")).toBeTruthy();
     renderFlow({ verified: false });
     expect(screen.getByText(/Verify your email to make Overhypes/)).toBeTruthy();
   });

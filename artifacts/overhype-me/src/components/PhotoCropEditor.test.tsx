@@ -34,6 +34,11 @@ describe("PhotoCropEditor guidance", () => {
     expect(screen.getByText(/the whole square is saved/i)).toBeTruthy();
   });
 
+  it("names both uses of the square: Overhypes and memes (Issue #2002)", () => {
+    renderEditor();
+    expect(screen.getByText(/Overhypes and memes use the square/)).toBeTruthy();
+  });
+
   it("never claims the circle alone is what is saved", () => {
     renderEditor();
     const text = screen.getByTestId("photo-crop-editor").textContent ?? "";

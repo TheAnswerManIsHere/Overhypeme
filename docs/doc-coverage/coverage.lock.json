@@ -1892,7 +1892,7 @@
       "sources": {
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/profile-image": "455f673e75bbecd0c4774f38b75863880f4a3c901fa8d1dad67719cc271aac4f",
         "artifacts/api-server/src/routes/users.ts#POST /users/me/profile-image": "a44d68434a5591c0b5f3266dae6f3ef3622cbd69cdc586287b9e999b2472a3ab",
-        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "6521b5a9993b1f0ae908ea315a08655d1420a86e7af39c2df9d0f7a177cc24dd"
+        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "bff8904e49da69875d19f462dd3ccb7dbf06237af6c87daf5a8725f8dd95ab17"
       }
     },
     "help/your-profile.md#Where can I see my Hypium?": {

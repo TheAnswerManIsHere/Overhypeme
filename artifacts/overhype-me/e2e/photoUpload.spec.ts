@@ -161,7 +161,7 @@ test("Remove my picture returns the member to their initial, keeps the photo, an
   await page.getByTestId("remove-picture").click();
   const confirm = page.getByTestId("remove-picture-confirm");
   await expect(confirm).toContainText("Your picture becomes your initial. Your photos stay in your library.");
-  await expect(confirm).toContainText("Memes still need a photo — pick a saved one or upload one when you make a meme.");
+  await expect(confirm).toContainText("Overhypes and memes still need a photo — pick a saved one or upload one when you make one.");
   await page.getByTestId("remove-picture-yes").click();
 
   await expect(page.getByTestId("profile-picture-initial").filter({ visible: true }).first(), "Profile shows the initial").toBeVisible();
