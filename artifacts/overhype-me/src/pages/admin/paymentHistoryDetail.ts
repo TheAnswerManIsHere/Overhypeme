@@ -42,9 +42,11 @@ export function modeOf(d: Record<string, unknown>): StripeMode | null {
  * A Stripe id: a known prefix, an underscore, then at least eight letters and
  * digits including a digit or a capital — Stripe's id shape. So an action name
  * that merely starts like one (`price_created`, `price_archived`) stays text.
+ * A Checkout Session carries its mode in the id (`cs_test_…`, `cs_live_…`);
+ * no other object the history records does (PR #2014 round 1).
  */
-const STRIPE_ID = /\b(?:acct|ba|card|ch|cn|cs|cus|du|dp|evt|ii|il|in|issfr|pi|pm|po|price|prod|promo|py|pyr|re|seti|si|sub|src|tr|txn|cpn|plink)_[A-Za-z0-9]{8,}\b/g;
-const looksLikeId = (s: string): boolean => /[0-9A-Z]/.test(s.slice(s.indexOf("_") + 1));
+const STRIPE_ID = /\b(?:cs_(?:test_|live_)?|(?:acct|ba|card|ch|cn|cus|du|dp|evt|ii|il|in|issfr|pi|pm|po|price|prod|promo|py|pyr|re|seti|si|sub|src|tr|txn|cpn|plink)_)[A-Za-z0-9]{8,}\b/g;
+const looksLikeId = (s: string): boolean => /[0-9A-Z]/.test(s.slice(s.lastIndexOf("_") + 1));
 
 /** The objects with their own page in the dashboard, by prefix; a superset of the pages the check panel opens (api-server `lib/stripeCheck/links.ts`). */
 const OWN_PAGE: Array<[prefix: string, entity: StripeDashboardEntity]> = [
@@ -131,7 +133,7 @@ const LABELS: Record<string, string> = {
   engaged: "The limit stopped this run's removals",
   replayed: "Missed Stripe events replayed",
   replayFailed: "Replays that failed",
-  replayWithheld: "Replays held back because their object's repair did not go through",
+  replayWithheld: "Missed Stripe events held back from replay",
   catalogue: "Catalogue check",
   readable: "Stripe's catalogue could be read",
   mirrorInStep: "The site's copy of the catalogue matched Stripe",
@@ -142,7 +144,7 @@ const LABELS: Record<string, string> = {
   after: "Afterwards",
   inStep: "Matched Stripe",
   matchesDefinition: "Stripe matches the approved offers",
-  removed: "Ended access or took credits back",
+  removed: "Ended access or took Hypium back",
   sentence: "What was wrong",
   words: "What changed",
   id: "Stripe object",
@@ -171,7 +173,8 @@ function valueOf(key: string, v: string | number | boolean, action: PaymentHisto
   if (key === "phase") return v === "attempt" ? "the start only" : v === "outcome" ? "the outcome" : v;
   if (key === "actor") return v === "schedule" ? "the automatic check" : `an admin (account ${v})`;
   if (key === "by") return v === "automatic" ? "the automatic check" : v === "admin" ? "an admin" : v;
-  if (key === "outcome" && action === "stripe_check_repair") return REPAIR_OUTCOME[v] ?? v;
+  // A held repair is held on that attempt only: the record does not say whether the run's limit then stopped it.
+  if (key === "outcome" && action === "stripe_check_repair") return v === "held" ? "held on this attempt: it would remove access or Hypium" : REPAIR_OUTCOME[v] ?? v;
   if (key === "reason" && action === "stripe_event_replayed") return REPLAY_REFUSALS[v] ?? v;
   return v;
 }
@@ -229,7 +232,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 
 function runNotes(d: Record<string, unknown>): string[] {
   const notes: string[] = [];
-  if (d["complete"] === false) notes.push("This check did not complete, so the period below was not fully checked. Nothing it found was marked resolved.");
+  if (d["complete"] === false) notes.push("This check did not complete, so no payment problem was marked resolved; why is listed below. The catalogue check runs on its own and can still resolve catalogue problems.");
   const repaired = num(d["repaired"]);
   const listed = Array.isArray(d["repairedItems"]) ? d["repairedItems"].length : 0;
   if (repaired !== null && repaired > listed) notes.push(`${repaired} repaired; ${listed} ${listed === 1 ? "is" : "are"} listed in this record (a check keeps at most 20 in words).`);
@@ -240,6 +243,7 @@ function runNotes(d: Record<string, unknown>): string[] {
     notes.push("The safety limit did not stop this check. The removals listed under it as held back are ones whose repair did not go through.");
   }
   const cat = d["catalogue"] as { readable?: unknown } | undefined;
+  if (num(d["replayWithheld"]) && num(d["replayWithheld"])! > 0) notes.push("Missed Stripe events held back from replay are about an object whose repair did not go through, or one whose change was still being delivered.");
   if (cat && cat.readable === false) notes.push("Stripe's catalogue could not be read. That does not make the payment check incomplete.");
   return notes;
 }
@@ -251,7 +255,7 @@ export function paymentHistoryDetail(e: PaymentHistoryEntry): PaymentHistoryDeta
   if (d["phase"] === "attempt") notes.push("Only the start of this was recorded: no outcome was recorded.");
   if (e.action === "stripe_check_run") notes.push(...runNotes(d));
   if (e.action === "stripe_check_repair" && d["outcome"] === "held") {
-    notes.push("Held on this attempt, because the repair would remove access or Hypium. The check that made it says whether the safety limit then stopped the removal, or whether it went ahead.");
+    notes.push("Held on this attempt, because the repair would remove access or Hypium. This record does not say what happened next: a held removal can still be made later in the same check.");
   }
   if (!modeOf(d) && namesStripeId(d)) notes.push("The Stripe mode was not recorded, so there is no link.");
   return { notes, fields: fieldsOf(d, e.action) };

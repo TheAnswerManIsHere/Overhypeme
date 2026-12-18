@@ -248,7 +248,8 @@ describe("PaymentHistoryPanel: a row opens to its detail (Issue #1621)", () => {
 
   it("an incomplete run says so; the safety limit is named only from the run's brake", () => {
     const stopped = paymentHistoryDetail({ ...RUN_FULL, detail: { ...RUN_FULL.detail, complete: false, incomplete: ["Stripe could not be reached"], brake: { limit: 5, members: 9, engaged: true, held: [SUB] } } });
-    expect(stopped.notes.join(" ")).toMatch(/did not complete, so the period below was not fully checked/);
+    expect(stopped.notes.join(" ")).toMatch(/did not complete, so no payment problem was marked resolved/);
+    expect(stopped.notes.join(" ")).not.toMatch(/nothing (it found )?was (marked )?resolved|not fully checked/i);
     expect(stopped.notes.join(" ")).toMatch(/safety limit stopped every removal .* 9 members, over the limit of 5/);
     expect(flat(stopped.fields)).toContain(`Safety limit on removals › Held back by the limit › 1: ${SUB}`);
     const notStopped = paymentHistoryDetail({ ...RUN_FULL, detail: { ...RUN_FULL.detail, brake: { limit: 5, members: 1, engaged: false, held: [SUB] } } });
@@ -256,6 +257,8 @@ describe("PaymentHistoryPanel: a row opens to its detail (Issue #1621)", () => {
     expect(flat(notStopped.fields)).toContain(`Safety limit on removals › Held back because their repair did not go through › 1: ${SUB}`);
     const held = paymentHistoryDetail({ ...REPAIR_OLD, detail: { ...REPAIR_OLD.detail, outcome: "held" } });
     expect(held.notes.join(" ")).toMatch(/Held on this attempt/);
+    expect(flat(held.fields)).toContain("Outcome: held on this attempt: it would remove access or Hypium");
+    expect(JSON.stringify(held)).not.toMatch(/limit/);
   });
 
   it("a repair, a replay and an offers apply each show their object, outcome and reason", () => {
@@ -277,6 +280,25 @@ describe("PaymentHistoryPanel: a row opens to its detail (Issue #1621)", () => {
       "The site's copy of the catalogue › Matched Stripe: none recorded",
       "Stripe matches the approved offers: none recorded",
     ]));
+  });
+
+  it("an incomplete payment check with a readable catalogue and a resolved count, and a withheld replay with no failed repair, claim nothing their record does not show", () => {
+    const d = paymentHistoryDetail({ ...RUN_FULL, detail: { ...RUN_FULL.detail, complete: false, incomplete: ["Stripe's recent events could not be read"], resolved: 2, catalogue: { readable: true, findings: 2, mirrorInStep: true }, replayWithheld: 1, notRepaired: [], brake: { limit: 5, members: 0, engaged: false, held: [] } } });
+    const all = [...d.notes, ...flat(d.fields)].join(" | ");
+    expect(all).toContain("Problems that went away: 2");
+    expect(all).toMatch(/catalogue check runs on its own and can still resolve catalogue problems/);
+    expect(all).toContain("Missed Stripe events held back from replay: 1");
+    expect(all).toMatch(/or one whose change was still being delivered/);
+    expect(all).not.toMatch(/repair did not go through"?$|because their object's repair/);
+  });
+
+  it("finds a Checkout Session id, with its mode segment, in a sentence; links it in the record's mode, or not at all without one", () => {
+    for (const id of ["cs_test_a1B2c3D4e5F6g7", "cs_live_a1B2c3D4e5F6g7"]) {
+      const parts = stripeIdParts(`Checkout ${id} was paid in Stripe`, "test");
+      expect(parts).toContainEqual({ id, href: `https://dashboard.stripe.com/test/search?query=${id}` });
+    }
+    const noMode = paymentHistoryDetail({ ...REPLAY, id: 31, detail: { phase: "attempt", objectId: "cs_live_a1B2c3D4e5F6g7" } });
+    expect(noMode.notes.join(" ")).toMatch(/The Stripe mode was not recorded/);
   });
 
   it("links each Stripe id in the record's mode, searches where the dashboard has no page, and leaves look-alikes as text", () => {
