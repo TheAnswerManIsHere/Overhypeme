@@ -122,7 +122,7 @@ export function Navbar() {
   return (
     <>
       {/* ── MOBILE top bar ───────────────────────────────────────────── */}
-      <header ref={mobileHeaderRef} data-phone-header className="md:hidden sticky top-0 z-50 w-full bg-background/95 backdrop-blur border-b border-border">
+      <header ref={mobileHeaderRef} data-phone-header data-sticky-nav className="md:hidden sticky top-0 z-50 w-full bg-background/95 backdrop-blur border-b border-border">
         <div className="flex items-center h-14 px-4 gap-2">
           {/* Left: wordmark — touch handler for reliable triple-tap on mobile */}
           <button
@@ -177,7 +177,7 @@ export function Navbar() {
       </header>
 
       {/* ── DESKTOP top bar ──────────────────────────────────────────── */}
-      <nav className="hidden md:block sticky top-0 z-50 w-full bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b border-border shadow-lg">
+      <nav data-sticky-nav className="hidden md:block sticky top-0 z-50 w-full bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b border-border shadow-lg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
 

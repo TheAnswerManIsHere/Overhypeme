@@ -12,14 +12,20 @@
  *   - `/help` pages work for a fresh signed-out browser (no name sheet), a
  *     suspended account (no redirect), and during read-only mode;
  *   - "Still stuck?" chooses the contact category on a fresh arrival and when
- *     the contact page is already open, keeping a typed draft.
+ *     the contact page is already open, keeping a typed draft;
+ *   - in the panel, the close button, the topic and search stay in view while
+ *     only the help text scrolls, at phone, tablet and desktop sizes; a new
+ *     search starts at its first result; and a section picked again from
+ *     search comes back into view, in the panel and on /help (Issue #1623).
  *
  * Runs in the `surfaces` shard against the dev servers, like its neighbours.
  */
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { seedIdentity } from "./helpers/identity";
+import { expectInViewUncovered } from "./helpers/viewport";
+import { expectHelpHeaderPinned } from "./helpers/memberHelp";
 
 /**
  * One path per member surface, with the help page its control must open. The
@@ -63,6 +69,21 @@ const SIGNED_IN_SURFACES: { path: string; page: string }[] = [
   { path: "/facts/1/overhype", page: "overhypes" },
 ];
 
+/**
+ * The help article's own text is on screen. In the panel its title is pinned
+ * from the generated manifest and shows before the article arrives, so the
+ * article's first paragraph is the evidence it loaded (Issue #1623).
+ */
+function panelArticle(page: Page) {
+  return page.getByTestId("member-help-body").locator("p").first();
+}
+
+/** Picks the search result naming a section, by typing that section's title. */
+async function pickFromSearch(page: Page, scope: Locator, title: string): Promise<void> {
+  await scope.getByTestId("member-help-search").fill(title.slice(0, 24));
+  await scope.getByTestId("member-help-results").getByRole("button").filter({ hasText: title }).first().click();
+}
+
 async function openHelpFrom(page: Page, path: string): Promise<void> {
   await page.goto(path);
   const control = page.getByTestId("member-help-control");
@@ -79,7 +100,7 @@ test.describe("member help", () => {
       await openHelpFrom(page, path);
       const body = page.getByTestId("member-help-body");
       await expect(body, `${path} opens the ${slug} help`).toHaveAttribute("data-help-page", slug);
-      await expect(body.locator("h1"), `${path}'s help loaded`).toBeVisible();
+      await expect(panelArticle(page), `${path}'s help loaded`).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("member-help-panel")).toBeHidden();
     }
@@ -124,7 +145,7 @@ test.describe("member help", () => {
     // Read more opens the section in the panel, which loads the help bundle.
     await content.getByTestId("help-tip-read-more").click();
     await expect(page.getByTestId("member-help-panel")).toBeVisible();
-    await expect(page.getByTestId("member-help-body").locator("h1")).toBeVisible();
+    await expect(panelArticle(page)).toBeVisible();
     expect(requested.some((p) => /generated\/memberHelp\/content/.test(p))).toBe(true);
   });
 
@@ -214,7 +235,7 @@ test.describe("member help", () => {
     // failed to download differs between browsers, so either outcome is allowed;
     // what may never happen is a reload or a lost draft.
     await page.getByTestId("member-help-panel-error").getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByTestId("member-help-body").locator("h1").or(page.getByTestId("member-help-panel-error"))).toBeVisible();
+    await expect(panelArticle(page).or(page.getByTestId("member-help-panel-error"))).toBeVisible();
     expect(navigations, "Try again did not reload the page").toBe(0);
     await page.keyboard.press("Escape");
     await expect(page.getByLabel(/Message/i)).toHaveValue("Half-written question");
@@ -228,7 +249,7 @@ test.describe("member help", () => {
     await page.getByTestId("member-help-control").click();
     const panel = page.getByTestId("member-help-panel");
     await expect(panel).toHaveAttribute("data-modal", "false");
-    await expect(page.getByTestId("member-help-body").locator("h1")).toBeVisible();
+    await expect(panelArticle(page)).toBeVisible();
     await page.getByLabel(/Message/i).click();
     await page.keyboard.type("Typed while reading help");
     await expect(page.getByLabel(/Message/i)).toHaveValue("Typed while reading help");
@@ -280,4 +301,86 @@ test.describe("member help", () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
   });
+
+  // Issue #1623: the panel's frame stays still and only the help text scrolls,
+  // so closing and searching never need a scroll back to the top. Phone (modal,
+  // full width), tablet (modal, capped width) and desktop (beside the page).
+  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "tablet", width: 820, height: 1180 }, { name: "desktop", width: 1280, height: 800 }]) {
+    test(`on a ${size.name}, the panel's close, topic and search stay in view while only its help scrolls`, async ({ page }) => {
+      await seedIdentity(page);
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await openHelpFrom(page, "/pricing");
+      const panel = page.getByTestId("member-help-panel");
+      const scroller = panel.getByTestId("member-help-scroll");
+      await expect(panelArticle(page)).toBeVisible();
+      // The topic's title shows once: pinned, and not again in the text.
+      await expect(panel.getByTestId("member-help-title")).toHaveText(/Hypium and membership/i);
+      await expect(panel.getByTestId("member-help-body").locator("h1")).toBeHidden();
+
+      await expectHelpHeaderPinned(page, panel);
+
+      // A new search from the bottom shows its best match first.
+      await panel.getByTestId("member-help-search").fill("how");
+      const first = panel.getByTestId("member-help-results").getByRole("button").first();
+      await expectInViewUncovered(page, first, "the first search result");
+      await panel.getByTestId("member-help-search").fill("");
+
+      // A section well down the text, picked from search, then picked again after scrolling away.
+      const sections = await panel.getByTestId("member-help-body").locator("h2").evaluateAll((hs) => hs.map((h) => ({ id: h.id, title: h.textContent ?? "" })));
+      const last = sections[sections.length - 1];
+      for (const round of ["picked", "picked again"]) {
+        await scroller.evaluate((el) => { el.scrollTop = 0; });
+        await pickFromSearch(page, panel, last.title);
+        await expectInViewUncovered(page, panel.locator(`h2[id="${last.id}"]`), `the section ${round}`);
+      }
+
+      // Another topic starts at its top.
+      await panel.getByTestId("member-help-all-topics").click();
+      await panel.getByRole("navigation", { name: "Help topics" }).getByRole("button", { name: /Signing in/i }).click();
+      await expect(panel.getByTestId("member-help-title")).toHaveText(/Signing in/i);
+      await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+
+      await panel.getByRole("button", { name: "Close" }).click();
+      await expect(panel).toBeHidden();
+    });
+  }
+
+  // Issue #1507's gap, on the public page: the answer already open, picked again
+  // from search, comes back into view clear of the site's sticky navigation (a
+  // topic's title included), and adds no history entry.
+  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "desktop", width: 1280, height: 800 }]) {
+    test(`on a ${size.name}, a /help answer picked again from search comes back into view`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto("/help");
+      await page.goto("/help/hypium-and-membership");
+      const view = page.getByTestId("member-help-page");
+      const body = view.getByTestId("member-help-body");
+      await expect(body.locator("h1")).toBeVisible();
+      const sections = await body.locator("h2").evaluateAll((hs) => hs.map((h) => ({ id: h.id, title: h.textContent ?? "" })));
+      const last = sections[sections.length - 1];
+      await pickFromSearch(page, view, last.title);
+      await expect(page).toHaveURL(new RegExp(`#${last.id}$`));
+      await page.evaluate(() => window.scrollTo({ top: 0 }));
+      await pickFromSearch(page, view, last.title);
+      await expectInViewUncovered(page, body.locator(`h2[id="${last.id}"]`), "the answer picked again");
+      await expect(page).toHaveURL(new RegExp(`#${last.id}$`));
+
+      // A topic's own title, picked again, lands clear of the navigation too.
+      const title = (await body.locator("h1").textContent()) ?? "";
+      const titleId = await body.locator("h1").getAttribute("id");
+      await pickFromSearch(page, view, title);
+      await expect(page).toHaveURL(new RegExp(`#${titleId}$`));
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+      await pickFromSearch(page, view, title);
+      await expectInViewUncovered(page, body.locator("h1"), "the topic's title picked again");
+
+      // The repeats added no history: Back returns to the previous distinct answer, then the page, then the index.
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`/help/hypium-and-membership#${last.id}$`));
+      await page.goBack();
+      await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/help$/);
+    });
+  }
 });
