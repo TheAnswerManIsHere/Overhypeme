@@ -2388,7 +2388,7 @@
       "sources": {}
     },
     "manual/10-payments-and-membership.md#How it works > For the admin": {
-      "text": "4efe15b44b3c4f860ad6d389bbeb08fd944ea55e36ddb08a1fd26ab5f56d26ff",
+      "text": "13d6a0c5e525a345c20948f60f76f21b5390aeaa182fc674256a8625cf490b11",
       "sources": {
         "artifacts/api-server/src/lib/accountDeletion.ts": "e253a4bf9cdb71a84e76476b7bec27b7c6d11b3159ae3c28e6bbe0e0b42e0439",
         "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
@@ -2413,7 +2413,7 @@
         "artifacts/api-server/src/routes/adminMemberBilling.ts": "acb45231b00185a3e1219c1dc696d62fd75a48dff3c06a7f80880b1e71fcda30",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
         "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#SubscriptionPanel": "770fff4ea853fb820f61ac974502473ec66a869541536116215cc37c1d5c7a4d",
-        "artifacts/overhype-me/src/pages/admin/PaymentHistoryPanel.tsx": "3f5a71b1e97832d4823c82e64e3a5004f44a779500968732ad7677f0840b5b15",
+        "artifacts/overhype-me/src/pages/admin/PaymentHistoryPanel.tsx": "22834a55855d506c150e74ee3f7be12e1af30654258154866330a51613a519d1",
         "artifacts/overhype-me/src/pages/admin/StripeOffersPanel.tsx": "e09ae1c2aa26ee5e994e9b8318949c196b49c01814e16a93d65b5a0b3bedebb3",
         "artifacts/overhype-me/src/pages/admin/billing.tsx": "34901f6881fc933f1fd081c8d49c27b59eb68b2afda92a961a6349f80b10e18c",
         "artifacts/overhype-me/src/pages/admin/refundsDisputes.tsx": "9ad34f143f70705a0f3883076c9d2c67c1d558b103c9c94e44b1f4c0c2d42fd8",
