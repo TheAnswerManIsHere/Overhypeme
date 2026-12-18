@@ -211,13 +211,15 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
               onRequestUpgrade: () => setUpgradeOpen(true),
               visibilityCopy: OVERHYPE_VISIBILITY_COPY,
               onDelete: () => remove(),
+              // Max it, the monthly redo and the way to report a broken picture (Phase 17, plans 2 and 3), above Delete.
+              // Locked controls stay, greyed, under one Legendary offer naming each (#1995).
+              moreControls: o.isOwner ? <>
+                {!retained && <OverhypeMaxIt slug={o.slug} maxIt={o.maxIt} onDownloadCurrent={download} />}
+                <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad}
+                  offer={<OverhypeLegendaryOffer private={!retained && o.canMakePrivate !== true} maxIt={!retained && maxItLocked(o.maxIt)} redo={redoLocked(o.redo)} />} />
+              </> : null,
             }}
           />
-          {/* Its maker's monthly redo and the way to report a broken picture (Phase 17, plan 2, C7 and D). */}
-          {o.isOwner && !retained && <OverhypeMaxIt slug={o.slug} maxIt={o.maxIt} onDownloadCurrent={download} />}
-          {/* Locked controls stay, greyed, under one Legendary offer naming each (#1995). */}
-          {o.isOwner && <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad}
-            offer={<OverhypeLegendaryOffer maxIt={!retained && maxItLocked(o.maxIt)} redo={redoLocked(o.redo)} />} />}
           </>
         }
         footer={

@@ -123,7 +123,9 @@ is right on both paths a database takes, and nothing is built any other way
   converts them.
 - **A migration says which it is.** The PR body names each migration as
   expand or contract; a contract names the published release that stopped
-  using what it removes.
+  using what it removes. A migration whose data step reads what it, or a
+  later migration in the same release, drops also names a one-off publish
+  instruction (*How a database receives a change*, below).
 
 ### How a database receives a change
 
@@ -164,17 +166,39 @@ not a route for any other database, and it copies nothing from dev.
   release then boots and runs the runner (measured at the publish of
   2026-10-28: Replit's generated SQL added 0112's checks, foreign keys and
   indexes, then the boot recorded 0111–0113 and performed only 0111's two
-  renames; #770). Three things follow:
-  - **At the prompt, approve Replit's generated migration.** Where it offers
-    readings of an ambiguous difference, choose the one that keeps data: a
-    rename over drop-and-add, keep a column over delete. Cancel blocks the
-    publish; there is no "keep production as it is" (`decisions.md`,
-    2026-10-28).
+  renames; #770). Four things follow:
+  - **At the prompt, approve Replit's generated migration, unless it drops
+    something a pending migration reads.** Where it offers readings of an
+    ambiguous difference, choose the one that keeps data: a rename over
+    drop-and-add, keep a column over delete. Cancel blocks the publish; there
+    is no "keep production as it is" (`decisions.md`, 2026-10-28).
+  - **A data step that reads what the same release drops, in that migration
+    or a later one, is a publish hazard.** Replit's diff is dev's finished catalog
+    against production's, so it drops the table or column before the runner
+    starts; the migration that was to copy its rows, or act on them, finds the source
+    gone and does nothing, and no reading Replit offers keeps them ("new table"
+    drops the source first; "rename" turns an unrelated table into the new
+    one, with the wrong shape). Measured at the publish of 2026-11-24, the
+    first to carry 0159 and 0160 (#1241; `decisions.md`, 2026-11-24); 0142,
+    which deletes rows by a column and then drops it, is the one-migration
+    case. Two
+    things follow:
+    - **Such a migration's pull request names a one-off publish
+      instruction**, written as a subsection of
+      [`replit-environment.md`](../ai-context/replit-environment.md) the way
+      the first publish carrying 0142 has one, and on the workstream issue's
+      *Publish order* line.
+    - **At the prompt, a drop of anything a pending migration reads is
+      checked with a read-only count on production before anything is
+      approved.** Zero rows in what would be dropped: approve. Otherwise
+      cancel, and run the release's migrations against production first, so
+      the rows are copied before Replit's diff can drop their source.
   - **Every migration's DDL must find its own work already done and skip
     it** (`IF NOT EXISTS`, "old present and new absent"), because on
-    production Replit may have applied it first. Its data steps still run:
-    Replit's diff carries structure, not the rows a migration inserts or
-    rewrites.
+    production Replit may have applied it first. Its data steps still run,
+    since Replit's diff carries structure and not the rows a migration
+    inserts or rewrites; what they read may already be gone (the hazard
+    above).
   - **Replit adds a constraint validated**, never `NOT VALID`, so a
     production row that breaks a new check fails the publish. A migration
     that tightens a rule on populated data repairs or counts the breaking
@@ -428,4 +452,7 @@ reference). Silent bulk mutation is a bug.
       fails until it is. A code-owned config value comes from a migration or a
       boot seed, never only from a database it was typed into: the config diff
       (`artifacts/api-server/scripts/config-diff.ts`) is how a gap is found.
+- [ ] No data step reads a table or column that the same release drops, in
+      that migration or a later one; or the PR names the one-off publish instruction for it
+      (*How a database receives a change*).
 - [ ] Tests cover idempotency + the affected states; CI `Build` + `Test` green.

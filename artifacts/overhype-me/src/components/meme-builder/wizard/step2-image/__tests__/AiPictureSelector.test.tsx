@@ -35,6 +35,13 @@ describe("the builder's Overhypes tab", () => {
     expect(onPicture).toHaveBeenCalledWith({ aiImageId: 41, imageUrl: "/api/memes/ai-user/image?storagePath=a.png" });
   });
 
+  it("says once, above the thumbnails, that all Overhypes are made with AI, with no pill over each (Issue #1424)", async () => {
+    renderSelector([], [{ id: 41, storagePath: "a.png" }, { id: 42, storagePath: "b.png" }]);
+    await screen.findAllByRole("button", { name: "Use this Overhype" });
+    expect(screen.getAllByText("All Overhypes are made with AI.")).toHaveLength(1);
+    expect(screen.queryByTestId("made-with-ai")).toBeNull();
+  });
+
   it("shows an Overhype of this fact still drawing, with a link to its progress page; another fact's is not shown", async () => {
     renderSelector([
       { attemptId: 1, factId: 3, status: "drawing" },

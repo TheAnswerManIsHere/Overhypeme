@@ -1,7 +1,7 @@
 /**
  * The sign-in page's word to a suspended account (#1099; launch Phase 16 plan, design E).
  *
- * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541); and that the Create account side shows no form and no Google or Apple button until the server confirms a followed invite, the invite panel, a checking line or a retry standing in for them (#1816).
+ * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541); that a new email account goes straight to the one "Check your email" screen, carrying where it was headed, with no check-your-email panel of the sign-up page's own shown first; and that the Create account side shows no form and no Google or Apple button until the server confirms a followed invite, the invite panel, a checking line or a retry standing in for them (#1816).
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -16,6 +16,8 @@ vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children
 vi.mock("@/components/legal/LegalLinks", () => ({ LegalNotice: () => null }));
 vi.mock("@/hooks/use-person-name", () => ({ usePersonName: () => ({ name: "", pronouns: "", pronounsSupplied: false }) }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
+const auth = vi.hoisted(() => ({ refreshUser: vi.fn(async () => true) }));
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));
 
 import Login from "./Login";
 
@@ -30,6 +32,8 @@ beforeEach(() => {
 afterEach(() => {
   route.path = "/login";
   route.navigate.mockReset();
+  auth.refreshUser.mockReset();
+  auth.refreshUser.mockImplementation(async () => true);
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
@@ -100,6 +104,47 @@ describe("Login — an email sign-up carries the page it started from (Issue #12
 
   it("sends no page for an off-site `from`", async () => {
     expect((await registerFrom("?from=https%3A%2F%2Fevil.com")).returnTo).toBeUndefined();
+  });});
+
+describe("Login — a new email account goes straight to Check your email (one screen, not two)", () => {
+  async function register(search: string) {
+    window.history.replaceState(null, "", `/signup${search}`);
+    route.path = "/signup";
+    fetchMock.mockImplementation((url: string) => (url === "/api/invite/held" ? answer(200, { held: true }) : answer(201, { user: { id: "u1", email: "alex@example.com" } })));
+    render(<Login />);
+    fireEvent.change(await screen.findByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
+    fireEvent.change(screen.getByPlaceholderText("First"), { target: { value: "Alex" } });
+    fireEvent.change(screen.getByPlaceholderText("Last"), { target: { value: "Franklin" } });
+    fireEvent.change(screen.getByPlaceholderText("Min 8 characters"), { target: { value: "hunter2222" } });
+    fireEvent.submit(document.querySelector("form")!);
+  }
+
+  it("re-reads the signed-in account, then moves to /check-email carrying the page it started from", async () => {
+    await register("?from=%2Ffacts%2F42");
+    await waitFor(() => expect(route.navigate).toHaveBeenCalledWith("/check-email?returnTo=%2Ffacts%2F42"));
+    expect(auth.refreshUser).toHaveBeenCalledTimes(1);
+    expect(auth.refreshUser.mock.invocationCallOrder[0]).toBeLessThan(route.navigate.mock.invocationCallOrder[0]);
+  });
+
+  it("carries the home page when there is no `from`", async () => {
+    await register("");
+    await waitFor(() => expect(route.navigate).toHaveBeenCalledWith("/check-email?returnTo=%2F"));
+  });
+
+  it("never shows a check-your-email panel of its own, or Continue browsing", async () => {
+    await register("");
+    await waitFor(() => expect(route.navigate).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: /check your email/i })).toBeNull();
+    expect(screen.queryByText(/continue browsing/i)).toBeNull();
+  });
+
+  it("falls back to a full load of /check-email when the account re-read fails", async () => {
+    auth.refreshUser.mockImplementation(async () => false);
+    const location = { href: "" };
+    vi.stubGlobal("location", location);
+    await register("");
+    await waitFor(() => expect(location.href).toBe("/check-email?returnTo=%2F"));
+    expect(route.navigate).not.toHaveBeenCalled();
   });
 });
 

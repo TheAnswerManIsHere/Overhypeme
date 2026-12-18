@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { VoiceLine } from "@/components/VoiceLine";
-import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
 import { progressHref } from "@/components/library/MemberPicturesSection";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -90,6 +89,8 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
       {finished.length > 0 && (
         <div className="space-y-2" data-testid="ai-picture-finished">
           <p className="text-sm font-medium">Your Overhypes of this fact</p>
+          {/* One note for every thumbnail below, in place of a pill on each, which covered the picture at this size (Issue #1424). */}
+          <p className="text-xs text-muted-foreground">All Overhypes are made with AI.</p>
           <div className="flex flex-wrap gap-2">
             {finished.map((f) => {
               const url = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(f.storagePath)}`;
@@ -103,11 +104,8 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
                   onClick={() => onPicture({ aiImageId: f.id, imageUrl: url })}
                   className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >
-                  {/* The whole picture, never cropped (Phase 17, increment 4), wide enough for the label to read. */}
+                  {/* The whole picture, never cropped (Phase 17, increment 4). */}
                   <img src={url} alt="" className="h-28 w-24 rounded bg-black object-contain" loading="lazy" />
-                  {/* Always laid over, marked copy or not: at this size the drawn mark is too small to read,
-                      so this is the only "Made with AI" anyone sees here (PR #1408 round 1). */}
-                  <MadeWithAiLabel size="sm" className="absolute bottom-0.5 left-0.5" />
                 </button>
               );
             })}

@@ -1,20 +1,24 @@
 # Loop ledger
 
-> **FROZEN 2026-08-08 — historical archive, rows 1–46.** (Rows 43–46 landed
-> via PR #348, the last `[LEDGER]` PR, which merged while the store that
-> replaces this file was still in review — so the freeze point is four rows
-> higher than originally planned.) New loops are
-> recorded one JSON file per loop in
-> [`.agents/metrics/loops/`](./loops/), and the answers they produce reach
-> David through the digest (`node scripts/loop-report.mjs`, narrated by
-> `/maintenance`) rather than through this file. **Nothing below is edited
-> again**: the contents are pinned by `loop-ledger.sha256` and
-> `scripts/check-loop-metrics.mjs` fails any change to them. There was no
-> migration — these rows stay exactly as written, and the analysis in *What
-> the ledger's adjudicated rows now show* remains the record of what the
-> first 46 loops showed. See
-> [`working-modes.md`](../../docs/ai-context/working-modes.md#the-loop-ledger)
-> for the current ceremony.
+> **RETIRED — a historical archive, rows 1–46, frozen 2026-08-08.** Nothing
+> below is a live instruction, and no loop is recorded anywhere any more.
+> (Rows 43–46 landed via PR #348, the last `[LEDGER]` PR, so the freeze point
+> is four rows higher than first planned.) The store that replaced this file
+> (one JSON file per loop under `.agents/metrics/loops/`), its digest
+> (`scripts/loop-report.mjs`), the checksum that pinned these rows
+> (`loop-ledger.sha256`, checked by `scripts/check-loop-metrics.mjs`), the
+> collector and coverage guard the text below names
+> (`scripts/loop-metrics.mjs`, `scripts/check-ledger-coverage.mjs`) and the
+> `working-modes.md` section this file links as *the loop ledger* were all
+> deleted in their turn: the coverage guard on 2026-08-08, when the store
+> replaced it, and everything else on 2026-08-20 (PR #543, issue #541). None
+> of them exists, so those links and commands lead nowhere. What decides
+> a review loop's length now is judgement under the write-gate and the ship
+> gate, with no count and no record
+> ([`claude-core.md`, *What the #89 cut removed from this section, and what replaced it*](../core/claude-core.md#what-the-89-cut-removed-from-this-section-and-what-replaced-it)).
+> The rows and the analysis under *What the ledger's adjudicated rows now
+> show* stay exactly as written, as the record of what the first 46 loops
+> showed; everything else below reads in the present tense of its day.
 
 Every review loop this repository runs, one row each, permanently.
 

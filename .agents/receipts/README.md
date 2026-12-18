@@ -1,5 +1,20 @@
 # Receipts
 
+> **RETIRED — a historical record, not instructions.** Everything below
+> describes the review-round budget machinery as it stood in August 2026:
+> the guard (`.claude/guard.sh`), `review-budget.mjs`, the budget and
+> extension receipts, the round check and the adjudication tripwires. All of
+> it was removed when this repository was cut over to the shared handbook
+> (PR #618, merged 2026-09-25), and none of the scripts it names exists.
+> Nothing reads this directory, and nothing is to be declared, committed or
+> run from it. No count bounds a review loop now: its length is decided by
+> judgement under the write-gate and the ship gate
+> ([`claude-core.md`, *What the #89 cut removed from this section, and what replaced it*](../core/claude-core.md#what-the-89-cut-removed-from-this-section-and-what-replaced-it)).
+> The `loop-budget-*.json` and `loop-extension-*.json` files beside this one
+> are that machinery's committed decisions, kept as the record of the loops
+> they bounded; the text below is left as written and reads in the present
+> tense of its day.
+
 Machine-read state for the guards in `.claude/guard.sh`. Two families live
 here, and the difference between them is the organising idea:
 

@@ -1603,8 +1603,29 @@
     },
     {
       "doc": "help/signing-in.md",
+      "section": "How do I create an account?",
+      "text": "Check your email",
+      "kind": "name",
+      "screen": "/check-email",
+      "render": "artifacts/overhype-me/src/pages/CheckEmail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
       "section": "Why do I need to verify my email?",
       "text": "Check your email",
+      "kind": "name",
+      "screen": "/check-email",
+      "render": "artifacts/overhype-me/src/pages/CheckEmail.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/signing-in.md",
+      "section": "Why do I need to verify my email?",
+      "text": "Check your email",
+      "occurrence": 2,
       "kind": "name",
       "screen": "/check-email",
       "render": "artifacts/overhype-me/src/pages/CheckEmail.tsx",

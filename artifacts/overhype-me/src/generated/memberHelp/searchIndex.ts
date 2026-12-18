@@ -272,19 +272,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
-    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete , then Max it (see What is \"Max it\"? below), Return for 1 Hy when your monthly redo can take it, and Something wrong with this picture? . Max it and Return come with Legendary: without it, both buttons are shown greyed out, with one Go Legendary offer beneath them saying what each does. Tap the picture to see it full screen. Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch, Max it (see What is \"Max it\"? below), Return for 1 Hy when your monthly redo can take it, Something wrong with this picture? , and last Delete . The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, with one Go Legendary offer beneath them saying what each does. Tap the picture to see it full screen. Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
   },
   {
     "doc": "overhypes",
     "section": "can-i-return-an-overhype-im-not-happy-with",
     "sectionTitle": "Can I return an Overhype I'm not happy with?",
-    "text": "Can I return an Overhype I'm not happy with? If you're Legendary, yes: one redo each membership month. Return an Overhype you're not happy with and get its Hy back. On your Overhype's page, or from its menu in My Overhypes , choose Return for 1 Hy . The Overhype stays in your Library and its links keep working; the 1 Hy goes back to your balance, to spend on any picture. The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your profile shows whether this month's is still available."
+    "text": "Can I return an Overhype I'm not happy with? If you're Legendary, yes: one redo each membership month. On your Overhype's page, or from its menu in My Overhypes , choose Return for 1 Hy . The 1 Hy goes back to your balance, and the Overhype stays in your Library with its links still working. The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your profile shows whether this month's is still available."
   },
   {
     "doc": "overhypes",
     "section": "what-is-max-it",
     "sectionTitle": "What is \"Max it\"?",
-    "text": "What is \"Max it\"? If you're Legendary, Max it on your Overhype's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. The page itself, your Library and every list keep showing the usual size, so they stay quick, and a Maxed label shows the Overhype has a bigger version. You can max each of your Overhypes once, within a monthly allowance that the page shows beside the button (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends."
+    "text": "What is \"Max it\"? If you're Legendary, Max it on your Overhype's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. Everywhere else keeps the usual size, so pages stay quick, with a Maxed label on it. You can max each of your Overhypes once, within a monthly allowance that the page shows beside the button (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends."
   },
   {
     "doc": "overhypes",
@@ -452,13 +452,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "how-do-i-create-an-account",
     "sectionTitle": "How do I create an account?",
-    "text": "How do I create an account? Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose Create account on the sign-in page. Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . We then send a link to verify your email. Without an invite, Create account shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the support page . Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
+    "text": "How do I create an account? Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose Create account on the sign-in page. Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . With email and a password, we then send a link to verify your email and show the Check your email screen. Without an invite, Create account shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the support page . Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
   },
   {
     "doc": "signing-in",
     "section": "why-do-i-need-to-verify-my-email",
     "sectionTitle": "Why do I need to verify my email?",
-    "text": "Why do I need to verify my email? Verifying proves the email address is yours. Until you do, you can browse, but some features need a verified email. Click the link in the email we sent you. On the Check your email screen, choose I've clicked the link once you have, or Send the link again if it didn't arrive. Check your spam folder too."
+    "text": "Why do I need to verify my email? Verifying proves the email address is yours. Until you do, the site keeps you on the Check your email screen, though help, support and the legal pages stay open. Click the link in the email we sent you. On the Check your email screen, choose I've clicked the link once you have, or Send the link again if it didn't arrive. Check your spam folder too."
   },
   {
     "doc": "signing-in",

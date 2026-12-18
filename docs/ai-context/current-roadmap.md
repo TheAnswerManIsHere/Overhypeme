@@ -49,7 +49,13 @@ KITT work a launch phase needs and a second app would need identically;
     Phase 2 continues on #631.
 
 - **Review-round budget — a mechanical stopping rule for review loops**
-  (2026-08-19, PR #503, workstream #501). PR #488 ran 22 Codex rounds on a
+  (2026-08-19, PR #503, workstream #501). **Retired in full: the budget, the
+  guard, the receipts, the adjudicator and the tripwires described below were
+  all removed by the cutover to the shared handbook (PR #618, merged
+  2026-09-25), and the open items this entry ends on went with them. No count
+  bounds a review loop now
+  ([`claude-core.md`, *What the #89 cut removed from this section, and what replaced it*](../../.agents/core/claude-core.md#what-the-89-cut-removed-from-this-section-and-what-replaced-it)).
+  The rest of this entry is history, left as written.** PR #488 ran 22 Codex rounds on a
   ~10-line change: every round locally rational, and no event ever presenting
   the aggregate. The judgment-shaped stopping devices went 0-for-15 there, so
   the stopping rule moved onto the action path. **Superseded 2026-08-20 (issue #541): the `internal` tier is DELETED** —
@@ -465,8 +471,10 @@ KITT work a launch phase needs and a second app would need identically;
   **Superseded finally 2026-08-20 (issue #541): the loop-record store, the
   blind-adjudication sampling, and the digest are DELETED.** Nothing records
   loops any more; process-health numbers (meta-vs-product share, rounds per
-  loop, adjudicator verdicts) are computed fresh from the GitHub record at
-  each `/maintenance` pass. The frozen `loop-ledger.md` archive of rows 1–46
+  loop) are counted fresh from the GitHub record at each `/maintenance` pass,
+  and adjudicator verdicts are no longer among them, since the adjudicator
+  was removed too
+  ([`claude-core.md`, *Standing rituals*](../../.agents/core/claude-core.md#standing-rituals)). The frozen `loop-ledger.md` archive of rows 1–46
   remains as historical data. Coverage and permanence
   stopped being CI gates and became accepted, documented risks. Rationale,
   including why the sampling reversal does not reintroduce the bias defects
@@ -497,7 +505,9 @@ KITT work a launch phase needs and a second app would need identically;
   firmer trigger. It doesn't, because the cap itself is gone:
   `working-modes.md`'s stopping rule replaced round-count caps with the
   bucket-mix/tripwire/criticality rubric, so there is no threshold left to
-  miss triggering.
+  miss triggering. (That rubric was itself deleted on 2026-08-20; what
+  decides a loop's length now is
+  [`claude-core.md`, *What the #89 cut removed from this section, and what replaced it*](../../.agents/core/claude-core.md#what-the-89-cut-removed-from-this-section-and-what-replaced-it).)
 - **The loop ledger: every AI-agent review loop gets a permanent, falsifiable
   row** (PR #270). **Superseded 2026-08-07** (see the bullet above): loops no
   longer append to this table, and adjudication no longer covers every
