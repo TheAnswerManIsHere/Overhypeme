@@ -1432,7 +1432,7 @@
       "sources": {
         "artifacts/api-server/src/routes/memes.ts#POST /memes": "fbe9d9277a56ca962aeacc8cb30c8b5ae4f5b5acd6800d0cd37788043d2f8065",
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "e2a1f506f4917a11c01e4968ed5c1a62f4f9a11257a44c1d3bf120ce04d6f35e",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx": "48b0f606f62454273ba06a21c56590aa41bdc331c40d283d7c9e1589c7f926ea",
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx": "34788ed25b0b4f48937e345d2f49b7357501f39c57b501b127f1a8ecd12f22dc",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel.tsx": "7d5ce1d0c7e4e43e5a992d5fc16ff9d499ea096fd1738606605fb18dbcc799f8",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/LockedPreview.tsx": "37f8ba19015cda806c8b143d7ca495a1ae42768eb92fb98653872f8866c306de",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "351e9e35dd8e90219f942a20649faf478a0cdcded4973918cce9783be18bf2ff"
@@ -3166,7 +3166,7 @@
         "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx": "c927c51787f329217c4e92dd8b33942006f231a17561a188d79dd2c5f79fdeb8",
         "artifacts/overhype-me/src/components/meme-builder/hooks/useUploadModeration.ts": "6eee37219462a0116477cc37eebbbbf288c252fc377cc55f806a4e688671c164",
         "artifacts/overhype-me/src/components/meme-builder/parts/SelfUploadZone.tsx": "cec9c1d44df40997ba70151fd7ec842138e18ac87fa939b32eea3d6de4b2dabc",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx": "48b0f606f62454273ba06a21c56590aa41bdc331c40d283d7c9e1589c7f926ea",
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx": "34788ed25b0b4f48937e345d2f49b7357501f39c57b501b127f1a8ecd12f22dc",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel.tsx": "7d5ce1d0c7e4e43e5a992d5fc16ff9d499ea096fd1738606605fb18dbcc799f8",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "351e9e35dd8e90219f942a20649faf478a0cdcded4973918cce9783be18bf2ff",
         "artifacts/overhype-me/src/lib/image-types.ts": "7ba5a8c2c6e335ab917ac57a0263b74cb9b7ac5c12cdd6cd65caa9154985e30f",
