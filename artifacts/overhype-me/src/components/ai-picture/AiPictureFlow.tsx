@@ -122,7 +122,7 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
         {!drawable ? (
           <NotReadyPanel onMakeMeme={onMakeMeme} />
         ) : !signedIn ? (
-          <GuestPhotoSignupPanel />
+          <GuestPhotoSignupPanel making="overhype" />
         ) : !verified ? (
           <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
             Verify your email to make Overhypes. <a href="/check-email" className="underline">Resend the email</a>
