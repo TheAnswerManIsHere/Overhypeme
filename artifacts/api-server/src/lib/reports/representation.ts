@@ -14,13 +14,17 @@ export interface RecordedVersion { label: string; path: string }
 /**
  * The marked pictures an Overhype served at intake when it had been maxed: the larger full-screen and
  * download version first, then the page's. An enlargement can change a face, so both are evidence and
- * neither stands in for the other. Null for every other report, whose evidence is read as before.
+ * neither stands in for the other. A meme reported before its larger file existed records its page version
+ * alone. Null for every other report, whose evidence is read as before.
  */
 export function recordedVersions(report: Pick<ContentReport, "targetKind" | "targetSnapshot">): RecordedVersion[] | null {
   // A meme's larger file follows the same rule (D7): recorded at intake, the larger one first.
   if (report.targetKind !== "overhype" && report.targetKind !== "meme") return null;
   const served = (report.targetSnapshot as { served?: { screen?: string | null; full?: string | null } }).served;
-  if (!served?.full) return null;
+  // A meme reported before its larger file was published keeps the version it was served (D7): its page file
+  // alone, so a larger file still being made, or published later, never stands in for it. A report recorded
+  // before served versions were (no `served`) is read as before.
+  if (!served?.full) return report.targetKind === "meme" && served?.screen ? [{ label: "Page version", path: served.screen }] : null;
   const versions: RecordedVersion[] = [{ label: "Maxed version (full screen and download)", path: served.full }];
   if (served.screen) versions.push({ label: "Page version", path: served.screen });
   return versions;

@@ -14,7 +14,7 @@ import { eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   asyncJobsTable, factsTable, imageProvenanceTable, legalAcceptancesTable, memeEnlargementsTable, memesTable, membershipEntitlementsTable,
-  membershipHistoryTable, pictureEnlargementsTable, uploadImageMetadataTable, usersTable,
+  membershipHistoryTable, pictureEnlargementsTable, storedFileDeletionsTable, uploadImageMetadataTable, usersTable,
 } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -28,12 +28,14 @@ import { recordedVersions } from "../lib/reports/representation.js";
 import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
 import { enlargementAllowance } from "../lib/enlargements/allowance.js";
 import {
-  MEME_ENLARGEMENT_FAILURES, MEME_REDRAW_MAX_FAILURES, memeEnlargementHandler, runMemeEnlargementPass, scheduleMemeRedraws,
+  MEME_ENLARGEMENT_FAILURES, MEME_ENLARGEMENT_QUEUE, MEME_REDRAW_MAX_FAILURES, memeEnlargementHandler, runMemeEnlargementPass, scheduleMemeRedraws,
 } from "../lib/enlargements/memes.js";
 import { plannedEnlargement } from "../lib/enlargements/recipe.js";
 import { finishAndStore } from "../lib/provenance/records.js";
 import { readWatermark } from "../lib/provenance/watermark.js";
-import { memeEnlargedKey, memeKey } from "../lib/storageKeys.js";
+import { memeEnlargedKey, memeKey, memeSlugOfObjectPath } from "../lib/storageKeys.js";
+import { queueStoredFileDeletions, runStoredFileCleanup } from "../lib/storedFileDeletions.js";
+import { JobInvocation, JobOwnershipLostError, runAsInvocation } from "../lib/jobFence.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -169,7 +171,8 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
       assert.equal(result.ok, true, JSON.stringify(result));
       const [done] = await rowsOf(m.id);
       assert.equal(done!.state, "done");
-      assert.equal(done!.path, `/objects/${memeEnlargedKey(m.permalinkSlug, done!.id)}`);
+      assert.match(done!.path!, new RegExp(`/${m.permalinkSlug}-max-${done!.id}-\\d+\\.jpg$`));
+      assert.equal(memeSlugOfObjectPath(done!.path!), m.permalinkSlug, "the larger file is recognised as the meme's");
       const larger = await bytesAt(done!.path!);
       const [b, l] = [await sharp(before!).metadata(), await sharp(larger!).metadata()];
       assert.ok(l.width! > b.width!, `larger: ${l.width} > ${b.width}`);
@@ -279,6 +282,8 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
     const own = `/objects/${memeKey(m.permalinkSlug, "jpg")}`;
     const early = await resolveTarget("meme", m.permalinkSlug);
     assert.deepEqual((early.snapshot as { served: unknown }).served, { screen: own, full: null }, "a report before publication keeps the version it saw");
+    assert.deepEqual(recordedVersions({ targetKind: "meme", targetSnapshot: early.snapshot } as never)?.map((v) => v.path), [own],
+      "the page version alone: a larger file being made, or published later, never stands in for it (D7)");
     await maxedPhoto(id, p, { width: 700, height: 600 });
     const [row] = await rowsOf(m.id);
     await runRedraw(row!.id);
@@ -294,6 +299,78 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
     assert.equal(await bytesAt(done!.path!), null, "the purge removes the larger file with the meme");
     assert.equal((await rowsOf(m.id)).length, 0);
     assert.ok(await bytesAt(p), "never the photo it was made from (S14)");
+  });
+
+  it("every attempt at a redraw names its own file: a retry after a stored-but-unpublished attempt publishes a new one, and the earlier name's cleanup never touches it (Codex round 1)", async () => {
+    const id = await legendary();
+    const size = { width: 900, height: 600 };
+    const p = await photo(id, size);
+    const m = await meme(id, p);
+    await maxedPhoto(id, p, size);
+    const [row] = await rowsOf(m.id);
+    // An earlier attempt stored its file and stopped before publishing; its removal failed, so its name waits in the queue.
+    const earlier = `/objects/${memeEnlargedKey(m.permalinkSlug, row!.id, 1)}`;
+    await storage.uploadObjectBuffer({ subPath: earlier.replace(/^\/objects\//, ""), buffer: Buffer.from("earlier attempt"), contentType: "image/jpeg" });
+    await db.update(memeEnlargementsTable).set({ state: "running", path: earlier }).where(eq(memeEnlargementsTable.id, row!.id));
+    await db.transaction((tx) => queueStoredFileDeletions(tx, [earlier], "enlargement_unpublished"));
+    const result = await runRedraw(row!.id);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const [done] = await rowsOf(m.id);
+    assert.equal(done!.state, "done");
+    assert.notEqual(done!.path, earlier, "a new name, not the earlier attempt's");
+    await runStoredFileCleanup({ paths: [earlier, done!.path!] });
+    assert.equal(await bytesAt(earlier), null, "the earlier attempt's file is cleaned up");
+    assert.ok(await bytesAt(done!.path!), "the published file survives the cleanup");
+    const res = await request(app(id)).get(`/api/memes/${m.permalinkSlug}/full`);
+    assert.equal(res.status, 200);
+    assert.equal((await enlargementAllowance(id)).used, 1, "the run's one place, and none for the redraw");
+  });
+
+  it("a worker that lost its job after storing its file queues that file for deletion, and its successor's stands (Astra round 1)", async () => {
+    const id = await legendary();
+    const size = { width: 900, height: 600 };
+    const p = await photo(id, size);
+    const m = await meme(id, p);
+    await maxedPhoto(id, p, size);
+    const [row] = await rowsOf(m.id);
+    const [job] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, `meme-enlargement:${row!.id}`));
+    await db.update(asyncJobsTable).set({ status: "processing", leaseToken: "first", leaseExpiresAt: new Date(Date.now() + 60_000) } as never).where(eq(asyncJobsTable.id, job!.id));
+    // Its upload lands after its job was given to a successor.
+    const upload = ObjectStorageService.prototype.uploadObjectBuffer;
+    let stored: string | null = null;
+    ObjectStorageService.prototype.uploadObjectBuffer = async function (this: ObjectStorageService, args: Parameters<typeof upload>[0]) {
+      const r = await upload.call(this, args);
+      stored = `/objects/${args.subPath}`;
+      await db.update(asyncJobsTable).set({ leaseToken: "successor" } as never).where(eq(asyncJobsTable.id, job!.id));
+      return r;
+    } as typeof upload;
+    try {
+      await assert.rejects(runAsInvocation(new JobInvocation(job!.id, MEME_ENLARGEMENT_QUEUE, "first"), () => runRedraw(row!.id)), JobOwnershipLostError);
+    } finally {
+      ObjectStorageService.prototype.uploadObjectBuffer = upload;
+    }
+    assert.ok(stored, "it stored a file");
+    const [queued] = await db.select().from(storedFileDeletionsTable).where(eq(storedFileDeletionsTable.path, stored!));
+    assert.ok(queued, "its file is queued for deletion");
+    assert.equal(await bytesAt(stored!), null, "and removed");
+    const [still] = await rowsOf(m.id);
+    assert.equal(still!.state, "running", "nothing published; the successor's run decides");
+    // The successor publishes under its own name, which the earlier cleanup never touched.
+    await db.update(asyncJobsTable).set({ status: "pending", leaseToken: null } as never).where(eq(asyncJobsTable.id, job!.id));
+    assert.equal((await runRedraw(row!.id)).ok, true);
+    const [done] = await rowsOf(m.id);
+    assert.equal(done!.state, "done");
+    assert.notEqual(done!.path, stored);
+    assert.ok(await bytesAt(done!.path!));
+  });
+
+  it("a larger file's name is recognised only in its exact shape", () => {
+    const real = `/objects/${memeEnlargedKey("abc123", 7, 1766030000000)}`;
+    assert.equal(memeSlugOfObjectPath(real), "abc123");
+    assert.equal(memeSlugOfObjectPath(real.replace("-max-7-", "-max-7")), null);
+    const prefix = /memes\/([0-9a-f]{2})\//.exec(real)![1]!;
+    assert.equal(memeSlugOfObjectPath(real.replace(`memes/${prefix}/`, `memes/${prefix === "00" ? "01" : "00"}/`)), null, "another file's hash prefix");
+    assert.equal(memeSlugOfObjectPath(real.replace(".jpg", ".png")), null);
   });
 
   it("a 512 px photo's square, landscape and portrait memes are each larger than their canvas", async () => {

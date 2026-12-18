@@ -11,7 +11,8 @@ import {
 } from "@workspace/db/schema";
 import type { MemeAspectRatio, MemeCaption } from "@workspace/api-zod";
 import { enqueueJob, registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "../asyncJobs";
-import { fencedTransaction } from "../jobFence";
+import { JobOwnershipLostError, fencedTransaction } from "../jobFence";
+import { holdBoundaryShared } from "../reports/preservation";
 import { liveContent } from "../contentVisibility";
 import { rowRestricted } from "../reports/restrictions";
 import { readStoredOrMissing } from "../reports/handlingCopies";
@@ -243,8 +244,11 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
   }
 
   // The file is named on the row before it is stored (D5): a worker stopped after storing it leaves a file
-  // the row's failure or the pass queues for deletion. A resumed row's earlier name is queued now.
-  const path = `/objects/${memeEnlargedKey(meme.slug, row.id)}`;
+  // the row's failure or the pass queues for deletion. Every attempt names a file of its own (the time it
+  // began, as a "Max it" run's files are named), so a retry never reuses a name an earlier attempt stored or
+  // queued for deletion, and the earlier attempt's name is queued now.
+  const subPath = memeEnlargedKey(meme.slug, row.id, Date.now());
+  const path = `/objects/${subPath}`;
   const named = await fencedTransaction(db, async (tx) => {
     const [prior] = await tx.select({ path: x.path }).from(x).where(eq(x.id, row.id)).for("update");
     const [r] = await tx.update(x).set({ path, updatedAt: sql`now()` as never }).where(and(eq(x.id, row.id), eq(x.state, "running"))).returning({ id: x.id });
@@ -305,7 +309,7 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
     await cleanUpQueuedFiles(queued);
   };
   try {
-    await storage.uploadObjectBuffer({ subPath: memeEnlargedKey(meme.slug, row.id), buffer: bytes, contentType: "image/jpeg" });
+    await storage.uploadObjectBuffer({ subPath, buffer: bytes, contentType: "image/jpeg" });
   } catch (err) {
     await discard();
     return retry(`the larger meme could not be saved (${err instanceof Error ? err.message : String(err)})`);
@@ -313,7 +317,12 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
 
   // Publication (D5): only while this worker owns its job, and the meme and its source are still eligible.
   // The meme's row is locked, so a delete, a purge or a restriction waits for this or finds it done.
-  const published = await fencedTransaction(db, async (tx) => {
+  // It holds the preservation boundary first, as every path that changes what a report would claim does (D7):
+  // a report's intake reads the meme either before this publishes or after, never between.
+  let published: { done: true } | { queued: string[] | null };
+  try {
+    published = await fencedTransaction(db, async (tx) => {
+    await holdBoundaryShared(tx);
     await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, row.memeId)).for("update");
     if (!(await stillEligible(tx, row.memeId, row.enlargementId))) {
       return { queued: await failMemeEnlargementIn(tx, row.id, MEME_ENLARGEMENT_FAILURES.gone, "The meme or its picture was removed while its larger version was being prepared.") };
@@ -321,7 +330,13 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
     const [done] = await tx.update(x).set({ state: "done", width, height, finishedAt: sql`now()` as never, updatedAt: sql`now()` as never })
       .where(and(eq(x.id, row.id), eq(x.state, "running"))).returning({ id: x.id });
     return done ? { done: true as const } : { queued: null };
-  });
+    });
+  } catch (err) {
+    // A worker that lost its job stored a file nobody will publish: its name is its own, so it is queued for
+    // deletion here, whatever its successor has done since.
+    if (err instanceof JobOwnershipLostError) await discard();
+    throw err;
+  }
   if ("done" in published) return { ok: true, result: { rowId: row.id, width, height } };
   if (published.queued?.length) await cleanUpQueuedFiles(published.queued);
   else await discard();
@@ -331,7 +346,7 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
 export function registerMemeEnlargementHandler(): void {
   // Reading a large picture, drawing up to 36 MP and storing it: ten minutes covers it with room to spare. A
   // redraw calls no vendor and names its file before storing it, so a stopped holder's row is simply run again,
-  // at once: the rerun queues the file it named for deletion and names a new one.
+  // at once: the rerun queues the file it named for deletion and names a new one (`memeEnlargedKey`).
   registerJobHandler(MEME_ENLARGEMENT_QUEUE, memeEnlargementHandler, { lane: "render", executionLimitMs: 10 * 60_000, recoveryProtocol: 1, fastReclaim: true });
 }
 

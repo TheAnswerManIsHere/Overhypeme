@@ -11,6 +11,7 @@ import {
 } from "@workspace/db/schema";
 import { registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "../asyncJobs";
 import { assertJobOwnership, fencedTransaction } from "../jobFence";
+import { holdBoundaryShared } from "../reports/preservation";
 import { drawOrCollect } from "../renderRequestRecovery";
 import { actorForUser, finishAndStore, newProvenanceId, recordGenerationRequest } from "../provenance/records";
 import { storeMarkedCopy } from "../memberPictures/markedCopy";
@@ -360,7 +361,9 @@ export const enlargementHandler: JobHandler = {
       // Publication is one step (M5): the paths with `done`, only while this worker owns the job and the
       // source is still its owner's, live and not restricted. The source's row is locked, so a delete, a
       // purge or a restriction waits for this or finds it done.
+      // Under the preservation boundary first, as every publisher of a file a report may claim (D7).
       const published = await fencedTransaction(db, async (tx) => {
+        await holdBoundaryShared(tx);
         let still: boolean;
         if (source.kind === "overhype") {
           const a = userAiImagesTable;
