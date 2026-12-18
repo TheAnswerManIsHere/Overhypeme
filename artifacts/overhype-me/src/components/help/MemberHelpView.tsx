@@ -33,6 +33,16 @@ type LoadState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; page
 /** In the panel the topic's title is pinned above the text, so the article's own title is not shown twice. */
 const PANEL_PROSE = `${PROSE} [&_h1]:hidden`;
 
+/**
+ * The element with this id in this view's own article, scoped, never the whole document: the panel can sit
+ * over a /help page of the same topic, whose copy of the heading comes first (PR #2020, Codex round 1).
+ * Ids are compared by property, as a fragment from the address is not safe to put in a selector.
+ */
+function findInArticle(article: HTMLElement | null, id: string): HTMLElement | null {
+  for (const el of article?.querySelectorAll<HTMLElement>("[id]") ?? []) if (el.id === id) return el;
+  return null;
+}
+
 /** How far down the page the site's sticky navigation reaches, measured as it stands (none on a short screen). */
 function stickyNavBottom(): number {
   let bottom = 0;
@@ -97,8 +107,7 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
     const samePlace = previous?.page === page && previous.section === section;
     if (samePlace && previous.pick === pick) return;
     applied.current = { page, section, pick };
-    const found = section ? document.getElementById(section) : null;
-    const target = found && bodyRef.current?.contains(found) ? found : null;
+    const target = section ? findInArticle(bodyRef.current, section) : null;
     if (surface === "panel") {
       if (target && target.tagName !== "H1") target.scrollIntoView({ block: "start" });
       else if (scrollRef.current) scrollRef.current.scrollTop = 0;

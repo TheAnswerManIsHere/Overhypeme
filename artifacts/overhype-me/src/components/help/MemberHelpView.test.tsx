@@ -131,6 +131,18 @@ describe("MemberHelpView", () => {
     await waitFor(() => expect(scrolledInto.map((e) => e.id)).toEqual(["what-a-credit-buys", "what-a-credit-buys"]));
   });
 
+  it("finds the section in its own text when another help view of the same topic is on the page", async () => {
+    load.mockResolvedValue({ html: CREDITS });
+    // A /help page of the same topic, open under the panel (desktop, after Back), comes first in the document.
+    render(<MemberHelpView surface="page" page="credits-and-membership" section="" onHelpNavigate={vi.fn()} />);
+    await screen.findByText("One picture.");
+    const page = screen.getByTestId("member-help-body");
+    view("credits-and-membership", "what-a-credit-buys");
+    await waitFor(() => expect(scrolledInto).toHaveLength(1));
+    expect(scrolledInto[0].id).toBe("what-a-credit-buys");
+    expect(page.contains(scrolledInto[0]), "the panel's own heading, not the page's").toBe(false);
+  });
+
   it("shows a new search from its first result, wherever the text was scrolled to", async () => {
     load.mockResolvedValue({ html: CREDITS });
     view("credits-and-membership");
