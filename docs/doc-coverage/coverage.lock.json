@@ -1247,7 +1247,7 @@
       "sources": {
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "fabf6d999e6d79e6b3d916dafd2cc2dd9e980173ac2c5b01e57fea1e1717b978",
         "artifacts/overhype-me/src/components/facts/FactComments.tsx#FactComments": "8729da8b7a16ba3fce1de9f2801b5971b43c24d939153174c83d347d8a6e3b2d",
-        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "8add60d3236ff8f1b81ba318e9de99d8aae721aa7d066a27497c12a012417504",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "2fa778848d338b6697d4290ab6a1ddf087c8b11c9e758653148e3dcc3e4dbed5",
         "artifacts/overhype-me/src/components/facts/hero/HeroFactList.tsx#HeroFactList": "295fe2efddec9d9837eba9a9a4fff25a8f3a2c253c7a10ab66e9872af6d6ee9a",
         "artifacts/overhype-me/src/pages/Home.tsx#Home": "8d7e3c953f49ede27b33aafd0a7c77bf68f55b82afe90607714422dc054cf75d"
       }
@@ -1258,7 +1258,7 @@
         "artifacts/api-server/src/lib/factTabs.ts": "3e9cd4759e2260ca8b007572dabf1a87d7113cc9454628662a2e968a7b4973e3",
         "artifacts/api-server/src/routes/facts.ts#GET /facts": "c79a57105ee68d5ec97f2431ea8124d74ba049a33fe818795d24eda87edeae80",
         "artifacts/api-server/src/routes/facts.ts#GET /facts/:factId": "d290b2e3231a8badd663c9baacab759c7fb016deaf37bf2322c0f0fdabd3c0ef",
-        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "8add60d3236ff8f1b81ba318e9de99d8aae721aa7d066a27497c12a012417504",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "2fa778848d338b6697d4290ab6a1ddf087c8b11c9e758653148e3dcc3e4dbed5",
         "artifacts/overhype-me/src/pages/Home.tsx#FACT_TABS": "59a921c1684dcf358e3e511bd8b7d31f05b366795c253ae0420cf14d86511a3f"
       }
     },
@@ -3222,7 +3222,7 @@
         "artifacts/api-server/src/lib/factTabs.ts": "3e9cd4759e2260ca8b007572dabf1a87d7113cc9454628662a2e968a7b4973e3",
         "artifacts/api-server/src/lib/shareOpens.ts": "9570d9fa3771d9c2b1026eddc4265a745f4f10b491bdd6f2eb98234bbe8ffc76",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId": "9494c268ec35bd06dfa4e7e8ef897cfe8147b6567dd8943283270f7af2c32df6",
-        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "2effa5e7c15b2e2c504ca4b952a4a14a342a8f53eee493cd8e754b4361c488fd",
+        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "8a72c1c3acb823ac6a38d713fd7e368933e8a1ac80e421e9ee6f3b31129514c8",
         "artifacts/api-server/src/routes/og.ts#factCardImage": "4e7672ebf010c8dfe3b3fc45a0bf02dac1abd8cc3a987624a09cc3caaae75708",
         "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId": "801347488ec9baafd8393e0dd48704e5e9cf0bc3905d1c18810f03d4e2adbe02",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
@@ -3286,8 +3286,8 @@
         "artifacts/api-server/src/routes/og.ts#GET /og/creators/:handle": "72a840f857b076ef2625eefd33249367eeb5410cf29c51b27332a423bd052438",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId": "9494c268ec35bd06dfa4e7e8ef897cfe8147b6567dd8943283270f7af2c32df6",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId/image": "e28a1e3c4f6369674b7ef0907af359dd6a79d9d26c4ba8cb83fa292f69651f20",
-        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "2effa5e7c15b2e2c504ca4b952a4a14a342a8f53eee493cd8e754b4361c488fd",
-        "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug": "5d32060ad1f49fd810ac034ef9b4d3118b7c1cc57886155569d91a2c24ed7f1d",
+        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "8a72c1c3acb823ac6a38d713fd7e368933e8a1ac80e421e9ee6f3b31129514c8",
+        "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug": "faaec6a691e8ab6d3aa95cb5e9795ae58d515e0b4bd55575f478fe2fbd5cc305",
         "artifacts/api-server/src/routes/og.ts#factCardImage": "4e7672ebf010c8dfe3b3fc45a0bf02dac1abd8cc3a987624a09cc3caaae75708",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
         "artifacts/api-server/src/routes/shareCopy.ts#GET /share-copy/:memeId/:platform": "5f4cb644649a2fe644898c3332a3789de8ca59edb286afdb4174f8f445322d8c",
