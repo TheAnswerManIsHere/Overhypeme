@@ -40,13 +40,13 @@ export function memeMaxItBusy(maxIt: MemeMaxIt | undefined): boolean {
 }
 
 /**
- * Whether Max it shows greyed with the offer: anyone but the meme's owner, or an owner without Legendary
- * whose meme is not maxed or under way (D9). A maxed meme shows "Maxed" instead.
+ * Whether Max it shows greyed with the offer: anyone but the meme's owner, or an owner without Legendary,
+ * a run under way included (D9). A maxed meme shows "Maxed" instead.
  */
 export function memeMaxItLocked(maxIt: MemeMaxIt | undefined): boolean {
   if (!maxIt || maxIt.maxed) return false;
   if (!maxIt.mine) return true;
-  return !maxIt.entitled && !memeMaxItBusy(maxIt);
+  return !maxIt.entitled;
 }
 
 /** The one Legendary offer on a meme's page (PR #1996's pattern): it says only a meme's own maker can max it. */

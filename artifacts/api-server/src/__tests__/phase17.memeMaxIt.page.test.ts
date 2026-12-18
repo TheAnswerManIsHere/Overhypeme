@@ -215,8 +215,18 @@ describe('"Max it" for memes, step 3: the meme page and the press', () => {
     await db.update(uploadImageMetadataTable).set({ purpose: "friend" }).where(eq(uploadImageMetadataTable.objectPath, friendPath));
     assert.equal((await press(owner, f.permalinkSlug).expect(403)).body.reason, "not_available");
 
+    // A meme moderation holds (quarantined, rejected) is not maxable, read as `itemAccess` reads it (D2).
+    const heldPaths: string[] = [];
+    for (const status of ["quarantined", "rejected"] as const) {
+      const heldPath = await photo(owner, { width: 1024, height: 768 });
+      heldPaths.push(heldPath);
+      const held = await meme(owner, heldPath);
+      await db.update(memesTable).set({ status }).where(eq(memesTable.id, held.id));
+      assert.equal((await press(owner, held.permalinkSlug).expect(403)).body.reason, "not_available", status);
+    }
+
     const reserved = await db.select().from(pictureEnlargementsTable)
-      .where(or(inArray(pictureEnlargementsTable.photoPath, [path, freePath, oldPath, unconfirmed, friendPath])));
+      .where(or(inArray(pictureEnlargementsTable.photoPath, [path, freePath, oldPath, unconfirmed, friendPath, ...heldPaths])));
     assert.equal(reserved.length, 0);
     assert.equal((await enlargementAllowance(owner)).used, 0);
   });
@@ -310,6 +320,20 @@ describe('"Max it" for memes, step 3: the meme page and the press', () => {
     assert.equal((await view(owner, second.permalinkSlug)).maxIt.state, "preparing");
     assert.equal((await enlargementAllowance(owner)).used, allowanceBefore, "a redraw takes no place");
     assert.equal((await runsOf(path)).length, 1, "and starts no second run");
+  });
+
+  it("an owner without Legendary sees the locked offer and no progress while a run is under way or done, and cannot schedule a redraw (D9)", async () => {
+    const free = await member();
+    const size = { width: 1024, height: 768 };
+    const path = await photo(free, size);
+    const m = await meme(free, path);
+    const run = await maxedPhoto(free, path, size);
+    await db.update(pictureEnlargementsTable).set({ state: "running", finishedAt: null }).where(eq(pictureEnlargementsTable.id, run.id));
+    const working = (await view(free, m.permalinkSlug)).maxIt;
+    assert.deepEqual({ state: working.state, reason: working.reason, failure: working.failure, allowance: working.allowance }, { state: "idle", reason: "not_entitled", failure: null, allowance: null });
+    await db.update(pictureEnlargementsTable).set({ state: "done", finishedAt: new Date() }).where(eq(pictureEnlargementsTable.id, run.id));
+    assert.equal((await view(free, m.permalinkSlug)).maxIt.reason, "not_entitled");
+    assert.equal((await press(free, m.permalinkSlug).expect(403)).body.reason, "not_entitled");
   });
 
   it("the Overhype page's own answer carries the size rule and \"Max it anyway\" (Q108: 1; recorded from PR #2019, round 1)", async () => {

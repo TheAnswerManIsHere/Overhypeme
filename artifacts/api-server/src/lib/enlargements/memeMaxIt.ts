@@ -29,6 +29,8 @@ export interface MemeForMaxIt {
   bakedAt: Date | null;
   isLive: boolean;
   restricted: boolean;
+  /** Moderation status: anything but null or `live` (quarantined, rejected) is not maxable, as `itemAccess` reads it. */
+  status: string | null;
   imageSource: unknown;
 }
 
@@ -118,10 +120,12 @@ async function drawnSizeOrNull(objectPath: string): Promise<{ width: number; hei
 const sourcePathOf = async (source: MemeSource): Promise<string | null> =>
   source.kind === "photo" ? source.photoPath : (await loadOverhypeById(source.imageId))?.storagePath ?? null;
 
-/** The meme's own refusal, before its source is read: not the viewer's, not live, or saved before Max it for memes. */
+/** The meme's own refusal, before its source is read: not the viewer's, not live, held by moderation, or saved before Max it for memes. */
 function memeRefusal(meme: MemeForMaxIt, req: Request): MemeMaxItRefusal | null {
   if (!req.user || meme.createdById !== req.user.id) return "not_found";
   if (!meme.isLive || meme.restricted || !meme.bakedAt) return "not_available";
+  // The same moderation reading as `itemAccess` (memeVisibility.ts): only a live status is maxable (D2).
+  if (meme.status !== null && meme.status !== "live") return "not_available";
   if (meme.watermark == null) return "before_max_it";
   return null;
 }
@@ -159,6 +163,8 @@ export async function memeMaxItView(req: Request, meme: MemeForMaxIt, maxed: boo
   const source = memeSourceOf(meme);
   const [entitled, run] = await Promise.all([can(principalFromRequest(req), "max_it"), maxed ? null : latestRunOf(source)]);
   if (maxed) return { maxed, mine: true, state: "done", ...none, entitled };
+  // An owner without `max_it` sees the locked offer and nothing of a run or the allowance (D9), a run under way included.
+  if (!entitled) return { maxed, mine: true, state: "idle", ...none, sourceKind: source?.kind ?? null, reason: "not_entitled" };
   const own = memeRefusal(meme, req);
   const sourceKind = source?.kind ?? null;
   const base = { maxed, mine: true as const, sourceKind, entitled, canOverride: false, failure: null, allowance: null };
@@ -212,6 +218,8 @@ export async function startMaxItFromMeme(input: { req: Request; meme: MemeForMax
 
   const run = await latestRunOf(source);
   if (run?.state === "done") {
+    // The free "Try again" is Max it too: Legendary only (D9); a fresh start checks it in the source's own start.
+    if (!(await can(principalFromRequest(req), "max_it"))) throw new EnlargementRefusedError("not_entitled");
     const grows = await growthRefusal(meme.permalinkSlug, run.sourceWidth && run.sourceHeight ? { width: run.sourceWidth, height: run.sourceHeight } : null);
     if (grows) throw new EnlargementRefusedError(grows);
     const redraw = await memeRedrawState(meme.id, run.id);

@@ -48,6 +48,8 @@ describe("who sees what (D9)", () => {
   it("an owner without Legendary is locked; a maxed meme is never locked, for anyone", () => {
     expect(memeMaxItLocked({ ...idle, entitled: false, available: false, reason: "not_entitled" })).toBe(true);
     expect(memeMaxItLocked({ ...theirs, maxed: true })).toBe(false);
+    // An owner without Legendary is locked whatever a run is doing (D9).
+    expect(memeMaxItLocked({ ...idle, entitled: false, state: "working", available: false, reason: "not_entitled" })).toBe(true);
     renderControl({ ...theirs, maxed: true });
     expect(screen.getByTestId("meme-max-it-done").textContent).toContain("Maxed");
     expect(screen.queryByTestId("meme-legendary-offer")).toBeNull();
