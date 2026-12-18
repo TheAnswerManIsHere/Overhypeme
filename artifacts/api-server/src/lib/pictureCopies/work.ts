@@ -331,11 +331,6 @@ export async function dryRun(kind: SourceKind, opts: { checkStorage?: boolean } 
   return report;
 }
 
-/** The member-upload dry run (Phase 1's name). */
-export function dryRunMemberUploads(opts: { checkStorage?: boolean } = {}): Promise<DryRunReport> {
-  return dryRun("member_upload", opts);
-}
-
 /** The backfill's write pass outcome counts (row states: new, no-op, skipped, failed, partial). */
 export interface BackfillResult {
   kind: SourceKind;
@@ -358,11 +353,6 @@ export async function backfill(kind: SourceKind, opts: { startedBy: string; limi
     for (const o of Object.values(await makeCopiesOf(p))) outcomes[o]++;
   }
   return { kind, sources, outcomes, addedBytes: (await addedBytes()) - before };
-}
-
-/** The member-upload backfill (Phase 1's name). */
-export function backfillMemberUploads(opts: { startedBy: string; limit?: number }): Promise<BackfillResult> {
-  return backfill("member_upload", opts);
 }
 
 async function addedBytes(): Promise<number> {

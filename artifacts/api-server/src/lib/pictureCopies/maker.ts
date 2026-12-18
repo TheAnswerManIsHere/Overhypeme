@@ -106,28 +106,26 @@ export async function sourceOf(executor: Pick<typeof db, "execute">, objectPath:
   return ov ? { kind: "overhype", target: { kind: "overhype", key: String(ov.id) } } : null;
 }
 
-/** The kind of stored picture a path is (`sourceOf`), or null. */
-export async function sourceKindOf(executor: Pick<typeof db, "execute">, objectPath: string): Promise<SourceKind | null> {
-  return (await sourceOf(executor, objectPath))?.kind ?? null;
-}
-
 /**
  * Lock a source's row for the rest of `tx` and say whether a copy of it may be made or published: the one
  * eligibility statement of its kind (`uploadEligibleSql`, `memeEligibleSql`, `overhypeEligibleSql`).
  */
 export async function lockEligible(tx: Pick<Tx, "execute">, source: CopySource, objectPath: string): Promise<boolean> {
-  const r = source.kind === "member_upload"
-    ? await tx.execute(sql`SELECT ${uploadEligibleSql("u")} AS eligible FROM upload_image_metadata u WHERE u.object_path = ${objectPath} FOR UPDATE OF u`)
-    : source.kind === "meme_bake"
-      ? await tx.execute(sql`SELECT ${memeEligibleSql("m")} AS eligible FROM memes m WHERE m.id = ${Number(source.target.key)} FOR UPDATE OF m`)
-      : await tx.execute(sql`SELECT ${overhypeEligibleSql("o")} AS eligible FROM user_ai_images o WHERE o.id = ${Number(source.target.key)} FOR UPDATE OF o`);
+  const id = Number(source.target.key);
+  let r;
+  switch (source.kind) {
+    case "member_upload":
+      r = await tx.execute(sql`SELECT ${uploadEligibleSql("u")} AS eligible FROM upload_image_metadata u WHERE u.object_path = ${objectPath} FOR UPDATE OF u`);
+      break;
+    case "meme_bake":
+      r = await tx.execute(sql`SELECT ${memeEligibleSql("m")} AS eligible FROM memes m WHERE m.id = ${id} FOR UPDATE OF m`);
+      break;
+    case "overhype":
+      r = await tx.execute(sql`SELECT ${overhypeEligibleSql("o")} AS eligible FROM user_ai_images o WHERE o.id = ${id} FOR UPDATE OF o`);
+      break;
+  }
   const row = r.rows[0] as { eligible: boolean } | undefined;
   return Boolean(row?.eligible);
-}
-
-/** `lockEligible` for a member upload, by its path. */
-export async function lockEligibleUpload(tx: Pick<Tx, "execute">, objectPath: string): Promise<boolean> {
-  return lockEligible(tx, { kind: "member_upload", target: { kind: "photo", key: objectPath } }, objectPath);
 }
 
 /**

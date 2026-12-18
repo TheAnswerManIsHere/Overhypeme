@@ -11,7 +11,7 @@ import { ObjectNotFoundError, ObjectStorageService } from "../objectStorage";
 import { CACHE, setNoStore, setPublicCache, setPublicCors } from "../cacheHeaders";
 import { sendStorageBody } from "../sendStorageBody";
 import { logger } from "../logger";
-import { publishedCopyOf, sourceKindOf } from "./maker";
+import { publishedCopyOf, sourceOf } from "./maker";
 import { APPLICABLE_SIZES, GENERATED_KINDS, withinBound } from "./sizes";
 import { repairOnRead } from "./work";
 
@@ -47,7 +47,7 @@ async function sourceRecord(sourcePath: string) {
  * Only a confirmed-missing file retires the copy's row; a transient error leaves it.
  */
 export async function chooseRepresentation(sourcePath: string, size: CopySize, cacheTtlSec: number): Promise<Representation> {
-  const kind = await sourceKindOf(db, sourcePath);
+  const kind = (await sourceOf(db, sourcePath))?.kind;
   // A path that is no copy source (an AI reference image, say) keeps today's behaviour.
   if (!kind || !GENERATED_KINDS.includes(kind) || !APPLICABLE_SIZES[kind].includes(size)) {
     return { kind: "source", etag: etagOf((await sourceRecord(sourcePath))?.sha256) };
@@ -111,7 +111,7 @@ export async function sendSized(
       setPublicCache(res, CACHE.MEME_IMAGE);
       setPublicCors(res);
     } else {
-      res.setHeader("Cache-Control", "private, max-age=3600");
+      res.setHeader("Cache-Control", CACHE.PRIVATE_OBJECT);
     }
   };
   setCache();
@@ -144,7 +144,7 @@ export async function sendSized(
  */
 export async function ogDimensions(path: string): Promise<{ width: number; height: number } | "provisional" | null> {
   const sourcePath = new ObjectStorageService().normalizeObjectEntityPath(path);
-  const kind = await sourceKindOf(db, sourcePath).catch(() => null);
+  const kind = (await sourceOf(db, sourcePath).catch(() => null))?.kind;
   if (!kind || !GENERATED_KINDS.includes(kind) || !APPLICABLE_SIZES[kind].includes("og")) return null;
   const row = await publishedCopyOf(sourcePath, "og").catch(() => null);
   if (row?.width && row.height) return { width: row.width, height: row.height };

@@ -70,7 +70,7 @@ export function parseSizeParam(raw: unknown): { ok: true; size: CopySize | null 
 }
 
 /** True when the source already fits the size's bound, so the size serves the source itself (never upscaled). */
-export function withinBound(size: CopySize, width: number, height: number, kind: SourceKind = "member_upload"): boolean {
+export function withinBound(size: CopySize, width: number, height: number, kind: SourceKind): boolean {
   const rule = ruleFor(size, kind);
   if (rule.crop === "square") return width <= rule.side && height <= rule.side && width === height;
   return width <= rule.w && height <= rule.h;
@@ -100,7 +100,7 @@ export class UnreadableSourceError extends Error {}
  * pixels carry that id in the invisible watermark (a marked kind's copy is re-marked with its own record id:
  * a resized but unmarked copy reads back its source's id); the stamp is the finishing step's.
  */
-export async function resizeForSize(source: Buffer, size: CopySize, opts: { kind?: SourceKind; watermarkId?: number | null } = {}): Promise<ResizedCopy> {
+export async function resizeForSize(source: Buffer, size: CopySize, opts: { kind: SourceKind; watermarkId?: number | null }): Promise<ResizedCopy> {
   let meta: Metadata;
   try {
     meta = await sharp(source, { failOn: "none" }).metadata();
@@ -113,7 +113,7 @@ export async function resizeForSize(source: Buffer, size: CopySize, opts: { kind
   // `autoOrient` applies the EXIF orientation before any geometry, so width/height below are as displayed.
   let img = sharp(source, { failOn: "none", animated }).autoOrient();
   const oriented = orientedSize(meta);
-  const rule = ruleFor(size, opts.kind ?? "member_upload");
+  const rule = ruleFor(size, opts.kind);
   if (rule.crop === "square") {
     const side = Math.min(rule.side, oriented.width, oriented.height);
     img = img.resize({ width: side, height: side, fit: "cover", position: "centre", withoutEnlargement: true });

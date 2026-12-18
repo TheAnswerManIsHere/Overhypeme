@@ -121,11 +121,19 @@ function notFoundCard(baseUrl: string, canonicalUrl: string, noRedirect: boolean
   };
 }
 
-/** `url` with `size` set (a screen-size copy, Issue #2017), keeping every other parameter. */
-function withSize(url: string, size: "og"): string {
-  const u = new URL(url);
-  u.searchParams.set("size", size);
-  return u.toString();
+/**
+ * A card's image (Issue #2017): the `og` screen-size copy of the picture stored at `sourcePath`, shown at
+ * `url`, with that file's own size; while the copy is still to come, no size and a card that is not cached;
+ * and for a path that is no copy source (a meme never baked), `url` itself at its nominal size, as before.
+ */
+async function ogImage(sourcePath: string | null, url: string, nominal: { width: number; height: number }): Promise<{ url: string; width: number | null; height: number | null; cacheable: boolean }> {
+  const og = sourcePath ? await ogDimensions(sourcePath) : null;
+  if (og === null) return { url, ...nominal, cacheable: true };
+  const sized = new URL(url);
+  sized.searchParams.set("size", "og");
+  return og === "provisional"
+    ? { url: sized.toString(), width: null, height: null, cacheable: false }
+    : { url: sized.toString(), ...og, cacheable: true };
 }
 
 function aspectRatioToDims(ar: string | null | undefined): { width: number; height: number } {
@@ -241,11 +249,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     factText = fact?.canonicalText ?? fact?.text ?? "";
   }
 
-  // A baked meme's card names its `og` screen-size copy and that file's own size (Issue #2017); while the copy
-  // is still to come the card names no size and is not cached. A meme never baked keeps its nominal card.
-  const og = meme.bakedAt ? await ogDimensions(memeObjectPaths(slug)[0]!) : null;
-  // (null: not a copy source, e.g. a meme never baked: the card is as before.)
-  const dims = og === null ? aspectRatioToDims(meme.aspectRatio) : og === "provisional" ? null : og;
+  const image = await ogImage(meme.bakedAt ? memeObjectPaths(slug)[0]! : null, absolutize(meme.imageUrl, baseUrl), aspectRatioToDims(meme.aspectRatio));
   const factLine = firstLine(factText ?? "", 110);
   const title = createdByName
     ? `${createdByName} — ${factLine || SITE_NAME}`
@@ -258,7 +262,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   // known to be a live meme's 200 (Issue #596, Phase Two). Owners and admins
   // also reach here for a private meme (canViewMeme admits them); theirs is
   // no-store, so the worker can never store it.
-  if (meme.isPublic && og !== "provisional") setPublicCache(res, CACHE.OG_SHELL);
+  if (meme.isPublic && image.cacheable) setPublicCache(res, CACHE.OG_SHELL);
   else setNoStore(res);
   const noIndex = await memeEmbedsSomeone(meme);
   if (noIndex) setNoIndex(res);
@@ -266,9 +270,9 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   res.status(200).send(renderOgShell({
     title,
     description,
-    imageUrl: og === null ? absolutize(meme.imageUrl, baseUrl) : withSize(absolutize(meme.imageUrl, baseUrl), "og"),
-    imageWidth: dims?.width ?? null,
-    imageHeight: dims?.height ?? null,
+    imageUrl: image.url,
+    imageWidth: image.width,
+    imageHeight: image.height,
     imageAlt: factLine || `Meme on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/m/${slug}`,
@@ -296,13 +300,10 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     return;
   }
   const o = access.overhype;
-  // The card names the `og` screen-size copy and that file's own size (Issue #2017); while the copy is still to
-  // come it names no size and is not cached.
-  const og = await ogDimensions(o.servedPath);
-  if (og === "provisional") setNoStore(res);
-  else setPublicCache(res, CACHE.OG_SHELL);
+  const image = await ogImage(o.servedPath, `${baseUrl}/api/overhypes/${o.slug}/image`, aspectRatioToDims(o.shape));
+  if (image.cacheable) setPublicCache(res, CACHE.OG_SHELL);
+  else setNoStore(res);
   if (o.someone) setNoIndex(res);
-  const dims = og === null ? aspectRatioToDims(o.shape) : og === "provisional" ? null : og;
   const factLine = firstLine(o.factText, 110);
   const name = o.drawnAs?.name ?? o.ownerName;
   res.status(200).send(renderOgShell({
@@ -310,9 +311,9 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     // The visible AI label (plan PLAN_OVERHYPE_WHO.md, Q34: 1).
     // A maxed one says so (Phase 17 plan 3, M7); the card keeps the screen-size picture.
     description: `Made with AI.${(await publishedEnlargementOf(o.id)) ? " Maxed." : ""} ${factLine ? `${factLine} · ` : ""}${SITE_TAGLINE}`,
-    imageUrl: `${baseUrl}/api/overhypes/${o.slug}/image${og === null ? "" : "?size=og"}`,
-    imageWidth: dims?.width ?? null,
-    imageHeight: dims?.height ?? null,
+    imageUrl: image.url,
+    imageWidth: image.width,
+    imageHeight: image.height,
     imageAlt: factLine ? `Made with AI: ${factLine}` : `An Overhype made with AI on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/o/${o.slug}`,
