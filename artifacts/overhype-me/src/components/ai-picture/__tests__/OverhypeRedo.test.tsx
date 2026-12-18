@@ -72,6 +72,8 @@ describe("the redo control", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><OverhypeRedo slug="abc123" redo={locked} offer={<p data-testid="the-offer">offer</p>} /></QueryClientProvider>);
     const button = screen.getByTestId("overhype-redo-locked") as HTMLButtonElement;
+    // Its "?" sits beside the button, as the public/private switch's does (UAT of PR #1980).
+    expect(screen.getByTestId("help-tip").getAttribute("data-passage")).toBe("overhypes#can-i-return-an-overhype-im-not-happy-with");
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain("LEGENDARY");
     fireEvent.click(button);

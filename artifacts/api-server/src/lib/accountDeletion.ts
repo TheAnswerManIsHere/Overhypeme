@@ -52,6 +52,7 @@ import { holdHeatLock, recomputeHeat } from "./heat";
 import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
 import { aiImageObjectPaths, enlargedPathsSql } from "./objectAccess";
+import { photoEnlargedPathsSql, uploadObjectPaths } from "./enlargements/files";
 import { blankRequestIdsForAccount } from "./costLedger/record";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "./billableSubscriptions";
 
@@ -577,13 +578,14 @@ export async function advanceAccountDeletion(userId: string, now = new Date()): 
 async function ownedObjects(userId: string): Promise<string[]> {
   const [memes, uploads, generated] = await Promise.all([
     db.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(eq(memesTable.createdById, userId)),
-    db.select({ path: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId)),
+    // Each photo with the larger copy "Max it" made of it (D4).
+    db.select({ objectPath: uploadImageMetadataTable.objectPath, enlargedPaths: photoEnlargedPathsSql }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId)),
     // A fact gallery's background is everyone's: never destroyed with the account it was filed under.
     db.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlargedPaths: enlargedPathsSql }).from(userAiImagesTable).where(and(eq(userAiImagesTable.userId, userId), aiImageIsOwnersOwn(userAiImagesTable))),
   ]);
   return [
     ...memes.flatMap((m) => memeObjectPaths(m.slug)),
-    ...uploads.map((u) => u.path),
+    ...uploads.flatMap(uploadObjectPaths),
     ...generated.flatMap(aiImageObjectPaths),
   ];
 }

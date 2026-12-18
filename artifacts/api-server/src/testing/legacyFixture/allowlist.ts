@@ -437,6 +437,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       imageSource: "shape:imageSource",
       // 0204: the fixture predates Someone Else, so every meme takes the default (false).
       searchExcluded: "drop",
+      // 0240: the fixture predates the recorded watermark choice, so every meme takes null (Q2: 1).
+      watermark: "drop",
       framingTransform: "shape:framingTransform",
       isPublic: "keep",
       isLowRes: "keep",
@@ -660,9 +662,9 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.shareIntentsTable, "telemetry", "per-visitor share events"),
   exclude(s.heatEventsTable, "telemetry", "who reacted to, shared or made what, written from 0200 on; the committed fixture predates it, so its facts start at zero heat"),
   exclude(s.shareLinkOpenDaysTable, "telemetry", "per-day counts of opened share links, written from 0201 on"),
-  exclude(s.pictureCopiesTable, "not-catalogue", "screen-size copies of stored pictures (Issue #2017, migration 0240): they name paths in the source's own storage and are rebuilt from their sources"),
-  exclude(s.pictureCopyAttemptsTable, "not-catalogue", "attempts to make a screen-size copy (migration 0240): this environment's working state"),
-  exclude(s.pictureCopyConversionTable, "not-catalogue", "when this environment's screen-size copy conversion started (migration 0240): per-environment state"),
+  exclude(s.pictureCopiesTable, "not-catalogue", "screen-size copies of stored pictures (Issue #2017, migration 0241): they name paths in the source's own storage and are rebuilt from their sources"),
+  exclude(s.pictureCopyAttemptsTable, "not-catalogue", "attempts to make a screen-size copy (migration 0241): this environment's working state"),
+  exclude(s.pictureCopyConversionTable, "not-catalogue", "when this environment's screen-size copy conversion started (migration 0241): per-environment state"),
   exclude(s.pictureEnlargementsTable, "not-catalogue", "a member's \"Max it\" runs and their larger files (Phase 17 plan 3, migration 0239): they name paths in the source's own storage, and the fixture predates them"),
   exclude(s.vendorFileCleanupsTable, "job-state", "engine cleanup of members' photos, written from 0215 on: copies at the image engine still to delete, never fixture data"),
   exclude(s.someonePermissionEventsTable, "runtime-state", "Someone Else permission events, written from 0204 on: a 3-year legal record of each tick, never fixture data"),

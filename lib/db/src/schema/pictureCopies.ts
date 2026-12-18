@@ -1,17 +1,17 @@
 import { pgTable, bigserial, bigint, integer, varchar, text, uuid, timestamp, index, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-/** The closed set of named copy sizes (plan PLAN_SCREEN_SIZE_COPIES.md, Settled Decisions; migration 0240). */
+/** The closed set of named copy sizes (plan PLAN_SCREEN_SIZE_COPIES.md, Settled Decisions; migration 0241). */
 export const COPY_SIZES = ["avatar", "thumb", "tile", "screen", "og"] as const;
 export type CopySize = (typeof COPY_SIZES)[number];
 
-/** Where one attempt to make a copy stands (migration 0240). */
+/** Where one attempt to make a copy stands (migration 0241). */
 export const COPY_ATTEMPT_STATES = ["pending", "published", "abandoned"] as const;
 export type CopyAttemptState = (typeof COPY_ATTEMPT_STATES)[number];
 
 /**
  * A published screen-size copy of a stored picture, one per (source path,
- * size) (migration 0240; Issue #2017). Derived data: it can be destroyed and
+ * size) (migration 0241; Issue #2017). Derived data: it can be destroyed and
  * made again from its source, and nothing reads it to decide anything about
  * the picture. A copy is a representation of its source, never a member
  * object of its own: every access, privacy, deletion, takedown, report-hold
@@ -47,7 +47,7 @@ export type PictureCopy = typeof pictureCopiesTable.$inferSelect;
 
 /**
  * One attempt to make one copy, named before its file is stored (migration
- * 0240). A `pending` row is the durable obligation to clean up its path if it
+ * 0241). A `pending` row is the durable obligation to clean up its path if it
  * never publishes; it names no foreign key, so it outlives its source.
  * `abandoned` rows keep their identity until `dischargedAt` records that
  * storage was checked and holds no late file at their path.
@@ -76,7 +76,7 @@ export type PictureCopyAttempt = typeof pictureCopyAttemptsTable.$inferSelect;
 
 /**
  * Per source kind, when automatic copy work may reach pictures stored before the release that started making
- * that kind's copies (migration 0240). Until `startedAt` is set by the backfill's write pass (run only after
+ * that kind's copies (migration 0241). Until `startedAt` is set by the backfill's write pass (run only after
  * its dry-run report has been given to David), every producer covers only pictures stored since `coversSince`.
  */
 export const pictureCopyConversionTable = pgTable("picture_copy_conversion", {

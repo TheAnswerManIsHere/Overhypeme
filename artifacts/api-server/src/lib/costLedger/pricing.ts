@@ -29,6 +29,7 @@ import { CLASSIFIER_CALL_USD } from "../memberPictures/outputCheck";
 import { expectedCallUsd, UNPRICED_CALL_BOUND_USD } from "../memberPictures/spend";
 import { OPENAI_UNCERTAIN_COST, setCostPricer, type PricedCost } from "./fetch";
 import { currentCostContext } from "./context";
+import { rateUnits } from "../enlargements/recipe";
 
 /** Pricing cache rows, read at most once a minute per process rather than once per submission. */
 const CACHE_READ_MS = 60_000;
@@ -61,7 +62,8 @@ export async function falSubmissionCost(endpoint: string, input: unknown): Promi
     const cached = (await pricingCache()).get(endpoint);
     if (cached && Date.now() - cached.fetchedAt.getTime() <= CACHED_PRICE_FRESH_MS) {
       const usd = falCallPrice({ prices: [{ endpoint_id: endpoint, unit_price: cached.unitPrice, unit: cached.unit }] }, endpoint, sized);
-      if (usd != null) return { usd, basis: "rate" };
+      // A per-picture rate is billed by the units the output costs (a large Bria upscale, D3).
+      if (usd != null) return { usd: usd * rateUnits(endpoint, cached.unit, ctx.outputSize), basis: "rate" };
     }
   } catch {
     // No readable cache: fall through to the estimate.

@@ -29,6 +29,8 @@ export interface MakerControls {
   visibilityCopy?: VisibilityCopy;
   /** Runs the delete, once the one confirmation is answered. */
   onDelete: () => Promise<unknown> | void;
+  /** The page's own maker controls, shown after the switch and before Delete, so Delete stays last. */
+  moreControls?: ReactNode;
 }
 
 interface Props {
@@ -114,7 +116,7 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   );
 }
 
-function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean; visibilitySwitch: boolean }) {
+function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete, moreControls }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean; visibilitySwitch: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="space-y-4 pt-2" data-testid={`${prefix}-owner`}>
@@ -137,6 +139,7 @@ function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPu
           stored
         />
       </PausedWhenReadOnly>}
+      {moreControls}
       <PausedWhenReadOnly className="w-full">
         <button
           type="button"

@@ -135,7 +135,7 @@ export const PROVENANCE_KINDS = [
   "ai_marked",
   // An Overhype's larger original, made by "Max it" from its untouched original (migration 0239).
   "ai_enlarged",
-  // A screen-size copy of a stored picture, chained to its source's record (migration 0240).
+  // A screen-size copy of a stored picture, chained to its source's record (migration 0241).
   "screen_copy",
 ] as const;
 export type ProvenanceKind = (typeof PROVENANCE_KINDS)[number];

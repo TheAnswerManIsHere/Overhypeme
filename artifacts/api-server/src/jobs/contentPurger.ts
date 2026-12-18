@@ -16,6 +16,7 @@ import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { memeObjectPaths } from "../lib/storageKeys";
 import { aiImageObjectPaths, enlargedPathsSql } from "../lib/objectAccess";
+import { photoEnlargedPathsSql, uploadObjectPaths } from "../lib/enlargements/files";
 
 const BATCH = 50;
 
@@ -139,7 +140,10 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
   await purgeTable({
     table: photos, key: photos.objectPath, owner: photos.userId, only: scope.photoPaths, kind: "photo",
     destroy: async (tx, objectPath: string) => {
-      await destroyStoredFiles(tx, storage, [objectPath]);
+      // The photo and the larger copy "Max it" made of it (D4). Its runs keep their places, unnamed, by
+      // their foreign key's ON DELETE SET NULL.
+      const [row] = await tx.select({ objectPath: photos.objectPath, enlargedPaths: photoEnlargedPathsSql }).from(photos).where(eq(photos.objectPath, objectPath));
+      await destroyStoredFiles(tx, storage, uploadObjectPaths(row ?? { objectPath, enlargedPaths: [] }));
       await tx.delete(photos).where(eq(photos.objectPath, objectPath));
     },
   }, now, result.photos);
