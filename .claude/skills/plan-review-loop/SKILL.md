@@ -201,8 +201,8 @@ class. The failure's signature is an exit marker of `1` with no log.
 Naming it per round stops one exchange's marker reading as another's
 completion; deleting it stops a retry of the same exchange reading the previous
 attempt's marker. Getting this wrong can make the agent relaunch, and two
-`xhigh` processes then write the same attempt path and both promote it. An
-exchange runs about ten minutes at `xhigh`, and a foreground run that gets cut
+`strongestCodex` processes then write the same attempt path and both promote it. An
+exchange ran about ten minutes at `xhigh` (measured before the pin moved to `high`), and a foreground run that gets cut
 off loses the whole exchange. Absolute paths inside the `bash -c`; the working
 directory does not survive into the detached child the way you expect. The rest
 of the traps are in
@@ -226,7 +226,7 @@ stamped on the exchange so David reads it. Silence is what is refused.
 **A disagreement costs one question, not a round trip through the whole loop.**
 No plan edit, no new round, no commit:
 
-**Detached, like every exchange after scope** — it is the same `xhigh` process
+**Detached, like every exchange after scope** — it is the same `strongestCodex` process
 with the same package, and a foreground run that gets cut off loses it:
 
 ```
