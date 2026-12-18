@@ -16,6 +16,10 @@ export const SENSITIVE_KEY_PATTERNS: RegExp[] = [
   // "pages visited" for analytics, not what a person typed or was called.
   /^displayName$/i,
   /^pronouns$/i,
+  // A Seed invite's invitee (#1600): their names, and the send request's list of them.
+  /^firstName$/i,
+  /^lastName$/i,
+  /^people$/i,
   /^q$/i,
   // The development preview's key, on the page address that unlocks a
   // browser (launch Phase 14, increment 3). Stripped before monitoring starts;

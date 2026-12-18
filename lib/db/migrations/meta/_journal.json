@@ -1666,7 +1666,7 @@
       "version": "7",
       "when": 1793505100000,
       "tag": "0237_members_only_looks",
-        "breakpoints": true
+      "breakpoints": true
     },
     {
       "idx": 238,
@@ -1680,6 +1680,13 @@
       "version": "7",
       "when": 1793507000000,
       "tag": "0239_picture_enlargements",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1793508000000,
+      "tag": "0240_seed_invite_names",
       "breakpoints": true
     }
   ]

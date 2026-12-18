@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 import { useVoiceLine } from "@/lib/voiceLines";
-import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
+import { NAME_CUT_HINT, NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -22,7 +22,8 @@ import { lastSignInMethod, type LastSignInMethod } from "@/lib/lastSignIn";
 import { ProviderIcon } from "@/components/auth/ProviderIcon";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { INVITE_REQUIRED_CODE } from "@/lib/inviteOnly";
-import { InviteRequired, useInviteCheck } from "@/components/account/InviteGate";
+import { InviteRequired, useInviteRegistration } from "@/components/account/InviteGate";
+import { PERSONAL_NAME_MAX_GRAPHEMES, countGraphemes, truncateGraphemes } from "@workspace/api-zod";
 import { signupReasonFor } from "@/lib/makeSignup";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
@@ -146,50 +147,71 @@ export default function Login() {
   const mode: "login" | "register" = location === SIGN_UP_PATH ? "register" : "login";
   // Read once: this device's last successful sign-in method (Issue #846).
   const [lastUsed] = useState(() => lastSignInMethod());
-  const [email, setEmail] = useState("");
+  const [email, setEmailValue] = useState("");
   const [password, setPassword] = useState("");
-  // Registration pre-fills from the visitor's stored identity, so nothing is retyped.
-  const identity = usePersonName();
-  const [displayName, setDisplayName] = useState(identity.name);
   // Sign-up asks no pronoun question of its own (identity-flow Phase 2,
   // following #801's single onboarding question): a choice this browser
   // already holds is sent along, and onboarding confirms it or asks.
+  const identity = usePersonName();
   const suppliedPronouns = identity.pronounsSupplied ? identity.pronouns : "";
   const [showPassword, setShowPassword] = useState(false);
+
+  // Creation controls wait for the server to say this browser holds a working
+  // invite (#1816); the same read brings who the invite was sent to (#1600).
+  const invite = useInviteRegistration(mode === "register");
+  const invitee = invite.status === "held" ? invite.invitee : null;
+
+  // First and Last fill in from a named invite, else from the name this browser
+  // was personalized with (first word, then the rest), until the person types in them.
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  // Track whether each name field has been manually edited — stop auto-filling if so
   const firstNameTouched = useRef(false);
-  const lastNameTouched  = useRef(false);
+  const lastNameTouched = useRef(false);
+  const savedParts = identity.name.trim().split(/\s+/).filter(Boolean);
+  const savedFirst = savedParts[0] ?? "";
+  const savedLast = savedParts.slice(1).join(" ");
+  const inviteFirst = invitee?.firstName && invitee.lastName ? invitee.firstName : null;
+  const inviteLast = inviteFirst ? invitee!.lastName : null;
+  useEffect(() => {
+    if (mode !== "register") return;
+    if (!firstNameTouched.current) setFirstName(inviteFirst ?? savedFirst);
+    if (!lastNameTouched.current) setLastName(inviteLast ?? savedLast);
+  }, [mode, inviteFirst, inviteLast, savedFirst, savedLast]);
+
+  // Email fills in from the invite unless the person typed one. Only a value
+  // the invite supplied is ever replaced: by another invite's, or by nothing
+  // once the answer is dropped (a side switch).
+  const emailTyped = useRef(false);
+  const emailFromInvite = useRef(false);
+  const setEmail = (v: string) => { emailTyped.current = true; emailFromInvite.current = false; setEmailValue(v); };
+  const inviteEmail = mode === "register" ? invitee?.email ?? null : null;
+  useEffect(() => {
+    if (emailTyped.current) return;
+    if (inviteEmail) { emailFromInvite.current = true; setEmailValue(inviteEmail); }
+    else if (emailFromInvite.current) { emailFromInvite.current = false; setEmailValue(""); }
+  }, [inviteEmail]);
+
+  // Display Name is "First Last" and follows those two fields until the person
+  // edits it; from then on it is theirs, cleared included. A name past the
+  // limit is cut there, saying so; First and Last are never shortened.
+  const [ownDisplayName, setOwnDisplayName] = useState<string | null>(null);
+  const derivedDisplayName = `${firstName.trim()} ${lastName.trim()}`.trim();
+  const derivedCut = countGraphemes(derivedDisplayName) > PERSONAL_NAME_MAX_GRAPHEMES;
+  const displayName = ownDisplayName ?? truncateGraphemes(derivedDisplayName, PERSONAL_NAME_MAX_GRAPHEMES).trimEnd();
 
   // Any change of side — the switch, the header's Sign in, Back or Forward —
-  // restarts the name auto-fill (declared first, so the auto-fill below sees it)
-  // and clears the last side's error.
+  // clears the last side's error.
   useEffect(() => {
-    firstNameTouched.current = false;
-    lastNameTouched.current = false;
     setError("");
     setErrorCode(null);
   }, [mode]);
-
-  // Parse displayName into First / Last name while the user hasn't manually edited each field
-  useEffect(() => {
-    if (mode !== "register") return;
-    const parts = displayName.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) {
-      if (!firstNameTouched.current) setFirstName("");
-      if (!lastNameTouched.current)  setLastName("");
-      return;
-    }
-    if (!firstNameTouched.current) setFirstName(parts[0]);
-    if (!lastNameTouched.current)  setLastName(parts.slice(1).join(" "));
-  }, [displayName, mode]);
 
   const [error, setError] = useState("");
   // The refusal's code, kept so a suspended account's refusal can carry the support link.
   const [errorCode, setErrorCode] = useState<string | null>(null);
   // Every name field follows the shared name rule (identity-flow Phase 2).
-  const displayNameField = useNameField(displayName, setDisplayName);
+  const displayNameField = useNameField(displayName, setOwnDisplayName);
+  const displayNameHint = ownDisplayName === null && derivedCut ? NAME_CUT_HINT : displayNameField.hint;
   const firstNameField = useNameField(firstName, (v) => {
     firstNameTouched.current = true;
     setFirstName(v);
@@ -199,8 +221,6 @@ export default function Login() {
     setLastName(v);
   });
   const [loading, setLoading] = useState(false);
-  // Creation controls wait for the server to say this browser holds a working invite (#1816).
-  const invite = useInviteCheck(mode === "register");
   // Q41: Sign in and Create account each rotate four lines; one pick per visit to the page.
   const signInLine = useVoiceLine("signIn");
   const createAccountLine = useVoiceLine("createAccount");
@@ -347,40 +367,8 @@ export default function Login() {
             <InviteRequired status={invite.status} retry={invite.retry} signIn={{ label: "SIGN IN INSTEAD", onClick: () => selectSide("login") }} />
           ) : (<>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">
-                Email <span className="text-destructive">*</span>
-              </label>
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="your@email.com"
-                required
-                autoComplete="email"
-              />
-              {mode === "register" && (
-                <p className="text-xs text-muted-foreground mt-1">You'll receive a verification link at this address.</p>
-              )}
-            </div>
-
             {mode === "register" && (
               <>
-                <div>
-                  <label className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">
-                    Display Name <span className="text-destructive">*</span>
-                  </label>
-                  <Input
-                    type="text"
-                    {...displayNameField.inputProps}
-                    placeholder="How facts will address you (e.g. David Franklin)"
-                    required
-                    autoComplete="name"
-                  />
-                  <NameFieldHint hint={displayNameField.hint} />
-                  <p className="text-xs text-muted-foreground mt-1">This is the name inserted into personalized facts.</p>
-                </div>
-
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">
@@ -410,8 +398,39 @@ export default function Login() {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">
+                    Display Name <span className="text-destructive">*</span>
+                  </label>
+                  <Input
+                    type="text"
+                    {...displayNameField.inputProps}
+                    placeholder="How facts will address you (e.g. David Franklin)"
+                    required
+                    autoComplete="name"
+                  />
+                  <NameFieldHint hint={displayNameHint} />
+                  <p className="text-xs text-muted-foreground mt-1" data-testid="display-name-public">Shown publicly with your facts and comments, and used in your personalized facts.</p>
+                </div>
               </>
             )}
+
+            <div>
+              <label className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">
+                Email <span className="text-destructive">*</span>
+              </label>
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="your@email.com"
+                required
+                autoComplete="email"
+              />
+              {mode === "register" && (
+                <p className="text-xs text-muted-foreground mt-1">You'll receive a verification link at this address.</p>
+              )}
+            </div>
 
             <div>
               <label className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">

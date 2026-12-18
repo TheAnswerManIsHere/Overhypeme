@@ -166,7 +166,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
         {/* First and last name: account emails greet by first name (lib/email.ts greetingLine). */}
         <div className="border border-border/50 rounded-sm p-4 bg-secondary/30">
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">Your real name</p>
-          <p className="text-xs text-muted-foreground mb-4">We use your first name to greet you in emails about your account. It isn't shown on the site.</p>
+          <p className="text-xs text-muted-foreground mb-4">We use your first name to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="profile-first-name" className={labelClass}>First name</label>
