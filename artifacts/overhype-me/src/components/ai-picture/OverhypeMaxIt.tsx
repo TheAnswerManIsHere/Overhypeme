@@ -40,6 +40,11 @@ export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: strin
   }
 }
 
+/** What is left of the allowance, beside the button: one line on an Overhype's page and a meme's. */
+export function allowanceLeftLine(allowance: MaxIt["allowance"]): string | null {
+  return allowance ? `${Math.max(0, allowance.limit - allowance.used)} of ${allowance.limit} left this ${allowance.per}.` : null;
+}
+
 /** Whether Max it shows locked: a member without Legendary, with no run done or under way. The page reads it to place the one offer. */
 export function maxItLocked(maxIt: MaxIt | undefined): boolean {
   return !!maxIt && !maxIt.entitled && maxIt.run !== "done" && maxIt.run !== "queued" && maxIt.run !== "running";
@@ -89,9 +94,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
 
   const inProgress = maxIt.run === "queued" || maxIt.run === "running";
   const line = !maxIt.available && !inProgress && maxIt.run !== "done" ? maxItUnavailableLine(maxIt.reason, maxIt.allowance?.renewsAt ?? null, maxIt.allowance) : null;
-  const allowanceLine = maxIt.allowance
-    ? `${Math.max(0, maxIt.allowance.limit - maxIt.allowance.used)} of ${maxIt.allowance.limit} left this ${maxIt.allowance.per}.`
-    : null;
+  const allowanceLine = allowanceLeftLine(maxIt.allowance);
 
   return (
     <div className="space-y-2" data-testid="overhype-max-it">

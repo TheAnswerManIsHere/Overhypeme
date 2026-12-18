@@ -15,7 +15,7 @@ import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
 import { HelpTip } from "@/components/help/HelpTip";
 import { useToast } from "@/hooks/use-toast";
 import { MaxItRefusedError, startMemeMaxIt, type MaxItReason, type OverhypeMaxIt } from "./pictureApi";
-import { maxItUnavailableLine } from "./OverhypeMaxIt";
+import { allowanceLeftLine, maxItUnavailableLine } from "./OverhypeMaxIt";
 
 /** The server's answer about Max it on a meme (`memeMaxItView`). */
 export interface MemeMaxIt {
@@ -119,9 +119,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
   const line = !maxIt.available && (maxIt.state === "idle" || maxIt.state === "source_failed")
     ? maxItUnavailableLine(maxIt.reason, maxIt.allowance?.renewsAt ?? null, maxIt.allowance, "meme")
     : null;
-  const allowanceLine = maxIt.allowance
-    ? `${Math.max(0, maxIt.allowance.limit - maxIt.allowance.used)} of ${maxIt.allowance.limit} left this ${maxIt.allowance.per}.`
-    : null;
+  const allowanceLine = allowanceLeftLine(maxIt.allowance);
   // The reason the page names when the button is not offered: greyed with its words (Q2: 1, Q5: 2, D3).
   const greyed = !maxIt.available && (maxIt.reason === "before_max_it" || maxIt.reason === "too_small" || maxIt.reason === "not_needed_final" || maxIt.reason === "not_needed");
 

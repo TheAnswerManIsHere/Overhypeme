@@ -79,19 +79,17 @@ export const publishedLargerMemeIdSql = sql<number | null>`(SELECT x.id FROM mem
  * counted nor waited on: a restored meme or source is owed its file at once.
  */
 function eligibleRedrawsSql(scope: SQL, owed: boolean | "manual"): SQL {
-  // A member's own "Try again" after the free retries ran out (D8) waits for no delay and counts no failures.
-  const notOwed = owed === "manual"
-    ? sql`
-      AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state <> 'failed')`
-    : owed
-    ? sql`
-      AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state <> 'failed')
+  const noLiveRow = sql`
+      AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state <> 'failed')`;
+  // The free retries: a counted failure waits its delay, and stops after MEME_REDRAW_MAX_FAILURES. A member's
+  // own "Try again" after they ran out (D8, `manual`) waits for no delay and counts no failures.
+  const retryRule = sql`
       AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state = 'failed'
                       AND x.failure_code <> ${MEME_ENLARGEMENT_FAILURES.gone}
                       AND x.updated_at > now() - ${`${MEME_REDRAW_RETRY_AFTER_MS / 1000} seconds`}::interval)
       AND (SELECT count(*) FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state = 'failed'
-           AND x.failure_code <> ${MEME_ENLARGEMENT_FAILURES.gone}) < ${MEME_REDRAW_MAX_FAILURES}`
-    : sql``;
+           AND x.failure_code <> ${MEME_ENLARGEMENT_FAILURES.gone}) < ${MEME_REDRAW_MAX_FAILURES}`;
+  const notOwed = owed === "manual" ? noLiveRow : owed ? sql`${noLiveRow} ${retryRule}` : sql``;
   const memeOk = sql`memes.watermark IS NOT NULL AND memes.baked_at IS NOT NULL AND memes.status = 'live'
     AND ${liveContent(memesTable)} AND NOT ${rowRestricted("meme")} ${notOwed} AND ${scope}`;
   // One branch per source kind, each an index lookup from the run to its memes.

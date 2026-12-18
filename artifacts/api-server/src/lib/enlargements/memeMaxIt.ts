@@ -5,12 +5,15 @@
 import type { Request } from "express";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { pictureEnlargementsTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
+import { pictureEnlargementsTable, uploadImageMetadataTable } from "@workspace/db/schema";
 import { can, principalFromRequest } from "../featureAccess";
-import { loadOverhype } from "../overhypes";
+import { loadOverhypeById } from "../overhypes";
 import { countryOf, someoneElseRefusal } from "../memberPictures/someoneElse";
-import { enlargementAllowance } from "./allowance";
-import { EnlargementRefusedError, maxablePhotoRefusal, pictureRefusal, sizeVerdictFor, startEnlargement, startPhotoEnlargement, type EnlargementRefusal } from "./start";
+import { allowanceView, enlargementAllowance, type AllowanceView } from "./allowance";
+import {
+  EnlargementRefusedError, maxablePhotoRefusal, pictureRefusal, runsOfSource, sizeVerdictFor, startEnlargement, startPhotoEnlargement,
+  type EnlargementRefusal, type RunSource,
+} from "./start";
 import { enlargementFailureWords } from "./view";
 import { MEME_REDRAW_MAX_FAILURES, memeRedrawState, scheduleMemeRedraws } from "./memes";
 
@@ -28,7 +31,7 @@ export interface MemeForMaxIt {
 }
 
 /** What a meme was made from, as Max it reads it; null for a meme with no picture of the member's (D1). */
-export type MemeSource = { kind: "overhype"; imageId: number } | { kind: "photo"; photoPath: string };
+export type MemeSource = RunSource;
 
 export function memeSourceOf(meme: Pick<MemeForMaxIt, "imageSource">): MemeSource | null {
   const s = meme.imageSource as { type?: unknown; aiImageId?: unknown; uploadKey?: unknown } | null;
@@ -74,23 +77,21 @@ export interface MemeMaxItView {
   canOverride: boolean;
   /** The owner holds `max_it`. */
   entitled: boolean;
-  allowance: { per: "day" | "month"; limit: number; used: number; renewsAt: string } | null;
+  allowance: AllowanceView | null;
 }
 
 /** The latest run of a meme's source, whatever its state. */
-async function latestRunOf(source: MemeSource): Promise<{ id: number; state: string; failureCode: string | null } | null> {
+async function latestRunOf(source: MemeSource | null): Promise<{ id: number; state: string; failureCode: string | null } | null> {
+  if (!source) return null;
   const t = pictureEnlargementsTable;
   const [r] = await db.select({ id: t.id, state: t.state, failureCode: t.failureCode }).from(t)
-    .where(source.kind === "overhype" ? eq(t.imageId, source.imageId) : eq(t.photoPath, source.photoPath))
-    .orderBy(desc(t.id)).limit(1);
+    .where(runsOfSource(source)).orderBy(desc(t.id)).limit(1);
   return r ?? null;
 }
 
-/** The slug of an Overhype by its row id: the Overhype's own start and rule are addressed by slug. */
-async function overhypeSlugOf(imageId: number): Promise<string | null> {
-  const [r] = await db.select({ slug: userAiImagesTable.permalinkSlug }).from(userAiImagesTable).where(eq(userAiImagesTable.id, imageId)).limit(1);
-  return r?.slug ?? null;
-}
+/** The meme's larger file failed after its free retries: only the owner's "Try again" schedules another (D8). */
+const redrawExhausted = (redraw: Awaited<ReturnType<typeof memeRedrawState>>) =>
+  redraw.eligible && redraw.latest === "failed" && redraw.failures >= MEME_REDRAW_MAX_FAILURES;
 
 /** The meme's own refusal, before its source is read: not the viewer's, not live, or saved before Max it for memes. */
 function memeRefusal(meme: MemeForMaxIt, req: Request): MemeMaxItRefusal | null {
@@ -108,19 +109,20 @@ async function sourceRefusal(source: MemeSource | null, req: Request, entitled: 
   if (!source) return "not_available";
   const userId = req.user!.id;
   if (source.kind === "overhype") {
-    const slug = await overhypeSlugOf(source.imageId);
-    const o = slug ? await loadOverhype(slug) : null;
+    const o = await loadOverhypeById(source.imageId);
     return pictureRefusal(o, req)
       ?? (!entitled ? "not_entitled" : null)
       ?? (o!.someone ? await someoneElseRefusal(countryOf(req), userId) : null)
       ?? (await sizeVerdictFor(o!.storagePath))?.verdict
       ?? null;
   }
-  const refusal = await maxablePhotoRefusal(userId, source.photoPath);
+  const [refusal, [u]] = await Promise.all([
+    maxablePhotoRefusal(userId, source.photoPath),
+    db.select({ width: uploadImageMetadataTable.width, height: uploadImageMetadataTable.height }).from(uploadImageMetadataTable)
+      .where(eq(uploadImageMetadataTable.objectPath, source.photoPath)).limit(1),
+  ]);
   if (refusal) return refusal;
   if (!entitled) return "not_entitled";
-  const [u] = await db.select({ width: uploadImageMetadataTable.width, height: uploadImageMetadataTable.height }).from(uploadImageMetadataTable)
-    .where(eq(uploadImageMetadataTable.objectPath, source.photoPath)).limit(1);
   return (await sizeVerdictFor(source.photoPath, u ?? null))?.verdict ?? null;
 }
 
@@ -128,12 +130,10 @@ async function sourceRefusal(source: MemeSource | null, req: Request, entitled: 
 export async function memeMaxItView(req: Request, meme: MemeForMaxIt, maxed: boolean, now = new Date()): Promise<MemeMaxItView> {
   const none = { sourceKind: null, failure: null, available: false, reason: null, canOverride: false, entitled: false, allowance: null } as const;
   if (!req.user || meme.createdById !== req.user.id) return { maxed, mine: false, state: null, ...none };
-  const entitled = await can(principalFromRequest(req), "max_it");
-  if (maxed) return { maxed, mine: true, state: "done", ...none, entitled };
-
   const source = memeSourceOf(meme);
+  const [entitled, run] = await Promise.all([can(principalFromRequest(req), "max_it"), maxed ? null : latestRunOf(source)]);
+  if (maxed) return { maxed, mine: true, state: "done", ...none, entitled };
   const own = memeRefusal(meme, req);
-  const run = source ? await latestRunOf(source) : null;
   const sourceKind = source?.kind ?? null;
   const base = { maxed, mine: true as const, sourceKind, entitled, canOverride: false, failure: null, allowance: null };
 
@@ -143,14 +143,16 @@ export async function memeMaxItView(req: Request, meme: MemeForMaxIt, maxed: boo
     if (own) return { ...base, state: "idle", available: false, reason: own };
     const redraw = await memeRedrawState(meme.id, run.id);
     if (!redraw.eligible) return { ...base, state: "source_gone", available: false, reason: null };
-    if (redraw.latest === "failed" && redraw.failures >= MEME_REDRAW_MAX_FAILURES) return { ...base, state: "redraw_failed", available: true, reason: null };
+    if (redrawExhausted(redraw)) return { ...base, state: "redraw_failed", available: true, reason: null };
     return { ...base, state: "preparing", available: false, reason: null };
   }
 
-  const allowance = entitled ? await enlargementAllowance(req.user.id, db, now) : null;
-  const allowanceView = allowance ? { per: allowance.per, limit: allowance.limit, used: allowance.used, renewsAt: allowance.renewsAt.toISOString() } : null;
-  const reason: MemeMaxItRefusal | null = own
-    ?? (await sourceRefusal(source, req, entitled))
+  // Independent reads, together: the allowance, and the source's own refusal (the meme's comes first, read already).
+  const [allowance, sourceReason] = await Promise.all([
+    entitled ? enlargementAllowance(req.user.id, db, now) : null,
+    own ? null : sourceRefusal(source, req, entitled),
+  ]);
+  const reason: MemeMaxItRefusal | null = own ?? sourceReason
     ?? (allowance && allowance.used >= allowance.limit ? "over_limit" : null);
   return {
     ...base,
@@ -159,7 +161,7 @@ export async function memeMaxItView(req: Request, meme: MemeForMaxIt, maxed: boo
     available: reason === null,
     reason,
     canOverride: reason === "not_needed",
-    allowance: allowanceView,
+    allowance: allowance ? allowanceView(allowance) : null,
   };
 }
 
@@ -182,16 +184,16 @@ export async function startMaxItFromMeme(input: { req: Request; meme: MemeForMax
   const run = await latestRunOf(source);
   if (run?.state === "done") {
     const redraw = await memeRedrawState(meme.id, run.id);
-    if (redraw.eligible && redraw.latest === "failed" && redraw.failures >= MEME_REDRAW_MAX_FAILURES) {
+    if (redrawExhausted(redraw)) {
       await db.transaction((tx) => scheduleMemeRedraws(tx, { memeId: meme.id }, 1, true));
     }
     return { redraw: "scheduled" };
   }
 
   if (source.kind === "overhype") {
-    const slug = await overhypeSlugOf(source.imageId);
-    if (!slug) throw new EnlargementRefusedError("not_available");
-    const started = await startEnlargement({ req, slug, requestId, override: input.override === true });
+    const o = await loadOverhypeById(source.imageId);
+    if (!o) throw new EnlargementRefusedError("not_available");
+    const started = await startEnlargement({ req, slug: o.slug, requestId, override: input.override === true });
     return { run: { id: started.id, state: started.state } };
   }
   const started = await startPhotoEnlargement({ req, photoPath: source.photoPath, factId: meme.factId, requestId, override: input.override === true });

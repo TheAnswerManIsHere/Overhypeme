@@ -111,17 +111,17 @@ async function runByRequest(userId: string, requestId: string, executor: Executo
   return r ?? null;
 }
 
-/** The picture's one queued, running or done run, if it has one. */
-export async function activeRunOf(imageId: number, executor: Executor = db): Promise<StartedRun | null> {
-  const t = pictureEnlargementsTable;
-  const [r] = await executor.select(runColumns).from(t).where(and(eq(t.imageId, imageId), inArray(t.state, [...ACTIVE_ENLARGEMENT_STATES]))).limit(1);
-  return r ?? null;
-}
+/** What a run enlarges, as it is reserved: an Overhype by its row, or a photo by its stored path (D1). */
+export type RunSource = { kind: "overhype"; imageId: number } | { kind: "photo"; photoPath: string };
 
-/** The photo's one queued, running or done run, if it has one (D1: one run per photo path, as per picture). */
-export async function activeRunOfPhoto(photoPath: string, executor: Executor = db): Promise<StartedRun | null> {
+/** The runs of `source`: the one place a source names its runs. */
+export const runsOfSource = (source: RunSource) =>
+  source.kind === "overhype" ? eq(pictureEnlargementsTable.imageId, source.imageId) : eq(pictureEnlargementsTable.photoPath, source.photoPath);
+
+/** The source's one queued, running or done run, if it has one (D1: one per picture, and one per photo path). */
+export async function activeRunOf(source: RunSource, executor: Executor = db): Promise<StartedRun | null> {
   const t = pictureEnlargementsTable;
-  const [r] = await executor.select(runColumns).from(t).where(and(eq(t.photoPath, photoPath), inArray(t.state, [...ACTIVE_ENLARGEMENT_STATES]))).limit(1);
+  const [r] = await executor.select(runColumns).from(t).where(and(runsOfSource(source), inArray(t.state, [...ACTIVE_ENLARGEMENT_STATES]))).limit(1);
   return r ?? null;
 }
 
@@ -159,7 +159,7 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
   if (refusal) throw new EnlargementRefusedError(refusal);
   const picture = o!;
   // A second press, with a new request id, answers the picture's run (M2).
-  const existing = await activeRunOf(picture.id);
+  const existing = await activeRunOf({ kind: "overhype", imageId: picture.id });
   if (existing) return existing;
 
   if (!(await can(principalFromRequest(req), "max_it"))) throw new EnlargementRefusedError("not_entitled");
@@ -182,12 +182,6 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
   return reserveRun({ userId, requestId, source: { kind: "overhype", imageId: picture.id }, factId: picture.factId, size, override: input.override === true }, now);
 }
 
-/** What a run enlarges, as it is reserved: an Overhype by its row, or a photo by its stored path. */
-type RunSource = { kind: "overhype"; imageId: number } | { kind: "photo"; photoPath: string };
-
-const activeRunOfSource = (source: RunSource, executor: Executor) =>
-  source.kind === "overhype" ? activeRunOf(source.imageId, executor) : activeRunOfPhoto(source.photoPath, executor);
-
 /**
  * The size rule, then the reservation of the source's one run and a place in the member's allowance under
  * the account's lock, with the job enqueued in the same transaction: the one tail every start shares, so an
@@ -205,7 +199,7 @@ async function reserveRun(input: { userId: string; requestId: string; source: Ru
   return db.transaction(async (tx) => {
     await lockAccountForSpend(userId, tx);
     // Under the lock nothing else of this account's can reserve: these reads decide.
-    const again = (await runByRequest(userId, requestId, tx)) ?? (await activeRunOfSource(source, tx));
+    const again = (await runByRequest(userId, requestId, tx)) ?? (await activeRunOf(source, tx));
     if (again) return again;
     const allowance = await enlargementAllowance(userId, tx, now);
     if (allowance.used >= allowance.limit) throw new EnlargementRefusedError("over_limit", allowance.renewsAt);
@@ -259,7 +253,7 @@ export async function startPhotoEnlargement(input: { req: Request; photoPath: st
 
   const refusal = await maxablePhotoRefusal(userId, photoPath);
   if (refusal) throw new EnlargementRefusedError(refusal);
-  const existing = await activeRunOfPhoto(photoPath);
+  const existing = await activeRunOf({ kind: "photo", photoPath });
   if (existing) return existing;
 
   if (!(await can(principalFromRequest(req), "max_it"))) throw new EnlargementRefusedError("not_entitled");

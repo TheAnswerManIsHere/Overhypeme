@@ -2,15 +2,15 @@
  * @purpose "Max it" as the owner's Overhype page reads it (Phase 17 plan 3, M10): the picture's run (none, queued, running, done or failed, with member words for a failure), whether a new run could start now and, if not, why (the size rule's answer included, with whether "Max it anyway" may lift it), and the allowance with when it renews. Read from the same rules `startEnlargement` enforces, so the button and the route never disagree.
  * @subsystem studio
  */
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { pictureEnlargementsTable } from "@workspace/db/schema";
 import { can, principalFromRequest } from "../featureAccess";
 import type { OverhypeRecord } from "../overhypes";
 import { countryOf, someoneElseRefusal } from "../memberPictures/someoneElse";
-import { enlargementAllowance } from "./allowance";
-import { pictureRefusal, sizeVerdictFor, type EnlargementRefusal } from "./start";
+import { allowanceView, enlargementAllowance, type AllowanceView } from "./allowance";
+import { EnlargementRefusedError, EnlargementSourceUnreadableError, pictureRefusal, sizeVerdictFor, type EnlargementRefusal } from "./start";
 import { ENLARGEMENT_FAILURES } from "./settlement";
 
 /** Member words for a failed run: never the vendor's or the code's. */
@@ -41,7 +41,7 @@ export interface MaxItView {
   canOverride: boolean;
   /** The member holds `max_it`: false shows the lock and the offer. */
   entitled: boolean;
-  allowance: { per: "day" | "month"; limit: number; used: number; renewsAt: string } | null;
+  allowance: AllowanceView | null;
 }
 
 /** The owner's view of "Max it" for their Overhype `o`. */
@@ -52,8 +52,7 @@ export async function maxItView(req: Request, o: OverhypeRecord, now = new Date(
   const run = latest?.state ?? "none";
   const entitled = await can(principalFromRequest(req), "max_it");
   const allowance = entitled && req.user ? await enlargementAllowance(req.user.id, db, now) : null;
-  const allowanceView = allowance ? { per: allowance.per, limit: allowance.limit, used: allowance.used, renewsAt: allowance.renewsAt.toISOString() } : null;
-  const base = { run, failure: run === "failed" ? enlargementFailureWords(latest!.failureCode) : null, entitled, allowance: allowanceView };
+  const base = { run, failure: run === "failed" ? enlargementFailureWords(latest!.failureCode) : null, entitled, allowance: allowance ? allowanceView(allowance) : null };
   if (run === "done" || run === "queued" || run === "running") return { ...base, available: false, reason: null, canOverride: false };
   const reason: EnlargementRefusal | null =
     pictureRefusal(o, req)
@@ -63,4 +62,25 @@ export async function maxItView(req: Request, o: OverhypeRecord, now = new Date(
     ?? (await sizeVerdictFor(o.storagePath))?.verdict
     ?? (allowance && allowance.used >= allowance.limit ? "over_limit" : null);
   return { ...base, available: reason === null, reason, canOverride: reason === "not_needed" };
+}
+
+/**
+ * The answer a refused or unreadable "Max it" press gets, on an Overhype's route and a meme's alike (the client
+ * reads its one shape, `pictureApi.ts`): `noun` names the item. False when `err` is neither; the route rethrows.
+ */
+export function answerMaxItError(res: Response, err: unknown, noun: "Overhype" | "meme"): boolean {
+  if (err instanceof EnlargementSourceUnreadableError) {
+    res.status(503).json({ error: "This picture can't be read just now. Try again in a moment.", code: "MAX_IT_RETRY" });
+    return true;
+  }
+  if (!(err instanceof EnlargementRefusedError)) return false;
+  if (err.reason === "not_found") { res.status(404).json({ error: `${noun === "meme" ? "Meme" : "Overhype"} not found` }); return true; }
+  res.status(403).json({
+    error: `This ${noun} can't be maxed now`,
+    code: "MAX_IT_REFUSED",
+    reason: err.reason,
+    ...(err.reason === "not_entitled" ? { upgradeRequired: true, feature: "max_it" } : {}),
+    renewsAt: err.renewsAt?.toISOString() ?? null,
+  });
+  return true;
 }
