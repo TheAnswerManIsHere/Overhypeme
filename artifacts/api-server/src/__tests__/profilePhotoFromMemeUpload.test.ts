@@ -118,7 +118,7 @@ describe("#1744: a meme upload made the profile photo serves nothing embedded", 
   });
 
   it("the known-file scan sees the photo exactly as it was sent, and only the cut-down copy is stored", async () => {
-    const phone = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#884466" } }).jpeg().withExif(PHONE_EXIF).toBuffer();
+    const phone = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#884466" } }).jpeg().withExif(PHONE_EXIF).toBuffer();
     const scanned: Buffer[] = [];
     process.env.ARACHNID_SHIELD_USERNAME = "test";
     process.env.ARACHNID_SHIELD_PASSWORD = "test";

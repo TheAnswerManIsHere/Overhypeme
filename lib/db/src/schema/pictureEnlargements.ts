@@ -88,7 +88,7 @@ export const pictureEnlargementsTable = pgTable("picture_enlargements", {
   index("IDX_picture_enlargements_allowance").on(t.userId, t.periodRef).where(sql`state <> 'failed'`),
   index("IDX_picture_enlargements_open").on(t.updatedAt).where(sql`((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))`),
   index("IDX_picture_enlargements_image").on(t.imageId),
-  // The larger-meme pass starts from done runs (migration 0241).
+  // The larger-meme pass starts from done runs (migration 0242).
   index("IDX_picture_enlargements_done").on(t.id).where(sql`(state)::text = 'done'::text`),
   index("IDX_picture_enlargements_enlarged_path").on(t.enlargedPath).where(sql`enlarged_path IS NOT NULL`),
   index("IDX_picture_enlargements_enlarged_marked_path").on(t.enlargedMarkedPath).where(sql`enlarged_marked_path IS NOT NULL`),
@@ -100,12 +100,12 @@ export const pictureEnlargementsTable = pgTable("picture_enlargements", {
 
 export type PictureEnlargement = typeof pictureEnlargementsTable.$inferSelect;
 
-/** Where a larger meme file stands (migration 0241). */
+/** Where a larger meme file stands (migration 0242). */
 export const MEME_ENLARGEMENT_STATES = ["queued", "running", "done", "failed"] as const;
 export type MemeEnlargementState = (typeof MEME_ENLARGEMENT_STATES)[number];
 
 /**
- * One larger file of a meme (migration 0241; PLAN_PHASE17_MEME_MAXIT.md D5): the meme redrawn from its
+ * One larger file of a meme (migration 0242; PLAN_PHASE17_MEME_MAXIT.md D5): the meme redrawn from its
  * source's done "Max it" run (`enlargementId`) with its own frozen words, framing, ratio and recorded
  * watermark choice. The meme's existing file is never rewritten; this file sits beside it and is what the
  * full-screen view and a download serve once `state` is done. At most one queued, running or done row per

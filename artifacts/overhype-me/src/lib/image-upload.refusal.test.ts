@@ -7,6 +7,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { uploadUserImage } from "./image-upload";
 import { failureCopy, PHOTO_UPLOAD_FAILED } from "./failure-copy";
+// jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
+vi.mock("@/lib/photo-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/photo-size")>()),
+  readPhotoSize: vi.fn(async () => ({ width: 1200, height: 900 })),
+  assertPhotoMeetsMinimum: vi.fn(async () => ({ width: 1200, height: 900 })),
+}));
+
 
 const file = () => new File(["x"], "f.jpg", { type: "image/jpeg" });
 const refuse = (status: number, body: unknown) =>

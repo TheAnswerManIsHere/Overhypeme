@@ -183,14 +183,17 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
   }
 }
 
-/** The content hashes of stored files: their provenance sha256, and an upload's scan hash (the stored bytes' hash for a meme photo; for a profile photo, stored re-encoded, the hash of the file as sent: #1716). */
+/** The content hashes of stored files: their provenance sha256, an upload's scan hash (the stored bytes' hash for a meme photo; for a profile photo, stored re-encoded, the hash of the file as sent: #1716), and their published screen-size copies' (Issue #2017). */
 export async function hashesOfPaths(paths: string[], executor: Executor = db): Promise<string[]> {
   if (!paths.length) return [];
   const list = sql.join(paths.map((p) => sql`${p}`), sql`, `);
   const rows = await executor.execute<{ h: string }>(sql`
     SELECT sha256 AS h FROM image_provenance WHERE object_path IN (${list}) AND sha256 IS NOT NULL
     UNION
-    SELECT arachnid_sha256_hex AS h FROM upload_image_metadata WHERE object_path IN (${list}) AND arachnid_sha256_hex IS NOT NULL`);
+    SELECT arachnid_sha256_hex AS h FROM upload_image_metadata WHERE object_path IN (${list}) AND arachnid_sha256_hex IS NOT NULL
+    UNION
+    -- The file's published screen-size copies (Issue #2017): an upload of a copy's exact bytes is the same picture.
+    SELECT sha256 AS h FROM picture_copies WHERE source_object_path IN (${list}) AND sha256 IS NOT NULL`);
   return [...new Set(rows.rows.map((r) => r.h.toLowerCase()))];
 }
 
@@ -202,7 +205,10 @@ export async function hashesOfPaths(paths: string[], executor: Executor = db): P
 export async function itemsWithHashes(hashes: string[], executor: Executor = db): Promise<KnownCopy[]> {
   if (!hashes.length) return [];
   const exact = await executor.execute<{ object_path: string | null; meme_slug: string | null }>(sql`
-    SELECT DISTINCT object_path, meme_slug FROM image_provenance WHERE sha256 IN (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})`);
+    SELECT DISTINCT object_path, meme_slug FROM image_provenance WHERE sha256 IN (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})
+      -- A screen-size copy is never an item, and two pictures are never linked because their copies coincide
+      -- (two photos can share a centre crop; Issue #2017): a copy's hash matches only an upload of its bytes.
+      AND kind <> 'screen_copy'`);
   const slugs = [...new Set(exact.rows.map((r) => r.meme_slug).filter((x): x is string => !!x))];
   const files = [...new Set(exact.rows.filter((r) => !r.meme_slug && r.object_path).map((r) => r.object_path!))];
   const fileList = files.length ? sql.join(files.map((f) => sql`${f}`), sql`, `) : null;

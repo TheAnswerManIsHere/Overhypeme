@@ -10,6 +10,13 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ProfilePhotoCard, useProfilePhoto } from "./ProfilePhotoCard";
+// jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
+vi.mock("@/lib/photo-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/photo-size")>()),
+  readPhotoSize: vi.fn(async () => ({ width: 1200, height: 900 })),
+  assertPhotoMeetsMinimum: vi.fn(async () => ({ width: 1200, height: 900 })),
+}));
+
 
 vi.mock("@/lib/image-upload", () => ({
   uploadUserImage: vi.fn(async () => ({ objectPath: "/objects/uploads/new.gif" })),
@@ -78,7 +85,7 @@ describe("Profile's photo card applies the Overhype photo check", () => {
     release(new Response(JSON.stringify({ error: REFUSAL, memberMessage: REFUSAL, code: "photo_unusable" }), { status: 422 }));
 
     expect((await screen.findByTestId("profile-photo-error")).textContent).toBe(REFUSAL);
-    expect((screen.getByTestId("profile-picture") as HTMLImageElement).getAttribute("src")).toBe("/api/storage/objects/uploads/current.jpg");
+    expect((screen.getByTestId("profile-picture") as HTMLImageElement).getAttribute("src")).toBe("/api/storage/objects/uploads/current.jpg?size=avatar");
     expect(await screen.findByTestId("profile-picker-unusable")).toBeTruthy();
   });
 

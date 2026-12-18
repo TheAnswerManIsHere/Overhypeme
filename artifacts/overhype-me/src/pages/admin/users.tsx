@@ -22,6 +22,7 @@ import {
   type AdminMember,
   type MemberSheetTab,
 } from "@/components/admin/memberSheet/memberSheetView";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 const PAGE_TABS = [
   { id: "find", label: "Find a member" },
@@ -184,7 +185,7 @@ function FindTab({ onOpen, rowUpdate }: { onOpen: (id: string, member?: AdminMem
                 data-testid="member-result"
               >
                 {m.profileImageUrl ? (
-                  <img src={m.profileImageUrl} alt="" className="w-8 h-8 rounded-full shrink-0 object-cover" />
+                  <img src={sizedPictureUrl(m.profileImageUrl, "avatar")} alt="" className="w-8 h-8 rounded-full shrink-0 object-cover" />
                 ) : (
                   <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0 text-xs font-bold text-muted-foreground">
                     {(m.displayName?.[0] ?? m.email?.[0] ?? "?").toUpperCase()}

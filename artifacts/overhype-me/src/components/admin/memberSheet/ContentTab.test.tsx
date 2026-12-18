@@ -48,7 +48,7 @@ describe("Content and safety", () => {
     mount(() => json(CONTENT));
     const pictures = await screen.findByTestId("member-pictures");
     const imgs = pictures.querySelectorAll("img");
-    expect([...imgs].map((i) => i.getAttribute("src"))).toEqual(["/api/admin/users/u-1/content/image?kind=overhype&key=10"]);
+    expect([...imgs].map((i) => i.getAttribute("src"))).toEqual(["/api/admin/users/u-1/content/image?kind=overhype&key=10&size=thumb"]);
     expect(within(pictures).getByText("Its page").closest("a")?.getAttribute("href")).toBe("/o/abc123def456");
     expect(within(pictures).getByText(/Hidden by a report/)).toBeTruthy();
     expect(within(pictures).getByText("Report #77").closest("a")?.getAttribute("href")).toBe("/admin/reports?report=77");

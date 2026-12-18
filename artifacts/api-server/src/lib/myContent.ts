@@ -13,8 +13,9 @@ import type { ReactionCounts } from "@workspace/db/schema";
 import { and, desc, eq, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { COUNT, allTermsMatch, factWords, matchCount, queryTerms } from "./textMatch";
-
 import { RESTORED, aiImageIsOwnersOwn, deletionStamp, liveContent, restorable } from "./contentVisibility";
+import { measureStoredUpload } from "./photoSize";
+import { isPhotoSizeKnown } from "@workspace/api-zod";
 
 /** A page and where the next one starts; `nextCursor` is null on the last page. */
 export interface Page<T> {
@@ -182,9 +183,15 @@ export async function listUploadsPage(
   ]);
   const page = rows.slice(0, opts.limit);
   const last = page[page.length - 1];
+  // A photo recorded as 0 × 0 (an older profile photo) is measured for this
+  // page so the Overhype picker can tell whether it meets the minimum. Nothing
+  // is written: support staff may read this list with look-only access (plan
+  // PLAN_MIN_PHOTO_SIZE.md, C9). One still unreadable stays 0 × 0, unknown.
+  const measured = await Promise.all(page.map((r) => (isPhotoSizeKnown(r.width, r.height) ? null : measureStoredUpload(r.objectPath))));
   return {
-    items: page.map(({ createdAtKey, subjectCheckState, subjectCheckRequestedAt, analysisVersion, analysis, ...r }) => ({
+    items: page.map(({ createdAtKey, subjectCheckState, subjectCheckRequestedAt, analysisVersion, analysis, ...r }, i) => ({
       ...r,
+      ...(measured[i] ? { width: measured[i]!.width, height: measured[i]!.height } : {}),
       createdAt: new Date(createdAtKey).toISOString(),
       subjectCheck: storedSubjectOf({ subjectCheckState, subjectCheckRequestedAt, analysisVersion, analysis }),
     })),

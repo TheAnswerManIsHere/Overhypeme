@@ -47,6 +47,21 @@ describe("ImageCard: what a tap does", () => {
   });
 });
 
+describe("ImageCard: screen-size copies (Issue #2017)", () => {
+  it("a stored photo's tile draws its tile copy; opening it large shows the full picture", () => {
+    const src = "/api/storage/objects/uploads/p.jpg";
+    render(<ImageCard src={src} alt="Your photo" noun="photo" modalTitle="Your photo" />);
+    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe(`${src}?size=tile`);
+    fireEvent.click(screen.getByRole("button", { name: "Open this photo large" }));
+    expect(screen.getByTestId("tile-modal").querySelector("img")!.getAttribute("src")).toBe(src);
+  });
+
+  it("a meme's tile keeps its own address (memes are sized in a later release)", () => {
+    render(<ImageCard src="/api/memes/abc/image" alt="Meme" href="/m/abc" noun="meme" />);
+    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/memes/abc/image");
+  });
+});
+
 describe("ImageCard: the menu", () => {
   const owner = (canMakePrivate: boolean, isPublic = true) => ({
     onShare: vi.fn(), onDownload: vi.fn(), onDetails: vi.fn(), onDelete: vi.fn(),

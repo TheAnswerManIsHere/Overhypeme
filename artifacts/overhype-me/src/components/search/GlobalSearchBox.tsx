@@ -19,6 +19,7 @@ import {
   SEARCH_TYPES, SUGGEST_MIN_CHARS, TYPE_LABEL, creatorInitial, creatorResultHref, factHref, fetchSearch, memeHref, overhypeHref,
   searchKeys, tagResultHref, tagsOnlyQuery, type SearchGroups, type SearchType, type SearchItem,
 } from "@/lib/searchApi";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 /** How long typing pauses before suggestions are asked for. */
 const SETTLE_MS = 200;
@@ -289,7 +290,7 @@ export function GlobalSearchBox({
 function Thumb({ src, label, createdAt, madeWithAi = false, maxed = false }: { src: string; label: string; createdAt: string; madeWithAi?: boolean; maxed?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <img src={src} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded bg-black object-contain" />
+      <img src={sizedPictureUrl(src, "thumb")} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded bg-black object-contain" />
       <span>{label}</span>
       {madeWithAi && <span className="text-xs text-muted-foreground" data-testid="made-with-ai">· Made with AI</span>}
       {maxed && <span className="text-xs text-muted-foreground" data-testid="maxed-label">· Maxed</span>}

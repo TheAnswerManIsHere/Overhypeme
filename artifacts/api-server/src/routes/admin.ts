@@ -19,6 +19,7 @@ import { isNcmecReservedConfigKey, NCMEC_RESERVED_KEY_REFUSAL } from "../lib/mod
 import { READ_ONLY_CONFIG_KEY } from "../lib/readOnlyMode";
 import { RENDER_APPROVAL_AUDIT_KEY } from "../lib/renderApprovalAudit";
 import { storedFileDeletionHealth } from "../lib/storedFileDeletions";
+import { copyWorkHealth } from "../lib/pictureCopies/work";
 import { CODE_OWNED_AI_SETTING_REFUSAL, isCodeOwnedAiConfigKey, withoutCodeOwnedAiSettings } from "../lib/codeOwnedPrompts";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { pageParams } from "../lib/pageParams";
@@ -2336,7 +2337,7 @@ router.get("/admin/queue-health", requireAdmin, bounded(), async (req: Request, 
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
 
-    const [queues, lanes, storedFileDeletions, friendPhotos, engineCleanup] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts(), vendorCleanupCounts(db)]);
+    const [queues, lanes, storedFileDeletions, friendPhotos, engineCleanup, pictureCopies] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts(), vendorCleanupCounts(db), copyWorkHealth()]);
     const now = Date.now();
     res.json({
       ts: new Date(now).toISOString(),
@@ -2347,6 +2348,9 @@ router.get("/admin/queue-health", requireAdmin, bounded(), async (req: Request, 
       // Picture files still to delete (lib/storedFileDeletions.ts): the
       // durable cleanup list's outstanding count, so nothing waits unseen.
       storedFileDeletions,
+      // Screen-size copies (Issue #2017): copy work waiting and failing, and
+      // attempts still to reconcile, so a copy that keeps falling back is seen.
+      pictureCopies,
       // Engine cleanup of members' photos (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
       // intent 8; lib/vendorCleanup.ts): copies and requests in use, waiting,
       // failing and cleaned, so a cleanup that stalls is seen.

@@ -55,7 +55,7 @@ describe("the Google picture offer after sign-in (Q28 → 1)", () => {
   before(async () => {
     for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
     for (const k of unset) { saved[k] = process.env[k]; delete process.env[k]; }
-    png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#3c3" } }).png().toBuffer();
+    png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#3c3" } }).png().toBuffer();
     restoreFetcher = __setOfferPictureFetcherForTests(fetcher);
   });
   after(async () => {

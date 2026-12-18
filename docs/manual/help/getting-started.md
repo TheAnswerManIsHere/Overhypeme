@@ -33,4 +33,4 @@ The email boxes are your choice, one for each list: tick **Fact of the Day** for
 
 ## Should I add a photo?
 
-After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your Overhypes and memes. It's optional: choose **Skip for now** and add one later on your profile.
+After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your Overhypes and memes. It's optional: choose **Skip for now** and add one later on your profile. The photo needs to be at least 512 pixels on its shorter side, so the AI has enough of your face to work with. Most phone photos are much bigger.

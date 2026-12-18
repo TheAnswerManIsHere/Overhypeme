@@ -8,6 +8,8 @@ import { useAutoSelectDefault } from "../hooks/useAutoSelectDefault";
 import { SelfUploadZone } from "./SelfUploadZone";
 import type { MyImageSource } from "../types";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { PHOTO_SIZE_UNREADABLE_MESSAGE, PHOTO_TOO_SMALL_MESSAGE, isPhotoSizeKnown, meetsPhotoMinimum } from "@workspace/api-zod";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 interface Props {
   selected: MyImageSource | null;
@@ -26,6 +28,18 @@ interface Props {
    * upload) in place of the ordinary one.
    */
   forSomeoneElse?: { uploadSlot: ReactNode };
+  /**
+   * For AI work (an Overhype; plan PLAN_MIN_PHOTO_SIZE.md): only photos known
+   * to meet the minimum photo size can be chosen or picked by default; the rest
+   * are greyed out with the reason. Plain memes leave it off and are unchanged.
+   */
+  forAi?: boolean;
+}
+
+/** Why a photo can't be chosen for AI work, in the agreed words; null when it can. */
+function aiUnavailable(r: { width: number; height: number }): string | null {
+  if (!isPhotoSizeKnown(r.width, r.height)) return PHOTO_SIZE_UNREADABLE_MESSAGE;
+  return meetsPhotoMinimum(r.width, r.height) ? null : PHOTO_TOO_SMALL_MESSAGE;
 }
 
 type Tab = "library" | "upload";
@@ -37,7 +51,7 @@ type Tab = "library" | "upload";
  * sorts it first). The library tab auto-selects whichever image is first
  * (so the profile photo is the implicit default on tab activation).
  */
-export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, onUploadTabOpen, hideTabs, forSomeoneElse }: Props) {
+export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, onUploadTabOpen, hideTabs, forSomeoneElse, forAi }: Props) {
   const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : "library"));
   const [reloadKey, setReloadKey] = useState(0);
   const isDesktop = useDesktopModality();
@@ -55,7 +69,10 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
   // up immediately without an extra tap. The server already sorts the profile
   // photo first (is_profile DESC, created_at DESC), so this is also how the
   // old "primary" default is preserved.
-  const firstLibraryPath = !library.isLoading && library.rows.length > 0 ? library.rows[0].objectPath : null;
+  // For AI work, the first photo that meets the minimum, never a small one (plan PLAN_MIN_PHOTO_SIZE.md).
+  const firstEligible = forAi ? library.rows.find((r) => aiUnavailable(r) === null) : library.rows[0];
+  const firstLibraryPath = !library.isLoading && firstEligible ? firstEligible.objectPath : null;
+  const [unavailableNote, setUnavailableNote] = useState<string | null>(null);
   useAutoSelectDefault<MyImageSource>({
     enabled: !forSomeoneElse && tab === "library" && !selected && !!firstLibraryPath,
     identityKey: firstLibraryPath,
@@ -94,11 +111,20 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
           isDesktop={isDesktop}
           isLoading={library.isLoading}
           isError={library.isError}
-          rows={library.rows.map((r) => ({ objectPath: r.objectPath, url: storageUrlFor(r.objectPath), isProfile: r.isProfile }))}
+          rows={library.rows.map((r) => ({
+            objectPath: r.objectPath,
+            url: storageUrlFor(r.objectPath),
+            isProfile: r.isProfile,
+            unavailable: forAi ? aiUnavailable(r) : null,
+          }))}
           isSelected={isSelectedObject}
-          onSelect={(objectPath) => onSelect({ kind: "library", objectPath })}
+          onSelect={(objectPath) => { setUnavailableNote(null); onSelect({ kind: "library", objectPath }); }}
+          onUnavailable={setUnavailableNote}
           emptyText={forSomeoneElse ? "No stored photos to use yet. Upload one of them instead." : <VoiceLine k="builderNoPhotos" />}
         />
+      )}
+      {tab === "library" && unavailableNote && (
+        <p role="alert" className="text-sm text-destructive" data-testid="my-images-unavailable-note">{unavailableNote}</p>
       )}
       {tab === "library" && library.hasMore && (
         <button
@@ -142,6 +168,8 @@ interface ImageGridRow {
   objectPath: string;
   url: string;
   isProfile: boolean;
+  /** Why it can't be chosen here (greyed out, the reason shown when tapped); null when it can. */
+  unavailable?: string | null;
 }
 
 interface ImageGridProps {
@@ -151,10 +179,11 @@ interface ImageGridProps {
   rows: ImageGridRow[];
   isSelected: (objectPath: string) => boolean;
   onSelect: (objectPath: string) => void;
+  onUnavailable?: (reason: string) => void;
   emptyText: ReactNode;
 }
 
-function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, emptyText }: ImageGridProps) {
+function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, onUnavailable, emptyText }: ImageGridProps) {
   if (isLoading) return <div className="h-32 animate-pulse rounded-md bg-secondary/40" />;
   if (isError) return <p className="text-sm text-destructive">Could not load images.</p>;
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
@@ -170,14 +199,23 @@ function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, 
         <button
           key={r.objectPath}
           type="button"
-          onClick={() => onSelect(r.objectPath)}
+          onClick={() => (r.unavailable ? onUnavailable?.(r.unavailable) : onSelect(r.objectPath))}
+          aria-disabled={r.unavailable ? true : undefined}
+          title={r.unavailable ?? undefined}
+          data-testid={r.unavailable ? "my-image-unavailable" : undefined}
           className={cn(
             "relative shrink-0 snap-start overflow-hidden rounded-md border-2 transition",
             isDesktop ? "aspect-square" : "h-24 w-32",
             isSelected(r.objectPath) ? "border-primary" : "border-transparent hover:border-secondary",
+            r.unavailable && "cursor-not-allowed opacity-40 grayscale",
           )}
         >
-          <img src={r.url} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
+          <img src={sizedPictureUrl(r.url, "tile")} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
+          {r.unavailable && (
+            <span className="absolute inset-x-1 bottom-1 rounded-sm bg-black/80 px-1 py-0.5 text-center font-mono text-[9px] uppercase tracking-wider text-white">
+              {r.unavailable === PHOTO_TOO_SMALL_MESSAGE ? "Too small" : "Size unknown"}
+            </span>
+          )}
           {r.isProfile && (
             <span
               aria-label="Profile photo"

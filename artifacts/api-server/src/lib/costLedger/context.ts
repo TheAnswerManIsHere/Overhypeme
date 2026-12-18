@@ -137,6 +137,8 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   operations_drill: null,
   stripe_check: null,
   stripe_check_member: null,
+  // Screen-size copies (Issue #2017): resizing on our server, no paid work.
+  picture_copies: null,
   image_prompt_generation: "prompt_planning",
   image_generation: "review_render",
   photo_subject_check: "photo_check",

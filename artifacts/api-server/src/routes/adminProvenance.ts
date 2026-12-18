@@ -12,7 +12,7 @@ import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { db, imageProvenanceTable } from "@workspace/db";
 import { requireAdmin } from "./admin";
-import { bounded, text, idParams } from "../lib/adminInputBounds";
+import { bounded, text, bigPathId } from "../lib/adminInputBounds";
 import { traceIdOrLink, traceImageFile } from "../lib/provenance/trace";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
@@ -55,13 +55,22 @@ router.post(
   },
 );
 
-router.get("/admin/provenance/images/:id", requireAdmin, bounded({ params: idParams }), async (req: Request, res: Response) => {
+// A record id is a random 52-bit integer (lib/provenance/records.ts), never bounded to a Postgres integer.
+router.get("/admin/provenance/images/:id", requireAdmin, bounded({ params: z.strictObject({ id: bigPathId }) }), async (req: Request, res: Response) => {
   const raw = String(req.params["id"] ?? "");
   const id = /^\d{1,16}$/.test(raw) ? Number(raw) : NaN;
   if (!Number.isSafeInteger(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-  const [record] = await db.select({ objectPath: imageProvenanceTable.objectPath, mime: imageProvenanceTable.mime })
+  const [record] = await db.select({ objectPath: imageProvenanceTable.objectPath, mime: imageProvenanceTable.mime, kind: imageProvenanceTable.kind, sourceProvenanceId: imageProvenanceTable.sourceProvenanceId })
     .from(imageProvenanceTable).where(eq(imageProvenanceTable.id, id)).limit(1);
   if (!record?.objectPath) { res.status(404).json({ error: "image_not_found" }); return; }
+  // A screen-size copy is never previewed on its own (Issue #2017): it shows its source's record, which
+  // answers every refusal for it; a copy whose source has no record shows nothing.
+  if (record.kind === "screen_copy") {
+    if (record.sourceProvenanceId == null) { res.status(404).json({ error: "image_not_found" }); return; }
+    res.setHeader("Cache-Control", "private, no-store");
+    res.redirect(302, `${req.baseUrl}/admin/provenance/images/${record.sourceProvenanceId}`);
+    return;
+  }
   // A picture a report about a minor holds, or child safety governs, is
   // reachable only through the safety-handling mechanisms (launch Phase 9,
   // increment 2): refused here like a missing one, and nothing is streamed.
