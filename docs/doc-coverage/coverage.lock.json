@@ -1495,7 +1495,7 @@
       }
     },
     "help/overhypes.md#Can I return an Overhype I'm not happy with?": {
-      "text": "9506f2dc069520c26f960d47474ff6629aea0c350a8d19419ca0b48d3a688621",
+      "text": "0df8d975b9c92694003d847799d88ffac4ecb16150367f0f1af2aa3f61c757be",
       "sources": {
         "artifacts/api-server/src/lib/credits/redo.ts": "e9883b671018c8cc40a8a3322c5e7a58c82c23f34878a60ae12fcce7d87025e6",
         "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/redo": "0dfe070b3439308483702aee11141814a725102d2898589c765a0609b2c6dd4d",
@@ -1541,13 +1541,13 @@
       }
     },
     "help/overhypes.md#What can I do on an Overhype's page?": {
-      "text": "fa50b197a124c72107234ede536e5da40878e1d8dffba396d562fe591cf85354",
+      "text": "0944daa9802d0317fe1d79b6d72e3cf40aad54b263b06754eb3194acff933702",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/ai-images/:id": "4161e702b3c42ade5f1af31390dc9551de01d6096e608db6e851b9e619cca30c",
         "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx": "02b57f54a36bfaed9f4262e49b92c9217d0a8cf778fc379c149800a51c8ea8dd",
         "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx": "ef652ca79c47629df8b0cf65027fdd988af283ec80f9063054821a1e19d61eb2",
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts": "b50d264cec0e06612c323aafa43d2295be81c7eb66585f021562b05fc59ceaa2",
-        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "bbeee6db7f10fae498ce8c15494ab3dd41843ed11e0f29fcc9c933708cfe17a3"
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "713d9836b28d1756b3078d3097fdb7bda40df781a5b63be842dbb6f60daa5763"
       }
     },
     "help/overhypes.md#What does it cost?": {
@@ -1569,7 +1569,7 @@
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug": "3e0400074a37ef1714acc0e517861a191dc5c216512beefea7c7bd128a8229d5",
         "artifacts/api-server/src/routes/overhypes.ts#PATCH /overhypes/:slug/visibility": "09f4d8df76d7da59edc81fbe931088379952498a5303abb7d14c8d5f173cdb31",
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts": "b50d264cec0e06612c323aafa43d2295be81c7eb66585f021562b05fc59ceaa2",
-        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "bbeee6db7f10fae498ce8c15494ab3dd41843ed11e0f29fcc9c933708cfe17a3"
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "713d9836b28d1756b3078d3097fdb7bda40df781a5b63be842dbb6f60daa5763"
       }
     },
     "help/overhypes.md#What happens while it's drawing?": {
@@ -1582,7 +1582,7 @@
       }
     },
     "help/overhypes.md#What is \"Max it\"?": {
-      "text": "4a87bd204857911037be6e8264f58c09f8b54e045de0f9ead7344d1cbfbdf989",
+      "text": "bea7be62a666173ff591f333bdb3b7c34d1ea5a75351c1e1f972f8827c12b05e",
       "sources": {
         "artifacts/api-server/src/lib/enlargements/allowance.ts": "c5ff251e1b660a06a177030d7cfc707bb558cade313cc956b529987d9b131558",
         "artifacts/api-server/src/lib/enlargements/start.ts": "dca795e63cac5a2eef9ef732267095891f62f61a2d96d4c458738beb4ad52470",
