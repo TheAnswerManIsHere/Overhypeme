@@ -92,7 +92,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "getting-started",
     "section": "should-i-add-a-photo",
     "sectionTitle": "Should I add a photo?",
-    "text": "Should I add a photo? After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your Overhypes and memes. It's optional: choose Skip for now and add one later on your profile."
+    "text": "Should I add a photo? After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your Overhypes and memes. It's optional: choose Skip for now and add one later on your profile. The photo needs to be at least 512 pixels on its shorter side, so the AI has enough of your face to work with. Most phone photos are much bigger."
   },
   {
     "doc": "finding-facts",
@@ -230,7 +230,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. A smaller photo in your library is greyed out, though you can still use it for a meme. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
   },
   {
     "doc": "overhypes",
@@ -362,7 +362,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "what-is-my-profile-picture-for",
     "sectionTitle": "What is my profile picture for?",
-    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. You can also remove it."
+    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. A new profile picture needs to be at least 512 pixels on its shorter side. You can also remove it."
   },
   {
     "doc": "your-profile",

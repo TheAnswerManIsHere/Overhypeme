@@ -10,6 +10,13 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ProfilePhotoCard, useProfilePhoto } from "./ProfilePhotoCard";
+// jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
+vi.mock("@/lib/photo-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/photo-size")>()),
+  readPhotoSize: vi.fn(async () => ({ width: 1200, height: 900 })),
+  assertPhotoMeetsMinimum: vi.fn(async () => ({ width: 1200, height: 900 })),
+}));
+
 
 vi.mock("@/lib/image-upload", () => ({
   uploadUserImage: vi.fn(async () => ({ objectPath: "/objects/uploads/new.gif" })),

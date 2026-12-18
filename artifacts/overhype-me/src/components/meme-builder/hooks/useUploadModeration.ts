@@ -7,11 +7,13 @@ import { preProcessImageFile } from "@/lib/image-upload";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { failureFromResponse, type Failure } from "@/lib/failure-copy";
 import { MEME_PICKER_TYPES, browserShows, convertOrSendAsIs, imageTypeOf } from "@/lib/image-types";
+import { PHOTO_SIZE_UNREADABLE_CODE, PHOTO_TOO_SMALL_CODE } from "@workspace/api-zod";
+import { isUnderMinimum, readPhotoSize } from "@/lib/photo-size";
 import { toStorageUrl } from "../integration/sourceKinds";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
-export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "ai-paused" | "busy" | "limit" | "network";
+export type UploadError = "too-large" | "invalid-format" | "rejected" | "too-small" | "size-unreadable" | "unconfirmed" | "paused" | "ai-paused" | "busy" | "limit" | "network";
 
 export interface UploadedImage {
   objectPath: string;
@@ -81,6 +83,13 @@ export function useUploadModeration() {
 
     setState({ status: "uploading", error: null, image: null, progress: 0, failure: null });
 
+    // Under the minimum photo size, or a size that cannot be read: refused
+    // before any conversion or request (plan PLAN_MIN_PHOTO_SIZE.md).
+    const size = await readPhotoSize(file);
+    if (superseded()) return null;
+    if (!size) return fail("size-unreadable");
+    if (isUnderMinimum(size)) return fail("too-small");
+
     // Anything but a JPEG is re-encoded to JPEG here when the browser can, which
     // sends fewer bytes; a JPEG is sent unchanged, keeping every pixel. The
     // server converts a PNG or HEIC itself (userImageUpload.ts), so one the
@@ -121,8 +130,14 @@ export function useUploadModeration() {
       if (res.status === 415) return fail("invalid-format");
       // The member cancelled the photo confirmation (launch Phase 14, increment 5): nothing was sent.
       if (res.status === 409) return fail("unconfirmed");
-      // Moderation rejection — never reveal classifier details.
-      if (res.status === 422) return fail("rejected");
+      // The server's minimum photo size refusal is told apart from moderation (plan PLAN_MIN_PHOTO_SIZE.md).
+      if (res.status === 422) {
+        const refused = await failureFromResponse(res.clone());
+        if (refused.code === PHOTO_TOO_SMALL_CODE) return fail("too-small", refused);
+        if (refused.code === PHOTO_SIZE_UNREADABLE_CODE) return fail("size-unreadable", refused);
+        // Moderation rejection — never reveal classifier details.
+        return fail("rejected");
+      }
       // Today's photo allowance is used up: said as a limit, never as a dropped connection (Phase 17, increment 5).
       if (res.status === 429) {
         const limited = await failureFromResponse(res);

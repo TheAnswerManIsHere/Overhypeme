@@ -8,6 +8,8 @@ import {
   sourceSquare,
   squareSide,
   zoomView,
+  maxZoomFor,
+  originalSquare,
   type CropView,
   type ImageSize,
 } from "./photo-crop";
@@ -98,5 +100,36 @@ describe("photo crop geometry", () => {
     expect(outputSize({ sx: 0, sy: 0, side: 0.2 })).toBe(1);
     const small = { width: 640, height: 200 };
     expect(outputSize(sourceSquare(small, { zoom: 4, cx: 0, cy: 0 }))).toBe(squareSide(small, 4));
+  });
+});
+
+describe("the zoom stops at the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md)", () => {
+  it("is min(4, shorter side / 512), so exactly 512 allows no zoom-in", () => {
+    expect(maxZoomFor({ width: 700, height: 512 })).toBe(1);
+    expect(maxZoomFor({ width: 800, height: 600 })).toBeCloseTo(600 / 512);
+    expect(maxZoomFor({ width: 4000, height: 3000 })).toBe(MAX_ZOOM);
+  });
+
+  it("every control keeps the framed square at no fewer than 512 pixels of the original", () => {
+    for (const original of [{ width: 800, height: 600 }, { width: 1200, height: 5000 }, { width: 12000, height: 2000 }]) {
+      // The snapshot the editor previews can be reduced, by area as well as by side.
+      const scale = Math.min(1, Math.sqrt(16_777_216 / (original.width * original.height)), 4096 / Math.min(original.width, original.height));
+      const snap: ImageSize = { width: Math.floor(original.width * scale), height: Math.floor(original.height * scale), maxZoom: maxZoomFor(original) };
+      let view = defaultView(snap);
+      for (const z of [2, 3.9, 4, 100]) {
+        view = zoomView(snap, view, z, STAGE, 0, 0);
+        view = panView(snap, view, 500, 500, STAGE);
+        expect(originalSquare(snap, original, view).side).toBeGreaterThanOrEqual(512 - 1e-6);
+      }
+    }
+  });
+
+  it("the panorama an area-limited snapshot holds too few pixels of is exported from the original at 512", () => {
+    const original = { width: 12000, height: 2000 };
+    const scale = Math.sqrt(16_777_216 / (original.width * original.height));
+    const snap: ImageSize = { width: Math.floor(original.width * scale), height: Math.floor(original.height * scale), maxZoom: maxZoomFor(original) };
+    const view = zoomView(snap, defaultView(snap), 4, STAGE);
+    expect(sourceSquare(snap, view).side, "the snapshot alone holds fewer than 512").toBeLessThan(512);
+    expect(outputSize(originalSquare(snap, original, view))).toBeGreaterThanOrEqual(512);
   });
 });

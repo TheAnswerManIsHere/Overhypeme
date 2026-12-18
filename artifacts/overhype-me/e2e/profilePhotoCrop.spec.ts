@@ -32,7 +32,7 @@ const TOLERANCE = 12;
  * is y, blue is 128 — so a sample anywhere says which source pixel is there.
  * With `transparentLeft`, the left half is fully transparent.
  */
-async function gradientFixture(page: Page, type: "image/jpeg" | "image/png", transparentLeft = false): Promise<Buffer> {
+async function gradientFixture(page: Page, type: "image/jpeg" | "image/png", transparentLeft = false, size = { w: FIXTURE_W, h: FIXTURE_H }): Promise<Buffer> {
   const b64 = await page.evaluate(
     async ({ w, h, type, transparentLeft }) => {
       const c = document.createElement("canvas");
@@ -56,7 +56,7 @@ async function gradientFixture(page: Page, type: "image/jpeg" | "image/png", tra
       for (const byte of bytes) s += String.fromCharCode(byte);
       return btoa(s);
     },
-    { w: FIXTURE_W, h: FIXTURE_H, type, transparentLeft },
+    { w: size.w, h: size.h, type, transparentLeft },
   );
   return Buffer.from(b64, "base64");
 }
@@ -75,10 +75,10 @@ function withExifOrientation6(jpeg: Buffer): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1]), len, payload, jpeg.subarray(2)]);
 }
 
-/** A 64×64 animated GIF: a red frame then a blue frame, looping every 0.2 s. */
+/** A 512×512 animated GIF (the minimum photo size; plan PLAN_MIN_PHOTO_SIZE.md): a red frame then a blue frame, looping every 0.2 s. */
 function animatedGif(): Buffer {
-  const W = 64;
-  const H = 64;
+  const W = 512;
+  const H = 512;
   const bytes: number[] = [];
   const u16 = (n: number) => bytes.push(n & 0xff, (n >> 8) & 0xff);
   bytes.push(...Buffer.from("GIF89a", "binary"));
@@ -247,7 +247,9 @@ async function zoomInAndDragToTopLeft(page: Page): Promise<void> {
   const thumb = page.getByTestId("photo-crop-zoom").getByRole("slider");
   await thumb.focus();
   await page.keyboard.press("End");
-  await expect(thumb).toHaveAttribute("aria-valuenow", "4");
+  // The zoom stops where the frame holds the minimum photo size of the
+  // original (plan PLAN_MIN_PHOTO_SIZE.md): 600 / 512 for the 600-px short side.
+  await expect(thumb).toHaveAttribute("aria-valuenow", String(600 / 512));
   const box = (await boxOf(page.getByTestId("photo-crop-stage")));
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -302,13 +304,35 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     const out = await samplesOf(page, jpeg, "image/jpeg");
 
     expect(captured.uploadTypes[0]).toBe("image/jpeg");
-    // At 4× the frame is a quarter of the 600-px short side: the 150-px square in the top-left
-    // corner, kept at its own size (never enlarged).
-    expect([out.width, out.height]).toEqual([150, 150]);
+    // At the largest zoom the frame is the minimum photo size, 512 px, in the top-left
+    // corner, kept at its own size (never enlarged, never smaller; plan PLAN_MIN_PHOTO_SIZE.md).
+    expect([out.width, out.height]).toEqual([512, 512]);
     expectClose(out.px, preview, "the saved photo against the frame on screen");
-    // From first principles: the frame's centre is source pixel (75, 75).
-    expectClose([out.px[0]], [[Math.round((75 / 799) * 255), Math.round((75 / 599) * 255), 128]], "the frame's centre");
+    // From first principles: the frame's centre is source pixel (256, 256).
+    expectClose([out.px[0]], [[Math.round((256 / 799) * 255), Math.round((256 / 599) * 255), 128]], "the frame's centre");
     await expect(page).toHaveURL((u) => u.pathname !== "/onboard");
+  });
+
+  test("onboarding: a photo under the minimum size opens no crop editor and uploads nothing", async ({ page }) => {
+    await openOnboardingPhotoStep(page);
+    const captured = await stubPhotoSave(page);
+    await pickOnboarding(page, "small.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg", false, { w: 700, h: 511 }));
+    await expect(page.getByText("This photo is too small. Choose one at least 512 pixels on its shorter side.")).toBeVisible();
+    await expect(page.getByTestId("photo-crop-editor")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(captured.uploads).toHaveLength(0);
+  });
+
+  test("onboarding: a photo of exactly the minimum size frames with no zoom-in, and saves at 512", async ({ page }) => {
+    await openOnboardingPhotoStep(page);
+    const captured = await stubPhotoSave(page);
+    await pickOnboarding(page, "edge.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg", false, { w: 700, h: 512 }));
+    const thumb = page.getByTestId("photo-crop-zoom").getByRole("slider");
+    await thumb.focus();
+    await page.keyboard.press("End");
+    await expect(thumb).toHaveAttribute("aria-valuenow", "1");
+    const out = await samplesOf(page, await confirmAndCapture(page, captured), "image/jpeg");
+    expect([out.width, out.height]).toEqual([512, 512]);
   });
 
   test("onboarding: confirming untouched saves today's centre square", async ({ page }) => {
@@ -402,7 +426,8 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     for (let d = 25; d <= 100; d += 5) await touch("touchMove", d);
     await touch("touchEnd", 0);
     const zoom = Number(await page.getByTestId("photo-crop-zoom").getByRole("slider").getAttribute("aria-valuenow"));
-    expect(zoom, "the pinch zoomed in").toBeGreaterThan(2);
+    // As far as the minimum photo size allows: 600 / 512 for the 600-px short side.
+    expect(zoom, "the pinch zoomed in").toBeGreaterThan(1.1);
 
     // Then a one-finger drag via the mouse.
     await page.mouse.move(cx, cy);
@@ -414,7 +439,8 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     const out = await samplesOf(page, await confirmAndCapture(page, captured), "image/jpeg");
     expectClose(out.px, preview, "Profile after pinch and drag");
     expect(out.width).toBe(out.height);
-    expect(out.width).toBeLessThan(600 / 2);
+    expect(out.width, "zoomed in, but never under the minimum photo size").toBeLessThan(600);
+    expect(out.width).toBeGreaterThanOrEqual(512);
     await expect.poll(() => captured.profileSets).toBe(1);
     await expect(page.getByTestId("profile-photo-crop-dialog")).toHaveCount(0);
     await context.close();

@@ -12,6 +12,8 @@
  * gives that answer is held by the API suite (`phase7.memberPictures.test.ts`,
  * `phase7.overhypes.*.test.ts`).
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { confirmPhoto } from "./helpers/photoConfirmation";
 import { expect, test, type Page } from "@playwright/test";
 import { NO_REACTIONS, factDetail, stubPublicFacts } from "./helpers/apiStubs";
@@ -21,6 +23,8 @@ import { FACT_ID, FACT_TEXT, SLUG, PIXEL, SOMEONE_ELSE_OFFERED, TICK, json, over
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 import { anyLineOf } from "./helpers/voiceLines";
 import { boxOf } from "./helpers/box";
+
+const FRIEND_PHOTO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "capture/fixtures/framing-chart.jpg");
 
 
 async function wizardDraft(page: Page): Promise<Record<string, unknown>> {
@@ -220,7 +224,8 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await expect(page.getByTestId("ai-picture-fact")).toHaveText("Mary Jane out-lifted the forklift.");
   // The stored photos come first (PLAN_OVERHYPE_WHO_2.md); a new photo is the second tab.
   await page.getByRole("button", { name: "Upload new" }).click();
-  await page.getByTestId("ai-picture-friend-input").setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: PIXEL });
+  // A photo that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md): the browser measures a picked file before it is sent.
+  await page.getByTestId("ai-picture-friend-input").setInputFiles(FRIEND_PHOTO);
   await confirmPhoto(page);
   await expect(page.getByTestId("ai-picture-consent")).toHaveText(TICK.person);
   expect(uploads.some((u) => u.includes("purpose=friend"))).toBe(true);

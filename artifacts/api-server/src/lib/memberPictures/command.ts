@@ -37,6 +37,8 @@ import { PHOTO_REFUSED, SOMEONE_ELSE_REFUSALS, isRefusedPhoto, someoneElseRefusa
 import { SOMEONE_TICK } from "../photoConfirmationWording";
 import { sanitizeAndValidatePersonalName } from "../validators/personalName";
 import { CODE_SETTINGS } from "../codeSettings";
+import { storedPhotoVerdict } from "../photoSize";
+import { PHOTO_SIZE_UNREADABLE_CODE, PHOTO_SIZE_UNREADABLE_MESSAGE, PHOTO_TOO_SMALL_CODE, PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
 
 /**
  * Paid AI work is paused (launch Phase 11, increment 4): refused before any
@@ -73,6 +75,8 @@ type MemberPictureErrorCode =
   | "temporarily_unavailable"
   | "ai_paused"
   | "look_members_only"
+  | "photo_too_small"
+  | "photo_size_unreadable"
   | (typeof SOMEONE_ELSE_REFUSALS)[keyof typeof SOMEONE_ELSE_REFUSALS]["error"];
 
 /** A request refused with a reason a person can act on. `status` is the HTTP status a route sends. */
@@ -281,6 +285,11 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   if (!(await isPhotoConfirmed(cmd.userId, cmd.uploadKey))) {
     throw new MemberPictureError("photo_confirmation_required", "Confirm this photo before using it.", 409);
   }
+  // A photo too small for the AI is refused here, before the stored-photo
+  // engine copy below and before anything is checked or paid for, and again at
+  // `analyzeMemberPhoto` (plan PLAN_MIN_PHOTO_SIZE.md). A replay of a request
+  // already admitted answered above, unchanged.
+  await assertPhotoBigEnoughForAi(cmd.uploadKey);
 
   // The fact and gag first: only an offered gag can be drawn, never quietly another.
   const [fact] = await db.select({ id: factsTable.id, text: factsTable.text, enrichment: factsTable.enrichment })
@@ -503,6 +512,18 @@ async function prepareReference(make: () => Promise<string>, userId: string): Pr
   }
 }
 
+/**
+ * Refuse a stored photo under the minimum the AI can work with, or one whose
+ * size cannot be read (retryable, never worded as too small). A size measured
+ * here, for a photo recorded as 0 × 0, is recorded: this is a member's own
+ * request to use the photo (plan PLAN_MIN_PHOTO_SIZE.md, C9).
+ */
+export async function assertPhotoBigEnoughForAi(uploadKey: string): Promise<void> {
+  const verdict = await storedPhotoVerdict(uploadKey, { persist: true });
+  if (verdict.state === "too_small") throw new MemberPictureError(PHOTO_TOO_SMALL_CODE, PHOTO_TOO_SMALL_MESSAGE, 422);
+  if (verdict.state === "unreadable") throw new MemberPictureError(PHOTO_SIZE_UNREADABLE_CODE, PHOTO_SIZE_UNREADABLE_MESSAGE, 503);
+}
+
 export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts: MemberPhotoOpts = {}): Promise<{
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
@@ -514,6 +535,8 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   if (!(await isPhotoConfirmed(userId, uploadKey))) {
     throw new MemberPictureError("photo_confirmation_required", "Confirm this photo before using it.", 409);
   }
+  // Nor does any photo under the minimum the AI can work with (plan PLAN_MIN_PHOTO_SIZE.md).
+  await assertPhotoBigEnoughForAi(uploadKey);
   // Paused: refused before the photo is copied to the engine's storage, so a
   // check waiting for the resume uploads nothing (launch Phase 11, increment 4).
   if (!opts.referenceImageUrl) {

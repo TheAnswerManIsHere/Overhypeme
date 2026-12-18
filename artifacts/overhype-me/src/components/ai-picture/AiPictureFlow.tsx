@@ -8,6 +8,8 @@
  * Loading goes through the query layer, with one automatic retry and a Try
  * again that keeps every choice (Issue #1315).
  */
+import { PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
+import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
@@ -221,6 +223,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // A new wording version clears it too: a tick is for the words the member read
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5; Codex review, PR #1546).
   useEffect(() => { setConsent(false); }, [who, uploadKey, friendName, tick?.version]);
+  // A minimum-photo-size refusal from Check again or Make it, shown against
+  // the photo it is about, never folded into the retry prompt (plan
+  // PLAN_MIN_PHOTO_SIZE.md); a different photo clears it.
+  const [sizeRefusal, setSizeRefusal] = useState<string | null>(null);
+  useEffect(() => { setSizeRefusal(null); }, [uploadKey]);
   const photoCheck = useQuery({
     queryKey: pictureKeys.photoCheck(uploadKey ?? ""),
     queryFn: () => readPhotoCheck(uploadKey!),
@@ -242,6 +249,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       // its own sentence, the form back on Me, and the options read again so
       // the page stops offering it. Anything else reads the photo's state again.
       const failure = readFailure(err);
+      if (isPhotoSizeRefusal(failure.code)) {
+        setSizeRefusal(failureCopy(failure, { fallback: PHOTO_TOO_SMALL_MESSAGE }));
+        return;
+      }
       if (failure.code?.startsWith("someone_else_")) {
         chooseWho("me");
         // Held on Me even if a re-read already stopped offering Someone Else.
@@ -432,6 +443,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
         setUnconfirmed(false);
+        if (isPhotoSizeRefusal(failure.code)) {
+          setSizeRefusal(failureCopy(failure, { fallback: PHOTO_TOO_SMALL_MESSAGE }));
+          return;
+        }
         setSubmitError(failureCopy(failure, { fallback: "We couldn't start this Overhype. Try again." }));
         // A members-only look refused (L1): the offer naming it opens, and the locks are read again.
         if (failure.code === "look_members_only") {
@@ -584,6 +599,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   </div>
                 </div>
                 <MyImagePicker
+                  forAi
                   selected={someoneStored}
                   onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
                   // Opening Upload new drops a stored photo and its check; their uploaded photo stays, shown in that tab (#1428).
@@ -601,12 +617,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 />
               </>
             ) : (
-              <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
+              <MyImagePicker forAi selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo shows a person or a pet we can draw…</BusyLabel></p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
+              {sizeRefusal && <p role="alert" className="text-sm text-destructive" data-testid="ai-picture-size-refusal">{sizeRefusal}</p>}
               {uploadKey && couldNotCheck && (cannotOpen ? (
                 <p role="alert" className="text-sm text-destructive">
                   We couldn't open this photo to check it. Choose a different photo, or{" "}

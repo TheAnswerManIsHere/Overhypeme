@@ -11,6 +11,13 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
+// jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
+vi.mock("@/lib/photo-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/photo-size")>()),
+  readPhotoSize: vi.fn(async () => ({ width: 1200, height: 900 })),
+  assertPhotoMeetsMinimum: vi.fn(async () => ({ width: 1200, height: 900 })),
+}));
+
 
 /** The tick the server serves (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5): the page shows it as served and sends its version back. */
 const TICK = { version: "2026-12-03", person: "I know them personally, I have their permission, and they're 18 or older.", pet: "I have permission from their owner to use this photo." };

@@ -276,7 +276,7 @@ describe("Phase 17 plan 3, L7: the samples check", () => {
   let png: Buffer;
   const files = new Map<string, { bytes: Buffer; isPublic: boolean }>();
   before(async () => {
-    png = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#a33" } }).png().toBuffer();
+    png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#a33" } }).png().toBuffer();
     __setLookSampleStorageForTest({
       async read(path) { const f = files.get(path); if (!f) throw new Error("no such object"); return f.bytes; },
       async isPublic(path) { return files.get(path)?.isPublic ?? false; },

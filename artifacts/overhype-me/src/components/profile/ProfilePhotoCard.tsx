@@ -2,6 +2,8 @@
  * @purpose Profile's picture, in the You group (plan PLAN_PROFILE_REDESIGN.md): upload a photo (framed in the crop editor first, a GIF sent as it is), pick one of your uploads, or remove it. A photo saves the moment its crop is confirmed, never waiting for a Save, and leaves every typed draft on the page as it was.
  * @subsystem accounts-auth
  */
+import { assertPhotoMeetsMinimum } from "@/lib/photo-size";
+import { PHOTO_TOO_SMALL_MESSAGE, isPhotoSizeKnown, meetsPhotoMinimum } from "@workspace/api-zod";
 import { useRef, useState, type ReactElement } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
@@ -54,6 +56,8 @@ function ProfilePhotoThumbnailPicker({
   interface UploadRow {
     objectPath: string;
     isProfile: boolean;
+    width?: number;
+    height?: number;
     /** The photo's stored Overhype photo check; an unusable one cannot be the profile photo (plan PLAN_PROFILE_PHOTO_CHECK.md). */
     subjectCheck?: { state: string; subject?: string; reason?: string };
   }
@@ -93,6 +97,8 @@ function ProfilePhotoThumbnailPicker({
             (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
           // Still choosable, so choosing it shows the full refusal; the mark says why up front.
           const unusable = !isCurrent && u.subjectCheck?.state === "checked" && u.subjectCheck.subject === "unusable";
+          // Under the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md, Q3: 1): marked the same way, and refused if chosen.
+          const tooSmall = !isCurrent && isPhotoSizeKnown(u.width, u.height) && !meetsPhotoMinimum(u.width, u.height);
           return (
             <button
               key={u.objectPath}
@@ -104,11 +110,16 @@ function ProfilePhotoThumbnailPicker({
                   ? "border-primary ring-1 ring-primary/40"
                   : "border-border hover:border-primary/70"
               } ${busy ? "opacity-60" : ""}`}
-              title={isCurrent ? "Current profile photo" : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
-              data-unusable={unusable || undefined}
+              title={isCurrent ? "Current profile photo" : tooSmall ? PHOTO_TOO_SMALL_MESSAGE : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
+              data-unusable={unusable || tooSmall || undefined}
             >
-              <img src={url} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable ? "opacity-40 grayscale" : ""}`} />
-              {unusable && (
+              <img src={url} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable || tooSmall ? "opacity-40 grayscale" : ""}`} />
+              {tooSmall && (
+                <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-too-small">
+                  Too small
+                </span>
+              )}
+              {unusable && !tooSmall && (
                 <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-unusable">
                   Can't use
                 </span>
@@ -232,6 +243,14 @@ export function useProfilePhoto(): ProfilePhoto {
 
     setError("");
     setUploadFailure(null);
+    // Under the minimum photo size, or a size that cannot be read: refused
+    // before the crop editor opens, a GIF included (plan PLAN_MIN_PHOTO_SIZE.md).
+    try {
+      await assertPhotoMeetsMinimum(file);
+    } catch (err: unknown) {
+      setError(messageOf(err, PHOTO_UPLOAD_FAILED));
+      return;
+    }
     // A GIF is sent verbatim so its animation is preserved; any other photo is
     // framed by the member in the crop editor first.
     if (file.type === "image/gif") {

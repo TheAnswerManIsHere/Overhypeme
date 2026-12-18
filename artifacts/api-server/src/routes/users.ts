@@ -53,6 +53,7 @@ import { parseFilterParam } from "../lib/textMatch";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 import { memberRefusal } from "../lib/memberRefusal";
+import { photoSizeUnreadableBody, photoTooSmallBody, storedPhotoVerdict } from "../lib/photoSize";
 import { redoAllowance } from "../lib/credits/redo";
 
 const router: IRouter = Router();
@@ -589,6 +590,12 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
   // paid call. The photo already the profile photo is today's no-op (Q4: 1).
   let check: ProfilePhotoCheck = { outcome: "not_checked" };
   if (!ownerRow.is_profile) {
+    // A new profile photo is at least the minimum, picked from the library as
+    // much as uploaded (plan PLAN_MIN_PHOTO_SIZE.md, David's Q3: 1). The photo
+    // already the profile photo stays, whatever its size.
+    const size = await storedPhotoVerdict(objectPath, { persist: true });
+    if (size.state === "too_small") { res.status(422).json(photoTooSmallBody()); return; }
+    if (size.state === "unreadable") { res.status(503).json(photoSizeUnreadableBody()); return; }
     check = await awaitProfilePhotoCheck(objectPath, userId);
     if (check.outcome === "refused") {
       // The refusal's reason is product copy by design: the one path server text reaches a member (Phase 17, increment 1).
@@ -836,6 +843,11 @@ router.post("/users/me/uploads/subject-check", async (req: Request, res: Respons
   // The check sends the photo to an outside service (launch Phase 14, increment 5).
   const unconfirmed = await unconfirmedRefusalFor(req.user.id, objectPath);
   if (unconfirmed) { sendRefusal(res, unconfirmed); return; }
+  // A photo too small for the AI is refused rather than queued for a paid
+  // check (plan PLAN_MIN_PHOTO_SIZE.md).
+  const size = await storedPhotoVerdict(objectPath, { persist: true });
+  if (size.state === "too_small") { res.status(422).json(photoTooSmallBody()); return; }
+  if (size.state === "unreadable") { res.status(503).json(photoSizeUnreadableBody()); return; }
   res.json({ path: objectPath, subjectCheck: await requestSubjectCheck(objectPath, req.user.id) });
 });
 
