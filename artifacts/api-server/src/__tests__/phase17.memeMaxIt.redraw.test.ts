@@ -410,6 +410,11 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
     const DOES_NOT_TOUCH_FILES: Record<string, string> = {
       "lib/memeBake.ts": "bakes a meme's own file; the larger one is the redraw's",
       "lib/objectAccess.ts": "maps a path to its meme through `memeSlugOfObjectPath`, which recognises the larger file's key",
+      // Screen-size copies (PLAN_SCREEN_SIZE_COPIES.md, *Sequencing with other plans*): copies are made of the
+      // meme's own baked file only; the larger file is a download and full-view file and is never copied.
+      "lib/createMemeRecord.ts": "requests the screen-size copies of the meme's own baked file, never of the larger one",
+      "lib/pictureCopies/maker.ts": "a copy source is the meme's own file: `sourceOf` refuses the larger file's key",
+      "lib/pictureCopies/work.ts": "names the meme's own baked key in SQL for the copy sweep; the larger file is never copied",
       "testing/legacyFixture/export.ts": "the fixture predates the larger meme",
       "testing/legacyFixture/load.ts": "the fixture predates the larger meme",
       "testing/legacyFixture/media.ts": "the fixture predates the larger meme",
