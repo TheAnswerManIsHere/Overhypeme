@@ -16,6 +16,7 @@ import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } fr
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { PHOTO_UPLOAD_FAILED, failureCopy, throwFailure } from "@/lib/failure-copy";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -27,7 +28,7 @@ const messageOf = (err: unknown, fallback: string) => failureCopy(err, { fallbac
  * (plan PLAN_PHOTO_IS_YOUR_PICTURE.md). The server decides which photo.
  */
 export function ProfilePicture({ url, name, className }: { url: string | null | undefined; name: string | null | undefined; className: string }) {
-  if (url) return <img src={url} alt={name ?? "Your picture"} className={className} data-testid="profile-picture" />;
+  if (url) return <img src={sizedPictureUrl(url, "avatar")} alt={name ?? "Your picture"} className={className} data-testid="profile-picture" />;
   const initial = (name?.trim()[0] ?? "?").toUpperCase();
   return (
     <span role="img" aria-label={name ?? "Your picture"} data-testid="profile-picture-initial"
@@ -107,7 +108,7 @@ function ProfilePhotoThumbnailPicker({
               title={isCurrent ? "Current profile photo" : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
               data-unusable={unusable || undefined}
             >
-              <img src={url} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable ? "opacity-40 grayscale" : ""}`} />
+              <img src={sizedPictureUrl(url, "thumb")} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable ? "opacity-40 grayscale" : ""}`} />
               {unusable && (
                 <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-unusable">
                   Can't use

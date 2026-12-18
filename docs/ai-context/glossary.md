@@ -907,6 +907,17 @@ stylise toggle and the rest of `/generate` with PuLID in removal 3 (ledger
 
 ## Public site and sharing
 
+### Screen-size copy
+
+A smaller copy of a stored picture, made and stored by our server so a page
+loads the picture at about the size it is drawn. One of five named sizes
+(`avatar`, `thumb`, `tile`, `screen`, `og`), chosen by a `size` parameter on
+the picture's own address; downloads and full-screen views keep the original.
+A copy is a representation of its picture, never an object of its own: who may
+see it, its holds and its deletion are its picture's. Phase 1 (Issue #2017)
+copies member uploads; memes and Overhypes follow in Phase 2.
+→ [security-model](./security-model.md#authorization--objects-media-and-memes)
+
 ### Facts page
 
 The public catalogue shown four ways, each a tab at its own address: **Hot

@@ -268,6 +268,18 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   unchanged and is never widened for this. Every delivered picture starts
   private (`user_ai_images.is_public` default false, migration 0177), and only
   its owner switches it, private needing `meme_private_visibility`.
+- **A screen-size copy has no access decision of its own** (Issue #2017; plan
+  `docs/plans/PLAN_SCREEN_SIZE_COPIES.md`). A sized request (`?size=` on
+  `/storage/objects/*` and the admin member-content image) runs the route's
+  existing decision on the source, unchanged, and only then chooses the copy;
+  a copy gets the cache decision its source gets, and a fallback to the source
+  while a copy is not ready is always `no-store`. A copy's own object path is
+  refused as if it did not exist, and every path-keyed reader resolves it to
+  its source through `picture_copies` (`artifacts/api-server/src/lib/pictureCopies/paths.ts`):
+  `childSafetyRefusesPath` answers for a copy what it answers for its source,
+  `destroyStoredFiles` keeps a copy while a claim keeps its source and removes
+  it with its source, and Image Trace shows a copy's source record. Phase 1
+  copies member uploads only.
 - **Non-owner response is 404, not 403** — for owner-only content, so its
   existence stays hidden. Admin-workflow routes may use 403 where existence is
   already known.

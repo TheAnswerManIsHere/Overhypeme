@@ -8,6 +8,7 @@ import { useAutoSelectDefault } from "../hooks/useAutoSelectDefault";
 import { SelfUploadZone } from "./SelfUploadZone";
 import type { MyImageSource } from "../types";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 interface Props {
   selected: MyImageSource | null;
@@ -177,7 +178,7 @@ function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, 
             isSelected(r.objectPath) ? "border-primary" : "border-transparent hover:border-secondary",
           )}
         >
-          <img src={r.url} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
+          <img src={sizedPictureUrl(r.url, "tile")} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
           {r.isProfile && (
             <span
               aria-label="Profile photo"

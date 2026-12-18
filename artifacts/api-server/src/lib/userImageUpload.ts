@@ -19,6 +19,7 @@ import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from
 import { AI_PAUSED_CODE, AI_PAUSED_MEMBER_MESSAGE, currentPauseRefusal, isAiPaused } from "./costLedger/pause";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { finishAndStore, storedObjectPath } from "./provenance/records";
+import { requestCopies } from "./pictureCopies/work";
 import { checkConfirmationVersion, recordPhotoConfirmation, sendRefusal } from "./photoConfirmation";
 import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
@@ -729,6 +730,9 @@ export async function processAndStoreUserUpload(
     // finds the check pending, not yet unasked (plan PLAN_PROFILE_PHOTO_CHECK.md).
     // requestSubjectCheck never throws.
     await requestSubjectCheck(objectPath, req.user.id);
+    // Screen-size copies (Issue #2017): after the upload row committed, outside its transaction, so a resize
+    // failure never fails the upload. A friend's photo is never copied. Never throws.
+    if (options.purpose !== "friend") await requestCopies(objectPath);
 
     return { objectPath, ...probed };
   } catch (err) {

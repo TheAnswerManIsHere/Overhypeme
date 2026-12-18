@@ -160,7 +160,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Photos, memes and pictures you delete",
     howLong: "Removed 30 days after you delete them. Our backups keep them about 7 more days after that; if newer backups fail, the latest complete backup is kept until a newer one replaces it",
-    covers: ["memes", "upload_image_metadata", "user_ai_images", "share_intents", "media-backup"],
+    covers: ["memes", "upload_image_metadata", "picture_copies", "user_ai_images", "share_intents", "media-backup"],
   },
   {
     information: "A photo of someone else you upload for an Overhype",

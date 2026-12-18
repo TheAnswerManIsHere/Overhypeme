@@ -43,6 +43,7 @@ const REGISTERED_QUEUES = [
   "ncmec_submit",
   "operations_drill",
   "photo_subject_check",
+  "picture_copies",
   "picture_enlargement",
   "stripe_check",
   "stripe_check_member",
