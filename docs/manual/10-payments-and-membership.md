@@ -14,8 +14,13 @@
 ## What it does
 
 Overhype.me has two tiers: **[Registered](../ai-context/glossary.md#registered)** (free — the default for anyone who signs up) and
-**Legendary** (paid). Legendary gives Hypium, every month on Monthly or up
-front on Annual, and the perks the pricing page lists:
+**Legendary** (paid).
+
+<!-- derived: legendary-hypium -->
+Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. <!-- tuning-ok -->
+<!-- /derived -->
+
+It also gives the perks the pricing page lists:
 
 <!-- derived: legendary-perks -->
 - No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)
@@ -40,6 +45,10 @@ Overhype. It comes free once, in Hypium packs, or with every Legendary payment,
 and it never expires. Members and admins only ever read that name; the code and
 the data keep an older internal name (`credit_ledger`, `/me/credits`), and a build
 check stops the old word coming back into anything a person reads.
+
+<!-- derived: hypium-pack -->
+Each Hypium pack gives 10 Hy. <!-- tuning-ok -->
+<!-- /derived -->
 
 The one thing worth understanding before anything else: **once an account
 exists, nobody sets its tier.** It's computed. At any moment, a user is

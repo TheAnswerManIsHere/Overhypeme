@@ -16,11 +16,12 @@ import type Stripe from "stripe";
 import { productGrantsMembership } from "../membershipPricing";
 import { CREDIT_PACK_CREDITS_KEY, CREDIT_PACK_METADATA_KEY } from "../credits/pack";
 import { MEMBERSHIP_CREDITS_KEYS } from "../credits/membership";
+import { LAUNCH_CATALOGUE_CURRENCY, LAUNCH_OFFER_VALUES, type LaunchOfferKey } from "@workspace/api-zod";
 
 /** Every offer is sold in this currency; a price in another is never a match (B4). */
-export const CATALOGUE_CURRENCY = "usd";
+export const CATALOGUE_CURRENCY = LAUNCH_CATALOGUE_CURRENCY;
 
-export type OfferKey = "pack" | "monthly" | "annual";
+export type OfferKey = LaunchOfferKey;
 /** Which tag puts a product in the catalogue's reach. */
 export type OfferTag = "pack" | "membership";
 
@@ -40,12 +41,21 @@ export interface OfferDefinition {
   hy: number;
 }
 
-/** The approved launch catalogue (David, Q48: 1, 2026-12-12). */
-export const LAUNCH_OFFERS: readonly OfferDefinition[] = Object.freeze([
-  { key: "pack", label: "Hypium pack", tag: "pack", productName: "Hypium pack", unitAmount: 299, interval: null, hyKey: CREDIT_PACK_CREDITS_KEY, hy: 10 },
-  { key: "monthly", label: "Legendary monthly", tag: "membership", productName: "Legendary", unitAmount: 499, interval: "month", hyKey: MEMBERSHIP_CREDITS_KEYS.month, hy: 20 },
-  { key: "annual", label: "Legendary annual", tag: "membership", productName: "Legendary", unitAmount: 3999, interval: "year", hyKey: MEMBERSHIP_CREDITS_KEYS.year, hy: 240 },
-] satisfies OfferDefinition[]);
+/** Where each offer's Stripe objects live and which product metadata key carries its Hy. */
+const OFFER_STRIPE_SHAPE: Record<OfferKey, Pick<OfferDefinition, "tag" | "hyKey">> = {
+  pack: { tag: "pack", hyKey: CREDIT_PACK_CREDITS_KEY },
+  monthly: { tag: "membership", hyKey: MEMBERSHIP_CREDITS_KEYS.month },
+  annual: { tag: "membership", hyKey: MEMBERSHIP_CREDITS_KEYS.year },
+};
+
+/**
+ * The approved launch catalogue (David, Q48: 1, 2026-12-12). Its prices and Hy
+ * are `LAUNCH_OFFER_VALUES` in `@workspace/api-zod`, the one place they are
+ * written, which help's derived regions also read (Issue #1943).
+ */
+export const LAUNCH_OFFERS: readonly OfferDefinition[] = Object.freeze(
+  LAUNCH_OFFER_VALUES.map((v): OfferDefinition => ({ ...v, ...OFFER_STRIPE_SHAPE[v.key] })),
+);
 
 export function offerOf(key: OfferKey): OfferDefinition {
   return LAUNCH_OFFERS.find((o) => o.key === key)!;

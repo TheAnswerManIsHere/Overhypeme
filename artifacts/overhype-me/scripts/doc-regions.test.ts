@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LEGENDARY_PERKS } from "../src/components/pricing/legendaryPerks";
+import { launchOfferValues } from "@workspace/api-zod";
 import { REGIONS, TUNING_OK, applyRegions, checkDocuments, readManual, renderRegion } from "./doc-regions";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -16,13 +17,21 @@ const CLOSE = "<!-- /derived -->";
 const body = () => renderRegion(REGIONS["legendary-perks"].produce()).join("\n");
 const page = (heading: string, inner = body()) => `# Page\n\n## ${heading}\n\nIntro.\n\n${OPEN}\n${inner}\n${CLOSE}\n\nAfter.\n`;
 
-/** A tree holding both required regions where they belong, with any overrides. */
+/** The other regions, each in every section it is required in, so a tree passes until a case breaks one. */
+const otherRegions = (file: string) => Object.entries(REGIONS)
+  .filter(([name]) => name !== "legendary-perks")
+  .flatMap(([name, spec]) => spec.requiredIn.filter((r) => r.file === file).map((r) =>
+    `## ${r.section}\n\n<!-- derived: ${name} -->\n${renderRegion(spec.produce()).join("\n")}\n${CLOSE}\n`))
+  .join("\n");
+
+/** A tree holding every required region where it belongs, with any overrides. */
 function tree(overrides: Record<string, string> = {}) {
-  return new Map(Object.entries({
+  const docs: Record<string, string> = {
     "help/hypium-and-membership.md": page("What does Legendary give me?"),
     "10-payments-and-membership.md": page("What it does"),
-    ...overrides,
-  }));
+  };
+  for (const spec of Object.values(REGIONS)) for (const r of spec.requiredIn) docs[r.file] ??= "# Page\n";
+  return new Map(Object.entries({ ...docs, ...overrides }).map(([f, t]) => [f, `${t}\n${otherRegions(f)}`]));
 }
 const messages = (docs: Map<string, string>) => checkDocuments(docs).map((p) => `${p.file}: ${p.message}`);
 
@@ -37,6 +46,14 @@ describe("derived regions", () => {
 
   it("writes every Legendary perk, in Pricing's order and words", () => {
     expect(REGIONS["legendary-perks"].produce()).toEqual(LEGENDARY_PERKS.map((p) => `- ${p}`));
+  });
+
+  it("writes the Hy each Legendary payment and each pack gives from the launch catalogue Pricing sells from", () => {
+    const hyOf = (key: "pack" | "monthly" | "annual") => launchOfferValues(key).hy;
+    expect(REGIONS["legendary-hypium"].produce()).toEqual([
+      `Legendary adds Hypium: ${hyOf("monthly")} Hy every month on Monthly, or ${hyOf("annual")} Hy up front on Annual.`,
+    ]);
+    expect(REGIONS["hypium-pack"].produce()).toEqual([`Each Hypium pack gives ${hyOf("pack")} Hy.`]);
   });
 
   it("marks exactly the lines holding a generated value with the tuning exception", () => {
@@ -62,7 +79,7 @@ describe("derived regions", () => {
 
   it("fails an unknown source", () => {
     const extra = "# X\n\n<!-- derived: no-such-list -->\n<!-- /derived -->\n";
-    expect(messages(tree({ "x.md": extra }))).toEqual(['x.md: region "no-such-list" names no known source; known: legendary-perks']);
+    expect(messages(tree({ "x.md": extra }))).toEqual([`x.md: region "no-such-list" names no known source; known: ${Object.keys(REGIONS).join(", ")}`]);
   });
 
   it("fails unbalanced markers", () => {

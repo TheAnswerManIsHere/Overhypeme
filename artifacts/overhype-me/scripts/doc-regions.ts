@@ -25,6 +25,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { LEGENDARY_PERKS } from "../src/components/pricing/legendaryPerks";
+import { hy, launchOfferValues } from "@workspace/api-zod";
 
 export const TUNING_OK = "<!-- tuning-ok -->";
 const OPEN_RE = /^<!-- derived: ([a-z0-9-]+) -->$/;
@@ -44,6 +45,25 @@ export const REGIONS: Record<string, RegionSpec> = {
     produce: () => LEGENDARY_PERKS.map((perk) => `- ${perk}`),
     requiredIn: [
       { file: "help/hypium-and-membership.md", section: "What does Legendary give me?" },
+      { file: "10-payments-and-membership.md", section: "What it does" },
+    ],
+  },
+  /** The Hy each Legendary payment gives, from the launch catalogue Pricing sells from (Issue #1943). */
+  "legendary-hypium": {
+    produce: () => [
+      `Legendary adds Hypium: ${hy(launchOfferValues("monthly").hy)} every month on Monthly, or ${hy(launchOfferValues("annual").hy)} up front on Annual.`,
+    ],
+    requiredIn: [
+      { file: "help/hypium-and-membership.md", section: "What does Legendary give me?" },
+      { file: "help/overhypes.md", section: "What does it cost?" },
+      { file: "10-payments-and-membership.md", section: "What it does" },
+    ],
+  },
+  /** The Hy one Hypium pack gives, from the same catalogue (Issue #1943). */
+  "hypium-pack": {
+    produce: () => [`Each Hypium pack gives ${hy(launchOfferValues("pack").hy)}.`],
+    requiredIn: [
+      { file: "help/hypium-and-membership.md", section: "Should I buy a Hypium pack or go Legendary?" },
       { file: "10-payments-and-membership.md", section: "What it does" },
     ],
   },
