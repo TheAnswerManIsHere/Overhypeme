@@ -809,7 +809,8 @@ outright (`docs/ai-context/decisions.md`).
   `overhype_db_test` database — see the job's "Prepare database" step for why
   that separation is a correctness requirement, not tidiness.
 - **`Frontend Test`** — the `@workspace/overhype-me` vitest suite (jsdom; no
-  server or DB).
+  server or DB), with one worker per core (`--maxWorkers="$(nproc)"`; vitest's
+  own default leaves one core idle). CI Phase 2b, Issue #1971.
 - **`E2E Smoke`** — the Playwright suites against the real dev stack
   (api-server + Vite): route-load smoke (the regression net for the
   crash/reload-loop bug class), admin surfaces, described screens, test

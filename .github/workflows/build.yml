@@ -537,10 +537,16 @@ jobs:
       # pg_dump/psql must be >= the pg16 server the runner clones schemas from.
       # Put the v16 bin dir first on PATH so they resolve to v16 even if an older
       # client also exists on the runner.
+      # The runner image already carries it (CI Phase 2b, Issue #1971: every
+      # measured run logged "postgresql-client-16 is already the newest
+      # version"), so the package index is refreshed and the client installed
+      # only when it is missing, which saves about 9 s.
       - name: Install PostgreSQL client 16
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-16
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ] || [ ! -x /usr/lib/postgresql/16/bin/psql ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client-16
+          fi
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
           /usr/lib/postgresql/16/bin/psql --version
           /usr/lib/postgresql/16/bin/pg_dump --version
@@ -631,8 +637,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # One vitest worker per core. Vitest's default leaves one core idle
+      # (availableParallelism − 1 = 3 on these 4-core runners). Measured on a
+      # 4-core machine: 163 s at 3 workers, 137 s at 4 (CI Phase 2b, Issue #1971).
       - name: Run overhype-me vitest suite
-        run: pnpm --filter @workspace/overhype-me test
+        run: pnpm --filter @workspace/overhype-me test --maxWorkers="$(nproc)"
 
   # Route-load smoke (Playwright) — the regression net for the crash/reload-loop
   # bug class (known-failure-patterns.md → "Self-retriggering recovery with no
