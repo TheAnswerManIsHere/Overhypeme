@@ -1,5 +1,5 @@
 /**
- * @purpose The member help side panel (launch Phase 13, increment 5): the help for the page on screen, opened by the page's help control or a tip's "Read more". It never blocks the page under it: where the screen leaves room beside it, it is non-modal, with no overlay, and stays open while the member works on the page; on a narrow screen, which it fills, it is modal. Its frame ships with the app shell and only the help itself loads on first open, with its own loading and "help couldn't load" states, so a failed download never reloads the page or loses what the member typed.
+ * @purpose The member help side panel (launch Phase 13, increment 5): the help for the page on screen, in a frame that stays still while only the help text scrolls, so its close button, topic and search stay in view (Issue #1623), opened by the page's help control or a tip's "Read more". It never blocks the page under it: where the screen leaves room beside it, it is non-modal, with no overlay, and stays open while the member works on the page; on a narrow screen, which it fills, it is modal. Its frame ships with the app shell and only the help itself loads on first open, with its own loading and "help couldn't load" states, so a failed download never reloads the page or loses what the member typed.
  * @subsystem public-site
  */
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -88,7 +88,7 @@ export function MemberHelpPanel({
         onInteractOutside={keepOpen}
         onOpenAutoFocus={noteOpener}
         onCloseAutoFocus={giveFocusBack}
-        className="w-full sm:max-w-md overflow-y-auto shadow-2xl"
+        className="flex w-full flex-col overflow-hidden shadow-2xl sm:max-w-md"
         data-testid="member-help-panel"
         data-modal={sideBySide ? "false" : "true"}
       >
@@ -96,7 +96,8 @@ export function MemberHelpPanel({
           <SheetTitle>Help</SheetTitle>
           <SheetDescription className="sr-only">Help for the page you are on.</SheetDescription>
         </SheetHeader>
-        <div className="mt-4">
+        {/* The frame stays still, so its close button stays in view: only the help's own text scrolls (Issue #1623). */}
+        <div className="flex min-h-0 flex-1 flex-col">
           {state.kind === "ready" ? (
             <state.View
               surface="panel"
