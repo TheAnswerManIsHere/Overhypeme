@@ -203,7 +203,7 @@ test.describe("Public described screens", () => {
     // The All / Images / Videos filter went with video (launch Phase 4).
     await expect(page.getByRole("button", { name: "Videos", exact: true })).toHaveCount(0);
     await expect(page.getByRole("combobox", { name: "Sort memes" })).toHaveValue("top");
-    await expect(page.locator('img[src$="/api/memes/e2e-root-meme/image"]')).toBeVisible();
+    await expect(page.locator('img[src*="/api/memes/e2e-root-meme/image"]')).toBeVisible();
     await expect(page.getByText(/comments \(0\)/i)).toBeVisible();
     await expect(page.getByRole("heading", { name: "More facts you'll like" })).toBeVisible();
     // Variants are retired (plan PLAN_RETIRE_VARIANTS.md): no Alternate Phrasings section, no "Variant of" banner.
@@ -251,7 +251,7 @@ test.describe("Public described screens", () => {
       facts: [factDetail({ id: 542, text: "{NAME} made it rain. Then it exploded." })],
       memeDetails: [memeDetail({ id: 5421, factId: 542, permalinkSlug: "e2e-portrait", factText: "David Franklin made it rain. Then it exploded." })],
     });
-    await page.route("**/api/memes/e2e-portrait/image", (route) => route.fulfill({
+    await page.route("**/api/memes/e2e-portrait/image*", (route) => route.fulfill({
       status: 200,
       contentType: "image/svg+xml",
       body: `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><rect width="${size.w}" height="${size.h}" fill="#f60"/></svg>`,
@@ -289,8 +289,8 @@ test.describe("Public described screens", () => {
     await page.goto("/facts/551");
     await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
     await expect(page.getByRole("button", { name: /community/i })).toContainText("1");
-    await expect(page.locator('img[src$="/api/memes/e2e-public/image"]')).toBeVisible();
-    await expect(page.locator('img[src$="/api/memes/e2e-private/image"]')).toHaveCount(0);
+    await expect(page.locator('img[src*="/api/memes/e2e-public/image"]')).toBeVisible();
+    await expect(page.locator('img[src*="/api/memes/e2e-private/image"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^mine/i })).toHaveCount(0);
   });
 
