@@ -1,22 +1,21 @@
 /**
- * @purpose Sign-in page, one page with two sides (Issue #1541): `/login` opens on Sign in and `/signup` on Create account, with a Sign in | Create account switch always at the top of the card; email/password login or registration (no pronoun question of its own: a choice the browser already holds is sent, and onboarding asks — identity-flow Phase 2), with no creation controls (form or Google/Apple) on the Create account side until the server confirms a followed invite, the invite-only panel standing in for them (#1816), Google and Apple sign-in, a resend-verification prompt, and the reset-success and OAuth error notices; a local sign-in returns to the safe from path.
+ * @purpose Sign-in page, one page with two sides (Issue #1541): `/login` opens on Sign in and `/signup` on Create account, with a Sign in | Create account switch always at the top of the card; email/password login or registration (no pronoun question of its own: a choice the browser already holds is sent, and onboarding asks — identity-flow Phase 2), with no creation controls (form or Google/Apple) on the Create account side until the server confirms a followed invite, the invite-only panel standing in for them (#1816), Google and Apple sign-in, a new account sent straight to the "Check your email" screen, and the reset-success and OAuth error notices; a local sign-in returns to the safe from path.
  * @subsystem accounts-auth
  */
 import { useVoiceLine } from "@/lib/voiceLines";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
-import { scrollBehavior } from "@/lib/motion";
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useAuth } from "@workspace/replit-auth-web";
 import { LegalNotice } from "@/components/legal/LegalLinks";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { LogIn, UserPlus, ArrowLeft, Mail, Eye, EyeOff } from "lucide-react";
+import { LogIn, UserPlus, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { isMobileDevice } from "@/lib/utils";
 import { getSafeReturnTo, SIGN_IN_PATH, SIGN_UP_PATH } from "@/lib/safe-return-to";
 import { usePersonName } from "@/hooks/use-person-name";
 import { track } from "@/lib/analytics";
-import { resendVerification } from "@/lib/resendVerification";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { lastSignInMethod, type LastSignInMethod } from "@/lib/lastSignIn";
@@ -139,6 +138,7 @@ function SideSwitch({ mode, onSelect }: { mode: "login" | "register"; onSelect: 
 
 export default function Login() {
   const [location, setLocation] = useLocation();
+  const { refreshUser } = useAuth();
   const backDest = getBackDestination();
   // The side follows the address (Issue #1541): one mounted page across both
   // routes, so a switch keeps what was typed and the header's Sign in, Back
@@ -208,9 +208,6 @@ export default function Login() {
   // account the visitor cannot create, does not (Phase 17, increment 2).
   const rotatingLine = mode === "login" ? signInLine : invite.status === "held" ? createAccountLine : null;
   const subtitle = signupReasonFor(getFromParam(), mode === "login" ? "login" : "signup") ?? rotatingLine;
-  const [registeredEmail, setRegisteredEmail] = useState("");
-  // What the resend button answered, shown in the page (no native box: Phase 17, increment 1).
-  const [resendNote, setResendNote] = useState<string | null>(null);
   const resetSuccess = getResetSuccess();
   const authError = getAuthError();
   const authErrorSuspended = new URLSearchParams(window.location.search).get("error") === "account_suspended";
@@ -269,8 +266,15 @@ export default function Login() {
 
       if (mode === "register" && email) {
         track("sign_up", { method: "password" });
-        setRegisteredEmail(email);
-        window.scrollTo({ top: 0, behavior: scrollBehavior() });
+        // The new account is signed in and unverified, and "Check your email"
+        // is that state's one screen: go straight there, carrying where the
+        // person was headed. This page used to show a check-your-email panel
+        // of its own first, which the shell then replaced with the real one.
+        // The shell's copy of the account is re-read before the move, so the
+        // screen sees it signed in; if that read fails, a full load reads it.
+        const checkEmail = `/check-email?returnTo=${encodeURIComponent(getFromParam() ?? "/")}`;
+        if (await refreshUser()) setLocation(checkEmail);
+        else window.location.href = checkEmail;
         return;
       }
 
@@ -311,44 +315,6 @@ export default function Login() {
       );
     }
   };
-
-  if (registeredEmail) {
-    return (
-      <Layout>
-        <div className="min-h-[80vh] flex items-center justify-center px-4">
-          <div className="w-full max-w-md">
-            <div className="bg-card border border-primary/25 rounded-2xl p-10 text-center shadow-[0_0_40px_rgba(249,115,22,0.12),inset_0_1px_0_rgba(255,255,255,0.06)]">
-              <Mail className="w-16 h-16 text-primary mx-auto mb-5" />
-              <h1 className="font-display text-2xl font-bold text-foreground tracking-wider mb-3">
-                CHECK YOUR EMAIL
-              </h1>
-              <p className="text-muted-foreground mb-2">
-                We sent a verification link to:
-              </p>
-              <p className="text-foreground font-bold mb-6">{registeredEmail}</p>
-              <p className="text-muted-foreground text-sm mb-8">
-                Click the link in the email to verify your account. You can browse in the meantime, but some features require a verified email.
-              </p>
-              <Button variant="primary" className="w-full mb-3" onClick={() => { window.location.href = "/"; }}>
-                CONTINUE BROWSING
-              </Button>
-              <PausedWhenReadOnly>
-              <button
-                className="text-xs text-muted-foreground hover:text-foreground underline transition-colors"
-                onClick={async () => {
-                  setResendNote((await resendVerification()).message);
-                }}
-              >
-                Didn't receive it? Resend verification email
-              </button>
-              </PausedWhenReadOnly>
-              {resendNote && <p className="mt-3 text-sm text-foreground" role="status" data-testid="login-resend-note">{resendNote}</p>}
-            </div>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
 
   return (
     <Layout>

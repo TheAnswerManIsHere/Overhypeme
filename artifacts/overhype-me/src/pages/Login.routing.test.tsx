@@ -7,6 +7,8 @@ import { act, render, screen, fireEvent } from "@testing-library/react";
 import { navigate } from "wouter/use-browser-location";
 import { Route as WRoute, Switch as WSwitch } from "wouter";
 
+// The sign-up page re-reads the account through the auth provider before moving to Check your email.
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ refreshUser: async () => true }) }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/legal/LegalLinks", () => ({ LegalNotice: () => null }));
 vi.mock("@/hooks/use-person-name", () => ({ usePersonName: () => ({ name: "", pronouns: "", pronounsSupplied: false }) }));

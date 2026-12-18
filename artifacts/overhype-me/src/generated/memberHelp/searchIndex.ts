@@ -452,13 +452,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "how-do-i-create-an-account",
     "sectionTitle": "How do I create an account?",
-    "text": "How do I create an account? Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose Create account on the sign-in page. Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . We then send a link to verify your email. Without an invite, Create account shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the support page . Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
+    "text": "How do I create an account? Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose Create account on the sign-in page. Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . With email and a password, we then send a link to verify your email and show the Check your email screen. Without an invite, Create account shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the support page . Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
   },
   {
     "doc": "signing-in",
     "section": "why-do-i-need-to-verify-my-email",
     "sectionTitle": "Why do I need to verify my email?",
-    "text": "Why do I need to verify my email? Verifying proves the email address is yours. Until you do, you can browse, but some features need a verified email. Click the link in the email we sent you. On the Check your email screen, choose I've clicked the link once you have, or Send the link again if it didn't arrive. Check your spam folder too."
+    "text": "Why do I need to verify my email? Verifying proves the email address is yours. Until you do, the site keeps you on the Check your email screen, though help, support and the legal pages stay open. Click the link in the email we sent you. On the Check your email screen, choose I've clicked the link once you have, or Send the link again if it didn't arrive. Check your spam folder too."
   },
   {
     "doc": "signing-in",

@@ -16,6 +16,8 @@ import React from "react";
 // ── Module mocks (must appear before any dynamic import of Login) ────────────
 
 // Layout: render children only — avoids auth + TanStack Query tree.
+// The sign-up page re-reads the account through the auth provider before moving to Check your email.
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ refreshUser: async () => true }) }));
 vi.mock("@/components/layout/Layout", () => ({
   Layout: ({ children }: { children: React.ReactNode }) =>
     React.createElement(React.Fragment, null, children),
