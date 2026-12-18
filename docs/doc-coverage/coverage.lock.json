@@ -1384,14 +1384,14 @@
       "text": "f64176fc54f1c3fd0a4aa748f3975eb2afa58e31b922d73e9710433297830a4f",
       "sources": {
         "artifacts/api-server/src/lib/seedInvites.ts#consumeSeedInvite": "8d31653a78f989752247dfc60f09c73c09c8c1566bf003bd7983eed73cca2919",
-        "artifacts/api-server/src/lib/seedInvites.ts#openSeedInvite": "99470aae10ab268b52e3dd54af4e6d1a99b0b6138f9634fe91bd03f7bc09711a",
+        "artifacts/api-server/src/lib/seedInvites.ts#openSeedInvite": "713d877362978f298fe8fc5ed86fb10438f90cbd4c3d0384a1724669bdfd9305",
         "artifacts/overhype-me/src/pages/Invite.tsx#ENDED": "b93733ec88663cf6a161b84fbed979316048e5ce9e03a59ffd72f8e8cf272e77"
       }
     },
     "help/invites.md#How do I accept an invite?": {
-      "text": "a5741b1b00bb0bcc34c49bcdec2037f197fe4c73ee28d438516e6afbd02cace5",
+      "text": "2aca473f0b4e1f832f3f7833d4e146e4a4335d163d45c2b043fbccfc1a264926",
       "sources": {
-        "artifacts/api-server/src/lib/seedInvites.ts#openSeedInvite": "99470aae10ab268b52e3dd54af4e6d1a99b0b6138f9634fe91bd03f7bc09711a",
+        "artifacts/api-server/src/lib/seedInvites.ts#openSeedInvite": "713d877362978f298fe8fc5ed86fb10438f90cbd4c3d0384a1724669bdfd9305",
         "artifacts/api-server/src/lib/seedInvites.ts#setInviteCookie": "b6dab5dfe0765cecef5812772d4b8a355e18494110372dee909f5aa2950a4cdb",
         "artifacts/api-server/src/routes/seedInvites.ts#POST /invite/open": "8dccebf24b7fd7be9bd678091a7aba36d4a417921598991d03c0968f8a6b01fd",
         "artifacts/overhype-me/src/pages/Invite.tsx#Invite": "49cc685d14c06461cbaadd37e3dd23407ecafd45ac7e4a545b8f937cb2f1956b"
@@ -1406,7 +1406,7 @@
     "help/invites.md#My invite doesn't work": {
       "text": "4cac48c21322358b23ee7c014b5a8adefd2c530ea7e0f76625d071aacad9b0f1",
       "sources": {
-        "artifacts/api-server/src/lib/seedInvites.ts#openSeedInvite": "99470aae10ab268b52e3dd54af4e6d1a99b0b6138f9634fe91bd03f7bc09711a",
+        "artifacts/api-server/src/lib/seedInvites.ts#openSeedInvite": "713d877362978f298fe8fc5ed86fb10438f90cbd4c3d0384a1724669bdfd9305",
         "artifacts/overhype-me/src/pages/Invite.tsx#ENDED": "b93733ec88663cf6a161b84fbed979316048e5ce9e03a59ffd72f8e8cf272e77"
       }
     },
@@ -1727,14 +1727,14 @@
       }
     },
     "help/signing-in.md#How do I create an account?": {
-      "text": "4218148472a1fdac80e820e1a554b2734528ee330d97a83daf9b7238c083fdd0",
+      "text": "7d1997f3947e214543ca84e65bdcc0287e346f928f967c3a0c39bfe379b9d31e",
       "sources": {
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/register": "0fa3d05d5fc89a2547da21c183d59af9a98232391a9287627aad038aa587cbe1",
         "artifacts/api-server/src/routes/seedInvites.ts#GET /invite/held": "4873dd6619e34d58c5d1d1ef92648991ea3d1ecc5fee8c7e868239d23454c217",
         "artifacts/api-server/src/routes/seedInvites.ts#POST /invite/open": "8dccebf24b7fd7be9bd678091a7aba36d4a417921598991d03c0968f8a6b01fd",
-        "artifacts/overhype-me/src/components/account/InviteGate.tsx": "a1bd5a21ed9c07a1b71de3de58272c4ff6c7f1104dd3f9bb115e084c348d61f3",
+        "artifacts/overhype-me/src/components/account/InviteGate.tsx": "1b752123522fa5bf3bc0764301618c469c013f75ecd73d78dc44633114421604",
         "artifacts/overhype-me/src/pages/Invite.tsx": "9c188b863b3dac50985b9ea24e5d778a5006ddc46802407c8c12a089da3be572",
-        "artifacts/overhype-me/src/pages/Login.tsx": "21d0e5c016ddcc4d7c58d49e5db4f266d2fcb5b9d8e94aeca0871d62db208a05"
+        "artifacts/overhype-me/src/pages/Login.tsx": "41664a3f2c9d5ac2cc332ad7dc622b84c272bf149e50b75e428e4ccba523eab2"
       }
     },
     "help/signing-in.md#I forgot my password": {
@@ -1790,7 +1790,7 @@
       "sources": {
         "artifacts/api-server/src/routes/auth.ts#GET /login/:provider": "1bf23ad0fed2ff29e7d3c3dfa7c185ae8ed1f6b8cb7bb40265b3dee9d50b39f9",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/local-login": "fb4a30ba89981f059fc78fa7fa02b29b6ea72305b8eb76389dc65d8ace90f459",
-        "artifacts/overhype-me/src/pages/Login.tsx": "21d0e5c016ddcc4d7c58d49e5db4f266d2fcb5b9d8e94aeca0871d62db208a05"
+        "artifacts/overhype-me/src/pages/Login.tsx": "41664a3f2c9d5ac2cc332ad7dc622b84c272bf149e50b75e428e4ccba523eab2"
       }
     },
     "help/submitting-facts.md#Do I need hashtags?": {
@@ -1850,11 +1850,11 @@
       }
     },
     "help/your-profile.md#How do I change my name, pronouns or email?": {
-      "text": "5998ce236e5252e20eaa5b0ee3f6da782639f3f1dff5c03e86e4db162d12f244",
+      "text": "48b010f8ef3bf4e09caa27133e0df44f00e92034c3cc40dcf099ef08a309cf3b",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "40d25862f70de81ba782fc735138ede9e0629e4f80794fcbe121659a22d5318e",
         "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "71a93dcb2f135557d000f53518ab9bd06e0d9283c6d4648f9c61a633b84faeba",
-        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "944f75e2208012d065ed12d16662dfbdfcb42c504410e0693b7a08ff873d7cbc",
+        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "bbb7ffc6b58467bf4a69ce7132243f9802ca50638fd8845b5d8945b3896937da",
         "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "d32116962207ed989d68f482251d14c83506726c277aeda21205a09388f849e3"
       }
     },
@@ -2058,10 +2058,10 @@
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#CLASSIFIER_UPLOAD_LIFECYCLE": "97367a528a9cad8c7d0840afeb30b18d0010af31fa720e4aff50957669b7ad29",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#NO_REQUEST_HISTORY_HEADERS": "7659b10a10c36c134b9e2eecd2f5c69308bd6b52b8104e329caf37c03d6ea069",
         "artifacts/api-server/src/lib/reports/handlingCopies.ts": "592fd927ee1d6446a97e9cb1f8170819b08b5e20e3535a6e17534b1dfe126d53",
-        "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "3c32618ce4fc6fdb066d7dd3ef30d3291c38281b1b96167c4f535934e4a6a165",
+        "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "f4a16902e6cfa654fddb1357979d69a756acb6f299b2708b229bf441e18f500f",
         "artifacts/api-server/src/lib/vendorCleanup.ts#MEMBER_COPY_HOLD_MS": "85ccc8d8a3201f0a87a1501c94ab8fd9afdca818434a7a69e883e45930cd9a12",
-        "lib/db/src/privacyRetention.ts": "a33e9c98edf8ec9eb60a36c43a3273284b1537752c8b432fbdbaa25b3dde9618",
-        "lib/db/src/retentionSchedule.ts": "a857e9c2be243898bbf4fdda6177a51fea576031723c689ae065cde5bfe6c2d0"
+        "lib/db/src/privacyRetention.ts": "0c99e412d041aa5647f525084879801e6c4026a6ef1564f99e1df33b9e2366dc",
+        "lib/db/src/retentionSchedule.ts": "64b5e5179bb2d6087ace64d6f7db6f3d308f477178a78172e1bbc2d9b0628205"
       }
     },
     "legal/privacy.md#How we use it": {
@@ -2121,16 +2121,16 @@
       }
     },
     "legal/privacy.md#Who receives it": {
-      "text": "1d17e8274c077b0906c1f3054390adbabac326e5f381e928cd75db4fb9ffe7f8",
+      "text": "509f12f1d78c0e5121da7e82ed2ee0825cfc0bf53e03e79b2e1940dea1d974d9",
       "sources": {
         "artifacts/api-server/src/lib/comments/screening.ts#assessComment": "a5065e29c3791237bb961bc3d29b3595fb40179f1df10347901f3117caee5ef7",
-        "artifacts/api-server/src/lib/email.ts#sendEmail": "98aba98a47d043ef3dc1c47083dbb80ee220045e5231f85cb181fe42e685ecd7",
+        "artifacts/api-server/src/lib/email.ts#sendEmail": "d251f64615444184064d679fe4a0ba130472b2d1a65ffb8d9caf7412be66bf81",
         "artifacts/api-server/src/lib/emailChoices.ts#issueInviteToken": "07bdefce506a835be5641d0d71665e3275b5b10e144de2c911f17986095dfa26",
         "artifacts/api-server/src/lib/imageEngineRouting.ts#IMAGE_ENGINE_IDS": "52813ee6f3f13d26125405219b4e8428843fee1a85aa2bd17baa1dc30d20de6e",
         "artifacts/api-server/src/lib/memberPictures/someoneElse.ts#locationAllows": "d12b80aba37a6d994ed46254a08a02cad4eff067f0cf4051e059675949b53e93",
         "artifacts/api-server/src/lib/moderation/arachnid.ts": "f542bdc55cb42f0fd7a2a1fe72f2459b4c5650b6741b0b96e4eeb5d75473f7d0",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts": "db3f733bc415041c9b55e3a6c21671ed29361bfd6bdf4d00c5b16c19cb289d7e",
-        "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "3c32618ce4fc6fdb066d7dd3ef30d3291c38281b1b96167c4f535934e4a6a165",
+        "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "f4a16902e6cfa654fddb1357979d69a756acb6f299b2708b229bf441e18f500f",
         "artifacts/api-server/src/lib/sourceImageAnalysis/tier3AiVisionFallback.ts": "68c21841bbc24ec4369ec768c73ec1865637013528bbb7737c349c922f3f5e54",
         "artifacts/api-server/src/lib/utilityLLM.ts#callUtilityLLM": "ea68de7fdcfd2a4c2c2e75d5eed6b59b3e521d200d8b7f3b295b107a361c95c6",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
@@ -2307,7 +2307,7 @@
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "40d25862f70de81ba782fc735138ede9e0629e4f80794fcbe121659a22d5318e",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
         "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal": "f908675d1e8d61942968d7ca7a15581e07bcde33ed472efc845eab769bb5aa89",
-        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "073204b01bd4efdba1a1c46066afd1778b09c40eaae10e737ac973191e9204f4",
+        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "a9f56251714e35c564161733244846de6024b7638489b45c38a6d41f43a08e43",
         "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "f44eb0f391c1c65afd1fd842527db30b1d98c2422e16388525ae8d7fa6fae049",
         "artifacts/overhype-me/src/components/welcome-prototype/welcomeIdentity.ts": "78dc0644ccaf87f24f65ce2262caba14fc1f96607b438cb489d4f558104e632a",
         "artifacts/overhype-me/src/hooks/use-identity-gate.ts#renderIdentityFor": "6b7de0a0a68f4254c1ae9798a56ad43913140a3e7deb82cb11bd4c6a2cd91e97",
@@ -2570,17 +2570,17 @@
       }
     },
     "manual/11-admin-console.md#How it works > Seed invites": {
-      "text": "1e83261cf68355edae5dd65c6d222045c7af6bca156ee1e195e9314b76453eb6",
+      "text": "b54c2e684c6e00ac7c8b6a5e42a1e7d915f5ffffcdb17de22cc8e5d397bc11ec",
       "sources": {
-        "artifacts/api-server/src/lib/seedInvites.ts": "5525c5eef5bbac2d79bffdeecf8617de261c5d5e88c83126735a30134814a5d1",
+        "artifacts/api-server/src/lib/seedInvites.ts": "731946f83d60fb3fa6fb8ef162e0b58b8aeca032130a2cbd758e7179b503bba3",
         "artifacts/api-server/src/lib/seedParticipation.ts": "14096d353eeaffd16e0489c00083f38064dd55e5112b8034dfaf7135918d83d6",
         "artifacts/api-server/src/routes/auth.ts#POST /auth/pending-identity/create": "bde3755d3f1ff3e214c2287c727ea21f1c6cad9fd5796868a33a8198c2581d50",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/register": "0fa3d05d5fc89a2547da21c183d59af9a98232391a9287627aad038aa587cbe1",
-        "artifacts/api-server/src/routes/seedInvites.ts": "89183583df554cc630b039603d518a08a2bd8420e23f97278f4505cbe75ab41a",
+        "artifacts/api-server/src/routes/seedInvites.ts": "9c747de069f3381bbbe9752915ca4711f8c1ebb879e42a4c86ba277046df9014",
         "artifacts/overhype-me/src/components/admin/SeedInvitesTile.tsx": "f434c6097387f284a9532fbe3807abcb63556c3b00a98bfb9d64e9d25cda57a5",
         "artifacts/overhype-me/src/pages/Invite.tsx": "9c188b863b3dac50985b9ea24e5d778a5006ddc46802407c8c12a089da3be572",
-        "artifacts/overhype-me/src/pages/admin/invites.tsx": "db9968bac167802b867a3cb65b890248315bffb59a3e353e7bb35cb684ced4dd",
-        "artifacts/overhype-me/src/pages/admin/invitesModel.ts": "d40915661dcbcc953e935c2c347903f166a920a048e329306fc180602a30d5ec"
+        "artifacts/overhype-me/src/pages/admin/invites.tsx": "b60afac54d30c074d3e3c4481640402ad048c67aaee3322aefd688609a8105e6",
+        "artifacts/overhype-me/src/pages/admin/invitesModel.ts": "1167711ac4891107edb52b423304c8152edc5e60dfbbfacdce58181a7a2bb142"
       }
     },
     "manual/11-admin-console.md#How it works > The dashboard: what needs you now": {
@@ -2674,7 +2674,7 @@
         "artifacts/api-server/src/lib/email.ts#emailJobHandler": "f9f20a4478dedbace04f8387655424623292c67bd7faf05bb9ea559b6d4332e8",
         "artifacts/api-server/src/lib/email.ts#isEnabled": "b0274d0ee4b3b9d406126c20bd84ca61f73a6d81f8cab6ef2bb631f22c6db184",
         "artifacts/api-server/src/lib/email.ts#runEmailJob": "4d832e52703b8554da50bdb9bd5a635986c7060769d333a2a737821a13eee87d",
-        "artifacts/api-server/src/lib/email.ts#sendEmail": "98aba98a47d043ef3dc1c47083dbb80ee220045e5231f85cb181fe42e685ecd7"
+        "artifacts/api-server/src/lib/email.ts#sendEmail": "d251f64615444184064d679fe4a0ba130472b2d1a65ffb8d9caf7412be66bf81"
       }
     },
     "manual/12-background-work.md#How it works > For the admin": {
@@ -2712,7 +2712,7 @@
       "sources": {
         "artifacts/api-server/src/lib/asyncJobs.ts": "8828371d24d1aa24d7e61b433425a6017d1524afacddea747f4776b16797325b",
         "artifacts/api-server/src/lib/email.ts#emailJobHandler": "f9f20a4478dedbace04f8387655424623292c67bd7faf05bb9ea559b6d4332e8",
-        "artifacts/api-server/src/lib/email.ts#sendEmail": "98aba98a47d043ef3dc1c47083dbb80ee220045e5231f85cb181fe42e685ecd7",
+        "artifacts/api-server/src/lib/email.ts#sendEmail": "d251f64615444184064d679fe4a0ba130472b2d1a65ffb8d9caf7412be66bf81",
         "lib/db/src/schema/asyncJobs.ts": "eecdd579808966520b51731d8495303c693b60417e119ef7be0959398a1ced58"
       }
     },
@@ -3491,7 +3491,7 @@
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
         "artifacts/overhype-me/src/lib/safe-return-to.ts": "9f283930967f53f087f3efa3b03ee362ef4a41898cd3f28e5955de9bf754d001",
-        "artifacts/overhype-me/src/pages/Login.tsx": "21d0e5c016ddcc4d7c58d49e5db4f266d2fcb5b9d8e94aeca0871d62db208a05"
+        "artifacts/overhype-me/src/pages/Login.tsx": "41664a3f2c9d5ac2cc332ad7dc622b84c272bf149e50b75e428e4ccba523eab2"
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Staying signed in": {

@@ -278,14 +278,39 @@ transaction, so no account, session or invite change is kept, and the route
 answers 403 `INVITE_REQUIRED` with the invite-only message. A pending Google
 or Apple identity is left unclaimed to expire. Both account-creation surfaces — the sign-in
 page's Create account side and the Create a new account choice on the Google
-or Apple "Already have an account?" step (`/sign-in/connect`) — ask
-`GET /invite/held` (read-only, records no open) and show their creation
-controls (the form, the Google and Apple buttons, the create choice) only once
-it answers `held: true` (#1816, `PLAN_SEED_NO_SIGNUP_WITHOUT_INVITE.md`).
-Until then `InviteRequired` (`components/account/InviteGate.tsx`) stands in:
-a checking line, a retry after a failed check, or the invite-only panel. The
-connect step's Sign in and connect it never waits on the check. The page is
-presentation only; the server decides.
+or Apple "Already have an account?" step (`/sign-in/connect`) — ask whether
+this browser holds a working invite (read-only, records no open, `no-store`)
+and show their creation controls (the form, the Google and Apple buttons, the
+create choice) only once it answers `held: true` (#1816,
+`PLAN_SEED_NO_SIGNUP_WITHOUT_INVITE.md`). The connect step asks
+`GET /invite/held`, which says nothing more. Create account asks
+`GET /invite/registration`, which for a working invite also returns who it was
+sent to, `{ held: true, invitee: { firstName, lastName, email } }` (names null
+on an invite sent before invites had names), and `{ held: false }` for anything
+else (#1600, `PLAN_INVITE_NAMES_PREFILL.md`). Both read the token's state
+through the one evaluator `openSeedInvite` uses. Until then `InviteRequired`
+(`components/account/InviteGate.tsx`) stands in: a checking line, a retry
+after a failed check, or the invite-only panel. The connect step's Sign in and
+connect it never waits on the check. The page is presentation only; the
+server decides.
+
+**Every invite is named (#1600).** An admin gives each invitee's first name,
+last name and email; the names are validated by the shared personal-name rule
+and stored on the `seed_invites` row (migration 0240), the invite email opens
+"Hi {first name},", and a resend of a row sent before names asks for them
+(409 `NAMES_REQUIRED`). Create account fills First Name, Last Name and Email
+from the registration read, ahead of the browser's saved personalization name;
+Display Name is "First Last", cut at the name limit, until the person edits it;
+every field stays editable, and the account holds what was submitted, never the
+invite's values (a Google or Apple sign-up keeps the provider's). The values
+stay in memory: never browser storage, never the personalization identity. The
+names follow the address's retention (cleared with it, and any name left beside
+an address already cleared is cleared on the next run). Send, resend and the
+email delivery record replace a raw database error, whose message quotes the
+statement and its values, with `SafeDbError` (`artifacts/api-server/src/lib/safeDbError.ts`: context,
+error class and SQLSTATE only) before anything logs it, and the no-transport
+log leaves out a seed-invite email's body; `invites.noSecretsInLogs.test.ts`
+fails if a name, the address or the link reaches a log line or a stored error.
 
 **Participation follows the joined account.** An account that holds no
 joined invite and no admin tick is `uninvited` (§ Eligibility above): it reads

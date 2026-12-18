@@ -387,8 +387,9 @@ describe("joining", () => {
   });
 
   for (const provider of ["google", "apple"] as const) {
-    it(`${provider} sign-up consumes the invite with the account`, async () => {
+    it(`${provider} sign-up consumes the invite with the account, keeping the provider's name and address over the invite's (#1600)`, async () => {
       const inv = await invite();
+      const invited = await rowOf(inv.id);
       const email = addr();
       const pending = await pendingIdentity(provider, email);
       const res = await request(signUpApp())
@@ -399,6 +400,9 @@ describe("joining", () => {
       const row = await rowOf(inv.id);
       assert.equal(row.status, "joined");
       assert.equal(row.joinedUserId, user!.id);
+      assert.notEqual(invited.firstName, "In", "the invite's name differs from the provider's");
+      assert.notEqual(invited.email, email);
+      assert.deepEqual([user!.firstName, user!.lastName, user!.email], ["In", "Vitee", email], "the provider's details, not the invite's");
     });
   }
 
