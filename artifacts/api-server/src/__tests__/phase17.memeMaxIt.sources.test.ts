@@ -435,6 +435,7 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       "lib/memberPictures/someoneElse.ts": "Someone Else permission over rows",
       "lib/myContent.ts": "lists and deletes rows (soft delete); the purge destroys files",
       "lib/pictureCopies/maker.ts": "makes a photo's screen-size copies from its own stored file, never its larger copy; copies go with their photo through destroyStoredFiles (Issue #2017)",
+      "lib/pictureCopies/serve.ts": "chooses a photo's screen-size copy over upload rows (reads a photo's stored size); serves the photo's own file, never its larger copy (Issue #2017)",
       "lib/pictureCopies/work.ts": "decides when a photo's screen-size copies are made, over upload rows; touches no larger copy (Issue #2017)",
       "lib/photoSubjectCheck.ts": "the subject check of a photo; reads the photo",
       "lib/photoSize.ts": "measures a photo's original for the minimum photo size and records it on the row (PLAN_MIN_PHOTO_SIZE.md); never its copies",
