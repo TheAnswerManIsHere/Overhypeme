@@ -3,8 +3,10 @@
  * @subsystem accounts-auth
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SignInMethods } from "./SignInMethods";
+
+vi.mock("@/lib/readOnlyNotice", async (importOriginal) => ({ ...(await importOriginal<object>()), confirmNotReadOnly: async () => true }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -31,5 +33,33 @@ describe("SignInMethods", () => {
     rerender(<SignInMethods hasPassword />);
     await waitFor(() => expect(screen.getByTestId("sign-in-method-disconnect")).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  // Issue #1598: both legs of connecting come back to Profile's Account section, not the top of the page.
+  function stubMethods(hasConnectProof: boolean) {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ hasPassword: false, identities: [identity], unconfirmedProviders: [], hasConnectProof }),
+    }) as unknown as Response));
+    const location = { href: "" };
+    vi.stubGlobal("location", location);
+    return location;
+  }
+
+  it("Connect, with proof in hand, leaves for the provider and returns to the Account section", async () => {
+    const location = stubMethods(true);
+    render(<SignInMethods hasPassword={false} />);
+    fireEvent.click(await screen.findByTestId("sign-in-connect-apple"));
+    await waitFor(() => expect(location.href).toMatch(/api\/link\/apple\?returnTo=%2Fprofile%23account$/));
+  });
+
+  it("signing in again to prove it's you also returns to the Account section", async () => {
+    const location = stubMethods(false);
+    render(<SignInMethods hasPassword={false} />);
+    fireEvent.click(await screen.findByTestId("sign-in-connect-apple"));
+    const resign = await screen.findByTestId("sign-in-connect-resign");
+    fireEvent.click(resign.querySelector("button")!);
+    expect(location.href).toMatch(/api\/login\/google\?returnTo=%2Fprofile%23account$/);
   });
 });

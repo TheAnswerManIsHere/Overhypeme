@@ -9,6 +9,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/auth/ProviderIcon";
 import { confirmNotReadOnly } from "@/lib/readOnlyNotice";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
+import { PROFILE_SECTIONS } from "@/lib/profileLanding";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
@@ -20,6 +21,9 @@ interface Methods {
   unconfirmedProviders: SignInProvider[];
   hasConnectProof: boolean;
 }
+
+/** Both legs of connecting come back to Profile's Account section, where they started (Issue #1598). */
+const ACCOUNT_RETURN = encodeURIComponent(`/profile#${PROFILE_SECTIONS.account}`);
 
 /** What Connect or Confirm is waiting on: the password, or a fresh sign-in. */
 type Proving = { provider: SignInProvider; step: "password" | "sign-in-again" } | null;
@@ -53,7 +57,7 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
   const goLink = async (provider: SignInProvider) => {
     if (!(await confirmNotReadOnly())) return;
     // Going to the provider leaves the page, so unsaved changes on it are asked about first.
-    guard(() => { window.location.href = `${BASE_URL}api/link/${provider}?returnTo=/profile`; });
+    guard(() => { window.location.href = `${BASE_URL}api/link/${provider}?returnTo=${ACCOUNT_RETURN}`; });
   };
 
   function startConnect(provider: SignInProvider) {
@@ -212,7 +216,7 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
           </p>
           <div className="flex gap-3">
             {reSignInWith && (
-              <Button variant="primary" size="sm" onClick={() => guard(() => { window.location.href = `${BASE_URL}api/login/${reSignInWith}?returnTo=/profile`; })}>
+              <Button variant="primary" size="sm" onClick={() => guard(() => { window.location.href = `${BASE_URL}api/login/${reSignInWith}?returnTo=${ACCOUNT_RETURN}`; })}>
                 Sign in again
               </Button>
             )}

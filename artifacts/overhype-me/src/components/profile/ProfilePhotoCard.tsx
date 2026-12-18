@@ -381,8 +381,8 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
         <div className="flex-1 min-w-0">
           <p className="text-sm text-muted-foreground mb-3">
             {imageUrl
-              ? "This photo is your picture and your face in memes."
-              : "Add a photo of your face. It becomes your picture and stars in your memes. Free for everyone."}
+              ? "This photo is your picture and your face in Overhypes and memes."
+              : "Add a photo of your face. It becomes your picture and stars in your Overhypes and memes. Free for everyone."}
           </p>
           <div className="flex items-center gap-2 flex-wrap">
             <PausedWhenReadOnly>
@@ -411,7 +411,7 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
             <div className="mt-3 border-2 border-destructive/40 rounded-sm p-3 bg-card" data-testid="remove-picture-confirm">
               <p className="text-sm text-foreground font-medium">Remove your picture?</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Your picture becomes your initial. Your photos stay in your library. Memes still need a photo — pick a saved one or upload one when you make a meme.
+                Your picture becomes your initial. Your photos stay in your library. Overhypes and memes still need a photo — pick a saved one or upload one when you make one.
               </p>
               <div className="mt-3 flex gap-2">
                 <PausedWhenReadOnly>

@@ -33,4 +33,4 @@ The email boxes are your choice, one for each list: tick **Fact of the Day** for
 
 ## Should I add a photo?
 
-After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your memes. It's optional: choose **Skip for now** and add one later on your profile.
+After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your Overhypes and memes. It's optional: choose **Skip for now** and add one later on your profile.

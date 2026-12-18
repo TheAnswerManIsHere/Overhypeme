@@ -1458,10 +1458,10 @@ The pass that puts a job whose process died mid-run back in the queue, every 30
 seconds on its own timer. It takes a job only once its [claim](#claim)'s lease
 has lapsed, so a job still being worked on is never taken from under itself.
 Per queue, a switch decides how soon after that: at once (fast reclaim), or not
-before 30 minutes after the claim. The switch is on for the render queues
-(Issue #1000, increment 2), so a render the server dropped is picked back up in
-about two minutes; every other queue's switch stays off until its resume is
-built. Not the same as the [entitlement sweep](#entitlement-sweep).
+before 30 minutes after the claim. The switch is on for every queue but two
+(Issue #1000, increments 2 and 3), so a job the server dropped is picked back
+up in about two minutes; `ncmec_submit` and the operations drill keep the
+30-minute wait on purpose. Not the same as the [entitlement sweep](#entitlement-sweep).
 → [architecture-map](./architecture-map.md#async-jobs-and-queues)
 
 ### Retry ceiling
