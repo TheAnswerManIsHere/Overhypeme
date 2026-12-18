@@ -304,8 +304,9 @@ test.describe("member help", () => {
 
   // Issue #1623: the panel's frame stays still and only the help text scrolls,
   // so closing and searching never need a scroll back to the top. Phone (modal,
-  // full width), tablet (modal, capped width) and desktop (beside the page).
-  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "tablet", width: 820, height: 1180 }, { name: "desktop", width: 1280, height: 800 }]) {
+  // full width), a phone held sideways (Issue #2033), tablet (modal, capped
+  // width) and desktop (beside the page).
+  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "sideways phone", width: 852, height: 393 }, { name: "tablet", width: 820, height: 1180 }, { name: "desktop", width: 1280, height: 800 }]) {
     test(`on a ${size.name}, the panel's close, topic and search stay in view while only its help scrolls`, async ({ page }) => {
       await seedIdentity(page);
       await page.setViewportSize({ width: size.width, height: size.height });
@@ -316,6 +317,13 @@ test.describe("member help", () => {
       // The topic's title shows once: pinned, and not again in the text.
       await expect(panel.getByTestId("member-help-title")).toHaveText(/Hypium and membership/i);
       await expect(panel.getByTestId("member-help-body").locator("h1")).toBeHidden();
+
+      // Issue #2033: on a sideways phone the pinned part takes no more than about a
+      // quarter of the height (it took 175px of 393 before), so the text keeps the rest.
+      if (size.height <= 500) {
+        const top = (await scroller.boundingBox())?.y ?? Infinity;
+        expect(top, "the help text starts within the top 30% of a sideways phone").toBeLessThanOrEqual(size.height * 0.3);
+      }
 
       await expectHelpHeaderPinned(page, panel);
 
