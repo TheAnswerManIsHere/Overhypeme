@@ -88,8 +88,11 @@ A moderator at [Triage](../ai-context/glossary.md#triage) sees the
 duplicate check's verdict on the submission's saved wording — "Duplicate of
 #N", "Duplicate of pending review #N", "Not a duplicate", "Couldn't check" or
 "Not checked yet" — never a similarity percentage. A percentage measured how
-close two sentences sit in an embedding space, which is not the question: a
-plural and a full stop scored an obvious duplicate at 77%. The verdict comes
+close two sentences sit in an embedding space, which is not the question, and
+the one Triage used to show came from the browser's own check at submission,
+which could be stale or wrong: a submission differing from an existing fact
+by a plural and a full stop showed 77% there, while the server measured the
+same pair at 96%. The server now checks the saved wording itself. The verdict comes
 from an AI judgement of "same fact or joke?" on the closest few facts, and
 when the check can't run the screen says so and shows the closest fact rather
 than guessing. A review with no verdict yet — one from before verdicts were

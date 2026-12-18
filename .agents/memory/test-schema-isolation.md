@@ -3,8 +3,8 @@ name: Api-server test database isolation
 description: Full-suite api-server tests use per-worker throwaway databases; targeted tests use the cached heliumdb_test schema. The dev/prod public schema is never touched.
 ---
 
-> Canonical reference: **`docs/TESTING.md`**. This memory captures the gotchas an
-> agent most often trips on; read `docs/TESTING.md` for the full picture
+> Canonical reference: **`docs/tests/TESTING.md`**. This memory captures the gotchas an
+> agent most often trips on; read `docs/tests/TESTING.md` for the full picture
 > (isolation modes, production guard, DB-name glossary, CI gate).
 
 ## Rule

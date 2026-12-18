@@ -312,17 +312,19 @@ mechanisms determine what that workspace contains:
 **Publish applies a schema migration of its own to production.** When dev's
 catalog differs from production's, Replit generates one migration and offers
 **Approve and publish**, **Create preview deploy** or **Cancel**; it asks per
-difference only when a difference is ambiguous. Approve it, choosing the
-reading that keeps data where it offers several; the app's guarded migrations
-then reconcile the ledger at boot. There is no "keep production as it is"
-(David, 2026-10-28;
-[`migrations-and-backfills.md`, *How a database receives a change*](../engineering/migrations-and-backfills.md#how-a-database-receives-a-change)).
+difference only when a difference is ambiguous. There is no "keep
+production as it is". What to do at that prompt, including the read-only
+production count that comes before approving a drop of anything a pending
+migration reads, is
+[`migrations-and-backfills.md`, *How a database receives a change*](../engineering/migrations-and-backfills.md#how-a-database-receives-a-change),
+its only statement (David, 2026-10-28 and 2026-11-24).
 
 So the only safe release sequence is: GitHub push to `main` → **manually**
 trigger the Repl sync (`git pull`, or the Git pane's Pull/Sync Changes
 action — never assume it already happened) → **verify two things together,
 that the Repl's checked-out commit SHA matches the pushed commit *and* that
-its worktree is clean** → Publish.
+its worktree is clean** → Publish, with its schema prompt handled as the
+paragraph above says.
 
 Both halves are load-bearing, and neither is sufficient alone:
 
@@ -715,8 +717,9 @@ the lane.
 **There is deliberately no sweep ledger, and re-sweeping is the accepted
 cost.** A record of "which commits were already swept" is a cache of state the
 git log already holds, and this repo has been burned by exactly that shape
-before — the review-loop round tally was stored, drifted, and was replaced by
-counting fresh from GitHub every time (see CLAUDE.md's *Review loops*). Reading
+before — the review-loop round tally was stored, drifted within one evening,
+and was deleted (history: `decisions.md`, 2026-08-19; the round budget it
+served is retired too). Reading
 a one-line display diff twice costs seconds; a ledger that goes stale costs a
 missed commit. Where a sweep finds something real, the resulting `/bugfix` PR
 is itself the durable record.
