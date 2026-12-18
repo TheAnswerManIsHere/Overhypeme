@@ -199,8 +199,15 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
+  meme_enlargements: {
+    personal: "the larger file of a member's meme, redrawn from the picture or photo they maxed",
+    rules: [
+      { kind: "with-parent", parent: "memes" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
   picture_enlargements: {
-    personal: "which of a member's Overhypes they maxed, and its larger files",
+    personal: "which of a member's Overhypes or uploaded photos they maxed, and its larger files",
     rules: [
       { kind: "account-deletion", effect: "deleted" },
       { kind: "kept", reason: "a run outlives its purged picture (whose files are deleted with it), so the member's \"Max it\" allowance still counts it (plan PLAN_PHASE17_LOOKS_MAXIT.md, M2)" },

@@ -1695,6 +1695,13 @@
       "when": 1793509000000,
       "tag": "0241_picture_copies",
       "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1793510000000,
+      "tag": "0242_meme_enlargements",
+      "breakpoints": true
     }
   ]
 }

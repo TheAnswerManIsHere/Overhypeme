@@ -662,6 +662,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.shareIntentsTable, "telemetry", "per-visitor share events"),
   exclude(s.heatEventsTable, "telemetry", "who reacted to, shared or made what, written from 0200 on; the committed fixture predates it, so its facts start at zero heat"),
   exclude(s.shareLinkOpenDaysTable, "telemetry", "per-day counts of opened share links, written from 0201 on"),
+  exclude(s.memeEnlargementsTable, "not-catalogue", "the larger files of members' memes (\"Max it\" for memes, migration 0242): they name paths in storage, and the fixture predates them"),
   exclude(s.pictureCopiesTable, "not-catalogue", "screen-size copies of stored pictures (Issue #2017, migration 0241): they name paths in the source's own storage and are rebuilt from their sources"),
   exclude(s.pictureCopyAttemptsTable, "not-catalogue", "attempts to make a screen-size copy (migration 0241): this environment's working state"),
   exclude(s.pictureCopyConversionTable, "not-catalogue", "when this environment's screen-size copy conversion started (migration 0241): per-environment state"),

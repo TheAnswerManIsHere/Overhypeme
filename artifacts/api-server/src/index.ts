@@ -31,6 +31,7 @@ import { registerEnrichmentJobHandlers } from "./lib/enrichmentJobs.js";
 import { registerReadingJobHandlers } from "./lib/readingJobs.js";
 import { registerImagePromptHandlers } from "./lib/imagePromptJobs.js";
 import { registerEnlargementHandler } from "./lib/enlargements/job.js";
+import { registerMemeEnlargementHandler } from "./lib/enlargements/memes.js";
 import { ENLARGEMENT_ENDPOINTS } from "./lib/enlargements/recipe.js";
 import { registerComparisonHandlers } from "./lib/comparison/runs.js";
 import { registerGagFoldHandler } from "./lib/gags/foldJob.js";
@@ -211,6 +212,16 @@ function scheduleMemberPictureSettlement() {
           await runEnlargementSettlementPass();
         },
         failureMessage: "Max it settlement pass failed",
+      },
+      // Every eligible meme of a maxed source gets its larger file (PLAN_PHASE17_MEME_MAXIT.md D5): stranded
+      // redraws end, and whatever a source's completion or a meme's save missed is scheduled.
+      {
+        id: "meme_enlargement_pass",
+        run: async () => {
+          const { runMemeEnlargementPass } = await import("./lib/enlargements/memes");
+          await runMemeEnlargementPass();
+        },
+        failureMessage: "larger meme pass failed",
       },
       // A moderation render the queue gave up on, whose failure was never
       // written (a crash at that moment), ends instead of reading "Drawing…"
@@ -913,6 +924,7 @@ registerEnrichmentJobHandlers();
 registerReadingJobHandlers();
 registerImagePromptHandlers();
 registerEnlargementHandler();
+registerMemeEnlargementHandler();
 registerGagFoldHandler();
 registerFactBulkHandler();
 registerComparisonHandlers();

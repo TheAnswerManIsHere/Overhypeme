@@ -52,8 +52,23 @@ export function memeObjectPaths(slug: string): string[] {
   ];
 }
 
-/** The slug whose file `objectPath` is, in any form `memeObjectPaths` gives; null for any other path. */
+/**
+ * Key for a meme's larger file ("Max it", PLAN_PHASE17_MEME_MAXIT.md D5), beside its own and named by its
+ * `meme_enlargements` row and the attempt that stores it: every attempt names a file of its own, so a retry
+ * never writes over (write-once storage refuses it) or publishes under a name an earlier attempt queued for
+ * deletion. Format: memes/{hash2}/{slug}-max-{rowId}-{attempt}.jpg, the hash of the meme's own file.
+ */
+export function memeEnlargedKey(slug: string, rowId: number, attempt: number): string {
+  return `memes/${hashPrefix(`${slug}.jpg`)}/${slug}-max-${rowId}-${attempt}.jpg`;
+}
+
+/**
+ * The slug whose file `objectPath` is, in any form `memeObjectPaths` gives or as its larger file
+ * (`memeEnlargedKey`); null for any other path. A slug is letters and digits, so "-max-" is unambiguous.
+ */
 export function memeSlugOfObjectPath(objectPath: string): string | null {
+  const larger = /^\/objects\/memes\/[0-9a-f]{2}\/([A-Za-z0-9]+)-max-(\d+)-(\d+)\.jpg$/.exec(objectPath);
+  if (larger) return `/objects/${memeEnlargedKey(larger[1]!, Number(larger[2]), Number(larger[3]))}` === objectPath ? larger[1]! : null;
   const slug = /^\/objects\/memes\/(?:[0-9a-f]{2}\/)?([^/]+)\.(?:jpg|png)$/.exec(objectPath)?.[1];
   return slug && memeObjectPaths(slug).includes(objectPath) ? slug : null;
 }

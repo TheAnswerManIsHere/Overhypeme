@@ -1,3 +1,4 @@
+import { publishedLargerMemeIdSql, publishedLargerMemeSql } from "../lib/enlargements/memes";
 import { memeMadeWithAi } from "../lib/madeWithAi";
 import { can, requireFeature } from "../lib/featureAccess";
 import { settleItemStatus, statusAnswer, withItemStatus } from "../lib/itemStatus";
@@ -561,6 +562,43 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   } catch (err) {
     req.log.error({ err, slug }, "Meme render failed");
     res.status(502).end();
+  }
+});
+
+// GET /memes/:slug/full — the full representation (PLAN_PHASE17_MEME_MAXIT.md D5, D9): the larger file
+// "Max it" published, for the full-screen view and a download only, to exactly whoever `/image` serves,
+// with its search exclusion. Its validator names the row, and a published file is final, so a public one
+// may be cached at the edge; before it is published this serves the meme's own file and is never cached,
+// so a view or a download made after maxing never gets the smaller one from a cache.
+router.get("/memes/:slug/full", async (req: Request, res: Response) => {
+  const slug = req.params["slug"] as string;
+  if (!slug) { res.status(400).end(); return; }
+  const [meme] = await db
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme"), largerPath: publishedLargerMemeSql, largerId: publishedLargerMemeIdSql })
+    .from(memesTable)
+    .where(eq(memesTable.permalinkSlug, slug))
+    .limit(1);
+  const access = itemByteAccess(meme && memeItem(meme), req);
+  if (access === "refuse" || !meme) { setNoStore(res); res.status(404).end(); return; }
+  if (await memeEmbedsSomeone(meme)) setNoIndex(res);
+  const larger = meme.largerPath && meme.largerId != null ? { path: meme.largerPath, rowId: meme.largerId } : null;
+  // Not maxed (or a legacy meme): the meme's own file, through the one route that serves it, never cached here.
+  const path = larger?.path ?? (meme.bakedAt ? memeObjectPaths(slug)[0]! : null);
+  if (!path) { setNoStore(res); res.redirect(302, `/api/memes/${slug}/image`); return; }
+  const shared = larger !== null && access === "serve";
+  const etag = `"meme-${slug}-full-${larger?.rowId ?? 0}"`;
+  if (shared && checkConditional(req, res, etag)) return;
+  try {
+    const objectFile = await objectStorageService.getObjectEntityFile(path);
+    const response = await objectStorageService.downloadObject(objectFile, shared ? 86400 : 3600);
+    res.status(response.status);
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    if (!response.headers.get("content-type")) res.setHeader("Content-Type", "image/jpeg");
+    if (shared) { setPublicCache(res, CACHE.MEME_IMAGE, etag); setPublicCors(res); } else { setNoStore(res); }
+    await sendStorageBody(res, response.body, { slug });
+  } catch (err) {
+    req.log.error({ err, slug, path }, "[memes] the full representation could not be served");
+    if (!res.headersSent) { setNoStore(res); res.status(404).end(); }
   }
 });
 

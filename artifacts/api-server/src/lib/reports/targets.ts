@@ -25,6 +25,7 @@ import { liveContent } from "../contentVisibility";
 import { itemAccess, memeItem, overhypeItem } from "../memeVisibility";
 import { aiImageObjectPaths, enlargedPathsSql } from "../objectAccess";
 import { enlargedFileOwnersSql, enlargedPhotoOwnersSql, photoEnlargedPathsSql, publishedEnlargementSql, uploadObjectPaths } from "../enlargements/files";
+import { memeEnlargedPathsSql, memeFilePaths, publishedLargerMemeSql } from "../enlargements/memes";
 import { memeObjectPaths } from "../storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { commentVisible } from "../comments/visibility";
@@ -86,6 +87,9 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
           id: memesTable.id, slug: memesTable.permalinkSlug, createdById: memesTable.createdById, isPublic: memesTable.isPublic,
           status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme"),
           text: memesTable.renderedFactText, factId: memesTable.factId,
+          enlargedPaths: memeEnlargedPathsSql, bakedAt: memesTable.bakedAt,
+          // The larger file the full-screen view and a download served at intake, when it was maxed (D7).
+          fullPath: publishedLargerMemeSql,
         })
         .from(memesTable)
         .where(eq(memesTable.permalinkSlug, key))
@@ -93,8 +97,11 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
       if (!m) return nothing(kind, key);
       return {
         exists: true, kind, key: String(m.id), ownerId: m.createdById,
-        snapshot: { slug: m.slug, ownerId: m.createdById, text: m.text, factId: m.factId, isPublic: m.isPublic },
-        material: { objectPaths: memeObjectPaths(m.slug), ownerId: m.createdById },
+        // Which file each view was served at intake (D7), as an Overhype's: a report taken before the meme's
+        // larger file was published records none and keeps referring to the version it saw.
+        // A meme never baked has no file of its own to record, and is read as before (rendered from its recipe).
+        snapshot: { slug: m.slug, ownerId: m.createdById, text: m.text, factId: m.factId, isPublic: m.isPublic, ...(m.bakedAt ? { served: { screen: memeObjectPaths(m.slug)[0], full: m.fullPath ?? null } } : {}) },
+        material: { objectPaths: memeFilePaths({ slug: m.slug, enlargedPaths: m.enlargedPaths }), ownerId: m.createdById },
         viewableBy: (req) => itemAccess(memeItem(m), req) === "viewable",
       };
     }
@@ -284,8 +291,8 @@ export async function originalPaths(kind: ReportTargetKind, key: string, executo
   const id = positiveInt(key);
   if (id === null) return [];
   if (kind === "meme") {
-    const [m] = await executor.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(eq(memesTable.id, id)).limit(1);
-    return m ? memeObjectPaths(m.slug) : [];
+    const [m] = await executor.select({ slug: memesTable.permalinkSlug, enlargedPaths: memeEnlargedPathsSql }).from(memesTable).where(eq(memesTable.id, id)).limit(1);
+    return m ? memeFilePaths(m) : [];
   }
   if (kind === "overhype") {
     const [o] = await executor.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlargedPaths: enlargedPathsSql }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)).limit(1);

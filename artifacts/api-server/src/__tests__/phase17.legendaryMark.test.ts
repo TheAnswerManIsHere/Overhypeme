@@ -13,7 +13,7 @@ import express, { type Express } from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { commentsTable, factsTable, memesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
+import { commentsTable, factsTable, membershipHistoryTable, memesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import { inArray, like } from "drizzle-orm";
@@ -65,6 +65,9 @@ async function cleanup() {
     await db.delete(factsTable).where(inArray(factsTable.submittedById, ids));
   }
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
+  // A membership refresh another suite runs over every account can write history for these accounts, whose
+  // tier is set directly with no membership behind it: their history goes before they do.
+  await db.delete(membershipHistoryTable).where(like(membershipHistoryTable.userId, `${USER_PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
