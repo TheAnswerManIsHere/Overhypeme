@@ -15,13 +15,12 @@ describe("the one Legendary offer on an Overhype's page", () => {
     expect(screen.getAllByText("Go Legendary")).toHaveLength(1);
   });
 
-  it("explains Private the same way, with a help tip on each of the three (UAT of PR #1980)", () => {
+  it("explains Private the same way; the help tips sit beside the buttons, not in the box (UAT of PR #1980)", () => {
     render(<OverhypeLegendaryOffer private maxIt redo />);
     const offer = screen.getByTestId("overhype-legendary-offer");
     expect(offer.textContent).toContain("Private, Max it and Return come with Legendary.");
     expect(offer.textContent).toContain("Private keeps this Overhype to you alone");
-    const tips = screen.getAllByTestId("help-tip").map((t) => t.getAttribute("data-passage"));
-    expect(tips).toEqual(["overhypes#who-can-see-my-overhype", "overhypes#what-is-max-it", "overhypes#can-i-return-an-overhype-im-not-happy-with"]);
+    expect(screen.queryAllByTestId("help-tip")).toHaveLength(0);
     expect(screen.getAllByText("Go Legendary")).toHaveLength(1);
   });
 
