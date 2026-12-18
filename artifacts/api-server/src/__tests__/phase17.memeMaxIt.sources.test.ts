@@ -435,6 +435,7 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       "lib/memberPictures/someoneElse.ts": "Someone Else permission over rows",
       "lib/myContent.ts": "lists and deletes rows (soft delete); the purge destroys files",
       "lib/photoSubjectCheck.ts": "the subject check of a photo; reads the photo",
+      "lib/photoSize.ts": "measures a photo's original for the minimum photo size and records it on the row (PLAN_MIN_PHOTO_SIZE.md); never its copies",
       "lib/profilePhoto.ts": "which photo is the profile photo; the larger copy is never one (D4)",
       "lib/reports/common.ts": "a report target's owner, by row",
       "lib/reports/copyright.ts": "copyright report rows",

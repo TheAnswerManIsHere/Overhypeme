@@ -2,6 +2,7 @@
  * @purpose "Max it"'s pinned recipe (Phase 17 plan 3, M4; Amendments 1 and 2; PLAN_PHASE17_MEME_MAXIT.md D3): the two upscalers in the order a run uses them (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, and only within Bria's input limits), each one's exact input, which sources may be maxed by size (too small, not needed, not needed and final), the output a run plans (the source's ratio, at most the factor a side, at most 36 MP), the size a result must have, and what a submission is expected to cost by endpoint and output size. The one statement of the recipe the start, the job, the pricers and the tests read.
  * @subsystem visual-pipeline
  */
+import { MIN_PHOTO_SHORT_SIDE_PX } from "@workspace/api-zod";
 import { ENLARGEMENT_MAX_PIXELS } from "@workspace/db/schema";
 import { CODE_SETTINGS } from "../codeSettings";
 
@@ -33,8 +34,12 @@ export function enlargementFactor(): number {
   return CODE_SETTINGS.maxItFactor;
 }
 
-/** Below this on its shorter side a picture is too small to max (Q5: 2). */
-export const MAX_IT_MIN_SIDE_PX = 512;
+/**
+ * Below this on its shorter side a picture is too small to max (Q5: 2): the
+ * product's one minimum photo size, shared with every upload and AI path
+ * (plan PLAN_MIN_PHOTO_SIZE.md, Settled Decisions).
+ */
+export const MAX_IT_MIN_SIDE_PX = MIN_PHOTO_SHORT_SIDE_PX;
 /** From this on its shorter side a picture is already large: "not needed", with an override (Q101: 1). */
 export const MAX_IT_NOT_NEEDED_SIDE_PX = 3_000;
 /** From this many pixels a picture is "not needed" with no override (Q108: 1). */
