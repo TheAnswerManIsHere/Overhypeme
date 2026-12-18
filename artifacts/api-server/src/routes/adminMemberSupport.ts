@@ -25,6 +25,8 @@ import { requestAccess, startViewing, SupportRefusal } from "../lib/supportViewi
 import { requireAdmin } from "./admin";
 import { bounded, pageQuery, text, textId, userIdParams } from "../lib/adminInputBounds";
 import { z } from "zod";
+import { parseSizeParam } from "../lib/pictureCopies/sizes";
+import { chooseRepresentation } from "../lib/pictureCopies/serve";
 
 const router: IRouter = Router();
 
@@ -76,18 +78,24 @@ const storage = new ObjectStorageService();
  */
 router.get("/admin/users/:id/content/image", requireAdmin, bounded({
   params: userIdParams,
-  query: z.strictObject({ kind: text(40).optional(), key: text(1000).optional() }),
+  query: z.strictObject({ kind: text(40).optional(), key: text(1000).optional(), size: text(8).optional() }),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const kind = String(req.query["kind"] ?? "");
   const key = String(req.query["key"] ?? "");
   res.setHeader("Cache-Control", "private, no-store");
+  // A thumbnail asks for a screen-size copy (Issue #2017): validated before any read; the decision below is
+  // the source's, unchanged, and only then is the copy chosen.
+  const sized = parseSizeParam(req.query["size"]);
+  if (!sized.ok) { res.status(400).json({ error: "Unknown size" }); return; }
   try {
     if (!isContentKind(kind) || key === "" || !(await itemIsLiveFor(id, kind, key))) { res.status(404).json({ error: "image_not_found" }); return; }
     for (const path of await originalPaths(kind, key)) {
       if (await childSafetyRefusesPath(path)) { res.status(404).json({ error: "image_not_found" }); return; }
       try {
-        const response = await storage.downloadObject(await storage.getObjectEntityFile(path), 0);
+        const source = await storage.getObjectEntityFile(path);
+        const representation = sized.size ? await chooseRepresentation(path, sized.size) : null;
+        const response = await storage.downloadObject(representation?.kind === "copy" ? representation.file : source, 0);
         if (!response.ok) continue;
         res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
         if (response.body) await pipeline(Readable.fromWeb(response.body as never), res);

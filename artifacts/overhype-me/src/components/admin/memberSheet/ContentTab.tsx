@@ -16,6 +16,7 @@ import {
   loadContent, loadMember, memberAction, when,
   type CaseLine, type ContentItem, type ContentItemState, type MemberListName, type Page, type PictureAttempt, type QuarantineLine, type ReportLine, type StrikeLine,
 } from "./memberSheetView";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 /** Why an item shows no picture, in words. */
 const STATE_WORDS: Record<Exclude<ContentItemState, "live">, string> = {
@@ -62,7 +63,7 @@ function ItemRow({ item, kind }: { item: ContentItem; kind: "overhype" | "photo"
   return (
     <li className="px-2 py-2 flex items-center gap-3" data-testid={`member-content-item-${item.state}`}>
       {item.imageUrl ? (
-        <img src={item.imageUrl} alt="" loading="lazy" className="w-14 h-14 rounded-sm object-cover bg-muted shrink-0" />
+        <img src={sizedPictureUrl(item.imageUrl, "thumb")} alt="" loading="lazy" className="w-14 h-14 rounded-sm object-cover bg-muted shrink-0" />
       ) : (
         <div className="w-14 h-14 rounded-sm bg-muted shrink-0" aria-hidden />
       )}

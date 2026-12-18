@@ -10,6 +10,7 @@ import { RETURN_FOR_HY } from "@/lib/redoWords";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { activateOnKey } from "@/lib/dialogFocus";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
@@ -79,6 +80,15 @@ function useBlobSrc(src: string, isAuthProtected: boolean) {
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [src, isAuthProtected]);
   return isAuthProtected ? blobUrl : src;
+}
+
+/** The tile's full-screen view: the canonical picture, fetched when it opens. */
+function TileModal({ src, isAuthProtected, onOpenChange, title, description, alt }: {
+  src: string; isAuthProtected: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; alt?: string;
+}) {
+  const full = useBlobSrc(src, isAuthProtected);
+  if (!full) return null;
+  return <PictureModal open onOpenChange={onOpenChange} title={title} description={description} src={full} alt={alt} testId="tile-modal" />;
 }
 
 function useClickOutside(ref: React.RefObject<HTMLElement | null>, handler: () => void) {
@@ -200,7 +210,9 @@ export function ImageCard({
   askBefore = runNow,
   testId,
 }: ImageCardProps) {
-  const displaySrc = useBlobSrc(src, isAuthProtected);
+  // The tile draws a screen-size copy (Issue #2017); the full-screen view fetches the canonical picture when
+  // opened, never reusing the tile's smaller file.
+  const displaySrc = useBlobSrc(sizedPictureUrl(src, "tile"), isAuthProtected);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -355,7 +367,7 @@ export function ImageCard({
         <DeleteConfirmDialog open onOpenChange={setConfirmingDelete} kind={deleteKind} onConfirm={onDelete} />
       )}
       {modalOpen && !href && displaySrc && (
-        <PictureModal open onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} src={displaySrc} alt={alt} testId="tile-modal" />
+        <TileModal src={src} isAuthProtected={isAuthProtected} onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} alt={alt} />
       )}
     </div>
   );

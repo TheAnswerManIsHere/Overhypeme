@@ -62,6 +62,7 @@ interface HealthPayload {
   lanes: LaneRow[];
   /** Picture files on the durable cleanup list, still to delete (Issue #1304). */
   storedFileDeletions?: { outstanding: number; failing: number; oldestQueuedAt: string | null };
+  pictureCopies?: { jobsWaiting: number; jobsFailed: number; attemptsPending: number; attemptsAwaitingDischarge: number; failedSources: string[] };
   friendPhotos?: { open: number; awaitingCleanup: number; failing: number };
   /** Engine cleanup of members' photos (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8). */
   engineCleanup?: {
@@ -305,6 +306,32 @@ export default function AdminQueueHealth() {
                   ? `. The oldest has waited since ${new Date(data.storedFileDeletions.oldestQueuedAt).toLocaleString()}.`
                   : "."}
               </p>
+            )}
+          </section>
+        )}
+
+        {/* Screen-size copies (Issue #2017): smaller copies of pictures still to
+            make, failing, or left by a stopped worker. Said in words. */}
+        {data.pictureCopies && (
+          <section className="flex flex-col gap-1" data-testid="picture-copies">
+            <h2 className="text-sm font-semibold">Screen-size copies</h2>
+            {data.pictureCopies.jobsWaiting === 0 && data.pictureCopies.failedSources.length === 0 && data.pictureCopies.attemptsAwaitingDischarge === 0 ? (
+              <p className="text-xs text-muted-foreground">Every picture's smaller copies are made.</p>
+            ) : (
+              <p className={`text-xs ${data.pictureCopies.failedSources.length > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
+                {data.pictureCopies.jobsWaiting} picture{data.pictureCopies.jobsWaiting === 1 ? " is" : "s are"} waiting for smaller copies
+                {data.pictureCopies.failedSources.length > 0
+                  ? `; ${data.pictureCopies.failedSources.length} still failed after every retry and load full size until fixed`
+                  : ""}
+                {data.pictureCopies.attemptsAwaitingDischarge > 0
+                  ? `; ${data.pictureCopies.attemptsAwaitingDischarge} unfinished cop${data.pictureCopies.attemptsAwaitingDischarge === 1 ? "y is" : "ies are"} being cleaned up`
+                  : ""}.
+              </p>
+            )}
+            {data.pictureCopies.failedSources.length > 0 && (
+              <ul className="text-xs text-amber-700 list-disc pl-4" data-testid="picture-copies-failed">
+                {data.pictureCopies.failedSources.map((p) => <li key={p} className="break-all">{p}</li>)}
+              </ul>
             )}
           </section>
         )}

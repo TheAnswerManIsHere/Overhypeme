@@ -78,7 +78,7 @@ describe("Profile's photo card applies the Overhype photo check", () => {
     release(new Response(JSON.stringify({ error: REFUSAL, memberMessage: REFUSAL, code: "photo_unusable" }), { status: 422 }));
 
     expect((await screen.findByTestId("profile-photo-error")).textContent).toBe(REFUSAL);
-    expect((screen.getByTestId("profile-picture") as HTMLImageElement).getAttribute("src")).toBe("/api/storage/objects/uploads/current.jpg");
+    expect((screen.getByTestId("profile-picture") as HTMLImageElement).getAttribute("src")).toBe("/api/storage/objects/uploads/current.jpg?size=avatar");
     expect(await screen.findByTestId("profile-picker-unusable")).toBeTruthy();
   });
 

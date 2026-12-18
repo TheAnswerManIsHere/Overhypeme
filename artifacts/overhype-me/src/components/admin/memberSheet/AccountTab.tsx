@@ -15,6 +15,7 @@ import { takeDownContent } from "@/lib/adminTakedown";
 import { emailListCopy } from "@/lib/emailLists";
 import { Field, Fields, InstantSwitch, PagedList, runSave, SaveStatus, Section, TabRead, useTabRead, type SaveState, type TabProps } from "./sheetParts";
 import { loadAccount, loadMember, memberAction, patchMember, when, type HandleRelease, type LegalAcceptance } from "./memberSheetView";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Where an uploaded picture is served from; the takedown names it by the rest of its path. */
@@ -149,7 +150,7 @@ function Picture({ member, onMember, onDirty }: TabProps) {
     <Section title="Profile picture" testId="member-picture">
       <div className="flex items-center gap-3">
         {member.profileImageUrl ? (
-          <img src={member.profileImageUrl} alt="" className="w-16 h-16 rounded-full object-cover shrink-0" />
+          <img src={sizedPictureUrl(member.profileImageUrl, "avatar")} alt="" className="w-16 h-16 rounded-full object-cover shrink-0" />
         ) : (
           <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center text-muted-foreground shrink-0"><ImageOff className="w-5 h-5" /></div>
         )}

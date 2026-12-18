@@ -4,6 +4,7 @@
  */
 import { forwardRef } from "react";
 import { Crown, User as UserIcon } from "lucide-react";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 export type UserAvatarSize = "xs" | "sm" | "md" | "lg";
 
@@ -58,7 +59,7 @@ export const UserAvatar = forwardRef<HTMLElement, UserAvatarProps>(function User
     : "ring-1 ring-border";
 
   const innerContent = avatarUrl ? (
-    <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+    <img src={sizedPictureUrl(avatarUrl, "avatar")} alt="" className="w-full h-full object-cover" />
   ) : fallbackInitial ? (
     <span className={`${initialClass} font-bold font-display text-foreground`}>{fallbackInitial}</span>
   ) : (

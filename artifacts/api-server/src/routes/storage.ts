@@ -17,6 +17,9 @@ import {
 import { confirmationFromRequest } from "../lib/photoConfirmation";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { memberRefusal } from "../lib/memberRefusal";
+import { parseSizeParam } from "../lib/pictureCopies/sizes";
+import { copySourceOf } from "../lib/pictureCopies/paths";
+import { chooseRepresentation } from "../lib/pictureCopies/serve";
 
 export { getUploadImageMetadata } from "../lib/userImageUpload";
 export type { UploadImageMetadata } from "../lib/userImageUpload";
@@ -167,7 +170,19 @@ router.get("/storage/objects/*path", async (req: AuthenticatedRequest, res: Resp
       res.status(404).json({ error: "Object not found" });
       return;
     }
+    // `size` names a screen-size copy (Issue #2017): one of a closed set, else a 400 before any read. With no
+    // size, this route behaves exactly as before, byte for byte.
+    const sized = parseSizeParam(req.query["size"]);
+    if (!sized.ok) {
+      res.status(400).json({ error: "Unknown size" });
+      return;
+    }
     const objectPath = `/objects/${wildcardPath}`;
+    // A copy is never addressable on its own: its own path is refused as if it did not exist.
+    if (await copySourceOf(db, objectPath)) {
+      res.status(404).json({ error: "Object not found" });
+      return;
+    }
     // Content its owner deleted is refused like a missing object, before any
     // storage read, to everyone but that owner (plan S17). This runs before
     // userCanReadObject, whose legacy owner fallback does not ask.
@@ -197,14 +212,22 @@ router.get("/storage/objects/*path", async (req: AuthenticatedRequest, res: Resp
       requestedPermission: ObjectPermission.READ,
     });
 
-    const response = await objectStorageService.downloadObject(objectFile, isPublic ? 86400 : 3600);
+    // The source's decision above ran unchanged; only now is the representation chosen. A ready copy gets
+    // the cache decision the source gets; a fallback (the source, while an applicable copy is not ready) is
+    // never stored by any cache.
+    const representation = sized.size ? await chooseRepresentation(objectPath, sized.size) : { kind: "source" as const };
+    const servedFile = representation.kind === "copy" ? representation.file : objectFile;
+    const response = await objectStorageService.downloadObject(servedFile, isPublic ? 86400 : 3600);
 
     res.status(response.status);
     response.headers.forEach((value, key) => {
       if (key.toLowerCase() !== "cache-control") res.setHeader(key, value);
     });
 
-    if (access === "serve-uncached") {
+    if (representation.kind === "fallback") {
+      setNoStore(res);
+      if (isPublic && access !== "serve-uncached") setPublicCors(res);
+    } else if (access === "serve-uncached") {
       // Its owner looking at it in Recently deleted, or a private meme's file: never into a shared cache.
       setNoStore(res);
     } else if (isPublic) {
