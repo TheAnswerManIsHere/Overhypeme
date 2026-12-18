@@ -16,7 +16,8 @@ import { holdBoundaryShared } from "../reports/preservation";
 import { liveContent } from "../contentVisibility";
 import { rowRestricted } from "../reports/restrictions";
 import { readStoredOrMissing } from "../reports/handlingCopies";
-import { captionPlainText, generateMemeBuffer, type FramingTransform, type TextOptions } from "../memeGenerator";
+import { captionPlainText, generateMemeBuffer, memeRenderSize, type FramingTransform, type TextOptions } from "../memeGenerator";
+import { plannedEnlargement } from "./recipe";
 import { isAiDrawnSource } from "../memeComposite";
 import { finishMeme } from "../provenance/meme";
 import { SYSTEM_ACTOR } from "../provenance/records";
@@ -79,16 +80,18 @@ export const publishedLargerMemeIdSql = sql<number | null>`(SELECT x.id FROM mem
  * one a redraw rechecks before it publishes. A row that failed because the meme or source left is neither
  * counted nor waited on: a restored meme or source is owed its file at once.
  */
-function eligibleRedrawsSql(scope: SQL, owed: boolean): SQL {
-  const notOwed = owed
-    ? sql`
-      AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state <> 'failed')
+function eligibleRedrawsSql(scope: SQL, owed: boolean | "manual"): SQL {
+  const noLiveRow = sql`
+      AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state <> 'failed')`;
+  // The free retries: a counted failure waits its delay, and stops after MEME_REDRAW_MAX_FAILURES. A member's
+  // own "Try again" after they ran out (D8, `manual`) waits for no delay and counts no failures.
+  const retryRule = sql`
       AND NOT EXISTS (SELECT 1 FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state = 'failed'
                       AND x.failure_code <> ${MEME_ENLARGEMENT_FAILURES.gone}
                       AND x.updated_at > now() - ${`${MEME_REDRAW_RETRY_AFTER_MS / 1000} seconds`}::interval)
       AND (SELECT count(*) FROM meme_enlargements x WHERE x.meme_id = memes.id AND x.enlargement_id = e.id AND x.state = 'failed'
-           AND x.failure_code <> ${MEME_ENLARGEMENT_FAILURES.gone}) < ${MEME_REDRAW_MAX_FAILURES}`
-    : sql``;
+           AND x.failure_code <> ${MEME_ENLARGEMENT_FAILURES.gone}) < ${MEME_REDRAW_MAX_FAILURES}`;
+  const notOwed = owed === "manual" ? noLiveRow : owed ? sql`${noLiveRow} ${retryRule}` : sql``;
   const memeOk = sql`memes.watermark IS NOT NULL AND memes.baked_at IS NOT NULL AND memes.status = 'live'
     AND ${liveContent(memesTable)} AND NOT ${rowRestricted("meme")} ${notOwed} AND ${scope}`;
   // One branch per source kind, each an index lookup from the run to its memes.
@@ -116,12 +119,13 @@ const scopeSql = (scope: RedrawScope): SQL =>
 
 /**
  * Schedule a redraw, in `tx`, for every pair `scope` covers that is owed one: a queued row and its job
- * (D5). Called by a source run's publication, a meme's save, and the reconciliation pass. Returns the rows.
+ * (D5). Called by a source run's publication, a meme's save, and the reconciliation pass; `manual` is the
+ * owner's "Try again" once the free retries have run out (D8), which schedules one more, free. Returns the rows.
  */
-export async function scheduleMemeRedraws(tx: Executor, scope: RedrawScope, limit = 200): Promise<number[]> {
+export async function scheduleMemeRedraws(tx: Executor, scope: RedrawScope, limit = 200, manual = false): Promise<number[]> {
   const inserted = await tx.execute<{ id: number }>(sql`
     INSERT INTO meme_enlargements (meme_id, enlargement_id)
-    SELECT o.meme_id, o.enlargement_id FROM ${eligibleRedrawsSql(scopeSql(scope), true)} AS o
+    SELECT o.meme_id, o.enlargement_id FROM ${eligibleRedrawsSql(scopeSql(scope), manual ? "manual" : true)} AS o
     ORDER BY o.meme_id LIMIT ${limit}
     ON CONFLICT DO NOTHING
     RETURNING id`);
@@ -136,6 +140,25 @@ export async function scheduleMemeRedraws(tx: Executor, scope: RedrawScope, limi
 async function stillEligible(executor: Executor, memeId: number, runId: number): Promise<boolean> {
   const r = await executor.execute<{ ok: number }>(sql`SELECT 1 AS ok FROM ${eligibleRedrawsSql(sql`memes.id = ${memeId} AND e.id = ${runId}`, false)} AS o LIMIT 1`);
   return r.rows.length > 0;
+}
+
+/**
+ * Where a meme's larger file from the done run `runId` stands, for its owner's page (D8): whether the pair
+ * is eligible now, the latest row's state, and how many counted failures it has had (a "gone" failure is
+ * not counted). Read by `memeMaxItView` only.
+ */
+export async function memeRedrawState(memeId: number, runId: number): Promise<{ eligible: boolean; latest: MemeEnlargement["state"] | null; failures: number }> {
+  const x = memeEnlargementsTable;
+  const [eligible, rows] = await Promise.all([
+    stillEligible(db, memeId, runId),
+    db.select({ state: x.state, failureCode: x.failureCode }).from(x)
+      .where(and(eq(x.memeId, memeId), eq(x.enlargementId, runId))).orderBy(desc(x.id)),
+  ]);
+  return {
+    eligible,
+    latest: rows[0]?.state ?? null,
+    failures: rows.filter((r) => r.state === "failed" && r.failureCode !== MEME_ENLARGEMENT_FAILURES.gone).length,
+  };
 }
 
 // ── Ending a row ─────────────────────────────────────────────────────────
@@ -194,6 +217,21 @@ async function bakeRecordOf(slug: string): Promise<BakeRecord | null> {
     framingTransform: (s["framingTransform"] ?? null) as FramingTransform | null,
     imageSource: (s["imageSource"] ?? { type: "upload" }) as { type: string },
   };
+}
+
+/**
+ * Whether maxing a source of `source`'s size (as the renderer draws it) would give the meme at `slug` a larger
+ * file (Q1: 1, David 2026-12-18): the meme redrawn from the planned enlargement, by the renderer's own size
+ * rule, against the meme's own width. A source far wider than the meme's frame can stay under the canvas after
+ * the 36 MP ceiling limits its enlargement, and its meme would come out the same size; it is not offered.
+ * Null when the meme's bake record is missing (the redraw then decides).
+ */
+export async function largerMemeWouldGrow(slug: string, source: { width: number; height: number }): Promise<boolean | null> {
+  const bake = await bakeRecordOf(slug);
+  if (!bake) return null;
+  const before = bake.width ?? memeRenderSize(source, bake.aspectRatio, bake.framingTransform).width;
+  const after = memeRenderSize(plannedEnlargement(source).output, bake.aspectRatio, bake.framingTransform, { maxPixels: ENLARGEMENT_MAX_PIXELS });
+  return after.width > before;
 }
 
 const retry = (message: string): HandlerResult => ({ ok: false, error: message });

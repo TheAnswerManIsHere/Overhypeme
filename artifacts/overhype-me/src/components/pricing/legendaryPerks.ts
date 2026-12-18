@@ -14,7 +14,7 @@ export const LEGENDARY_PERK = {
   // The monthly redo (Phase 17 plan 2, C7), on Pricing and in help only once it works.
   redo: `One redo each membership month: return an Overhype you're not happy with and get its ${HY} back`,
   // "Max it" (Phase 17 plan 3, M11): named on Pricing, the offers and help in the release that makes it work.
-  maxIt: `Max it: a sharper version of your Overhypes, ${maxItFactorWords()} as wide and tall, for full screen and downloads (${maxItAllowanceWords()})`,
+  maxIt: `Max it: a sharper version of your Overhypes and memes, up to ${maxItFactorWords()} as wide and tall, for full screen and downloads (${maxItAllowanceWords()})`,
   memeLimit: `Save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} memes a day`,
   noAds: "No ads",
   captcha: "No CAPTCHAs when you comment",

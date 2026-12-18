@@ -1,0 +1,139 @@
+// "Max it" for memes, step 3 (PLAN_PHASE17_MEME_MAXIT.md D8, D9; Testing Plan "Who sees what"): whether a
+// meme can be maxed is the server's rule; these show the meme page says what it said in each state. Anyone but
+// the owner, and an owner without Legendary, sees the button greyed with the one offer, which says members max
+// only their own memes (no upgrade button for a viewer who already has Legendary); the owner gets the
+// confirmation naming what changes, "not needed" with "Max it anyway", the work in progress, "Maxed", and a
+// failed redraw that tries again free. The Overhype page's own control carries the size words too (Q108: 1).
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const { startMemeMaxIt, startMaxIt, toast } = vi.hoisted(() => ({ startMemeMaxIt: vi.fn(), startMaxIt: vi.fn(), toast: vi.fn() }));
+vi.mock("../pictureApi", async (orig) => {
+  const actual = await orig<typeof import("../pictureApi")>();
+  return { ...actual, startMemeMaxIt: (...a: unknown[]) => startMemeMaxIt(...a), startMaxIt: (...a: unknown[]) => startMaxIt(...a) };
+});
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }), toast }));
+
+import { MemeMaxItControl, memeMaxItLocked, type MemeMaxIt } from "../MemeMaxIt";
+import { OverhypeMaxIt, maxItUnavailableLine } from "../OverhypeMaxIt";
+import type { OverhypeMaxIt as MaxIt } from "../pictureApi";
+
+const allowance = { per: "month" as const, limit: 20, used: 3, renewsAt: "2027-01-14T00:00:00.000Z" };
+const idle: MemeMaxIt = { maxed: false, mine: true, state: "idle", sourceKind: "photo", failure: null, available: true, reason: null, canOverride: false, entitled: true, allowance };
+const theirs: MemeMaxIt = { maxed: false, mine: false, state: null, sourceKind: null, failure: null, available: false, reason: null, canOverride: false, entitled: false, allowance: null };
+
+function renderControl(maxIt: MemeMaxIt, viewerLegendary = true) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemeMaxItControl slug="m1" maxIt={maxIt} viewerLegendary={viewerLegendary} onDownloadCurrent={vi.fn()} /></QueryClientProvider>);
+}
+
+beforeEach(() => { startMemeMaxIt.mockReset(); startMaxIt.mockReset(); toast.mockReset(); });
+
+describe("who sees what (D9)", () => {
+  it("anyone but the owner sees it greyed with the one offer saying members max only their own memes", () => {
+    renderControl(theirs, false);
+    expect((screen.getByTestId("meme-max-it-locked") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("meme-legendary-offer").textContent).toContain("Members can max only their own memes.");
+    expect(screen.getAllByTestId("meme-legendary-upgrade")).toHaveLength(1);
+    expect(screen.queryByTestId("meme-max-it-allowance")).toBeNull();
+  });
+
+  it("a Legendary member on someone else's meme gets the words without an upgrade button", () => {
+    renderControl(theirs, true);
+    expect(screen.getByTestId("meme-legendary-offer")).toBeTruthy();
+    expect(screen.queryByTestId("meme-legendary-upgrade")).toBeNull();
+  });
+
+  it("an owner without Legendary is locked; a maxed meme is never locked, for anyone", () => {
+    expect(memeMaxItLocked({ ...idle, entitled: false, available: false, reason: "not_entitled" })).toBe(true);
+    expect(memeMaxItLocked({ ...theirs, maxed: true })).toBe(false);
+    renderControl({ ...theirs, maxed: true });
+    expect(screen.getByTestId("meme-max-it-done").textContent).toContain("Maxed");
+    expect(screen.queryByTestId("meme-legendary-offer")).toBeNull();
+  });
+});
+
+describe("the owner's Max it (D8)", () => {
+  it("confirms first: what is maxed, every meme from it, one place, a face may change, no way back", async () => {
+    startMemeMaxIt.mockResolvedValueOnce(undefined);
+    renderControl(idle);
+    expect(screen.getByTestId("meme-max-it-allowance").textContent).toBe("17 of 20 left this month.");
+    fireEvent.click(screen.getByTestId("meme-max-it-open"));
+    const dialog = screen.getByTestId("meme-max-it-confirm").textContent!;
+    expect(dialog).toContain("the photo this meme was made from");
+    expect(dialog).toContain("your other memes from that photo");
+    expect(dialog).toContain("may change a face slightly");
+    expect(dialog).toContain("no way back");
+    expect(dialog).toContain("This uses 1 of your 20 this month.");
+    fireEvent.click(screen.getByTestId("meme-max-it-confirm-button"));
+    await waitFor(() => expect(startMemeMaxIt).toHaveBeenCalledWith("m1", expect.any(String), false));
+  });
+
+  it("a meme of an Overhype says it maxes the Overhype itself", () => {
+    renderControl({ ...idle, sourceKind: "overhype" });
+    fireEvent.click(screen.getByTestId("meme-max-it-open"));
+    expect(screen.getByTestId("meme-max-it-confirm").textContent).toContain("which maxes that Overhype itself");
+  });
+
+  it("not needed: the notice and \"Max it anyway\", which presses with the override", async () => {
+    startMemeMaxIt.mockResolvedValueOnce(undefined);
+    renderControl({ ...idle, available: false, reason: "not_needed", canOverride: true });
+    expect(screen.getByTestId("meme-max-it-unavailable").textContent).toContain("isn't needed");
+    expect((screen.getByTestId("meme-max-it-open") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("meme-max-it-anyway"));
+    fireEvent.click(screen.getByTestId("meme-max-it-confirm-button"));
+    await waitFor(() => expect(startMemeMaxIt).toHaveBeenCalledWith("m1", expect.any(String), true));
+  });
+
+  it("too small and made before Max it for memes: greyed, with their words, and no override", () => {
+    renderControl({ ...idle, available: false, reason: "too_small" });
+    expect(screen.getByTestId("meme-max-it-unavailable").textContent).toBe("This picture is too small to max.");
+    expect(screen.queryByTestId("meme-max-it-anyway")).toBeNull();
+    expect(maxItUnavailableLine("before_max_it", null, allowance, "meme")).toBe("This meme was made before Max it for memes, so it can't be maxed.");
+  });
+
+  it("a meme its picture could not make larger: greyed, saying so, with no override (Q1: 1)", () => {
+    renderControl({ ...idle, available: false, reason: "already_largest" });
+    expect(screen.getByTestId("meme-max-it-unavailable").textContent).toBe("This meme is already as large as its picture allows.");
+    expect((screen.getByTestId("meme-max-it-open") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByTestId("meme-max-it-anyway")).toBeNull();
+    expect(screen.queryByTestId("meme-max-it-allowance")).toBeNull();
+  });
+
+  it("shows the work in progress: the source being maxed, then the larger meme being prepared", () => {
+    renderControl({ ...idle, state: "working", available: false });
+    expect(screen.getByTestId("meme-max-it-working").textContent).toContain("Maxing its photo");
+  });
+
+  it("\"Maxed — preparing your larger meme\" until the larger file is published", () => {
+    renderControl({ ...idle, state: "preparing", available: false });
+    expect(screen.getByTestId("meme-max-it-preparing").textContent).toContain("Maxed — preparing your larger meme");
+  });
+
+  it("a redraw that failed after its free retries offers Try again, free", async () => {
+    startMemeMaxIt.mockResolvedValueOnce(undefined);
+    renderControl({ ...idle, state: "redraw_failed", available: true });
+    expect(screen.getByTestId("meme-max-it-redraw-failed").textContent).toContain("Trying again is free");
+    fireEvent.click(screen.getByTestId("meme-max-it-redraw-retry"));
+    await waitFor(() => expect(startMemeMaxIt).toHaveBeenCalledOnce());
+  });
+});
+
+describe("the Overhype page's own Max it carries the size rule (Q108: 1)", () => {
+  const overhypeIdle: MaxIt = { run: "none", failure: null, available: false, reason: "not_needed", canOverride: true, entitled: true, allowance };
+  it("\"not needed\" with \"Max it anyway\", which presses with the override", async () => {
+    startMaxIt.mockResolvedValueOnce({ id: 1, state: "queued" });
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><OverhypeMaxIt slug="o1" maxIt={overhypeIdle} onDownloadCurrent={vi.fn()} /></QueryClientProvider>);
+    expect(screen.getByTestId("overhype-max-it-unavailable").textContent).toContain("isn't needed");
+    fireEvent.click(screen.getByTestId("overhype-max-it-anyway"));
+    expect(screen.getByTestId("overhype-max-it-confirm").textContent).toContain("already large");
+    fireEvent.click(screen.getByTestId("overhype-max-it-confirm-button"));
+    await waitFor(() => expect(startMaxIt).toHaveBeenCalledWith("o1", expect.any(String), true));
+  });
+  it("no override at 24 MP or more, and too small has its words", () => {
+    expect(maxItUnavailableLine("not_needed_final", null, allowance)).toBe("This picture is already large, so maxing it isn't needed.");
+    expect(maxItUnavailableLine("too_small", null, allowance)).toBe("This picture is too small to max.");
+  });
+});
