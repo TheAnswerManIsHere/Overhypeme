@@ -66,21 +66,20 @@ describe("the redo control", () => {
     expect(screen.getByTestId("overhype-redo-unavailable").textContent).toContain("You've used this month's redo");
   });
 
-  // #1995: the button stays, greyed and not clickable; the page's one offer, passed in, sits beside it.
-  it("a member who isn't Legendary sees Return greyed out and unclickable, with the page's offer and no second one", () => {
+  // #1995, then the UAT of PR #1980: the button stays, greyed with its LEGENDARY badge, and a tap opens the
+  // Legendary offer for Return, as the Private pill's does. Its "?" sits beside it.
+  it("a member who isn't Legendary sees Return greyed out, and a tap opens the Legendary offer for Return", async () => {
     const locked = { eligible: false, reason: "not_legendary", legendary: false, available: false, nextAt: null } as const;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={client}><OverhypeRedo slug="abc123" redo={locked} offer={<p data-testid="the-offer">offer</p>} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><OverhypeRedo slug="abc123" redo={locked} /></QueryClientProvider>);
     const button = screen.getByTestId("overhype-redo-locked") as HTMLButtonElement;
-    // Its "?" sits beside the button, as the public/private switch's does (UAT of PR #1980).
     expect(screen.getByTestId("help-tip").getAttribute("data-passage")).toBe("overhypes#can-i-return-an-overhype-im-not-happy-with");
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.textContent).toContain("LEGENDARY");
     fireEvent.click(button);
+    expect(await screen.findByText("Go Legendary to return an Overhype you're not happy with.")).toBeTruthy();
     expect(screen.queryByTestId("overhype-redo-confirm")).toBeNull();
     expect(screen.queryByTestId("overhype-redo-unavailable")).toBeNull();
-    expect(screen.queryByText("Go Legendary")).toBeNull();
-    expect(screen.getByTestId("the-offer")).toBeTruthy();
     expect(redoLocked(locked)).toBe(true);
     expect(redoLocked({ ...locked, reason: "used", legendary: true })).toBe(false);
   });

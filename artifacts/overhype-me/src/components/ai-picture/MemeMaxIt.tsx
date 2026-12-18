@@ -12,6 +12,7 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { LegendaryLockedButton } from "@/components/upgrade/LegendaryLockedButton";
 import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
+import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { HelpTip } from "@/components/help/HelpTip";
 import { useToast } from "@/hooks/use-toast";
 import { MaxItRefusedError, startMemeMaxIt, type MaxItReason, type OverhypeMaxIt } from "./pictureApi";
@@ -68,6 +69,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
   const [confirming, setConfirming] = useState(false);
   const [override, setOverride] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   // One request id per confirmation: a resend after a lost answer is the same run.
   const requestId = useRef<string | null>(null);
   if (!maxIt) return null;
@@ -107,10 +109,12 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
     return (
       <div className="space-y-2" data-testid="meme-max-it">
         <div className="flex items-center gap-2">
-          <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" testId="meme-max-it-locked" />
+          {/* A tap opens the offer (#2037's pattern); a Legendary member on someone else's meme has nothing to buy. */}
+          <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" onRequestUpgrade={() => { if (!viewerLegendary) setUpgradeOpen(true); }} testId="meme-max-it-locked" />
           <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
         </div>
         <MemeLegendaryOffer legendary={viewerLegendary} />
+        <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="max-it-meme" />
       </div>
     );
   }

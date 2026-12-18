@@ -33,7 +33,7 @@ beforeEach(() => { startMemeMaxIt.mockReset(); startMaxIt.mockReset(); toast.moc
 describe("who sees what (D9)", () => {
   it("anyone but the owner sees it greyed with the one offer saying members max only their own memes", () => {
     renderControl(theirs, false);
-    expect((screen.getByTestId("meme-max-it-locked") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("meme-max-it-locked").getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByTestId("meme-legendary-offer").textContent).toContain("Members can max only their own memes.");
     expect(screen.getAllByTestId("meme-legendary-upgrade")).toHaveLength(1);
     expect(screen.queryByTestId("meme-max-it-allowance")).toBeNull();
