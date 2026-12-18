@@ -28,12 +28,13 @@ const KIND: Record<OwnedKind, {
   /** The item's own page and its API, by slug. */
   page: string;
   api: string;
-  /** Download: the picture as its page serves it (a meme's image; an Overhype's full representation, the larger one once maxed, Phase 17 plan 3, M7), and its file type. */
+  /** Download: the picture as its page serves it (each kind's full representation, the larger one once maxed: an Overhype's, Phase 17 plan 3, M7; a meme's, PLAN_PHASE17_MEME_MAXIT.md D9), and its file type. */
   download: (slug: string, imageUrl: string) => string;
   ext: string;
   upgrade: "private-meme" | "private-overhype";
 }> = {
-  meme: { alt: "Meme", page: "/m/", api: "/api/memes/", download: (_slug, imageUrl) => imageUrl, ext: "jpg", upgrade: "private-meme" },
+  // A meme's full representation (PLAN_PHASE17_MEME_MAXIT.md D9): the larger file once published, else its own.
+  meme: { alt: "Meme", page: "/m/", api: "/api/memes/", download: (slug) => `/api/memes/${slug}/full`, ext: "jpg", upgrade: "private-meme" },
   overhype: { alt: "Your Overhype", page: "/o/", api: "/api/overhypes/", download: (slug) => `/api/overhypes/${slug}/full`, ext: "png", upgrade: "private-overhype" },
 };
 

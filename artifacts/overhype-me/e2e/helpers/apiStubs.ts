@@ -57,6 +57,10 @@ export interface MemeDetailBody extends Omit<MemeListItem, "aspectRatio"> {
   isNsfw: boolean;
   imageTransform: string | null;
   imageSource: { type?: string } | null;
+  /** "Max it" for memes (PLAN_PHASE17_MEME_MAXIT.md D8, D9): the larger file is published, where it is served, and the viewer's answer. */
+  maxed?: boolean;
+  fullImageUrl?: string;
+  maxIt?: Record<string, unknown>;
 }
 
 const CREATED = "2026-10-01T12:00:00.000Z";

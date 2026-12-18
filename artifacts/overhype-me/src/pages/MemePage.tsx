@@ -32,6 +32,9 @@ import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { useAskBefore } from "@/hooks/use-identity-gate";
 import { failureCopy, failureFromResponse, throwFailure } from "@/lib/failure-copy";
+import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
+import { PictureModal } from "@/components/ui/PictureModal";
+import { MemeMaxItControl, memeMaxItBusy, type MemeMaxIt } from "@/components/ai-picture/MemeMaxIt";
 
 /** The meme's stored recipe: its own photo (`upload`, `identity`) or one of its maker's Overhypes (`ai_picture`). */
 interface StoredImageSource {
@@ -67,6 +70,12 @@ interface MemeData {
   isNsfw: boolean;
   imageTransform: string | null;
   imageSource: StoredImageSource | null;
+  /** "Max it" made this meme's larger file (PLAN_PHASE17_MEME_MAXIT.md D5): the "Maxed" label. */
+  maxed?: boolean;
+  /** What the full-screen view and a download open: the larger file once published, else the meme's own (D9). */
+  fullImageUrl?: string;
+  /** Max it on this meme, as the server's one rule reads it for this viewer (D8). */
+  maxIt?: MemeMaxIt;
 }
 
 type MemeResult =
@@ -92,6 +101,9 @@ export default function MemePage() {
     },
     enabled: !!slug,
     retry: false,
+    // While Max it is under way (the source being maxed, or the larger meme being prepared), the page reads it
+    // again until it settles (async-ui-status.md).
+    refetchInterval: (q) => (memeMaxItBusy(q.state.data?.meme?.maxIt) ? 4000 : false),
   });
 
   const meme = memeResult?.meme ?? null;
@@ -110,6 +122,7 @@ export default function MemePage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [ownerBusy, setOwnerBusy] = useState(false);
+  const [fullOpen, setFullOpen] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -209,6 +222,12 @@ export default function MemePage() {
   };
 
   const made = formatShortDate(meme.createdAt);
+  // The full-screen view and every download take the full representation: the larger file once published,
+  // while the page itself keeps the meme's own (Intent 7; D9).
+  const fullUrl = meme.fullImageUrl ?? meme.imageUrl;
+  const download = () => { void downloadPicture(fullUrl, meme.maxed ? `overhype-${slug}-maxed.jpg` : `overhype-${slug}.jpg`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); };
+  // Max it sits with its maker's controls, and, greyed with the one offer, for everyone else too (D9).
+  const maxItControl = <MemeMaxItControl slug={slug} maxIt={meme.maxIt} viewerLegendary={can("max_it")} onDownloadCurrent={viewer === "maker" ? download : undefined} />;
 
   return (
     <Layout>
@@ -216,7 +235,12 @@ export default function MemePage() {
         prefix="meme"
         // The meme carries its fact in the picture, so the page does not repeat it
         // beside it (David, UAT T1, Q6: 1); the picture's description carries it instead.
-        picture={{ src: meme.imageUrl, alt: meme.factText || "Meme" }}
+        picture={{
+          src: meme.imageUrl,
+          alt: meme.factText || "Meme",
+          onOpen: () => setFullOpen(true),
+          overlay: meme.maxed ? <MaxedLabel className="absolute right-2 top-2" /> : undefined,
+        }}
         belowPicture={
           <AdminMediaInfoForUrl
             url={meme.imageUrl}
@@ -237,6 +261,7 @@ export default function MemePage() {
           />
         }
         actions={
+          <>
           <ItemActionsPanel
             prefix="meme"
             actions={actions}
@@ -257,14 +282,17 @@ export default function MemePage() {
                 "Change who can see it, or delete it, below.",
                 <>It's kept in <Link href="/library?tab=memes" className="underline">Library → My Memes</Link>.</>,
               ],
-              onDownload: () => askBefore(() => { void downloadPicture(meme.imageUrl, `overhype-${slug}.jpg`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); }),
+              onDownload: () => askBefore(download),
               isPublic: meme.isPublic,
               canMakePrivate: can("meme_private_visibility"),
               onSetPublic: (next) => { void handleSetPublic(next); },
               onRequestUpgrade: () => setUpgradeOpen(true),
               onDelete: () => handleDelete(),
+              moreControls: maxItControl,
             }}
           />
+          {viewer !== "maker" && <div className="mt-4">{maxItControl}</div>}
+          </>
         }
         footer={
           <div className="flex items-center gap-4">
@@ -281,6 +309,15 @@ export default function MemePage() {
         fallbackPermalink={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${slug}`}
       />
       <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-meme" />
+      <PictureModal
+        open={fullOpen}
+        onOpenChange={setFullOpen}
+        title={meme.maxed ? "This meme, maxed" : "This meme"}
+        description={meme.factText || "A meme"}
+        src={fullUrl}
+        alt={meme.factText || "Meme"}
+        testId="meme-full-view"
+      />
     </Layout>
   );
 }

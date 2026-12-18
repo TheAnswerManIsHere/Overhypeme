@@ -179,6 +179,8 @@ interface MyMemeItem {
   madeWithAi?: boolean;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
+  /** "Max it" made its larger file (PLAN_PHASE17_MEME_MAXIT.md): the "Maxed" label. */
+  maxed?: boolean;
 }
 
 export default function Library() {
@@ -680,6 +682,7 @@ export default function Library() {
                         factId={meme.factId}
                         createdAt={meme.createdAt}
                         madeWithAi={meme.madeWithAi === true}
+                        maxed={meme.maxed === true}
                         onDelete={() => deleteMeme(meme.permalinkSlug)}
                         onChanged={() => void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] })}
                         footer={<>
@@ -767,6 +770,14 @@ function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; mo
 
 const KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "Generated image", meme: "Meme" };
 
+/**
+ * What a deleted item's picture view opens: a meme's full representation, the larger file once Max it
+ * published one (PLAN_PHASE17_MEME_MAXIT.md D9); every other kind, the picture itself.
+ */
+function deletedItemFullSrc(item: DeletedItem): string {
+  return item.kind === "meme" ? `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/full` : deletedItemSrc(item);
+}
+
 /** Where a deleted item's picture is read from; its owner may still see it until it is removed. */
 function deletedItemSrc(item: DeletedItem): string {
   switch (item.kind) {
@@ -848,7 +859,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
               return (
                 <div key={id} className="bg-card border-2 border-border rounded-sm overflow-hidden flex flex-col">
                   {/* Tap: the picture whole, in the site's own modal (Phase 17, increment 4). */}
-                  <ImageCard src={deletedItemSrc(item)} alt={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
+                  <ImageCard src={deletedItemSrc(item)} modalSrc={deletedItemFullSrc(item)} alt={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
                     noun={KIND_LABEL[item.kind].toLowerCase()} modalTitle={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
                     madeWithAi={item.kind === "generated" || (item.kind === "meme" && item.madeWithAi === true)}
                     className="[&>div]:border-0 [&>div]:rounded-none" testId="deleted-item-open" />
