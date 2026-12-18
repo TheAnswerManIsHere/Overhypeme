@@ -75,8 +75,8 @@ type MemberPictureErrorCode =
   | "temporarily_unavailable"
   | "ai_paused"
   | "look_members_only"
-  | "photo_too_small"
-  | "photo_size_unreadable"
+  | typeof PHOTO_TOO_SMALL_CODE
+  | typeof PHOTO_SIZE_UNREADABLE_CODE
   | (typeof SOMEONE_ELSE_REFUSALS)[keyof typeof SOMEONE_ELSE_REFUSALS]["error"];
 
 /** A request refused with a reason a person can act on. `status` is the HTTP status a route sends. */
@@ -519,7 +519,7 @@ async function prepareReference(make: () => Promise<string>, userId: string): Pr
  * request to use the photo (plan PLAN_MIN_PHOTO_SIZE.md, C9).
  */
 export async function assertPhotoBigEnoughForAi(uploadKey: string): Promise<void> {
-  const verdict = await storedPhotoVerdict(uploadKey, { persist: true });
+  const verdict = await storedPhotoVerdict(uploadKey);
   if (verdict.state === "too_small") throw new MemberPictureError(PHOTO_TOO_SMALL_CODE, PHOTO_TOO_SMALL_MESSAGE, 422);
   if (verdict.state === "unreadable") throw new MemberPictureError(PHOTO_SIZE_UNREADABLE_CODE, PHOTO_SIZE_UNREADABLE_MESSAGE, 503);
 }

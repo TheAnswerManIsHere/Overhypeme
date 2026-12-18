@@ -23,6 +23,14 @@ export function isPhotoSizeKnown(width: number | null | undefined, height: numbe
   return typeof width === "number" && typeof height === "number" && width > 0 && height > 0;
 }
 
+/** A photo's width and height in pixels, as shown (an animation's canvas). */
+export interface PhotoSize { width: number; height: number }
+
+/** Whether a known size is under the minimum on its shorter side. Exactly the minimum passes. */
+export function isUnderPhotoMinimum(size: PhotoSize): boolean {
+  return Math.min(size.width, size.height) < MIN_PHOTO_SHORT_SIDE_PX;
+}
+
 /** Whether a photo of this size meets the minimum. An unknown size does not: it is measured first. */
 export function meetsPhotoMinimum(width: number | null | undefined, height: number | null | undefined): boolean {
   return isPhotoSizeKnown(width, height) && Math.min(width as number, height as number) >= MIN_PHOTO_SHORT_SIDE_PX;

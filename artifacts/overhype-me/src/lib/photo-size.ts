@@ -3,16 +3,17 @@
  * @subsystem studio
  */
 import {
-  MIN_PHOTO_SHORT_SIDE_PX,
   PHOTO_SIZE_UNREADABLE_CODE,
   PHOTO_SIZE_UNREADABLE_MESSAGE,
   PHOTO_TOO_SMALL_CODE,
   PHOTO_TOO_SMALL_MESSAGE,
+  isUnderPhotoMinimum,
+  type PhotoSize,
 } from "@workspace/api-zod";
 import { FailedRequest, failureOf } from "@/lib/failure-copy";
 import { imageTypeOf } from "./image-types";
 
-export interface PhotoSize { width: number; height: number }
+export type { PhotoSize };
 
 /** Decode the file in an <img> and read its size (an animation's canvas); null when the browser cannot read it. */
 function decodedSize(file: Blob): Promise<PhotoSize | null> {
@@ -68,10 +69,8 @@ export async function readPhotoSize(file: File): Promise<PhotoSize | null> {
   return null;
 }
 
-/** Whether a size is under the minimum on its shorter side. Exactly the minimum passes. */
-export function isUnderMinimum(size: PhotoSize): boolean {
-  return Math.min(size.width, size.height) < MIN_PHOTO_SHORT_SIDE_PX;
-}
+/** Whether a size is under the minimum on its shorter side: the one rule, from photoMinimum.ts. */
+export const isUnderMinimum = isUnderPhotoMinimum;
 
 /** The refusal a too-small photo meets in the browser, in the server's own shape, so every surface words it the same. */
 export function photoTooSmallFailure(): FailedRequest {

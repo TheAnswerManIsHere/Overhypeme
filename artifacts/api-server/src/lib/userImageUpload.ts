@@ -658,12 +658,8 @@ export async function processAndStoreUserUpload(
       if (reencoded.length > MAX_UPLOAD_BYTES) return tooLarge(res);
       storedBytes = reencoded;
       storedContentType = normalizedContentType;
+      // Measured only to record it: screenUpload already held the photo to the minimum.
       const size = await measureImageBytes(reencoded);
-      // The probe of what is stored checks the minimum again.
-      if (size && isUnderMinimum(size)) {
-        res.status(422).json(photoTooSmallBody());
-        return null;
-      }
       probed = { width: size?.width ?? 0, height: size?.height ?? 0, isLowRes: false, fileSizeBytes: reencoded.length };
     } else {
       let jpeg = buffer;

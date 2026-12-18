@@ -6,17 +6,16 @@ import sharp, { type Metadata } from "sharp";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  MIN_PHOTO_SHORT_SIDE_PX,
   PHOTO_SIZE_UNREADABLE_CODE,
   PHOTO_SIZE_UNREADABLE_MESSAGE,
   PHOTO_TOO_SMALL_CODE,
   PHOTO_TOO_SMALL_MESSAGE,
   isPhotoSizeKnown,
+  isUnderPhotoMinimum,
+  type PhotoSize,
 } from "@workspace/api-zod";
 import { ObjectStorageService } from "./objectStorage";
 import { memberRefusal } from "./memberRefusal";
-
-export interface PhotoSize { width: number; height: number }
 
 /**
  * The size an image is shown at, from sharp's metadata. With every frame
@@ -31,10 +30,8 @@ export function displayedSize(meta: Metadata): PhotoSize | null {
   return (meta.orientation ?? 1) >= 5 ? { width: height, height: width } : { width, height };
 }
 
-/** Whether a known size is under the minimum on its shorter side. Exactly the minimum passes. */
-export function isUnderMinimum(size: PhotoSize): boolean {
-  return Math.min(size.width, size.height) < MIN_PHOTO_SHORT_SIDE_PX;
-}
+export { isUnderPhotoMinimum as isUnderMinimum };
+export type { PhotoSize };
 
 /** Read an image's displayed size from its bytes; null when the bytes do not read as an image. */
 export async function measureImageBytes(bytes: Buffer): Promise<PhotoSize | null> {
@@ -57,19 +54,19 @@ export function photoSizeUnreadableBody(): Record<string, unknown> {
 
 const storage = new ObjectStorageService();
 
-/** Test seam: replaces reading the stored original's bytes. */
-let readStoredBytes: (objectPath: string) => Promise<Buffer> = async (objectPath) => {
+const defaultReader = async (objectPath: string): Promise<Buffer> => {
   const file = await storage.getObjectEntityFile(objectPath);
   const res = await storage.downloadObject(file);
   return Buffer.from(await res.arrayBuffer());
 };
+let readStoredBytes = defaultReader;
+/** Test seam: replaces reading the stored original's bytes; null restores it. */
 export function __setStoredBytesReaderForTest(reader: ((objectPath: string) => Promise<Buffer>) | null): void {
-  readStoredBytes = reader ?? (async (objectPath) => {
-    const file = await storage.getObjectEntityFile(objectPath);
-    const res = await storage.downloadObject(file);
-    return Buffer.from(await res.arrayBuffer());
-  });
+  readStoredBytes = reader ?? defaultReader;
 }
+
+/** An upload row whose size is unknown: recorded as 0 × 0 (older profile photos). */
+const UNKNOWN_SIZE = sql`(width IS NULL OR width <= 0 OR height IS NULL OR height <= 0)`;
 
 /**
  * Measure a stored upload whose recorded size is unknown: its provenance
@@ -82,8 +79,8 @@ export async function measureStoredUpload(objectPath: string): Promise<PhotoSize
     WHERE object_path = ${objectPath} AND width > 0 AND height > 0
     ORDER BY created_at DESC LIMIT 1
   `);
-  const row = prov.rows[0] as { width: number; height: number } | undefined;
-  if (row && isPhotoSizeKnown(row.width, row.height)) return { width: row.width, height: row.height };
+  const row = prov.rows[0] as unknown as PhotoSize | undefined;
+  if (row) return { width: row.width, height: row.height };
   try {
     return await measureImageBytes(await readStoredBytes(objectPath));
   } catch {
@@ -99,7 +96,7 @@ export async function measureStoredUpload(objectPath: string): Promise<PhotoSize
 export async function recordMeasuredSize(objectPath: string, size: PhotoSize): Promise<boolean> {
   const res = await db.execute(sql`
     UPDATE upload_image_metadata SET width = ${size.width}, height = ${size.height}
-    WHERE object_path = ${objectPath} AND (width IS NULL OR width <= 0 OR height IS NULL OR height <= 0)
+    WHERE object_path = ${objectPath} AND ${UNKNOWN_SIZE}
   `);
   return (res.rowCount ?? 0) > 0;
 }
@@ -113,7 +110,7 @@ export type StoredPhotoVerdict = { state: "ok"; size: PhotoSize } | { state: "to
  * measured, and recorded when `persist` is set: the listing never sets it,
  * since support staff may read it with look-only access (plan, C9).
  */
-export async function storedPhotoVerdict(objectPath: string, opts: { persist: boolean }): Promise<StoredPhotoVerdict> {
+export async function storedPhotoVerdict(objectPath: string, opts: { persist: boolean } = { persist: true }): Promise<StoredPhotoVerdict> {
   const rows = await db.execute(sql`SELECT width, height FROM upload_image_metadata WHERE object_path = ${objectPath} LIMIT 1`);
   const row = rows.rows[0] as { width: number | null; height: number | null } | undefined;
   let size: PhotoSize | null = row && isPhotoSizeKnown(row.width, row.height) ? { width: row.width!, height: row.height! } : null;
@@ -122,7 +119,14 @@ export async function storedPhotoVerdict(objectPath: string, opts: { persist: bo
     if (!size) return { state: "unreadable" };
     if (opts.persist && row) await recordMeasuredSize(objectPath, size);
   }
-  return isUnderMinimum(size) ? { state: "too_small", size } : { state: "ok", size };
+  return isUnderPhotoMinimum(size) ? { state: "too_small", size } : { state: "ok", size };
+}
+
+/** The HTTP refusal a verdict means for a route, or null when the photo may be used. */
+export function refusalForVerdict(verdict: StoredPhotoVerdict): { status: number; body: Record<string, unknown> } | null {
+  if (verdict.state === "too_small") return { status: 422, body: photoTooSmallBody() };
+  if (verdict.state === "unreadable") return { status: 503, body: photoSizeUnreadableBody() };
+  return null;
 }
 
 export interface SizeBackfillCounts { selected: number; written: number; wouldWrite: number; skipped: number; failed: number }
@@ -143,7 +147,7 @@ export async function backfillUploadSizes(opts: { apply: boolean; batch?: number
   for (;;) {
     const rows = await db.execute(sql`
       SELECT object_path FROM upload_image_metadata
-      WHERE (width IS NULL OR width <= 0 OR height IS NULL OR height <= 0) AND object_path > ${after}
+      WHERE ${UNKNOWN_SIZE} AND object_path > ${after}
       ORDER BY object_path LIMIT ${batch}
     `);
     const paths = (rows.rows as { object_path: string }[]).map((r) => r.object_path);
