@@ -217,7 +217,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
           {o.isOwner && !retained && <OverhypeMaxIt slug={o.slug} maxIt={o.maxIt} onDownloadCurrent={download} />}
           {/* Locked controls stay, greyed, under one Legendary offer naming each (#1995). */}
           {o.isOwner && <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad}
-            offer={<OverhypeLegendaryOffer maxIt={!retained && maxItLocked(o.maxIt)} redo={redoLocked(o.redo)} />} />}
+            offer={<OverhypeLegendaryOffer private={!retained && o.canMakePrivate !== true} maxIt={!retained && maxItLocked(o.maxIt)} redo={redoLocked(o.redo)} />} />}
           </>
         }
         footer={
