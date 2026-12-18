@@ -151,10 +151,14 @@ beside the eval run rather than inside it (plan
   submission; a re-run replaces the cell's id and never the reservation's. A
   storage failure keeps the vendor's URL and its retry stores that image
   again; a render failure gets one re-run, which the next render run takes.
-- **A restart never repeats a paid call.** A panel is marked `planning`
-  before its planner call, and a cell's request settings are written before
-  its submission; a job that resumes to find the marker without a result
-  fails as ambiguous and keeps its reservation, rather than calling again.
+- **A restart does not repeat a paid call.** Preparation makes no model
+  call, so a resumed one compiles again at no cost; `planning` is now only a
+  leftover state from the retired planner, failed as ambiguous if found. A
+  cell's request settings are written before its submission; a job that
+  resumes to find them with no fal request id fails as ambiguous and keeps
+  its reservation, rather than calling again. The exception is a resumed
+  job overlapping an admin's retry of the same cell, which can submit twice
+  (Issue #2012; `architecture-map.md`, *Async jobs and queues*).
 - **The Eval page** (`/admin/eval`; plan `docs/plans/PLAN_EVAL_PAGE.md`,
   approved 2026-11-13) has two tabs, *Evaluate Models* and *Evaluate
   Prompts* (`?tab=models|prompts`), each a wizard (`EvaluationWizard.tsx`):
