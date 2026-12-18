@@ -51,11 +51,12 @@ export async function copySourcesOf(executor: SqlExecutor, paths: readonly strin
 export async function expandCopiesForDestruction(
   tx: SqlExecutor,
   removedSources: readonly string[],
-): Promise<{ copyFiles: string[] }> {
-  if (removedSources.length === 0) return { copyFiles: [] };
+): Promise<{ copyFilesBySource: Map<string, string[]> }> {
+  const copyFilesBySource = new Map<string, string[]>();
+  if (removedSources.length === 0) return { copyFilesBySource };
   const list = sql.join(removedSources.map((p) => sql`${p}`), sql`, `);
   const published = await tx.execute(sql`
-    DELETE FROM picture_copies WHERE source_object_path IN (${list}) RETURNING object_path`);
+    DELETE FROM picture_copies WHERE source_object_path IN (${list}) RETURNING source_object_path, object_path`);
   const pending = await tx.execute(sql`
     UPDATE picture_copy_attempts SET state = 'abandoned', abandoned_at = now(), updated_at = now(),
       failure = coalesce(failure, 'its source was removed')
@@ -69,6 +70,9 @@ export async function expandCopiesForDestruction(
       ON CONFLICT (path) WHERE done_at IS NULL DO NOTHING`);
   }
   // A published attempt's row stays as the record of what was made; its file goes with the copy row's.
-  const files = (published.rows as { object_path: string | null }[]).map((r) => r.object_path).filter((p): p is string => Boolean(p));
-  return { copyFiles: files };
+  for (const r of published.rows as { source_object_path: string; object_path: string | null }[]) {
+    if (!r.object_path) continue;
+    copyFilesBySource.set(r.source_object_path, [...(copyFilesBySource.get(r.source_object_path) ?? []), r.object_path]);
+  }
+  return { copyFilesBySource };
 }

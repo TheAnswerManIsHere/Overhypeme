@@ -76,8 +76,14 @@ export async function destroyStoredFiles(tx: Executor, storage: Pick<ObjectStora
   const keep = await protectedPaths(tx, [...new Set([...paths, ...copies.values()])]);
   const kept = paths.filter((p) => keep.has(p) || keep.has(copies.get(p) ?? ""));
   const removed = paths.filter((p) => !kept.includes(p));
-  const { copyFiles } = await expandCopiesForDestruction(tx, removed.filter((p) => !copies.has(p)));
-  await Promise.all([...new Set([...removed, ...copyFiles])].map((p) => storage.deleteObject(p)));
+  const { copyFilesBySource } = await expandCopiesForDestruction(tx, removed.filter((p) => !copies.has(p)));
+  // The expansion adds files, never concurrency: each path the caller named is deleted with its copies
+  // strictly one after another, copies first, so a caller that deletes one file at a time (child-safety
+  // disposal) still has one deletion in flight and none starts after a failure. The caller's own paths
+  // keep the concurrency they always had.
+  await Promise.all(removed.map(async (p) => {
+    for (const f of [...(copyFilesBySource.get(p) ?? []), p]) await storage.deleteObject(f);
+  }));
   return { kept };
 }
 

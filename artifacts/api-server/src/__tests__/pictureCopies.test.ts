@@ -23,6 +23,8 @@ import { createSession, type SessionData } from "../lib/auth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { finishAndStore } from "../lib/provenance/records.js";
 import { makeCopy, makeCopiesOf, __setCopyStoreForTest } from "../lib/pictureCopies/maker.js";
+import { __setCopyFileForTest } from "../lib/pictureCopies/serve.js";
+import { destroyStoredFiles } from "../lib/reports/preservation.js";
 import { recoverCopyAttempts, dryRunMemberUploads, backfillMemberUploads, inAutomaticScope, __setObjectExistsForTest } from "../lib/pictureCopies/work.js";
 import { parseSizeParam, resizeForSize, withinBound } from "../lib/pictureCopies/sizes.js";
 import { copySourceOf } from "../lib/pictureCopies/paths.js";
@@ -385,6 +387,73 @@ describe("lifecycle: no copy outlives its source (Testing Plan 4)", () => {
     assert.equal(empty.discharged, 1);
     [row] = await db.select().from(pictureCopyAttemptsTable).where(eq(pictureCopyAttemptsTable.id, a!.id));
     assert.ok(row!.dischargedAt);
+  });
+});
+
+describe("round 1: deletion stays one at a time; a copy that cannot be prepared falls back; each representation its own validator", () => {
+  it("a source is deleted with its copies one after another, copies first, and a failure stops the chain and rolls back", async () => {
+    const owner = await member();
+    const src = await upload(owner, solidJpeg(1000, 800));
+    await makeCopiesOf(src);
+    const copyPaths = (await db.select().from(pictureCopiesTable).where(eq(pictureCopiesTable.sourceObjectPath, src))).map((r) => r.objectPath).filter(Boolean) as string[];
+    assert.equal(copyPaths.length, 3);
+    let inFlight = 0, maxInFlight = 0;
+    const calls: string[] = [];
+    const failing = {
+      deleteObject: async (p: string) => {
+        calls.push(p);
+        inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 15));
+        inFlight--;
+        if (calls.length === 2) throw new Error("storage refused");
+      },
+    };
+    await assert.rejects(db.transaction((tx) => destroyStoredFiles(tx, failing, [src])), /storage refused/);
+    assert.equal(maxInFlight, 1, "one deletion in flight at a time");
+    assert.equal(calls.length, 2, "nothing starts after the failure");
+    assert.ok(!calls.slice(0, 2).includes(src), "copies go before their source");
+    assert.equal((await db.select().from(pictureCopiesTable).where(eq(pictureCopiesTable.sourceObjectPath, src))).length, 3, "the copy rows roll back with the failure");
+    // The next run completes, copies first and the source last.
+    const order: string[] = [];
+    await db.transaction((tx) => destroyStoredFiles(tx, { deleteObject: async (p: string) => { order.push(p); await storage.deleteObject(p); } }, [src]));
+    assert.equal(order[order.length - 1], src);
+    assert.deepEqual(new Set(order.slice(0, -1)), new Set(copyPaths));
+    assert.equal(await exists(src), false);
+  });
+
+  it("a ready copy whose download cannot be prepared is answered with the source, no-store, and its row survives", async () => {
+    const owner = await member();
+    const src = await upload(owner, solidJpeg(1000, 800), { visibility: "public" });
+    await makeCopy(src, "tile");
+    __setCopyFileForTest(async () => ({ getMetadata: async () => { throw new Error("metadata read failed"); } }) as never);
+    try {
+      const res = await request(app()).get(`/storage/objects${src.replace(/^\/objects/, "")}?size=tile`).buffer(true);
+      assert.equal(res.status, 200);
+      assert.deepEqual(Buffer.from(res.body), await readStored(src));
+      assert.match(String(res.headers["cache-control"]), /no-store/);
+    } finally {
+      __setCopyFileForTest(null);
+    }
+    assert.ok((await copyRow(src, "tile"))?.objectPath, "a transient failure does not retire the copy");
+  });
+
+  it("a sized response carries its own representation's validator and answers a matching If-None-Match; an unsized one carries none", async () => {
+    const owner = await member();
+    const src = await upload(owner, solidJpeg(1000, 800), { visibility: "public" });
+    const url = `/storage/objects${src.replace(/^\/objects/, "")}`;
+    const [srcRec] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, src));
+    const fallback = await request(app()).get(`${url}?size=tile`);
+    assert.equal(fallback.headers["etag"], `"${srcRec!.sha256}"`, "the fallback validates as the source");
+    await makeCopy(src, "tile");
+    const tile = (await copyRow(src, "tile"))!;
+    const ready = await request(app()).get(`${url}?size=tile`);
+    assert.equal(ready.headers["etag"], `"${tile.sha256}"`, "the copy validates as itself, never as the source");
+    const again = await request(app()).get(`${url}?size=tile`).set("if-none-match", `"${tile.sha256}"`);
+    assert.equal(again.status, 304);
+    const stale = await request(app()).get(`${url}?size=tile`).set("if-none-match", `"${srcRec!.sha256}"`);
+    assert.equal(stale.status, 200, "a validator for another representation does not match");
+    const unsized = await request(app()).get(url);
+    assert.equal(unsized.headers["etag"], undefined);
   });
 });
 

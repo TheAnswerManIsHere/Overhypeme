@@ -19,7 +19,7 @@ import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { memberRefusal } from "../lib/memberRefusal";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
 import { copySourceOf } from "../lib/pictureCopies/paths";
-import { chooseRepresentation } from "../lib/pictureCopies/serve";
+import { answerConditional, chooseRepresentation } from "../lib/pictureCopies/serve";
 
 export { getUploadImageMetadata } from "../lib/userImageUpload";
 export type { UploadImageMetadata } from "../lib/userImageUpload";
@@ -213,29 +213,43 @@ router.get("/storage/objects/*path", async (req: AuthenticatedRequest, res: Resp
     });
 
     // The source's decision above ran unchanged; only now is the representation chosen. A ready copy gets
-    // the cache decision the source gets; a fallback (the source, while an applicable copy is not ready) is
-    // never stored by any cache.
-    const representation = sized.size ? await chooseRepresentation(objectPath, sized.size) : { kind: "source" as const };
-    const servedFile = representation.kind === "copy" ? representation.file : objectFile;
-    const response = await objectStorageService.downloadObject(servedFile, isPublic ? 86400 : 3600);
+    // the cache decision the source gets; a fallback (the source, while an applicable copy is not ready or
+    // could not be prepared) is never stored by any cache. A copy arrives with its download prepared, so a
+    // failure before any byte is sent has already fallen back.
+    const ttl = isPublic ? 86400 : 3600;
+    const representation = sized.size ? await chooseRepresentation(objectPath, sized.size, ttl) : null;
+
+    const setCache = () => {
+      if (representation?.kind === "fallback") {
+        setNoStore(res);
+        if (isPublic && access !== "serve-uncached") setPublicCors(res);
+      } else if (access === "serve-uncached") {
+        // Its owner looking at it in Recently deleted, or a private meme's file: never into a shared cache.
+        setNoStore(res);
+      } else if (isPublic) {
+        setPublicCache(res, CACHE.PUBLIC_OBJECT);
+        setPublicCors(res);
+      } else {
+        res.setHeader("Cache-Control", CACHE.PRIVATE_OBJECT);
+      }
+    };
+
+    // A sized response carries its own representation's validator, answered after the selection. An
+    // unsized one is exactly as before.
+    if (representation) {
+      setCache();
+      if (answerConditional(req, res, representation)) return;
+    }
+
+    const response = representation?.kind === "copy"
+      ? representation.download
+      : await objectStorageService.downloadObject(objectFile, ttl);
 
     res.status(response.status);
     response.headers.forEach((value, key) => {
       if (key.toLowerCase() !== "cache-control") res.setHeader(key, value);
     });
-
-    if (representation.kind === "fallback") {
-      setNoStore(res);
-      if (isPublic && access !== "serve-uncached") setPublicCors(res);
-    } else if (access === "serve-uncached") {
-      // Its owner looking at it in Recently deleted, or a private meme's file: never into a shared cache.
-      setNoStore(res);
-    } else if (isPublic) {
-      setPublicCache(res, CACHE.PUBLIC_OBJECT);
-      setPublicCors(res);
-    } else {
-      res.setHeader("Cache-Control", CACHE.PRIVATE_OBJECT);
-    }
+    setCache();
 
     await sendStorageBody(res, response.body, { route: req.path });
   } catch (error) {

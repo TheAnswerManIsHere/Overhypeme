@@ -26,7 +26,7 @@ import { requireAdmin } from "./admin";
 import { bounded, pageQuery, text, textId, userIdParams } from "../lib/adminInputBounds";
 import { z } from "zod";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
-import { chooseRepresentation } from "../lib/pictureCopies/serve";
+import { answerConditional, chooseRepresentation } from "../lib/pictureCopies/serve";
 
 const router: IRouter = Router();
 
@@ -94,8 +94,10 @@ router.get("/admin/users/:id/content/image", requireAdmin, bounded({
       if (await childSafetyRefusesPath(path)) { res.status(404).json({ error: "image_not_found" }); return; }
       try {
         const source = await storage.getObjectEntityFile(path);
-        const representation = sized.size ? await chooseRepresentation(path, sized.size) : null;
-        const response = await storage.downloadObject(representation?.kind === "copy" ? representation.file : source, 0);
+        // A copy arrives with its download prepared; a failure preparing it has already fallen back to the source.
+        const representation = sized.size ? await chooseRepresentation(path, sized.size, 0) : null;
+        if (representation && answerConditional(req, res, representation)) return;
+        const response = representation?.kind === "copy" ? representation.download : await storage.downloadObject(source, 0);
         if (!response.ok) continue;
         res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
         if (response.body) await pipeline(Readable.fromWeb(response.body as never), res);
