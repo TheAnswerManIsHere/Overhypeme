@@ -144,12 +144,16 @@ deliberately excludes them and points here instead.
   — `fast` / `render` / `bulk` / `ai_meme_backfill` — each with its
   own poll timer, closure-local re-entrancy guard, claim-query queue filter,
   and concurrency bound, so a busy lane can never block another's progress:
-  - `fast` — `fact_send_back`, `projection_repair` (pure-DB admin actions).
+  - `fast` — no queue today: its two pure-database admin queues,
+    `fact_send_back` and `projection_repair`, were retired with their jobs
+    (migrations 0151 and 0160).
   - `render` — `image_prompt_generation`, `image_generation` (single-item,
     moderator-watched renders).
   - `bulk` (default for any queue that doesn't set `{ lane }`) — `enrichment`,
-    `fact_enrichment_backfill`, `fact_character_fill`, `fact_visual_concepts`,
-    `email`, `review_render_scenarios_prepare`.
+    `fact_visual_concepts`, `email`, and the rest of the registered queues.
+    `fact_enrichment_backfill`, `fact_character_fill` (migration 0160) and
+    `review_render_scenarios_prepare` (migration 0171) were retired with
+    their jobs.
   (The `ai_meme_backfill` lane went with the legacy AI-background
   generator's queue in fact lifecycle 3.2d; migration 0169 deleted the jobs
   left on it.)
@@ -219,8 +223,11 @@ deliberately excludes them and points here instead.
   **Reclaim:** a leased row whose lease has lapsed goes back once its queue's
   `fastReclaim` is on, otherwise not before `RECOVER_STUCK_CUTOFF_MIN = 30`
   minutes after its claim. The switch is on, with `recoveryProtocol: 1`, for
-  every queue: the two render queues since increment 2 (Issue #1015), and every
-  other since increment 3 (Issue #1024). Increment 3's queues register
+  the two render queues since increment 2 (Issue #1015), and for every queue
+  registered since increment 3 (Issue #1024) except two: `ncmec_submit`,
+  which deliberately waits the full interval before another run may take a
+  case (`moderation.ncmecWorker.test.ts`), and the operations drill, which
+  stands in for a wedged job. Increment 3's queues register
   `RESUMES_FROM_CHECKPOINTS`, and email registers its own. A row claimed by a
   release before leases (no token) keeps the old 30-minute rule on
   `updated_at`. A reclaimed row of a queue that declares a `recoveryProtocol`,
@@ -258,20 +265,34 @@ deliberately excludes them and points here instead.
   repair (`projection_repair`) and the fact-enrichment backfill
   (`fact_enrichment_backfill`, both PR #1140; migration 0160), and scenario
   prepare (`review_render_scenarios_prepare`, PR #1297; migration 0171). The
-  two comparison queues (`comparison/runs.ts`) are safe to re-run as they are.
-  A reclaimed row is claimed again with its `attempts` unchanged (attempts
-  count a handler's outcome, never a claim), so their `maxAttempts: 1` does
-  not fail a resumed job. *Prepare* makes no model call: a re-run finds the
-  panel `preparing`, compiles it again for nothing, releases its reservation
-  again (the same write), and records the panel `prepared` and queues its
-  waiting cells in one fenced transaction; a panel already `prepared` returns
-  `not in flight`. *Render* never pays twice. A cell whose submission marker
-  (`requestSettings`) is set with no fal request id is failed as possibly
-  submitted, never resubmitted. One with an id polls that same request.
-  Settlement writes only a reservation still `reserved`. The one repeatable
-  effect is storing the image: a stop after the store and before the cell is
-  marked `rendered` stores it again under a new timestamped path, leaving
-  one unused copy in storage and no second charge.
+  two comparison queues (`comparison/runs.ts`) re-run their own job safely,
+  but not alongside a retry, which Issue #2012 fixes.
+  *Their own job, re-run.* A reclaimed row is claimed again with its
+  `attempts` unchanged (attempts count a handler's outcome, never a claim),
+  so their `maxAttempts: 1` does not fail a resumed job. Prepare makes no
+  model call: a re-run finds the panel `preparing`, compiles it again for
+  nothing, releases its reservation again (the same write), and records the
+  panel `prepared` and queues its waiting cells in one fenced transaction; a
+  panel no longer `preparing` returns `not in flight`. Render never pays
+  twice. A cell whose submission marker (`requestSettings`) is set with no
+  fal request id on the cell is failed as possibly submitted, never
+  resubmitted (David, 2026-11-07), unless its latest request was refused
+  before sending by the AI pause, which provably sent nothing, so it
+  submits. A cell with an id polls that same request, and settlement writes
+  only a reservation still `reserved`. What a re-run can repeat, at no
+  charge: storing the image again under a new timestamped path, with its own
+  tracing record (a stop after the store and before the cell is marked
+  `rendered`); and the recorded finish time, which counts the stoppage
+  (David, 2026-11-10, `decisions.md`: a resumed job keeps its first send
+  time).
+  *What is still open (Issue #2012).* A job that finds its item already
+  finished returns before it closes the run, so a stop at that point can
+  leave the run's record `running`. A Retry picture or Retry scene creates a
+  different job for the same cell or panel and sets it in flight again; an
+  interrupted job reclaimed in the same minutes takes the item as its own.
+  It can then fail a cell the retry is drawing, settle a second reservation
+  for one picture, or, if both start in the same moment, submit to fal
+  twice.
   **Every AI text call checks ownership at the one dispatch point**
   (`callUtilityLLM`, Issue #1010) and carries the run's abort signal; a
   helper that absorbs its own failures lets the refusal through
