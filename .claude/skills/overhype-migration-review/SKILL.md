@@ -26,6 +26,11 @@ processing signatures, or bulk data reprocessing).
   ([`migrations-and-backfills.md`, *How a database receives a change*](../../../docs/engineering/migrations-and-backfills.md#how-a-database-receives-a-change));
   and the `drizzle-kit generate` snapshot is broken, so don't rely on the
   generator.
+- **Publish order.** A data step that reads a table or column the same
+  release drops, in that migration or a later one, loses its source at publish, because
+  Replit's generated migration drops it first; the PR names a one-off publish
+  instruction
+  ([`migrations-and-backfills.md`, *How a database receives a change*](../../../docs/engineering/migrations-and-backfills.md#how-a-database-receives-a-change)).
 - **Observability counts.** Broad data changes expose processed/succeeded/failed/
   skipped/no-op counts; surface async work with per-item + aggregate status.
 - **Human-decision preservation.** Bulk jobs must not silently overwrite manual

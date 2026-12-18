@@ -221,7 +221,13 @@ also sends itself one harmless test event through Stripe, to prove Stripe's
 messages still arrive (see [chapter 11](./11-admin-console.md#watching-the-machinery));
 one of those that went missing is labelled in this list as the delivery
 check's test event, not a member's payment, and so is its line in the
-Payment history once an admin has re-sent it. The admin dashboard's
+Payment history once an admin has re-sent it. That Payment history
+lists every check against Stripe, re-sent missed event, repair and offers
+apply, newest first: five at
+first, Show more for the rest already loaded and then Show older.
+Opening a record shows everything it holds in words, each Stripe id linking
+to that object in Stripe's dashboard in the record's own mode; a record that
+never recorded its mode shows the id without a link. The admin dashboard's
 "Needs you" list shows payment items waiting and the past week's automatic
 fixes.
 

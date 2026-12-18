@@ -71,7 +71,10 @@ test("a production-mode account: register, verify, act, sign out, recover the pa
   await page.getByPlaceholder("Min 8 characters").fill(FIRST_PASSWORD);
   await page.getByRole("button", { name: /create account/i }).click();
   await expect(page.getByRole("heading", { name: "CHECK YOUR EMAIL" })).toBeVisible();
-  expect(new URL(page.url()).pathname, "registering shows the notice in place, with no redirect").toBe("/signup");
+  // One screen, not two: registering goes straight to the "Check your email" screen, with no
+  // check-your-email panel of the sign-up page's own shown first.
+  await expect(page, "registering lands on the one Check your email screen").toHaveURL(/\/check-email\?returnTo=/);
+  await expect(page.getByText(/continue browsing/i)).toHaveCount(0);
 
   // The production session cookie — Secure, SameSite=None, HttpOnly — is kept on a local origin.
   const sid = (await context.cookies()).find((c) => c.name === "sid");

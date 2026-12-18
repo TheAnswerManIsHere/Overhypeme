@@ -114,8 +114,10 @@ contradiction — they belong to different runners.
 
 - **Per-worker databases (default).** The runner builds one structure-only
   *template* database for the run (`CREATE DATABASE … TEMPLATE template0` +
-  `CREATE EXTENSION vector` + the `public` DDL, structure only, + the boot-time
-  engine-catalogue seed), locks it, then gives each shard its own fast
+  `CREATE EXTENSION vector` + the `public` DDL, structure only, + the rows of
+  the reference tables in `_TD_REFERENCE_TABLES`
+  (`artifacts/api-server/scripts/lib/test-db.sh`) + the migration ledger),
+  locks it, then gives each shard its own fast
   `CREATE DATABASE … TEMPLATE` clone. Each worker runs against its **own**
   database, so global-state tests can't race each other.
 - **Per-schema (fallback).** When `CREATE DATABASE` is denied, each shard instead
@@ -129,7 +131,8 @@ contradiction — they belong to different runners.
   over the ceiling is almost always waiting on a real production timer with no
   test clock installed: install the module's seam (for example
   `__setRecoveryClockForTest`) rather than raising the ceiling.
-- **No dev/prod data is copied** — only structure. Tests that need rows (facts,
+- **No dev/prod data is copied** — only structure and those reference rows,
+  taken from the test database's own migrated `public` schema. Tests that need rows (facts,
   pricing, moderation state, enrichment JSON, …) must create them explicitly in the
   test or a focused factory/helper.
 
@@ -816,7 +819,8 @@ outright (`docs/ai-context/decisions.md`).
   `overhype_db_test` database — see the job's "Prepare database" step for why
   that separation is a correctness requirement, not tidiness.
 - **`Frontend Test`** — the `@workspace/overhype-me` vitest suite (jsdom; no
-  server or DB).
+  server or DB), at vitest's default worker count. A 4th worker made it slower
+  on GitHub's runners (CI Phase 2b, Issue #1971; the reason is in `build.yml`).
 - **`E2E Smoke`** — the Playwright suites against the real dev stack
   (api-server + Vite): route-load smoke (the regression net for the
   crash/reload-loop bug class), admin surfaces, described screens, test

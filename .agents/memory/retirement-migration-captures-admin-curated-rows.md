@@ -20,3 +20,10 @@ rows into `feature_permissions_migration_log.deleted_rows` (one row per
 migration, `migration_name` set to the migration's tag) in the same `DO`
 block, then delete. Count-only notices are for rows nothing curated. Test it:
 the migration test asserts the captured JSON holds the deleted rows' values.
+
+**One case the capture cannot cover by itself.** On production, Replit's
+publish applies its own generated migration before the runner, so a table or
+column the release drops is gone before the capture can read it. A retirement
+migration that reads what the same release drops names a one-off publish
+instruction
+([`migrations-and-backfills.md`, *How a database receives a change*](../../docs/engineering/migrations-and-backfills.md#how-a-database-receives-a-change)).

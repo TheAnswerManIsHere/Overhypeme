@@ -216,7 +216,11 @@ test("analytics send route patterns and funnel events, never a name, a search or
   expect(gaCommands).toContainEqual(["event", "sign_up", { method: "password" }]);
 
   // The member is known once the app has read the new session, on the next
-  // page it loads: by internal id, never by email.
+  // page it loads: by internal id, never by email. Signing up already moved
+  // to Check your email (one screen, not two), which counted a view there; the
+  // reload below counts another, and the lapse waits for that one.
+  const isCheckEmailView = (e: PhEvent) => e.event === "$pageview" && e.properties?.["$pathname"] === "/check-email";
+  const checkEmailViewsBeforeReload = phEvents.filter(isCheckEmailView).length;
   await page.goto("/check-email");
   await expect.poll(() => phEvents.some((e) => e.event === "$identify"), { timeout: 15_000 }).toBe(true);
   const identifyEvent = phEvents.find((e) => e.event === "$identify")!;
@@ -227,9 +231,9 @@ test("analytics send route patterns and funnel events, never a name, a search or
   // identity): the next signed-out visit is never sent under the member's id,
   // its first page view included, and that page is counted once.
   const distinctId = (e: PhEvent) => e.properties?.["distinct_id"] ?? e["distinct_id"];
-  // PostHog sends in batches: wait until the signed-in page's own view has
-  // arrived, so what follows the mark was made after the lapse.
-  await expect.poll(() => phEvents.some((e) => e.event === "$pageview" && e.properties?.["$pathname"] === "/check-email"), { timeout: 15_000 }).toBe(true);
+  // PostHog sends in batches: wait until the reloaded signed-in page's own view
+  // has arrived, so what follows the mark was made after the lapse.
+  await expect.poll(() => phEvents.filter(isCheckEmailView).length, { timeout: 15_000 }).toBeGreaterThan(checkEmailViewsBeforeReload);
   const beforeLapse = phEvents.length;
   await page.context().clearCookies();
   await page.goto("/goat");

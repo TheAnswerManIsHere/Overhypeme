@@ -55,7 +55,7 @@ function counts(parts: [number | null, string][]): string | null {
   return said.length ? said.join(", ") : null;
 }
 
-const REPLAY_REFUSALS: Record<string, string> = {
+export const REPLAY_REFUSALS: Record<string, string> = {
   malformed_id: "refused: that is not a Stripe event id",
   not_found: "refused: Stripe has no such event",
   wrong_mode: "refused: the event is in the other Stripe mode",
@@ -96,7 +96,7 @@ function checkRunLine(d: Detail): string | null {
   return `${mode ? `${mode} mode, ` : ""}${by}: ${num(d["examined"]) ?? 0} checked${found ? `; ${found}` : "; nothing wrong"}`;
 }
 
-const REPAIR_OUTCOME: Record<string, string> = {
+export const REPAIR_OUTCOME: Record<string, string> = {
   repaired: "repaired from Stripe",
   nothing_to_change: "nothing to change: already matched Stripe",
   held: "held: it would remove access or Hypium, over the run's limit",

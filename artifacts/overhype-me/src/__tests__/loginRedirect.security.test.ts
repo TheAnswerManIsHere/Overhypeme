@@ -16,6 +16,8 @@ import { describe, it, expect, afterEach, beforeEach, beforeAll, vi } from "vite
 import { render, fireEvent, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
+// The sign-up page re-reads the account through the auth provider before moving to Check your email.
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ refreshUser: async () => true }) }));
 vi.mock("@/components/layout/Layout", () => ({
   Layout: ({ children }: { children: React.ReactNode }) =>
     React.createElement(React.Fragment, null, children),

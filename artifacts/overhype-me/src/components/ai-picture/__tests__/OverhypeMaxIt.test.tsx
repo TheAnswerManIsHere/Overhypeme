@@ -96,6 +96,8 @@ describe("the Max it control", () => {
     const locked = { ...idle, entitled: false, available: false, reason: "not_entitled", allowance: null } as const;
     renderMaxIt(locked);
     const button = screen.getByTestId("overhype-max-it-locked") as HTMLButtonElement;
+    // Its "?" sits beside the button, as the public/private switch's does (UAT of PR #1980).
+    expect(screen.getByTestId("help-tip").getAttribute("data-passage")).toBe("overhypes#what-is-max-it");
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain("Max it");
     expect(button.textContent).toContain("LEGENDARY");
