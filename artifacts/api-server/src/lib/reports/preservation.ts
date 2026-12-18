@@ -24,6 +24,7 @@ import { db } from "@workspace/db";
 import { preservationClaimsTable, type ClaimMaterial, type ReportTargetKind } from "@workspace/db/schema";
 import type { ObjectStorageService } from "../objectStorage";
 import type { Executor } from "./restrictions";
+import { copySourceOf, copySourcesOf, expandCopiesForDestruction } from "../pictureCopies/paths";
 
 /** The SQL condition for a claim that still blocks destruction. */
 const BLOCKING = sql`released_at IS NULL AND satisfied_at IS NULL AND unavailable_at IS NULL`;
@@ -69,9 +70,21 @@ export async function protectedPaths(executor: Executor, paths: string[]): Promi
  */
 export async function destroyStoredFiles(tx: Executor, storage: Pick<ObjectStorageService, "deleteObject">, paths: string[]): Promise<{ kept: string[] }> {
   await holdBoundaryShared(tx);
-  const keep = await protectedPaths(tx, paths);
-  await Promise.all(paths.filter((p) => !keep.has(p)).map((p) => storage.deleteObject(p)));
-  return { kept: [...keep] };
+  // A screen-size copy is its source's (Issue #2017): a path that is a copy is protected while its source
+  // is, so a claim on a source keeps its copies; a source that goes takes its copies with it.
+  const copies = await copySourcesOf(tx, paths);
+  const keep = await protectedPaths(tx, [...new Set([...paths, ...copies.values()])]);
+  const kept = paths.filter((p) => keep.has(p) || keep.has(copies.get(p) ?? ""));
+  const removed = paths.filter((p) => !kept.includes(p));
+  const { copyFilesBySource } = await expandCopiesForDestruction(tx, removed.filter((p) => !copies.has(p)));
+  // The expansion adds files, never concurrency: each path the caller named is deleted with its copies
+  // strictly one after another, copies first, so a caller that deletes one file at a time (child-safety
+  // disposal) still has one deletion in flight and none starts after a failure. The caller's own paths
+  // keep the concurrency they always had.
+  await Promise.all(removed.map(async (p) => {
+    for (const f of [...(copyFilesBySource.get(p) ?? []), p]) await storage.deleteObject(f);
+  }));
+  return { kept };
 }
 
 /** `destroyStoredFiles` outside a transaction, a few files per transaction. */
@@ -131,7 +144,9 @@ export async function releaseClaims(tx: Executor, reportId: number, by: string |
  * minor is holding, or to one child safety governs, or it is a handling copy
  * child safety governs (plan, *Involves a minor*).
  */
-export async function childSafetyRefusesPath(objectPath: string, executor: Executor = db): Promise<boolean> {
+export async function childSafetyRefusesPath(path: string, executor: Executor = db): Promise<boolean> {
+  // A screen-size copy answers what its source answers (Issue #2017).
+  const objectPath = (await copySourceOf(executor, path)) ?? path;
   // Governance is derived from the target's own state (an unreleased hold, an
   // unlifted child-safety restriction), never from a marker copied onto a
   // handling copy, so a copy made after the decision is refused too.

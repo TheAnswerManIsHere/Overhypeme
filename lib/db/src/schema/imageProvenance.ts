@@ -135,6 +135,8 @@ export const PROVENANCE_KINDS = [
   "ai_marked",
   // An Overhype's larger original, made by "Max it" from its untouched original (migration 0239).
   "ai_enlarged",
+  // A screen-size copy of a stored picture, chained to its source's record (migration 0241).
+  "screen_copy",
 ] as const;
 export type ProvenanceKind = (typeof PROVENANCE_KINDS)[number];
 
@@ -184,7 +186,7 @@ export const imageProvenanceTable = pgTable("image_provenance", {
   index("IDX_image_provenance_comparison_cell_id").on(t.comparisonCellId),
   index("IDX_image_provenance_created_at").on(t.createdAt),
   index("IDX_image_provenance_generation_request_id").on(t.generationRequestId),
-  check("image_provenance_kind_check", sql`((kind)::text = ANY (ARRAY[('ai_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('workbench'::character varying)::text, ('upload'::character varying)::text, ('meme_bake'::character varying)::text, ('meme_live'::character varying)::text, ('preview'::character varying)::text, ('download'::character varying)::text, ('ai_marked'::character varying)::text, ('ai_enlarged'::character varying)::text]))`),
+  check("image_provenance_kind_check", sql`((kind)::text = ANY (ARRAY[('ai_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('workbench'::character varying)::text, ('upload'::character varying)::text, ('meme_bake'::character varying)::text, ('meme_live'::character varying)::text, ('preview'::character varying)::text, ('download'::character varying)::text, ('ai_marked'::character varying)::text, ('ai_enlarged'::character varying)::text, ('screen_copy'::character varying)::text]))`),
   check("image_provenance_actor_kind_check", sql`((actor_kind)::text = ANY (ARRAY[('member'::character varying)::text, ('admin'::character varying)::text, ('anonymous'::character varying)::text, ('system'::character varying)::text]))`),
 ]);
 

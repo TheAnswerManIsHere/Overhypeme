@@ -222,6 +222,14 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "picture_copy_sweep",
+    label: "Screen-size copies: repair and cleanup",
+    site: "index.ts",
+    cadenceMs: () => HOUR,
+    firstRunMs: 5 * MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "ai_cost_upkeep",
     label: "AI cost record upkeep (repair of render receipts, daily totals)",
     site: "index.ts",
@@ -435,6 +443,13 @@ export type TimerSite =
  * tasks are the `RECURRING_TASKS` entries whose `site` is that file.
  */
 export const TIMER_SITES: readonly TimerSite[] = [
+  {
+    file: "lib/pictureCopies/work.ts",
+    calls: 1,
+    kind: "not-recurring",
+    note:
+      "The upload trigger's inline budget for screen-size copies (Issue #2017): a one-shot race against the first attempt, after which the rest is handed to the job. The hourly sweep runs on lib/taskScheduler.ts.",
+  },
   {
     file: "index.ts",
     calls: 2,

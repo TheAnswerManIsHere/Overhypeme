@@ -13,6 +13,7 @@ export * from "./activity-feed";
 export * from "./userFactPreferences";
 export * from "./userAiImages";
 export * from "./pictureEnlargements";
+export * from "./pictureCopies";
 export * from "./adminConfig";
 export * from "./lookStyles";
 export * from "./featureFlags";

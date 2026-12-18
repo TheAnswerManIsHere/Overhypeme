@@ -9,6 +9,7 @@ import { SelfUploadZone } from "./SelfUploadZone";
 import type { MyImageSource } from "../types";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { PHOTO_SIZE_UNREADABLE_MESSAGE, PHOTO_TOO_SMALL_MESSAGE, isPhotoSizeKnown, meetsPhotoMinimum } from "@workspace/api-zod";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 interface Props {
   selected: MyImageSource | null;
@@ -209,7 +210,7 @@ function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, 
             r.unavailable && "cursor-not-allowed opacity-40 grayscale",
           )}
         >
-          <img src={r.url} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
+          <img src={sizedPictureUrl(r.url, "tile")} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
           {r.unavailable && (
             <span className="absolute inset-x-1 bottom-1 rounded-sm bg-black/80 px-1 py-0.5 text-center font-mono text-[9px] uppercase tracking-wider text-white">
               {r.unavailable === PHOTO_TOO_SMALL_MESSAGE ? "Too small" : "Size unknown"}

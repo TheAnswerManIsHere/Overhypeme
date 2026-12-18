@@ -394,7 +394,7 @@ async function withStoredPhoto(page: Page) {
       return route.fulfill({ response: real, json: { ...(await real.json()), profileImageUrl: STUB_PHOTO_URL } });
     },
   );
-  await page.route(`**${STUB_PHOTO_URL}`, (route) => route.fulfill({ contentType: "image/jpeg", body: FIXTURE_PHOTO }));
+  await page.route(`**${STUB_PHOTO_URL}*`, (route) => route.fulfill({ contentType: "image/jpeg", body: FIXTURE_PHOTO }));
 }
 
 /** The header's avatar image (the control that opens Profile). */
@@ -505,8 +505,9 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
       await withStoredPhoto(page);
       await page.goto("/profile", { waitUntil: "domcontentloaded" });
       await expect(page.getByLabel("Display name")).toBeVisible();
-      await expect(profileAvatar(page), "a free member's Profile shows their photo").toHaveAttribute("src", STUB_PHOTO_URL);
-      await expect(headerAvatar(page), "...and so does the header").toHaveAttribute("src", STUB_PHOTO_URL);
+      await expect(profileAvatar(page), "a free member's Profile shows their photo").toHaveAttribute("src", `${STUB_PHOTO_URL}?size=avatar`);
+      // Both draw its screen-size avatar copy (Issue #2017); the stored photo itself is unchanged.
+      await expect(headerAvatar(page), "...and so does the header").toHaveAttribute("src", `${STUB_PHOTO_URL}?size=avatar`);
       // PR425 step 6's comparison: a registered member's Profile has no Admin Panel.
       await expect(page.getByRole("button", { name: "Admin Panel" }), "a registered member's Profile shows no Admin Panel").toHaveCount(0);
 
