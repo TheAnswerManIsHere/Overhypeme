@@ -251,6 +251,27 @@ deliberately excludes them and points here instead.
   Visual-Idea job it starts commit in one fenced transaction (the taxonomy
   run no longer moves a review, Issue #1018 increment 1.2c-ii). A stop
   therefore never strands a review with no job.
+  **The six queues increment 3 switched on in one line (Issue #1028, plan
+  §F's inventory, read 2026-12-18).** Four no longer exist, and the migration
+  that retired each one deleted its jobs, so nothing of theirs can be re-run:
+  send-back (`fact_send_back`, PR #1027; migrations 0151 and 0153), projection
+  repair (`projection_repair`) and the fact-enrichment backfill
+  (`fact_enrichment_backfill`, both PR #1140; migration 0160), and scenario
+  prepare (`review_render_scenarios_prepare`, PR #1297; migration 0171). The
+  two comparison queues (`comparison/runs.ts`) are safe to re-run as they are.
+  A reclaimed row is claimed again with its `attempts` unchanged (attempts
+  count a handler's outcome, never a claim), so their `maxAttempts: 1` does
+  not fail a resumed job. *Prepare* makes no model call: a re-run finds the
+  panel `preparing`, compiles it again for nothing, releases its reservation
+  again (the same write), and records the panel `prepared` and queues its
+  waiting cells in one fenced transaction; a panel already `prepared` returns
+  `not in flight`. *Render* never pays twice. A cell whose submission marker
+  (`requestSettings`) is set with no fal request id is failed as possibly
+  submitted, never resubmitted. One with an id polls that same request.
+  Settlement writes only a reservation still `reserved`. The one repeatable
+  effect is storing the image: a stop after the store and before the cell is
+  marked `rendered` stores it again under a new timestamped path, leaving
+  one unused copy in storage and no second charge.
   **Every AI text call checks ownership at the one dispatch point**
   (`callUtilityLLM`, Issue #1010) and carries the run's abort signal; a
   helper that absorbs its own failures lets the refusal through
