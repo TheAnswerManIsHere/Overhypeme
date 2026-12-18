@@ -94,8 +94,8 @@ which could be stale or wrong: a submission differing from an existing fact
 by a plural and a full stop showed 77% there, while the server measured the
 same pair at 96%. The server now checks the saved wording itself. The verdict comes
 from an AI judgement of "same fact or joke?" on the closest few facts, and
-when the check can't run the screen says so and shows the closest fact rather
-than guessing. A review with no verdict yet — one from before verdicts were
+when the check can't run the screen says so rather than guessing, and shows
+the closest fact when the search for one got that far. A review with no verdict yet — one from before verdicts were
 stored, or from the bulk import since removed — is checked the first time it's opened. The
 moderator has two choices: reject the
 submission as a duplicate, or accept it as a fact of its own. A different
@@ -139,7 +139,8 @@ for the funnel itself.
   same-meaning fact phrased differently is a legitimate call for a human to
   make, not a machine — if the check catches it and finishes in time, the
   submitter sees the possible match and decides whether to send it anyway,
-  and a moderator sees the same flag at Triage. Blocking automatically would
+  and a moderator sees the server's own verdict on the saved wording at
+  Triage, which can differ from the warning the submitter saw. Blocking automatically would
   either reject jokes that only look alike or need an exact wording match,
   which is far too blunt for something a human wrote from scratch: identical
   wording is the one case refused outright. It

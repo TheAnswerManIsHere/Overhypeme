@@ -50,14 +50,13 @@ The sequence:
    database to production database** is looked at and left unticked: it
    replaces production's data
    ([`replit-platform.md`, *What the Republish page holds*](../ai-context/replit-platform.md#what-the-republish-page-holds)).
-5. **At Replit's migration prompt, read what it drops before approving.** A
-   drop of anything a pending migration reads gets a read-only count on
-   production first: zero rows, approve; otherwise cancel and run the
-   release's migrations against production first. For every other
-   difference, approve, choosing the reading that keeps data wherever it
-   offers several. Cancel stops the publish with production untouched; there
-   is no "keep production as it is". The rule is
-   [`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change).
+5. **At Replit's migration prompt, read what it drops before approving
+   anything.** Whether to approve, which reading to choose, and the
+   read-only production count owed before a drop of anything a pending
+   migration reads are
+   [`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change),
+   the rule's only statement. Cancel stops the publish with production
+   untouched; there is no "keep production as it is".
 6. **The new release boots**: it runs its pending migrations, then listens.
    Replit promotes it only after the startup check on `/api/healthz` answers
    (`artifacts/api-server/.replit-artifact/artifact.toml`,
