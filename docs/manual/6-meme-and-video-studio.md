@@ -59,7 +59,10 @@ sit behind the fact page was deleted before launch
 A meme you build is saved as a **[recipe](../ai-context/glossary.md#recipe)**: which
 background you chose and what text goes with it. When you save it, the
 picture is drawn from that recipe once and stored as a file, and that file is
-what everyone who views the meme is shown from then on.
+what everyone who views the meme is shown from then on. Pages, tiles and link
+previews load smaller copies of that file, made once at the size each place
+draws it and marked like it; a download and the full-screen view give the
+file itself.
 Like any meme, it's public unless you turn the privacy option on yourself.
 
 ### Where your media lives

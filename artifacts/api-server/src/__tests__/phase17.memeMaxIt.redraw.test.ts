@@ -415,6 +415,7 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
       "lib/createMemeRecord.ts": "requests the screen-size copies of the meme's own baked file, never of the larger one",
       "lib/pictureCopies/maker.ts": "a copy source is the meme's own file: `sourceOf` refuses the larger file's key",
       "lib/pictureCopies/work.ts": "names the meme's own baked key in SQL for the copy sweep; the larger file is never copied",
+      "routes/og.ts": "a link preview names the `og` copy of the meme's own baked file; the card keeps the screen-size picture",
       "testing/legacyFixture/export.ts": "the fixture predates the larger meme",
       "testing/legacyFixture/load.ts": "the fixture predates the larger meme",
       "testing/legacyFixture/media.ts": "the fixture predates the larger meme",
