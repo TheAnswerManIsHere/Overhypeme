@@ -331,7 +331,7 @@
     },
     "inviteOnly.spec.ts": {
       "lane": "parallel",
-      "reason": "Opens one invite from its worker's part of the pool (an open, never a use) and signs in as its worker's own free account.",
+      "reason": "Opens invites from its worker's part of the pool, uses one to sign up a new account with a unique address (#1600), and signs in as its worker's own free account.",
       "jobs": [
         "surfaces"
       ]

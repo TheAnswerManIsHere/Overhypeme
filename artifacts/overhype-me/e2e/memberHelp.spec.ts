@@ -16,7 +16,9 @@
  *   - in the panel, the close button, the topic and search stay in view while
  *     only the help text scrolls, at phone, tablet and desktop sizes; a new
  *     search starts at its first result; and a section picked again from
- *     search comes back into view, in the panel and on /help (Issue #1623).
+ *     search comes back into view, in the panel and on /help (Issue #1623);
+ *   - on /help, search and "All help topics" stay pinned under the site's
+ *     navigation, and every answer lands clear of both (UAT of PR #2020, R1).
  *
  * Runs in the `surfaces` shard against the dev servers, like its neighbours.
  */
@@ -304,8 +306,9 @@ test.describe("member help", () => {
 
   // Issue #1623: the panel's frame stays still and only the help text scrolls,
   // so closing and searching never need a scroll back to the top. Phone (modal,
-  // full width), tablet (modal, capped width) and desktop (beside the page).
-  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "tablet", width: 820, height: 1180 }, { name: "desktop", width: 1280, height: 800 }]) {
+  // full width), a phone held sideways (Issue #2033), tablet (modal, capped
+  // width) and desktop (beside the page).
+  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "sideways phone", width: 852, height: 393 }, { name: "tablet", width: 820, height: 1180 }, { name: "desktop", width: 1280, height: 800 }]) {
     test(`on a ${size.name}, the panel's close, topic and search stay in view while only its help scrolls`, async ({ page }) => {
       await seedIdentity(page);
       await page.setViewportSize({ width: size.width, height: size.height });
@@ -316,6 +319,13 @@ test.describe("member help", () => {
       // The topic's title shows once: pinned, and not again in the text.
       await expect(panel.getByTestId("member-help-title")).toHaveText(/Hypium and membership/i);
       await expect(panel.getByTestId("member-help-body").locator("h1")).toBeHidden();
+
+      // Issue #2033: on a sideways phone the pinned part takes no more than about a
+      // quarter of the height (it took 175px of 393 before), so the text keeps the rest.
+      if (size.height <= 500) {
+        const top = (await scroller.boundingBox())?.y ?? Infinity;
+        expect(top, "the help text starts within the top 30% of a sideways phone").toBeLessThanOrEqual(size.height * 0.3);
+      }
 
       await expectHelpHeaderPinned(page, panel);
 
@@ -360,6 +370,11 @@ test.describe("member help", () => {
       const last = sections[sections.length - 1];
       await pickFromSearch(page, view, last.title);
       await expect(page).toHaveURL(new RegExp(`#${last.id}$`));
+      await expectInViewUncovered(page, body.locator(`h2[id="${last.id}"]`), "the answer picked");
+      // Search and "All help topics" stay pinned under the site's navigation (David, UAT of PR #2020, R1).
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+      await expectInViewUncovered(page, view.getByTestId("member-help-search"), "the search box, scrolled to the end");
+      await expectInViewUncovered(page, view.getByTestId("member-help-all-topics"), "All help topics, scrolled to the end");
       await page.evaluate(() => window.scrollTo({ top: 0 }));
       await pickFromSearch(page, view, last.title);
       await expectInViewUncovered(page, body.locator(`h2[id="${last.id}"]`), "the answer picked again");

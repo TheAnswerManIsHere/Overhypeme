@@ -114,11 +114,8 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
       return;
     }
     if (!target) return;
-    if (samePlace) {
-      window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - stickyNavBottom() - 16 });
-    } else {
-      target.scrollIntoView({ block: "start" });
-    }
+    // With the search pinned on the page, every landing clears the pinned bars, a repeat pick included.
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - stickyNavBottom() - 16 });
   }, [state, page, section, pick, showingResults, surface]);
 
   // A new search shows its best matches first, wherever the text was scrolled to.
@@ -151,7 +148,7 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
   const category = meta?.supportCategory ?? "other";
 
   const searchBox = (
-    <label className="relative block">
+    <label className={surface === "panel" ? "relative block short:min-w-0 short:flex-1" : "relative block"}>
       <span className="sr-only">Search help</span>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <input
@@ -160,9 +157,20 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search help"
         data-testid="member-help-search"
-        className="w-full rounded-sm border border-border bg-background py-2 pl-9 pr-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={`w-full rounded-sm border border-border bg-background py-2 pl-9 pr-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary${surface === "panel" ? " short:py-1.5" : ""}`}
       />
     </label>
+  );
+
+  const allTopics = page !== "" && (
+    <button
+      type="button"
+      onClick={() => onHelpNavigate("", "")}
+      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+      data-testid="member-help-all-topics"
+    >
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" /> All help topics
+    </button>
   );
 
   const content: ReactNode = (
@@ -191,16 +199,7 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
         </section>
       ) : (
         <>
-          {page !== "" && (
-            <button
-              type="button"
-              onClick={() => onHelpNavigate("", "")}
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
-              data-testid="member-help-all-topics"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" /> All help topics
-            </button>
-          )}
+          {surface === "panel" && allTopics}
 
           <div ref={bodyRef} data-testid="member-help-body" data-help-page={page}>
             {state.kind === "loading" && (
@@ -269,26 +268,37 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
   );
 
   if (surface === "page") {
+    // The search and "All help topics" stay pinned under the site's navigation while the page
+    // scrolls (David, UAT of PR #2020, R1). Marked as sticky navigation, so a landing clears it.
     return (
       <div className="space-y-5">
-        {searchBox}
+        <div
+          data-sticky-nav
+          data-testid="member-help-page-bar"
+          className="sticky top-[var(--mobile-header-h,56px)] md:top-[109px] z-30 -mx-4 space-y-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur"
+        >
+          {searchBox}
+          {!showingResults && allTopics}
+        </div>
         {content}
       </div>
     );
   }
 
   // The panel: the topic and search stay pinned above the one region that scrolls (Issue #1623).
+  // On a short screen (a phone held sideways) the topic and search share one row, so the
+  // pinned part stays short and the help text keeps most of the height (Issue #2033).
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-3 border-b border-border pb-4" data-testid="member-help-header">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-border pb-4 short:flex-row short:items-center short:pb-2" data-testid="member-help-header">
         {page !== "" && (
-          <h1 className={TITLE} data-testid="member-help-title">
+          <h1 className={`${TITLE} short:max-w-[50%] short:text-lg`} data-testid="member-help-title">
             {titleOf(page)}
           </h1>
         )}
         {searchBox}
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pt-4" data-testid="member-help-scroll">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pt-4 short:pt-2" data-testid="member-help-scroll">
         {content}
       </div>
     </div>

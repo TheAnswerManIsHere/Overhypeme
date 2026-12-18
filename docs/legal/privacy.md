@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-18
+version: 2026-12-18.2
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -66,7 +66,7 @@ We also disclose information when the law requires it, to protect people from ha
 
 **Sharing by email.** If you share something by email, we send it to the address you enter. We use that address only to send that one message and to limit abuse of the feature.
 
-**Invites from us.** If we invite you to join, we keep your email address and the invite's state, so we can send it, send it again and see whether it was used. If you don't join, we delete the address 30 days after the invite expires or is cancelled.
+**Invites from us.** If we invite you to join, we keep your name and email address and the invite's state, so we can send it, greet you by name, fill them in on the sign-up form, send it again and see whether it was used. If you don't join, we delete your name and address 30 days after the invite expires or is cancelled.
 
 ## How long we keep it
 

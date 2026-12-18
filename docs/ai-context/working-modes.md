@@ -28,13 +28,15 @@ the builder writes it and it merges as Trivial.
 The full workflow for building or changing product functionality. In this mode:
 
 1. **Inspect the repo first** (read the relevant `docs/ai-context/*`).
-2. **Plan before implementing, and get David's explicit approval** before you
-   build — see the plan-before-implementation rule in
-   [`agent-working-rules.md`](./agent-working-rules.md) and the template in
+2. **Agree the scope with David, plan before implementing, and build only
+   on an approved plan** — approved by his words, or by his standing approval
+   of a plan that passes the start test (David, 2026-12-18): see the
+   plan-before-implementation rule in
+   [`agent-working-rules.md`](./agent-working-rules.md#plan-before-implementation-rule), the only statement of that test, and the template in
    [`../../.agents/PLANS.md`](../../.agents/PLANS.md). Do not start the build on an
    unapproved non-trivial plan. **A feature David has declared in prototype
    phase** (*The prototype phase, per feature*, below) keeps this step for its
-   **first version** — a short plan, Astra's review, his approval — and drops
+   **first version** — a short plan, Astra's review, approval the same two ways — and drops
    it for every later version unless he asks for the loop in words; of steps
    3 to 5 it keeps the usable surface and the machine-lane checks that prove
    it works, scaled to a prototype (*What prototype phase keeps of
@@ -48,7 +50,8 @@ The full workflow for building or changing product functionality. In this mode:
 Any "let's build / add / change X", a behavior change, or a **database**
 schema change is feature mode — **not** gated on product consequence: a
 non-trivial database schema change of any kind (see *Tier C* below) needs a
-plan and David's approval before anything runs. A database schema change is
+plan and David's own approval before anything runs — a migration fails the
+start test's second line, so the standing approval never covers one. A database schema change is
 feature mode by default; it stays out of the full plan only if it's genuinely
 trivial, in which case it runs migration ceremony directly per Tier C — or if
 it belongs to a prototype-phase feature, whose first version's short plan
@@ -652,7 +655,9 @@ until the #89 cut removed it; nothing dispatched now decides anything.)
 [`documentation-workflow.md`](documentation-workflow.md), in `claude-core.md`
 — applies to the standard loop and points back here for these two, and to
 *The prototype phase, per feature* below for the third thing outside the
-loop, which is a phase of a feature rather than a class of change.
+loop, which is a phase of a feature rather than a class of change. `claude-core.md`'s
+exempt-kinds table in *Review loops* summarises these bars for Claude Code
+and defers here on any conflict.
 
 **Trivial — "just do it."** **Only David declares it**, in words, for a
 specific change; no agent assigns it — save the display fix, which the builder
@@ -674,10 +679,15 @@ KITT #293; the gate's rule is `claude-core.md`, *Shared judgement on a
 review round*). No
 review of any kind is requested: no Codex round and no assessment — a stalled automatic pass gets one bare
 re-request, which restarts it rather than requesting a round (`claude-core.md`,
-*Waiting, and scheduled check-ins*, item 4). The change merges on green CI. Codex's automatic pass on PR-open
+*Waiting, and scheduled check-ins*, item 4). The change merges on green CI,
+once that automatic pass has returned to be read (a phase registry PR and a
+display fix do not wait even for that: *The prototype phase, per feature*,
+and *The display fix*, below). Codex's automatic pass on PR-open
 still runs; it is read for one thing, **a P1, which the builder judges and reports** —
 fixed in a named commit, or merged with the reason in the merge report
-(David, 2026-10-21; until then it held the merge for him) — and nothing else
+(David, 2026-10-21; until then it held the merge for him), or, on a display
+fix, which has usually merged before the pass lands, fixed forward in a new
+PR (*The display fix*, below) — and nothing else
 in it is acted on — save on a phase
 registry PR, where it is read for nothing, P1s included (*The prototype
 phase, per feature*, below; David, 2026-10-20). Each Codex thread is
@@ -698,7 +708,8 @@ is everything it touched** (the edit is local to that screen).
 
 **Six types qualify:** rewording existing text (labels, placeholders, error
 messages and alt text included); adding or removing static text or a static
-image; moving a section up or down on one screen; restyling one element on
+image; moving a section up or down on one screen, or moving one element
+within its section; restyling one element on
 one screen (spacing, size, colour, weight, alignment); swapping a static
 image or icon; and changing where a fixed link points.
 
@@ -706,13 +717,13 @@ A change of one of those types is Trivial by this standing declaration when
 **all five lines** hold, **read off the finished diff, never off the
 request**:
 
-1. **Presentation only.** The diff changes words, the order of whole blocks,
-   one element's styling, a static asset, or a fixed link's destination, and
+1. **Presentation only.** The diff changes words, the order of whole blocks
+   (or one element's place within its section), one element's styling, a static asset, or a fixed link's destination, and
    nothing else: no identifier, condition, data value, key or handler, and
    no control added or removed.
 2. **Local.** The edit is in that screen's own code — not a shared
-   component, a shared class, a theme or a design token — and a moved block
-   moves whole, its conditions and props untouched.
+   component, a shared class, a theme or a design token — and a moved block or
+   element moves whole, its conditions and props untouched.
 3. **Nothing reads it.** No code branches on the text, parses it or matches
    it, and it is not sent to an AI model — a prompt is behaviour. A test
    that asserted the old state is updated in the same diff and does not
@@ -723,7 +734,8 @@ request**:
    gave, or the builder's that he approved.
 
 **A move or a restyle carries one check of the builder's own**: the screen
-is opened in a browser at phone and desktop width before the merge, since he
+is opened in a browser at phone and desktop width before the PR opens
+(auto-merge leaves no later moment), since he
 usually sees one size. The PR body says what was looked at.
 
 **Five neighbours are named as not qualifying**, because each fails the
@@ -745,7 +757,14 @@ on an unreviewed fix, and independent display edits build on nothing); the
 body carries `Review class: trivial`, quotes this declaration, and lists
 each change — old → new for text, what moved or was restyled otherwise —
 with the UAT step that found it, if one did, and `Refs #N` for that run's
-workstream, and `Oracle source: no plan`; it merges under the Trivial rule above, P1 read included; and David looks at it once the merge is
+workstream, and `Oracle source: no plan`; **it merges on green CI without waiting for
+Codex's automatic pass** (David, 2026-12-18, KITT #367): auto-merge is
+enabled when the PR opens, or, where the repository does not allow it, the
+builder merges on the CI wake; the pass is read when it lands, and a P1 in it
+is fixed forward in a new PR and reported, since merging reaches only the
+Repl and publishing stays David's. A Codex outage therefore does not hold a
+display fix, and **no model switch is asked for**: Fable, Opus or the
+session's model writes it; and David looks at it once the merge is
 synced. No regression test, no blast-radius note and no harvest-notes comment
 are owed: lines 2 and 3 are the blast radius. Anything the builder would
 flag about it goes on the run's workstream issue, or in chat alone when he
@@ -837,7 +856,8 @@ sure it really is the right thing."* So a prototype's **first version** goes
 through the pre-plan conversation, a short plan — the design question the
 prototype exists to answer, the hypothesis it tries, the surface it shows and
 what it leaves out — Astra's review through the `plan-review-loop` skill, and
-David's explicit approval, exactly as a production-phase increment does; the
+approval, exactly as a production-phase increment gets it — his words, or
+his standing approval on the start test; the
 questions file is that plan's product. **Every later version is built with no
 loop**, on his feedback alone, *"so I can fix a quick bug or issue or try a
 new variation without needing the rigor of a planning loop"* — unless he asks
@@ -1188,8 +1208,8 @@ assessments, and says in the merge report what was recorded as a gap and
 why. No round number brings findings to David. A corrected head that still
 violates an agreed requirement or fails a required check is still not
 mergeable: the builder fixes it or cuts it, and reports. What still goes to
-David is what always did — a product decision (what the product should do,
-an accepted user-facing consequence), a plan, the irreversible list, and —
+David is a product decision the question test makes his (what the product
+should do, an accepted user-facing consequence; `agent-working-rules.md`, *Which question is his*), a plan the start test sends to him, the irreversible list, and —
 new with the review gate (2026-11-11) — its waiver when the assessors cannot
 run; a push made before a round's assessments is noted by the gate and goes
 to no one (2026-11-25; `claude-core.md`, *Shared judgement on a review round*;
@@ -1212,8 +1232,9 @@ record and its shortfall rule, is in git history at this heading.
 assessor advise independently and the builder decides from both**, investigating
 disputed facts itself; a purely technical disagreement that survives is the
 Fable assessor's to settle, and intended behaviour or an accepted user-facing
-shortfall is David's where no settled decision already covers it
-([`agent-working-rules.md`](agent-working-rules.md#a-reversible-choice-proceeds-on-the-recommendation-david-2026-10-10)). Neither assessment binds, and neither substitutes for his
+shortfall is David's where no settled decision already covers it and the
+question test makes it his
+(`agent-working-rules.md`, *Which question is his*). Neither assessment binds, and neither substitutes for his
 answer.
 
 On a **planning** loop (David, 2026-09-18) there is no triage to perform,
@@ -1222,7 +1243,10 @@ reading one contract, Astra returns Markdown, and **the builder states the next
 action explicitly** rather than deriving it from an assessment. A purely
 technical disagreement that survives investigation and discussion is the
 builder's to settle, with the reasoning recorded where it stays readable. The
-plan reaches David for approval, which nothing else substitutes for. Until that
+plan reaches David for approval, which nothing else substitutes for (since
+2026-12-18: his approval in words, or his standing approval of a plan that
+passes the start test — `agent-working-rules.md`, *Plan-before-implementation
+rule*). Until that
 date the reviewer performed a required/recommended split in a schema field and
 the loop stopped on it; that verdict-driven design is what the redesign
 replaced.
@@ -1311,7 +1335,7 @@ which his own look verifies (*The display fix*, above).
   sequence is bounded by the ship gate, not by a count.
 - **A product decision goes to David immediately**, at any round, and is never
   ground through mechanically — a product decision being one no settled
-  decision already covers; a consequence a settled decision reaches is settled
+  decision already covers and the question test makes his (`agent-working-rules.md`, *Which question is his*); a consequence a settled decision reaches is settled
   with it, and the reply names the decision ([`agent-working-rules.md`](agent-working-rules.md#a-reversible-choice-proceeds-on-the-recommendation-david-2026-10-10)).
 
 ### Findings are triaged against the artifact's real risk
@@ -1324,8 +1348,9 @@ one of three responses, stated explicitly:
 2. **Accept and document it** — the finding is correct, and the cost of fixing
    exceeds the risk *for this artifact*. Say so, in the thread and in the file.
 3. **Escalate it** — it changes intended behaviour or accepts a user-facing
-   shortfall that no settled decision already covers. That's David's
-   ([`agent-working-rules.md`](agent-working-rules.md#a-reversible-choice-proceeds-on-the-recommendation-david-2026-10-10)). A purely technical fork is not, and is settled in
+   shortfall that no settled decision already covers, and the question test
+   makes it his. That's David's
+   ([`agent-working-rules.md`](agent-working-rules.md#which-question-is-his-david-2026-12-18)). A purely technical fork is not, and is settled in
    the loop; nor is a consequence a settled decision reaches, which is answered
    by naming the decision.
 
@@ -1403,10 +1428,14 @@ decisions, the explicit scope boundaries (what is already decided to be
 *next* or *never*), and the artifact's ceremony tier. (A 1–100 criticality
 rating was agreed here too, for the gate deleted on 2026-08-20; the tier
 carries what it was for.)
-**That agreement is the loop's authority to run autonomously up to the
-approval ask** — it replaces the retired per-round check-in (below) as
-David's control point at the front of the loop, paired with explicit plan
-approval at the back; his own feedback on the scope or a draft, whenever it
+**That agreement is the loop's authority to run autonomously to its end,
+and the build's authority to start when the finished plan passes the start
+test** (David, 2026-12-18; `agent-working-rules.md`,
+*Plan-before-implementation rule*) — it replaces the retired per-round
+check-in (below) as
+David's control point at the front of the loop, and since that date it is
+the main one: explicit plan approval at the back remains for a plan the
+start test sends to him; his own feedback on the scope or a draft, whenever it
 comes, gets the builder's plain-English reading of it stated beside the
 revision, with no wait for him to confirm it (David, 2026-11-14;
 `claude-core.md`, interaction rule 15). **The agreed scope of work is also the review oracle
@@ -1415,7 +1444,8 @@ plan is checked against. The corollary is the escalation rule: anything that
 would *change* the agreed scope of work — a change to intended behaviour, a
 user-facing shortfall being knowingly accepted — is outside the loop's
 authority and is David's where no settled decision already covers it: written
-into the plan and named in the approval readout, never a mid-loop stop
+into the plan and named in the approval readout, never a mid-loop stop, and
+a plan holding one fails the start test's first line
 ([`agent-working-rules.md`](agent-working-rules.md#a-reversible-choice-proceeds-on-the-recommendation-david-2026-10-10)); a mid-loop addition the plan cannot be correct without
 asks, a scope addition the plan can do without is taken as *next* and
 reported, and a split is proposed in the plan (David, 2026-10-21), however
@@ -1465,7 +1495,8 @@ eleven-for-eleven on #91 measured it again after the worth rule was written.
 
 What is David's whatever the assessors say: a genuine product or behaviour
 fork, and any change to intended behaviour or knowingly accepted user-facing
-shortfall, where no settled decision already covers it — on a code round a
+shortfall, where no settled decision already covers it and the question
+test makes it his (`agent-working-rules.md`, *Which question is his*) — on a code round a
 🛑 that stays open until he answers, since the plan is already approved and
 there is no readout to carry it (the Claude core's *Shared judgement on a
 review round*, rule 5; [`agent-working-rules.md`](agent-working-rules.md#a-reversible-choice-proceeds-on-the-recommendation-david-2026-10-10)); a consequence a settled
@@ -1513,7 +1544,9 @@ judges* above; it takes the tier of what it is planning, because a wrong plan
 for product code becomes wrong code. The tier names what is downstream; it is
 neither a threshold nor a number of rounds.
 
-**Plan approval is David's alone**, whatever a code loop does.
+**Plan approval is David's** — his words, or his standing approval applied
+by the start test (`agent-working-rules.md`, *Plan-before-implementation
+rule*) — whatever a code loop does.
 
 
 ## Bugfix mode (routed or declared, one bug per PR, tiered by what the fix touches)
@@ -1719,7 +1752,7 @@ applies.
 Stop and tell David. Any of: the "fix" is a behavior change or a product
 decision; diagnosis revealed a design flaw rather than a defect; or the fix
 would need a new abstraction or an external vendor — these go to **feature
-mode** (plan + David's approval).
+mode** (a scope he agrees, a plan, its approval).
 
 **A *database* schema change, migration, or backfill is Tier C without
 exception** — there is no size or scope of database schema change that stays
@@ -1737,8 +1770,9 @@ production-phase feature; a prototype-phase one never reaches this tier,
 since the registry is read before bugfix mode is entered — *The prototype
 phase, per feature*, above) — non-trivial
 implementation work requires a plan via
-[`.agents/PLANS.md`](../../.agents/PLANS.md) with David's explicit approval
-before anything runs — **not** by product-visibility; a schema/data change
+[`.agents/PLANS.md`](../../.agents/PLANS.md) with David's own approval
+before anything runs (a migration is outside his standing approval:
+`agent-working-rules.md`, *The start test*, line 2) — **not** by product-visibility; a schema/data change
 with zero product surface can still be structurally complex, hard to
 reverse, and exactly what that standard exists to gate. So: a genuinely
 **trivial**, well-scoped schema fix (`PLANS.md`'s own carve-out — e.g. a

@@ -146,7 +146,11 @@ test.describe("Admin described screens", () => {
         for (const section of [/^Send invites/, /^Every invite/]) {
           await expect(page.getByRole("heading", { name: section })).toBeVisible();
         }
-        await expect(page.getByRole("textbox", { name: "Addresses to invite" })).toBeVisible();
+        // Every invite is named (#1600): three fields for one person, and a list for many.
+        for (const field of ["First name", "Last name", "Email"]) {
+          await expect(page.getByRole("textbox", { name: field, exact: true })).toBeVisible();
+        }
+        await expect(page.getByRole("textbox", { name: /^Or a list of up to \d+ people/ })).toBeVisible();
       },
     },
     {

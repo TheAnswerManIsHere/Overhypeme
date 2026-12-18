@@ -180,7 +180,8 @@ Only a genuinely trivial change with no plan and no bug behind it (a typo, a
 comment) reads "n/a — no plan"; there, review the diff on its own terms as usual.
 A display-fix PR (`Review class: trivial`; `working-modes.md`, *The display
 fix*) also reads `Oracle source: no plan`, and owes no bugfix oracle, tier, regression test or blast-radius note even
-when a UAT step found it, and its automatic pass is read for a P1 only.
+when a UAT step found it, and its automatic pass is read for a P1 only, after the merge, since the PR
+merges on green CI without waiting for it; a P1 is fixed forward in a new PR.
 
 ## Review priorities (in order)
 
@@ -685,7 +686,7 @@ clarification required · Repo context required.* For each finding: what, why (t
 to a priority above), and a concrete suggestion. Separate **must-fix** from
 **nice-to-have**. Escalate product and behaviour calls — anything that would
 change intended behaviour or accept a user-facing shortfall that no settled
-decision already covers — to David rather than deciding them, naming the
+decision already covers and that the question test makes his (`agent-working-rules.md`, *Which question is his*) — to David rather than deciding them, naming the
 decision where one covers it (`agent-working-rules.md`, *A reversible choice proceeds on the recommendation*); a purely technical design fork
 is settled inside the loop.
 

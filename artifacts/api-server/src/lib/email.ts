@@ -41,6 +41,7 @@ import {
   type JobHandler,
 } from "./asyncJobs";
 import { fencedTransaction } from "./jobFence";
+import { withoutStatementText } from "./safeDbError";
 import { emailClassOf, type EmailKind } from "./emailKinds";
 import { listDeliveryBlock, suppressionBlock, type ListSkipReason, type SUPPRESSED_SKIP_REASON } from "./emailChoices";
 import { tagEmailLinks } from "./emailLinks";
@@ -314,6 +315,20 @@ async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject"
   };
 }
 
+/**
+ * What the development log shows of an email it did not send. An invite's
+ * body is its link and the invitee's name (#1600): never logged.
+ */
+export function wouldHaveSentLogFields(payload: EmailPayload, from: unknown, replyTo: unknown): Record<string, unknown> {
+  return {
+    to: payload.to,
+    from,
+    replyTo,
+    subject: payload.subject,
+    ...(payload.kind === "seed_invite" ? {} : { body: payload.text }),
+  };
+}
+
 export async function sendEmail(
   payload: EmailPayload,
   dbOverride?: Pick<typeof defaultDb, "insert">,
@@ -325,16 +340,7 @@ export async function sendEmail(
   if (!isEnabled()) {
     const from = await getFromAddress();
     const replyTo = await resolveReplyTo(payload.replyTo);
-    logger.info(
-      {
-        to: payload.to,
-        from,
-        replyTo,
-        subject: payload.subject,
-        body: payload.text,
-      },
-      "[email] Resend not configured — would have sent",
-    );
+    logger.info(wouldHaveSentLogFields(payload, from, replyTo), "[email] Resend not configured — would have sent");
     return;
   }
   // If the resolved API key starts with "re_test_" this is a test run using a
@@ -531,12 +537,22 @@ async function writeDelivery(jobId: number, fields: Partial<EmailDelivery>, repl
 
 export type DbExecutor = Pick<typeof defaultDb, "select" | "update">;
 
-function deliveryUpdate(tx: DbExecutor, jobId: number, fields: Partial<EmailDelivery>, replace: boolean) {
+/**
+ * The record carries the frozen message (an invite's link and greeting, a
+ * reset link), so a failed write's database error, which quotes the bound
+ * value, leaves without it (#1600; lib/safeDbError.ts) before it can become a
+ * log line or the job's stored error.
+ */
+export async function deliveryUpdate(tx: DbExecutor, jobId: number, fields: Partial<EmailDelivery>, replace: boolean): Promise<void> {
   const base = replace ? sql`'{}'::jsonb` : sql`COALESCE(${asyncJobsTable.payload}->'delivery', '{}'::jsonb)`;
-  return tx
-    .update(asyncJobsTable)
-    .set({ payload: sql`jsonb_set(${asyncJobsTable.payload}, '{delivery}', ${base} || ${JSON.stringify(fields)}::jsonb)` })
-    .where(eq(asyncJobsTable.id, jobId));
+  try {
+    await tx
+      .update(asyncJobsTable)
+      .set({ payload: sql`jsonb_set(${asyncJobsTable.payload}, '{delivery}', ${base} || ${JSON.stringify(fields)}::jsonb)` })
+      .where(eq(asyncJobsTable.id, jobId));
+  } catch (err) {
+    throw withoutStatementText(`email job ${jobId} delivery record`, err);
+  }
 }
 
 /**
@@ -1397,14 +1413,19 @@ ${divider()}
  * The Seed invite (launch Phase 13, increment 4; Q8: 1): one person, one
  * link, which works once. Class `invite`, so it carries the address's
  * "Don't send me these" link and a blocked address is never sent one.
+ * Greets the person by the first name the admin gave (#1600, Q3: 1): every
+ * send and resend has one.
  */
 export function buildSeedInviteEmail(
+  firstName: string,
   inviteUrl: string,
   expiryDays: number,
   blockUrl: string | null,
 ): Pick<EmailPayload, "subject" | "text" | "html"> {
   const subject = "You're invited to Overhype.me";
   const text = [
+    `Hi ${firstName},`,
+    "",
     "YOU'RE INVITED.",
     "",
     "Overhype.me is a community-built collection of impossible facts about real people,",
@@ -1428,6 +1449,7 @@ export function buildSeedInviteEmail(
 
   const safeUrl = escapeHtml(inviteUrl);
   const body = `
+<p style="margin:0 0 12px;font-size:15px;color:#ffffff;line-height:1.75;">Hi ${escapeHtml(firstName)},</p>
 <h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">You&#39;re<br/>Invited.</h1>
 <p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Overhype.me is a community-built collection of impossible facts about real people, and the memes that go with&nbsp;them.</p>
 <p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">We&#39;re opening it to a small group first, and we&#39;d like you in&nbsp;it.</p>

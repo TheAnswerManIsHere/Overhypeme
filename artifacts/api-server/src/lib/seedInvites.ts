@@ -24,13 +24,14 @@ import { INVITE_ONLY_MESSAGE, INVITE_REQUIRED_CODE, invitedExpr } from "./seedPa
 import { userLeaving } from "./contentVisibility";
 import { isRealAdminRow } from "./adminIdentity";
 import { recordMemberAction } from "./memberAudit";
+import { sanitizeAndValidatePersonalName } from "./validators/personalName";
+import { withoutStatementText } from "./safeDbError";
 
 type Executor = DbTransaction | typeof db;
 
 /** An invite's link works for this long after its latest send. */
 const SEED_INVITE_EXPIRY_DAYS = 30;
-/** The most addresses one send takes (plan: "up to 50 at a time"). */
-export const SEED_INVITE_BATCH_MAX = 50;
+/** The most people one send takes (plan: "up to 50 at a time"); the Invites screen's parser holds the same bound. */
 /** The HTTP-only cookie that carries a followed invite's token to the sign-up that consumes it. */
 export const INVITE_COOKIE = "oh_invite";
 /** Where an invite's link lands; the token rides in the fragment, so it is never in a request line, a Referer or a page view. */
@@ -46,17 +47,49 @@ export function inviteUrl(token: string): string {
   return `${new URL(getSiteBaseUrl()).origin}${INVITE_PAGE_PATH}#t=${token}`;
 }
 
-/** The addresses in a pasted list: split on commas, semicolons and whitespace, empty pieces dropped, order kept. */
-export function parseAddressList(input: string): string[] {
-  return input.split(/[\s,;]+/).map((s) => s.trim()).filter((s) => s.length > 0);
+
+type SendOutcome = "sent" | "already_member" | "already_invited" | "invalid" | "invalid_name" | "blocked";
+
+/** One person an admin invites (#1600): names required on every send. */
+export interface InviteeInput {
+  firstName?: unknown;
+  lastName?: unknown;
+  email: string;
 }
 
-type SendOutcome = "sent" | "already_member" | "already_invited" | "invalid" | "blocked";
+type ValidNames = { ok: true; firstName: string; lastName: string } | { ok: false; error: string };
+
+/** Both names under the shared name rule, normalized as sign-up would store them, or the first refusal. */
+async function validNames(firstName: unknown, lastName: unknown): Promise<ValidNames> {
+  if (typeof firstName !== "string" || firstName.trim() === "") return { ok: false, error: "A first name is required." };
+  if (typeof lastName !== "string" || lastName.trim() === "") return { ok: false, error: "A last name is required." };
+  const first = await sanitizeAndValidatePersonalName(firstName);
+  if (!first.ok) return { ok: false, error: `First name: ${first.error}` };
+  const last = await sanitizeAndValidatePersonalName(lastName);
+  if (!last.ok) return { ok: false, error: `Last name: ${last.error}` };
+  return { ok: true, firstName: first.value, lastName: last.value };
+}
+
+/**
+ * A send or resend runs one transaction over the invite's row (its names) and
+ * the queued email (its link): a failure of either must not carry them into a
+ * log or error monitoring (plan §6), so a database error leaves here without
+ * its statement text.
+ */
+async function inviteTransaction<T>(stage: "send" | "resend", work: (tx: DbTransaction) => Promise<T>): Promise<T> {
+  try {
+    return await db.transaction(work);
+  } catch (err) {
+    throw withoutStatementText(`seed invite ${stage}`, err);
+  }
+}
 
 export interface SendResult {
   address: string;
   outcome: SendOutcome;
   inviteId?: number;
+  /** For `invalid_name`: what the name rule refused, safe to show the admin. */
+  error?: string;
 }
 
 /** A live invite whose time ran out reads as expired from then on; this makes the row say so too. */
@@ -102,20 +135,23 @@ async function hasAccount(tx: Executor, email: string): Promise<boolean> {
  * link carries the invite's own block credential, never the shared per-address
  * one, so no copy of the address outlives the invite's retention.
  */
-async function queueInviteEmail(tx: DbTransaction, email: string, token: string, blockToken: string): Promise<void> {
+async function queueInviteEmail(tx: DbTransaction, email: string, firstName: string, token: string, blockToken: string): Promise<void> {
   const blockUrl = inviteBlockUrl(getSiteBaseUrl(), blockToken);
   await sendEmail(
-    { to: email, kind: "seed_invite", ...buildSeedInviteEmail(inviteUrl(token), SEED_INVITE_EXPIRY_DAYS, blockUrl) },
+    { to: email, kind: "seed_invite", ...buildSeedInviteEmail(firstName, inviteUrl(token), SEED_INVITE_EXPIRY_DAYS, blockUrl) },
     tx,
     { insertUnderTestKey: false },
   );
 }
 
-/** Send one invite. Each address is its own transaction, so one address's failure leaves the rest of a list sent. */
-export async function sendSeedInvite(adminId: string, rawAddress: string): Promise<SendResult> {
+/** Send one invite. Each person is their own transaction, so one person's failure leaves the rest of a list sent. */
+export async function sendSeedInvite(adminId: string, invitee: InviteeInput): Promise<SendResult> {
+  const rawAddress = invitee.email;
   const email = normalizeAddress(rawAddress);
   if (email.length > ADDRESS_MAX || !isEmailShape(email)) return { address: rawAddress, outcome: "invalid" };
-  return db.transaction(async (tx): Promise<SendResult> => {
+  const names = await validNames(invitee.firstName, invitee.lastName);
+  if (!names.ok) return { address: email, outcome: "invalid_name", error: names.error };
+  return inviteTransaction("send", async (tx): Promise<SendResult> => {
     await lockAddress(tx, email);
     await expireStale(tx, eq(seedInvitesTable.email, email));
     if (await hasAccount(tx, email)) return { address: email, outcome: "already_member" };
@@ -125,16 +161,16 @@ export async function sendSeedInvite(adminId: string, rawAddress: string): Promi
     const { token, fields } = freshSend(adminId);
     const [row] = await tx
       .insert(seedInvitesTable)
-      .values({ email, blockToken: newToken(), ...fields })
+      .values({ email, firstName: names.firstName, lastName: names.lastName, blockToken: newToken(), ...fields })
       .returning({ id: seedInvitesTable.id, blockToken: seedInvitesTable.blockToken });
-    await queueInviteEmail(tx, email, token, row!.blockToken);
+    await queueInviteEmail(tx, email, names.firstName, token, row!.blockToken);
     return { address: email, outcome: "sent", inviteId: row!.id };
   });
 }
 
 export type InviteActionResult =
   | { ok: true }
-  | { ok: false; status: 404 | 409; code: string; error: string };
+  | { ok: false; status: 400 | 404 | 409; code: string; error: string };
 
 const NOT_FOUND = { ok: false, status: 404, code: "INVITE_NOT_FOUND", error: "That invite no longer exists." } as const;
 const conflict = (code: string, error: string) => ({ ok: false, status: 409, code, error }) as const;
@@ -144,10 +180,20 @@ const JOINED = conflict("INVITE_JOINED", "This invite was already used to join."
  * Resend: a new token (the old link stops working at once), a new 30 days,
  * and the invite back to "sent". A joined or revoked invite cannot be resent;
  * an expired one can, while its address is kept and nobody else holds a live
- * invite or an account for it.
+ * invite or an account for it. Every invite email greets by name (#1600): an
+ * invite sent before names existed is resent only with both names given,
+ * which are then stored on it; names given for a named invite replace its own.
  */
-export async function resendSeedInvite(adminId: string, id: number): Promise<InviteActionResult> {
-  return db.transaction(async (tx): Promise<InviteActionResult> => {
+export async function resendSeedInvite(
+  adminId: string,
+  id: number,
+  givenNames?: { firstName?: unknown; lastName?: unknown },
+): Promise<InviteActionResult> {
+  const given = givenNames && (givenNames.firstName !== undefined || givenNames.lastName !== undefined)
+    ? await validNames(givenNames.firstName, givenNames.lastName)
+    : null;
+  if (given && !given.ok) return { ok: false, status: 400, code: "INVALID_NAME", error: given.error };
+  return inviteTransaction("resend", async (tx): Promise<InviteActionResult> => {
     const [peek] = await tx.select({ email: seedInvitesTable.email }).from(seedInvitesTable).where(eq(seedInvitesTable.id, id));
     if (!peek) return NOT_FOUND;
     if (peek.email) await lockAddress(tx, peek.email);
@@ -163,12 +209,17 @@ export async function resendSeedInvite(adminId: string, id: number): Promise<Inv
       return conflict("ALREADY_INVITED", "A newer invite to this address is still open.");
     }
     if (await suppressionBlock(tx, "invite", email)) return conflict("ADDRESS_BLOCKED", "This address asked not to receive invites.");
+    const firstName = given?.firstName ?? row.firstName;
+    const lastName = given?.lastName ?? row.lastName;
+    if (!firstName || !lastName) {
+      return conflict("NAMES_REQUIRED", "This invite was sent before invites had names. Give the person's first and last name to resend it.");
+    }
     const { token, fields } = freshSend(adminId);
     await tx
       .update(seedInvitesTable)
-      .set({ ...fields, openedAt: null })
+      .set({ ...fields, firstName, lastName, openedAt: null })
       .where(eq(seedInvitesTable.id, id));
-    await queueInviteEmail(tx, email, token, row.blockToken);
+    await queueInviteEmail(tx, email, firstName, token, row.blockToken);
     return { ok: true };
   });
 }
@@ -262,8 +313,53 @@ export async function admitExistingAccount(adminId: string, rawAddress: string):
   });
 }
 
-/** What a followed link shows. Never the invited address (plan: a token never reveals it). */
+/** What a followed link shows. Never the invited address: only Create account's own read does (#1600, Q2: 1). */
 type InviteLinkState = "valid" | "used" | "revoked" | "expired" | "unknown";
+
+/**
+ * The one evaluation of what a token is worth, shared by the landing page's
+ * open, the held check and Create account's read: unknown, used, revoked or
+ * expired, or valid with its row.
+ */
+async function inviteByToken(rawToken: unknown) {
+  if (typeof rawToken !== "string" || !TOKEN_SHAPE.test(rawToken)) return { state: "unknown" as const, row: null };
+  const [row] = await db
+    .select({
+      id: seedInvitesTable.id,
+      status: seedInvitesTable.status,
+      expiresAt: seedInvitesTable.expiresAt,
+      email: seedInvitesTable.email,
+      firstName: seedInvitesTable.firstName,
+      lastName: seedInvitesTable.lastName,
+    })
+    .from(seedInvitesTable)
+    .where(eq(seedInvitesTable.tokenHash, sha256Hex(rawToken)))
+    .limit(1);
+  const state: InviteLinkState = !row ? "unknown"
+    : row.status === "joined" ? "used"
+    : row.status === "revoked" ? "revoked"
+    : row.status === "expired" || row.expiresAt.getTime() <= Date.now() ? "expired"
+    : "valid";
+  return { state, row: row ?? null };
+}
+
+/** What Create account fills in from a working invite: the names the admin gave (null when it had none) and the invited address. */
+export interface InviteRegistration {
+  held: boolean;
+  invitee?: { firstName: string | null; lastName: string | null; email: string | null };
+}
+
+/**
+ * Create account's one invite read (#1600): whether this browser's invite
+ * works, and for a working one what the admin entered for it, so the form
+ * opens filled in. Read-only (records no open). Admission is still decided
+ * at sign-up, by `admitBySeedInvite`, never from this.
+ */
+export async function inviteForRegistration(rawToken: unknown): Promise<InviteRegistration> {
+  const { state, row } = await inviteByToken(rawToken);
+  if (state !== "valid" || !row) return { held: false };
+  return { held: true, invitee: { firstName: row.firstName, lastName: row.lastName, email: row.email } };
+}
 
 /**
  * Following the link: records the first open since the latest send, and
@@ -271,16 +367,8 @@ type InviteLinkState = "valid" | "used" | "revoked" | "expired" | "unknown";
  * preview cannot use it up.
  */
 export async function openSeedInvite(rawToken: unknown, opts: { record: boolean }): Promise<InviteLinkState> {
-  if (typeof rawToken !== "string" || !TOKEN_SHAPE.test(rawToken)) return "unknown";
-  const [row] = await db
-    .select({ id: seedInvitesTable.id, status: seedInvitesTable.status, expiresAt: seedInvitesTable.expiresAt })
-    .from(seedInvitesTable)
-    .where(eq(seedInvitesTable.tokenHash, sha256Hex(rawToken)))
-    .limit(1);
-  if (!row) return "unknown";
-  if (row.status === "joined") return "used";
-  if (row.status === "revoked") return "revoked";
-  if (row.status === "expired" || row.expiresAt.getTime() <= Date.now()) return "expired";
+  const { state, row } = await inviteByToken(rawToken);
+  if (state !== "valid" || !row) return state;
   if (opts.record && row.status === "sent") {
     await db
       .update(seedInvitesTable)
@@ -348,6 +436,8 @@ export function respondToInviteRefusal(err: unknown, res: Pick<import("express")
 interface InviteListRow {
   id: number;
   email: string | null;
+  firstName: string | null;
+  lastName: string | null;
   status: SeedInviteStatus;
   sentAt: string;
   openedAt: string | null;
@@ -370,6 +460,8 @@ export async function listSeedInvites(limit = 1000): Promise<InviteListRow[]> {
   return rows.map(({ invite: r, joinedEmail }) => ({
     id: r.id,
     email: r.email,
+    firstName: r.firstName,
+    lastName: r.lastName,
     // A live invite past its time reads as expired before the daily job writes it.
     status: (LIVE_SEED_INVITE_STATUSES as readonly string[]).includes(r.status) && r.expiresAt.getTime() <= now ? "expired" : r.status,
     sentAt: r.sentAt.toISOString(),
@@ -422,18 +514,25 @@ interface InviteRetentionResult {
 export async function runSeedInviteRetention(now = new Date()): Promise<InviteRetentionResult> {
   const invitesExpired = await expireStale(db);
   const cutoff = new Date(now.getTime() - SEED_INVITE_ADDRESS_RETENTION_DAYS * DAY_MS);
+  const windowOver = or(
+    and(eq(seedInvitesTable.status, "expired"), lt(seedInvitesTable.expiresAt, cutoff)),
+    and(eq(seedInvitesTable.status, "revoked"), lt(seedInvitesTable.revokedAt, cutoff)),
+    and(eq(seedInvitesTable.status, "joined"), isNull(seedInvitesTable.joinedUserId)),
+  );
   const cleared = await db
     .update(seedInvitesTable)
-    .set({ email: null })
-    .where(and(
-      isNotNull(seedInvitesTable.email),
-      or(
-        and(eq(seedInvitesTable.status, "expired"), lt(seedInvitesTable.expiresAt, cutoff)),
-        and(eq(seedInvitesTable.status, "revoked"), lt(seedInvitesTable.revokedAt, cutoff)),
-        and(eq(seedInvitesTable.status, "joined"), isNull(seedInvitesTable.joinedUserId)),
-      ),
-    ))
+    .set({ email: null, firstName: null, lastName: null })
+    .where(and(isNotNull(seedInvitesTable.email), windowOver))
     .returning({ id: seedInvitesTable.id });
+  // The names follow the address (#1600): a row whose address is already gone
+  // (cleared by a worker older than the names, or by hand) loses its names too.
+  await db
+    .update(seedInvitesTable)
+    .set({ firstName: null, lastName: null })
+    .where(and(
+      isNull(seedInvitesTable.email),
+      or(isNotNull(seedInvitesTable.firstName), isNotNull(seedInvitesTable.lastName)),
+    ));
   return { invitesExpired, inviteAddressesCleared: cleared.length };
 }
 

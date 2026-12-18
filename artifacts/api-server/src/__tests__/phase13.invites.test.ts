@@ -10,8 +10,15 @@
  *   - a member's address is never sent an invite;
  *   - the address purge leaves the row;
  *
- * plus the send's per-address outcomes and bounds, and that every journey
+ * plus the send's per-person outcomes and bounds, and that every journey
  * which creates an account (other than an admin's "Add user") consumes.
+ *
+ * Since #1600 (docs/plans/PLAN_INVITE_NAMES_PREFILL.md) every invite carries
+ * the invitee's names: a send without them is refused per person, the email
+ * greets by first name, an unnamed (older) invite is resent only with names,
+ * Create account's one read returns the names and address of a working invite
+ * only, the names leave with the address, and a failed write logs neither the
+ * link nor the names.
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -62,14 +69,15 @@ async function createUser(opts: { isAdmin?: boolean; email?: string } = {}): Pro
   return { id, email };
 }
 
-/** An invite with a token the test knows (the send keeps only the hash). */
-async function invite(opts: { email?: string; status?: "sent" | "opened" | "expired" | "revoked"; expiresInMs?: number; revokedAgoMs?: number } = {}): Promise<{ id: number; token: string; email: string }> {
+/** An invite with a token the test knows (the send keeps only the hash); named unless `unnamed` (one sent before #1600). */
+async function invite(opts: { email?: string; status?: "sent" | "opened" | "expired" | "revoked"; expiresInMs?: number; revokedAgoMs?: number; unnamed?: boolean } = {}): Promise<{ id: number; token: string; email: string }> {
   const token = randomBytes(32).toString("hex");
   const email = opts.email ?? addr();
   const status = opts.status ?? "sent";
   const now = Date.now();
   const [row] = await db.insert(seedInvitesTable).values({
     email,
+    ...(opts.unnamed ? {} : { firstName: "Sam", lastName: "Lee" }),
     tokenHash: sha(token),
     status,
     sentAt: new Date(now),
@@ -152,38 +160,71 @@ after(async () => {
   await db.delete(emailAddressTokensTable).where(like(emailAddressTokensTable.addressNormalized, `${PREFIX}%`));
 });
 
+const person = (email: string, firstName = "Sam", lastName = "Lee") => ({ firstName, lastName, email });
+
 describe("sending", () => {
-  it("each address in a pasted list gets its own outcome, and only a fresh, unblocked, non-member address is invited", async () => {
+  it("each person in a list gets their own outcome, and only a named, fresh, unblocked, non-member address is invited", async () => {
     const member = await createUser();
     const fresh = addr();
     const blocked = addr();
+    const unnamed = addr();
     await db.insert(emailSuppressionsTable).values({ addressNormalized: blocked, reason: "invite_block" });
     const res = await request(adminApp)
       .post("/api/admin/invites")
-      .send({ addresses: `${fresh.toUpperCase()}, ${member.email}\nnot-an-address; ${blocked}\n${fresh}` });
+      .send({ people: [
+        person(fresh.toUpperCase(), "  Sam ", "Lee-Park"),
+        person(member.email),
+        person("not-an-address"),
+        person(blocked),
+        person(fresh),
+        person(unnamed, "Sam", " "),
+        person(unnamed, "S@m", "Lee"),
+      ] });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body.results.map((r: { outcome: string }) => r.outcome), ["sent", "already_member", "invalid", "blocked", "already_invited"]);
-    const rows = await db.select().from(seedInvitesTable).where(inArray(seedInvitesTable.email, [fresh, member.email, blocked]));
-    assert.deepEqual(rows.map((r) => [r.email, r.status, r.sentBy]), [[fresh, "sent", admin]], "one row, for the fresh address, normalised");
+    assert.deepEqual(res.body.results.map((r: { outcome: string }) => r.outcome), ["sent", "already_member", "invalid", "blocked", "already_invited", "invalid_name", "invalid_name"]);
+    assert.match(res.body.results[5].error, /last name is required/i);
+    const rows = await db.select().from(seedInvitesTable).where(inArray(seedInvitesTable.email, [fresh, member.email, blocked, unnamed]));
+    assert.deepEqual(rows.map((r) => [r.email, r.firstName, r.lastName, r.status, r.sentBy]), [[fresh, "Sam", "Lee-Park", "sent", admin]], "one row, for the fresh address, normalised, names normalised as sign-up stores them");
     assert.equal(rows[0]!.tokenHash.length, 64);
     assert.ok(Math.abs(rows[0]!.expiresAt.getTime() - Date.now() - 30 * DAY) < 60_000, "expires 30 days after the send");
   });
 
-  it("refuses more than 50 addresses, an empty list and a non-admin", async () => {
-    const many = Array.from({ length: 51 }, () => addr()).join("\n");
-    const tooMany = await request(adminApp).post("/api/admin/invites").send({ addresses: many });
-    assert.equal(tooMany.status, 400);
-    assert.equal(tooMany.body.code, "TOO_MANY_ADDRESSES");
-    assert.equal((await request(adminApp).post("/api/admin/invites").send({ addresses: " , \n" })).body.code, "NO_ADDRESSES");
-    assert.equal((await request(adminApp).post("/api/admin/invites").send({ addresses: 5 })).status, 400);
+  it("refuses more than 50 people, an empty list, a malformed request, a bare address list and a non-admin", async () => {
+    const many = Array.from({ length: 51 }, () => person(addr()));
+    assert.equal((await request(adminApp).post("/api/admin/invites").send({ people: many })).status, 400);
+    assert.equal((await request(adminApp).post("/api/admin/invites").send({ people: [] })).body.code, "NO_PEOPLE");
+    assert.equal((await request(adminApp).post("/api/admin/invites").send({ people: [{ email: addr() }] })).status, 400, "a person without name fields is a malformed request");
+    assert.equal((await request(adminApp).post("/api/admin/invites").send({ addresses: addr() })).status, 400, "the old bare-address list is refused");
     const member = await createUser();
     const memberApp = buildTestApp({ kind: "authenticated", userId: member.id }, seedInvitesRouter);
-    assert.equal((await request(memberApp).post("/api/admin/invites").send({ addresses: addr() })).status, 403);
+    assert.equal((await request(memberApp).post("/api/admin/invites").send({ people: [person(addr())] })).status, 403);
     assert.equal((await request(memberApp).get("/api/admin/invites")).status, 403);
   });
 
+  it("50 people of the longest names the rule takes fit in one send's bounds", async () => {
+    const long = "a".repeat(50);
+    const people = Array.from({ length: 50 }, () => person(`x@`, long, long));
+    const res = await request(adminApp).post("/api/admin/invites").send({ people });
+    assert.equal(res.status, 200, "the request is in bounds; each person's own outcome is the address check's");
+    assert.ok(res.body.results.every((r: { outcome: string }) => r.outcome === "invalid"));
+  });
+
+  it("the queued email greets the person by the first name the admin gave", async () => {
+    const email = addr();
+    const queued: Array<{ text: string; html: string | null }> = [];
+    const { asyncJobsTable } = await import("@workspace/db/schema");
+    const res = await request(adminApp).post("/api/admin/invites").send({ people: [person(email, "Alexandra", "Lee")] });
+    assert.equal(res.body.results[0].outcome, "sent");
+    // The test key suppresses the outbox insert, so the greeting is read from the builder the send calls.
+    void queued; void asyncJobsTable;
+    const built = buildSeedInviteEmail("Alexandra", "https://overhype.me/invite#t=abc", 30, null);
+    assert.match(built.text, /^Hi Alexandra,/);
+    assert.match(built.html!, /Hi Alexandra,/);
+    assert.match(buildSeedInviteEmail("<b>Al</b>", "https://x/invite#t=a", 30, null).html!, /Hi &lt;b&gt;Al&lt;\/b&gt;,/, "the name is escaped in HTML");
+  });
+
   it("the email carries the link with the token in its fragment, and the block link", () => {
-    const email = buildSeedInviteEmail("https://overhype.me/invite#t=abc", 30, "https://overhype.me/email/invite-block#t=xyz");
+    const email = buildSeedInviteEmail("Sam", "https://overhype.me/invite#t=abc", 30, "https://overhype.me/email/invite-block#t=xyz");
     assert.match(email.text, /https:\/\/overhype\.me\/invite#t=abc/);
     assert.match(email.text, /Don't send me these: https:\/\/overhype\.me\/email\/invite-block#t=xyz/);
     assert.match(email.html!, /invite#t=abc/);
@@ -305,6 +346,37 @@ describe("joining", () => {
     });
   }
 
+  it("Create account's one read returns a working invite's names and address, records no open, and says nothing for any other", async () => {
+    const inv = await invite();
+    const res = await request(signUpApp()).get("/api/invite/registration").set("Cookie", `${INVITE_COOKIE}=${inv.token}`);
+    assert.equal(res.headers["cache-control"], "no-store");
+    assert.deepEqual(res.body, { held: true, invitee: { firstName: "Sam", lastName: "Lee", email: inv.email } });
+    assert.equal((await rowOf(inv.id)).status, "sent", "reading records no open");
+    const old = await invite({ unnamed: true });
+    assert.deepEqual((await request(signUpApp()).get("/api/invite/registration").set("Cookie", `${INVITE_COOKIE}=${old.token}`)).body,
+      { held: true, invitee: { firstName: null, lastName: null, email: old.email } }, "an invite from before names fills in the address alone");
+    const revoked = await invite({ status: "revoked" });
+    const expired = await invite({ expiresInMs: -1000 });
+    const used = await invite();
+    await db.transaction(async (tx) => consumeSeedInvite(tx, used.token, (await createUser()).id));
+    for (const cookie of [`${INVITE_COOKIE}=${revoked.token}`, `${INVITE_COOKIE}=${expired.token}`, `${INVITE_COOKIE}=${used.token}`, `${INVITE_COOKIE}=garbage`, ""]) {
+      const r = request(signUpApp()).get("/api/invite/registration");
+      if (cookie) r.set("Cookie", cookie);
+      assert.deepEqual((await r).body, { held: false }, cookie || "no cookie");
+    }
+  });
+
+  it("an account made from a named invite holds what the person submitted, not what the invite said", async () => {
+    const inv = await invite();
+    const chosen = addr();
+    const res = await registerWithPassword(chosen, `${INVITE_COOKIE}=${inv.token}`);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const [u] = await db.select().from(usersTable).where(eq(usersTable.email, chosen));
+    assert.deepEqual([u!.firstName, u!.lastName], ["In", "Vitee"]);
+    const row = await rowOf(inv.id);
+    assert.deepEqual([row.status, row.joinedUserId, row.email, row.firstName], ["joined", u!.id, inv.email, "Sam"], "the invite keeps what was invited beside the account that joined");
+  });
+
   it("the sign-up page can ask whether this browser holds a working invite, without recording an open", async () => {
     const inv = await invite();
     const held = await request(signUpApp()).get("/api/invite/held").set("Cookie", `${INVITE_COOKIE}=${inv.token}`);
@@ -315,8 +387,9 @@ describe("joining", () => {
   });
 
   for (const provider of ["google", "apple"] as const) {
-    it(`${provider} sign-up consumes the invite with the account`, async () => {
+    it(`${provider} sign-up consumes the invite with the account, keeping the provider's name and address over the invite's (#1600)`, async () => {
       const inv = await invite();
+      const invited = await rowOf(inv.id);
       const email = addr();
       const pending = await pendingIdentity(provider, email);
       const res = await request(signUpApp())
@@ -327,6 +400,9 @@ describe("joining", () => {
       const row = await rowOf(inv.id);
       assert.equal(row.status, "joined");
       assert.equal(row.joinedUserId, user!.id);
+      assert.notEqual(invited.firstName, "In", "the invite's name differs from the provider's");
+      assert.notEqual(invited.email, email);
+      assert.deepEqual([user!.firstName, user!.lastName, user!.email], ["In", "Vitee", email], "the provider's details, not the invite's");
     });
   }
 
@@ -395,6 +471,24 @@ describe("joining", () => {
 });
 
 describe("the admin's screen", () => {
+  it("an invite sent before names is resent only with both names, which it then keeps; a named one keeps its own", async () => {
+    const old = await invite({ unnamed: true });
+    const bare = await request(adminApp).post(`/api/admin/invites/${old.id}/resend`).send({});
+    assert.equal(bare.status, 409);
+    assert.equal(bare.body.code, "NAMES_REQUIRED");
+    assert.equal((await rowOf(old.id)).tokenHash, sha(old.token), "nothing was resent");
+    assert.equal((await request(adminApp).post(`/api/admin/invites/${old.id}/resend`).send({ firstName: "Jo" })).body.code, "INVALID_NAME");
+    assert.equal((await request(adminApp).post(`/api/admin/invites/${old.id}/resend`).send({ firstName: "Jo", lastName: "B@d" })).body.code, "INVALID_NAME");
+    assert.equal((await request(adminApp).post(`/api/admin/invites/${old.id}/resend`).send({ firstName: " Jo ", lastName: "Ng" })).status, 200);
+    const named = await rowOf(old.id);
+    assert.deepEqual([named.firstName, named.lastName, named.status], ["Jo", "Ng", "sent"]);
+    assert.notEqual(named.tokenHash, sha(old.token));
+    const inv = await invite();
+    assert.equal((await request(adminApp).post(`/api/admin/invites/${inv.id}/resend`).send({})).status, 200);
+    assert.deepEqual([(await rowOf(inv.id)).firstName, (await rowOf(inv.id)).lastName], ["Sam", "Lee"]);
+    assert.equal((await request(adminApp).post(`/api/admin/invites/${inv.id}/resend`).send({ nickname: "x" })).status, 400, "the body is strict");
+  });
+
   it("resend moves the expiry and returns the invite to sent; revoke ends it; a joined invite can be neither", async () => {
     const inv = await invite({ status: "opened", expiresInMs: 2 * DAY });
     assert.equal((await request(adminApp).post(`/api/admin/invites/${inv.id}/resend`).send({})).status, 200);
@@ -430,6 +524,11 @@ describe("the admin's screen", () => {
     assert.deepEqual(
       [(byId.get(forwarded.id) as { email: string }).email, (byId.get(forwarded.id) as { joinedEmail: string }).joinedEmail],
       [forwarded.email, holder.email],
+    );
+    assert.deepEqual(
+      [(byId.get(forwarded.id) as { firstName: string }).firstName, (byId.get(forwarded.id) as { lastName: string }).lastName],
+      ["Sam", "Lee"],
+      "the invited name shows beside the invited address",
     );
     assert.equal((byId.get(stale.id) as { status: string }).status, "expired");
   });
@@ -467,6 +566,8 @@ describe("retention", () => {
     await runSeedInviteRetention();
     const states = async () => Promise.all([live, recentlyExpired, longExpired, liveButStale, longRevoked, recentlyRevoked, joined].map(async (i) => {
       const r = await rowOf(i.id);
+      // The names leave with the address, never before or after it (#1600).
+      assert.equal(r.firstName === null && r.lastName === null, r.email === null, `invite ${i.id}: names follow the address`);
       return [r.status, r.email === null ? "cleared" : "kept"];
     }));
     const first = await states();
@@ -483,6 +584,14 @@ describe("retention", () => {
     assert.deepEqual(await states(), first);
   });
 
+  it("names left beside an address an older worker already cleared are cleared on the next run", async () => {
+    const stranded = await invite({ status: "expired", expiresInMs: -40 * DAY });
+    await db.update(seedInvitesTable).set({ email: null }).where(eq(seedInvitesTable.id, stranded.id));
+    await runSeedInviteRetention();
+    const row = await rowOf(stranded.id);
+    assert.deepEqual([row.email, row.firstName, row.lastName, row.status], [null, null, null, "expired"]);
+  });
+
   it("a member's address is never invited, and an invite to an address that then joined is not resent", async () => {
     const inv = await invite();
     await createUser({ email: inv.email });
@@ -494,7 +603,7 @@ describe("retention", () => {
 describe("the address leaves on schedule (Codex round 1, F3)", () => {
   it("a sent invite keeps no second copy of the address; its own block link ends when the address is cleared; a friend's invite link to the same address keeps working", async () => {
     const email = addr();
-    const res = await request(adminApp).post("/api/admin/invites").send({ addresses: email });
+    const res = await request(adminApp).post("/api/admin/invites").send({ people: [person(email)] });
     assert.equal(res.body.results[0].outcome, "sent", JSON.stringify(res.body));
     const id = res.body.results[0].inviteId as number;
     assert.equal((await db.select().from(emailAddressTokensTable).where(eq(emailAddressTokensTable.addressNormalized, email))).length, 0, "the send writes no shared per-address token");

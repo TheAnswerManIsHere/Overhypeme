@@ -25,14 +25,18 @@ touching only a feature David has declared
 prototype phase, nothing below runs: Codex's automatic pass is read for one thing — a finding that reports a
 defect stopping the built feature running and producing reasonable output,
 which is fixed — and no other finding starts a fix
-([`working-modes.md`](../../../docs/ai-context/working-modes.md#the-prototype-phase-per-feature-david-2026-09-26)).** Upstream says review early and often, fix and continue. No count bounds iteration here — the two-review limit is retired (David,
+([`working-modes.md`](../../../docs/ai-context/working-modes.md#the-prototype-phase-per-feature-david-2026-09-26)).
+On a display-fix PR, a P1 in that pass is fixed forward in a new PR, since
+the fix has usually merged before the pass lands (*The display fix*).** Upstream says review early and often, fix and continue. No count bounds iteration here — the two-review limit is retired (David,
 2026-10-21; [`working-modes.md`](../../../docs/ai-context/working-modes.md#the-two-review-limit-on-autonomous-iteration-david-2026-09-19)
 keeps the record): the loop is bounded by the Worth rule per finding and the
 ship gate, with record-the-gap the ordinary answer from the second review on,
 and the builder decides when to stop. **And "ask before assuming" below is read
 with the fleet's ask/decide boundary** (2026-10-11): a finding whose intent
 is unclear about what the product should do goes to David — where no settled
-decision already covers it; one a settled decision reaches is answered by
+decision already covers it and the question test makes it his
+(`agent-working-rules.md`, *Which question is his*; one with an obvious
+answer is answered and reported); one a settled decision reaches is answered by
 naming the decision — a technical
 reading that is mine to recommend and a corrective commit would undo
 proceeds on the recommendation and is reported, never asked

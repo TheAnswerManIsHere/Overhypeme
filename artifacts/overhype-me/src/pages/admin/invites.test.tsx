@@ -1,5 +1,5 @@
 /**
- * @purpose The Invites screen's Admit box (issue #1828; plan docs/plans/PLAN_SEED_ADMIT_EXISTING.md, *Testing Plan*): Admit posts the one address to its own endpoint, shows the invite number it answers with and re-reads the list, which then shows the joined row; each refusal reaches the screen in the server's plain words; a lost connection never says nothing changed; the list's date column reads "Sent or admitted".
+ * @purpose The Invites screen's Admit box (issue #1828; plan docs/plans/PLAN_SEED_ADMIT_EXISTING.md, *Testing Plan*): Admit posts the one address to its own endpoint, shows the invite number it answers with and re-reads the list, which then shows the joined row; each refusal reaches the screen in the server's plain words; a lost connection never says nothing changed; the list's date column reads "Sent or admitted". Sending (#1600): one person from three fields or a pasted list, unreadable lines shown before sending and kept, people not sent kept in the box with the name rule's words; the Name column; an unnamed invite's Resend asks for the names.
  * @subsystem admin-console
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +11,7 @@ import AdminInvites from "./invites";
 import type { InviteRow } from "./invitesModel";
 
 const joined: InviteRow = {
-  id: 7, email: "old@test.local", status: "joined", sentAt: "2026-12-12T10:00:00Z", openedAt: null, joinedAt: "2026-12-12T10:00:00Z",
+  id: 7, email: "old@test.local", firstName: null, lastName: null, status: "joined", sentAt: "2026-12-12T10:00:00Z", openedAt: null, joinedAt: "2026-12-12T10:00:00Z",
   joinedEmail: "old@test.local", joinedAccountDeleted: false, revokedAt: null, expiresAt: "2026-12-12T10:00:00Z",
 };
 
@@ -19,6 +19,8 @@ let rows: InviteRow[];
 let listReads: number;
 let posts: Array<{ url: string; body: unknown }>;
 let admitAnswer: () => Promise<Response>;
+let sendAnswer: (body: { people: Array<{ email: string }> }) => Promise<Response>;
+let resendAnswer: () => Promise<Response>;
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
@@ -26,10 +28,14 @@ beforeEach(() => {
   listReads = 0;
   posts = [];
   admitAnswer = () => { rows = [joined]; return json({ admitted: true, inviteId: 7 }); };
+  sendAnswer = (body) => json({ results: body.people.map((p) => ({ address: p.email, outcome: "sent" })) });
+  resendAnswer = () => json({ ok: true });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if ((init?.method ?? "GET") === "POST") {
       posts.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
       if (url === "/api/admin/invites/admit") return admitAnswer();
+      if (url === "/api/admin/invites") return sendAnswer(posts[posts.length - 1]!.body as { people: Array<{ email: string }> });
+      if (url.endsWith("/resend")) return resendAnswer();
       return json({ error: "no" }, 409);
     }
     if (url === "/api/admin/invites") { listReads++; return json({ invites: rows }); }
@@ -76,5 +82,62 @@ describe("Admit an existing account", () => {
     const note = await admit("someone@test.local");
     expect(note.textContent).toMatch(/don't know whether the account was admitted/);
     expect(note.textContent).not.toMatch(/nothing.*changed/i);
+  });
+});
+
+const sent: InviteRow = { ...joined, id: 9, email: "sam@test.local", firstName: "Sam", lastName: "Lee", status: "sent", joinedAt: null, joinedEmail: null };
+
+describe("Send invites (#1600)", () => {
+  it("sends one person from the three fields and clears them", async () => {
+    render(<AdminInvites />);
+    fireEvent.change(await screen.findByTestId("invites-first-name"), { target: { value: " Sam " } });
+    fireEvent.change(screen.getByTestId("invites-last-name"), { target: { value: "Lee" } });
+    expect(screen.getByTestId("invites-send-button")).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getByTestId("invites-email"), { target: { value: "sam@test.local" } });
+    fireEvent.click(screen.getByTestId("invites-send-button"));
+    expect((await screen.findByTestId("invites-results")).textContent).toContain("1 of 1 person sent an invite.");
+    expect(posts).toEqual([{ url: "/api/admin/invites", body: { people: [{ firstName: "Sam", lastName: "Lee", email: "sam@test.local" }] } }]);
+    expect((screen.getByTestId("invites-first-name") as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows an unreadable line before sending, sends the rest, and keeps what wasn't sent in the box", async () => {
+    sendAnswer = () => json({ results: [
+      { address: "sam@test.local", outcome: "sent" },
+      { address: "kim@test.local", outcome: "invalid_name", error: "Last name: use letters" },
+    ] });
+    render(<AdminInvites />);
+    fireEvent.change(await screen.findByTestId("invites-people"), {
+      target: { value: "Sam, Lee, sam@test.local\nKim\t9\tkim@test.local\njust@test.local" },
+    });
+    expect(screen.getByTestId("invites-unreadable").textContent).toContain("just@test.local");
+    expect(screen.getByTestId("invites-send-button").textContent).toBe("Send 2 invites");
+    fireEvent.click(screen.getByTestId("invites-send-button"));
+    const results = await screen.findByTestId("invites-results");
+    expect(results.textContent).toContain("Needs a first and last name, nothing sent: Last name: use letters");
+    expect(posts[0]!.body).toEqual({ people: [
+      { firstName: "Sam", lastName: "Lee", email: "sam@test.local" },
+      { firstName: "Kim", lastName: "9", email: "kim@test.local" },
+    ] });
+    expect((screen.getByTestId("invites-people") as HTMLTextAreaElement).value).toBe("just@test.local\nKim\t9\tkim@test.local");
+  });
+
+  it("shows each invite's name in the list", async () => {
+    rows = [sent, { ...joined, firstName: null, lastName: null }];
+    render(<AdminInvites />);
+    const list = await screen.findByTestId("invites-list");
+    await waitFor(() => expect(list.textContent).toContain("Sam Lee"));
+  });
+
+  it("an invite without names asks for them before Resend, and sends them", async () => {
+    rows = [{ ...sent, firstName: null, lastName: null }];
+    render(<AdminInvites />);
+    await waitFor(() => expect(screen.getAllByText("Resend").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByText("Resend")[0]!);
+    expect(posts).toEqual([]);
+    const ask = (await screen.findAllByTestId("invites-resend-names"))[0]!;
+    fireEvent.change(ask.querySelector('input[aria-label="First name"]')!, { target: { value: "Sam" } });
+    fireEvent.change(ask.querySelector('input[aria-label="Last name"]')!, { target: { value: "Lee" } });
+    fireEvent.click(ask.querySelector("button")!);
+    await waitFor(() => expect(posts).toEqual([{ url: "/api/admin/invites/9/resend", body: { firstName: "Sam", lastName: "Lee" } }]));
   });
 });

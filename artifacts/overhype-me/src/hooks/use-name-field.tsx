@@ -54,6 +54,9 @@ export function limitNameEdit(previous: string, next: string, max: number, tail?
   return after.slice(0, start).join("") + truncateGraphemes(added, room) + after.slice(after.length - end).join("");
 }
 
+/** Said when a name stopped at the limit, typed, pasted or filled in. */
+export const NAME_CUT_HINT = `Names can be up to ${PERSONAL_NAME_MAX_GRAPHEMES} characters, so the rest wasn't added.`;
+
 export interface NameFieldState {
   /** Spread onto the <input>. */
   inputProps: {
@@ -126,7 +129,7 @@ export function useNameField(value: string, onValue: (next: string) => void): Na
   const tooLong = countGraphemes(value.trim()) > PERSONAL_NAME_MAX_GRAPHEMES;
   const atLimit = length >= PERSONAL_NAME_MAX_GRAPHEMES;
   const hint = cut || tooLong
-    ? `Names can be up to ${PERSONAL_NAME_MAX_GRAPHEMES} characters, so the rest wasn't added.`
+    ? NAME_CUT_HINT
     : refused
       ? PERSONAL_NAME_HINT
       : atLimit
