@@ -4930,6 +4930,16 @@
       "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx",
       "channel": "text",
       "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Go Legendary",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/upgrade/UpgradeOfferButton.tsx",
+      "channel": "text",
+      "count": 1
     }
   ]
 }

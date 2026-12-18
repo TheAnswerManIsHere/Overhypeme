@@ -1,16 +1,16 @@
 /**
- * @purpose "Max it" on its owner's Overhype page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the control is locked with the offer naming it and the allowance. Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
+ * @purpose "Max it" on its owner's Overhype page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the button stays, greyed and not clickable; the page's one Legendary offer (`OverhypeLegendaryOffer`) names it (#1995). Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
  * @subsystem studio
  */
 import { useRef, useState } from "react";
-import { Expand, Lock } from "lucide-react";
+import { Expand } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { newRequestId } from "@/lib/requestId";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
+import { LegendaryLockedButton } from "@/components/upgrade/LegendaryLockedButton";
 import { useToast } from "@/hooks/use-toast";
 import { formatShortDate } from "@/lib/formatDate";
 import { maxItFactorWords } from "@workspace/api-zod";
@@ -29,6 +29,11 @@ export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: strin
     case "account": return "This Overhype is of someone else, and pictures of someone else can't be maxed here right now.";
     default: return null;
   }
+}
+
+/** Whether Max it shows locked: a member without Legendary, with no run done or under way. The page reads it to place the one offer. */
+export function maxItLocked(maxIt: MaxIt | undefined): boolean {
+  return !!maxIt && !maxIt.entitled && maxIt.run !== "done" && maxIt.run !== "queued" && maxIt.run !== "running";
 }
 
 const MAX_IT_UNCONFIRMED = {
@@ -87,11 +92,8 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
         <p className="text-sm" role="status" aria-live="polite" data-testid="overhype-max-it-running">
           <BusyLabel>Maxing… this usually takes under a minute. You can leave this page; it carries on.</BusyLabel>
         </p>
-      ) : !maxIt.entitled ? (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground" data-testid="overhype-max-it-locked">
-          <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" aria-hidden="true" /> Max it comes with Legendary.</span>
-          <UpgradeOfferButton context="max-it-overhype" testId="overhype-max-it-upgrade" />
-        </div>
+      ) : maxItLocked(maxIt) ? (
+        <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" testId="overhype-max-it-locked" />
       ) : (
         <>
           {maxIt.run === "failed" && maxIt.failure && (

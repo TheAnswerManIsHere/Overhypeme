@@ -16,7 +16,7 @@ vi.mock("../pictureApi", async (orig) => {
 });
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }), toast }));
 
-import { OverhypeRedo, redoUnavailableLine, brokenPictureHref, REDO_ALREADY_RECORDED, REDO_UNCONFIRMED } from "../OverhypeRedo";
+import { OverhypeRedo, redoLocked, redoUnavailableLine, brokenPictureHref, REDO_ALREADY_RECORDED, REDO_UNCONFIRMED } from "../OverhypeRedo";
 import { RedoRefusedError } from "../pictureApi";
 
 const NEXT = "2027-01-14T00:00:00.000Z";
@@ -66,9 +66,21 @@ describe("the redo control", () => {
     expect(screen.getByTestId("overhype-redo-unavailable").textContent).toContain("You've used this month's redo");
   });
 
-  it("a member who isn't Legendary gets the matching offer", () => {
-    renderRedo({ eligible: false, reason: "not_legendary", legendary: false, available: false, nextAt: null });
-    expect(screen.getByTestId("overhype-redo-upgrade")).toBeTruthy();
+  // #1995: the button stays, greyed and not clickable; the page's one offer, passed in, sits beside it.
+  it("a member who isn't Legendary sees Return greyed out and unclickable, with the page's offer and no second one", () => {
+    const locked = { eligible: false, reason: "not_legendary", legendary: false, available: false, nextAt: null } as const;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><OverhypeRedo slug="abc123" redo={locked} offer={<p data-testid="the-offer">offer</p>} /></QueryClientProvider>);
+    const button = screen.getByTestId("overhype-redo-locked") as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain("LEGENDARY");
+    fireEvent.click(button);
+    expect(screen.queryByTestId("overhype-redo-confirm")).toBeNull();
+    expect(screen.queryByTestId("overhype-redo-unavailable")).toBeNull();
+    expect(screen.queryByText("Go Legendary")).toBeNull();
+    expect(screen.getByTestId("the-offer")).toBeTruthy();
+    expect(redoLocked(locked)).toBe(true);
+    expect(redoLocked({ ...locked, reason: "used", legendary: true })).toBe(false);
   });
 
   it("a return whose answer was lost never claims what happened, and the retry carries the same request id and shows the original success", async () => {

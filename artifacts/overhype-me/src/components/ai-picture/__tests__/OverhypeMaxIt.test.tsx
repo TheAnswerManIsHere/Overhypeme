@@ -15,7 +15,7 @@ vi.mock("../pictureApi", async (orig) => {
 });
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }), toast }));
 
-import { OverhypeMaxIt, maxItUnavailableLine } from "../OverhypeMaxIt";
+import { OverhypeMaxIt, maxItLocked, maxItUnavailableLine } from "../OverhypeMaxIt";
 import { MaxItRefusedError, type OverhypeMaxIt as MaxIt } from "../pictureApi";
 
 const RENEWS = "2027-01-14T00:00:00.000Z";
@@ -91,9 +91,20 @@ describe("the Max it control", () => {
     expect(screen.getByTestId("overhype-max-it-open").textContent).toContain("Try Max it again");
   });
 
-  it("a member without Legendary sees the lock and the offer naming Max it", () => {
-    renderMaxIt({ ...idle, entitled: false, available: false, reason: "not_entitled", allowance: null });
-    expect(screen.getByTestId("overhype-max-it-locked").textContent).toContain("Max it comes with Legendary");
+  // #1995: the button stays, greyed and not clickable, with the LEGENDARY badge; the page's one offer names it.
+  it("a member without Legendary sees Max it greyed out and unclickable, and no offer of its own", () => {
+    const locked = { ...idle, entitled: false, available: false, reason: "not_entitled", allowance: null } as const;
+    renderMaxIt(locked);
+    const button = screen.getByTestId("overhype-max-it-locked") as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain("Max it");
+    expect(button.textContent).toContain("LEGENDARY");
+    fireEvent.click(button);
+    expect(screen.queryByTestId("overhype-max-it-confirm")).toBeNull();
+    expect(screen.queryByText("Go Legendary")).toBeNull();
+    expect(maxItLocked(locked)).toBe(true);
+    expect(maxItLocked({ ...locked, run: "done" })).toBe(false);
+    expect(maxItLocked(idle)).toBe(false);
     expect(UPGRADE_OFFERS["max-it-overhype"].headline).toBe("Go Legendary to max your Overhypes.");
     expect(offerPerkLines("max-it-overhype")[0]).toBe(LEGENDARY_PERK.maxIt);
     expect(LEGENDARY_PERKS).toContain(LEGENDARY_PERK.maxIt);
