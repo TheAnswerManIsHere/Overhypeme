@@ -381,8 +381,8 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
         <div className="flex-1 min-w-0">
           <p className="text-sm text-muted-foreground mb-3">
             {imageUrl
-              ? "This photo is your picture and your face in memes."
-              : "Add a photo of your face. It becomes your picture and stars in your memes. Free for everyone."}
+              ? "This photo is your picture and your face in Overhypes and memes."
+              : "Add a photo of your face. It becomes your picture and stars in your Overhypes and memes. Free for everyone."}
           </p>
           <div className="flex items-center gap-2 flex-wrap">
             <PausedWhenReadOnly>
