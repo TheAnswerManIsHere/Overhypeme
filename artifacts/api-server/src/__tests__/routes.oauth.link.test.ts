@@ -156,10 +156,10 @@ const connectedIdentities = (userId: string) =>
   db.select().from(userSignInIdentitiesTable).where(and(eq(userSignInIdentitiesTable.userId, userId), isNull(userSignInIdentitiesTable.disconnectedAt)));
 
 /** Runs one link-mode callback for `userId`'s journey, presented by `app`. */
-async function linkCallback(app: Express, userId: string, tokens: TokenEndpointResponse & TokenEndpointResponseHelpers) {
+async function linkCallback(app: Express, userId: string, tokens: TokenEndpointResponse & TokenEndpointResponseHelpers, returnTo = "/profile") {
   _setAuthCodeGrantForTest(async () => tokens);
   const state = randomUUID();
-  await _storePendingStateForTest(state, { codeVerifier: "v", nonce: "n", returnTo: "/profile", isPopup: false, linkUserId: userId });
+  await _storePendingStateForTest(state, { codeVerifier: "v", nonce: "n", returnTo, isPopup: false, linkUserId: userId });
   return request(app).get("/api/callback/google").query({ code: "c", state });
 }
 
@@ -213,6 +213,13 @@ describe("GET /api/link/:provider", () => {
     const res = await request(makeApp(userId)).get("/api/link/twitter").query({ returnTo: "/profile" });
     assert.equal(res.status, 302);
     assert.match(res.headers.location ?? "", /\/profile\?link_error=provider_unavailable$/);
+  });
+
+  it("a return to a Profile section keeps its section after the outcome, so a refusal lands on Account, not the top (Issue #1598)", async () => {
+    const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+    const res = await request(makeApp(userId)).get("/api/link/twitter").query({ returnTo: "/profile#account" });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.location, "/profile?link_error=provider_unavailable#account");
   });
 
   it("needs proof first: a password account without a recent password, or any account without a recent sign-in, is sent back with reauth_required", async () => {
@@ -294,6 +301,21 @@ describe("GET /api/callback/google — link mode", () => {
       assert.deepEqual(ids.map((i) => [i.provider, i.subject, i.email]), [["google", sub, "someone.else@other.local"]]);
       const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
       assert.equal(row?.googleLinked, true, "the provider's flag follows the connected identity");
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  it("connecting from Profile's Account section returns there: the outcome goes before the section, and an existing query is kept (Issue #1598)", async () => {
+    const restoreEnv = applyFakeGoogleEnv();
+    _setClientDiscoveryForTest(makeFakeDiscovery());
+    try {
+      const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const res = await linkCallback(makeApp(userId), userId, makeFakeTokens("another@other.local", `google|${randomUUID()}`), "/profile#account");
+      assert.equal(res.status, 302);
+      assert.equal(res.headers["location"], "/profile?linked=1#account");
+      const again = await linkCallback(makeApp(userId), userId, makeFakeTokens("third@other.local", `google|${randomUUID()}`), "/profile?tab=x#account");
+      assert.equal(again.headers["location"], "/profile?tab=x&linked=1#account");
     } finally {
       restoreEnv();
     }

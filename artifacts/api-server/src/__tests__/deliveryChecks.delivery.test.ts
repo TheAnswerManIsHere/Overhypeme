@@ -117,7 +117,7 @@ describe("the heartbeat, through the fake Stripe account and the webhook's own p
     now = new Date(now.getTime() + 15 * 60_000);
     assert.equal((await runHeartbeat(d)).outcome.kind, "failed");
     assert.deepEqual(reports, ["canary_development"]);
-    assert.match((await readCheckRecord(CHECK))!.reason!, /only replayed/);
+    assert.match((await readCheckRecord(CHECK))!.reason!, /only as an admin's replay/);
   });
 
   it("refuses to create or send anything while another destination can receive the account's events", async () => {
