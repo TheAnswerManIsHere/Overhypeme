@@ -55,7 +55,7 @@ const definitions = JSON.parse(
   free: AccountDefinition;
   paid: AccountDefinition;
   workerCopies: { count: number };
-  invitePool: { tokenSeed: string; size: number };
+  invitePool: { tokenSeed: string; size: number; firstName: string; lastName: string };
 };
 const { accountCopy } = (await import("./e2e-test-accounts.mjs")) as {
   accountCopy: (def: AccountDefinition, k: number) => AccountDefinition;
@@ -147,10 +147,12 @@ for (const id of [...freeIds, ...paidIds]) {
 // whose tokens the browser specs can derive, so a sign-up journey follows a
 // real invite link. A token already present is left as it is, used or not.
 {
-  const { tokenSeed, size } = definitions.invitePool;
+  const { tokenSeed, size, firstName, lastName } = definitions.invitePool;
   const now = new Date();
   const rows = Array.from({ length: size }, (_, i) => ({
     email: `e2e-invite-${i}@example.test`,
+    firstName,
+    lastName,
     tokenHash: sha256Hex(sha256Hex(`${tokenSeed}${i}`)),
     // Opened, not sent: an opened invite still admits a sign-up, and the
     // admin menu's Invites count (live invites nobody has followed) stays

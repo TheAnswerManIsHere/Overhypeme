@@ -356,7 +356,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "how-do-i-change-my-name-pronouns-or-email",
     "sectionTitle": "How do I change my name, pronouns or email?",
-    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. It isn't shown on the site. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident."
+    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident."
   },
   {
     "doc": "your-profile",
@@ -452,7 +452,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "how-do-i-create-an-account",
     "sectionTitle": "How do I create an account?",
-    "text": "How do I create an account? Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose Create account on the sign-in page. Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . With email and a password, we then send a link to verify your email and show the Check your email screen. Without an invite, Create account shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the support page . Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
+    "text": "How do I create an account? Joining Overhype.me is by invite for now. Open the link in your invite email on the device you want to use, then choose Create account on the sign-in page. Your name and email are already filled in from the invite, and you can change them. Your display name starts as your first and last name and is shown publicly. Add a password, or choose Continue with Google or Continue with Apple . With email and a password, we then send a link to verify your email and show the Check your email screen. Without an invite, Create account shows a note saying joining is by invite instead of the form. If you have an invite and still see the note, open the invite link again on this device. Still stuck? Ask us on the support page . Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
   },
   {
     "doc": "signing-in",
@@ -494,7 +494,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "invites",
     "section": "how-do-i-accept-an-invite",
     "sectionTitle": "How do I accept an invite?",
-    "text": "How do I accept an invite? Open the link from your invite email and choose Create my account . Create your account in the same browser you opened the invite in, so the invite is kept for your sign-up. Already have an account? Choose I already have an account and sign in instead."
+    "text": "How do I accept an invite? Open the link from your invite email and choose Create my account . Create your account in the same browser you opened the invite in, so the invite is kept for your sign-up. The sign-up form is filled in with the name and email address your invite was sent to. Change any of them if you like: your display name starts as your first and last name, and it's the name shown publicly with your facts and comments. Already have an account? Choose I already have an account and sign in instead."
   },
   {
     "doc": "invites",

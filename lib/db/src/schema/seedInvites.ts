@@ -1,5 +1,5 @@
 /**
- * @purpose The Seed invites an admin sends (launch Phase 13, increment 4; plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, migration 0209): one row per invite, holding only the hash of its link's token, its state and dates, and the invited address until the retention-windows job clears it.
+ * @purpose The Seed invites an admin sends (launch Phase 13, increment 4; plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, migration 0209): one row per invite, holding only the hash of its link's token, its state and dates, and the invited address and name until the retention-windows job clears them.
  * @subsystem accounts-auth
  */
 import { sql } from "drizzle-orm";
@@ -17,6 +17,13 @@ export const seedInvitesTable = pgTable("seed_invites", {
   id: serial("id").primaryKey(),
   /** Normalised; null once the retention-windows job has cleared it. */
   email: varchar("email", { length: 320 }),
+  /**
+   * The invitee's names as the admin gave them (migration 0243, #1600): required on
+   * every send since then, null on an invite sent before it, on an admission row,
+   * and once the retention-windows job has cleared them with the address.
+   */
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
   /** sha256 (hex) of the link's 32 random bytes. */
   tokenHash: varchar("token_hash", { length: 64 }).notNull(),
   status: varchar("status", { length: 16 }).notNull().$type<SeedInviteStatus>(),

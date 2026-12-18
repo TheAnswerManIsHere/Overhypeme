@@ -4,12 +4,17 @@
  *
  *   GET  /admin/invites              — every invite, newest send first
  *   GET  /admin/invites/summary      — the dashboard's Seed tile
- *   POST /admin/invites              — { addresses }: one address or a pasted list, at most 50
+ *   POST /admin/invites              — { people: [{ firstName, lastName, email }] }: one person or a
+ *                                      pasted list, at most 50; names required on each (#1600)
  *   POST /admin/invites/admit        — { address }: admit an existing, uninvited account; sends nothing
- *   POST /admin/invites/:id/resend   — a new link and a new 30 days; the old link stops working
+ *   POST /admin/invites/:id/resend   — a new link and a new 30 days; the old link stops working;
+ *                                      { firstName, lastName } required for an invite sent before names
  *   POST /admin/invites/:id/revoke   — the link stops working at once
  *   POST /invite/open                — { token }: what a followed link shows; records the open and
  *                                      keeps the token for the sign-up, never consumes it
+ *   GET  /invite/held                — yes or no: whether this browser's invite works (the connect step)
+ *   GET  /invite/registration        — Create account's one read: yes or no, and for a working invite
+ *                                      the names and address the admin entered (#1600)
  *
  * Every admin write is requireAdmin and bounded; send and resend share a
  * per-admin limit, admit has its own, and every write is
@@ -18,6 +23,7 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
+import { INVITEE_BATCH_MAX } from "@workspace/api-zod";
 import { requireAdmin } from "./admin";
 import { bounded, text } from "../lib/adminInputBounds";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
@@ -25,12 +31,11 @@ import { isReadOnly } from "../lib/readOnlyMode";
 import { logger } from "../lib/logger";
 import {
   ADDRESS_MAX,
-  SEED_INVITE_BATCH_MAX,
   admitExistingAccount,
   type AdmitOutcome,
+  inviteForRegistration,
   listSeedInvites,
   openSeedInvite,
-  parseAddressList,
   resendSeedInvite,
   revokeSeedInvite,
   seedInviteSummary,
@@ -44,8 +49,14 @@ const router: IRouter = Router();
 
 /** Per admin: sends and resends together. Generous for a person, a stop for a runaway script. */
 const ADMIN_SEND_RATE = { limit: 30, windowMs: 60 * 60 * 1000 };
-/** A pasted list of 50 addresses with their separators fits well inside this. */
-const ADDRESSES_MAX_CHARS = 20_000;
+/** One person's name, as the name rule takes it at most (50 visible characters, each up to a few code units), with room. */
+const NAME_MAX_CHARS = 400;
+/** One person a send takes; the name rule and the address check decide each field. */
+const inviteeSchema = z.strictObject({
+  firstName: text(NAME_MAX_CHARS),
+  lastName: text(NAME_MAX_CHARS),
+  email: text(ADDRESS_MAX),
+});
 
 async function rateLimited(res: Response, adminId: string, endpoint: string, rate: typeof ADMIN_SEND_RATE, error: string): Promise<boolean> {
   const r = await checkSharedRateLimit({ endpoint, userId: adminId }, rate);
@@ -79,37 +90,31 @@ router.get("/admin/invites/summary", requireAdmin, bounded(), async (_req: Reque
 });
 
 router.post("/admin/invites", requireAdmin, bounded({
-  body: z.strictObject({ addresses: text(ADDRESSES_MAX_CHARS).optional() }),
+  // A malformed request is refused whole; a person whose names or address the
+  // rules refuse is one outcome among the others.
+  body: z.strictObject({ people: z.array(inviteeSchema).max(INVITEE_BATCH_MAX) }),
 }), async (req: Request, res: Response): Promise<void> => {
   const adminId = req.user!.id;
-  const raw = (req.body as { addresses?: unknown } | null)?.addresses;
-  if (typeof raw !== "string" || raw.length > ADDRESSES_MAX_CHARS) {
-    res.status(400).json({ error: "Give one address, or a list separated by commas or new lines.", code: "INVALID_ADDRESSES" });
-    return;
-  }
-  const addresses = parseAddressList(raw);
-  if (addresses.length === 0) {
-    res.status(400).json({ error: "Give at least one address.", code: "NO_ADDRESSES" });
-    return;
-  }
-  if (addresses.length > SEED_INVITE_BATCH_MAX) {
-    res.status(400).json({ error: `At most ${SEED_INVITE_BATCH_MAX} addresses at a time; this list has ${addresses.length}.`, code: "TOO_MANY_ADDRESSES" });
+  const { people } = req.body as { people: Array<z.infer<typeof inviteeSchema>> };
+  if (people.length === 0) {
+    res.status(400).json({ error: "Give at least one person.", code: "NO_PEOPLE" });
     return;
   }
   if (await sendRateLimited(res, adminId)) return;
   // One at a time, so a list naming an address twice reads "already invited"
   // the second time, and one failure leaves the others' outcomes standing.
   const results: Array<SendResult | { address: string; outcome: "failed" }> = [];
-  for (const address of addresses) {
+  for (const person of people) {
     try {
-      results.push(await sendSeedInvite(adminId, address));
+      results.push(await sendSeedInvite(adminId, person));
     } catch (err) {
+      // sendSeedInvite's database errors arrive without the statement's text (lib/safeDbError.ts).
       logger.error({ err, adminId }, "[invites] an invite could not be sent");
-      results.push({ address, outcome: "failed" });
+      results.push({ address: person.email, outcome: "failed" });
     }
   }
   const sent = results.filter((r) => r.outcome === "sent").length;
-  logger.info({ adminId, action: "invites.send", requested: addresses.length, sent }, "[invites] invites sent");
+  logger.info({ adminId, action: "invites.send", requested: people.length, sent }, "[invites] invites sent");
   res.json({ results });
 });
 
@@ -145,12 +150,15 @@ router.post("/admin/invites/admit", requireAdmin, bounded({
   res.json({ admitted: true, inviteId: result.inviteId });
 });
 
-router.post("/admin/invites/:id/resend", requireAdmin, bounded({ params: z.strictObject({ id: text(20) }) }), async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/invites/:id/resend", requireAdmin, bounded({
+  params: z.strictObject({ id: text(20) }),
+  body: z.strictObject({ firstName: text(NAME_MAX_CHARS).optional(), lastName: text(NAME_MAX_CHARS).optional() }),
+}), async (req: Request, res: Response): Promise<void> => {
   const id = inviteId(req, res);
   if (id == null) return;
   const adminId = req.user!.id;
   if (await sendRateLimited(res, adminId)) return;
-  const result = await resendSeedInvite(adminId, id);
+  const result = await resendSeedInvite(adminId, id, (req.body ?? {}) as { firstName?: string; lastName?: string });
   if (!result.ok) { res.status(result.status).json({ error: result.error, code: result.code }); return; }
   logger.info({ adminId, action: "invites.resend", inviteId: id }, "[invites] invite resent");
   res.json({ resent: true });
@@ -190,6 +198,17 @@ router.get("/invite/held", async (req: Request, res: Response): Promise<void> =>
   res.setHeader("Cache-Control", "no-store");
   const state = await openSeedInvite(inviteTokenFrom(req), { record: false });
   res.json({ held: state === "valid" });
+});
+
+/**
+ * Create account's one invite read (#1600): whether this browser holds a
+ * working invite and, for one, the names and address the admin entered, so
+ * the form opens filled in (Q2: 1: whoever holds the link may see them).
+ * Read-only, uncached, and never an input to admission.
+ */
+router.get("/invite/registration", async (req: Request, res: Response): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(await inviteForRegistration(inviteTokenFrom(req)));
 });
 
 export default router;

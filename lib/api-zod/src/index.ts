@@ -39,3 +39,4 @@ export * from "./dailyLimits";
 export * from "./photoMinimum";
 export * from "./maxIt";
 export * from "./launchCatalogue";
+export * from "./inviteeList";

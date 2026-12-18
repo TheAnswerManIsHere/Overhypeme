@@ -136,17 +136,26 @@ it, and that record forgets the member when the account is purged.
 ### Seed invites
 
 The Invites screen, under People, is how the first members are asked in
-(launch Phase 13, increment 4). An admin pastes one address or a list; each
-address gets its own emailed, single-use invite and its own outcome in
-words — sent, already a member (nothing sent), already invited (use
-Resend), not a valid address, or an address that asked not to receive
-invites. How many addresses one send takes, and how often an admin may
-send, are set in the code (`artifacts/api-server/src/lib/seedInvites.ts`
+(launch Phase 13, increment 4). Every invite names its person: an admin
+gives a first name, a last name and an email address, in three fields for
+one person or as a pasted list, one person per line as `First, Last, email`
+(rows copied from a spreadsheet work too). The names do two jobs (#1600):
+the invite email greets the person by first name, and the sign-up form the
+link leads to starts filled in with that name and address, every field still
+the person's to change. Each person gets their own emailed, single-use invite
+and their own outcome in words — sent, already a member (nothing sent),
+already invited (use Resend), not a valid address, a name the shared name
+rule refuses, or an address that asked not to receive invites. A line that
+can't be read is shown before sending, and anyone not sent for a reason that
+can be fixed stays in the box to correct. How many people one send takes, and
+how often an admin may send, are set in the code (`artifacts/api-server/src/lib/seedInvites.ts`
 and `artifacts/api-server/src/routes/seedInvites.ts`).
 
-The list shows every invite's state in words — sent, opened, joined,
-revoked, expired — with its dates. **Resend** issues a fresh link and
-restarts its time, and the old link stops working; **Revoke** ends an
+The list shows every invite's name and state in words — sent, opened,
+joined, revoked, expired — with its dates. **Resend** issues a fresh link and
+restarts its time, and the old link stops working (an invite sent before
+invites had names asks for the person's name first, since the email greets
+them by it); **Revoke** ends an
 invite at once. An invite is used by whoever holds the link, once, so the
 list shows the address the account joined as beside the address that was
 invited: a forwarded invite is visible rather than refused.

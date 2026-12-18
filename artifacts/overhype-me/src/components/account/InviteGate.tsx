@@ -1,5 +1,5 @@
 /**
- * @purpose What a browser without a followed invite sees where account creation would be (#1816, plan PLAN_SEED_NO_SIGNUP_WITHOUT_INVITE.md): the invite check every account-creation surface shares, and the panel that stands in for the creation controls until the server says this browser holds a working invite. Presentation only: the server still refuses an invite-less sign-up whatever this shows.
+ * @purpose What a browser without a followed invite sees where account creation would be (#1816, plan PLAN_SEED_NO_SIGNUP_WITHOUT_INVITE.md): the invite check every account-creation surface shares, Create account's registration read that also carries the invitee's name and address (#1600), and the panel that stands in for the creation controls until the server says this browser holds a working invite. Presentation only: the server still refuses an invite-less sign-up whatever this shows.
  * @subsystem accounts-auth
  */
 import { useCallback, useEffect, useState } from "react";
@@ -34,6 +34,42 @@ export function useInviteCheck(active: boolean): { status: InviteCheck; retry: (
   }, [active, attempt]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { status, retry };
+}
+
+/** Who a followed invite was sent to (#1600), as Create account fills it in; a field the admin never gave is null. */
+export interface RegistrationInvitee {
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+}
+
+/**
+ * Create account's one invite read (#1600; plan PLAN_INVITE_NAMES_PREFILL.md,
+ * item 5): the same checking, held, none and failed states as
+ * `useInviteCheck`, read from `GET /api/invite/registration`, which also
+ * carries the invitee's name and address when held. Leaving the side
+ * (`active` off) drops the answer, so returning shows the checking state
+ * until a fresh one arrives and no earlier invite's values can show. The
+ * values are held in memory only, never in browser storage.
+ */
+export function useInviteRegistration(active: boolean): { status: InviteCheck; retry: () => void; invitee: RegistrationInvitee | null } {
+  const [answer, setAnswer] = useState<{ status: InviteCheck; invitee: RegistrationInvitee | null }>({ status: "checking", invitee: null });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setAnswer({ status: "checking", invitee: null });
+    if (!active) return;
+    let live = true;
+    fetch("/api/invite/registration", { credentials: "include", cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((data: { held?: unknown; invitee?: RegistrationInvitee | null }) => {
+        if (!live) return;
+        setAnswer(data.held === true ? { status: "held", invitee: data.invitee ?? null } : { status: "none", invitee: null });
+      })
+      .catch(() => { if (live) setAnswer({ status: "failed", invitee: null }); });
+    return () => { live = false; };
+  }, [active, attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...answer, retry };
 }
 
 /**

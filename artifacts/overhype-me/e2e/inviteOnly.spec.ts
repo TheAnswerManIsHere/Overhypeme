@@ -1,10 +1,10 @@
 /**
- * @purpose Proves in a browser that a visitor with no followed invite gets no sign-up form and no Google or Apple button on Create account, only the invite panel, and that following an invite brings the form back (#1816); and that an account in without an invite (launch Phase 18, increment 1; plan PLAN_PHASE18_SEED.md, *Testing Plan*, Browser) is not sent anywhere on arrival, is told the site is invite-only, with the way to ask on the support page, when the server refuses a contribution with INVITE_REQUIRED, and is not trapped: the page stays where it was and the account browses, opens deletion and signs out as before.
+ * @purpose Proves in a browser that a visitor with no followed invite gets no sign-up form and no Google or Apple button on Create account, only the invite panel, and that following an invite brings the form back (#1816); that a named invite, followed through its real link, fills in First Name, Last Name and Email, with Display Name following them, and the account is created with the person's own changes (#1600); and that an account in without an invite (launch Phase 18, increment 1; plan PLAN_PHASE18_SEED.md, *Testing Plan*, Browser) is not sent anywhere on arrival, is told the site is invite-only, with the way to ask on the support page, when the server refuses a contribution with INVITE_REQUIRED, and is not trapped: the page stays where it was and the account browses, opens deletion and signs out as before.
  * @subsystem accounts-auth
  */
 import { expect, test, type Page } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } from "./helpers/testAccounts";
-import { followSeededInvite } from "./helpers/seedInvite";
+import { POOL_INVITEE, followSeededInvite, followSeededInviteIndexed, seededInviteEmail } from "./helpers/seedInvite";
 
 /** The seeded account, read by the app as one that came in without an invite. */
 async function asUninvited(page: Page): Promise<void> {
@@ -74,4 +74,35 @@ test("Create account offers no form, and no Google or Apple, until an invite is 
   await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
   await expect(page.getByText(/continue with apple/i)).toBeVisible();
   await expect(panel).toHaveCount(0);
+});
+
+test("a named invite's link fills in the sign-up form, and the account takes the person's changes (#1600)", async ({ page }) => {
+  // Find a working pool invite, then drop that cookie and follow its real link,
+  // as the invite email does: the landing page reads the token from the fragment.
+  const { token, index } = await followSeededInviteIndexed(page);
+  await page.context().clearCookies();
+  await page.goto(`/invite#t=${token}`);
+  await page.getByRole("button", { name: /create my account/i }).click();
+  await expect(page).toHaveURL(/\/signup/);
+
+  await expect(page.getByPlaceholder("First")).toHaveValue(POOL_INVITEE.firstName);
+  await expect(page.getByPlaceholder("Last")).toHaveValue(POOL_INVITEE.lastName);
+  await expect(page.getByPlaceholder("your@email.com")).toHaveValue(seededInviteEmail(index));
+  const displayName = page.getByPlaceholder(/How facts will address you/);
+  await expect(displayName).toHaveValue(`${POOL_INVITEE.firstName} ${POOL_INVITEE.lastName}`);
+  await expect(page.getByTestId("display-name-public")).toContainText(/shown publicly/i);
+
+  // Display Name follows First and Last until it is edited.
+  await page.getByPlaceholder("First").fill("Ivana");
+  await expect(displayName).toHaveValue(`Ivana ${POOL_INVITEE.lastName}`);
+
+  // Every field stays editable, the address included; the invite still admits the sign-up.
+  const email = `invite-named+${Date.now()}@example.test`;
+  await page.getByPlaceholder("your@email.com").fill(email);
+  await page.getByPlaceholder("Min 8 characters").fill(TEST_ACCOUNT_PASSWORD);
+  await page.getByRole("button", { name: /create account/i }).and(page.locator('[type="submit"]')).click();
+  await expect(page.getByRole("heading", { name: "CHECK YOUR EMAIL" })).toBeVisible();
+  const user = await currentUser(page);
+  expect(user?.["email"]).toBe(email);
+  expect(user?.["displayName"]).toBe(`Ivana ${POOL_INVITEE.lastName}`);
 });
