@@ -903,7 +903,7 @@
     "help/README.md#_intro": {
       "text": "226c42acdac852b309adf1ceec3ed26c92f46ad4c68f8934055f650d91743ddd",
       "sources": {
-        "artifacts/overhype-me/src/components/help/MemberHelpView.tsx": "ed5fc5b18e647df24f7b292627aa91eee98ec80c391e9e865fa772077c8bd2ae",
+        "artifacts/overhype-me/src/components/help/MemberHelpView.tsx": "0bff0159da2019245beb6bfe7b1051aadd41a827d250c06c464cad142ed68da9",
         "artifacts/overhype-me/src/components/help/memberHelpMap.ts#memberHelpPageFor": "f2ce4a77450cdfb80961cb128cba4ae821af34575b2f948710d37cd30ef3b885"
       }
     },

@@ -16,7 +16,9 @@
  *   - in the panel, the close button, the topic and search stay in view while
  *     only the help text scrolls, at phone, tablet and desktop sizes; a new
  *     search starts at its first result; and a section picked again from
- *     search comes back into view, in the panel and on /help (Issue #1623).
+ *     search comes back into view, in the panel and on /help (Issue #1623);
+ *   - on /help, search and "All help topics" stay pinned under the site's
+ *     navigation, and every answer lands clear of both (UAT of PR #2020, R1).
  *
  * Runs in the `surfaces` shard against the dev servers, like its neighbours.
  */
@@ -360,6 +362,11 @@ test.describe("member help", () => {
       const last = sections[sections.length - 1];
       await pickFromSearch(page, view, last.title);
       await expect(page).toHaveURL(new RegExp(`#${last.id}$`));
+      await expectInViewUncovered(page, body.locator(`h2[id="${last.id}"]`), "the answer picked");
+      // Search and "All help topics" stay pinned under the site's navigation (David, UAT of PR #2020, R1).
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+      await expectInViewUncovered(page, view.getByTestId("member-help-search"), "the search box, scrolled to the end");
+      await expectInViewUncovered(page, view.getByTestId("member-help-all-topics"), "All help topics, scrolled to the end");
       await page.evaluate(() => window.scrollTo({ top: 0 }));
       await pickFromSearch(page, view, last.title);
       await expectInViewUncovered(page, body.locator(`h2[id="${last.id}"]`), "the answer picked again");

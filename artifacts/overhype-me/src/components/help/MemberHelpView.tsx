@@ -114,11 +114,8 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
       return;
     }
     if (!target) return;
-    if (samePlace) {
-      window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - stickyNavBottom() - 16 });
-    } else {
-      target.scrollIntoView({ block: "start" });
-    }
+    // With the search pinned on the page, every landing clears the pinned bars, a repeat pick included.
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - stickyNavBottom() - 16 });
   }, [state, page, section, pick, showingResults, surface]);
 
   // A new search shows its best matches first, wherever the text was scrolled to.
@@ -165,6 +162,17 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
     </label>
   );
 
+  const allTopics = page !== "" && (
+    <button
+      type="button"
+      onClick={() => onHelpNavigate("", "")}
+      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+      data-testid="member-help-all-topics"
+    >
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" /> All help topics
+    </button>
+  );
+
   const content: ReactNode = (
     <>
       {showingResults ? (
@@ -191,16 +199,7 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
         </section>
       ) : (
         <>
-          {page !== "" && (
-            <button
-              type="button"
-              onClick={() => onHelpNavigate("", "")}
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
-              data-testid="member-help-all-topics"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" /> All help topics
-            </button>
-          )}
+          {surface === "panel" && allTopics}
 
           <div ref={bodyRef} data-testid="member-help-body" data-help-page={page}>
             {state.kind === "loading" && (
@@ -269,9 +268,18 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
   );
 
   if (surface === "page") {
+    // The search and "All help topics" stay pinned under the site's navigation while the page
+    // scrolls (David, UAT of PR #2020, R1). Marked as sticky navigation, so a landing clears it.
     return (
       <div className="space-y-5">
-        {searchBox}
+        <div
+          data-sticky-nav
+          data-testid="member-help-page-bar"
+          className="sticky top-[var(--mobile-header-h,56px)] md:top-[109px] z-30 -mx-4 space-y-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur"
+        >
+          {searchBox}
+          {!showingResults && allTopics}
+        </div>
         {content}
       </div>
     );
