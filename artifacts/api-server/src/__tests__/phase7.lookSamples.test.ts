@@ -42,11 +42,6 @@ const written: Array<{ subPath: string; buffer: Buffer; contentType: string; acl
 let PNG: Buffer = Buffer.alloc(0);
 before(async () => {
   PNG = await sharp({ create: { width: 6, height: 4, channels: 3, background: { r: 200, g: 40, b: 40 } } }).png().toBuffer();
-  __setLookSampleStorageForTest({
-    async read() { return PNG; },
-    store: { async uploadObjectBuffer(args) { written.push(args); return `/objects/${args.subPath}`; } },
-    async isPublic() { return true; },
-  });
   adminId = `${P}-admin`;
   memberId = `${P}-member`;
   await db.insert(usersTable).values([
@@ -62,7 +57,6 @@ before(async () => {
 });
 
 after(async () => {
-  __setLookSampleStorageForTest(null);
   await db.delete(comparisonSetsTable).where(eq(comparisonSetsTable.label, P));
   await db.delete(adminActionsTable).where(eq(adminActionsTable.factId, factId));
   await db.delete(imageProvenanceTable).where(eq(imageProvenanceTable.factId, factId));
@@ -100,6 +94,17 @@ const path = (panelId: number) => `/api/admin/comparison/panels/${panelId}/look-
 const previewOf = async (id: string) => (await db.select({ p: lookStylesTable.previewImagePath }).from(lookStylesTable).where(eq(lookStylesTable.id, id)))[0]?.p ?? null;
 
 describe("a look's sample comes from an evaluation picture drawn in that look on the styled engine", () => {
+  // The storage stand-in is this suite's alone, set and cleared around it: under one process per shard, a
+  // file-level hook would be undone by another suite that sets and clears the same stand-in around its own tests.
+  before(() => {
+    __setLookSampleStorageForTest({
+      async read() { return PNG; },
+      store: { async uploadObjectBuffer(args) { written.push(args); return `/objects/${args.subPath}`; } },
+      async isPublic() { return true; },
+    });
+  });
+  after(() => __setLookSampleStorageForTest(null));
+
   it("sets the look's sample to a new public copy of the picture, with its own provenance record, and records who did it", async () => {
     const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
     const [cell] = await db.select().from(comparisonCellsTable).where(and(eq(comparisonCellsTable.panelId, panelId), eq(comparisonCellsTable.engineId, "nano-banana-2-1-edit")));
