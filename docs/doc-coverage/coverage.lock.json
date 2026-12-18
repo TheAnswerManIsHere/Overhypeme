@@ -2759,7 +2759,7 @@
       }
     },
     "manual/2-content-lifecycle.md#How it works > Near-duplicates: one fact per joke": {
-      "text": "7e7d09ea71a1dd865a29950d576881b1f7e7ea6a1962f7251ac0bad01b7eaa7c",
+      "text": "65dfbd0b1f2aa4ead3455167f431b336ade73ddbd65a2f64f455678d036bb0ee",
       "sources": {
         "artifacts/api-server/src/lib/duplicateVerdict.ts": "98e3949d283d79499e028aace5b7abd7b4f89573617ebeec3067503a8ed7c89c",
         "artifacts/api-server/src/routes/ai.ts#checkDuplicateInternal": "548a8b9d0b3bba7f1b669e7bd09cf07ba316a87179195ca83e36fc1bdd9e2f49",
@@ -2787,7 +2787,7 @@
       }
     },
     "manual/2-content-lifecycle.md#Why it works this way": {
-      "text": "f7e43fdd45351c6cbd5b9391b6478f2b593a5c76963282804015b0bbc6894de1",
+      "text": "2272937a9d8f35f2cb1e3d7a9fc9e775f57185a0b23937b7f12f33a758329e90",
       "sources": {
         "artifacts/api-server/src/lib/moderationStaging.ts#createTriageReview": "612fa8469b193ede834dfa23cda44a0db706b996d16cbc972709ea9f71c1cee6",
         "artifacts/api-server/src/lib/normalizeFactTemplateForStorage.ts#normalizeFactTemplateForPendingReview": "56766b1cc5594cfbf47e93a80b05fe55343e081578a7e68f4f6c6648c2f4fc57",

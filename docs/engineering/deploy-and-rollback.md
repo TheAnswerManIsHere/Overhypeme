@@ -42,16 +42,21 @@ The sequence:
    names it expand or contract; a contract names the published release that
    stopped using what it removes. A publish that carries a one-off instruction
    says so in `replit-environment.md` (the 0142 subsection is the current
-   example) and on the workstream issue's *Publish order* line.
+   example) and on the workstream issue's *Publish order* line; a migration
+   whose data step reads what the same release drops, in that migration or a
+   later one, always carries one
+   ([`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change)).
 4. **Publish** (David). On the Republish page, **Copy your development
    database to production database** is looked at and left unticked: it
    replaces production's data
    ([`replit-platform.md`, *What the Republish page holds*](../ai-context/replit-platform.md#what-the-republish-page-holds)).
-5. **At Replit's migration prompt, approve**, choosing the reading that keeps
-   data wherever it offers several: a rename over drop-and-add, keep a column
-   over delete. Cancel stops the publish with production untouched; there is
-   no "keep production as it is"
-   ([`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change)).
+5. **At Replit's migration prompt, read what it drops before approving
+   anything.** Whether to approve, which reading to choose, and the
+   read-only production count owed before a drop of anything a pending
+   migration reads are
+   [`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change),
+   the rule's only statement. Cancel stops the publish with production
+   untouched; there is no "keep production as it is".
 6. **The new release boots**: it runs its pending migrations, then listens.
    Replit promotes it only after the startup check on `/api/healthz` answers
    (`artifacts/api-server/.replit-artifact/artifact.toml`,
