@@ -249,7 +249,9 @@ async function zoomInAndDragToTopLeft(page: Page): Promise<void> {
   await page.keyboard.press("End");
   // The zoom stops where the frame holds the minimum photo size of the
   // original (plan PLAN_MIN_PHOTO_SIZE.md): 600 / 512 for the 600-px short side.
-  await expect(thumb).toHaveAttribute("aria-valuenow", String(600 / 512));
+  // The slider's 0.01 step lands its End key on 1.17, just inside that limit.
+  await expect(thumb).toHaveAttribute("aria-valuemax", String(600 / 512));
+  await expect(thumb).toHaveAttribute("aria-valuenow", "1.17");
   const box = (await boxOf(page.getByTestId("photo-crop-stage")));
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -304,11 +306,14 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     const out = await samplesOf(page, jpeg, "image/jpeg");
 
     expect(captured.uploadTypes[0]).toBe("image/jpeg");
-    // At the largest zoom the frame is the minimum photo size, 512 px, in the top-left
-    // corner, kept at its own size (never enlarged, never smaller; plan PLAN_MIN_PHOTO_SIZE.md).
-    expect([out.width, out.height]).toEqual([512, 512]);
+    // At the slider's largest zoom (1.17) the frame is 600 / 1.17 ≈ 513 px in the top-left
+    // corner, kept at its own size: never enlarged, never under the 512-px minimum photo
+    // size (plan PLAN_MIN_PHOTO_SIZE.md).
+    expect(out.width).toBe(out.height);
+    expect(out.width).toBeGreaterThanOrEqual(512);
+    expect(out.width).toBeLessThanOrEqual(514);
     expectClose(out.px, preview, "the saved photo against the frame on screen");
-    // From first principles: the frame's centre is source pixel (256, 256).
+    // From first principles: the frame's centre is source pixel (≈256, ≈256).
     expectClose([out.px[0]], [[Math.round((256 / 799) * 255), Math.round((256 / 599) * 255), 128]], "the frame's centre");
     await expect(page).toHaveURL((u) => u.pathname !== "/onboard");
   });
@@ -316,7 +321,8 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
   test("onboarding: a photo under the minimum size opens no crop editor and uploads nothing", async ({ page }) => {
     await openOnboardingPhotoStep(page);
     const captured = await stubPhotoSave(page);
-    await pickOnboarding(page, "small.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg", false, { w: 700, h: 511 }));
+    // Picked straight into the input: no crop editor is expected to open.
+    await page.locator('input[type="file"]:not([capture])').setInputFiles({ name: "small.jpg", mimeType: "image/jpeg", buffer: await gradientFixture(page, "image/jpeg", false, { w: 700, h: 511 }) });
     await expect(page.getByText("This photo is too small. Choose one at least 512 pixels on its shorter side.")).toBeVisible();
     await expect(page.getByTestId("photo-crop-editor")).toHaveCount(0);
     await page.waitForTimeout(300);
