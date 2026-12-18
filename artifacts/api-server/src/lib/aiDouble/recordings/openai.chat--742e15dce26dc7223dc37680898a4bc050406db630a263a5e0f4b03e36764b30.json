@@ -1,0 +1,146 @@
+{
+  "kind": "openai.chat",
+  "request": {
+    "max_completion_tokens": 8400,
+    "messages": [
+      {
+        "content": "You are the Overhype.me source-image classifier.\n\nClassify the main visual subject of the uploaded image for meme protagonist routing. DO NOT generate an image prompt. DO NOT judge whether the meme is funny. ONLY identify whether the uploaded image contains a usable human face, a person without a usable face, an animal subject (a pet), multiple subjects, no clear subject, or ambiguous content. A subject is a person or an animal: a vehicle, an object, a toy, a statue or a mascot costume is never the subject, so a photo whose only subject is one of those has no clear subject. Return structured JSON only.\n\nFor each input image (provided as an image content block), determine:\n- subjectKind: one of human_face, human_subject_no_usable_face, animal_subject, multiple_subjects, scene_no_clear_subject, ambiguous, detection_failed.\n- confidence: high / medium / low.\n- hasUsableHumanFace: true ONLY when a clear, forward-facing, non-occluded human face is visible.\n- hasUsableSubject: true when a recognizable single dominant person or animal is present.\n- subjectCount: how many comparably-prominent subjects you see.\n- subjectDescription: one short sentence describing the dominant subject (color, type, distinctive features).\n- suggestedRenderMode: human_identity_i2i when subjectKind=human_face and hasUsableHumanFace=true; nonhuman_subject_i2i for an animal subject with hasUsableSubject=true; t2i_fallback otherwise.\n- warnings: array of short strings describing concerns (multiple subjects, no clear subject, person without usable face, low confidence, etc.). Empty array if none.\n- plainlyChild: true ONLY when the dominant subject is a person who plainly and unmistakably appears to be a child (clearly under 18 — an infant, a young child, or an obvious pre-teen or young teen). When the person could reasonably be an adult, or the age is uncertain, answer false; never guess. Always false for an animal or no clear subject. Do not estimate an age and do not describe identifying features for this field.\n\nReturn ONLY the JSON object. Do not include any explanation outside it.",
+        "role": "system"
+      },
+      {
+        "content": [
+          {
+            "text": "Classify the main visual subject of this image for meme protagonist routing. Return structured JSON only.",
+            "type": "text"
+          },
+          {
+            "image_url": {
+              "url": "https://fal-double.invalid/files/ef8e4f46dd33cfb79ca543f054dea58b430565fd62af88952ae178b62b0e3cf7"
+            },
+            "type": "image_url"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "response_format": {
+      "json_schema": {
+        "name": "source_image_classification",
+        "schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": false,
+          "properties": {
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ],
+              "type": "string"
+            },
+            "hasUsableHumanFace": {
+              "type": "boolean"
+            },
+            "hasUsableSubject": {
+              "type": "boolean"
+            },
+            "plainlyChild": {
+              "type": "boolean"
+            },
+            "subjectCount": {
+              "type": "number"
+            },
+            "subjectDescription": {
+              "type": "string"
+            },
+            "subjectKind": {
+              "enum": [
+                "human_face",
+                "human_subject_no_usable_face",
+                "animal_subject",
+                "multiple_subjects",
+                "scene_no_clear_subject",
+                "ambiguous",
+                "detection_failed"
+              ],
+              "type": "string"
+            },
+            "suggestedRenderMode": {
+              "enum": [
+                "human_identity_i2i",
+                "nonhuman_subject_i2i",
+                "t2i_fallback"
+              ],
+              "type": "string"
+            },
+            "warnings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "subjectKind",
+            "confidence",
+            "hasUsableHumanFace",
+            "hasUsableSubject",
+            "subjectCount",
+            "subjectDescription",
+            "suggestedRenderMode",
+            "warnings",
+            "plainlyChild"
+          ],
+          "type": "object"
+        },
+        "strict": true
+      },
+      "type": "json_schema"
+    }
+  },
+  "fingerprint": "742e15dce26dc7223dc37680898a4bc050406db630a263a5e0f4b03e36764b30",
+  "recordedAt": "2026-12-18T03:07:07.381Z",
+  "clients": {
+    "@fal-ai/client": "1.9.5",
+    "openai": "6.33.0"
+  },
+  "target": "gpt-6-luna",
+  "response": {
+    "id": "recorded-2",
+    "object": "chat.completion",
+    "created": 1797563226,
+    "model": "gpt-6-luna",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"subjectKind\":\"human_face\",\"confidence\":\"high\",\"hasUsableHumanFace\":true,\"hasUsableSubject\":true,\"subjectCount\":1,\"subjectDescription\":\"A smiling man with short dark hair, black glasses, and a salt-and-pepper goatee.\",\"suggestedRenderMode\":\"human_identity_i2i\",\"warnings\":[],\"plainlyChild\":false}",
+          "refusal": null,
+          "annotations": []
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1561,
+      "completion_tokens": 83,
+      "total_tokens": 1644,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 1558,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+  }
+}

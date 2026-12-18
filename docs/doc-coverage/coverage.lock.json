@@ -1144,10 +1144,10 @@
       "sources": {}
     },
     "help/getting-started.md#Should I add a photo?": {
-      "text": "00aadca954780e332fce50e1098e494fca6c8324b1c54490458efdff8eed7751",
+      "text": "31e45425488a3b71a5f58fd18235c720b31569daa534a7e3dba6a087f54f9dad",
       "sources": {
         "artifacts/overhype-me/src/lib/profilePhotoChoice.ts#chooseProfilePhoto": "9fef85450abc5498104c10c109e97e1ef2a1716aaa00cad3046b6870fe38df80",
-        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "6068af9819d15a58c126bbea8e3742f5a223690c0746c4b1d315d3b00b5ba75f"
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "ab1b0b40dab1909286f02ecb36f5a4b6e262766521d81f0c5b5deb9aa8df55d1"
       }
     },
     "help/getting-started.md#What am I agreeing to?": {
@@ -1156,7 +1156,7 @@
         "artifacts/api-server/src/lib/legalAcceptance.ts#checkAcceptance": "0784e218ad9164cbe3537193f589ebe09b2b90ed854c51ad280127f7091c5db0",
         "artifacts/api-server/src/routes/onboarding.ts#POST /users/me/onboarding": "2434e6095c466f2fdcfb26ab3c8bbb12051a7fa70ebdbb6900302b81b09cfa9f",
         "artifacts/overhype-me/src/lib/emailLists.ts#EMAIL_LISTS": "0493e548777528b263b8f0bc3ebff172d04545f01a71994287c741d3015070d4",
-        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "6068af9819d15a58c126bbea8e3742f5a223690c0746c4b1d315d3b00b5ba75f"
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "ab1b0b40dab1909286f02ecb36f5a4b6e262766521d81f0c5b5deb9aa8df55d1"
       }
     },
     "help/getting-started.md#What is my handle?": {
@@ -1174,7 +1174,7 @@
       "sources": {
         "artifacts/api-server/src/routes/onboarding.ts#POST /users/me/onboarding": "2434e6095c466f2fdcfb26ab3c8bbb12051a7fa70ebdbb6900302b81b09cfa9f",
         "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "f44eb0f391c1c65afd1fd842527db30b1d98c2422e16388525ae8d7fa6fae049",
-        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "6068af9819d15a58c126bbea8e3742f5a223690c0746c4b1d315d3b00b5ba75f"
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "ab1b0b40dab1909286f02ecb36f5a4b6e262766521d81f0c5b5deb9aa8df55d1"
       }
     },
     "help/getting-started.md#Why do I have to finish set-up?": {
@@ -1193,7 +1193,7 @@
         "artifacts/api-server/src/routes/ageCorrection.ts#POST /admin/users/:id/correct-date-of-birth": "968e2b3ffd10f2a5bf2f8646536e3046a1fb6650ba74b400685b0f77361fc5f7",
         "artifacts/api-server/src/routes/handles.ts#GET /creators/:handle": "61e7ba958c18ed74fa61d5135cd27e405a5ba0aa87b2fe2c1430521b0fdaf2c1",
         "artifacts/api-server/src/routes/onboarding.ts#POST /users/me/onboarding": "2434e6095c466f2fdcfb26ab3c8bbb12051a7fa70ebdbb6900302b81b09cfa9f",
-        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "6068af9819d15a58c126bbea8e3742f5a223690c0746c4b1d315d3b00b5ba75f"
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "ab1b0b40dab1909286f02ecb36f5a4b6e262766521d81f0c5b5deb9aa8df55d1"
       }
     },
     "help/getting-started.md#_intro": {
@@ -1201,7 +1201,7 @@
       "sources": {
         "artifacts/api-server/src/lib/eligibility.ts#eligibilityOf": "3920827cfbd955552bff2a5426e1ae33d9047b3ce91734462ae8203ed4b5e8c0",
         "artifacts/api-server/src/routes/onboarding.ts#POST /users/me/onboarding": "2434e6095c466f2fdcfb26ab3c8bbb12051a7fa70ebdbb6900302b81b09cfa9f",
-        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "6068af9819d15a58c126bbea8e3742f5a223690c0746c4b1d315d3b00b5ba75f"
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "ab1b0b40dab1909286f02ecb36f5a4b6e262766521d81f0c5b5deb9aa8df55d1"
       }
     },
     "help/home.md#How do I see facts about one topic?": {
@@ -1487,10 +1487,10 @@
     "help/overhypes.md#Can I Overhype a friend or my pet?": {
       "text": "eb7af9b561ff87e8295d488fb0bf323af210cb4eac2610d293de464fd19019fc",
       "sources": {
-        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "ddbd57b6004d1b37cfb64f61316b398cef6e5ef462d2e958c28706fb8a3cbd38",
         "artifacts/api-server/src/lib/memberPictures/friendPhoto.ts": "fbbc1095cbea3025d9a631b752c4ba08918a8add190edc66e4140b6970d219aa",
         "artifacts/api-server/src/routes/memberPictures.ts#POST /member-pictures/photo-check": "29aae0dfabc88ba07e0db555868f871df36aae541229437a239c3e05145f0343",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "6a836520ec121a6ef5416ba414f9dedd854e442417c00a26e8c1daf3e6764679",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "4eb23c4708ddaa367d347261fa40f3f4eb1cda822e0bcea3bdccc635215b8ed9",
         "artifacts/overhype-me/src/components/ai-picture/FriendPhotoUpload.tsx": "a9e2e59fd620b85cc6fe3b4dc696b309b25ed6f036a296a703d7e5a02a487695"
       }
     },
@@ -1514,11 +1514,11 @@
       }
     },
     "help/overhypes.md#How do I make an Overhype?": {
-      "text": "265b522651a032aeed1da27d57e18316edc7ba45c1f28853e59594c87c627811",
+      "text": "3681c823b96c0cadcc5be91a99157e9bad4b3432318a455ceea41912f29ecf1b",
       "sources": {
         "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options": "dccdd2dae898483847414966a9e381b0b45551c09bd4ee58b7e278025c946d17",
         "artifacts/api-server/src/routes/memberPictures.ts#POST /facts/:factId/member-pictures": "c99914c710a11a3b936b13c9c4945b65ae5c0482ddd6b2783587a741e0ceb8fd",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "6a836520ec121a6ef5416ba414f9dedd854e442417c00a26e8c1daf3e6764679",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "4eb23c4708ddaa367d347261fa40f3f4eb1cda822e0bcea3bdccc635215b8ed9",
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "28e14f8bf0c04e6e0773e01540926d342ec43bd7509960077aa06ce6c1e7e3a5",
         "artifacts/overhype-me/src/components/ai-picture/StylePicker.tsx": "8af7d4c7cc7de6fae44aea8c4457a1341aea82c13f0bd4e079e48d1f20ffdcfa",
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "e2a1f506f4917a11c01e4968ed5c1a62f4f9a11257a44c1d3bf120ce04d6f35e"
@@ -1556,8 +1556,8 @@
         "artifacts/api-server/src/lib/credits/pictures.ts#spendPictureCredit": "8e2999fed4f5dfe1d34fca35a2a779dba15c645a5303e5d016ac0dac9a04c2c2",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/lib/madeWithAi.ts": "ddea24cb781745c6533d46255125229bc0d47f7cbe210bc37c6c24b40cd88a0b",
-        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "6a836520ec121a6ef5416ba414f9dedd854e442417c00a26e8c1daf3e6764679",
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "ddbd57b6004d1b37cfb64f61316b398cef6e5ef462d2e958c28706fb8a3cbd38",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "4eb23c4708ddaa367d347261fa40f3f4eb1cda822e0bcea3bdccc635215b8ed9",
         "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx": "d36e141f7b1d2def847cd99b04bab49c17520213226c78d47ff2b94139218a1b",
         "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES": "34ccfed63ca03c9467db2ed01425ab384461a36017bc9dff47c1ea8bd927b3bb"
       }
@@ -1597,7 +1597,7 @@
       "sources": {
         "artifacts/api-server/src/lib/creators.ts": "189fa615b224d8e1e6927b2b1c14be11fcf3960966f0c39d0d26001a3261a55f",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
-        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "ddbd57b6004d1b37cfb64f61316b398cef6e5ef462d2e958c28706fb8a3cbd38",
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug": "3e0400074a37ef1714acc0e517861a191dc5c216512beefea7c7bd128a8229d5",
         "artifacts/api-server/src/routes/overhypes.ts#PATCH /overhypes/:slug/visibility": "09f4d8df76d7da59edc81fbe931088379952498a5303abb7d14c8d5f173cdb31",
         "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx": "3ac051aa40037a8301d3ad7ea66dfa0ecc7b0df432991fafa2d728fb14072b51"
@@ -1606,15 +1606,15 @@
     "help/overhypes.md#Why do I have to tick a permission box?": {
       "text": "c2fa128101fabc94145fd45f53068ecaf9cce10b2e4f5caf1ad45f56c8f3f7e8",
       "sources": {
-        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "898c9459219677fda3946d66f15ca60a431302d2b694ec13556875aa5b5db73b",
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "ddbd57b6004d1b37cfb64f61316b398cef6e5ef462d2e958c28706fb8a3cbd38",
         "artifacts/api-server/src/lib/photoConfirmationWording.ts": "2ff94f6a8904c3580df576c6932b47bb7b7f113e9a38bd676627dc2c6c9b2367",
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "6a836520ec121a6ef5416ba414f9dedd854e442417c00a26e8c1daf3e6764679"
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "4eb23c4708ddaa367d347261fa40f3f4eb1cda822e0bcea3bdccc635215b8ed9"
       }
     },
     "help/overhypes.md#_intro": {
       "text": "7413c11da83e90acd3483be503e43116edc9c0d5b72e327081ca3fd0fd670f1b",
       "sources": {
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "6a836520ec121a6ef5416ba414f9dedd854e442417c00a26e8c1daf3e6764679",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "4eb23c4708ddaa367d347261fa40f3f4eb1cda822e0bcea3bdccc635215b8ed9",
         "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage": "62ffbd072f5b28df0290c93ba09e399541f49f33b85a2eadbf813ba1baffd949"
       }
     },
@@ -1888,11 +1888,11 @@
       }
     },
     "help/your-profile.md#What is my profile picture for?": {
-      "text": "09ba44fc5527a99b35ed5f529bf0849526c5288cb7a71a1c790443b40f8a9118",
+      "text": "bef15a58e317563f05b687807138994bb7d85b7e89d1aaec526947e990abc171",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/profile-image": "455f673e75bbecd0c4774f38b75863880f4a3c901fa8d1dad67719cc271aac4f",
-        "artifacts/api-server/src/routes/users.ts#POST /users/me/profile-image": "a44d68434a5591c0b5f3266dae6f3ef3622cbd69cdc586287b9e999b2472a3ab",
-        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "c229638687b88e8245cb05bf44af8d5cde55eb8cb4349fcd49a4e2d195ce9330"
+        "artifacts/api-server/src/routes/users.ts#POST /users/me/profile-image": "9f21f3412f403bf914b48497ae86b0937ede61efa4283fbd864e0759a0deaef2",
+        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "daa34ebb3de128c2ec83755f1f8b97c3b8a82aadf9a1127206e793678aff4d83"
       }
     },
     "help/your-profile.md#Where can I see my Hypium?": {
@@ -2886,7 +2886,7 @@
         "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "bf6ae994bcc3b3769a6c7642deb534789db25325ccb91d4467e996e6a56954f8",
         "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
         "artifacts/api-server/src/lib/moderation/safetyCases.ts": "6de7505918a5ed6840ee1ae674e3874ab3f9b7792dd22657303e8205e89eeebc",
-        "artifacts/api-server/src/lib/userImageUpload.ts": "bd9a0e4e9e242341597ae1c43c8e498bba2c8899a7d70fb651a9fdc0490aa812",
+        "artifacts/api-server/src/lib/userImageUpload.ts": "3890a3c4cd544a5bbc0f7168da3ef1ade35201ee8e4c979807ba4dcf19155e2c",
         "artifacts/api-server/src/routes/adminSafety.ts": "df98ed2ba588b029e198e447dfbd9833a203f9bdcc84edf51ae964d6f35e6b61"
       }
     },
@@ -2899,7 +2899,7 @@
         "artifacts/api-server/src/lib/moderation/falSafety.ts": "4758ec3a888f05290cbd101af454572db3b150d09ea1e8c82ec9de959215027b",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts": "db3f733bc415041c9b55e3a6c21671ed29361bfd6bdf4d00c5b16c19cb289d7e",
         "artifacts/api-server/src/lib/moderation/types.ts#GENERIC_REJECT_MESSAGE": "b0b9b363b9dc67e9eed9b07a1b58f814beb9537d5b07504538f75b5aad0663ea",
-        "artifacts/api-server/src/lib/userImageUpload.ts": "bd9a0e4e9e242341597ae1c43c8e498bba2c8899a7d70fb651a9fdc0490aa812"
+        "artifacts/api-server/src/lib/userImageUpload.ts": "3890a3c4cd544a5bbc0f7168da3ef1ade35201ee8e4c979807ba4dcf19155e2c"
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > What's built, and what honestly isn't": {
@@ -2921,7 +2921,7 @@
         "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "bf6ae994bcc3b3769a6c7642deb534789db25325ccb91d4467e996e6a56954f8",
         "artifacts/api-server/src/lib/moderation/arachnid.ts": "f542bdc55cb42f0fd7a2a1fe72f2459b4c5650b6741b0b96e4eeb5d75473f7d0",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#classifyAndDecide": "2b929f94b313cd44b87ef8aa4e935faf7d46ad6f64a809fc9d435c8785abadea",
-        "artifacts/api-server/src/lib/userImageUpload.ts": "bd9a0e4e9e242341597ae1c43c8e498bba2c8899a7d70fb651a9fdc0490aa812"
+        "artifacts/api-server/src/lib/userImageUpload.ts": "3890a3c4cd544a5bbc0f7168da3ef1ade35201ee8e4c979807ba4dcf19155e2c"
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > Why the evidence is kept, and kept away from deletion": {
@@ -3160,18 +3160,18 @@
       "sources": {}
     },
     "manual/6-meme-and-video-studio.md#How it works > Building a background": {
-      "text": "3121a5f61d6cf30e7289a10fa2b0e0dd1bee3dd594e86637a84529f6804e56c9",
+      "text": "7390f341224d4a5741bf0d92e9b731c8e6d3d4122680d6e08c4c6252d30eb4fd",
       "sources": {
         "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-meme": "6f17901393a40154c54413bf48fb34c29637ef45636e1c56dff2cc0b2bbd7dd8",
         "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx": "c927c51787f329217c4e92dd8b33942006f231a17561a188d79dd2c5f79fdeb8",
-        "artifacts/overhype-me/src/components/meme-builder/hooks/useUploadModeration.ts": "6eee37219462a0116477cc37eebbbbf288c252fc377cc55f806a4e688671c164",
+        "artifacts/overhype-me/src/components/meme-builder/hooks/useUploadModeration.ts": "8a7f04efcfa33bbd8e3b09d2d8f98ca3246d22f5f08014897a48aa5d28145356",
         "artifacts/overhype-me/src/components/meme-builder/parts/SelfUploadZone.tsx": "cec9c1d44df40997ba70151fd7ec842138e18ac87fa939b32eea3d6de4b2dabc",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx": "34788ed25b0b4f48937e345d2f49b7357501f39c57b501b127f1a8ecd12f22dc",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel.tsx": "7d5ce1d0c7e4e43e5a992d5fc16ff9d499ea096fd1738606605fb18dbcc799f8",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "351e9e35dd8e90219f942a20649faf478a0cdcded4973918cce9783be18bf2ff",
         "artifacts/overhype-me/src/lib/image-types.ts": "7ba5a8c2c6e335ab917ac57a0263b74cb9b7ac5c12cdd6cd65caa9154985e30f",
-        "artifacts/overhype-me/src/lib/image-upload.ts#preProcessImageFile": "6efadc67183fec0af30afb547ec741f69169fd6eb01809d55fffb8ebaed65cb4",
-        "artifacts/overhype-me/src/lib/image-upload.ts#uploadUserImage": "06a761a29ae023f1157304cbdce9e56ae2c691837be6bcb7b2caee0187651cfe",
+        "artifacts/overhype-me/src/lib/image-upload.ts#preProcessImageFile": "2d624c60da9e3b156a39b912a38c5704cf556b0f9bb12b18c69c102dce39421b",
+        "artifacts/overhype-me/src/lib/image-upload.ts#uploadUserImage": "2aaa17de672349623f9528acf4a4fb329bc09a45127c0138e8f7404898ecdada",
         "artifacts/overhype-me/src/lib/loop-journey.ts": "d05f0ba29bdd35c0188a87c5146f8618f69e1758dbc5f69b1222ac4ade1b50cc",
         "artifacts/overhype-me/src/pages/FactDetail.tsx": "f3000c2c6bb66e0f054f0c625a8cf056546a381466a6e74309c5fe7d02d7d094"
       }
@@ -3310,7 +3310,7 @@
     "manual/7-public-site-and-sharing.md#How it works > Your library, and your public creator page": {
       "text": "ca61ee0935b150209feafd03e54e917cc6101a1a322825c7ca847c700308705d",
       "sources": {
-        "artifacts/api-server/src/lib/myContent.ts": "8d51138ae7fe98f2060f4e0818f6728d16f81a95e12c32606195b42c9401a6fb",
+        "artifacts/api-server/src/lib/myContent.ts": "fe12419285f32cce229c3b61abe3ce1708b270ba9658d6970b6840f31047ee6a",
         "artifacts/api-server/src/lib/myLiked.ts": "a7b3bb22abda71119f2bf558f84e43741c2f8c507e4137c0442ffb7ad354f715",
         "artifacts/api-server/src/lib/mySubmissions.ts": "caafb82b628509398ca1a47f5cc2772e77606be8860e0fbf164c56176cc4a470",
         "artifacts/api-server/src/routes/handles.ts#GET /creators/:handle": "61e7ba958c18ed74fa61d5135cd27e405a5ba0aa87b2fe2c1430521b0fdaf2c1",
@@ -3449,7 +3449,7 @@
       "sources": {
         "artifacts/api-server/src/jobs/contentPurger.ts": "ee25b5091dab60697ad50eed4215618124b32fb4a68db632bb2460a0c4436e7b",
         "artifacts/api-server/src/lib/contentVisibility.ts#restoreWindowDays": "9fb96c8806be3a38bdb7ea82958ee44939ad5fe50264b6609e1724e849965fc5",
-        "artifacts/api-server/src/lib/myContent.ts": "8d51138ae7fe98f2060f4e0818f6728d16f81a95e12c32606195b42c9401a6fb",
+        "artifacts/api-server/src/lib/myContent.ts": "fe12419285f32cce229c3b61abe3ce1708b270ba9658d6970b6840f31047ee6a",
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/uploads": "b50941a71c708426f5b49118a7440e4fe86e0d82180135abc51ec0cd6adffb36",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/recently-deleted": "bac3a9605f233b4f196838eb3906e2572a02d719cad08f6a4d068b6928aae40d",
         "artifacts/api-server/src/routes/users.ts#POST /users/me/recently-deleted/purge": "325141354bfb7c4ce8ca84f7a10f3def8e40c7cc255cdf86385e52f2311b90e5",
@@ -3507,14 +3507,14 @@
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Verify, then onboard, then act": {
-      "text": "a12ae76b2ad74fefe422dbacc18ee365aa7aaf85b1e056ffafaff9f4ea2a392c",
+      "text": "b2fd30ef9d5d1eaca4e27e2e22780a2aef25f4a4ae097a3491b00946e28a2c92",
       "sources": {
         "artifacts/api-server/src/lib/accountDeletion.ts#NEVER_ONBOARDED_AFTER_DAYS": "befbf12090f6585cfaf5cadac429bc805b4f1bd608fa92090410c7825f65c96d",
         "artifacts/api-server/src/lib/captcha.ts": "e9cbabd69f547df8272ac6a78e1b8b9cba7ba5c6a06d0c298392800101955358",
         "artifacts/api-server/src/lib/eligibility.ts": "c61f067f5c25f094752ff33e9c6d0b4c5b7a45fc2818221f6db738c29683c00b",
         "artifacts/api-server/src/lib/legalAcceptance.ts": "f220d0810622a90808f7f5e98c37dc2e87e4ed01d68b08bf0239e55f285d61e5",
         "artifacts/api-server/src/lib/profilePicture.ts": "bc0296b2471f7b8e4f2d3e6bba09e20a1740d78c7c1f3f3d480ee2c946044272",
-        "artifacts/api-server/src/lib/providerPicture.ts": "b34347bcf7502c3135315b49eb4407350fe8d5d253d68ebe5cd6a6769f23bdf1",
+        "artifacts/api-server/src/lib/providerPicture.ts": "03060e834610cacccfb46463fac586a3f9b6d558cd3b84df0eaa79e0709f2148",
         "artifacts/api-server/src/middlewares/requireEligibleActor.ts": "a89a7cb7dc0d186e468162f8aa2ef61d8cb81188ee7bfa635f45020134e3ca40",
         "artifacts/api-server/src/routes/ageCorrection.ts": "85c9f5b8ec5c76bf4ff1fd8ec41a93a5453c15758cc67e027225fabc5a5e033d",
         "artifacts/api-server/src/routes/legalAcceptance.ts": "5cb41a706acf1e770eaf3bd42d66ea2e02c8fa67a16bd28b2564a481be20fff7",
@@ -3523,7 +3523,7 @@
         "artifacts/api-server/src/routes/users.ts#POST /users/me/provider-picture-offer": "d93277932829ed7e6062f9eb23833a741047e6aa7dcebb0b39fee988cd60125a",
         "artifacts/overhype-me/src/pages/AcceptTerms.tsx": "f532399e4e166570224973e8c468b07643011cfa12ee00d31ad5a92d4fa4bd50",
         "artifacts/overhype-me/src/pages/AccountAdultsOnly.tsx": "4e1836bf6a4cfeee6a33d25f41a16140e30fa81fdd6b620d64107621add1dd90",
-        "artifacts/overhype-me/src/pages/Onboard.tsx": "635a31573e70ec68bcdbd7a95215220435e48fe505db834397cf32c3a3427c85"
+        "artifacts/overhype-me/src/pages/Onboard.tsx": "c9cf37fdd269ed0089d9d1a3d062e1cd09f877be7629fcf1d1e21e43383a279e"
       }
     },
     "manual/9-accounts-and-auth.md#How it works > When an account is deleted": {

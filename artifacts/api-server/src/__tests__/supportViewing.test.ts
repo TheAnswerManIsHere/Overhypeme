@@ -19,6 +19,8 @@ import {
   emailListChoicesTable,
   factsTable,
   imagePromptAttemptsTable,
+  imageProvenanceTable,
+  uploadImageMetadataTable,
   memesTable,
   sessionsTable,
   userAiImagesTable,
@@ -142,6 +144,8 @@ after(async () => {
     await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, users));
     await db.delete(accountDeletionRequestsTable).where(inArray(accountDeletionRequestsTable.userId, users));
     await db.delete(activityFeedTable).where(inArray(activityFeedTable.userId, users));
+    await db.delete(imageProvenanceTable).where(inArray(imageProvenanceTable.actorUserId, users));
+    await db.delete(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.userId, users));
   }
   if (jobIds.length) await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.id, jobIds));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
@@ -347,6 +351,15 @@ describe("rule 3: an allow-listed read writes nothing about the member", () => {
     } as never).returning({ id: imagePromptAttemptsTable.id });
     const aiPath = `/objects/${PREFIX}${randomUUID()}.png`;
     await db.insert(userAiImagesTable).values({ userId: member, factId: f.id, gender: "neutral", storagePath: aiPath, imageType: "member_picture", permalinkSlug: `sva-${RUN}-${n}` } as never);
+    // An older profile photo recorded as 0 × 0, measurable from its provenance
+    // record: the uploads listing measures it and must still write nothing
+    // (plan PLAN_MIN_PHOTO_SIZE.md, C9).
+    const oldPhoto = `/objects/${PREFIX}${randomUUID()}.jpg`;
+    await db.insert(uploadImageMetadataTable).values({ objectPath: oldPhoto, userId: member, width: 0, height: 0, fileSizeBytes: 1 } as never);
+    await db.insert(imageProvenanceTable).values({
+      id: Math.floor(Math.random() * 2 ** 50) + 1, kind: "upload", actorKind: "member", actorUserId: member, objectPath: oldPhoto,
+      sha256: "0".repeat(64), mime: "image/jpeg", byteSize: 1, width: 900, height: 700,
+    } as never);
     const [{ handle } = { handle: "" }] = await db.select({ handle: usersTable.handle }).from(usersTable).where(eq(usersTable.id, member));
     const fill: Record<string, string> = {
       ":factId": String(f.id), ":slug": slug, ":handle": String(handle), ":kind": "memes", ":attemptId": String(att!.id),

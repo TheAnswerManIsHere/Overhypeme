@@ -93,7 +93,7 @@ describe("#1716: a profile photo is opened, and what is stored carries nothing e
   });
 
   it("a file that is not the image its type claims is refused, nothing is kept and no allowance is used", async () => {
-    const png = await sharp(FACE_JPEG).resize({ width: 400 }).png().toBuffer();
+    const png = await sharp(FACE_JPEG).resize({ width: 700 }).png().toBuffer();
     const keptBefore = await uploadsKept();
     const countedBefore = await uploadsCounted();
     const cases: Array<[string, Buffer, RegExp]> = [
@@ -114,8 +114,8 @@ describe("#1716: a profile photo is opened, and what is stored carries nothing e
   });
 
   it("a phone JPEG's location and camera data are not stored, and the photo is stored upright", async () => {
-    // 80 × 60 pixels tagged orientation 6 (rotate 90° to view): upright it is 60 × 80.
-    const phone = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#336699" } })
+    // 800 × 600 pixels tagged orientation 6 (rotate 90° to view): upright it is 600 × 800.
+    const phone = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#336699" } })
       .jpeg()
       .withExif(PHONE_EXIF)
       .withMetadata({ orientation: 6 })
@@ -128,13 +128,13 @@ describe("#1716: a profile photo is opened, and what is stored carries nothing e
     assert.equal(meta.format, "jpeg");
     assert.equal(await carriesEmbedded(bytes), false, "nothing embedded survives");
     assert.equal(meta.orientation, undefined);
-    assert.deepEqual([meta.width, meta.height], [60, 80], "the rotation is applied to the pixels");
+    assert.deepEqual([meta.width, meta.height], [600, 800], "the rotation is applied to the pixels");
     const [rec] = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, res.body.objectPath));
     assert.equal(rec?.fileSizeBytes, bytes.length, "the recorded size is the stored file's");
   });
 
   it("a PNG, a WebP and a GIF each keep their format and lose their embedded data", async () => {
-    const base = () => sharp({ create: { width: 64, height: 48, channels: 3, background: "#aa3366" } }).withExif(PHONE_EXIF);
+    const base = () => sharp({ create: { width: 640, height: 512, channels: 3, background: "#aa3366" } }).withExif(PHONE_EXIF);
     const cases: Array<[string, "png" | "webp" | "gif", Buffer]> = [
       ["image/png", "png", await base().png().toBuffer()],
       ["image/webp", "webp", await base().webp().toBuffer()],
@@ -147,15 +147,15 @@ describe("#1716: a profile photo is opened, and what is stored carries nothing e
       const bytes = await stored(res.body.objectPath);
       const meta = await sharp(bytes).metadata();
       assert.equal(meta.format, format, type);
-      assert.deepEqual([meta.width, meta.height], [64, 48], type);
+      assert.deepEqual([meta.width, meta.height], [640, 512], type);
       assert.equal(await carriesEmbedded(bytes), false, `${type}: nothing embedded survives`);
     }
   });
 
   it("an ordinary animated GIF is taken whole: its frames are counted once against the size cap, and all are kept", async () => {
-    // 80 frames of 400 × 400 is 12.8 million pixels: refused when the cap counted every frame twice (Codex, PR #1739).
+    // 80 frames of 800 × 800 is 51.2 million pixels: refused when the 100-million cap counted every frame twice (Codex, PR #1739).
     const frames = await Promise.all(Array.from({ length: 80 }, (_, i) =>
-      sharp({ create: { width: 400, height: 400, channels: 3, background: { r: (i * 53) % 256, g: (i * 101) % 256, b: (i * 29) % 256 } } }).png().toBuffer()));
+      sharp({ create: { width: 800, height: 800, channels: 3, background: { r: (i * 53) % 256, g: (i * 101) % 256, b: (i * 29) % 256 } } }).png().toBuffer()));
     const multi = await sharp(frames, { join: { animated: true } }).gif({ loop: 0, delay: frames.map(() => 50) }).toBuffer();
     assert.equal((await sharp(multi, { animated: true }).metadata()).pages, 80, "the fixture has 80 frames");
     const res = await upload("image/gif", multi);
@@ -176,7 +176,7 @@ describe("#1716: a profile photo is opened, and what is stored carries nothing e
 
   it("the safety scan sees the file as the member sent it, and only the re-encoding is stored", async () => {
     // A phone JPEG with location data: what the scan receives must be these exact bytes.
-    const phone = await sharp({ create: { width: 90, height: 70, channels: 3, background: "#448866" } }).jpeg().withExif(PHONE_EXIF).toBuffer();
+    const phone = await sharp({ create: { width: 900, height: 700, channels: 3, background: "#448866" } }).jpeg().withExif(PHONE_EXIF).toBuffer();
     const scanned: Buffer[] = [];
     process.env.ARACHNID_SHIELD_USERNAME = "test";
     process.env.ARACHNID_SHIELD_PASSWORD = "test";

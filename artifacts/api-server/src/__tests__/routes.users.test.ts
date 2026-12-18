@@ -821,8 +821,8 @@ describe("POST /users/me/profile-image — task #507", () => {
     const oldPath = `/objects/uploads/${randomUUID()}-old.jpg`;
     const newPath = `/objects/uploads/${randomUUID()}-new.jpg`;
     await db.insert(uploadImageMetadataTable).values([
-      { objectPath: oldPath, width: 100, height: 100, fileSizeBytes: 1, userId, isProfile: true },
-      { objectPath: newPath, width: 100, height: 100, fileSizeBytes: 1, userId, isProfile: false },
+      { objectPath: oldPath, width: 800, height: 800, fileSizeBytes: 1, userId, isProfile: true },
+      { objectPath: newPath, width: 800, height: 800, fileSizeBytes: 1, userId, isProfile: false },
     ]);
     await storePhoto(newPath, userId);
     await recordPhotoConfirmation(userId, newPath, "photo");
@@ -862,7 +862,7 @@ describe("POST /users/me/profile-image — task #507", () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
     const path = `/objects/uploads/${randomUUID()}-gone.jpg`;
-    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId, isProfile: false });
+    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 800, height: 800, fileSizeBytes: 1, userId, isProfile: false });
     await recordPhotoConfirmation(userId, path, "photo");
     const res = await request(makeApp()).post("/users/me/profile-image").set("authorization", `Bearer ${sid}`).send({ objectPath: path });
     assert.equal(res.status, 400);
@@ -876,7 +876,7 @@ describe("POST /users/me/profile-image — task #507", () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
     const path = `/objects/uploads/${randomUUID()}-unbacked.jpg`;
-    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId, isProfile: false });
+    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 800, height: 800, fileSizeBytes: 1, userId, isProfile: false });
     await recordPhotoConfirmation(userId, path, "photo");
     await storePhoto(path, userId);
     // A backup bucket the double cannot write: its data directory is a file.
@@ -899,7 +899,7 @@ describe("POST /users/me/profile-image — task #507", () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
     const path = `/objects/uploads/${randomUUID()}-unconfirmed.jpg`;
-    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId, isProfile: false });
+    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 800, height: 800, fileSizeBytes: 1, userId, isProfile: false });
     await storePhoto(path, userId);
     const res = await request(makeApp()).post("/users/me/profile-image").set("authorization", `Bearer ${sid}`).send({ objectPath: path });
     assert.equal(res.status, 409);
@@ -913,7 +913,7 @@ describe("POST /users/me/profile-image — task #507", () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
     const path = `/objects/uploads/${randomUUID()}-ownerless.jpg`;
-    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId: null });
+    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 800, height: 800, fileSizeBytes: 1, userId: null });
     await storePhoto(path, "someone-else");
     const res = await request(makeApp()).post("/users/me/profile-image").set("authorization", `Bearer ${sid}`).send({ objectPath: path });
     assert.equal(res.status, 403);

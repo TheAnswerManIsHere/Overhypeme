@@ -56,7 +56,7 @@ describe("removing a picture, and a takedown that is final (Q16, Q17)", () => {
     photos.setUp();
     for (const k of unset) { saved[k] = process.env[k]; delete process.env[k]; }
     process.env.PUBLIC_OBJECT_SEARCH_PATHS = "/test-bucket/public";
-    png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#3c3" } }).png().toBuffer();
+    png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#3c3" } }).png().toBuffer();
   });
   after(async () => {
     await db.delete(adminActionsTable).where(like(adminActionsTable.actorId, `${PREFIX}%`));

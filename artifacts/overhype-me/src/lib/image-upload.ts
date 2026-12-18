@@ -4,6 +4,8 @@
  */
 import { convertOrSendAsIs } from "./image-types";
 import { throwFailure } from "@/lib/failure-copy";
+import { MIN_PHOTO_SHORT_SIDE_PX } from "@workspace/api-zod";
+import { assertPhotoMeetsMinimum } from "./photo-size";
 
 export const CLIENT_MAX_DIMENSION = 6000;
 export const CLIENT_JPEG_QUALITY = 0.9;
@@ -36,9 +38,13 @@ export async function preProcessImageFile(
     img.onload = () => {
       URL.revokeObjectURL(url);
       let { naturalWidth: w, naturalHeight: h } = img;
+      // Never below the minimum photo size on the shorter side (plan
+      // PLAN_MIN_PHOTO_SIZE.md): a scale that would take an eligible photo
+      // under it stops at it, and the server's own limits still apply.
+      const floorScale = Math.min(1, MIN_PHOTO_SHORT_SIDE_PX / Math.min(w, h));
       const longestEdge = Math.max(w, h);
       if (longestEdge > maxDimension) {
-        const scale = maxDimension / longestEdge;
+        const scale = Math.max(maxDimension / longestEdge, floorScale);
         w = Math.round(w * scale);
         h = Math.round(h * scale);
       }
@@ -59,8 +65,12 @@ export async function preProcessImageFile(
             if (quality > 0.6) {
               attempt(curW, curH, Math.max(0.6, quality - 0.1), attemptsLeft - 1);
             } else {
-              const nextW = Math.round(curW * 0.85);
-              const nextH = Math.round(curH * 0.85);
+              // A further shrink stops at the minimum on the shorter side; at
+              // the minimum already, the last encoding goes as it is.
+              const shrink = Math.max(0.85, Math.min(1, MIN_PHOTO_SHORT_SIDE_PX / Math.min(curW, curH)));
+              if (shrink >= 1) { resolve({ blob, width: curW, height: curH }); return; }
+              const nextW = Math.round(curW * shrink);
+              const nextH = Math.round(curH * shrink);
               attempt(nextW, nextH, 0.85, attemptsLeft - 1);
             }
           },
@@ -131,6 +141,9 @@ export async function uploadUserImage(
   options: UploadUserImageOptions,
 ): Promise<UploadUserImageResult> {
   const preprocess: UploadUserImagePreprocess = options.preprocess ?? "fit";
+  // Under the minimum photo size, or a size that cannot be read: refused here,
+  // before any conversion or request (plan PLAN_MIN_PHOTO_SIZE.md).
+  await assertPhotoMeetsMinimum(file);
 
   let body: Blob;
   let contentType: string;
