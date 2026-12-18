@@ -157,14 +157,14 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
   const store = copyStore();
 
   // Within the bound: recorded once, never a file, so the size serves the source and is never outstanding.
-  if (withinBound(size, displayed.width, displayed.height)) {
-    return db.transaction(async (tx) => {
-      if (!(await lockEligibleUpload(tx, sourcePath))) return "ineligible" as const;
-      const ins = await tx.insert(pictureCopiesTable).values({ sourceObjectPath: sourcePath, size, width: displayed.width, height: displayed.height })
-        .onConflictDoNothing().returning({ id: pictureCopiesTable.id });
-      return ins.length ? "within" as const : "exists" as const;
-    });
-  }
+  // Recorded once, never a file, so the size serves the source and is never outstanding.
+  const recordWithin = () => db.transaction(async (tx) => {
+    if (!(await lockEligibleUpload(tx, sourcePath))) return "ineligible" as const;
+    const ins = await tx.insert(pictureCopiesTable).values({ sourceObjectPath: sourcePath, size, width: displayed.width, height: displayed.height })
+      .onConflictDoNothing().returning({ id: pictureCopiesTable.id });
+    return ins.length ? "within" as const : "exists" as const;
+  });
+  if (withinBound(size, displayed.width, displayed.height)) return recordWithin();
 
   // 1. Reserve: an attempt naming a path unique to it, under the source's lock, after the eligibility check.
   const token = randomUUID();
@@ -175,6 +175,9 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
     if (err instanceof UnreadableSourceError) logger.warn({ sourcePath, size, err: err.message }, "[picture-copies] the source cannot be copied");
     return "failed";
   }
+  // A copy exists to send fewer bytes. One that is not smaller than its source (a small, well-compressed
+  // PNG re-encoded, say) is never stored: the size serves the source, exactly as a source within the bound.
+  if (resized.bytes.length >= source.length) return recordWithin();
   const subPath = `picture-copies/${randomUUID()}.${extOf(resized.format)}`;
   const objectPath = `/objects/${subPath}`;
   const reserved = await db.transaction(async (tx) => {

@@ -457,6 +457,43 @@ describe("round 1: deletion stays one at a time; a copy that cannot be prepared 
   });
 });
 
+describe("a copy is never stored or served when it is not smaller than its source", () => {
+  /** A noisy two-colour palette PNG: tiny as stored, while any resize anti-aliases it into many colours. */
+  async function palettePng(w: number, h: number): Promise<Buffer> {
+    const raw = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) { const v = (i * 2654435761) % 7 < 3 ? 255 : 0; raw[i * 3] = v; raw[i * 3 + 1] = v; raw[i * 3 + 2] = v; }
+    return sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png({ palette: true, colours: 2, compressionLevel: 9 }).toBuffer();
+  }
+
+  it("a photo whose copy would be no smaller gets a no-file record, so the size serves the photo itself", async () => {
+    const owner = await member();
+    const bytes = await palettePng(1200, 900);
+    const src = await upload(owner, bytes, { visibility: "public" });
+    const would = await resizeForSize(bytes, "tile");
+    assert.ok(would.bytes.length >= bytes.length, `fixture: the tile would be ${would.bytes.length} bytes against ${bytes.length}`);
+    assert.equal(await makeCopy(src, "tile"), "within");
+    const row = (await copyRow(src, "tile"))!;
+    assert.equal(row.objectPath, null);
+    const res = await request(app()).get(`/storage/objects${src.replace(/^\/objects/, "")}?size=tile`).buffer(true);
+    assert.equal(res.status, 200);
+    assert.deepEqual(Buffer.from(res.body), await readStored(src));
+    assert.match(String(res.headers["cache-control"]), /public/, "a plain response, never the no-store fallback");
+  });
+
+  it("a stored copy no smaller than its photo is not served in its place", async () => {
+    const owner = await member();
+    const src = await upload(owner, solidJpeg(1000, 800), { visibility: "public" });
+    await makeCopy(src, "tile");
+    const [u] = await db.select({ size: uploadImageMetadataTable.fileSizeBytes }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, src));
+    // As a copy stored before this rule would read: its recorded size at or above the photo's.
+    await db.update(pictureCopiesTable).set({ byteSize: u!.size }).where(and(eq(pictureCopiesTable.sourceObjectPath, src), eq(pictureCopiesTable.size, "tile")));
+    const res = await request(app()).get(`/storage/objects${src.replace(/^\/objects/, "")}?size=tile`).buffer(true);
+    assert.equal(res.status, 200);
+    assert.deepEqual(Buffer.from(res.body), await readStored(src));
+    assert.match(String(res.headers["cache-control"]), /public/);
+  });
+});
+
 describe("reports (Testing Plan 5)", () => {
   it("a report's hashes include the source's copies; copies are never items, so coinciding crops link nothing", async () => {
     const owner = await member();

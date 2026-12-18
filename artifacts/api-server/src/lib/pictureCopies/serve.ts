@@ -4,7 +4,7 @@
  */
 import type { File } from "@google-cloud/storage";
 import type { Request, Response as ExpressResponse } from "express";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { imageProvenanceTable, type CopySize } from "@workspace/db/schema";
 import { ObjectNotFoundError, ObjectStorageService } from "../objectStorage";
@@ -32,6 +32,13 @@ function etagOf(sha256: string | null | undefined): string | null {
   return sha256 ? `"${sha256}"` : null;
 }
 
+/** The stored source's byte size, from its upload row (what was stored, re-encoded or not). */
+async function sourceByteSize(sourcePath: string): Promise<number | null> {
+  const r = await db.execute(sql`SELECT file_size_bytes FROM upload_image_metadata WHERE object_path = ${sourcePath} LIMIT 1`);
+  const row = r.rows[0] as { file_size_bytes: number } | undefined;
+  return row ? Number(row.file_size_bytes) : null;
+}
+
 async function sourceRecord(sourcePath: string) {
   const [rec] = await db.select({ width: imageProvenanceTable.width, height: imageProvenanceTable.height, sha256: imageProvenanceTable.sha256 })
     .from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, sourcePath)).orderBy(desc(imageProvenanceTable.createdAt)).limit(1);
@@ -52,6 +59,11 @@ export async function chooseRepresentation(sourcePath: string, size: CopySize, c
   }
   const row = await publishedCopyOf(sourcePath, size);
   if (row && row.objectPath == null) return { kind: "source", etag: etagOf((await sourceRecord(sourcePath))?.sha256) };
+  // A copy stored before copies had to be smaller than their source is never served in its place: the size
+  // answers with the source, as one within the bound does.
+  if (row?.objectPath && row.byteSize != null && (await sourceByteSize(sourcePath) ?? Infinity) <= row.byteSize) {
+    return { kind: "source", etag: etagOf((await sourceRecord(sourcePath))?.sha256) };
+  }
   if (row?.objectPath) {
     try {
       const storage = new ObjectStorageService();
