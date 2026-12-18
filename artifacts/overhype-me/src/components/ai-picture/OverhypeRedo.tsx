@@ -2,6 +2,7 @@
  * @purpose The owner's monthly redo on their Overhype's page (launch Phase 17, plan 2, C7 and D; PLAN_PHASE17_HYPIUM_PRICES.md): "Return for 1 Hy" with a confirmation that the picture stays, or one line why it can't be returned now (used this month, with the date the next arrives; made before this membership month; not Legendary, the button stays greyed and not clickable, and the page's one Legendary offer names it, #1995); and, for every owner, "Something wrong with this picture?" to the contact form. Whether a picture can be returned is the server's one rule (`lib/credits/redo.ts`); this shows what it says.
  * @subsystem membership
  */
+import { HelpTip } from "@/components/help/HelpTip";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { RotateCcw } from "lucide-react";
@@ -92,13 +93,21 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false, offer }: { slug: 
   return (
     <div className="space-y-3" data-testid="overhype-redo">
       {redo?.eligible && (
-        <PausedWhenReadOnly className="w-full">
-          <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-redo-open">
-            <RotateCcw className="h-4 w-4" /> {RETURN_FOR_HY}
-          </Button>
-        </PausedWhenReadOnly>
+        <div className="flex items-center gap-2">
+          <PausedWhenReadOnly className="w-full">
+            <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-redo-open">
+              <RotateCcw className="h-4 w-4" /> {RETURN_FOR_HY}
+            </Button>
+          </PausedWhenReadOnly>
+          <HelpTip passage="overhypes#can-i-return-an-overhype-im-not-happy-with" label="returning an Overhype" />
+        </div>
       )}
-      {redoLocked(redo) && <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} testId="overhype-redo-locked" />}
+      {redoLocked(redo) && (
+        <div className="flex items-center gap-2">
+          <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} testId="overhype-redo-locked" />
+          <HelpTip passage="overhypes#can-i-return-an-overhype-im-not-happy-with" label="returning an Overhype" />
+        </div>
+      )}
       {line && <p className="text-sm text-muted-foreground" data-testid="overhype-redo-unavailable">{line}</p>}
       {offer}
       <p className="text-sm">
