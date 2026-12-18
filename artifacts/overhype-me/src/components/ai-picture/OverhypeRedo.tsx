@@ -1,9 +1,10 @@
 /**
- * @purpose The owner's monthly redo on their Overhype's page (launch Phase 17, plan 2, C7 and D; PLAN_PHASE17_HYPIUM_PRICES.md): "Return for 1 Hy" with a confirmation that the picture stays, or one line why it can't be returned now (used this month, with the date the next arrives; made before this membership month; not Legendary, the button stays greyed and not clickable, and the page's one Legendary offer names it, #1995); and, for every owner, "Something wrong with this picture?" to the contact form. Whether a picture can be returned is the server's one rule (`lib/credits/redo.ts`); this shows what it says.
+ * @purpose The owner's monthly redo on their Overhype's page (launch Phase 17, plan 2, C7 and D; PLAN_PHASE17_HYPIUM_PRICES.md): "Return for 1 Hy" with a confirmation that the picture stays, or one line why it can't be returned now (used this month, with the date the next arrives; made before this membership month; not Legendary, the button stays greyed and a tap opens the Legendary offer for Return, #1995); and, for every owner, "Something wrong with this picture?" to the contact form. Whether a picture can be returned is the server's one rule (`lib/credits/redo.ts`); this shows what it says.
  * @subsystem membership
  */
+import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { HelpTip } from "@/components/help/HelpTip";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { RotateCcw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,7 +32,7 @@ export function redoUnavailableLine(reason: RedoReason | null, nextAt: string | 
   }
 }
 
-/** Whether Return shows locked: the server says only Legendary can return. The page reads it to place the one offer. */
+/** Whether Return shows locked: the server says only Legendary can return. */
 export function redoLocked(redo: Redo | undefined): boolean {
   return !!redo && !redo.eligible && redo.reason === "not_legendary";
 }
@@ -51,10 +52,11 @@ export const REDO_UNCONFIRMED = {
 } as const;
 
 
-export function OverhypeRedo({ slug, redo, openOnLoad = false, offer }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean; offer?: ReactNode }) {
+export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   // One request id per confirmation: a retry after a lost answer is the same return (C3).
   const requestId = useRef<string | null>(null);
@@ -104,12 +106,11 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false, offer }: { slug: 
       )}
       {redoLocked(redo) && (
         <div className="flex items-center gap-2">
-          <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} testId="overhype-redo-locked" />
+          <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} onRequestUpgrade={() => setUpgradeOpen(true)} testId="overhype-redo-locked" />
           <HelpTip passage="overhypes#can-i-return-an-overhype-im-not-happy-with" label="returning an Overhype" />
         </div>
       )}
       {line && <p className="text-sm text-muted-foreground" data-testid="overhype-redo-unavailable">{line}</p>}
-      {offer}
       <p className="text-sm">
         <Link href={brokenPictureHref(slug)} className="underline hover:text-primary" data-testid="overhype-broken-picture">Something wrong with this picture?</Link>
       </p>
@@ -135,6 +136,7 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false, offer }: { slug: 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="redo-overhype" />
     </div>
   );
 }

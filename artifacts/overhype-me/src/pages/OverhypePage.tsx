@@ -10,9 +10,8 @@ import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
-import { OverhypeRedo, redoLocked } from "@/components/ai-picture/OverhypeRedo";
-import { OverhypeMaxIt, maxItLocked } from "@/components/ai-picture/OverhypeMaxIt";
-import { OverhypeLegendaryOffer } from "@/components/ai-picture/OverhypeLegendaryOffer";
+import { OverhypeRedo } from "@/components/ai-picture/OverhypeRedo";
+import { OverhypeMaxIt } from "@/components/ai-picture/OverhypeMaxIt";
 import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { PictureModal } from "@/components/ui/PictureModal";
 import { useState } from "react";
@@ -212,11 +211,10 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
               visibilityCopy: OVERHYPE_VISIBILITY_COPY,
               onDelete: () => remove(),
               // Max it, the monthly redo and the way to report a broken picture (Phase 17, plans 2 and 3), above Delete.
-              // Locked controls stay, greyed, under one Legendary offer naming each (#1995).
+              // Locked controls stay, greyed; a tap opens that feature's Legendary offer, as the Private pill's does.
               moreControls: o.isOwner ? <>
                 {!retained && <OverhypeMaxIt slug={o.slug} maxIt={o.maxIt} onDownloadCurrent={download} />}
-                <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad}
-                  offer={<OverhypeLegendaryOffer private={!retained && o.canMakePrivate !== true} maxIt={!retained && maxItLocked(o.maxIt)} redo={redoLocked(o.redo)} />} />
+                <OverhypeRedo slug={o.slug} redo={o.redo} openOnLoad={redoOnLoad} />
               </> : null,
             }}
           />
