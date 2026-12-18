@@ -1873,7 +1873,7 @@
         "artifacts/api-server/src/lib/signInIdentities.ts#disconnectSignInMethod": "f49b682ddfbabe404df3357d3fc7c596a333e200212f8853e61becf7d15bdab9",
         "artifacts/api-server/src/routes/auth.ts#DELETE /auth/unlink-provider": "d9a00e7a90983da591cccf1d61efe3bb3d48de91140597381aabd1a864e11889",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
-        "artifacts/overhype-me/src/components/account/SignInMethods.tsx": "5e7fe745f77584b1b465638c3ddf46359d53f71cd63b776bd403d16e76d960a1",
+        "artifacts/overhype-me/src/components/account/SignInMethods.tsx": "276c858201eb18d431000d6ccbad5f49e394ec73be246dbd53a33870bdf22705",
         "artifacts/overhype-me/src/components/profile/SignInCard.tsx": "16dd275a5b7032d40e76f3273cb201ab9502b40c934792ec937afa096f8e4dbd"
       }
     },
