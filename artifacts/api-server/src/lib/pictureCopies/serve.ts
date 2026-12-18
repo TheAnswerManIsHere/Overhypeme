@@ -134,3 +134,22 @@ export async function sendSized(
   setCache();
   await sendStorageBody(res, response.body, a.log);
 }
+
+/**
+ * What a link preview states for a picture's `og` size (plan, *Client*): the delivered file's stored width and
+ * height once the representation is settled (a ready copy, or the source when it is already within the bound),
+ * or `provisional` while a copy is still to come, when the preview names no dimensions and is not cached (its
+ * HTML is cached apart from the image). A provisional answer queues the copy's work. Null when the path is
+ * no source with an `og` size: the card keeps today's unsized image and nominal size.
+ */
+export async function ogDimensions(path: string): Promise<{ width: number; height: number } | "provisional" | null> {
+  const sourcePath = new ObjectStorageService().normalizeObjectEntityPath(path);
+  const kind = await sourceKindOf(db, sourcePath).catch(() => null);
+  if (!kind || !GENERATED_KINDS.includes(kind) || !APPLICABLE_SIZES[kind].includes("og")) return null;
+  const row = await publishedCopyOf(sourcePath, "og").catch(() => null);
+  if (row?.width && row.height) return { width: row.width, height: row.height };
+  const rec = await sourceRecord(sourcePath).catch(() => null);
+  if (rec?.width && rec.height && withinBound("og", rec.width, rec.height, kind)) return { width: rec.width, height: rec.height };
+  void repairOnRead(sourcePath);
+  return "provisional";
+}

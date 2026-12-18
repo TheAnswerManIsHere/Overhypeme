@@ -32,6 +32,8 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
+import { ogDimensions } from "../lib/pictureCopies/serve";
+import { memeObjectPaths } from "../lib/storageKeys";
 import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
 import { resolveHandle } from "../lib/handles";
 import { loadCreatorHeader } from "../lib/creators";
@@ -53,8 +55,9 @@ interface OgShellInput {
   title: string;
   description: string;
   imageUrl: string;
-  imageWidth: number;
-  imageHeight: number;
+  /** Null: the image's size is not known yet (a screen-size copy still to come), so none is stated. */
+  imageWidth: number | null;
+  imageHeight: number | null;
   imageAlt: string;
   canonicalUrl: string;
   redirectTo: string;
@@ -90,9 +93,9 @@ ${noIndex ? `<meta name="robots" content="${NO_INDEX}" />\n` : ""}<meta property
 <meta property="og:description" content="${esc(description)}" />
 <meta property="og:url" content="${esc(canonicalUrl)}" />
 <meta property="og:image" content="${esc(imageUrl)}" />
-<meta property="og:image:width" content="${imageWidth}" />
+${imageWidth != null && imageHeight != null ? `<meta property="og:image:width" content="${imageWidth}" />
 <meta property="og:image:height" content="${imageHeight}" />
-<meta property="og:image:alt" content="${esc(imageAlt)}" />
+` : ""}<meta property="og:image:alt" content="${esc(imageAlt)}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${esc(title)}" />
 <meta name="twitter:description" content="${esc(description)}" />
@@ -102,7 +105,7 @@ ${noRedirect ? "" : `<meta http-equiv="refresh" content="0;url=${esc(redirectTo)
 <body>
 <h1>${esc(title)}</h1>
 <p>${esc(description)}</p>
-<img src="${esc(imageUrl)}" alt="${esc(imageAlt)}" width="${imageWidth}" height="${imageHeight}" />
+<img src="${esc(imageUrl)}" alt="${esc(imageAlt)}"${imageWidth != null && imageHeight != null ? ` width="${imageWidth}" height="${imageHeight}"` : ""} />
 <p><a href="${esc(redirectTo)}">View on ${esc(SITE_NAME)}</a></p>
 </body>
 </html>
@@ -116,6 +119,13 @@ function notFoundCard(baseUrl: string, canonicalUrl: string, noRedirect: boolean
     imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
     canonicalUrl, redirectTo: "/", noRedirect,
   };
+}
+
+/** `url` with `size` set (a screen-size copy, Issue #2017), keeping every other parameter. */
+function withSize(url: string, size: "og"): string {
+  const u = new URL(url);
+  u.searchParams.set("size", size);
+  return u.toString();
 }
 
 function aspectRatioToDims(ar: string | null | undefined): { width: number; height: number } {
@@ -231,7 +241,11 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     factText = fact?.canonicalText ?? fact?.text ?? "";
   }
 
-  const dims = aspectRatioToDims(meme.aspectRatio);
+  // A baked meme's card names its `og` screen-size copy and that file's own size (Issue #2017); while the copy
+  // is still to come the card names no size and is not cached. A meme never baked keeps its nominal card.
+  const og = meme.bakedAt ? await ogDimensions(memeObjectPaths(slug)[0]!) : null;
+  // (null: not a copy source, e.g. a meme never baked: the card is as before.)
+  const dims = og === null ? aspectRatioToDims(meme.aspectRatio) : og === "provisional" ? null : og;
   const factLine = firstLine(factText ?? "", 110);
   const title = createdByName
     ? `${createdByName} — ${factLine || SITE_NAME}`
@@ -244,7 +258,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   // known to be a live meme's 200 (Issue #596, Phase Two). Owners and admins
   // also reach here for a private meme (canViewMeme admits them); theirs is
   // no-store, so the worker can never store it.
-  if (meme.isPublic) setPublicCache(res, CACHE.OG_SHELL);
+  if (meme.isPublic && og !== "provisional") setPublicCache(res, CACHE.OG_SHELL);
   else setNoStore(res);
   const noIndex = await memeEmbedsSomeone(meme);
   if (noIndex) setNoIndex(res);
@@ -252,9 +266,9 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   res.status(200).send(renderOgShell({
     title,
     description,
-    imageUrl: absolutize(meme.imageUrl, baseUrl),
-    imageWidth: dims.width,
-    imageHeight: dims.height,
+    imageUrl: og === null ? absolutize(meme.imageUrl, baseUrl) : withSize(absolutize(meme.imageUrl, baseUrl), "og"),
+    imageWidth: dims?.width ?? null,
+    imageHeight: dims?.height ?? null,
     imageAlt: factLine || `Meme on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/m/${slug}`,
@@ -282,9 +296,13 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     return;
   }
   const o = access.overhype;
-  setPublicCache(res, CACHE.OG_SHELL);
+  // The card names the `og` screen-size copy and that file's own size (Issue #2017); while the copy is still to
+  // come it names no size and is not cached.
+  const og = await ogDimensions(o.servedPath);
+  if (og === "provisional") setNoStore(res);
+  else setPublicCache(res, CACHE.OG_SHELL);
   if (o.someone) setNoIndex(res);
-  const dims = aspectRatioToDims(o.shape);
+  const dims = og === null ? aspectRatioToDims(o.shape) : og === "provisional" ? null : og;
   const factLine = firstLine(o.factText, 110);
   const name = o.drawnAs?.name ?? o.ownerName;
   res.status(200).send(renderOgShell({
@@ -292,9 +310,9 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     // The visible AI label (plan PLAN_OVERHYPE_WHO.md, Q34: 1).
     // A maxed one says so (Phase 17 plan 3, M7); the card keeps the screen-size picture.
     description: `Made with AI.${(await publishedEnlargementOf(o.id)) ? " Maxed." : ""} ${factLine ? `${factLine} · ` : ""}${SITE_TAGLINE}`,
-    imageUrl: `${baseUrl}/api/overhypes/${o.slug}/image`,
-    imageWidth: dims.width,
-    imageHeight: dims.height,
+    imageUrl: `${baseUrl}/api/overhypes/${o.slug}/image${og === null ? "" : "?size=og"}`,
+    imageWidth: dims?.width ?? null,
+    imageHeight: dims?.height ?? null,
     imageAlt: factLine ? `Made with AI: ${factLine}` : `An Overhype made with AI on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/o/${o.slug}`,

@@ -22,6 +22,7 @@ import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "
 
 import memesRouter from "../routes/memes.js";
 import overhypesRouter from "../routes/overhypes.js";
+import ogRouter from "../routes/og.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { finishAndStore, newProvenanceId } from "../lib/provenance/records.js";
 import { readWatermark, watermarkPixels, WATERMARK_SCHEME } from "../lib/provenance/watermark.js";
@@ -131,6 +132,7 @@ async function report(kind: string, key: string): Promise<number> {
 }
 
 const memeApp = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, memesRouter);
+const ogApp = () => buildTestApp({ kind: "unauthenticated" }, ogRouter);
 const overhypeApp = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, overhypesRouter);
 
 /** supertest's body for an image response, as bytes. */
@@ -362,6 +364,37 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       assert.equal(r.status, 200);
       assert.ok((r.body as Buffer).equals(await readStored(thumb.objectPath!)));
       assert.equal(r.headers["cache-control"], "private, max-age=3600");
+    });
+  });
+
+  describe("link previews name the og copy and its real size (Testing Plan 8)", () => {
+    it("a meme's card: provisional (no size, not cached) until its copy is ready, then that file's own size, publicly cached", async () => {
+      const owner = await member();
+      const m = await bakedMeme(owner, { w: 900, h: 1600 });
+      const early = await request(ogApp()).get(`/api/og/m/${m.slug}?noredirect=1`);
+      assert.equal(early.status, 200);
+      assert.match(early.text, new RegExp(`/api/memes/${m.slug}/image\\?size=og`));
+      assert.doesNotMatch(early.text, /og:image:width/);
+      assert.match(String(early.headers["cache-control"]), /no-store/);
+      await makeCopiesOf(m.path);
+      const og = (await copyRow(m.path, "og"))!;
+      assert.deepEqual([og.width, og.height], [675, 1200], "a portrait is bounded by its height");
+      const ready = await request(ogApp()).get(`/api/og/m/${m.slug}?noredirect=1`);
+      assert.match(ready.text, /<meta property="og:image:width" content="675" \/>/);
+      assert.match(ready.text, /<meta property="og:image:height" content="1200" \/>/);
+      assert.match(String(ready.headers["x-origin-cache-control"]), /^public\b/);
+    });
+
+    it("an Overhype's card names its og copy's size once ready", async () => {
+      const owner = await member();
+      const o = await overhype(owner);
+      await makeCopiesOf(o.path);
+      const og = (await copyRow(o.path, "og"))!;
+      const card = await request(ogApp()).get(`/api/og/o/${o.slug}?noredirect=1`);
+      assert.equal(card.status, 200);
+      assert.match(card.text, new RegExp(`/api/overhypes/${o.slug}/image\\?size=og`));
+      assert.match(card.text, new RegExp(`og:image:width" content="${og.width}"`));
+      assert.match(card.text, new RegExp(`og:image:height" content="${og.height}"`));
     });
   });
 

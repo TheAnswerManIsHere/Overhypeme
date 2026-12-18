@@ -23,6 +23,7 @@ import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { makeYourOwnHref } from "@/lib/loop-journey";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
+import { PictureModal } from "@/components/ui/PictureModal";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
 import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
@@ -108,6 +109,7 @@ export default function MemePage() {
   // sign-in and sign-up go straight there (P3-1).
   const askBefore = useAskBefore();
   const [shareOpen, setShareOpen] = useState(false);
+  const [fullOpen, setFullOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [ownerBusy, setOwnerBusy] = useState(false);
   const queryClient = useQueryClient();
@@ -216,7 +218,8 @@ export default function MemePage() {
         prefix="meme"
         // The meme carries its fact in the picture, so the page does not repeat it
         // beside it (David, UAT T1, Q6: 1); the picture's description carries it instead.
-        picture={{ src: meme.imageUrl, alt: meme.factText || "Meme" }}
+        // A tap or Enter opens the full saved picture, as an Overhype's page does (plan PLAN_SCREEN_SIZE_COPIES.md, Q4: yes).
+        picture={{ src: meme.imageUrl, alt: meme.factText || "Meme", onOpen: () => setFullOpen(true) }}
         belowPicture={
           <AdminMediaInfoForUrl
             url={meme.imageUrl}
@@ -281,6 +284,16 @@ export default function MemePage() {
         fallbackPermalink={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${slug}`}
       />
       <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-meme" />
+      <PictureModal
+        open={fullOpen}
+        onOpenChange={setFullOpen}
+        title="The meme"
+        description={meme.factText || "A meme"}
+        // The full representation: the meme's saved file, or the larger one once it is maxed.
+        src={`/api/memes/${slug}/full`}
+        alt={meme.factText || "Meme"}
+        testId="meme-full-view"
+      />
     </Layout>
   );
 }
