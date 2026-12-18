@@ -93,14 +93,21 @@ export function AdminMediaInfoForUrl({
   fileName,
   fileSizeBytes,
   mimeType,
+  width,
+  height,
 }: {
   url: string;
   fileName?: string | null;
   fileSizeBytes?: number | null;
   mimeType?: string | null;
+  /** The stored picture's width and height, when known: then the original is never loaded to measure it (Issue #2017). */
+  width?: number | null;
+  height?: number | null;
 }) {
   const { role } = useAuth();
-  const dims = useImageDimensions(role === "admin" ? url : null);
+  const stored = width && height ? { width, height } : null;
+  const measured = useImageDimensions(role === "admin" && !stored ? url : null);
+  const dims = stored ?? measured;
   return (
     <AdminMediaInfo
       fileName={fileName ?? getFileNameFromUrl(url)}

@@ -33,6 +33,7 @@ import {
   type MemberFlag,
   type MemberSheetTab,
 } from "./memberSheetView";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 // ── Overview ─────────────────────────────────────────────────────────────────
 
@@ -71,7 +72,7 @@ function OverviewTab({ member, flags, onJump }: { member: AdminMember; flags: Me
       <Section title="Who">
         <div className="flex items-center gap-3">
           {member.profileImageUrl ? (
-            <img src={member.profileImageUrl} alt="" className="w-12 h-12 rounded-full object-cover shrink-0" />
+            <img src={sizedPictureUrl(member.profileImageUrl, "avatar")} alt="" className="w-12 h-12 rounded-full object-cover shrink-0" />
           ) : (
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground shrink-0">
               {(member.displayName?.[0] ?? member.email?.[0] ?? "?").toUpperCase()}
@@ -200,7 +201,7 @@ export function MemberSheet({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {member?.profileImageUrl ? (
-                <img src={member.profileImageUrl} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
+                <img src={sizedPictureUrl(member.profileImageUrl, "avatar")} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
               ) : (
                 <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground shrink-0">
                   {(member?.displayName?.[0] ?? member?.email?.[0] ?? "?").toUpperCase()}

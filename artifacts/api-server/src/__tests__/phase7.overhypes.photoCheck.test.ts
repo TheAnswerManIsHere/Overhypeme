@@ -160,7 +160,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     assert.ok(memeUpload, `the meme upload is stored (status ${meme.status()})`);
     await queued(memeUpload.objectPath);
 
-    const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#3c3" } }).png().toBuffer();
+    const png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#3c3" } }).png().toBuffer();
     const avatar = context(userId);
     const avatarUpload = await processAndStoreUserUpload(avatar.req, avatar.res, png, "image/png", { variant: "avatar", confirmation: PHOTO_CONFIRMATION.version });
     assert.ok(avatarUpload, `the avatar upload is stored (status ${avatar.status()})`);

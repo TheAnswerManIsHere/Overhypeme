@@ -221,6 +221,7 @@ _TD_REFERENCE_TABLES=(
   public.feature_flags
   public.tier_feature_permissions
   public.entitlement_grid_revision
+  public.picture_copy_conversion
 )
 
 # _td_dump_reference_data <outfile> — data-only dump of the reference tables.

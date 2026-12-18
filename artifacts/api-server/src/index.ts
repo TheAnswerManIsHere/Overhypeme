@@ -39,6 +39,7 @@ import { registerVisualConceptJobHandlers } from "./lib/visualConceptJobs.js";
 import { registerGagPrefillJobHandler } from "./lib/gags/prefill.js";
 import { registerOperationsDrillHandler } from "./lib/operationsDrill.js";
 import { registerPhotoSubjectCheckHandler } from "./lib/memberPictures/photoCheckJob.js";
+import { registerPictureCopyHandler } from "./lib/pictureCopies/work.js";
 import { registerStripeCheckHandler } from "./lib/stripeCheck/run.js";
 import { registerMemberStripeCheckHandler } from "./lib/stripeCheck/member.js";
 import { registerNcmecSubmitHandler, scheduleNcmecReconciler } from "./lib/moderation/ncmecSubmission";
@@ -336,6 +337,16 @@ function scheduleContentPurger() {
           return result.deleted >= 200 ? { followUpMs: 60 * 1000 } : undefined;
         },
         failureMessage: "[stored-file-deletions] sweep failed",
+      },
+      {
+        // Screen-size copies (Issue #2017): reconcile attempts a stopped worker left, then queue every
+        // source still missing an applicable copy (a lost enqueue, a failed job), within the conversion gate.
+        id: "picture_copy_sweep",
+        run: async () => {
+          const { runCopySweep } = await import("./lib/pictureCopies/work");
+          await runCopySweep();
+        },
+        failureMessage: "[picture-copies] sweep failed",
       },
     ],
   });
@@ -909,6 +920,7 @@ registerVisualConceptJobHandlers();
 registerGagPrefillJobHandler();
 registerOperationsDrillHandler();
 registerPhotoSubjectCheckHandler();
+registerPictureCopyHandler();
 registerStripeCheckHandler();
 registerMemberStripeCheckHandler();
 // Automated NCMEC filing (launch Phase 14, increment 7b.1): the worker, and

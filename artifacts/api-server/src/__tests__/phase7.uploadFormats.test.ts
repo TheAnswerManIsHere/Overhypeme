@@ -171,8 +171,8 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
   });
 
   it("a PNG tagged as rotated is stored upright, as the browser's conversion draws it", async () => {
-    // 80 × 60 pixels with EXIF orientation 6 (rotate 90° to view): upright it is 60 × 80.
-    const tagged = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#336699" } })
+    // 800 × 600 pixels with EXIF orientation 6 (rotate 90° to view): upright it is 600 × 800.
+    const tagged = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#336699" } })
       .png()
       .withMetadata({ orientation: 6 })
       .toBuffer();
@@ -180,7 +180,7 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     const res = await upload("image/png", tagged);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const meta = await sharp(await stored(res.body.objectPath)).metadata();
-    assert.deepEqual([meta.width, meta.height, meta.orientation], [60, 80, undefined]);
+    assert.deepEqual([meta.width, meta.height, meta.orientation], [600, 800, undefined]);
   });
 
   it("a HEIC that finds both conversion slots in use is told to retry, and keeps its daily upload", async () => {

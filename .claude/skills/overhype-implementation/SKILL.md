@@ -1,6 +1,6 @@
 ---
 name: overhype-implementation
-description: Implement an already-approved Overhype.me plan safely. Use when David asks to build/implement a plan he has explicitly approved. Re-reads the plan + relevant context docs, stays in scope, makes the smallest coherent change, runs the repo's real tests, and reports files changed / tests run / failures / risks. Stops and reports if the implementation reveals a plan-breaking issue instead of improvising a major change.
+description: Implement an already-approved Overhype.me plan safely. Use when David asks to build/implement an approved plan, or a plan starts on his standing approval. Re-reads the plan + relevant context docs, stays in scope, makes the smallest coherent change, runs the repo's real tests, and reports files changed / tests run / failures / risks. Stops and reports if the implementation reveals a plan-breaking issue instead of improvising a major change.
 ---
 
 # Overhype implementation
@@ -9,8 +9,10 @@ Turn an **approved** plan into a safe, in-scope change.
 
 ## Preconditions
 
-- The plan must be **explicitly approved by David.** If it isn't, stop — this is
-  the wrong skill (use `overhype-plan-review` first).
+- The plan must be **approved**: by David in words, or by his standing approval
+  of a plan that passes the start test (`docs/ai-context/agent-working-rules.md`,
+  *Plan-before-implementation rule*, the only statement of that test). If it is
+  neither, stop — this is the wrong skill (use `overhype-plan-review` first).
 - Re-read: [`AGENTS.md`](../../../AGENTS.md), [`.agents/PLANS.md`](../../../.agents/PLANS.md),
   the approved plan, and the relevant `docs/ai-context/*` files for the subsystem.
 

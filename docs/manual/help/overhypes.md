@@ -9,7 +9,7 @@ Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how th
 
 The steps, in order:
 
-- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face.
+- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. A smaller photo in your library is greyed out, though you can still use it for a meme.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
 - **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your Overhype in that shape, and an example of each is shown.
@@ -56,7 +56,7 @@ You can change who can see an Overhype later from its page.
 
 ## What can I do on an Overhype's page?
 
-On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch and **Delete**, then **Max it** (see *What is "Max it"?* below), **Return for 1 Hy** when your monthly redo can take it, and **Something wrong with this picture?**. Private, Max it and Return come with Legendary: without it, they're shown greyed out, with one **Go Legendary** offer beneath them saying what each does, each with a question-mark button that opens its help. Tap the picture to see it full screen. Deleted Overhypes go to **Recently Deleted** in your Library.
+On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch, **Max it** (see *What is "Max it"?* below), **Return for 1 Hy** when your monthly redo can take it, **Something wrong with this picture?**, and last **Delete**. The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, with one **Go Legendary** offer beneath them saying what each does. Tap the picture to see it full screen. Deleted Overhypes go to **Recently Deleted** in your Library.
 
 On someone else's Overhype, **Make your own** starts one of your own from the same fact.
 

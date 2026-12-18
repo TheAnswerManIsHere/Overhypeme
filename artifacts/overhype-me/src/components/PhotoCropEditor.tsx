@@ -12,7 +12,9 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   clampView,
-  decodeToSnapshot,
+  decodeForCrop,
+  maxZoomFor,
+  type CropSource,
   defaultView,
   drawSquare,
   exportSquareJpeg,
@@ -70,6 +72,7 @@ export function PhotoCropEditor({
   onChooseAnother,
 }: PhotoCropEditorProps) {
   const [snapshot, setSnapshot] = useState<HTMLCanvasElement | null>(null);
+  const [original, setOriginal] = useState<Pick<CropSource, "original" | "originalSize"> | null>(null);
   const [view, setView] = useState<CropView | null>(null);
   const [encoding, setEncoding] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -84,12 +87,14 @@ export function PhotoCropEditor({
     liveFile.current = file;
     let stale = false;
     setSnapshot(null);
+    setOriginal(null);
     setView(null);
-    decodeToSnapshot(file).then(
-      (snap) => {
+    decodeForCrop(file).then(
+      (decoded) => {
         if (stale) return;
-        setSnapshot(snap);
-        setView(defaultView({ width: snap.width, height: snap.height }));
+        setSnapshot(decoded.snapshot);
+        setOriginal({ original: decoded.original, originalSize: decoded.originalSize });
+        setView(defaultView({ width: decoded.snapshot.width, height: decoded.snapshot.height }));
       },
       () => {
         if (!stale) decodeErrorRef.current();
@@ -101,7 +106,13 @@ export function PhotoCropEditor({
     };
   }, [file]);
 
-  const size = useMemo(() => (snapshot ? { width: snapshot.width, height: snapshot.height } : null), [snapshot]);
+  // Every zoom control stops where the square would hold fewer than the
+  // minimum photo size of the original (plan PLAN_MIN_PHOTO_SIZE.md).
+  const size = useMemo(
+    () => (snapshot && original ? { width: snapshot.width, height: snapshot.height, maxZoom: maxZoomFor(original.originalSize) } : null),
+    [snapshot, original],
+  );
+  const maxZoom = size?.maxZoom ?? MAX_ZOOM;
 
   // The preview: the same snapshot and the same square the export draws.
   useEffect(() => {
@@ -205,7 +216,7 @@ export function PhotoCropEditor({
     const forFile = file;
     setEncoding(true);
     try {
-      const cropped = await exportSquareJpeg(snapshot, view, file.name);
+      const cropped = await exportSquareJpeg(snapshot, view, file.name, undefined, original ?? undefined);
       if (liveFile.current !== forFile) return;
       if (isReadOnlyNow()) {
         noteReadOnlyRefusal();
@@ -284,7 +295,7 @@ export function PhotoCropEditor({
           aria-label="Zoom"
           data-testid="photo-crop-zoom"
           min={MIN_ZOOM}
-          max={MAX_ZOOM}
+          max={maxZoom}
           step={0.01}
           disabled={locked}
           value={[view?.zoom ?? MIN_ZOOM]}

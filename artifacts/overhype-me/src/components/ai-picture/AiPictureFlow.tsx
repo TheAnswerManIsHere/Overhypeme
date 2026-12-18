@@ -8,6 +8,8 @@
  * Loading goes through the query layer, with one automatic retry and a Try
  * again that keeps every choice (Issue #1315).
  */
+import { PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
+import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
@@ -221,6 +223,17 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // A new wording version clears it too: a tick is for the words the member read
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5; Codex review, PR #1546).
   useEffect(() => { setConsent(false); }, [who, uploadKey, friendName, tick?.version]);
+  // A minimum-photo-size refusal from Check again or Make it, shown against
+  // the photo it is about, never folded into the retry prompt (plan
+  // PLAN_MIN_PHOTO_SIZE.md); a different photo clears it.
+  const [sizeRefusal, setSizeRefusal] = useState<string | null>(null);
+  useEffect(() => { setSizeRefusal(null); }, [uploadKey]);
+  // The photo on screen now: a late refusal about an earlier photo is not shown against it.
+  const currentKey = useRef(uploadKey);
+  currentKey.current = uploadKey;
+  const showSizeRefusal = (forKey: string | null, failure: Parameters<typeof failureCopy>[0]) => {
+    if (forKey === currentKey.current) setSizeRefusal(failureCopy(failure, { fallback: PHOTO_TOO_SMALL_MESSAGE }));
+  };
   const photoCheck = useQuery({
     queryKey: pictureKeys.photoCheck(uploadKey ?? ""),
     queryFn: () => readPhotoCheck(uploadKey!),
@@ -237,11 +250,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const checkAgainMutation = useMutation({
     mutationFn: (key: string) => requestPhotoCheck(key),
     onSuccess: (state, key) => queryClient.setQueryData(pictureKeys.photoCheck(key), state),
-    onError: (err) => {
+    onError: (err, key) => {
       // Someone Else became unavailable while the page was open (Issue #1533):
       // its own sentence, the form back on Me, and the options read again so
       // the page stops offering it. Anything else reads the photo's state again.
       const failure = readFailure(err);
+      if (isPhotoSizeRefusal(failure.code)) {
+        showSizeRefusal(key, failure);
+        return;
+      }
       if (failure.code?.startsWith("someone_else_")) {
         chooseWho("me");
         // Held on Me even if a re-read already stopped offering Someone Else.
@@ -428,6 +445,16 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       // admission, so no credit was spent and nothing started. Final, like a 4xx.
       const failure = failureOf(res.status, body);
       const paused = failure.code === "ai_paused" || failure.code === "AI_PAUSED";
+      // A size refusal is final whatever its status (an unreadable size answers
+      // 503): refused before admission, so the next try is a new request for
+      // the photo then on screen (PR #2025, round 1).
+      if (isPhotoSizeRefusal(failure.code)) {
+        const forKey = pending.current?.body.uploadKey ?? null;
+        pending.current = null;
+        setUnconfirmed(false);
+        showSizeRefusal(typeof forKey === "string" ? forKey : null, failure);
+        return;
+      }
       if ((res.status >= 400 && res.status < 500) || paused) {
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
@@ -584,6 +611,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   </div>
                 </div>
                 <MyImagePicker
+                  forAi
                   selected={someoneStored}
                   onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
                   // Opening Upload new drops a stored photo and its check; their uploaded photo stays, shown in that tab (#1428).
@@ -601,12 +629,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 />
               </>
             ) : (
-              <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
+              <MyImagePicker forAi selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo shows a person or a pet we can draw…</BusyLabel></p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
+              {sizeRefusal && <p role="alert" className="text-sm text-destructive" data-testid="ai-picture-size-refusal">{sizeRefusal}</p>}
               {uploadKey && couldNotCheck && (cannotOpen ? (
                 <p role="alert" className="text-sm text-destructive">
                   We couldn't open this photo to check it. Choose a different photo, or{" "}

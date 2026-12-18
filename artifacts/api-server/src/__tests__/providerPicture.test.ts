@@ -36,7 +36,7 @@ describe("copying the Google picture in at sign-in", () => {
   before(async () => {
     for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
     for (const k of unset) { saved[k] = process.env[k]; delete process.env[k]; }
-    png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#c33" } }).png().toBuffer();
+    png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#c33" } }).png().toBuffer();
   });
   after(async () => {
     await db.delete(accountDeletionRequestsTable).where(like(accountDeletionRequestsTable.userId, `${PREFIX}%`));
@@ -187,6 +187,13 @@ describe("copying the Google picture in at sign-in", () => {
     const refused = await member();
     assert.equal(await copyProviderPictureIn(refused, GOOGLE, fetcher({ bytes: Buffer.from("not an image"), contentType: "application/pdf" }), CONFIRMED), "rejected");
     assert.equal((await userRow(refused)).profileImageUrl, null);
+
+    // The picture Google sends is held to the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md):
+    // its own outcome, so the member is told why.
+    const small = await member();
+    const tiny = await sharp({ create: { width: 400, height: 400, channels: 3, background: "#336699" } }).png().toBuffer();
+    assert.equal(await copyProviderPictureIn(small, GOOGLE, fetcher({ bytes: tiny, contentType: "image/png" }), CONFIRMED), "too_small");
+    assert.equal((await userRow(small)).profileImageUrl, null);
   });
 
   it("no picture in the claims is no fetch", async () => {

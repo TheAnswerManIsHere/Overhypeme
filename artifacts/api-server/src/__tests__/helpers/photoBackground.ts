@@ -32,7 +32,7 @@ import { ObjectStorageService } from "../../lib/objectStorage.js";
 const ENV_KEYS = ["STORAGE_BACKEND", "STORAGE_DOUBLE_DIR", "PRIVATE_OBJECT_DIR"] as const;
 
 /** A solid-colour JPEG with a lighter block in the middle, so crops differ. */
-export function solidJpeg(width = 800, height = 450, color = "#336699"): Buffer {
+export function solidJpeg(width = 1024, height = 576, color = "#336699"): Buffer {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = color;
@@ -65,8 +65,8 @@ export function photoBackgrounds() {
      */
     async seed(ownerId: string | null, opts: { width?: number; height?: number; color?: string; confirmed?: boolean } = {}): Promise<string> {
       if (!root) throw new Error("photoBackgrounds: call setUp() in the suite's before() first");
-      const width = opts.width ?? 800;
-      const height = opts.height ?? 450;
+      const width = opts.width ?? 1024;
+      const height = opts.height ?? 576;
       const buffer = solidJpeg(width, height, opts.color);
       const uploadKey = await new ObjectStorageService().uploadObjectBuffer({
         subPath: `uploads/t_photo_bg_${randomUUID()}.jpg`,

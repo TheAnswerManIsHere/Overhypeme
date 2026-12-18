@@ -3,6 +3,7 @@
  * @subsystem studio
  */
 
+import { MIN_PHOTO_SHORT_SIDE_PX } from "@workspace/api-zod";
 import { CLIENT_JPEG_QUALITY } from "@/lib/image-upload";
 
 /** Largest zoom: the framed square is a quarter of the image's short side. */
@@ -25,24 +26,35 @@ export interface SourceSquare {
 export interface ImageSize {
   width: number;
   height: number;
+  /** The largest zoom for this photo, from `maxZoomFor` its original size; `MAX_ZOOM` when absent. */
+  maxZoom?: number;
+}
+
+/**
+ * The largest zoom that still frames at least the minimum photo size of the
+ * original (plan PLAN_MIN_PHOTO_SIZE.md): `min(MAX_ZOOM, shortSide / 512)`,
+ * never under 1, so a photo of exactly 512 frames with no zoom-in at all.
+ */
+export function maxZoomFor(original: { width: number; height: number }): number {
+  return clamp(Math.min(original.width, original.height) / MIN_PHOTO_SHORT_SIDE_PX, MIN_ZOOM, MAX_ZOOM);
 }
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
-export function clampZoom(zoom: number): number {
-  return clamp(Number.isFinite(zoom) ? zoom : MIN_ZOOM, MIN_ZOOM, MAX_ZOOM);
+export function clampZoom(zoom: number, maxZoom: number = MAX_ZOOM): number {
+  return clamp(Number.isFinite(zoom) ? zoom : MIN_ZOOM, MIN_ZOOM, clamp(maxZoom, MIN_ZOOM, MAX_ZOOM));
 }
 
 /** The side, in source pixels, of the square framed at `zoom`. */
 export function squareSide(size: ImageSize, zoom: number): number {
-  return Math.min(size.width, size.height) / clampZoom(zoom);
+  return Math.min(size.width, size.height) / clampZoom(zoom, size.maxZoom);
 }
 
 /** The view brought back inside the image: zoom within range, and the square never leaving the photo. */
 export function clampView(size: ImageSize, view: CropView): CropView {
-  const zoom = clampZoom(view.zoom);
+  const zoom = clampZoom(view.zoom, size.maxZoom);
   const half = squareSide(size, zoom) / 2;
   return {
     zoom,
@@ -85,7 +97,7 @@ export function zoomView(
   const before = sourceSquare(size, view);
   const px = before.sx + (ax / stageSize) * before.side;
   const py = before.sy + (ay / stageSize) * before.side;
-  const zoom = clampZoom(nextZoom);
+  const zoom = clampZoom(nextZoom, size.maxZoom);
   const side = squareSide(size, zoom);
   const sx = px - (ax / stageSize) * side;
   const sy = py - (ay / stageSize) * side;
@@ -117,6 +129,25 @@ export const MAX_SNAPSHOT_SHORT_SIDE = 1024 * MAX_ZOOM;
  * decode, as today's conversion relies on.
  */
 export async function decodeToSnapshot(file: Blob): Promise<HTMLCanvasElement> {
+  return (await decodeForCrop(file)).snapshot;
+}
+
+/** What the crop editor works from: the bounded snapshot it previews, and the decoded original the export draws from. */
+export interface CropSource {
+  snapshot: HTMLCanvasElement;
+  /** The decoded photo at full size: the first frame, upright, as the snapshot was drawn from it. */
+  original: HTMLImageElement;
+  /** The original's size; `maxZoomFor` it bounds the zoom. */
+  originalSize: { width: number; height: number };
+}
+
+/**
+ * Decode a picked file for the crop editor: its snapshot (as `decodeToSnapshot`)
+ * and the decoded original, so the saved square is drawn from the original's
+ * pixels — a snapshot limited by area can hold fewer than the minimum photo
+ * size for the framed square (plan PLAN_MIN_PHOTO_SIZE.md, C6).
+ */
+export async function decodeForCrop(file: Blob): Promise<CropSource> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -137,7 +168,7 @@ export async function decodeToSnapshot(file: Blob): Promise<HTMLCanvasElement> {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas;
+    return { snapshot: canvas, original: img, originalSize: { width: w, height: h } };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -152,21 +183,46 @@ export function drawSquare(ctx: CanvasRenderingContext2D, source: CanvasImageSou
   ctx.drawImage(source, square.sx, square.sy, square.side, square.side, 0, 0, width, height);
 }
 
-/** Encode the framed square as the square JPEG the profile photo is stored as. */
+/**
+ * The framed square in the original's pixels: the snapshot's square scaled up
+ * by how much the snapshot was reduced. What the export draws, and its size.
+ */
+export function originalSquare(snapshotSize: ImageSize, originalSize: { width: number; height: number }, view: CropView): SourceSquare {
+  const square = sourceSquare(snapshotSize, view);
+  // The side scales by the short sides, so the zoom limit's guarantee holds
+  // exactly (`maxZoomFor`); the corner by each axis, kept inside the original.
+  const side = square.side * (Math.min(originalSize.width, originalSize.height) / Math.min(snapshotSize.width, snapshotSize.height));
+  const sx = Math.min(Math.max(0, square.sx * (originalSize.width / snapshotSize.width)), originalSize.width - side);
+  const sy = Math.min(Math.max(0, square.sy * (originalSize.height / snapshotSize.height)), originalSize.height - side);
+  return { sx, sy, side };
+}
+
+/**
+ * Encode the framed square as the square JPEG the profile photo is stored as.
+ * With the original, it is drawn from the original's pixels, the same framing,
+ * so the saved square holds what the original holds there (at least the
+ * minimum photo size, which the zoom limit keeps); a snapshot is never enlarged.
+ */
 export async function exportSquareJpeg(
   snapshot: HTMLCanvasElement,
   view: CropView,
   fileName: string,
   maxSize = 1024,
+  original?: Pick<CropSource, "original" | "originalSize">,
 ): Promise<File> {
-  const square = sourceSquare({ width: snapshot.width, height: snapshot.height }, view);
+  const snapshotSize: ImageSize = {
+    width: snapshot.width,
+    height: snapshot.height,
+    ...(original ? { maxZoom: maxZoomFor(original.originalSize) } : {}),
+  };
+  const square = original ? originalSquare(snapshotSize, original.originalSize, view) : sourceSquare(snapshotSize, view);
   const out = outputSize(square, maxSize);
   const canvas = document.createElement("canvas");
   canvas.width = out;
   canvas.height = out;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas not supported");
-  drawSquare(ctx, snapshot, square);
+  drawSquare(ctx, original ? original.original : snapshot, square);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), "image/jpeg", CLIENT_JPEG_QUALITY));
   if (!blob) throw new Error("Could not encode image");
   const baseName = fileName.replace(/\.[^.]+$/, "") || "photo";

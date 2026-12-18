@@ -18,7 +18,7 @@ export const seedInvitesTable = pgTable("seed_invites", {
   /** Normalised; null once the retention-windows job has cleared it. */
   email: varchar("email", { length: 320 }),
   /**
-   * The invitee's names as the admin gave them (migration 0240, #1600): required on
+   * The invitee's names as the admin gave them (migration 0242, #1600): required on
    * every send since then, null on an invite sent before it, on an admission row,
    * and once the retention-windows job has cleared them with the address.
    */

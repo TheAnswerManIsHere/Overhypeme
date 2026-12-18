@@ -5,7 +5,7 @@
 import { ipFromRequest } from "./transientRenderLog";
 import { randomUUID } from "crypto";
 import { type Request, type Response } from "express";
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 import { sql } from "drizzle-orm";
 
 import { db } from "@workspace/db";
@@ -19,6 +19,7 @@ import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from
 import { AI_PAUSED_CODE, AI_PAUSED_MEMBER_MESSAGE, currentPauseRefusal, isAiPaused } from "./costLedger/pause";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { finishAndStore, storedObjectPath } from "./provenance/records";
+import { requestCopies } from "./pictureCopies/work";
 import { checkConfirmationVersion, recordPhotoConfirmation, sendRefusal } from "./photoConfirmation";
 import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
@@ -27,6 +28,7 @@ import { reserveHeicSlot, type HeicSlot } from "./heicToJpeg";
 import { admitUpload, alertAdmitted, enterCopyBoundary } from "./reports/copyMatching";
 import { stripJpegEmbeddedData } from "./jpegEmbeddedData";
 import { memberRefusal } from "./memberRefusal";
+import { displayedSize, isUnderMinimum, measureImageBytes, photoTooSmallBody } from "./photoSize";
 
 /**
  * Unified user-image upload pipeline.
@@ -189,6 +191,10 @@ async function screenUpload(
       res.status(422).json(memberRefusal("The uploaded image is too large to use. Try a smaller photo."));
       return null;
     }
+    // Under the minimum the AI can work with: refused before anything is
+    // counted, converted or scanned (plan PLAN_MIN_PHOTO_SIZE.md). An
+    // animation is measured by its canvas, not its stacked frames.
+    if (tooSmall(res, meta)) return null;
     return { variant: "avatar", format, animated: pages > 1 };
   }
   const claimed = MEME_ACCEPTED_TYPES.get(contentType);
@@ -209,7 +215,16 @@ async function screenUpload(
     res.status(422).json(memberRefusal("The uploaded image is too large to use. Try a smaller photo."));
     return null;
   }
+  if (tooSmall(res, meta)) return null;
   return { variant: "meme", claimed };
+}
+
+/** Refuse a photo under the minimum, from the header already read; true when refused. */
+function tooSmall(res: Response, meta: Metadata): boolean {
+  const size = displayedSize(meta);
+  if (!size || !isUnderMinimum(size)) return false;
+  res.status(422).json(photoTooSmallBody());
+  return true;
 }
 
 function notValid(res: Response, label: string): null {
@@ -299,6 +314,8 @@ async function probeStoredJpeg(
   try {
     const meta = await sharp(jpeg, { failOn: "error" }).metadata();
     if (meta.format !== "jpeg" || !meta.width || !meta.height) return notValid(res, "JPEG");
+    // The JPEG that is stored is held to the minimum again (plan PLAN_MIN_PHOTO_SIZE.md).
+    if (tooSmall(res, meta)) return null;
     const longestEdge = Math.max(meta.width, meta.height);
     return {
       width: meta.width,
@@ -634,14 +651,17 @@ export async function processAndStoreUserUpload(
 
     if (screened.variant === "avatar") {
       // A profile photo is public, so what is stored is the re-encoded image,
-      // never the bytes as sent (#1716). Its width/height are recorded as 0 in
-      // metadata, as before (nothing reads them for an avatar).
+      // never the bytes as sent (#1716). Its real size is recorded, so the
+      // minimum can be read back when it is chosen for an Overhype (plan
+      // PLAN_MIN_PHOTO_SIZE.md); its low-resolution flag stays false, as before.
       const reencoded = await reencodeAvatar(req, res, buffer, screened);
       if (!reencoded) return null;
       if (reencoded.length > MAX_UPLOAD_BYTES) return tooLarge(res);
       storedBytes = reencoded;
       storedContentType = normalizedContentType;
-      probed = { width: 0, height: 0, isLowRes: false, fileSizeBytes: reencoded.length };
+      // Measured only to record it: screenUpload already held the photo to the minimum.
+      const size = await measureImageBytes(reencoded);
+      probed = { width: size?.width ?? 0, height: size?.height ?? 0, isLowRes: false, fileSizeBytes: reencoded.length };
     } else {
       let jpeg = buffer;
       if (claimed && claimed.format !== "jpeg") {
@@ -729,6 +749,9 @@ export async function processAndStoreUserUpload(
     // finds the check pending, not yet unasked (plan PLAN_PROFILE_PHOTO_CHECK.md).
     // requestSubjectCheck never throws.
     await requestSubjectCheck(objectPath, req.user.id);
+    // Screen-size copies (Issue #2017): after the upload row committed, outside its transaction, so a resize
+    // failure never fails the upload. A friend's photo is never copied. Never throws.
+    if (options.purpose !== "friend") await requestCopies(objectPath);
 
     return { objectPath, ...probed };
   } catch (err) {

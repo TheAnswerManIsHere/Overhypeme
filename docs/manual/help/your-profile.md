@@ -17,7 +17,7 @@ If you try to leave with something typed but not saved, we ask first, so nothing
 
 Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free.
 
-Change it on the **Your picture** card under **You**: upload a new one or pick another of your photos. You can also remove it.
+Change it on the **Your picture** card under **You**: upload a new one or pick another of your photos. A new profile picture needs to be at least 512 pixels on its shorter side. You can also remove it.
 
 ## What is my handle and public page?
 

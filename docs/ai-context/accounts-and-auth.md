@@ -296,7 +296,7 @@ server decides.
 
 **Every invite is named (#1600).** An admin gives each invitee's first name,
 last name and email; the names are validated by the shared personal-name rule
-and stored on the `seed_invites` row (migration 0240), the invite email opens
+and stored on the `seed_invites` row (migration 0242), the invite email opens
 "Hi {first name},", and a resend of a row sent before names asks for them
 (409 `NAMES_REQUIRED`). Create account fills First Name, Last Name and Email
 from the registration read, ahead of the browser's saved personalization name;

@@ -8,6 +8,13 @@ import { useUploadModeration } from "./useUploadModeration";
 import { UPLOAD_ERROR_COPY } from "../copy";
 import { READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
 import { AI_PAUSED_LINE } from "@/lib/failure-copy";
+// jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
+vi.mock("@/lib/photo-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/photo-size")>()),
+  readPhotoSize: vi.fn(async () => ({ width: 1200, height: 900 })),
+  assertPhotoMeetsMinimum: vi.fn(async () => ({ width: 1200, height: 900 })),
+}));
+
 
 afterEach(() => vi.unstubAllGlobals());
 

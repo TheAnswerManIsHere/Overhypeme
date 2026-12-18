@@ -11,6 +11,13 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
+// jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
+vi.mock("@/lib/photo-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/photo-size")>()),
+  readPhotoSize: vi.fn(async () => ({ width: 1200, height: 900 })),
+  assertPhotoMeetsMinimum: vi.fn(async () => ({ width: 1200, height: 900 })),
+}));
+
 
 /** The tick the server serves (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5): the page shows it as served and sends its version back. */
 const TICK = { version: "2026-12-03", person: "I know them personally, I have their permission, and they're 18 or older.", pet: "I have permission from their owner to use this photo." };
@@ -438,6 +445,20 @@ describe("the Overhype page", () => {
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(2), S);
     expect(sent()[1]!["requestId"], "a refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
+  });
+
+  it("a photo whose size can't be read: the 503 shows the size line against the photo, never the unsure line, and the next try is a new request (PR #2025, round 1)", async () => {
+    const message = "We couldn't read this photo's size. Try again.";
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "photo_size_unreadable", message, memberMessage: message }] : undefined));
+    renderFlow();
+    await ready();
+    fireEvent.click(confirm());
+    expect((await screen.findByTestId("ai-picture-size-refusal", {}, S)).textContent).toBe(message);
+    expect(screen.queryByText(/couldn't tell whether/i)).toBeNull();
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(2), S);
+    expect(sent()[1]!["requestId"], "a size refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
   });
 
   it("a started Overhype refreshes the shared credits read, so the header chip shows the spend now (#1502)", async () => {

@@ -185,6 +185,13 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
+  picture_copies: {
+    personal: "the smaller copies of an uploaded photo, made for showing it at screen size (Issue #2017)",
+    rules: [
+      { kind: "job", job: "content-purge", window: "with their photo: deleted ones, after the restore window (30 days)" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
   user_ai_images: {
     personal: "a generated picture of a person and its owner",
     rules: [
@@ -256,7 +263,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   seed_invites: {
-    personal: "an invited address and the invitee's first and last name (migration 0240), the random credential its email's block link carries (which resolves only while the address is kept), the admin who sent or revoked the invite, and the account that joined with it",
+    personal: "an invited address and the invitee's first and last name (migration 0242), the random credential its email's block link carries (which resolves only while the address is kept), the admin who sent or revoked the invite, and the account that joined with it",
     rules: [
       { kind: "job", job: "retention-windows", window: `the invited address and name are cleared ${SEED_INVITE_ADDRESS_RETENTION_DAYS} days after the invite expires or is revoked, and once the account that joined with it is deleted (a name left beside an already-cleared address is cleared on the next run); the row keeps its dates and state` },
       { kind: "account-deletion", effect: "anonymised" },
@@ -491,6 +498,8 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     rules: [{ kind: "job", job: "rate-limit-counters", window: "removed by the cleanup once the counter has expired (windows up to 24 hours, the daily upload limit); hourly while the app runs, daily from outside" }],
   },
   worker_lane_heartbeats: systemKept("worker liveness, pruned by the worker itself"),
+  picture_copy_attempts: systemKept("one row per attempt to make a screen-size copy: a path and its state, naming no person; an attempt goes with its copy's source (Issue #2017)"),
+  picture_copy_conversion: systemKept("one row per kind of picture: when this environment's screen-size copy conversion started"),
   maintenance_runs: systemKept("90 days: each daily run deletes older records as it records itself (api-server lib/maintenanceRuns.ts)"),
   // Engine cleanup of a member's photo (migration 0215; plan
   // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8): the record outlives the

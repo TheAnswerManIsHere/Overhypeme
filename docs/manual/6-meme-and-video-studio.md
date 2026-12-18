@@ -22,7 +22,12 @@ saves it as your meme.
 
 Upload a photo, or pick one you uploaded before. This is available to anyone
 signed in — no paid plan required — and it needs an account, so a visitor
-who isn't signed in is asked to sign up first. A JPEG goes up exactly as
+who isn't signed in is asked to sign up first. A photo has to be at least 512
+pixels on its shorter side, the smallest the AI can work with: a smaller one
+is refused in the browser before it is sent, and by the server too. An older
+photo under that size still makes a plain meme, but it can't be chosen for an
+Overhype or as a profile picture
+([plan](../plans/PLAN_MIN_PHOTO_SIZE.md)). A JPEG goes up exactly as
 it is. A PNG or WebP is turned into a JPEG in your browser before it is
 sent, because only JPEGs are stored; any transparent area, such as the
 background of a cut-out, comes out black, and the thumbnail shows the

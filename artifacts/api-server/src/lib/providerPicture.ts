@@ -17,6 +17,7 @@ import { invitedExpr } from "./seedParticipation";
 import { userLeaving } from "./contentVisibility";
 import { effectiveTierForRow } from "./membershipState";
 import { AI_PAUSED_CODE } from "./costLedger/pause";
+import { PHOTO_TOO_SMALL_CODE } from "@workspace/api-zod";
 
 /** The most a provider picture may weigh: the photo upload route's own cap. */
 export const PROVIDER_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
@@ -35,6 +36,7 @@ export type CopyOutcome =
   | "refused_url"
   | "fetch_failed"
   | "rejected"
+  | "too_small"
   | "paused"
   | "failed";
 
@@ -175,6 +177,9 @@ export async function copyProviderPictureIn(
       logger.info({ userId, status: refusal.status, code: refusal.code }, "[provider-picture] the upload pipeline refused the provider picture");
       // The pause's refusal is not the picture's fault and passes (#1928):
       // the member is told AI is paused, and the offer waits for the resume.
+      // Under the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md): the member
+      // is told why in words, and starts without a photo.
+      if (refusal.code === PHOTO_TOO_SMALL_CODE) return "too_small";
       return refusal.code === AI_PAUSED_CODE ? "paused" : "rejected";
     }
     // Set only if the member still has no photo and has not turned the

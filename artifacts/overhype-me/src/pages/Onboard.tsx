@@ -2,6 +2,7 @@
  * @purpose The one onboarding screen every sign-in method reaches once its email is verified (launch Phase 5, plan S8, S22): the display name (draft, the account's own display name, the browser's name, else blank and required; a provider first name never counts — identity-flow Phase 2), pronouns (draft, the account's stored choice, the device's choice for a new account, then the name suggestion, else blank and required), date of birth asked neutrally, with no age stated before it is answered (a submitted date under 18 sends the account, and marks this browser, to the adults-only screen; launch Phase 14, increment 4), agreement to the Terms and acknowledgement of the Privacy Policy as one explicit tick recording the versions shown, one box per mailing list (Issue #1535; names from the shared list copy Profile uses), each starting where the server says (the draft's answer, else the country default), and a Turnstile challenge; progress is saved as a draft so a reload resumes it; an adult then gets the optional profile-photo step, and everyone goes to the safe returnTo.
  * @subsystem accounts-auth
  */
+import { assertPhotoMeetsMinimum } from "@/lib/photo-size";
 import { HandleField, handleReady, useHandleStatus } from "@/components/creators/HandleField";
 import { suggestHandleFor } from "@/components/creators/creatorApi";
 import { useEffect, useRef, useState } from "react";
@@ -132,6 +133,8 @@ export default function Onboard() {
   const captchaRef = useRef<TurnstileHandle>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Each pick takes a number; a size check that finishes after a newer pick is dropped (PR #2025, round 1).
+  const latestPick = useRef(0);
 
   const [step, setStep] = useState<Step>("loading");
   // Finishing set-up replaces the form with the photo step, so its heading takes focus (Issue #1596).
@@ -368,6 +371,7 @@ export default function Onboard() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const mine = ++latestPick.current;
     setPhotoError("");
     if (!file.type.startsWith("image/")) {
       setPhotoError("Please choose an image file.");
@@ -377,11 +381,21 @@ export default function Onboard() {
       setPhotoError("Image must be under 15 MB.");
       return;
     }
+    // Under the minimum photo size, or a size that cannot be read: refused
+    // before the crop editor opens (plan PLAN_MIN_PHOTO_SIZE.md).
+    try {
+      await assertPhotoMeetsMinimum(file);
+    } catch (err) {
+      if (latestPick.current === mine) setPhotoError(failureCopy(err, TRY_AGAIN));
+      return;
+    }
+    if (latestPick.current !== mine) return;
     // The member frames it in the crop editor; nothing is uploaded until they confirm.
     setPhotoSource(file);
   }
 
   function clearPhoto() {
+    latestPick.current++;
     setPhotoSource(null);
     setPhotoError("");
     setPhotoRefused(false);

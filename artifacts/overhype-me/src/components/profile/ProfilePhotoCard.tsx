@@ -2,6 +2,8 @@
  * @purpose Profile's picture, in the You group (plan PLAN_PROFILE_REDESIGN.md): upload a photo (framed in the crop editor first, a GIF sent as it is), pick one of your uploads, or remove it. A photo saves the moment its crop is confirmed, never waiting for a Save, and leaves every typed draft on the page as it was.
  * @subsystem accounts-auth
  */
+import { assertPhotoMeetsMinimum } from "@/lib/photo-size";
+import { PHOTO_TOO_SMALL_MESSAGE, isPhotoSizeKnown, meetsPhotoMinimum } from "@workspace/api-zod";
 import { useRef, useState, type ReactElement } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
@@ -16,6 +18,7 @@ import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } fr
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { PHOTO_UPLOAD_FAILED, failureCopy, throwFailure } from "@/lib/failure-copy";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -27,7 +30,7 @@ const messageOf = (err: unknown, fallback: string) => failureCopy(err, { fallbac
  * (plan PLAN_PHOTO_IS_YOUR_PICTURE.md). The server decides which photo.
  */
 export function ProfilePicture({ url, name, className }: { url: string | null | undefined; name: string | null | undefined; className: string }) {
-  if (url) return <img src={url} alt={name ?? "Your picture"} className={className} data-testid="profile-picture" />;
+  if (url) return <img src={sizedPictureUrl(url, "avatar")} alt={name ?? "Your picture"} className={className} data-testid="profile-picture" />;
   const initial = (name?.trim()[0] ?? "?").toUpperCase();
   return (
     <span role="img" aria-label={name ?? "Your picture"} data-testid="profile-picture-initial"
@@ -54,6 +57,8 @@ function ProfilePhotoThumbnailPicker({
   interface UploadRow {
     objectPath: string;
     isProfile: boolean;
+    width?: number;
+    height?: number;
     /** The photo's stored Overhype photo check; an unusable one cannot be the profile photo (plan PLAN_PROFILE_PHOTO_CHECK.md). */
     subjectCheck?: { state: string; subject?: string; reason?: string };
   }
@@ -93,6 +98,8 @@ function ProfilePhotoThumbnailPicker({
             (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
           // Still choosable, so choosing it shows the full refusal; the mark says why up front.
           const unusable = !isCurrent && u.subjectCheck?.state === "checked" && u.subjectCheck.subject === "unusable";
+          // Under the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md, Q3: 1): marked the same way, and refused if chosen.
+          const tooSmall = !isCurrent && isPhotoSizeKnown(u.width, u.height) && !meetsPhotoMinimum(u.width, u.height);
           return (
             <button
               key={u.objectPath}
@@ -104,11 +111,16 @@ function ProfilePhotoThumbnailPicker({
                   ? "border-primary ring-1 ring-primary/40"
                   : "border-border hover:border-primary/70"
               } ${busy ? "opacity-60" : ""}`}
-              title={isCurrent ? "Current profile photo" : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
-              data-unusable={unusable || undefined}
+              title={isCurrent ? "Current profile photo" : tooSmall ? PHOTO_TOO_SMALL_MESSAGE : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
+              data-unusable={unusable || tooSmall || undefined}
             >
-              <img src={url} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable ? "opacity-40 grayscale" : ""}`} />
-              {unusable && (
+              <img src={sizedPictureUrl(url, "thumb")} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable || tooSmall ? "opacity-40 grayscale" : ""}`} />
+              {tooSmall && (
+                <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-too-small">
+                  Too small
+                </span>
+              )}
+              {unusable && !tooSmall && (
                 <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-unusable">
                   Can't use
                 </span>
@@ -168,6 +180,9 @@ export function useProfilePhoto(): ProfilePhoto {
   // The last refused upload, for the daily limit's Legendary offer (Phase 17, increment 5); cleared on the next try.
   const [uploadFailure, setUploadFailure] = useState<unknown>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Each photo action takes a number; a size check that finishes after a newer
+  // action (another file, a stored photo, Remove) is dropped (PR #2025, round 1).
+  const latestAction = useRef(0);
 
   /** The picture changed: the profile, the picker and the Library all re-read it, so a Profile badge never lingers. */
   async function refreshPicture(): Promise<void> {
@@ -217,6 +232,7 @@ export function useProfilePhoto(): ProfilePhoto {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const mine = ++latestAction.current;
     // A picker opened before the pause would otherwise upload once a file is chosen (#1109).
     if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
 
@@ -232,6 +248,15 @@ export function useProfilePhoto(): ProfilePhoto {
 
     setError("");
     setUploadFailure(null);
+    // Under the minimum photo size, or a size that cannot be read: refused
+    // before the crop editor opens, a GIF included (plan PLAN_MIN_PHOTO_SIZE.md).
+    try {
+      await assertPhotoMeetsMinimum(file);
+    } catch (err: unknown) {
+      if (latestAction.current === mine) setError(messageOf(err, PHOTO_UPLOAD_FAILED));
+      return;
+    }
+    if (latestAction.current !== mine) return;
     // A GIF is sent verbatim so its animation is preserved; any other photo is
     // framed by the member in the crop editor first.
     if (file.type === "image/gif") {
@@ -276,6 +301,7 @@ export function useProfilePhoto(): ProfilePhoto {
 
   async function pick(objectPath: string): Promise<void> {
     if (uploading) return;
+    latestAction.current++;
     setError("");
     setUploadFailure(null);
     setUploading(true);
@@ -298,6 +324,7 @@ export function useProfilePhoto(): ProfilePhoto {
    */
   async function remove(): Promise<void> {
     if (uploading) return;
+    latestAction.current++;
     setError("");
     setUploadFailure(null);
     setUploading(true);

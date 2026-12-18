@@ -112,7 +112,10 @@ Legendary; with no photo, your initial shows instead. There are no generated
 avatars. After you sign in with Google, if you are an adult with no photo yet,
 the site asks once whether to use your Google picture as your photo, with the
 same photo confirmation every upload carries; it is brought in only if you
-confirm, and you can replace it like any other. Apple sends no picture. (Decided 2026-11-21 and 2026-11-23, Issue #849; the rule is [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture).)
+confirm, and you can replace it like any other. A profile photo, uploaded,
+picked from your photos or brought in from Google, is at least 512 pixels on
+its shorter side; a smaller Google picture is refused with that reason, and
+you start without a photo. Apple sends no picture. (Decided 2026-11-21 and 2026-11-23, Issue #849; the rule is [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture).)
 
 There's no separate "guest" or "anonymous" tier of account — every account
 you can sign in as is a full account, not a lighter stand-in. Members sign

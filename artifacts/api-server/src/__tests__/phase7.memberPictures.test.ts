@@ -213,7 +213,7 @@ const PERSON = {
 
 before(async () => {
   photos.setUp();
-  png = await sharp({ create: { width: 32, height: 18, channels: 3, background: "#456" } }).png().toBuffer();
+  png = await sharp({ create: { width: 1024, height: 576, channels: 3, background: "#456" } }).png().toBuffer();
   process.env["FAL_AI_API_KEY"] ??= "test-fal-key";
 });
 

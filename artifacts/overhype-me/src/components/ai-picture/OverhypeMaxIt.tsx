@@ -2,6 +2,7 @@
  * @purpose "Max it" on its owner's Overhype page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the button stays, greyed and not clickable; the page's one Legendary offer (`OverhypeLegendaryOffer`) names it (#1995). Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
  * @subsystem studio
  */
+import { HelpTip } from "@/components/help/HelpTip";
 import { useRef, useState } from "react";
 import { Expand } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -93,18 +94,24 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
           <BusyLabel>Maxing… this usually takes under a minute. You can leave this page; it carries on.</BusyLabel>
         </p>
       ) : maxItLocked(maxIt) ? (
-        <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" testId="overhype-max-it-locked" />
+        <div className="flex items-center gap-2">
+          <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" testId="overhype-max-it-locked" />
+          <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
+        </div>
       ) : (
         <>
           {maxIt.run === "failed" && maxIt.failure && (
             <p className="text-sm text-destructive" data-testid="overhype-max-it-failed">{maxIt.failure} Nothing was changed; you can try again.</p>
           )}
           {maxIt.available && (
-            <PausedWhenReadOnly className="w-full">
-              <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-max-it-open">
-                <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.run === "failed" ? "Try Max it again" : "Max it"}
-              </Button>
-            </PausedWhenReadOnly>
+            <div className="flex items-center gap-2">
+              <PausedWhenReadOnly className="w-full">
+                <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-max-it-open">
+                  <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.run === "failed" ? "Try Max it again" : "Max it"}
+                </Button>
+              </PausedWhenReadOnly>
+              <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
+            </div>
           )}
           {line && <p className="text-sm text-muted-foreground" data-testid="overhype-max-it-unavailable">{line}</p>}
           {maxIt.available && allowanceLine && <p className="font-mono text-xs text-muted-foreground" data-testid="overhype-max-it-allowance">{allowanceLine}</p>}

@@ -3,6 +3,7 @@
  * (planned post-Phase-3) can swap voice/tone without hunting through components.
  */
 
+import { PHOTO_SIZE_UNREADABLE_MESSAGE, PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
 import type { HeaderCopyKey } from "./types";
 import { READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
 import { AI_PAUSED_LINE, UPLOAD_LIMIT_REACHED } from "@/lib/failure-copy";
@@ -61,6 +62,9 @@ export const UPLOAD_ERROR_COPY = {
   "too-large": "That file is too big. Try one under 15 MB.",
   "invalid-format": "Use a JPEG, PNG, WebP, or HEIC image.",
   rejected: "This image cannot be used. Please try a different one.",
+  // Under the minimum photo size, or a size that cannot be read (plan PLAN_MIN_PHOTO_SIZE.md).
+  "too-small": PHOTO_TOO_SMALL_MESSAGE,
+  "size-unreadable": PHOTO_SIZE_UNREADABLE_MESSAGE,
   paused: READ_ONLY_REFUSED_FULL,
   // Paid AI work is paused, so the photo's safety check cannot run (#1888): the shared paused line.
   "ai-paused": AI_PAUSED_LINE,

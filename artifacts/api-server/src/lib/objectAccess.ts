@@ -14,7 +14,7 @@ import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
-import { enlargedFileOwnersSql } from "./enlargements/files";
+import { enlargedFileOwnersSql, enlargedPhotoOwnersSql } from "./enlargements/files";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
@@ -43,6 +43,11 @@ export async function contentRowOfObject(objectPath: string): Promise<ContentRow
         SELECT ${liveContent(uploadImageMetadataTable)} AS is_live, ${uploadImageMetadataTable.userId} AS owner_id,
                ${rowRestricted("photo")} AS restricted
         FROM ${uploadImageMetadataTable} WHERE ${uploadImageMetadataTable.objectPath} = ${objectPath}
+        UNION ALL
+        -- The larger copy "Max it" made of a photo (D4): the photo's own, live and restricted with it. Its own
+        -- branch, so each is an index lookup (the photo's key; the run's enlarged path).
+        SELECT ${liveContent(uploadImageMetadataTable)}, ${uploadImageMetadataTable.userId}, ${rowRestricted("photo")}
+        FROM ${uploadImageMetadataTable} WHERE ${uploadImageMetadataTable.objectPath} IN ${enlargedPhotoOwnersSql(sql`${objectPath}`)}
         UNION ALL
         -- A fact gallery's background is everyone's: live whatever happens to
         -- the account it was filed under (PR #815's build report).
