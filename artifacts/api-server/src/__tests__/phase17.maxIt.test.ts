@@ -31,6 +31,7 @@ import { enlargementAllowance, periodAt } from "../lib/enlargements/allowance.js
 import { BRIA_ENDPOINT, SEEDVR_ENDPOINT, enlargementFactor, resultSizeOk } from "../lib/enlargements/recipe.js";
 import { CODE_SETTINGS } from "../lib/codeSettings.js";
 import { __setRenderFalForTest } from "../lib/renderFalTransport.js";
+import { __setRecoveryClockForTest } from "../lib/renderRequestRecovery.js";
 import { __setOutputClassifierForTest } from "../lib/memberPictures/outputCheck.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
@@ -145,6 +146,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     factId = f.id;
     __setReferenceFalUploadForTest(async () => `https://example.test/overhype-${randomUUID()}.png`);
     __setOutputClassifierForTest(async () => ({ outcome: "accept", score: 0.01, model: "t", raw: {}, isNsfwTag: false }) as never);
+    __setRecoveryClockForTest({ sleep: async () => {} });
   });
   afterEach(() => {
     __setOutputClassifierForTest(async () => ({ outcome: "accept", score: 0.01, model: "t", raw: {}, isNsfwTag: false }) as never);
@@ -153,6 +155,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     await photos.tearDown();
     __setReferenceFalUploadForTest(null);
     __setOutputClassifierForTest(null);
+    __setRecoveryClockForTest(null);
     const runs = await db.select({ id: pictureEnlargementsTable.id }).from(pictureEnlargementsTable).where(like(pictureEnlargementsTable.userId, `${PREFIX}%`));
     if (runs.length) {
       await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.dedupeKey, runs.map((r) => `enlargement:${r.id}`)));

@@ -122,6 +122,13 @@ contradiction — they belong to different runners.
   gets its own isolated schema in the source DB, cloned and seeded independently.
   Same isolation guarantee, slower setup.
 - Shard count auto-selects `min(nproc, 4)`.
+- **No single test may take longer than 60 seconds** (Issue #1971). After the
+  shards finish, the runner lists the ten slowest tests and fails the run if any
+  one went over (`scripts/lib/check-slow-tests.mjs`, fed by a second node:test
+  reporter beside the TAP output). In CI every test takes under 20 seconds. One
+  over the ceiling is almost always waiting on a real production timer with no
+  test clock installed: install the module's seam (for example
+  `__setRecoveryClockForTest`) rather than raising the ceiling.
 - **No dev/prod data is copied** — only structure. Tests that need rows (facts,
   pricing, moderation state, enrichment JSON, …) must create them explicitly in the
   test or a focused factory/helper.

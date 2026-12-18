@@ -236,7 +236,13 @@ launch_and_wait() {
     _in_critical=0
     check_deferred_signal
     _in_critical=1
-    run_files "$url" "$iso" -- --test-shard="${k}/${shards}" "$GLOB" > "$fifo" 2>&1 &
+    # Two reporters: TAP to the shard's output as before, and one JSON line per
+    # test (name, file, duration) for the slow-test check after the run.
+    run_files "$url" "$iso" -- \
+      --test-reporter=tap --test-reporter-destination=stdout \
+      --test-reporter="${SCRIPT_DIR}/lib/slow-test-reporter.mjs" \
+      --test-reporter-destination="${FIFO_DIR}/durations${k}.jsonl" \
+      --test-shard="${k}/${shards}" "$GLOB" > "$fifo" 2>&1 &
     pids+=("$!"); pid_obj[$!]="${WORKER_OBJS[$k]}"
     WORKER_PIDS+=("$!")
     _in_critical=0
@@ -300,6 +306,17 @@ _td_log "MODE=${MODE} reason=${mode_reason} shards=${shards} source=${shard_sour
 _tt0="$(_ms)"
 set +e; launch_and_wait; overall=$?; set -e
 test_ms=$(( $(_ms) - _tt0 ))
+
+# No single test may take longer than this. Every test today takes under 20s
+# in CI; one that waits on a real production timer with no test clock installed
+# passes but adds minutes to every run (Issue #1971: a six-minute wait in
+# phase17.maxIt.test.ts). The check also lists the ten slowest tests.
+SLOW_TEST_CEILING_MS=60000
+set +e
+node "${SCRIPT_DIR}/lib/check-slow-tests.mjs" "$SLOW_TEST_CEILING_MS" "${FIFO_DIR}"/durations*.jsonl
+slow_rc=$?
+set -e
+if [ "$slow_rc" -ne 0 ]; then overall=1; fi
 
 _td_log "MODE=${MODE} shards=${shards} source=${shard_source} template_ms=${template_ms} clone_ms_total=${clone_ms_total} test_ms=${test_ms} result=$([ "$overall" -eq 0 ] && echo pass || echo fail)"
 
