@@ -36,10 +36,12 @@ export async function publishedEnlargementOf(imageId: number, executor: Executor
 /**
  * The pictures (`user_ai_images.id`) whose larger files include any of `paths` (a SQL list of path
  * values): the one statement of "this file is a maxed picture's" for every path-to-owner lookup (M6).
- * A failed run's files are not a picture's: they were queued for deletion when it failed.
+ * A failed run's files are not a picture's: they were queued for deletion when it failed. Only a run that names
+ * its picture answers: a photo run (PLAN_PHASE17_MEME_MAXIT.md D4) or a run whose picture was purged owns no
+ * Overhype, and a NULL here would count as another owner of the file (child-safety disposal).
  */
 export const enlargedFileOwnersSql = (paths: SQL): SQL =>
-  sql`(SELECT e.image_id FROM picture_enlargements e WHERE e.state <> 'failed' AND (e.enlarged_path IN (${paths}) OR e.enlarged_marked_path IN (${paths})))`;
+  sql`(SELECT e.image_id FROM picture_enlargements e WHERE e.state <> 'failed' AND e.image_id IS NOT NULL AND (e.enlarged_path IN (${paths}) OR e.enlarged_marked_path IN (${paths})))`;
 
 /** The full representation's address: the full-screen view and a download fetch it. */
 export const overhypeFullImageUrl = (slug: string) => `/api/overhypes/${slug}/full`;
