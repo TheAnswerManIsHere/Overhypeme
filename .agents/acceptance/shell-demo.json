@@ -2,12 +2,12 @@
   "feature": "shell-demo",
   "plan": "docs/plans/PLAN_SHELL_DEMO.md",
   "digests": ["3fcf739747431fc425e55f5d55ea40ff2a1398cba13950e6c60c18e29cd90b7a", "7c7f4752bd6a402b91b4a797036f600617e71c85dc159fe688e8a43f676115d9"],
-  "builtThrough": 2,
+  "builtThrough": 3,
   "helpers": ["artifacts/overhype-me/e2e/acceptance/shellDemoHelper.ts"],
   "items": {
     "PI-1": { "increment": 1, "state": "required", "tests": [{ "file": "artifacts/overhype-me/e2e/acceptance/shellDemo.spec.ts", "title": "shell demo › PI-1: a visitor reads that the Shell holds" }] },
     "PI-2": { "increment": 2, "state": "required", "tests": [{ "file": "artifacts/overhype-me/e2e/acceptance/shellDemo.spec.ts", "title": "shell demo › PI-2: the page also reads that increment 2 was delivered" }] },
-    "PI-3": { "increment": 3, "state": "pending", "tests": [{ "file": "artifacts/overhype-me/e2e/acceptance/shellDemo3.spec.ts", "title": "shell demo › PI-3: the page also reads that increment 3 was delivered" }] },
+    "PI-3": { "increment": 3, "state": "required", "tests": [{ "file": "artifacts/overhype-me/e2e/acceptance/shellDemo3.spec.ts", "title": "shell demo › PI-3: the page also reads that increment 3 was delivered" }] },
     "MNC-1": { "increment": 1, "state": "required", "tests": [{ "file": "artifacts/overhype-me/e2e/acceptance/shellDemo.spec.ts", "title": "shell demo › MNC-1: a visitor still reaches the home page" }] }
   }
 }
