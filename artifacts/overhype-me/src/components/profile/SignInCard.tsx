@@ -106,7 +106,7 @@ export function SignInCard({ profile, linkSuccess, linkError }: { profile: UserP
 
       <div className="flex flex-col gap-3 mb-5">
         {/* Google and Apple: each connected account, Confirm for an older link, Connect (Issue #846) */}
-        <SignInMethods hasPassword={hasPassword} onChanged={() => { void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); }} />
+        <SignInMethods accountId={profile.id} hasPassword={hasPassword} onChanged={() => { void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); }} />
 
         <div className={`flex items-center gap-3 px-4 py-3 rounded-sm border ${hasPassword ? "border-green-500/40 bg-green-500/5" : "border-border bg-secondary/30 opacity-60"}`}>
           <Mail className="w-5 h-5 shrink-0 text-muted-foreground" />

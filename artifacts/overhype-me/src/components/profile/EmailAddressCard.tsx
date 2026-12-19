@@ -5,10 +5,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey, useUpdateMyProfile, type UserProfile } from "@workspace/api-client-react";
-import { AlertTriangle, Eye, EyeOff, Mail, Send, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Mail, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { pageNavigation } from "@/lib/navigation";
+import { SignInAgainDialog, reSignInWithProvider } from "@/components/account/SignInAgainDialog";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
@@ -21,7 +20,6 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
 type Provider = "google" | "apple";
-const PROVIDER_LABEL: Record<Provider, string> = { google: "Google", apple: "Apple" };
 
 /**
  * The address waiting across a Google or Apple sign-in, with the account that
@@ -109,9 +107,8 @@ const OTHER_ACCOUNT_NOTE =
  * there and closes itself (`finishJourney`, `routes/auth.ts`); without one the
  * whole page makes the trip.
  */
-function providerReauthUrl(provider: Provider, popup: boolean): string {
-  const returnTo = encodeURIComponent(`${window.location.pathname}?${RETURN_PARAM}=confirm#${PROFILE_SECTIONS.account}`);
-  return `${BASE_URL}api/login/${provider}?returnTo=${returnTo}${popup ? "&popup=1" : ""}`;
+function reauthReturnTo(): string {
+  return `${window.location.pathname}?${RETURN_PARAM}=confirm#${PROFILE_SECTIONS.account}`;
 }
 
 /** Q10: 1 — an account with no way to sign in again is told how to add one, with no dialog. */
@@ -150,7 +147,6 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const updateProfile = useUpdateMyProfile();
   const [draft, setDraft] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   /** Shown when this session's sign-in no longer confirms a change: how to confirm it. */
   const [confirm, setConfirm] = useState<{ providers: Provider[]; hasPassword: boolean } | null>(null);
   const { allowLeave } = useUnsavedChanges();
@@ -218,9 +214,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   function confirmWithProvider(provider: Provider) {
     rememberPending({ accountId: profile.id, email: draft.trim() });
     allowLeave();
-    // A popup keeps this page in place; a blocked one falls back to the trip.
-    const popup = window.open(providerReauthUrl(provider, true), "overhype-reauth", "popup,width=480,height=640");
-    if (!popup) pageNavigation.go(providerReauthUrl(provider, false));
+    reSignInWithProvider(provider, reauthReturnTo());
   }
 
   function confirmWithPassword() {
@@ -303,59 +297,19 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
             <span>{NO_METHOD_NOTE}</span>
           </p>
         )}
-        <Dialog
+        <SignInAgainDialog
           open={dialogOpen}
-          onOpenChange={(open) => { if (!open && !saving) { setConfirm(null); setPassword(""); } }}
-        >
-          <DialogContent className="max-w-sm" data-testid="profile-email-confirm">
-            <DialogTitle className="font-display uppercase tracking-tight flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-primary" /> Sign in again
-            </DialogTitle>
-            <DialogDescription className="text-sm">
-              To change your email to <strong className="break-all text-foreground">{draft.trim()}</strong>, confirm it's you.
-            </DialogDescription>
-            <div className="space-y-3">
-              {confirm?.providers.map((p) => (
-                <Button key={p} variant="outline" className="w-full" onClick={() => confirmWithProvider(p)} data-testid={`profile-email-confirm-${p}`}>
-                  Continue with {PROVIDER_LABEL[p]}
-                </Button>
-              ))}
-              {confirm?.hasPassword && (
-                <form
-                  className="space-y-2"
-                  onSubmit={(e) => { e.preventDefault(); confirmWithPassword(); }}
-                >
-                  <label htmlFor="profile-email-password" className="block text-xs font-bold text-muted-foreground uppercase tracking-wide">
-                    {confirm.providers.length > 0 ? "Or your password" : "Your password"}
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="profile-email-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground focus:border-primary transition-colors"
-                      data-testid="profile-email-password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  <Button type="submit" className="w-full" disabled={password === "" || saving} data-testid="profile-email-confirm-password">
-                    {saving ? <BusyLabel>Signing in…</BusyLabel> : "Sign in and send the link"}
-                  </Button>
-                </form>
-              )}
-              {status.kind === "failed" && <p className="text-sm text-destructive font-medium" role="alert">{status.message}</p>}
-            </div>
-          </DialogContent>
-        </Dialog>
+          onClose={() => { setConfirm(null); setPassword(""); }}
+          description={<>To change your email to <strong className="break-all text-foreground">{draft.trim()}</strong>, confirm it's you.</>}
+          providers={confirm?.providers ?? []}
+          onProvider={confirmWithProvider}
+          password={confirm?.hasPassword ? { value: password, onChange: setPassword, submitLabel: "Sign in and send the link", onSubmit: confirmWithPassword } : null}
+          busy={saving}
+          error={status.kind === "failed" ? status.message : undefined}
+          testId="profile-email-confirm"
+          passwordTestId="profile-email-password"
+          submitTestId="profile-email-confirm-password"
+        />
         <p className="text-xs text-muted-foreground mt-1">We'll send a link to the new address and tell your current address. Your email changes once you open the link.</p>
         {returnNote && (
           <p className="text-sm text-foreground flex items-start gap-2 mt-2" role="status" data-testid="profile-email-other-account">

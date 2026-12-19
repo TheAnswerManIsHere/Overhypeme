@@ -9,6 +9,8 @@ import { SignInMethods } from "./SignInMethods";
 vi.mock("@/lib/readOnlyNotice", async (importOriginal) => ({ ...(await importOriginal<object>()), confirmNotReadOnly: async () => true }));
 
 afterEach(() => {
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -54,12 +56,74 @@ describe("SignInMethods", () => {
     await waitFor(() => expect(location.href).toMatch(/api\/link\/apple\?returnTo=%2Fprofile%23account$/));
   });
 
-  it("signing in again to prove it's you also returns to the Account section", async () => {
-    const location = stubMethods(false);
-    render(<SignInMethods hasPassword={false} />);
+  // Issue #2050: without proof, Connect opens the Sign in again dialog and carries on by itself after the sign-in.
+  function stubAccount(m: { hasPassword: boolean; hasConnectProof: boolean; identities?: unknown[] }, onPost?: (url: string, body: unknown) => Response) {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST" && onPost) return onPost(url, JSON.parse(String(init.body)));
+      return { ok: true, status: 200, json: async () => ({ hasPassword: m.hasPassword, identities: m.identities ?? [identity], unconfirmedProviders: [], hasConnectProof: m.hasConnectProof }) } as unknown as Response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const location = { href: "" };
+    vi.stubGlobal("location", Object.assign(location, { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash }));
+    return { location, fetchMock };
+  }
+
+  it("Connect without proof opens the Sign in again dialog with the account's own provider, in a popup that comes back to resume", async () => {
+    window.history.replaceState(null, "", "/profile");
+    stubAccount({ hasPassword: false, hasConnectProof: false });
+    const open = vi.fn(() => ({}) as Window);
+    vi.stubGlobal("open", open);
+    render(<SignInMethods accountId="acct-1" hasPassword={false} />);
     fireEvent.click(await screen.findByTestId("sign-in-connect-apple"));
-    const resign = await screen.findByTestId("sign-in-connect-resign");
-    fireEvent.click(resign.querySelector("button")!);
-    expect(location.href).toMatch(/api\/login\/google\?returnTo=%2Fprofile%23account$/);
+    const dialog = await screen.findByTestId("sign-in-connect-proof");
+    expect(dialog.textContent).toMatch(/sign in again/i);
+    expect(dialog.textContent).toMatch(/to connect apple, confirm it's you/i);
+    expect(screen.queryByTestId("sign-in-connect-proof-password")).toBeNull();
+    fireEvent.click(screen.getByTestId("sign-in-connect-proof-google"));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(String((open.mock.calls[0] as unknown[])[0])).toMatch(/api\/login\/google\?returnTo=%2Fprofile%3Fconnect%3Dresume%23account&popup=1$/);
+    expect(JSON.parse(window.sessionStorage.getItem("overhype.connect.pending")!)).toEqual({ accountId: "acct-1", provider: "apple" });
+  });
+
+  it("back from that sign-in, it connects what was waiting by itself, with no second press", async () => {
+    window.history.replaceState(null, "", "/profile?connect=resume#account");
+    window.sessionStorage.setItem("overhype.connect.pending", JSON.stringify({ accountId: "acct-1", provider: "apple" }));
+    const { location } = stubAccount({ hasPassword: false, hasConnectProof: true });
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    render(<SignInMethods accountId="acct-1" hasPassword={false} />);
+    await waitFor(() => expect(location.href).toMatch(/api\/link\/apple\?returnTo=%2Fprofile%23account$/));
+    expect(window.sessionStorage.getItem("overhype.connect.pending")).toBeNull();
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/profile#account");
+  });
+
+  it("back signed in to a different account, it connects nothing and says so", async () => {
+    window.history.replaceState(null, "", "/profile?connect=resume#account");
+    window.sessionStorage.setItem("overhype.connect.pending", JSON.stringify({ accountId: "acct-other", provider: "apple" }));
+    const { location } = stubAccount({ hasPassword: false, hasConnectProof: true });
+    render(<SignInMethods accountId="acct-1" hasPassword={false} />);
+    expect(await screen.findByText(/different account, so nothing was connected/i)).toBeTruthy();
+    expect(location.href).toBe("");
+  });
+
+  it("back without proof (the sign-in didn't take), it connects nothing and says so", async () => {
+    window.history.replaceState(null, "", "/profile?connect=resume#account");
+    window.sessionStorage.setItem("overhype.connect.pending", JSON.stringify({ accountId: "acct-1", provider: "apple" }));
+    const { location } = stubAccount({ hasPassword: false, hasConnectProof: false });
+    render(<SignInMethods accountId="acct-1" hasPassword={false} />);
+    expect(await screen.findByText(/didn't confirm it's you/i)).toBeTruthy();
+    expect(location.href).toBe("");
+  });
+
+  it("an account with a password proves it with the password in the dialog, then goes on to connect", async () => {
+    const { location, fetchMock } = stubAccount({ hasPassword: true, hasConnectProof: false }, () =>
+      ({ ok: true, status: 200, json: async () => ({ ok: true }) }) as unknown as Response);
+    render(<SignInMethods accountId="acct-1" hasPassword />);
+    fireEvent.click(await screen.findByTestId("sign-in-connect-google"));
+    await screen.findByTestId("sign-in-connect-proof");
+    expect(screen.queryByTestId("sign-in-connect-proof-google")).toBeNull();
+    fireEvent.change(screen.getByTestId("sign-in-connect-proof-password"), { target: { value: "hunter22" } });
+    fireEvent.click(screen.getByTestId("sign-in-connect-proof-submit"));
+    await waitFor(() => expect(location.href).toMatch(/api\/link\/google\?returnTo=%2Fprofile%23account$/));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/api\/auth\/connect-proof$/), expect.objectContaining({ method: "POST", body: JSON.stringify({ password: "hunter22" }) }));
   });
 });

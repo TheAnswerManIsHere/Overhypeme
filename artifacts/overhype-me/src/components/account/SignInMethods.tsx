@@ -1,10 +1,10 @@
 /**
- * @purpose Profile's Google and Apple sign-in methods (Issue #846, plan PLAN_LINKED_SIGN_IN.md): each connected account with its email and Disconnect, "Confirm" for a link made before identities were recorded, and Connect (or Connect another) whatever email the provider holds, after proving it's you: the account's password, or for an account without one, a sign-in from the last 10 minutes.
+ * @purpose Profile's Google and Apple sign-in methods (Issue #846, plan PLAN_LINKED_SIGN_IN.md): each connected account with its email and Disconnect, "Confirm" for a link made before identities were recorded, and Connect (or Connect another) whatever email the provider holds, after proving it's you: the account's password, or for an account without one, a sign-in from the last 10 minutes. Without that proof Connect opens the Sign in again dialog (Issue #2050, the one Issue #1717 built), and after a Google or Apple sign-in there it carries on connecting by itself, only for the account that started it.
  * @subsystem accounts-auth
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { SignInAgainDialog, reSignInWithProvider } from "@/components/account/SignInAgainDialog";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/auth/ProviderIcon";
 import { confirmNotReadOnly } from "@/lib/readOnlyNotice";
@@ -25,11 +25,60 @@ interface Methods {
 /** Both legs of connecting come back to Profile's Account section, where they started (Issue #1598). */
 const ACCOUNT_RETURN = encodeURIComponent(`/profile#${PROFILE_SECTIONS.account}`);
 
-/** What Connect or Confirm is waiting on: the password, or a fresh sign-in. */
-type Proving = { provider: SignInProvider; step: "password" | "sign-in-again" } | null;
+/** The provider Connect or Confirm is waiting to connect while the owner proves it's them. */
+type Proving = { provider: SignInProvider } | null;
 
-export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolean; onChanged?: () => void }) {
-  const { guard } = useUnsavedChanges();
+/**
+ * The connection waiting across a Google or Apple sign-in in the dialog, with
+ * the account that started it, in this tab only: the sign-in signs in
+ * whichever account the chosen identity belongs to, so the return connects
+ * only for the account that started it (the email card's rule, PR #1758).
+ */
+const PENDING_KEY = "overhype.connect.pending";
+/** The marker the sign-in comes back with, so the card carries on connecting. */
+const RETURN_PARAM = "connect";
+
+const OTHER_ACCOUNT_NOTE =
+  "You came back signed in to a different account, so nothing was connected. Sign in to the account you were connecting, then try again.";
+const NOT_CONFIRMED_NOTE = "That sign-in didn't confirm it's you, so nothing was connected. Try again.";
+
+function rememberPending(accountId: string, provider: SignInProvider): void {
+  try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ accountId, provider })); } catch { /* pressed again after the sign-in */ }
+}
+
+/** The waiting connection, removed as it is read; anything not naming an account and a provider never connects. */
+function takePending(): { accountId: string; provider: SignInProvider } | "unbound" | null {
+  let raw: string | null;
+  try {
+    raw = window.sessionStorage.getItem(PENDING_KEY);
+    window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    return null;
+  }
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw) as { accountId?: unknown; provider?: unknown } | null;
+    if (parsed && typeof parsed.accountId === "string" && parsed.accountId !== "" && (parsed.provider === "google" || parsed.provider === "apple")) {
+      return { accountId: parsed.accountId, provider: parsed.provider };
+    }
+  } catch { /* not a record */ }
+  return "unbound";
+}
+
+function backFromSignIn(): boolean {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get(RETURN_PARAM) === "resume";
+}
+
+/** Removes the return marker, keeping the rest of the address. */
+function clearReturnMarker(): void {
+  const params = new URLSearchParams(window.location.search);
+  params.delete(RETURN_PARAM);
+  const rest = params.toString();
+  window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+}
+
+export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId?: string; hasPassword?: boolean; onChanged?: () => void }) {
+  const { guard, allowLeave } = useUnsavedChanges();
   const [methods, setMethods] = useState<Methods | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [proving, setProving] = useState<Proving>(null);
@@ -65,11 +114,36 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
     setSuccess("");
     if (!methods) return;
     if (methods.hasConnectProof) { void goLink(provider); return; }
-    setProving({ provider, step: methods.hasPassword ? "password" : "sign-in-again" });
+    setProving({ provider });
   }
 
-  async function submitPassword(e: React.FormEvent) {
-    e.preventDefault();
+  /** A Google or Apple sign-in in a popup; the page comes back marked, and carries on connecting. */
+  function proveWithProvider(via: SignInProvider) {
+    if (!proving || !accountId) return;
+    const connecting = proving.provider;
+    guard(() => {
+      rememberPending(accountId, connecting);
+      allowLeave();
+      reSignInWithProvider(via, `${window.location.pathname}?${RETURN_PARAM}=resume#${PROFILE_SECTIONS.account}`);
+    });
+  }
+
+  // Back from the dialog's Google or Apple sign-in: once the methods are read,
+  // connect what was waiting, for the account that started it only.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !methods || !backFromSignIn()) return;
+    resumed.current = true;
+    clearReturnMarker();
+    const pending = takePending();
+    if (pending === null) return;
+    if (pending === "unbound" || !accountId || pending.accountId !== accountId) { setError(OTHER_ACCOUNT_NOTE); return; }
+    if (!methods.hasConnectProof) { setError(NOT_CONFIRMED_NOTE); return; }
+    void goLink(pending.provider);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the return's methods arrive
+  }, [methods]);
+
+  async function submitPassword() {
     if (!proving) return;
     setBusy(true);
     setError("");
@@ -120,8 +194,10 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
 
   const waysIn = (methods.hasPassword ? 1 : 0) + methods.identities.length + methods.unconfirmedProviders.length;
   const connectedProviders = methods.identities.map((i) => i.provider);
-  // A provider-only account proves itself by signing in again with a method it already has.
-  const reSignInWith: SignInProvider | undefined = methods.identities[0]?.provider ?? methods.unconfirmedProviders[0];
+  // An account without a password proves itself by signing in again with a provider it already has
+  // (an account with one proves it with the password: hasConnectProof, routes/auth.ts).
+  const reSignInWith: SignInProvider[] = [...new Set([...methods.identities.map((i) => i.provider), ...methods.unconfirmedProviders])];
+  const noWayToProve = !methods.hasPassword && reSignInWith.length === 0;
 
   const disconnectConfirm = (target: number | SignInProvider, label: string) =>
     confirmDisconnect === target && (
@@ -198,34 +274,32 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
         ))}
       </div>
 
-      {proving?.step === "password" && (
-        <form onSubmit={submitPassword} className="border border-border rounded-sm p-4 space-y-3" data-testid="sign-in-connect-proof">
-          <p className="text-sm text-foreground">To connect {PROVIDER_NAME[proving.provider]}, confirm it's you with your Overhype.me password.</p>
-          <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
-          <div className="flex gap-3">
-            <Button type="submit" variant="primary" size="sm" isLoading={busy}>Continue</Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => { setProving(null); setPassword(""); setError(""); }}>Cancel</Button>
-          </div>
-        </form>
+      {proving && !noWayToProve && (
+        <SignInAgainDialog
+          open
+          onClose={() => { setProving(null); setPassword(""); setError(""); }}
+          description={`To connect ${PROVIDER_NAME[proving.provider]}, confirm it's you.`}
+          providers={methods.hasPassword ? [] : reSignInWith}
+          onProvider={proveWithProvider}
+          password={methods.hasPassword ? { value: password, onChange: setPassword, submitLabel: `Sign in and connect ${PROVIDER_NAME[proving.provider]}`, onSubmit: () => { void submitPassword(); } } : null}
+          busy={busy}
+          error={error}
+          testId="sign-in-connect-proof"
+        />
       )}
 
-      {proving?.step === "sign-in-again" && (
+      {proving && noWayToProve && (
         <div className="border border-border rounded-sm p-4 space-y-3" data-testid="sign-in-connect-resign">
           <p className="text-sm text-foreground">
-            To connect {PROVIDER_NAME[proving.provider]}, confirm it's you: sign in again{reSignInWith ? ` with ${PROVIDER_NAME[reSignInWith]}` : ""}, then press Connect within 10 minutes.
+            To connect {PROVIDER_NAME[proving.provider]}, confirm it's you: sign in again, then press Connect within 10 minutes.
           </p>
           <div className="flex gap-3">
-            {reSignInWith && (
-              <Button variant="primary" size="sm" onClick={() => guard(() => { window.location.href = `${BASE_URL}api/login/${reSignInWith}?returnTo=${ACCOUNT_RETURN}`; })}>
-                Sign in again
-              </Button>
-            )}
             <Button variant="outline" size="sm" onClick={() => setProving(null)}>Cancel</Button>
           </div>
         </div>
       )}
 
-      {error && <p className="text-xs text-destructive font-medium" role="alert">{error}</p>}
+      {error && !(proving && !noWayToProve) && <p className="text-xs text-destructive font-medium" role="alert">{error}</p>}
       {success && (
         <div className="flex items-center gap-3 bg-green-500/20 border border-green-500/40 rounded-sm p-3">
           <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
