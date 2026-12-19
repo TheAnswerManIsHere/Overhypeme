@@ -49,6 +49,10 @@
       "runs": "build.yml, E2E Smoke (enforced-csp): the built site under the enforced web CSP in front of its own production-mode server (5176)",
       "ci": true
     },
+    "acceptance": {
+      "runs": "build.yml, E2E Smoke (acceptance): the dev stack; each lane's JSON report is the acceptance-results artifact the review gate reads (the Shell, KITT #370)",
+      "ci": true
+    },
     "storage": {
       "runs": "the storage-double environment, outside these jobs (docs/tests/TESTING.md, the photo-upload suite)",
       "ci": false
@@ -88,6 +92,13 @@
       "reason": "Walks each surface as a visitor, its worker's own accounts or the dev admin, and writes nothing. The walks are independent and run across workers.",
       "jobs": [
         "smoke"
+      ]
+    },
+    "acceptance/canary.spec.ts": {
+      "lane": "parallel",
+      "reason": "Opens the home page as a visitor and writes nothing; locked acceptance specs join it in this job.",
+      "jobs": [
+        "acceptance"
       ]
     },
     "adminBillingSync.spec.ts": {

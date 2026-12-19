@@ -200,6 +200,41 @@ produced.
   a real-render shot reaches Claude first as base64 text through the
   connector's file reader, is read and checked, and only then is committed.
 
+## Acceptance lock
+
+The Shell (KITT #370): every production-phase feature's agreed intent becomes
+user-driving tests that merge before its build and are locked once merged.
+The rule is `planning-contract.md`, section 9. The gate,
+`scripts/review-gate.mjs` with `scripts/acceptance-lock.mjs`, reads this
+section from the base branch.
+
+- Acceptance lock: enabled
+- Product paths: `artifacts/**`, `lib/**`
+- Acceptance fixture: `artifacts/overhype-me/e2e/acceptance/fixture.ts`
+- Evidence workflow: `Build`
+- Evidence artifact: `acceptance-results`
+- Execution paths: `.github/workflows/build.yml`, `scripts/classify-ci-paths.mjs`, `scripts/acceptance-lock.mjs`, `artifacts/overhype-me/e2e/lanes.json`, `artifacts/overhype-me/e2e/lanes.mjs`, `artifacts/overhype-me/e2e/run-job.mjs`, `artifacts/overhype-me/playwright.config.ts`
+
+How it runs here:
+
+- **The `acceptance` job** is the `E2E Smoke (acceptance)` shard in
+  `build.yml`, so the required `E2E Smoke` aggregator covers it. It runs
+  `pnpm --filter @workspace/overhype-me run e2e:acceptance` against the dev
+  stack. Each lane's Playwright JSON report goes up as the
+  `acceptance-results` artifact, which the gate reads.
+- **Acceptance specs live in `artifacts/overhype-me/e2e/acceptance/`**, in
+  `e2e/lanes.json` under the job `acceptance`, and import `test` and
+  `obligation` from the fixture. A spec that needs a stack other than the
+  dev stack (the production-mode server, the enforced-CSP site) first gets
+  that stack added to the acceptance shard.
+- **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
+  the job non-empty, and carries the lock hash, while no feature has a
+  manifest. It maps to no plan item.
+- **The job runs whenever the gate can owe evidence.** Every product path,
+  every execution path and `.agents/acceptance/**` is heavy in
+  `scripts/classify-ci-paths.mjs`. A PR the classifier calls docs-only
+  touches none of them, so the gate asks it for no evidence.
+
 ## Adding a further declaration
 
 **A new question gets a new section here, never a new file**, and a matching row
