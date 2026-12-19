@@ -110,8 +110,11 @@ advances that harvest's window. Its block goes in the maintenance report (#1933)
 
 - **`.claude/settings.json`** points `DATABASE_URL` at the local test database
   and runs `scripts/setup-test-db.sh` at session start; its `permissions.deny`
-  refuses `drizzle-kit push` in every spelling and any `.env*` read. Test
+  refuses `drizzle-kit push` in every spelling, any `.env*` read, and an Edit
+  or Write of the turn-end check or of the settings file itself. Test
   isolation and the production guard: [`TESTING.md`](docs/tests/TESTING.md).
+  In a cloud session its second `Stop` hook is the turn-end check trial:
+  [`turn-end-check.md`](docs/ai-context/turn-end-check.md).
 - **CI** requires `Build`, `Test`, `Frontend Test` and `E2E Smoke` on every PR
   to `main` (the last two since 2026-10-21), and the `main` ruleset also
   requires the `Review gate` status (since 2026-11-11; `claude-core.md`,

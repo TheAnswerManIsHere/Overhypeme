@@ -3163,6 +3163,11 @@
           "@subsystem:token-rendering"
         ]
       },
+      "ai-context/turn-end-check.md": {
+        "covers": [
+          "scripts/turn-end-check.mjs"
+        ]
+      },
       "ai-context/visual-pipeline.md": {
         "covers": [
           "artifacts/api-server/build.mjs",

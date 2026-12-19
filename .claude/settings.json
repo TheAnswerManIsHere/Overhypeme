@@ -31,7 +31,9 @@
       "Bash(drizzle-kit push*)",
       "Bash(pnpm drizzle-kit push*)",
       "Bash(npx drizzle-kit push*)",
-      "Read(**/.env*)"
+      "Read(**/.env*)",
+      "Edit(/scripts/turn-end-check.mjs)",
+      "Edit(/.claude/settings.json)"
     ]
   },
   "hooks": {
@@ -53,6 +55,15 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/needs-you-alert.mjs\"",
             "timeout": 20
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/turn-end-check.mjs\"",
+            "timeout": 180
           }
         ]
       }
