@@ -25,7 +25,7 @@ import { finishAndStore } from "../lib/provenance/records.js";
 import { makeCopy, makeCopiesOf, __setCopyStoreForTest } from "../lib/pictureCopies/maker.js";
 import { __setCopyFileForTest } from "../lib/pictureCopies/serve.js";
 import { destroyStoredFiles } from "../lib/reports/preservation.js";
-import { recoverCopyAttempts, dryRunMemberUploads, backfillMemberUploads, inAutomaticScope, __setObjectExistsForTest } from "../lib/pictureCopies/work.js";
+import { recoverCopyAttempts, dryRun, backfill, inAutomaticScope, __setObjectExistsForTest } from "../lib/pictureCopies/work.js";
 import { parseSizeParam, resizeForSize, withinBound } from "../lib/pictureCopies/sizes.js";
 import { copySourceOf } from "../lib/pictureCopies/paths.js";
 import { destroyFiles, childSafetyRefusesPath } from "../lib/reports/preservation.js";
@@ -133,33 +133,33 @@ describe("sizes: the closed set", () => {
     for (const bad of ["", "160", "THUMB", "huge", ["thumb", "tile"], {}]) assert.deepEqual(parseSizeParam(bad), { ok: false });
   });
   it("a source within a bound has no copy at that size; avatar is within only as a square at most 320", () => {
-    assert.equal(withinBound("tile", 640, 400), true);
-    assert.equal(withinBound("tile", 641, 400), false);
-    assert.equal(withinBound("avatar", 320, 320), true);
-    assert.equal(withinBound("avatar", 200, 300), false);
-    assert.equal(withinBound("thumb", 160, 90), true);
+    assert.equal(withinBound("tile", 640, 400, "member_upload"), true);
+    assert.equal(withinBound("tile", 641, 400, "member_upload"), false);
+    assert.equal(withinBound("avatar", 320, 320, "member_upload"), true);
+    assert.equal(withinBound("avatar", 200, 300, "member_upload"), false);
+    assert.equal(withinBound("thumb", 160, 90, "member_upload"), true);
   });
 });
 
 describe("copy shape (Testing Plan 3)", () => {
   it("a JPEG tile is a JPEG, inside 640, never larger than its source", async () => {
-    const c = await resizeForSize(solidJpeg(1200, 800), "tile");
+    const c = await resizeForSize(solidJpeg(1200, 800), "tile", { kind: "member_upload" });
     assert.equal(c.format, "jpeg");
     assert.deepEqual([c.width, c.height], [640, 427]);
     assert.equal((await sharp(c.bytes).metadata()).format, "jpeg");
   });
   it("an avatar is a centre square of at most 320, from the shorter side when smaller", async () => {
-    const big = await resizeForSize(solidJpeg(1200, 800), "avatar");
+    const big = await resizeForSize(solidJpeg(1200, 800), "avatar", { kind: "member_upload" });
     assert.deepEqual([big.width, big.height], [320, 320]);
-    const small = await resizeForSize(solidJpeg(200, 300), "avatar");
+    const small = await resizeForSize(solidJpeg(200, 300), "avatar", { kind: "member_upload" });
     assert.deepEqual([small.width, small.height], [200, 200]);
   });
   it("a PNG keeps its transparency; a GIF keeps its animation", async () => {
-    const png = await resizeForSize(await pngWithAlpha(900, 600), "tile");
+    const png = await resizeForSize(await pngWithAlpha(900, 600), "tile", { kind: "member_upload" });
     const pm = await sharp(png.bytes).metadata();
     assert.equal(pm.format, "png");
     assert.equal(pm.hasAlpha, true);
-    const gif = await resizeForSize(await animatedGif(800, 400), "thumb");
+    const gif = await resizeForSize(await animatedGif(800, 400), "thumb", { kind: "member_upload" });
     const gm = await sharp(gif.bytes, { animated: true }).metadata();
     assert.equal(gm.format, "gif");
     assert.equal(gm.pages, 2);
@@ -167,7 +167,7 @@ describe("copy shape (Testing Plan 3)", () => {
   });
   it("orientation is applied: an EXIF-rotated portrait comes out portrait", async () => {
     const landscapeStored = await sharp(solidJpeg(1200, 800)).withMetadata({ orientation: 6 }).jpeg().toBuffer();
-    const c = await resizeForSize(landscapeStored, "tile");
+    const c = await resizeForSize(landscapeStored, "tile", { kind: "member_upload" });
     assert.ok(c.height > c.width, `expected portrait, got ${c.width}x${c.height}`);
   });
 });
@@ -521,12 +521,12 @@ describe("the conversion gate and the backfill (Testing Plan 6)", () => {
     const [conv] = (await db.execute(sql`SELECT started_at FROM picture_copy_conversion WHERE kind = 'member_upload'`)).rows as { started_at: Date | null }[];
     if (conv?.started_at == null) assert.equal(await inAutomaticScope(old), false);
     assert.equal(await inAutomaticScope(fresh), true);
-    const dry = await dryRunMemberUploads();
+    const dry = await dryRun("member_upload");
     assert.ok(dry.sources >= 2 && dry.eligible >= 2);
-    const first = await backfillMemberUploads({ startedBy: "test" });
+    const first = await backfill("member_upload", { startedBy: "test" });
     assert.ok(first.outcomes.published >= 6);
     assert.equal(await inAutomaticScope(old), true);
-    const second = await backfillMemberUploads({ startedBy: "test" });
+    const second = await backfill("member_upload", { startedBy: "test" });
     assert.equal(second.outcomes.published, 0);
     // Leave the gate as other suites expect it.
     await db.execute(sql`UPDATE picture_copy_conversion SET started_at = NULL, started_by = NULL WHERE kind = 'member_upload'`);

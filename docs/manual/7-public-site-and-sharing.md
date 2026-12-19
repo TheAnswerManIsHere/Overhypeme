@@ -71,7 +71,8 @@ method, membership) live on a separate page from that library.
 
 When you share a *public* meme's link — dropping it into a text, a social
 post, a chat app — the app on the other end shows a real preview: the
-meme's own image, a title, a description, not just a bare link. A private
+meme's own image (a copy of it at the size previews use), a title, a
+description, not just a bare link. A private
 meme's link doesn't get that treatment for anyone who can't already see
 it — the preview machinery respects the same privacy rule the meme itself
 does, rather than leaking a look at something private through the

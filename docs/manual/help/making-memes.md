@@ -31,6 +31,8 @@ The **Include Overhype.me watermark** box adds a small overhype.me mark to your 
 
 ## What can I do on a meme's page?
 
+Tap the meme to see it full screen.
+
 If it's your meme, you'll see **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch and **Delete**. A meme made on your photo also offers **Overhype it**.
 
 On someone else's meme, **Make your own** starts one of your own from the same fact. Deleted memes go to **Recently Deleted** in your [Library](https://overhype.me/library), where you can restore them.

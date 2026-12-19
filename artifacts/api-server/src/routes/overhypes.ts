@@ -29,6 +29,8 @@ import { redoEligibility, returnForRedo, RedoRefusedError, REDO_REQUEST_ID_MAX }
 import { publishedEnlargementOf, overhypeFullImageUrl } from "../lib/enlargements/files";
 import { maxItView } from "../lib/enlargements/view";
 import { startEnlargement, EnlargementRefusedError, EnlargementSourceUnreadableError } from "../lib/enlargements/start";
+import { parseSizeParam } from "../lib/pictureCopies/sizes";
+import { sendSized } from "../lib/pictureCopies/serve";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -126,9 +128,21 @@ async function serveOverhypeFile(req: Request, res: Response, o: OverhypeRecord,
 }
 
 router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
+  // `size` names a screen-size copy (Issue #2017): one of a closed set, else a 400 before any read. With no
+  // size, this route behaves exactly as before, byte for byte.
+  const sized = parseSizeParam(req.query["size"]);
+  if (!sized.ok) { setNoStore(res); res.status(400).json({ error: "Unknown size" }); return; }
   const access = await overhypeForRequest(String(req.params["slug"] ?? "").trim(), req);
   if (access.status !== "viewable" && access.status !== "retained") { setNoStore(res); res.status(404).end(); return; }
   const o = access.overhype;
+  if (sized.size) {
+    if (o.someone) setNoIndex(res);
+    await sendSized(req, res, {
+      sourcePath: storage.normalizeObjectEntityPath(o.servedPath), size: sized.size,
+      cache: access.status === "viewable" && o.isPublic ? "public" : "no-store", fallbackType: "image/png", log: { slug: o.slug },
+    });
+    return;
+  }
   // Shared caching only for a picture that is actually public: never its stored flag alone (Amendment 1, A).
   await serveOverhypeFile(req, res, o, { path: o.servedPath, etag: `"overhype-${o.slug}"`, shared: access.status === "viewable" && o.isPublic, fallbackType: "image/png" });
 });

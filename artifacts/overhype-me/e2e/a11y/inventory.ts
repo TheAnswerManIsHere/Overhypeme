@@ -225,7 +225,7 @@ const customer: ScanEntry[] = [
   { id: "activity", declaration: "/activity", audience: "customer", url: "/activity", account: "free", ready: heading(/activity feed/i) },
   {
     id: "meme", declaration: "/m/:slug", audience: "customer", url: `/m/${MEME_SLUG}`, account: "visitor", prepare: publicFacts,
-    ready: async (page) => { await expect(page.locator(`img[src$="/api/memes/${MEME_SLUG}/image"]`).first()).toBeVisible(); },
+    ready: async (page) => { await expect(page.locator(`img[src*="/api/memes/${MEME_SLUG}/image"]`).first()).toBeVisible(); },
   },
   {
     id: "overhype", declaration: "/o/:slug", audience: "customer", url: `/o/${OVERHYPE_SLUG}`, account: "visitor",

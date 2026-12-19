@@ -3,6 +3,7 @@
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 interface Slots {
   /** `meme` or `overhype`: the prefix of every test id the frame sets. */
@@ -52,7 +53,8 @@ function ItemPicture({ prefix, src, alt, overlay, onOpen, openLabel }: { prefix:
   const [ratio, setRatio] = useState<number | null>(null);
   const image = (
       <img
-        src={src}
+        // The page's own column, about 800 CSS px at most: the screen-size copy (an Overhype is its own).
+        src={sizedPictureUrl(src, "screen")}
         alt={alt}
         loading="eager"
         className="block h-auto w-full max-w-full rounded-lg shadow-lg"

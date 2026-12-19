@@ -2,7 +2,8 @@
  * @purpose Make one screen-size copy of a stored picture through the plan's write order (PLAN_SCREEN_SIZE_COPIES.md, *Making copies*; Issue #2017): reserve an attempt under the source's lock, resize and store outside every boundary, then publish inside the copy-matching and preservation boundaries after re-checking the source, so a report either finds the published copy or prevents its publication. Any attempt that does not publish is queued for deletion; the recovery sweep reconciles a worker that stopped.
  * @subsystem media
  *
- * Phase 1 makes copies of member uploads only (`GENERATED_KINDS`).
+ * Phase 1 made copies of member uploads; Phase 2 adds memes' baked files and Overhypes' served files, whose
+ * copies are re-marked (stamped and watermarked with the copy's own record id).
  */
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
@@ -10,14 +11,17 @@ import { db } from "@workspace/db";
 import { imageProvenanceTable, pictureCopiesTable, pictureCopyAttemptsTable, type CopySize } from "@workspace/db/schema";
 import sharp from "sharp";
 import { ObjectNotFoundError, ObjectStorageService } from "../objectStorage";
-import { finishAndStore, SYSTEM_ACTOR, type ImageStore } from "../provenance/records";
+import { finishAndStore, newProvenanceId, SYSTEM_ACTOR, type ImageStore } from "../provenance/records";
+import { WATERMARK_SCHEME } from "../provenance/watermark";
+import { memeObjectPaths, memeSlugOfObjectPath } from "../storageKeys";
 import { ownerLeaving } from "../contentVisibility";
+import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { restrictedSql } from "../reports/restrictions";
 import { childSafetyHoldsTargetSql, holdBoundaryShared } from "../reports/preservation";
 import { enterCopyBoundary } from "../reports/copyMatching";
 import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDeletions";
 import { logger } from "../logger";
-import { APPLICABLE_SIZES, GENERATED_KINDS, extOf, orientedSize, resizeForSize, withinBound, UnreadableSourceError, type SourceKind } from "./sizes";
+import { APPLICABLE_SIZES, GENERATED_KINDS, MARKED_KINDS, extOf, orientedSize, resizeForSize, withinBound, UnreadableSourceError, type SourceKind } from "./sizes";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -66,23 +70,60 @@ function copyStore(): CopyStore {
   return storeOverride ?? defaultStore;
 }
 
-/** The kind of stored picture a path is, for this release: a member's upload (never a friend's photo), or null. */
-export async function sourceKindOf(executor: Pick<typeof db, "execute">, objectPath: string): Promise<SourceKind | null> {
-  const r = await executor.execute(sql`SELECT 1 FROM upload_image_metadata WHERE object_path = ${objectPath} AND purpose IS DISTINCT FROM 'friend' LIMIT 1`);
-  return r.rows.length ? "member_upload" : null;
+/**
+ * What a source path is: its kind, and the report target whose restrictions, holds and frozen hashes govern
+ * it (a member upload is the photo by its path; a meme and an Overhype by their row id).
+ */
+export interface CopySource {
+  kind: SourceKind;
+  target: { kind: "photo" | "meme" | "overhype"; key: string };
 }
 
 /**
- * Lock a member upload's row for the rest of `tx` and say whether a copy of it may be made or published:
- * it exists, is not a friend's photo, is not due for the purge, its owner is not leaving, and no report
- * restricts or holds it. A Recently deleted photo inside its restore window is eligible: it keeps its copies,
- * so restoring it needs nothing.
+ * The source a stored path is, or null when it is not one: a member's upload (never a friend's photo); a meme's
+ * baked file (or, for a meme stored before recipes, the file it was stored as; never its larger "Max it" file);
+ * or an Overhype's served file (its marked copy, or its picture when it has none; never the unmarked original
+ * behind a marked copy).
  */
-export async function lockEligibleUpload(tx: Pick<Tx, "execute">, objectPath: string): Promise<boolean> {
-  const r = await tx.execute(sql`
-    SELECT ${uploadEligibleSql("u")} AS eligible
-    FROM upload_image_metadata u WHERE u.object_path = ${objectPath}
-    FOR UPDATE OF u`);
+export async function sourceOf(executor: Pick<typeof db, "execute">, objectPath: string): Promise<CopySource | null> {
+  const up = await executor.execute(sql`SELECT 1 FROM upload_image_metadata WHERE object_path = ${objectPath} AND purpose IS DISTINCT FROM 'friend' LIMIT 1`);
+  if (up.rows.length) return { kind: "member_upload", target: { kind: "photo", key: objectPath } };
+  const slug = memeSlugOfObjectPath(objectPath);
+  if (slug && memeObjectPaths(slug).includes(objectPath)) {
+    const m = await executor.execute(sql`
+      SELECT id FROM memes WHERE permalink_slug = ${slug}
+        AND ((baked_at IS NOT NULL AND ${objectPath} = ${memeObjectPaths(slug)[0]!}) OR (image_source IS NULL AND baked_at IS NULL))
+      LIMIT 1`);
+    const row = m.rows[0] as { id: number } | undefined;
+    return row ? { kind: "meme_bake", target: { kind: "meme", key: String(row.id) } } : null;
+  }
+  const o = await executor.execute(sql`
+    SELECT id FROM user_ai_images
+    WHERE image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
+      AND (marked_path = ${objectPath} OR (marked_path IS NULL AND storage_path = ${objectPath}))
+    LIMIT 1`);
+  const ov = o.rows[0] as { id: number } | undefined;
+  return ov ? { kind: "overhype", target: { kind: "overhype", key: String(ov.id) } } : null;
+}
+
+/**
+ * Lock a source's row for the rest of `tx` and say whether a copy of it may be made or published: the one
+ * eligibility statement of its kind (`uploadEligibleSql`, `memeEligibleSql`, `overhypeEligibleSql`).
+ */
+export async function lockEligible(tx: Pick<Tx, "execute">, source: CopySource, objectPath: string): Promise<boolean> {
+  const id = Number(source.target.key);
+  let r;
+  switch (source.kind) {
+    case "member_upload":
+      r = await tx.execute(sql`SELECT ${uploadEligibleSql("u")} AS eligible FROM upload_image_metadata u WHERE u.object_path = ${objectPath} FOR UPDATE OF u`);
+      break;
+    case "meme_bake":
+      r = await tx.execute(sql`SELECT ${memeEligibleSql("m")} AS eligible FROM memes m WHERE m.id = ${id} FOR UPDATE OF m`);
+      break;
+    case "overhype":
+      r = await tx.execute(sql`SELECT ${overhypeEligibleSql("o")} AS eligible FROM user_ai_images o WHERE o.id = ${id} FOR UPDATE OF o`);
+      break;
+  }
   const row = r.rows[0] as { eligible: boolean } | undefined;
   return Boolean(row?.eligible);
 }
@@ -102,9 +143,31 @@ export function uploadEligibleSql(alias: string): SQL<boolean> {
       AND NOT ${childSafetyHoldsTargetSql(sql`'photo'`, sql`${u}.object_path`)})`;
 }
 
+/**
+ * The same statement for a meme, over `memes` aliased `alias`: not due for the purge, its maker not leaving, no
+ * report restricting or holding it. A Recently deleted meme keeps its copies, served owner-only as its file is.
+ */
+export function memeEligibleSql(alias: string): SQL<boolean> {
+  const m = sql.raw(alias);
+  return sql<boolean>`(NOT (${m}.deleted_at IS NOT NULL AND ${m}.purge_after IS NOT NULL AND ${m}.purge_after < now())
+      AND (${m}.created_by_id IS NULL OR NOT ${ownerLeaving(sql`${m}.created_by_id`)})
+      AND NOT ${restrictedSql("meme", sql`${m}.id`)}
+      AND NOT ${childSafetyHoldsTargetSql(sql`'meme'`, sql`(${m}.id)::text`)})`;
+}
+
+/** The same statement for an Overhype, over `user_ai_images` aliased `alias`. */
+export function overhypeEligibleSql(alias: string): SQL<boolean> {
+  const o = sql.raw(alias);
+  return sql<boolean>`(${o}.image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
+      AND NOT (${o}.deleted_at IS NOT NULL AND ${o}.purge_after IS NOT NULL AND ${o}.purge_after < now())
+      AND NOT ${ownerLeaving(sql`${o}.user_id`)}
+      AND NOT ${restrictedSql("overhype", sql`${o}.id`)}
+      AND NOT ${childSafetyHoldsTargetSql(sql`'overhype'`, sql`(${o}.id)::text`)})`;
+}
+
 /** The source's own provenance record, the newest naming its path. */
-async function sourceRecordOf(objectPath: string): Promise<{ id: number; sha256: string; width: number | null; height: number | null } | null> {
-  const [row] = await db.select({ id: imageProvenanceTable.id, sha256: imageProvenanceTable.sha256, width: imageProvenanceTable.width, height: imageProvenanceTable.height })
+async function sourceRecordOf(objectPath: string): Promise<{ id: number; sha256: string; width: number | null; height: number | null; watermarkScheme: string | null } | null> {
+  const [row] = await db.select({ id: imageProvenanceTable.id, sha256: imageProvenanceTable.sha256, width: imageProvenanceTable.width, height: imageProvenanceTable.height, watermarkScheme: imageProvenanceTable.watermarkScheme })
     .from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, objectPath))
     .orderBy(desc(imageProvenanceTable.createdAt)).limit(1);
   return row ?? null;
@@ -119,6 +182,8 @@ export async function publishedCopyOf(sourcePath: string, size: CopySize, execut
 
 /** A source read once for all its sizes: its bytes, displayed size and (when looked up) its record. */
 export interface LoadedSource {
+  /** What the source is (its kind and report target); looked up when absent. */
+  info?: CopySource;
   source: Buffer;
   displayed: { width: number; height: number };
   record?: Awaited<ReturnType<typeof sourceRecordOf>>;
@@ -146,20 +211,19 @@ async function loadSource(sourcePath: string): Promise<LoadedSource | "missing" 
  * and two callers racing each publish at most one copy (the loser's file is queued for deletion).
  */
 export async function makeCopy(sourcePath: string, size: CopySize, loaded?: LoadedSource): Promise<CopyOutcome> {
-  if (!loaded) {
-    const kind = await sourceKindOf(db, sourcePath);
-    if (!kind || !GENERATED_KINDS.includes(kind) || !APPLICABLE_SIZES[kind].includes(size)) return "not_applicable";
-  }
+  const info = loaded?.info ?? (await sourceOf(db, sourcePath));
+  if (!info || !GENERATED_KINDS.includes(info.kind) || !APPLICABLE_SIZES[info.kind].includes(size)) return "not_applicable";
   if (await publishedCopyOf(sourcePath, size)) return "exists";
   const got = loaded ?? (await loadSource(sourcePath));
   if (typeof got === "string") return got;
   const { source, displayed } = got;
   const store = copyStore();
+  const marked = MARKED_KINDS.includes(info.kind);
 
   // Within the bound: recorded once, never a file, so the size serves the source and is never outstanding.
-  if (withinBound(size, displayed.width, displayed.height)) {
+  if (withinBound(size, displayed.width, displayed.height, info.kind)) {
     return db.transaction(async (tx) => {
-      if (!(await lockEligibleUpload(tx, sourcePath))) return "ineligible" as const;
+      if (!(await lockEligible(tx, info, sourcePath))) return "ineligible" as const;
       const ins = await tx.insert(pictureCopiesTable).values({ sourceObjectPath: sourcePath, size, width: displayed.width, height: displayed.height })
         .onConflictDoNothing().returning({ id: pictureCopiesTable.id });
       return ins.length ? "within" as const : "exists" as const;
@@ -168,9 +232,15 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
 
   // 1. Reserve: an attempt naming a path unique to it, under the source's lock, after the eligibility check.
   const token = randomUUID();
+  const sourceRecord = got.record === undefined ? await sourceRecordOf(sourcePath).catch(() => null) : got.record;
+  // A marked kind's copy is re-marked with its own record id, drawn now: watermarked where its source is
+  // (a resized but unmarked copy would read back its source's id), and stamped below.
+  // A source from before tracing (no record) was never marked, and its copy is not either.
+  const copyId = marked && sourceRecord ? newProvenanceId() : undefined;
+  const watermark = copyId !== undefined && sourceRecord?.watermarkScheme != null;
   let resized;
   try {
-    resized = await resizeForSize(source, size);
+    resized = await resizeForSize(source, size, { kind: info.kind, watermarkId: watermark ? copyId! : null });
   } catch (err) {
     if (err instanceof UnreadableSourceError) logger.warn({ sourcePath, size, err: err.message }, "[picture-copies] the source cannot be copied");
     return "failed";
@@ -178,7 +248,7 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
   const subPath = `picture-copies/${randomUUID()}.${extOf(resized.format)}`;
   const objectPath = `/objects/${subPath}`;
   const reserved = await db.transaction(async (tx) => {
-    if (!(await lockEligibleUpload(tx, sourcePath))) return null;
+    if (!(await lockEligible(tx, info, sourcePath))) return null;
     const [a] = await tx.insert(pictureCopyAttemptsTable).values({ sourceObjectPath: sourcePath, size, objectPath, ownerToken: token })
       .returning({ id: pictureCopyAttemptsTable.id });
     return a!.id;
@@ -188,15 +258,17 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
   // 2. Store, outside every boundary: the copy's record (chained to its source's), then exactly its bytes.
   let stored: { provenanceId: number; sha256: string; mime: string; bytes: Buffer };
   try {
-    const sourceRecord = got.record === undefined ? await sourceRecordOf(sourcePath) : got.record;
     stored = await finishAndStore({
       store,
       subPathFor: () => subPath,
       bytes: resized.bytes,
       kind: "screen_copy",
       actor: SYSTEM_ACTOR,
-      // A member's upload is theirs and never stamped; its copy is not either.
-      stamp: false,
+      // A member's upload is theirs and never stamped; its copy is not either. A meme's and an Overhype's are
+      // stamped with the copy's own id, an Overhype's with the standard AI-generated label beside it.
+      stamp: copyId !== undefined,
+      ...(copyId !== undefined ? { id: copyId, stampEngine: null, stampAiGenerated: info.kind === "overhype" } : {}),
+      ...(watermark ? { watermarkScheme: WATERMARK_SCHEME } : {}),
       sourceProvenanceId: sourceRecord?.id ?? null,
       snapshot: {
         size,
@@ -215,7 +287,7 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
   const published = await db.transaction(async (tx) => {
     await enterCopyBoundary(tx, "admission");
     await holdBoundaryShared(tx);
-    const eligible = await lockEligibleUpload(tx, sourcePath);
+    const eligible = await lockEligible(tx, info, sourcePath);
     const [mine] = await tx.select({ state: pictureCopyAttemptsTable.state }).from(pictureCopyAttemptsTable)
       .where(and(eq(pictureCopyAttemptsTable.id, reserved), eq(pictureCopyAttemptsTable.ownerToken, token))).for("update");
     if (!eligible || mine?.state !== "pending") return false;
@@ -230,7 +302,7 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
     await tx.execute(sql`
       INSERT INTO report_match_hashes (report_id, sha256)
       SELECT r.id, ${stored.sha256} FROM content_reports r
-      WHERE r.target_kind = 'photo' AND r.target_key = ${sourcePath} AND r.hash_state = 'recorded'
+      WHERE r.target_kind = ${info.target.kind} AND r.target_key = ${info.target.key} AND r.hash_state = 'recorded'
       ON CONFLICT DO NOTHING`);
     await tx.update(pictureCopyAttemptsTable).set({ state: "published", updatedAt: sql`now()` as never })
       .where(eq(pictureCopyAttemptsTable.id, reserved));
@@ -264,8 +336,8 @@ export async function abandon(attemptId: number, token: string, why: string): Pr
 }
 
 /** Every size outstanding for a source this release makes copies of: applicable and with no copy row yet. */
-export async function outstandingSizes(sourcePath: string): Promise<CopySize[]> {
-  const kind = await sourceKindOf(db, sourcePath);
+export async function outstandingSizes(sourcePath: string, info?: CopySource | null): Promise<CopySize[]> {
+  const kind = (info === undefined ? await sourceOf(db, sourcePath) : info)?.kind;
   if (!kind || !GENERATED_KINDS.includes(kind)) return [];
   const rows = await db.select({ size: pictureCopiesTable.size }).from(pictureCopiesTable).where(eq(pictureCopiesTable.sourceObjectPath, sourcePath));
   const done = new Set(rows.map((r) => r.size));
@@ -275,14 +347,16 @@ export async function outstandingSizes(sourcePath: string): Promise<CopySize[]> 
 /** Make every outstanding size of a source; returns each size's outcome. Never throws. */
 export async function makeCopiesOf(sourcePath: string): Promise<Partial<Record<CopySize, CopyOutcome>>> {
   const out: Partial<Record<CopySize, CopyOutcome>> = {};
-  const sizes = await outstandingSizes(sourcePath).catch(() => [] as CopySize[]);
-  if (!sizes.length) return out;
+  const info = await sourceOf(db, sourcePath).catch(() => null);
+  const sizes = info ? await outstandingSizes(sourcePath, info).catch(() => [] as CopySize[]) : [];
+  if (!info || !sizes.length) return out;
   // The source is read, measured and its record found once for all its sizes.
   const loaded = await loadSource(sourcePath);
   if (typeof loaded === "string") {
     for (const size of sizes) out[size] = loaded;
     return out;
   }
+  loaded.info = info;
   loaded.record = await sourceRecordOf(sourcePath).catch(() => null);
   for (const size of sizes) {
     out[size] = await makeCopy(sourcePath, size, loaded).catch((err) => {
