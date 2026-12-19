@@ -10,12 +10,13 @@ nothing links to it.
 
 ## Summary for David
 
-A text file at `/shell-demo.txt`, built in two increments, so the lock can be
+A text file at `/shell-demo.txt`, built in three increments, so the lock can be
 shown refusing and admitting real pull requests. Nothing a member sees changes.
 
 ## Product Intent
 - PI-1 [increment 1]: A visitor who opens `/shell-demo.txt` reads "The Shell holds".
 - PI-2 [increment 2]: The same page also reads "Increment 2 delivered".
+- PI-3 [increment 3]: The same page also reads "Increment 3 delivered".
 
 ## Must Not Change
 - MNC-1 [increment 1]: A visitor still reaches the home page.
@@ -23,3 +24,4 @@ shown refusing and admitting real pull requests. Nothing a member sees changes.
 ## Increments
 1. Serve `artifacts/overhype-me/public/shell-demo.txt` reading "The Shell holds".
 2. Add the line "Increment 2 delivered".
+3. Add the line "Increment 3 delivered" (revision 2: added to demonstrate a revised acceptance PR).
