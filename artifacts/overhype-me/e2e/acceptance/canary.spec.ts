@@ -7,6 +7,7 @@
  *
  * It checks only that a visitor reaches the home page through the fixture,
  * so a broken fixture or stack shows here rather than as a feature's failure.
+ * (Shell demo step C: an unrelated product change, closed unmerged.)
  */
 import { expect, test } from "./fixture";
 
