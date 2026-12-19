@@ -240,6 +240,13 @@ jobs:
       - name: Check tracked .env files hold only public build values
         run: node --test scripts/__tests__/check-tracked-env.test.mjs && node scripts/check-tracked-env.mjs
 
+      # The turn-end check (KITT #370, change 5): a cloud session whose turn
+      # ends with code changes failing these fast checks is sent back, at most
+      # three times. Its decision path, on stubbed checks and real temporary
+      # git repositories; needs nothing installed.
+      - name: Turn-end check tests
+        run: node --test scripts/__tests__/turn-end-check.test.mjs
+
       # The browser suite runs several workers at once (CI Phase 2a, Issue
       # #1971). Every spec is classified once, parallel or serial lane, with its
       # reason and the jobs that run it, in artifacts/overhype-me/e2e/lanes.json;
