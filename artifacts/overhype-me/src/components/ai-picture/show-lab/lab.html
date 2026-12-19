@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Drawing show lab — prototype</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0e0e10; --ink: #f4efe9; --muted: #9a948e; --orange: hsl(24 100% 50%); --line: #2a2a2e; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { padding: max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); overscroll-behavior: none; }
+    main { max-width: 28rem; margin: 0 auto; display: grid; gap: 12px; }
+    h1 { font-size: 15px; margin: 0; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button { font: inherit; color: var(--ink); background: #1b1b1f; border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+    button[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: #140700; font-weight: 700; }
+    .letters button { flex: 1; font-size: 18px; font-weight: 700; padding: 0; }
+    .waits button { flex: 1; }
+    #frame { position: relative; width: 100%; max-width: 17rem; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; }
+    #frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #mute { position: absolute; right: 8px; top: 8px; z-index: 3; min-height: 36px; width: 36px; padding: 0; border-radius: 50%; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); font-size: 16px; }
+    #invite { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; white-space: nowrap; background: rgba(20,8,0,0.7); border: 1px solid hsl(24 100% 50% / 0.7); border-radius: 999px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    #start { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 24px; }
+    #phrase { text-align: center; min-height: 1.6em; font-size: 18px; font-weight: 700; color: var(--ink); transition: opacity 0.3s; }
+    .bar { height: 8px; border-radius: 999px; background: #222; overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 0; background: var(--orange); border-radius: inherit; }
+    #stage { text-align: center; color: var(--muted); font-size: 14px; }
+    #debug { color: #66615c; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+    .hint { color: var(--muted); font-size: 13px; text-align: center; margin: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1><span>Drawing show lab · prototype</span><span id="build"></span></h1>
+    <div class="row letters" role="group" aria-label="Sample"></div>
+    <div class="row waits" role="group" aria-label="Wait">
+      <button data-wait="normal">Normal</button>
+      <button data-wait="slow">Slow</button>
+      <button data-wait="instant">Instant</button>
+    </div>
+    <div id="frame">
+      <div id="start">Pick a sample (A–F) and a wait to start.<br />Touch it, tilt your phone, look for surprises.</div>
+      <button id="mute" aria-label="Mute">🔊</button>
+      <button id="invite" hidden>✨ Tilt your phone to play</button>
+    </div>
+    <div id="phrase" aria-live="polite"></div>
+    <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+    <div id="stage"></div>
+    <p class="hint">Samples are labelled blind. Answer the questions in chat.</p>
+    <div id="debug"></div>
+  </main>
+  <script type="module" src="./lab.ts"></script>
+</body>
+</html>

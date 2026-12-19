@@ -729,6 +729,12 @@
         "lib/api-zod/src/templateGrammar.ts": "aa1a268c6273889099055ba7a2d92d5125c9361262901e9c4b2e0d8466e3a051"
       }
     },
+    "ai-context/turn-end-check.md": {
+      "text": "7d140713e9190a7df866f3fbf97cb8271ccd91576e04596d1e078b0c97d12cb7",
+      "sources": {
+        "scripts/turn-end-check.mjs": "4db550ec63fd8043ab4f6b9430fd5a2157d8d1abaf4903870b9e4880bcef3b69"
+      }
+    },
     "ai-context/visual-pipeline.md": {
       "text": "bc34be7658391b6e3353ce335848fd126f4dc4cfd0b95e4121400928b0e204ca",
       "sources": {
@@ -3652,11 +3658,11 @@
     "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
       "text": "04fc71e753263da63084dfe7fa3a11b75f8fe5ab663dc65fc88ddd649b4ae379",
       "sources": {
-        ".github/workflows/build.yml": "1765dc02c4733ba925a9cf2767d97a501ed979535637e2b9e2fc70c3fe2e00a3",
+        ".github/workflows/build.yml": "fdbd03a9f4a11a254d45c65b453169060e151cbcc486ba35c92b03572c6c1b00",
         "artifacts/overhype-me/scripts/generate-help-content.ts": "ec5f91b187e520ea634a7b3f2551c5289c98ee3adbca6bd769bd26b2a8b2a8d4",
         "artifacts/overhype-me/scripts/help-markdown.ts": "e2f23d5a3dfbac53d5ab007e00c950f88e9a6caa13cec5c596f0baa47614c25c",
         "artifacts/overhype-me/src/pages/admin/help.tsx": "b9f39c6d8f87f7402df4b2cfc20f86b69c7a25c2f56d5d980a9f817e9e49257a",
-        "scripts/classify-ci-paths.mjs": "6477f29fe2c4f57b7fb084745200f570f7a234bda560de95eff3eec1f8e738d6"
+        "scripts/classify-ci-paths.mjs": "eb6bbc64a5d34cb7bd16682821c26a74ae7dfa293348c4d7d35b78ac43127ed6"
       }
     },
     "manual/README.md#_intro": {

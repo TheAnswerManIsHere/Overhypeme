@@ -110,13 +110,16 @@ advances that harvest's window. Its block goes in the maintenance report (#1933)
 
 - **`.claude/settings.json`** points `DATABASE_URL` at the local test database
   and runs `scripts/setup-test-db.sh` at session start; its `permissions.deny`
-  refuses `drizzle-kit push` in every spelling and any `.env*` read. Test
+  refuses `drizzle-kit push` in every spelling, any `.env*` read, and an Edit
+  or Write of the turn-end check or of the settings file itself. Test
   isolation and the production guard: [`TESTING.md`](docs/tests/TESTING.md).
+  In a cloud session its second `Stop` hook is the turn-end check trial:
+  [`turn-end-check.md`](docs/ai-context/turn-end-check.md).
 - **CI** requires `Build`, `Test`, `Frontend Test` and `E2E Smoke` on every PR
   to `main` (the last two since 2026-10-21), and the `main` ruleset also
   requires the `Review gate` status (since 2026-11-11; `claude-core.md`,
   *Shared judgement on a review round*). `E2E Smoke` is one job standing
-  for seven parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13; `facts-phone` alone since CI Phase 2a, #1971). The advisory `Rendering` checks are their own workflow and run once a night on `main`. A push to `main` reuses the merged PR's results, rather than running the heavy suites again, only when that PR's full green run tested exactly the tree now on `main` (`TESTING.md`). A failed required job on `main` opens the `main is red` issue (the `Main health` job; `TESTING.md`), which is read before any merge. The workflow runs
+  for eight parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13; `facts-phone` alone since CI Phase 2a, #1971; `acceptance`, the locked acceptance tests the review gate reads, since the Shell, KITT #370). The advisory `Rendering` checks are their own workflow and run once a night on `main`. A push to `main` reuses the merged PR's results, rather than running the heavy suites again, only when that PR's full green run tested exactly the tree now on `main` (`TESTING.md`). A failed required job on `main` opens the `main is red` issue (the `Main health` job; `TESTING.md`), which is read before any merge. The workflow runs
   on `pull_request: [opened, synchronize, reopened]` with
   `cancel-in-progress`; editing a PR's title or body restarts none of it (since
   Issue #1971): an edit re-runs only the `PR body (UAT format)` check, whose

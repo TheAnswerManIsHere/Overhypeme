@@ -37,6 +37,16 @@ test("the generated admin field reference is heavy despite living in docs/", () 
   assert.equal(isInertPath("docs/ADMIN_FIELD_REFERENCE_notes.md"), true);
 });
 
+test("the acceptance manifests are heavy despite living in .agents/", () => {
+  // The review gate owes a PR that changes a manifest the head's acceptance
+  // results, which only the acceptance shard of E2E Smoke writes (KITT #370).
+  assert.equal(isInertPath(".agents/acceptance/some-feature.json"), false);
+  assert.equal(needsHeavyJobs([".agents/acceptance/some-feature.json"]), true);
+  // ...while the rest of .agents/ stays inert.
+  assert.equal(isInertPath(".agents/acceptance.md"), true);
+  assert.equal(isInertPath(".agents/memory/acceptance-notes.md"), true);
+});
+
 test("a nested markdown file outside an inert directory is not inert", () => {
   // Only TOP-LEVEL prose gets the extension-based pass; a stray .md deep in
   // the tree rides with its directory's classification.

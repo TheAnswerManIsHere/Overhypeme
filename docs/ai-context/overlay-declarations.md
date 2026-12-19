@@ -124,6 +124,7 @@ opens, as one row:
 | Facts page on a phone: the hero card (#1673) | production | 2026-12-07 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACTS_HERO_HARDENING.md`) |
 | Welcome screen: a first-time visitor's landing (#1731) | prototype | 2026-12-08 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/welcome-prototype/` |
 | Example pictures: the face covered as "your face here", cut-out vs pixelated (#1733) | production | 2026-12-09 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/example-mask/` |
+| Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (#2046) | prototype | 2026-12-19 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/` (its `show-lab` folder, created by version 1) |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a
 prototype declared after launch takes the **branch regime** —
@@ -198,6 +199,41 @@ produced.
   gating is off (pre-launch, David, 2026-10-12). When gating comes back on,
   a real-render shot reaches Claude first as base64 text through the
   connector's file reader, is read and checked, and only then is committed.
+
+## Acceptance lock
+
+The Shell (KITT #370): every production-phase feature's agreed intent becomes
+user-driving tests that merge before its build and are locked once merged.
+The rule is `planning-contract.md`, section 9. The gate,
+`scripts/review-gate.mjs` with `scripts/acceptance-lock.mjs`, reads this
+section from the base branch.
+
+- Acceptance lock: enabled
+- Product paths: `artifacts/**`, `lib/**`
+- Acceptance fixture: `artifacts/overhype-me/e2e/acceptance/fixture.ts`
+- Evidence workflow: `Build`
+- Evidence artifact: `acceptance-results`
+- Execution paths: `.github/workflows/build.yml`, `scripts/classify-ci-paths.mjs`, `scripts/acceptance-lock.mjs`, `artifacts/overhype-me/e2e/lanes.json`, `artifacts/overhype-me/e2e/lanes.mjs`, `artifacts/overhype-me/e2e/run-job.mjs`, `artifacts/overhype-me/playwright.config.ts`
+
+How it runs here:
+
+- **The `acceptance` job** is the `E2E Smoke (acceptance)` shard in
+  `build.yml`, so the required `E2E Smoke` aggregator covers it. It runs
+  `pnpm --filter @workspace/overhype-me run e2e:acceptance` against the dev
+  stack. Each lane's Playwright JSON report goes up as the
+  `acceptance-results` artifact, which the gate reads.
+- **Acceptance specs live in `artifacts/overhype-me/e2e/acceptance/`**, in
+  `e2e/lanes.json` under the job `acceptance`, and import `test` and
+  `obligation` from the fixture. A spec that needs a stack other than the
+  dev stack (the production-mode server, the enforced-CSP site) first gets
+  that stack added to the acceptance shard.
+- **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
+  the job non-empty, and carries the lock hash, while no feature has a
+  manifest. It maps to no plan item.
+- **The job runs whenever the gate can owe evidence.** Every product path,
+  every execution path and `.agents/acceptance/**` is heavy in
+  `scripts/classify-ci-paths.mjs`. A PR the classifier calls docs-only
+  touches none of them, so the gate asks it for no evidence.
 
 ## Adding a further declaration
 

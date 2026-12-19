@@ -32,6 +32,12 @@ environment:
   one dirties the worktree, which a publish may include. Fixed in the script itself,
   which now exits early when Replit environment variables are present.
 
+Two later entries need nothing Repl-side. The turn-end check's `Stop` hook
+does nothing outside a cloud session (it runs only when `CLAUDE_CODE_REMOTE`
+is `true`). Its two deny rules, which stop the Edit and Write tools changing
+the check and this settings file, do apply in the Repl, by David's choice
+(2026-12-19, Q3: 1; [`turn-end-check.md`](turn-end-check.md)).
+
 ### `$HOME` is wiped on every restart — which is why `claude` kept vanishing
 
 The Repl has two filesystems, and the difference governs everything above and
