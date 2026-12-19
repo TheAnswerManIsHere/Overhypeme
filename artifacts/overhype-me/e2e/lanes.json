@@ -108,6 +108,13 @@
         "acceptance"
       ]
     },
+    "acceptance/shellDemo3.spec.ts": {
+      "lane": "parallel",
+      "reason": "Reads a static text file as a visitor and writes nothing; the Shell's throwaway demonstration feature, increment 3.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
       "reason": "Runs the one global Stripe sync (a single flight, its status and stamps, and a failed sync it leaves recorded), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
