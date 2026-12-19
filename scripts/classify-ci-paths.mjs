@@ -66,6 +66,11 @@ export function isInertPath(path) {
   // never enforces that parity.
   if (path === "docs/ADMIN_FIELD_REFERENCE.md") return false;
   if (path.startsWith("docs/")) return true;
+  // The acceptance manifests (the Shell, KITT #370): the review gate asks a PR
+  // that changes one for the head's acceptance results, which only E2E
+  // Smoke's acceptance shard produces. Inert, the shard would skip and the
+  // gate would wait for evidence that never comes.
+  if (path.startsWith(".agents/acceptance/")) return false;
   if (path.startsWith(".agents/")) return true;
   if (path.startsWith(".claude/")) return true;
   // Top-level prose only (README.md, CLAUDE.md, AGENTS.md, LICENSE) — a

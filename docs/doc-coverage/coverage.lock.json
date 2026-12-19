@@ -3658,11 +3658,11 @@
     "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
       "text": "04fc71e753263da63084dfe7fa3a11b75f8fe5ab663dc65fc88ddd649b4ae379",
       "sources": {
-        ".github/workflows/build.yml": "33c0c2343dad25deb85e32db6725449e88e99f4a41c5e0ec59675cb5cb59d064",
+        ".github/workflows/build.yml": "fdbd03a9f4a11a254d45c65b453169060e151cbcc486ba35c92b03572c6c1b00",
         "artifacts/overhype-me/scripts/generate-help-content.ts": "ec5f91b187e520ea634a7b3f2551c5289c98ee3adbca6bd769bd26b2a8b2a8d4",
         "artifacts/overhype-me/scripts/help-markdown.ts": "e2f23d5a3dfbac53d5ab007e00c950f88e9a6caa13cec5c596f0baa47614c25c",
         "artifacts/overhype-me/src/pages/admin/help.tsx": "b9f39c6d8f87f7402df4b2cfc20f86b69c7a25c2f56d5d980a9f817e9e49257a",
-        "scripts/classify-ci-paths.mjs": "6477f29fe2c4f57b7fb084745200f570f7a234bda560de95eff3eec1f8e738d6"
+        "scripts/classify-ci-paths.mjs": "eb6bbc64a5d34cb7bd16682821c26a74ae7dfa293348c4d7d35b78ac43127ed6"
       }
     },
     "manual/README.md#_intro": {

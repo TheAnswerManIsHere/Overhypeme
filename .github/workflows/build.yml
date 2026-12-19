@@ -714,6 +714,13 @@ jobs:
           # server/serve.mjs, not Vite, which sends no policy.
           - shard: enforced-csp
             enforcedcsp: true
+          # The locked acceptance tests (the Shell, KITT #370): every
+          # feature's acceptance specs and the permanent canary, against the
+          # dev stack. Its JSON reports are the `acceptance-results` artifact
+          # the review gate reads as evidence (docs/ai-context/
+          # overlay-declarations.md, *Acceptance lock*).
+          - shard: acceptance
+            acceptance: true
 
     permissions:
       contents: read
@@ -970,6 +977,29 @@ jobs:
       - name: Run the Facts page phone and gesture suite
         if: matrix.factsphone
         run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:facts-phone
+
+      # Each lane's Playwright JSON report, written beside the list output.
+      # The fixture (e2e/acceptance/fixture.ts) marks a pending item's test
+      # expected to fail and stamps every test with the lock hash of this
+      # checkout, the merge revision the review gate compares against.
+      - name: Run the acceptance tests
+        if: matrix.acceptance
+        run: |
+          E2E_BASE_URL=http://localhost:5173 E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            pnpm --filter @workspace/overhype-me run e2e:acceptance
+
+      # The evidence. The gate takes it only from a Build run that concluded
+      # success, so a red run's reports are uploaded for reading, never as
+      # evidence. Kept 30 days: the gate re-reads it whenever it re-evaluates
+      # the PR, and an expired artifact reads as no evidence.
+      - name: Upload the acceptance results
+        if: ${{ !cancelled() && matrix.acceptance }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: acceptance-results
+          path: ${{ runner.temp }}/acceptance-results/
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Run test-account suite
         if: matrix.accounts

@@ -36,6 +36,7 @@
     "e2e:capture": "node e2e/run-job.mjs capture",
     "e2e:csp": "node e2e/run-job.mjs csp",
     "e2e:csp-auth": "node e2e/run-job.mjs csp-auth",
+    "e2e:acceptance": "node e2e/run-job.mjs acceptance",
     "e2e:rendering": "playwright test -c playwright.rendering.config.ts"
   },
   "devDependencies": {
