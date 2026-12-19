@@ -51,5 +51,5 @@ export function readClock(mode: WaitMode, elapsedMs: number): ClockReading {
 /** "Drawing…", "Taking longer than usual…" or "Ready": the stage line the harness shows. */
 export function stageLine(r: ClockReading): string {
   if (r.done) return "Ready";
-  return r.longWait ? "Taking a little longer than usual — still drawing" : "Drawing your picture…";
+  return r.longWait ? "Taking a little longer than usual — still drawing" : "Drawing your picture";
 }
