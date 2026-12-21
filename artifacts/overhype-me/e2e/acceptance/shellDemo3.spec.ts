@@ -11,7 +11,10 @@ test.describe("shell demo", () => {
   test("PI-3: the page also reads that increment 3 was delivered", async ({ page }) => {
     const text = await readDemoPage(page);
     await obligation("PI-3", async () => {
-      expect(text).toContain("Increment 3 delivered");
+      // A line of its own, so text that merely mentions increment 3 cannot pass;
+      // a closing full stop and surrounding spaces are allowed, as PI-3's wording
+      // does not decide them (Astra, PR #2065 round 1).
+      expect(text).toMatch(/^[ \t]*Increment 3 delivered\.?[ \t]*$/m);
     });
   });
 });
