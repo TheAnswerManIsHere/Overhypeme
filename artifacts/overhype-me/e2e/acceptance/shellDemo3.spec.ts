@@ -11,7 +11,8 @@ test.describe("shell demo", () => {
   test("PI-3: the page also reads that increment 3 was delivered", async ({ page }) => {
     const text = await readDemoPage(page);
     await obligation("PI-3", async () => {
-      expect(text).toContain("Increment 3 delivered");
+      // A line of its own, so text that merely mentions increment 3 cannot pass.
+      expect(text).toMatch(/^Increment 3 delivered\.$/m);
     });
   });
 });

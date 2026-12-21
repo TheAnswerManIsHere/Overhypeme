@@ -9,6 +9,5 @@ import type { Page } from "@playwright/test";
 /** The text a visitor reads at /shell-demo.txt. */
 export async function readDemoPage(page: Page): Promise<string> {
   await page.goto("/shell-demo.txt");
-  // Lines trimmed one by one, so trailing spaces never decide a match.
-  return (await page.locator("body").innerText()).split("\n").map((l) => l.trim()).join("\n").trim();
+  return (await page.locator("body").innerText()).trim();
 }
