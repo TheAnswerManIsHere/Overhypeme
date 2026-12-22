@@ -85,6 +85,36 @@ invite.addEventListener("click", () => {
 });
 if (motionAnswered) input.startMotion();
 
+// Any touch on the show is a gesture: it (re)starts sound — iPhone can suspend or interrupt the
+// audio session — and a finger lifting off is a moment iPhone lets the page tick a haptic.
+frameEl.addEventListener("pointerdown", () => { if (running) ensureBus(); }, { capture: true });
+frameEl.addEventListener("pointerup", () => { if (running) haptics.release(); }, { capture: true });
+
+/**
+ * iPhone Safari cannot lock rotation in a tab (ScreenOrientation.lock is unsupported on iOS), so a
+ * phone turned past landscape would re-lay the page out mid-show. Instead the lab turns itself back
+ * upright on the phone: in landscape on a touch screen, the page is counter-rotated so it stays
+ * portrait in the hand, and the input hub reads pointers in that frame.
+ */
+const mainEl = document.querySelector<HTMLElement>("main")!;
+const touchScreen = window.matchMedia("(pointer: coarse)").matches;
+function holdPortrait() {
+  const raw = (screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0) as number;
+  const angle = ((raw % 360) + 360) % 360;
+  const W = window.innerWidth, H = window.innerHeight;
+  const rot = touchScreen && W > H ? (angle === 90 ? -90 : angle === 270 ? 90 : 0) : 0;
+  if (rot === 0) {
+    mainEl.removeAttribute("style");
+  } else {
+    Object.assign(mainEl.style, {
+      position: "fixed", width: `${H - 24}px`, height: `${W}px`, left: `${(W - (H - 24)) / 2}px`, top: `${(H - W) / 2}px`,
+      transform: `rotate(${rot}deg)`, overflow: "auto", maxWidth: "none", padding: "12px 0",
+    });
+  }
+  input.setRotation(rot);
+}
+holdPortrait();
+
 function wink(text: string) {
   phrase.textContent = text;
   winkUntil = performance.now() + 3000;
@@ -163,6 +193,7 @@ function start() {
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-wait]")) b.setAttribute("aria-pressed", String(b.dataset.wait === mode));
   level = reducedMotion ? 3 : 0;
   ladder = createLadder(level);
+  input.recenter();
   phrase.textContent = "";
   winkUntil = 0;
   startMs = performance.now();
@@ -209,7 +240,9 @@ function tick(nowMs: number) {
   frameEl.dataset.progress = reading.progress.toFixed(3);
   frameEl.dataset.reveal = reading.reveal.toFixed(3);
   frameEl.dataset.level = String(level);
-  debug.textContent = `${letter} · ${mode} · ${(reading.elapsedMs / 1000).toFixed(0)}s · quality ${level === 3 ? "still" : level} · ${ladder.fps().toFixed(0)} fps · tilt ${input.motionLive ? "on" : "off"} · haptics ${haptics.kind}`;
+  const tiltText = input.motionLive ? `tilt ${frameInput.tilt.x >= 0 ? "+" : ""}${frameInput.tilt.x.toFixed(1)} ${frameInput.tilt.y >= 0 ? "+" : ""}${frameInput.tilt.y.toFixed(1)}` : "tilt off";
+  const soundText = !bus ? "sound waiting" : bus.muted ? "sound muted" : `sound ${bus.audio.state}`;
+  debug.textContent = `${letter} · ${mode} · ${(reading.elapsedMs / 1000).toFixed(0)}s · quality ${level === 3 ? "still" : level} · ${ladder.fps().toFixed(0)} fps · ${tiltText} · ${soundText} · haptics ${haptics.kind}`;
   raf = requestAnimationFrame(tick);
 }
 
@@ -217,11 +250,13 @@ let resizeTimer = 0;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
+    holdPortrait();
     if (!canvas) return;
     const { w, h, scale } = sizeCanvas(canvas);
     sample?.resize(w, h, scale);
   }, 120);
 });
+window.addEventListener("orientationchange", () => window.setTimeout(holdPortrait, 50));
 document.addEventListener("visibilitychange", () => {
   if (!bus) return;
   if (document.hidden) void bus.audio.suspend(); else if (running) void bus.audio.resume();
@@ -235,4 +270,16 @@ document.addEventListener("visibilitychange", () => {
   /** Freeze the quality ladder (software-rendered test browsers are slow, not unusable phones). */
   holdLevel() { ladder = { level, tick: () => null, fps: () => 0 } as unknown as Ladder; },
   get level() { return level; },
+  /** Loudness of what the playing sample sends to the sound bus (RMS, before mute), for the scripted lane. */
+  audioLevel(): number {
+    if (!bus) return 0;
+    const b = bus as SoundBus & { probe?: AnalyserNode };
+    if (!b.probe) { b.probe = b.audio.createAnalyser(); b.probe.fftSize = 2048; b.out.connect(b.probe); }
+    const buf = new Float32Array(b.probe.fftSize);
+    b.probe.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const v of buf) sum += v * v;
+    return Math.sqrt(sum / buf.length);
+  },
+  get audioState() { return bus ? bus.audio.state : "none"; },
 };

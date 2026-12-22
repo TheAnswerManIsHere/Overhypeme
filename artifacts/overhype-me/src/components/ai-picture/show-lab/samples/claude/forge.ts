@@ -1,5 +1,5 @@
 /**
- * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises; you stir the streams, tilt to pour them, and strike the core like an anvil. A cinematic riser and heartbeat build to an impact as the core bursts open into the picture. PROTOTYPE.
+ * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt side to side to pour the streams, tip front-back to spin them faster or reverse them, stir them, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). A cinematic riser and heartbeat build to an impact as the core bursts open into the picture. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
@@ -34,7 +34,7 @@ precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uDye, uBloom, uPicture;
 uniform vec2 uCore, uCover;
-uniform float uAspect, uHeat, uReveal, uTime, uFlash, uAccent, uStrike;
+uniform float uAspect, uHeat, uReveal, uTime, uFlash, uAccent, uStrike, uProgress, uThrob;
 uniform vec3 uTint;
 vec3 ramp(float h){
   vec3 c = vec3(1.0, 0.3, 0.02) * smoothstep(0.0, 0.45, h) + vec3(0.0, 0.42, 0.16) * smoothstep(0.3, 1.0, h) + vec3(0.0, 0.26, 0.78) * smoothstep(0.85, 2.0, h);
@@ -65,6 +65,16 @@ void main(){
   vec3 c = ramp(h);
   c += vec3(0.3, 0.85, 1.0) * (core * 0.8 + halo * 0.4) * uAccent;
   c += vec3(1.0) * uFlash * exp(-r * 2.0);
+  // The gauge: a ring of light around the core that fills clockwise from the top with progress,
+  // quarter ticks on its track and a blazing head where it has reached.
+  float gR = 0.25, gw = 0.007;
+  float frac = fract(atan(d.x, d.y) / 6.2831853 + 1.0);
+  float band = exp(-pow((r - gR) / gw, 2.0));
+  float lit = smoothstep(uProgress + 0.004, uProgress - 0.004, frac);
+  float head = exp(-pow((frac - uProgress) * 60.0, 2.0)) * band;
+  float ticks = band * step(0.97, fract(frac * 4.0 + 0.015)) ;
+  vec3 gauge = vec3(0.25, 0.12, 0.06) * band * 0.6 + vec3(1.0, 0.62, 0.2) * band * lit * (1.1 + 0.6 * uThrob) + vec3(1.0, 0.95, 0.8) * head * 2.2 + vec3(0.6, 0.55, 0.5) * ticks;
+  c += gauge * (1.0 - uReveal);
   c = mix(c, c * uTint * 1.5, uReveal * 0.5);
   c = 1.0 - exp(-c * 1.5);
   // The burst: the picture opens from the core in a ring of fire.
@@ -93,7 +103,12 @@ class Forge implements Sample {
   private accent = 0;
   private strike = 0;
   private burst = 0;
+  private throb = 0;
+  private hammer = 0;
+  private spin = 1;
+  private prevTilt = { x: 0, y: 0 };
   private revealed = false;
+  private phase = 0;
   private charge: { x: number; y: number; amount: number; id: number } | null = null;
   private taps = createTapCounter(5, 1.6);
   private winked = new Set<string>();
@@ -183,6 +198,7 @@ class Forge implements Sample {
     this.accent = Math.max(0, this.accent - dt * 0.9);
     this.strike = Math.max(0, this.strike - dt * 3);
     this.burst = Math.max(0, this.burst - dt * 4);
+    this.throb = Math.max(0, this.throb - dt * 2);
     const inp = st.input;
 
     // Touch: stir the streams; tap the core to strike it.
@@ -246,13 +262,21 @@ class Forge implements Sample {
       if (inp.shake > 0.85) this.wink("shake", "Shaking the forge won't make it faster. Ask the picture.");
     }
 
-    // Streams: three rivers of molten ink pour in from the rim, turning slowly.
+    // Tilt: side to side pours the streams across the frame; tipping the top back spins them
+    // faster, tipping it forward slows and reverses them. Fast tilts roar.
+    const tiltSpeed = Math.hypot(inp.tilt.x - this.prevTilt.x, inp.tilt.y - this.prevTilt.y) / dt;
+    this.prevTilt = { ...inp.tilt };
+    this.spin += ((1 + inp.tilt.y * 1.6) - this.spin) * (1 - Math.exp(-dt * 4));
+    this.phase += dt * (st.longWait ? 0.5 : 0.22) * this.spin * 2.2;
+    if (tiltSpeed > 2.5 && R === 0) this.sparks(CORE[0], CORE[1], 1, 12, 0.6);
+    if (this.spin < -0.6) this.wink("reverse", "Reversing the forge. Bold. It still runs on picture time.");
+    // Streams: three rivers of molten ink pour in from the rim, turning.
     if (R === 0) {
       this.emit += dt * (9 + 4 * p + (st.longWait ? 3 : 0));
       while (this.emit >= 1) {
         this.emit -= 1;
         const k = Math.floor(Math.random() * 3);
-        const a = t * (st.longWait ? 0.5 : 0.22) + (k * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.25;
+        const a = this.phase + (k * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.25;
         const x = CORE[0] + Math.cos(a) * 0.48 / this.aspect * 0.55, y = CORE[1] + Math.sin(a) * 0.46;
         const tx = CORE[0] - x, ty = CORE[1] - y, L = Math.hypot(tx, ty) + 1e-3;
         const f = simShort * (5 + 6 * p);
@@ -262,8 +286,18 @@ class Forge implements Sample {
       }
       // Late in the wait, cool-blue arcs leap from the core now and then.
       if (p > 0.7 && Math.random() < dt * (0.5 + p)) { this.accent = Math.max(this.accent, 0.45); this.sparks(CORE[0], CORE[1], 3, 10, 0.9); }
-      // The long wait: the core pulses brighter, so it never looks stuck.
-      if (st.longWait && Math.random() < dt * 0.7) { this.flash = Math.max(this.flash, 0.25); this.clang(0.25); }
+      // Never stuck: past the typical wait the progress crawls, so the forge keeps working on its own
+      // clock — hammer blows land on the core, harder and closer together on the long wait, and the gauge throbs.
+      const push = smooth((t - 35) / 60);
+      this.hammer -= dt;
+      if (push > 0.15 && this.hammer <= 0) {
+        this.hammer = st.longWait ? 1.6 : 3.2 - 1.2 * push;
+        this.strike = Math.max(this.strike, 0.6 + 0.4 * push);
+        this.throb = 1;
+        this.flash = Math.max(this.flash, 0.2 + 0.15 * push);
+        this.sparks(CORE[0], CORE[1], 10 + Math.round(12 * push), 18, 0.75);
+        this.clang(0.45 + 0.35 * push);
+      }
     }
 
     // The reveal: the core bursts.
@@ -294,7 +328,7 @@ class Forge implements Sample {
     const swirl = simShort * (10 + 22 * p) * (1 - R);
     fluid.pass(this.force, fluid.velocity, {}, (u) => {
       gl.uniform2f(u.uCore!, CORE[0], CORE[1]);
-      gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 9, -inp.tilt.y * simShort * 9);
+      gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 20, -inp.tilt.y * simShort * 8);
       gl.uniform1f(u.uAspect!, this.aspect); gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
       gl.uniform1f(u.uAbsorb!, 6 * (1 - R)); gl.uniform1f(u.uDt!, dt); gl.uniform1f(u.uBurst!, this.burst * simShort * 3);
     });
@@ -309,6 +343,7 @@ class Forge implements Sample {
     gl.uniform1f(d.u.uAspect!, this.aspect); gl.uniform1f(d.u.uHeat!, R > 0 ? 1 : heat); gl.uniform1f(d.u.uReveal!, smooth(R));
     gl.uniform1f(d.u.uTime!, t); gl.uniform1f(d.u.uFlash!, this.flash); gl.uniform1f(d.u.uAccent!, this.accent); gl.uniform1f(d.u.uStrike!, this.strike);
     gl.uniform3f(d.u.uTint!, pal[0], pal[1], pal[2]);
+    gl.uniform1f(d.u.uProgress!, R > 0 ? 1 : p); gl.uniform1f(d.u.uThrob!, this.throb);
     g.draw(null);
 
     // Score: the drone rises in pitch and brightness; a heartbeat quickens.
@@ -317,7 +352,7 @@ class Forge implements Sample {
       this.drone.f.frequency.setTargetAtTime(120 + 2200 * heat * heat + (inp.pointers.length ? 300 : 0), now, 0.3);
       this.drone.oscs.forEach((o, i) => o.frequency.setTargetAtTime(hz(33 + (i === 2 ? 12 : 0) + 7 * heat), now, 0.5));
       this.roar.f.frequency.setTargetAtTime(150 + 1800 * heat, now, 0.4);
-      this.roar.g.gain.setTargetAtTime(0.02 + 0.08 * heat, now, 0.4);
+      this.roar.g.gain.setTargetAtTime(0.03 + 0.08 * heat + Math.min(0.15, tiltSpeed * 0.03), now, 0.15);
       this.beat -= dt;
       if (this.beat <= 0) {
         this.beat = st.longWait ? 0.45 : 1.3 - 0.85 * heat;

@@ -124,24 +124,41 @@ export default entry({
     const dog = ctx.picture.figure === "pet";
     const data = portrait(dog);
     const pad = sound.drone(146.83),
-      fifth = sound.drone(220);
+      fifth = sound.drone(220),
+      string = sound.drone(440, "triangle");
     const scale = [293.66, 369.99, 440, 554.37, 587.33, 739.99, 880, 1108.73];
     let next = 0,
       index = 0,
       last = -1;
     function harp(i: number, delay = 0) {
       const hz = scale[i % scale.length];
-      sound.note(hz, 0.061, 1.55, delay, hz * 1.001, "triangle");
-      sound.note(hz * 2.003, 0.021, 0.86, delay + 0.024);
+      sound.note(hz, 0.113, 1.55, delay, hz * 1.001, "triangle");
+      sound.note(hz * 2.003, 0.038, 0.86, delay + 0.024);
     }
     return {
       data,
       update(
-        { t, input, speed, down, progress, reveal, reward, finale, longWait },
+        {
+          t,
+          input,
+          speed,
+          down,
+          progress,
+          reveal,
+          reward,
+          finale,
+          lean,
+          effort,
+          overtime,
+        },
         u,
       ) {
         u[0] = Number(dog);
-        u[1] = Number(longWait);
+        const pull = Math.min(1, Math.hypot(lean.x, lean.y));
+        string(
+          440 * 2 ** ((5 * lean.x - 7 * lean.y) / 12),
+          (0.021 + 0.053 * pull + 0.012 * effort) * (1 - reveal),
+        );
         u[2] = input.shake;
         pad(146.83, (0.049 + 0.014 * Math.sin(t * 1.1)) * (1 - reveal));
         fifth(220.3 + speed * 1.4, (0.02 + progress * 0.03) * (1 - reveal));
@@ -166,17 +183,26 @@ export default entry({
           harp(
             [0, 2, 1, 3, 2, 0, 3, 1][index++ % 8] + Math.floor(progress * 4),
           );
-          next = t + (index % 4 ? 1.09 : 2.18) * (1.24 - progress * 0.51);
+          if (overtime && index % 2) harp(6, 0.22);
+          next =
+            t +
+            (index % 4 ? 1.09 : 2.18) *
+              (1.24 - progress * 0.51 - 0.16 * effort);
         }
       },
     };
   },
   shared: `
 float focus(){return smoothstep(.01,.87,P);}
-float extent(){return min(1.005,.924+.111*(A.y-1.));}
+// Side lean banks the bust around the shoulders. Pitch pulls it
+// through the loose threads, which move faster in the foreground.
+float extent(){return min(1.,.91+.15*(A.y-1.))*(1.-.17*tilt.y-.09*abs(tilt.x));}
 vec2 local(vec2 q){
-  return (q-tilt*.028-vec2(0.,.014*sin(T*1.7)))/extent();
+  vec2 shift=vec2(.105*tilt.x,.14*tilt.y*min(A.y,1.3)+.012*sin(T*1.7));
+  return rot(.46*tilt.x)*(q-shift)/extent();
 }
+// The hair and the ear end at different heights in the two paths.
+float seam(){return mix(-.46,mix(.418,.443,params.x),P);}
 vec2 lines(vec2 q){
   vec2 st=vec2(q.x,-q.y)+.5;
   vec3 v=texture(extra,st).rgb;
@@ -206,6 +232,7 @@ void drive(vec2 v,inout vec2 force,inout float source){
   grad=rot(-atan(z.y,z.x+.0001)+atan(q.y,q.x+.0001))*grad;
   force=-grad*clamp(d*13.,-1.,1.)*(.64+.55*f)+perp(grad)*.66+eddy(q)*9.;
   source=.85*gauss(d*36.)*(.4+n(z*8.-T*.58));
+  source+=gauss((q.y-seam())*34.)*gauss(q.x*3.)*2.4;
   for(int i=0;i<4;i++){
     float a=T*.66+float(i)*1.571;
     vec2 seed=.36*vec2(cos(a),sin(a*1.57))*(1.35-.44*f);
@@ -226,7 +253,15 @@ vec3 paint(float ink,vec2 v){
     z+=delta*.74*exp2(-sq(delta)*22.);
   }
   float flash=pulse(p);
-  z+=flash*(q-hit/span)*.082;
+  z+=flash*(q-local(hit))*.082;
+  // The untwisted profile stays legible even when the loose gold
+  // is still in a vortex. A shuttle works across the current row.
+  vec2 guide=q+clamp(z-q,vec2(-.04),vec2(.04))*.13;
+  guide+=params.z*.034*sin(q.yx*13.+T*15.);
+  vec2 shape=lines(guide);
+  float row=q.y-seam()+.006*sin(q.x*24.+T*3.);
+  float woven=1.-smoothstep(-.009,.009,row);
+  float inside=1.-smoothstep(-PX,PX,shape.x);
   vec2 signedLines=lines(z);
   float d=signedLines.x;
   float grit=folds(z*7.-v*.81+vec2(T*.27,0));
@@ -255,23 +290,46 @@ vec3 paint(float ink,vec2 v){
   float hair=0.;
   for(int i=0;i<3;i++){
     float k=float(i);
-    float h=q.y-.31+k*.26+q.x*.31+.17*sin(6.*q.x+T*1.4+k*2.)+.049*warp-v.y*.075;
+    float h=q.y-.31+k*.26+q.x*(.31+tilt.y*.72)-tilt.x*.25+.17*sin(6.*q.x+T*1.4+k*2.)+.049*warp-v.y*.075;
     float ribbon=.5+.5*cos(h*326.+k+q.x*27.);
     hair+=gauss(h*17.)*(.09+pow(ribbon,5.))*(.6+.4*sin(T*3.+k*2.+q.x*11.));
   }
   energy+=hair*(1.-smoothstep(-.31,-.02,q.x))*(1.25-.59*f);
-  energy+=flash*.73+.065*gauss(length(q)*2.3);
-  vec3 col=gold(energy)+vec3(.014,.008,.018);
-  float stars=motes(p-v*.14,12.,.44)+.5*motes(q,23.,.83);
-  col+=vec3(1.,.68,.31)*stars*(.54+ink+params.y*.53);
+  float rim=gauss(shape.x/(.002+PX));
+  float needle=gauss(row/(.003+PX));
+  float glow=exp2(-abs(row)*38.);
+  float reach=exp2(-max(0.,shape.x)*31.);
+  float thread=.5+.5*cos(guide.y*271.+warp*6.+guide.x*19.);
+  float relief=gauss(shape.y/(.003+PX));
+  float metal=.57+grit*.81+thread*.23+.45*exp2(-abs(shape.x)*22.);
+  metal*=1.-.76*relief;
+  float intensity=energy*mix(.63,.16,inside);
+  intensity+=rim*(.38+1.51*woven)+woven*inside*metal;
+  intensity+=reach*(needle*1.55+glow*.7)+flash*.85+.035*gauss(length(q)*2.3);
+  vec3 col=gold(intensity)+vec3(.014,.008,.018);
+  float shuttle=q.x-.34*sin(T*3.7);
+  col+=mix(vec3(1.,.91,.67),ice,.67)*reach*(needle*.91+glint(vec2(shuttle,row)*.72));
+  float stars=motes(p-v*.14-tilt*.29,12.,.44)+.5*motes(q,23.,.83);
+  col+=vec3(1.,.68,.31)*stars*(.54+ink+EFFORT*.6);
   vec2 eye=mix(vec2(.15,.142),vec2(.135,.107),params.x);
   float blink=pow(.5+.5*cos(T*1.67),9.);
-  float star=glint((z-eye)*.72)*f*(.95+blink);
+  float star=glint((guide-eye)*.72)*woven*(.95+blink);
   col+=mix(vec3(1.,.74,.34),ice,blink)*star;
   col+=ice*flash*.42;
+  // Re-polish the completed threads in travelling bands. In overtime
+  // a second set of blue filaments races along the outside of the bust.
+  if(EFFORT>0.){
+    float polish=q.y-.48*sin(T*1.73)+q.x*.47+.06*warp;
+    col+=EFFORT*vec3(1.,.73,.37)*woven*gauss(polish*12.)*(inside*.57+rim+relief);
+    if(OVERTIME>0.){
+      float path=shape.x-.047-.022*sin(17.*q.y+T*4.+q.x*8.);
+      float chase=.5+.5*cos(12.*q.y-8.*q.x-T*5.);
+      col+=ice*OVERTIME*(.2+chase)*(gauss(path*246.)+.32*gauss(path*42.)+.55*fil*reach);
+    }
+  }
   if(charm<3. && R==0.){
     float pop=smoothstep(0.,.35,charm)*(1.-smoothstep(2.33,3.,charm));
-    vec2 at=vec2(.031,min(.5*A.y-.096,.54*span)+.013*sin(T*5.));
+    vec2 at=vec2(.031+.27*tilt.x,min(.5*A.y-.096,.54*span+.13*tilt.y)+.013*sin(T*5.));
     vec2 jewel=rot(-.18-.09*sin(T*3.))*(p-at)/max(.01,pop);
     jewel.x=abs(jewel.x);
     // Three tips, a rolled brim and a glint on each finial.

@@ -15,16 +15,28 @@ function tank() {
   const step = 1 / 120;
   let carry = 0,
     lean = 0,
-    leanSpeed = 0;
+    leanSpeed = 0,
+    pitch = 0,
+    pitchSpeed = 0;
   function kick(at: number, strength: number, spread: number) {
     for (let i = 0; i < width; i++) {
       const x = ((i + 0.5) / width - at) / spread;
       speed[i] += strength * (1 - 2 * x * x) * Math.exp(-x * x);
     }
   }
-  function update({ input, dt, progress, aspect, t, longWait, shake }: Beat) {
-    const { tilt, pointers, downs, longPress } = input;
-    const gravity = 0.92 + tilt.y * 0.24;
+  function update({
+    input,
+    dt,
+    progress,
+    aspect,
+    t,
+    lean: tilt,
+    overtime,
+    effort,
+    shake,
+  }: Beat) {
+    const { pointers, downs, longPress } = input;
+    const gravity = 0.99 + tilt.y * 0.18;
     for (const pt of downs) kick(pt.x, -1.82, 0.079);
     for (const pt of input.ups) kick(pt.x, 0.85, 0.058);
     if (longPress) kick(longPress.x, 3.7, 0.093);
@@ -41,9 +53,14 @@ function tank() {
     const stiffness = ((width * 0.49 * gravity) / Math.max(1, aspect)) ** 2;
     while (carry >= step) {
       carry -= step;
-      leanSpeed += ((tilt.x * 0.42) / gravity - lean) * 64 * step;
-      leanSpeed *= Math.exp(-step * 4.25);
+      // Roll banks the whole surface. Pitch sends the near wall's
+      // crest through the middle and back out to both corners.
+      leanSpeed += (tilt.x * 0.86 - lean) * 225 * step;
+      pitchSpeed += (tilt.y * 0.235 - pitch) * 225 * step;
+      leanSpeed *= Math.exp(-step * 13);
+      pitchSpeed *= Math.exp(-step * 13);
       lean += step * leanSpeed;
+      pitch += step * pitchSpeed;
       for (let i = 0; i < width; i++) {
         const laplace = (y[i - 1] ?? y[i]) + (y[i + 1] ?? y[i]) - 2 * y[i];
         speed[i] += (stiffness * laplace - 11 * y[i] - 2.29 * speed[i]) * step;
@@ -58,28 +75,39 @@ function tank() {
         0.019 * Math.sin(x * 7.4 + t * 2.11) +
         0.012 * Math.sin(x * 13 - t * 2.58) +
         0.006 * Math.sin(x * 21.4 + t * 3.57) +
-        (longWait ? 0.014 * Math.cos(x * 10 - t * 4) : 0);
-      wave[i] = (x - 0.5) * lean + (ripple + y[i]) * scale;
+        effort * 0.021 * Math.cos(x * 10 - t * 4) +
+        overtime * 0.028 * Math.sin(x * 19 + t * 5);
+      wave[i] =
+        (x - 0.5) * lean -
+        pitch * Math.cos(2 * Math.PI * x) +
+        (ripple + y[i]) * scale;
       sum += wave[i];
     }
-    // Use one scale factor for the whole free surface. Even when it hits
-    // the lid or floor, clipping individual peaks cannot change the volume.
-    let gain = 1;
+    // Solve for the waterline after clipping against the lid or floor.
+    // A nearly full tank can still throw all its air into one corner.
+    const clip = (h: number) => Math.max(-progress, Math.min(1 - progress, h));
+    let offset = sum / width;
+    let lo = Infinity,
+      hi = -Infinity;
     for (const h of wave) {
-      const d = h - sum / width;
-      if (d !== 0)
-        gain = Math.min(
-          gain,
-          Math.min(0.499, (d > 0 ? 1 - progress : progress) * 0.96) /
-            Math.abs(d),
-        );
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    if (hi - offset > 1 - progress || lo - offset < -progress) {
+      for (let j = 0; j < 17; j++) {
+        offset = (lo + hi) * 0.5;
+        let excess = 0;
+        for (const h of wave) excess += clip(h - offset);
+        if (excess > 0) lo = offset;
+        else hi = offset;
+      }
     }
     for (let i = 0; i < width; i++) {
-      const code = Math.round(32768 + (wave[i] - sum / width) * gain * 65534);
+      const code = Math.round(32768 + clip(wave[i] - offset) * 32767);
       data.bytes[i * 4] = code >> 8;
       data.bytes[i * 4 + 1] = code & 255;
     }
-    return Math.abs(leanSpeed);
+    return Math.abs(leanSpeed) * 0.47 + Math.abs(pitchSpeed) * 1.57;
   }
   return { data, update };
 }
@@ -94,7 +122,7 @@ export default entry({
     let next = 0,
       pitch = 0,
       tick = 0;
-    function drop(hz: number, delay = 0, amp = 0.065) {
+    function drop(hz: number, delay = 0, amp = 0.11) {
       sound.note(hz * 0.64, amp, 0.22, delay, hz);
       sound.note(hz * 2.17, amp * 0.24, 0.35, delay + 0.016, hz * 2.02);
     }
@@ -111,16 +139,17 @@ export default entry({
           finale,
           reward,
           down,
-          longWait,
+          lean,
+          effort,
+          overtime,
         } = b;
         const roll = water.update(b);
         u[0] = Math.max(u[0] - dt * 0.91, input.shake, reward ? 1 : 0);
         u[1] = Math.min(1, roll + speed);
-        u[2] = Number(longWait);
         const hz = 261.63 * (1 + progress * 0.5);
         glass(
-          hz,
-          (0.01 + 0.021 * u[1] + 0.006 * Math.sin(t * 1.8)) * (1 - reveal),
+          hz * (1.5 - 0.26 * lean.y + 0.12 * lean.x),
+          (0.031 + 0.046 * u[1] + 0.006 * Math.sin(t * 1.8)) * (1 - reveal),
         );
         bowl(hz * 0.5, (0.031 + 0.009 * Math.cos(t * 2.41)) * (1 - reveal));
         if (finale) {
@@ -141,10 +170,13 @@ export default entry({
             drop(
               hz * [1, 1.125, 1.25, 1.5, 1.67, 2, 2.5][i],
               0,
-              down ? 0.082 : 0.044,
+              down ? 0.135 : 0.085,
             );
+            if (overtime && pitch % 2) drop(hz * 2, 0.11, 0.061);
             next =
-              t + (1.21 + 0.39 * Math.sin(t * 4.2)) * (1.5 - progress * 0.77);
+              t +
+              (1.21 + 0.39 * Math.sin(t * 4.2)) *
+                (1.5 - progress * 0.77 - effort * 0.15);
             tick = t;
           }
         }
@@ -155,7 +187,7 @@ export default entry({
 #define fizz params.x
 float sampleHeight(int i){
   vec2 code=texelFetch(extra,ivec2(i,0),0).rg;
-  return (dot(code,vec2(256.,1.))*255.-32768.)/65534.;
+  return (dot(code,vec2(256.,1.))*255.-32768.)/32767.;
 }
 float heightAt(float x){
   float pos=clamp(x*128.-.5,0.,127.);
@@ -200,7 +232,7 @@ vec3 bubbles(vec2 pos,float scale,float speed,float d){
   vec2 tile=floor(q);
   vec2 seed=noise2(tile+.5);
   vec2 z=fract(q)-.25-.5*seed;
-  float radius=.025+.117*pow(seed.x,3.);
+  float radius=(.025+.117*pow(seed.x,3.))*(1.-.61*tilt.y);
   float dist=length(z);
   float ring=gauss((dist-radius)/(.012+PX*scale*.54));
   float light=sat(.48+dot(z,vec2(-.68,.71))/radius);
@@ -216,7 +248,8 @@ vec3 paint(float ink,vec2 v){
   float nd=d*inversesqrt(1.+slope*slope);
   vec2 q=p+.021*v+.012*flash;
   vec2 bend=noise2(q*3.5+vec2(.13,-.22)*T)-.5;
-  vec2 ca=q*5.1+bend*.45+v*.061;
+  // Looking into the bowl magnifies the caustics and bubbles.
+  vec2 ca=(q+tilt*.14)*(5.1+1.93*tilt.y)+bend*.45+v*.061;
   ca.x+=.31*sin(ca.y*1.62+T*1.46);
   ca.y+=.27*sin(ca.x*1.15-T);
   float textureLight=folds(q*4.+bend-T*.14);
@@ -228,7 +261,7 @@ vec3 paint(float ink,vec2 v){
   vec3 col=air;
   if(d>-.008){
     float z=max(d,0.);
-    float net=caustic(ca);
+    float net=LOW>.5 ? gauss((textureLight-.52)*17.)*.52 : caustic(ca);
     float x=q.x+.22*q.y-.17*tilt.x*z+.025*bend.y;
     float beam=n(vec2(x*8.+sin(T*.4),T*.42));
     beam*=.5+.5*n(vec2(x*33.,T*.6));
@@ -240,8 +273,24 @@ vec3 paint(float ink,vec2 v){
     vec3 liquid=gold(light)*vec3(1.,.94,.75);
     liquid*=.61+.39*sun;
     liquid+=vec3(1.,.76,.29)*(.41*net+beam*.46*sun);
-    liquid+=vec3(1.,.78,.44)*(dust+.47*motes(q,27.,1.34))*(.65+fizz+params.z*.39);
-    liquid+=bubbles(p+.034*v,7.,1.15,d);
+    liquid+=vec3(1.,.78,.44)*(dust+.47*motes(q,27.,1.34))*(.65+fizz+EFFORT*.56);
+    liquid+=bubbles(p-tilt*.18+.034*v,7.,1.15,d);
+    // A vent travels across the floor. A second, cooler plume opens
+    // during overtime. Pulses travel up the column and break at the lid.
+    if(EFFORT>0.){
+      float height=uv.y*A.y;
+      float center=.32*sin(T*1.4-height*1.7)+.049*sin(height*12.-T*3.);
+      vec2 plume=vec2(p.x-center+.038*bend.x,height);
+      float cone=gauss(plume.x/(.04+.067*height));
+      float surge=.5+.5*cos(height*14.-T*6.);
+      liquid+=EFFORT*cone*(.39+surge)*(vec3(.64,.45,.18)+bubbles(plume,11.,4.8,d)*2.);
+      if(OVERTIME>0.){
+        plume.x=q.x+center+.06*sin(height*7.+T*3.);
+        float stream=gauss(plume.x/(.065+.055*height));
+        float rush=gauss((fract(height*.68-T*.54)-.5)*5.);
+        liquid+=ice*OVERTIME*stream*(.36+.59*rush+1.93*motes(plume,15.,5.));
+      }
+    }
     if(LOW<.5) liquid+=bubbles(q,14.,2.47,d)*.72;
     col=mix(air,liquid,smoothstep(-PX,PX,nd)*fill);
   }
@@ -255,7 +304,7 @@ vec3 paint(float ink,vec2 v){
   col+=vec3(1.,.84,.49)*gauss(nd*30.)*sparkle*fill;
   // Spray follows the crest. Its short ballistic arcs never form a second surface.
   vec2 trail=vec2(p.x,-d);
-  float activity=.36+params.y*.4+.74*fizz;
+  float activity=.36+params.y*.55+.74*fizz+.37*EFFORT+.38*OVERTIME;
   if(d<0. && d>-.32){
     float lane=uv.x*19.;
     vec2 seed=noise2(vec2(floor(lane),7.)+.5);
