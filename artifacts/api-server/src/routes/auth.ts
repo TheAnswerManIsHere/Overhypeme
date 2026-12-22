@@ -145,6 +145,16 @@ function setBindingCookie(res: Response): string {
   return sha256Hex(value);
 }
 
+/**
+ * The address a Connect was refused for because it is connected to another
+ * account (Issue #2069): readable by Profile, which names it once and clears
+ * it. A cookie, never the page address, so the address stays out of URLs,
+ * history and anything that records them. Only ever the browser's own
+ * just-proven provider address.
+ */
+export const LINK_REFUSED_COOKIE = "oh_link_refused";
+const LINK_REFUSED_COOKIE_MS = 2 * 60 * 1000;
+
 /** Readable by the web app, which moves it into this device's storage and clears it. */
 export function setLastSignInCookie(res: Response, method: SignInMethod): void {
   setSignInCookie(res, LAST_SIGN_IN_COOKIE, method, false);
@@ -357,6 +367,9 @@ async function completeLink(req: Request, res: Response, linkUserId: string, ret
     return;
   }
   const outcome = await db.transaction((tx) => connectUnderProof(tx, linkUserId, req.authSession, claims));
+  if (outcome === "connected_elsewhere" && claims.email) {
+    res.cookie(LINK_REFUSED_COOKIE, claims.email, { ...SIGN_IN_COOKIE, httpOnly: false, maxAge: LINK_REFUSED_COOKIE_MS });
+  }
   linkRedirect(res, returnTo, LINK_RESULT[outcome]);
 }
 
@@ -762,6 +775,11 @@ router.get("/link/:provider", async (req: Request, res: Response) => {
   };
   if (provider === "apple") {
     params.response_mode = "form_post";
+  } else {
+    // Connect is a choice of account: Google shows its list every time rather
+    // than silently using the browser's default Google account (Issue #2069).
+    // Apple has no such parameter; its own page names the Apple ID in use.
+    params.prompt = "select_account";
   }
 
   const redirectTo = _oidcBuildAuthorizationUrl(config, params);

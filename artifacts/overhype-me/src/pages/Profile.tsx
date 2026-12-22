@@ -33,6 +33,7 @@ import { EmailAddressCard } from "@/components/profile/EmailAddressCard";
 import { SignInCard } from "@/components/profile/SignInCard";
 import { SessionCard } from "@/components/profile/SessionCard";
 import { AdminNotificationsCard } from "@/components/profile/AdminNotificationsCard";
+import { connectedElsewhereMessage, takeLinkRefusedAddress } from "@/lib/linkRefusal";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -117,7 +118,6 @@ export default function Profile() {
     if (linkErr) {
       const messages: Record<string, string> = {
         already_linked: "That account is already connected here.",
-        connected_elsewhere: "That account is connected to a different Overhype.me account, so it can't be connected here.",
         reauth_required: "Confirm it's you first, then connect it within 10 minutes.",
         session_changed: "You signed in as someone else while connecting. Please try again.",
         account_state: "Finish setting up your account before connecting a sign-in method.",
@@ -126,7 +126,10 @@ export default function Profile() {
         account_suspended: "This account is suspended.",
         provider_unavailable: "That sign-in method isn't available right now. Try again later.",
       };
-      setLinkError(messages[linkErr] ?? "Failed to link sign-in method. Please try again.");
+      // Connected elsewhere names the refused address, which the server left for this browser (Issue #2069).
+      setLinkError(linkErr === "connected_elsewhere"
+        ? connectedElsewhereMessage(takeLinkRefusedAddress())
+        : messages[linkErr] ?? "Failed to link sign-in method. Please try again.");
       clearReturnParams();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
