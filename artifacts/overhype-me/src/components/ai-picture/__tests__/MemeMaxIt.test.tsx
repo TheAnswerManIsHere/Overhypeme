@@ -5,7 +5,7 @@
 // confirmation naming what changes, "not needed" with "Max it anyway", the work in progress, "Maxed", and a
 // failed redraw that tries again free. The Overhype page's own control carries the size words too (Q108: 1).
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { startMemeMaxIt, startMaxIt, toast } = vi.hoisted(() => ({ startMemeMaxIt: vi.fn(), startMaxIt: vi.fn(), toast: vi.fn() }));
@@ -76,6 +76,22 @@ describe("the owner's Max it (D8)", () => {
     renderControl({ ...idle, sourceKind: "overhype" });
     fireEvent.click(screen.getByTestId("meme-max-it-open"));
     expect(screen.getByTestId("meme-max-it-confirm").textContent).toContain("which maxes that Overhype itself");
+  });
+
+  it("after a failure, \"try again\" sits on the button that can start: the override where only it can, never a greyed one", () => {
+    const failed: MemeMaxIt = { ...idle, state: "source_failed", failure: "Something went wrong while maxing this picture." };
+    renderControl({ ...failed, available: false, reason: "not_needed", canOverride: true });
+    expect(screen.getByTestId("meme-max-it-open").textContent!.trim()).toBe("Max it");
+    expect(screen.getByTestId("meme-max-it-open").hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("meme-max-it-anyway").textContent!.trim()).toBe("Try maxing it anyway again");
+    expect(screen.getByTestId("meme-max-it-failed").textContent).toContain("you can try again");
+    cleanup();
+    renderControl(failed);
+    expect(screen.getByTestId("meme-max-it-open").textContent!.trim()).toBe("Try Max it again");
+    cleanup();
+    renderControl({ ...failed, available: false, reason: "not_needed_final" });
+    expect(screen.getByTestId("meme-max-it-open").textContent!.trim()).toBe("Max it");
+    expect(screen.getByTestId("meme-max-it-failed").textContent).toBe("Something went wrong while maxing this picture. Nothing was changed.");
   });
 
   it("not needed: the notice and \"Max it anyway\", which presses with the override", async () => {

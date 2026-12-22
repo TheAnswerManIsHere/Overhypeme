@@ -91,6 +91,13 @@ describe("the Max it control", () => {
     expect(screen.getByTestId("overhype-max-it-open").textContent).toContain("Try Max it again");
   });
 
+  it("after a failure on a picture that only the override can max, the override is the try-again button", () => {
+    renderMaxIt({ ...idle, run: "failed", failure: "Something went wrong while maxing this picture.", available: false, reason: "not_needed", canOverride: true });
+    expect(screen.queryByTestId("overhype-max-it-open")).toBeNull();
+    expect(screen.getByTestId("overhype-max-it-anyway").textContent!.trim()).toBe("Try maxing it anyway again");
+    expect(screen.getByTestId("overhype-max-it-failed").textContent).toContain("you can try again");
+  });
+
   // #1995, then the UAT of PR #1980: the button stays, greyed with its LEGENDARY badge, and a tap opens the
   // Legendary offer for Max it, as the Private pill's does. Its "?" sits beside it.
   it("a member without Legendary sees Max it greyed out, and a tap opens the Legendary offer for Max it", async () => {
