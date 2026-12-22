@@ -34,7 +34,14 @@ export interface SignInAgainDialogProps {
   providers: readonly ReSignInProvider[];
   onProvider: (provider: ReSignInProvider) => void;
   /** Present when the password proves it; absent hides the field. The opener holds the typed value. */
-  password?: { value: string; onChange: (value: string) => void; submitLabel: string; onSubmit: () => void } | null;
+  password?: {
+    value: string;
+    onChange: (value: string) => void;
+    submitLabel: string;
+    onSubmit: () => void;
+    /** "create": an account with no way to sign in again makes its first password here (Issue #2050, Q1: 2). */
+    mode?: "confirm" | "create";
+  } | null;
   busy: boolean;
   error?: string;
   /** Prefix of every test id: `<prefix>`, `<prefix>-google`, `<prefix>-password`, `<prefix>-submit`. */
@@ -69,13 +76,14 @@ export function SignInAgainDialog({ open, onClose, description, providers, onPro
               onSubmit={(e) => { e.preventDefault(); if (value !== "" && !busy) password.onSubmit(); }}
             >
               <label htmlFor={fieldId} className="block text-xs font-bold text-muted-foreground uppercase tracking-wide">
-                {providers.length > 0 ? "Or your password" : "Your password"}
+                {password.mode === "create" ? "Create a password" : providers.length > 0 ? "Or your password" : "Your password"}
               </label>
               <div className="relative">
                 <input
                   id={fieldId}
                   type={show ? "text" : "password"}
-                  autoComplete="current-password"
+                  autoComplete={password.mode === "create" ? "new-password" : "current-password"}
+                  minLength={password.mode === "create" ? 8 : undefined}
                   value={value}
                   onChange={(e) => password.onChange(e.target.value)}
                   className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground focus:border-primary transition-colors"
@@ -90,6 +98,7 @@ export function SignInAgainDialog({ open, onClose, description, providers, onPro
                   {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {password.mode === "create" && <p className="text-xs text-muted-foreground">At least 8 characters. You can sign in with it from now on.</p>}
               <Button type="submit" className="w-full" disabled={value === "" || busy} data-testid={submitTestId ?? `${testId}-submit`}>
                 {busy ? <BusyLabel>Signing in…</BusyLabel> : password.submitLabel}
               </Button>

@@ -143,6 +143,35 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the return's methods arrive
   }, [methods]);
 
+  /**
+   * An account with no password and no Google or Apple has no way to sign in
+   * again, so it makes its first password here (Issue #2050; David, Q1: 2),
+   * which then proves it's you exactly as any password does: who may connect
+   * is unchanged (hasConnectProof, routes/auth.ts).
+   */
+  async function createPasswordThenConnect() {
+    if (!proving) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`${BASE_URL}api/auth/set-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ newPassword: password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), TRY_AGAIN)); return; }
+      onChanged?.();
+    } catch (err) {
+      setError(failureCopy(err, TRY_AGAIN));
+      return;
+    } finally {
+      setBusy(false);
+    }
+    await submitPassword();
+  }
+
   async function submitPassword() {
     if (!proving) return;
     setBusy(true);
@@ -274,32 +303,27 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
         ))}
       </div>
 
-      {proving && !noWayToProve && (
+      {proving && (
         <SignInAgainDialog
           open
           onClose={() => { setProving(null); setPassword(""); setError(""); }}
-          description={`To connect ${PROVIDER_NAME[proving.provider]}, confirm it's you.`}
           providers={methods.hasPassword ? [] : reSignInWith}
           onProvider={proveWithProvider}
-          password={methods.hasPassword ? { value: password, onChange: setPassword, submitLabel: `Sign in and connect ${PROVIDER_NAME[proving.provider]}`, onSubmit: () => { void submitPassword(); } } : null}
+          description={noWayToProve
+            ? `To connect ${PROVIDER_NAME[proving.provider]}, first create a password for this account. That password confirms it's you.`
+            : `To connect ${PROVIDER_NAME[proving.provider]}, confirm it's you.`}
+          password={methods.hasPassword
+            ? { value: password, onChange: setPassword, submitLabel: `Sign in and connect ${PROVIDER_NAME[proving.provider]}`, onSubmit: () => { void submitPassword(); } }
+            : noWayToProve
+              ? { value: password, onChange: setPassword, mode: "create", submitLabel: `Create password and connect ${PROVIDER_NAME[proving.provider]}`, onSubmit: () => { void createPasswordThenConnect(); } }
+              : null}
           busy={busy}
           error={error}
           testId="sign-in-connect-proof"
         />
       )}
 
-      {proving && noWayToProve && (
-        <div className="border border-border rounded-sm p-4 space-y-3" data-testid="sign-in-connect-resign">
-          <p className="text-sm text-foreground">
-            To connect {PROVIDER_NAME[proving.provider]}, confirm it's you: sign in again, then press Connect within 10 minutes.
-          </p>
-          <div className="flex gap-3">
-            <Button variant="outline" size="sm" onClick={() => setProving(null)}>Cancel</Button>
-          </div>
-        </div>
-      )}
-
-      {error && !(proving && !noWayToProve) && <p className="text-xs text-destructive font-medium" role="alert">{error}</p>}
+      {error && !proving && <p className="text-xs text-destructive font-medium" role="alert">{error}</p>}
       {success && (
         <div className="flex items-center gap-3 bg-green-500/20 border border-green-500/40 rounded-sm p-3">
           <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />

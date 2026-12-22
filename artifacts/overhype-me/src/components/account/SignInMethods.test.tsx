@@ -126,4 +126,21 @@ describe("SignInMethods", () => {
     await waitFor(() => expect(location.href).toMatch(/api\/link\/google\?returnTo=%2Fprofile%23account$/));
     expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/api\/auth\/connect-proof$/), expect.objectContaining({ method: "POST", body: JSON.stringify({ password: "hunter22" }) }));
   });
+
+  it("an account with no way to sign in again creates its first password in the dialog, which then proves it and connects (Q1: 2)", async () => {
+    const posts: Array<[string, unknown]> = [];
+    const { location } = stubAccount({ hasPassword: false, hasConnectProof: false, identities: [] }, (url, body) => {
+      posts.push([url.replace(/^.*api\//, ""), body]);
+      return { ok: true, status: 200, json: async () => ({}) } as unknown as Response;
+    });
+    render(<SignInMethods accountId="acct-1" hasPassword={false} />);
+    fireEvent.click(await screen.findByTestId("sign-in-connect-google"));
+    const dialog = await screen.findByTestId("sign-in-connect-proof");
+    expect(dialog.textContent).toMatch(/create a password/i);
+    expect(screen.queryByTestId("sign-in-connect-proof-google")).toBeNull();
+    fireEvent.change(screen.getByTestId("sign-in-connect-proof-password"), { target: { value: "brand-new-pw" } });
+    fireEvent.click(screen.getByTestId("sign-in-connect-proof-submit"));
+    await waitFor(() => expect(location.href).toMatch(/api\/link\/google\?returnTo=%2Fprofile%23account$/));
+    expect(posts).toEqual([["auth/set-password", { newPassword: "brand-new-pw" }], ["auth/connect-proof", { password: "brand-new-pw" }]]);
+  });
 });
