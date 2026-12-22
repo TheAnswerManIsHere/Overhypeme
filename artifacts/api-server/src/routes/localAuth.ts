@@ -548,6 +548,14 @@ router.post("/auth/verify-email", (req: Request, res: Response) => {
   return verifyEmail(req, res, body.token, body.password);
 });
 
+function refuseDeadLink(res: Response): void {
+  res.status(400).json(memberRefusal("This verification link is invalid or has expired."));
+}
+
+function answerAlreadyVerified(res: Response): void {
+  res.status(200).json({ status: "already_verified", message: "Email already verified." });
+}
+
 async function verifyEmail(req: Request, res: Response, token: unknown, password: string | undefined): Promise<void> {
   if (!token || typeof token !== "string") {
     res.status(400).json({ error: "Invalid or missing token" });
@@ -564,12 +572,12 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
     .limit(1);
 
   if (!record) {
-    res.status(400).json(memberRefusal("This verification link is invalid or has expired."));
+    refuseDeadLink(res);
     return;
   }
 
   if (record.usedAt !== null) {
-    res.status(200).json({ status: "already_verified", message: "Email already verified." });
+    answerAlreadyVerified(res);
     return;
   }
 
@@ -595,11 +603,11 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
     // cancellation may have ended it since the read above (Issue #2083).
     const outcome = await confirmEmailChange(record);
     if (outcome === "gone") {
-      res.status(400).json(memberRefusal("This verification link is invalid or has expired."));
+      refuseDeadLink(res);
       return;
     }
     if (outcome === "used") {
-      res.status(200).json({ status: "already_verified", message: "Email already verified." });
+      answerAlreadyVerified(res);
       return;
     }
   } else {

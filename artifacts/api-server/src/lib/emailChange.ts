@@ -25,7 +25,7 @@ async function lockAccount(tx: Tx, userId: string): Promise<{ email: string | nu
 export async function startEmailChange(
   userId: string,
   link: { tokenHash: string; expiresAt: Date; newEmail: string },
-  otherUpdates: Partial<typeof usersTable.$inferInsert> = {},
+  otherUpdates: Partial<typeof usersTable.$inferInsert>,
 ): Promise<{ currentEmail: string | null } | null> {
   return db.transaction(async (tx) => {
     const account = await lockAccount(tx, userId);

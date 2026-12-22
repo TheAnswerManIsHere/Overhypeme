@@ -28,8 +28,8 @@ import { getViewerReactions, holdsCounted, reactionFields, ownsItem } from "../l
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
-import crypto from "crypto";
 import { sendEmail, buildEmailChangeVerificationEmail, buildEmailChangeRequestedEmail } from "../lib/email";
+import { VERIFY_TTL_MS, newLinkToken } from "../lib/accountEmails";
 import { cancelEmailChange, startEmailChange } from "../lib/emailChange";
 import bcrypt from "bcryptjs";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
@@ -356,9 +356,8 @@ router.patch("/users/me", async (req: Request, res: Response) => {
 
   // nsfwModeEnabled is withdrawn (launch Phase 5, S13): ignored if sent.
 
-  let emailVerificationPending = false;
-  /** The change to save with the rest of the profile, and its link's own secret. */
-  let change: { newEmail: string; rawToken: string } | null = null;
+  /** The address asked for, saved with the rest of the profile. */
+  let newEmail: string | null = null;
 
   if (email !== undefined) {
     if (typeof email !== "string" || !email.includes("@")) {
@@ -415,19 +414,18 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       res.status(409).json(memberRefusal("Email is already in use"));
       return;
     }
-    change = { newEmail: emailNormalized, rawToken: crypto.randomBytes(32).toString("hex") };
-    emailVerificationPending = true;
+    newEmail = emailNormalized;
   }
 
-  if (change) {
-    const { newEmail, rawToken } = change;
+  if (newEmail) {
+    const link = newLinkToken();
     const saved = await startEmailChange(userId, {
       newEmail,
-      tokenHash: crypto.createHash("sha256").update(rawToken).digest("hex"),
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      tokenHash: link.hash,
+      expiresAt: new Date(Date.now() + VERIFY_TTL_MS),
     }, updates);
     if (!saved) { res.status(401).json({ error: "Unauthorized" }); return; }
-    const verification = buildEmailChangeVerificationEmail(newEmail, `${getSiteBaseUrl()}/verify-email?token=${rawToken}`);
+    const verification = buildEmailChangeVerificationEmail(newEmail, `${getSiteBaseUrl()}/verify-email?token=${link.raw}`);
     sendEmail({ to: newEmail, kind: "email_change_verification", ...verification }).catch((err) => {
       logger.error({ err }, "[users] Failed to send email change verification");
     });
@@ -443,7 +441,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
     await db.update(usersTable).set(updates).where(eq(usersTable.id, userId));
   }
 
-  res.json({ success: true, emailVerificationPending });
+  res.json({ success: true, emailVerificationPending: newEmail !== null });
 });
 
 // POST /users/me/email-change/cancel — the member changed their mind (Issue

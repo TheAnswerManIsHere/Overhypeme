@@ -17,6 +17,7 @@ import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { READ_ONLY_CONFIG_KEY, __resetReadOnlyForTests, setReadOnly } from "../lib/readOnlyMode.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const PREFIX = "t-emcancel-";
@@ -91,20 +92,11 @@ async function inOrder(m: Member, first: () => PromiseLike<Response>, second: ()
     await gate;
   });
   await holding;
-  const waiters = async (n: number) => {
-    const deadline = Date.now() + 20_000;
-    for (;;) {
-      const { rows } = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
-      if (rows[0]!.n >= n) return;
-      if (Date.now() > deadline) throw new Error(`${rows[0]!.n} of ${n} requests reached the account's lock`);
-      await new Promise((r) => setTimeout(r, 25));
-    }
-  };
   try {
     const a = Promise.resolve(first());
-    await waiters(1);
+    await waitForLockWaiters(1);
     const b = Promise.resolve(second());
-    await waiters(2);
+    await waitForLockWaiters(2);
     release();
     await held;
     return await Promise.all([a, b]);

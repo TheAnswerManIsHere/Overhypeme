@@ -212,7 +212,6 @@ export function EmailAddressCard({ profile, onAccountChanged }: { profile: UserP
 
   async function cancelChange() {
     if (cancelling || saving) return;
-    const shownPending = profile.pendingEmail;
     setCancelling(true);
     setCancelNote(null);
     const result = await cancelEmailChange(profile.id);
@@ -226,7 +225,7 @@ export function EmailAddressCard({ profile, onAccountChanged }: { profile: UserP
       queryClient.setQueryData<UserProfile>(getGetMyProfileQueryKey(), (p) =>
         p && p.id === profile.id ? { ...p, email: result.email, pendingEmail: null } : p);
     }
-    setCancelNote({ failed: result.kind === "failed", text: cancelOutcomeText(result, shownPending) });
+    setCancelNote({ failed: result.kind === "failed", text: cancelOutcomeText(result, profile.pendingEmail) });
     setCancelling(false);
     if (result.kind === "otherAccount") onAccountChanged?.();
     await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });

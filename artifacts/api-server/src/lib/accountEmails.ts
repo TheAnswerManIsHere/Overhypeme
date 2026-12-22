@@ -8,10 +8,10 @@ import { buildEmailChangeVerificationEmail, buildEmailVerificationEmail, buildPa
 import { getSiteBaseUrl } from "./siteUrl";
 import type { DbTransaction as Tx } from "./auth";
 
-const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
 
-function newLinkToken(): { raw: string; hash: string } {
+export function newLinkToken(): { raw: string; hash: string } {
   const raw = crypto.randomBytes(32).toString("hex");
   return { raw, hash: crypto.createHash("sha256").update(raw).digest("hex") };
 }
