@@ -1749,7 +1749,7 @@
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/forgot-password": "355faa551cc3b011813d7f83468e69c39fc1352454e27acaafe750f6e1a2197d",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
-        "artifacts/overhype-me/src/components/profile/SignInCard.tsx": "16dd275a5b7032d40e76f3273cb201ab9502b40c934792ec937afa096f8e4dbd",
+        "artifacts/overhype-me/src/components/profile/SignInCard.tsx": "baaad77696bd45e2c90298f3fd2e830115a6bb201512282f8e74ae20e501f8f0",
         "artifacts/overhype-me/src/pages/ForgotPassword.tsx": "1297abef9c02ac9580b4d3c8e106633d310b9335ecb148f00ba8530a7213d1d9",
         "artifacts/overhype-me/src/pages/ResetPassword.tsx": "b6b2cefd70300accd112bfe6327e51f043acb406fce0d8048da17bdffef9a918"
       }
@@ -1859,7 +1859,7 @@
       "text": "48b010f8ef3bf4e09caa27133e0df44f00e92034c3cc40dcf099ef08a309cf3b",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "40d25862f70de81ba782fc735138ede9e0629e4f80794fcbe121659a22d5318e",
-        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "71a93dcb2f135557d000f53518ab9bd06e0d9283c6d4648f9c61a633b84faeba",
+        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "cc10fbe8d4e805535e17544c42dd6fde691e2760ce4c12b8cf354e88927dc468",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "bbb7ffc6b58467bf4a69ce7132243f9802ca50638fd8845b5d8945b3896937da",
         "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "d32116962207ed989d68f482251d14c83506726c277aeda21205a09388f849e3"
       }
@@ -1879,8 +1879,8 @@
         "artifacts/api-server/src/lib/signInIdentities.ts#disconnectSignInMethod": "f49b682ddfbabe404df3357d3fc7c596a333e200212f8853e61becf7d15bdab9",
         "artifacts/api-server/src/routes/auth.ts#DELETE /auth/unlink-provider": "d9a00e7a90983da591cccf1d61efe3bb3d48de91140597381aabd1a864e11889",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
-        "artifacts/overhype-me/src/components/account/SignInMethods.tsx": "276c858201eb18d431000d6ccbad5f49e394ec73be246dbd53a33870bdf22705",
-        "artifacts/overhype-me/src/components/profile/SignInCard.tsx": "16dd275a5b7032d40e76f3273cb201ab9502b40c934792ec937afa096f8e4dbd"
+        "artifacts/overhype-me/src/components/account/SignInMethods.tsx": "8e0ab716ba5b03f729f841c4fdf7ca31bc559dd262136280ba7c0b52881cf1ad",
+        "artifacts/overhype-me/src/components/profile/SignInCard.tsx": "baaad77696bd45e2c90298f3fd2e830115a6bb201512282f8e74ae20e501f8f0"
       }
     },
     "help/your-profile.md#What is my handle and public page?": {
