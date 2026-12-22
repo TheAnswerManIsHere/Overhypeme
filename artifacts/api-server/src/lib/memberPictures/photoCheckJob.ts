@@ -1,5 +1,5 @@
 /**
- * @purpose The job that runs a member photo's subject check (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1), admitted by lib/photoSubjectCheck.ts when a photo is ingested, by a member's Check again, or by the backfill: it prepares the photo, runs the paid vision check under the member's budget gate (or reads a current stored analysis), and writes the verdict and the 'checked' state in one committed update, or 'failed'. One run per admitted request, never repeated automatically: a run taken back from a stopped holder records 'failed' without a call.
+ * @purpose The job that runs a member photo's subject check (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1), admitted by lib/photoSubjectCheck.ts when a photo is ingested, by a member's Check again, or by the backfill: it prepares the photo, runs the paid vision check (or reads a current stored analysis), and writes the verdict and the 'checked' state in one committed update, or 'failed'. One run per admitted request, never repeated automatically: a run taken back from a stopped holder records 'failed' without a call.
  * @subsystem studio
  */
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
@@ -9,7 +9,8 @@ import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 import { registerJobHandler, type JobHandler } from "../asyncJobs";
 import { logger } from "../logger";
-import { isAiPaused } from "../costLedger/pause";
+import { aiPauseReasonOf, isAccountReason, isAiPaused } from "../costLedger/pause";
+import { nextUtcDay } from "../costLedger/record";
 import { PHOTO_SUBJECT_CHECK_QUEUE, SUBJECT_CHECK_LIMIT_MS, admitSubjectCheck, needsSubjectCheck, verdictOf, type AdmittedSubjectCheck } from "../photoSubjectCheck";
 import { analyzeMemberPhoto } from "./command";
 
@@ -52,8 +53,14 @@ export async function runPhotoSubjectCheck(check: AdmittedSubjectCheck): Promise
   } catch (err) {
     // Paused (launch Phase 11, increment 4): nothing was checked, and the
     // photo stays pending for this very check. The queue puts the job back to
-    // wait and runs it after the resume; the backfill settles it itself.
-    if (isAiPaused(err)) throw err;
+    // wait and runs it after the resume; the backfill settles it itself. When
+    // it is this account that is stopped, the queue runs it when the next UTC
+    // day starts, and the photo says so, so it never reads as abandoned and is
+    // not offered again meanwhile (Issue #2071).
+    if (isAiPaused(err)) {
+      if (isAccountReason(aiPauseReasonOf(err))) await settle(check, { subjectCheckDeferredUntil: nextUtcDay() });
+      throw err;
+    }
     logger.warn({ err, objectPath }, "[photo-subject-check] the check could not run");
     await settle(check, { subjectCheckState: "failed" }).catch(() => undefined);
     return "failed";
@@ -83,7 +90,7 @@ export const photoSubjectCheckHandler: JobHandler = {
   },
 };
 
-/** The photo check's estimated price per photo, as the budget gate prices it. */
+/** The photo check's estimated price per photo. */
 export const PHOTO_CHECK_USD = 0.002;
 
 export interface SubjectCheckBackfillCounts {
@@ -131,6 +138,12 @@ export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd
       counts[admitted ? await runPhotoSubjectCheck(admitted) : "skipped"] += 1;
     } catch (err) {
       if (!isAiPaused(err) || !admitted) throw err;
+      // One account's stop is no reason to stop the run: its photo waits for a later one.
+      if (isAccountReason(aiPauseReasonOf(err))) {
+        await settle(admitted, { subjectCheckState: "failed", subjectCheckDeferredUntil: null }).catch(() => undefined);
+        counts.skipped += 1;
+        continue;
+      }
       // Paused: this photo was not checked. It reads as failed, for Check
       // again or the next run (it is still selected), and the run stops here:
       // the backfill is resumable, so a run after the resume checks the rest.

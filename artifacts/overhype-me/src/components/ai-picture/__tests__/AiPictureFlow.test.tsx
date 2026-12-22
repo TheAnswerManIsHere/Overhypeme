@@ -447,6 +447,34 @@ describe("the Overhype page", () => {
     expect(sent()[1]!["requestId"], "a refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
   });
 
+  it("this account's own stop: the 503 is final, in its own words (Issue #2071)", async () => {
+    const message = "Your account has used an unusual amount of AI today, so new AI work is paused until tomorrow. Your Hypium is untouched.";
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "ai_account_stopped", message, memberMessage: message }] : undefined));
+    renderFlow();
+    await ready();
+    fireEvent.click(confirm());
+    expect((await screen.findByRole("alert", {}, S)).textContent).toBe(message);
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(2), S);
+    expect(sent()[1]!["requestId"], "a refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
+  });
+
+  it("a photo whose check waits for the account's stop to lift says so: no spinner, no Check again, no polling (Issue #2070)", async () => {
+    let reads = 0;
+    stub((url) => {
+      if (!url.startsWith("/api/users/me/uploads/subject-check")) return undefined;
+      reads += 1;
+      return { subjectCheck: { state: "pending", waitingUntil: new Date(Date.now() + 6 * 60 * 60_000).toISOString() } };
+    });
+    renderFlow();
+    expect((await screen.findByTestId("ai-picture-photo-waiting", {}, S)).textContent).toContain("We'll check this photo when AI work resumes for your account.");
+    expect(screen.queryByText(/Checking your photo/)).toBeNull();
+    expect(screen.queryByTestId("ai-picture-check-again")).toBeNull();
+    await new Promise((r) => setTimeout(r, 3_300));
+    expect(reads).toBe(1);
+  });
+
   it("a photo whose size can't be read: the 503 shows the size line against the photo, never the unsure line, and the next try is a new request (PR #2025, round 1)", async () => {
     const message = "We couldn't read this photo's size. Try again.";
     stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "photo_size_unreadable", message, memberMessage: message }] : undefined));

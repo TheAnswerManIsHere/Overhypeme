@@ -135,6 +135,11 @@ export function utcDay(d: Date): string {
 
 export const DAY_MS = 24 * 60 * 60_000;
 
+/** When the UTC day after `d`'s starts: an account's daily stop lifts then. */
+export function nextUtcDay(d: Date = new Date()): Date {
+  return new Date(Date.parse(`${utcDay(d)}T00:00:00.000Z`) + DAY_MS);
+}
+
 /** A YYYY-MM-DD day, as the ledger writes one. */
 export const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 

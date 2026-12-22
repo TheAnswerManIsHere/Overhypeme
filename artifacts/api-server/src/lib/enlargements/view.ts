@@ -18,6 +18,7 @@ const FAILURE_WORDS: Record<string, string> = {
   [ENLARGEMENT_FAILURES.refused]: "The upscaler wouldn't enlarge this picture.",
   [ENLARGEMENT_FAILURES.outputRefused]: "The larger picture didn't pass our checks, so it wasn't kept.",
   [ENLARGEMENT_FAILURES.paused]: "AI work was paused while this picture was being maxed.",
+  [ENLARGEMENT_FAILURES.accountStopped]: "Your account's AI work was paused while this picture was being maxed.",
   [ENLARGEMENT_FAILURES.spendRefused]: "Your account has reached its limit on AI work for now.",
 };
 const GENERIC_FAILURE = "Something went wrong while maxing this picture.";

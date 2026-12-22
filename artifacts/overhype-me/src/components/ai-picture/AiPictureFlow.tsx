@@ -8,7 +8,7 @@
  * Loading goes through the query layer, with one automatic retry and a Try
  * again that keeps every choice (Issue #1315).
  */
-import { PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
+import { PHOTO_TOO_SMALL_MESSAGE, isAiAccountRefusal } from "@workspace/api-zod";
 import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -89,6 +89,8 @@ export interface AiPictureFlowProps {
 
 const POLL_MS = 2500;
 const PHOTO_POLL_MS = 3000;
+/** A photo whose check waits because its account's AI work is stopped (Issue #2071). */
+const PHOTO_WAITS = "We'll check this photo when AI work resumes for your account.";
 const PET_LINE = "Pet detected! So cute - Now tell us their name so we can Overhype them.";
 
 function newRequestId(): string {
@@ -241,12 +243,19 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     retry: 1,
     // A stored answer does not change on its own: only a pending one is read
     // again, and the server reads a pending too old to finish as failed, so
-    // the polling ends (plan §1).
+    // the polling ends (plan §1). One waiting for its account's daily stop to
+    // lift is not running, so it is read next when it is due.
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    refetchInterval: (q) => (q.state.data?.state === "pending" ? PHOTO_POLL_MS : false),
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      if (d?.state !== "pending") return false;
+      return d.waitingUntil ? Math.max(PHOTO_POLL_MS, Date.parse(d.waitingUntil) - Date.now()) : PHOTO_POLL_MS;
+    },
   });
   const check: StoredSubjectCheck | null = photoCheck.data ?? null;
+  // Put back on purpose (Issue #2071): nothing is running, and asking again would not help.
+  const waitingForTomorrow = check?.state === "pending" && !!check.waitingUntil;
   const checkAgainMutation = useMutation({
     mutationFn: (key: string) => requestPhotoCheck(key),
     onSuccess: (state, key) => queryClient.setQueryData(pictureKeys.photoCheck(key), state),
@@ -398,6 +407,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (someone && !drawn.name) return "Make it is disabled until you give their name.";
     if (someone && !simplePronouns(drawn.pronouns)) return "Make it is disabled until you pick their pronouns.";
     if (!uploadKey) return someone ? "Make it is disabled until you upload a photo of them." : "Make it is disabled until you choose a photo of you or your pet.";
+    if (waitingForTomorrow) return PHOTO_WAITS;
     if (photoCheck.isPending || check?.state === "pending") return "Make it is disabled while we check your photo shows a person or a pet we can draw…";
     if (photoUnusable) return photoUnusable;
     if (!subject) return cannotOpen ? "We couldn't open this photo to check it. Choose a different photo." : "We couldn't check this photo. Check it again.";
@@ -441,10 +451,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         body: JSON.stringify({ requestId: pending.current.requestId, ...pending.current.body }),
       });
       const body = await res.json().catch(() => null);
-      // Paid AI work is paused (launch Phase 11, increment 4): refused before
+      // Paid AI work is paused (launch Phase 11, increment 4), or this account's is stopped (Issue #2071): refused before
       // admission, so no credit was spent and nothing started. Final, like a 4xx.
       const failure = failureOf(res.status, body);
-      const paused = failure.code === "ai_paused" || failure.code === "AI_PAUSED";
+      const paused = failure.code === "ai_paused" || failure.code === "AI_PAUSED" || isAiAccountRefusal(failure.code);
       // A size refusal is final whatever its status (an unreadable size answers
       // 503): refused before admission, so the next try is a new request for
       // the photo then on screen (PR #2025, round 1).
@@ -632,7 +642,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <MyImagePicker forAi selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
-              {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo shows a person or a pet we can draw…</BusyLabel></p>}
+              {uploadKey && waitingForTomorrow && <p className="text-sm text-muted-foreground" data-testid="ai-picture-photo-waiting">{PHOTO_WAITS}</p>}
+              {uploadKey && !waitingForTomorrow && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo shows a person or a pet we can draw…</BusyLabel></p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
               {sizeRefusal && <p role="alert" className="text-sm text-destructive" data-testid="ai-picture-size-refusal">{sizeRefusal}</p>}

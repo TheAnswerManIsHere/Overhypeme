@@ -414,15 +414,8 @@ jobs:
       - name: Async status spinner check
         run: pnpm run check:async-spinner
 
-      # The spend gate must run even when pricing can't be resolved. Wrapping
-      # checkBudget() in `if (priced)` skips the check on a pricing miss, so
-      # the guard makes that shape impossible rather than merely discouraged.
-      - name: Budget gate unconditional check
-        run: pnpm run check:budget-gate
-
-      # The other half of the same defect: gating correctly and then declining
-      # to RECORD leaves the ceiling measured against a total that stops
-      # growing. Measured, not assumed — restoring the old `if (priced)`
+      # A member's cost is recorded even when pricing can't be resolved, or
+      # their recorded total quietly stops growing. Measured, not assumed — restoring the old `if (priced)`
       # wrapper produced zero typecheck errors and a fully green test suite, so
       # this guard is the only thing standing between that regression and main.
       - name: Ledger write unconditional check
@@ -448,15 +441,6 @@ jobs:
         run: |
           pnpm --filter @workspace/api-server exec tsx --test ../../scripts/__tests__/check-cost-inventory.test.mjs
           pnpm run check:cost-inventory
-
-      # Third in the same family, and the one that had been missing. checkBudget
-      # returns the ADMIN EXEMPTION before resolving the proposed cost, which is
-      # worth nothing if the caller resolves it eagerly — arguments evaluate
-      # before the call, so a failing cost lookup denies an admin who never
-      # needed it. PR #474 round 4 found this and added the thunk overload;
-      # PR #498 round 3 found it reintroduced. Twice is a machine, not a note.
-      - name: Budget gate thunk check
-        run: pnpm run check:budget-gate-thunk
 
       # The Cloudflare Worker sits outside the workspace typecheck (it is not
       # under artifacts/). Its daily maintenance caller fails closed on any

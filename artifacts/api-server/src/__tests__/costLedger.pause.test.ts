@@ -367,13 +367,13 @@ describe("the pause (launch Phase 11, increment 4)", () => {
       __agePauseCacheForTest(31_000); // the copy is due for a re-read
       __setPauseReaderForTest(slow(STOPPED, 200));
       const decision = await classifyAndDecide("u", { nsfwModeEnabled: false, overrides: { falImpl: seamFal, endpoint: DEFAULT_NSFW_ENDPOINT, timeoutMs: 20 } });
-      assert.deepEqual(decision, { outcome: "paused" });
+      assert.deepEqual(decision, { outcome: "paused", reason: "stop" });
     });
 
     it("a state this server cannot confirm answers paused, never error", async () => {
       __setPauseReaderForTest(async () => { throw new Error("store unreachable"); });
       const decision = await classifyAndDecide("u", { nsfwModeEnabled: false, overrides: { falImpl: { async subscribe() { throw new Error("fal-down"); } }, endpoint: DEFAULT_NSFW_ENDPOINT } });
-      assert.deepEqual(decision, { outcome: "paused" });
+      assert.deepEqual(decision, { outcome: "paused", reason: "unconfirmed" });
     });
 
     it("running: an ordinary classifier failure is still an error, for the configured fail-open", async () => {
@@ -413,7 +413,7 @@ describe("the pause (launch Phase 11, increment 4)", () => {
       __setPauseReaderForTest(async () => ({ state: { ...STOPPED, reason: "tripwire" } }));
       const res = await request(app({ isAdmin: true })).get("/api/admin/thing");
       assert.equal(res.status, 503);
-      assert.match(res.body.error, /tripwire/);
+      assert.match(res.body.error, /daily limit/);
       assert.match(res.body.error, /Costs page/);
     });
 

@@ -25,28 +25,30 @@ import { creditBalance, nextPictureIsFree } from "../credits/ledger";
 import { lookIsMembersOnly, mayPickMembersOnlyLook, STYLED_LOOK_REFUSED_MESSAGE, StyledLookRefusedError } from "./looks";
 import { NoCreditError } from "../credits/pictures";
 import { CreditModeUnreadableError } from "../credits/mode";
-import { gateMemberCall, MemberSpendRefusedError } from "./spend";
-import { recordCost } from "../budgetGate";
+import { recordCost } from "../memberCosts";
 import { uploadMemberReference } from "./reference";
 import { admitFriendPhoto, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
 import { cleanVendorCopyNow, linkVendorCopyToAttempt } from "../vendorCleanup";
 import { logger } from "../logger";
-import { withCostKind } from "../costLedger/context";
-import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
+import { withCostContext } from "../costLedger/context";
+import { aiPauseReasonOf, isAccountReason, isAiPaused, memberRefusalFor, type AiRefusalReason } from "../costLedger/pause";
+import { aiRefusal, assertAiAllowed } from "../costLedger/accountStop";
 import { PHOTO_REFUSED, SOMEONE_ELSE_REFUSALS, isRefusedPhoto, someoneElseRefusal } from "./someoneElse";
 import { SOMEONE_TICK } from "../photoConfirmationWording";
 import { sanitizeAndValidatePersonalName } from "../validators/personalName";
 import { CODE_SETTINGS } from "../codeSettings";
 import { storedPhotoVerdict } from "../photoSize";
-import { PHOTO_SIZE_UNREADABLE_CODE, PHOTO_SIZE_UNREADABLE_MESSAGE, PHOTO_TOO_SMALL_CODE, PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
+import { type AiAccountRefusalCode, PHOTO_SIZE_UNREADABLE_CODE, PHOTO_SIZE_UNREADABLE_MESSAGE, PHOTO_TOO_SMALL_CODE, PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
 
 /**
- * Paid AI work is paused (launch Phase 11, increment 4): refused before any
- * credit is spent. Carries the pause's refusal as its cause, when there is
- * one, so `isAiPaused` still recognises it further up.
+ * Paid AI work is paused (launch Phase 11, increment 4), or stopped for this
+ * account (Issue #2071): refused before any credit is spent, in that reason's
+ * words. Carries the refusal as its cause, when there is one, so `isAiPaused`
+ * still recognises it further up.
  */
-function pausedRefusal(cause?: unknown): MemberPictureError {
-  const err = new MemberPictureError("ai_paused", AI_PAUSED_MEMBER_MESSAGE, 503);
+function pausedRefusal(reason: AiRefusalReason | null, cause?: unknown): MemberPictureError {
+  const refusal = memberRefusalFor(reason);
+  const err = new MemberPictureError(isAccountReason(reason) ? (refusal.code as AiAccountRefusalCode) : "ai_paused", refusal.message, 503);
   if (cause !== undefined) (err as { cause?: unknown }).cause = cause;
   return err;
 }
@@ -74,6 +76,7 @@ type MemberPictureErrorCode =
   | "too_many_in_progress"
   | "temporarily_unavailable"
   | "ai_paused"
+  | AiAccountRefusalCode
   | "look_members_only"
   | typeof PHOTO_TOO_SMALL_CODE
   | typeof PHOTO_SIZE_UNREADABLE_CODE
@@ -245,10 +248,11 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     const named = await sanitizeAndValidatePersonalName(cmd.subject.name);
     if (!named.ok) throw new MemberPictureError("name_not_allowed", "That name can't be used. Try their first name.", 422);
   }
-  // While paid AI work is paused no new picture is admitted, so no credit is
-  // spent on one. A picture admitted just before a pause ends at its draw and
+  // While paid AI work is paused, or this account's is stopped, no new picture
+  // is admitted, so no credit is spent on one. A picture admitted just before a pause ends at its draw and
   // returns its credit (imagePromptJobs.ts).
-  if (await currentPauseRefusal()) throw pausedRefusal();
+  const refused = await aiRefusal(cmd.userId);
+  if (refused) throw pausedRefusal(refused);
 
   // Someone Else draws from a friend's photo uploaded for it, while it is
   // open (plan PLAN_OVERHYPE_WHO.md, C1, C5), or from one of the member's own
@@ -497,8 +501,7 @@ export async function checkMemberPhoto(userId: string, uploadKey: string, opts: 
 
 /**
  * The member's photo prepared for drawing and its analysis: the stored one
- * when it is current (no vision call), else the paid check under the member's
- * budget gate. Shared by the live check above and the upload-time check job
+ * when it is current (no vision call), else the paid check. Shared by the live check above and the upload-time check job
  * (lib/memberPictures/photoCheckJob.ts).
  */
 /** An engine copy of the member's photo, or the refusal a member reads when it cannot be made. */
@@ -540,7 +543,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   // Paused: refused before the photo is copied to the engine's storage, so a
   // check waiting for the resume uploads nothing (launch Phase 11, increment 4).
   if (!opts.referenceImageUrl) {
-    try { await assertAiNotPaused(); } catch (err) { throw pausedRefusal(err); }
+    try { await assertAiAllowed(userId); } catch (err) { throw pausedRefusal(aiPauseReasonOf(err), err); }
   }
   // The member's photo, at the size the engines are priced for, where the
   // photo check and the engine can fetch it. A friend's photo has one tracked
@@ -549,8 +552,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
     ?? await prepareReference(() => (opts.friend ? friendReferenceUrl(uploadKey, userId) : uploadMemberReference(uploadKey, { userId, kind: "member_photo" })), userId);
   let analysis: SourceImageAnalysis;
   try {
-    await gateMemberCall(userId, PHOTO_CHECK_ENDPOINT);
-    analysis = await withCostKind("photo_check", () => analyzeSourceImage({ uploadedObjectPath: uploadKey, imageUrl: referenceImageUrl }, {
+    analysis = await withCostContext({ kind: "photo_check", accountId: userId }, () => analyzeSourceImage({ uploadedObjectPath: uploadKey, imageUrl: referenceImageUrl }, {
       onPaidCheck: () => recordCost({
         userId, jobType: "image", endpointId: PHOTO_CHECK_ENDPOINT.endpointId,
         unitPriceAtCreation: PHOTO_CHECK_ENDPOINT.estimatedCostUsdPerCall, billingUnits: 1,
@@ -559,8 +561,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
       }),
     }));
   } catch (err) {
-    if (err instanceof MemberSpendRefusedError) throw new MemberPictureError("temporarily_unavailable", "Pictures are temporarily unavailable for this account.", 503);
-    if (isAiPaused(err)) throw pausedRefusal(err);
+    if (isAiPaused(err)) throw pausedRefusal(aiPauseReasonOf(err), err);
     throw err;
   }
   return { analysis, referenceImageUrl };

@@ -381,7 +381,7 @@ function PaymentHistory({ member, liveMode }: { member: AdminMember; liveMode: b
   );
 }
 
-/** The monthly AI limit override: a typed form, saved by its own button. */
+/** The account's own daily AI stop (PLAN_AI_SPEND_ALERT.md): a typed form, saved by its own button. */
 function AiLimit({ member, onMember, onDirty }: TabProps) {
   const stored = member.monthlyGenerationLimitOverrideUsd ?? "";
   const [limit, setLimit] = useState(stored);
@@ -390,23 +390,25 @@ function AiLimit({ member, onMember, onDirty }: TabProps) {
   const limitNumber = limit.trim() === "" ? null : Number(limit);
   const valid = limitNumber === null || (Number.isFinite(limitNumber) && limitNumber >= 0);
   const dirty = (limit.trim() === "" ? "" : String(Number(limit))) !== (stored === "" ? "" : String(Number(stored)));
-  useEffect(() => { onDirty("the monthly AI limit", dirty); return () => onDirty("the monthly AI limit", false); }, [dirty, onDirty]);
+  useEffect(() => { onDirty("the daily AI stop", dirty); return () => onDirty("the daily AI stop", false); }, [dirty, onDirty]);
   async function save() {
     await runSave(setState, async () => { onMember(await patchMember(member.id, { monthlyGenerationLimitOverrideUsd: limitNumber })); }, "Couldn't save.");
   }
   return (
     <div>
-      <label htmlFor="member-limit" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Monthly AI limit override (USD)</label>
+      <label htmlFor="member-limit" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Daily AI stop (USD)</label>
       <div className="flex gap-2">
-        <Input id="member-limit" type="number" min="0" step="0.01" value={limit} onChange={(e) => { setLimit(e.target.value); setState({ kind: "idle" }); }} placeholder="Blank uses the global default" className="flex-1" data-testid="member-limit-input" />
+        <Input id="member-limit" type="number" min="0" step="0.01" value={limit} onChange={(e) => { setLimit(e.target.value); setState({ kind: "idle" }); }} placeholder="Blank uses $10" className="flex-1" data-testid="member-limit-input" />
         <Button onClick={() => void save()} disabled={!dirty || !valid || state.kind === "saving"} isLoading={state.kind === "saving"} data-testid="member-limit-save">
           <Save className="w-4 h-4" /> Save
         </Button>
       </div>
       <p className="text-xs text-muted-foreground mt-1">
         {!valid ? <span className="text-destructive">Enter an amount of zero or more, or leave it blank.</span>
-          : stored ? <span className="text-yellow-500 font-medium">Override active: ${Number(stored).toFixed(2)} a month.</span>
-          : "Blank inherits the global Legendary budget (admin config)."}
+          : stored && Number(stored) === 0 ? <span className="text-yellow-500 font-medium">All AI work is stopped for this account.</span>
+          : stored ? <span className="text-yellow-500 font-medium">New AI work stops when this account's uncovered AI spending reaches ${Number(stored).toFixed(2)} in a day (UTC).</span>
+          : "New AI work stops when this account's uncovered AI spending reaches $10.00 in a day (UTC)."}
+        {" "}Blank uses $10. 0 stops all AI work. Its Hypium is never touched.
       </p>
       <SaveStatus state={state} />
     </div>

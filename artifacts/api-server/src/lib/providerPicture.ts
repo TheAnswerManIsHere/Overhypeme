@@ -17,6 +17,7 @@ import { invitedExpr } from "./seedParticipation";
 import { userLeaving } from "./contentVisibility";
 import { effectiveTierForRow } from "./membershipState";
 import { AI_PAUSED_CODE } from "./costLedger/pause";
+import { AI_ACCOUNT_OFF_CODE, AI_ACCOUNT_STOPPED_CODE, isAiAccountRefusal } from "@workspace/api-zod";
 import { PHOTO_TOO_SMALL_CODE } from "@workspace/api-zod";
 
 /** The most a provider picture may weigh: the photo upload route's own cap. */
@@ -38,6 +39,9 @@ export type CopyOutcome =
   | "rejected"
   | "too_small"
   | "paused"
+  /** This account's own AI work is stopped for the day, or turned off (Issue #2071). */
+  | typeof AI_ACCOUNT_STOPPED_CODE
+  | typeof AI_ACCOUNT_OFF_CODE
   | "failed";
 
 /**
@@ -112,7 +116,7 @@ function pipelineContext(user: typeof usersTable.$inferSelect): { req: Request; 
  * (the stop or the tripwire), which the upload's safety check needs (#1928).
  * Every other reason means the picture can no longer become the member's photo.
  */
-const OFFER_WAITS: ReadonlySet<CopyOutcome> = new Set(["not_eligible", "failed", "paused"]);
+const OFFER_WAITS: ReadonlySet<CopyOutcome> = new Set(["not_eligible", "failed", "paused", AI_ACCOUNT_STOPPED_CODE, AI_ACCOUNT_OFF_CODE]);
 export function offerWaits(outcome: CopyOutcome): boolean { return OFFER_WAITS.has(outcome); }
 
 type Blocked = { blocked: CopyOutcome };
@@ -180,6 +184,7 @@ export async function copyProviderPictureIn(
       // Under the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md): the member
       // is told why in words, and starts without a photo.
       if (refusal.code === PHOTO_TOO_SMALL_CODE) return "too_small";
+      if (isAiAccountRefusal(refusal.code)) return refusal.code;
       return refusal.code === AI_PAUSED_CODE ? "paused" : "rejected";
     }
     // Set only if the member still has no photo and has not turned the

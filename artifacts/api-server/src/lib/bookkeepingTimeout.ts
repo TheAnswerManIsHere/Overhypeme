@@ -14,7 +14,7 @@
  * query finishes and releases regardless. `noteLedgerWriteFailure` races a
  * `db.transaction`, where abandoning the wait does not cancel the underlying
  * `pool.connect()`: the client is still acquired and would never be released,
- * so that one is DETACHED instead (see `budgetGate.recordCost`). Do not
+ * so that one is DETACHED instead (see `memberCosts.recordCost`). Do not
  * "unify" the two — they are different problems with different right answers.
  *
  * Blowing the deadline must always land somewhere that already handles a failed

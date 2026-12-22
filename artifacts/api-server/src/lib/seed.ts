@@ -280,8 +280,6 @@ export async function ensureSchema(): Promise<void> {
       ddl: `CREATE INDEX IF NOT EXISTS "user_gen_costs_user_created_idx"
             ON user_generation_costs (user_id, created_at)`,
     },
-    // The per-credit AI spend ceiling is no longer seeded: it lives in code
-    // (CODE_SETTINGS.budgetPerCreditCeilingUsd; Issue #1707, migration 0224).
     // ── Feature flags ──────────────────────────────────────────────────────
     // The `video_generation` seed steps that used to live here are GONE, and
     // deliberately not replaced with a gentler version. Migration

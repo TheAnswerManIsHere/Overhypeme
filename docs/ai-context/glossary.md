@@ -1573,7 +1573,7 @@ pinned to the ceiling that actually applied.
   `estimatedCostUsdPerCall`; the video paths' hard-coded `0.05`/s fallbacks
   went with video in launch Phase 4, ledger
   [`docs/retired/README.md`](../retired/README.md)). All of these are
-  estimates; the column does not distinguish them, and `budgetGate.ts`'s own
+  estimates; the column does not distinguish them, and `memberCosts.ts`'s own
   contract says so.
 - **`NULL` — unclassified.** Rows written before Release B, which
   migration `0101` added the column to without classifying. Release C's backfill

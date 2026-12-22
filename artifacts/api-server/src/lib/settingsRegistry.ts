@@ -210,7 +210,8 @@ export const MOVED_SETTINGS: Readonly<Record<string, string>> = {
 export const MOVED_SETTINGS_0224: Readonly<Record<string, string>> = {
   upload_rate_limit_registered_per_day: String(CODE_SETTINGS.uploadDailyLimitFree),
   upload_rate_limit_legendary_per_day: String(CODE_SETTINGS.uploadDailyLimitPaying),
-  budget_per_credit_ceiling_usd: CODE_SETTINGS.budgetPerCreditCeilingUsd.toFixed(2),
+  // Retired with the per-Hypium block (Issue #2071); the literal is what migration 0224 moved.
+  budget_per_credit_ceiling_usd: "0.30",
 };
 
 // ── Retired ──────────────────────────────────────────────────────────────────

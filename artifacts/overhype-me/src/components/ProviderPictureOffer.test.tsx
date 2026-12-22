@@ -111,6 +111,14 @@ describe("ProviderPictureOffer (Q28 → 1)", () => {
     expect(refreshUser).not.toHaveBeenCalled();
   });
 
+  it("accepted while this account's AI work is stopped, says so in its own words (Issue #2071)", async () => {
+    serve(true, "ai_account_stopped");
+    renderWithHeader();
+    await screen.findByTestId("photo-confirmation-text");
+    fireEvent.click(screen.getByTestId("photo-confirmation-confirm"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining("paused until tomorrow") })));
+  });
+
   it("after Confirm, the header shows the Google picture without a reload (#1389)", async () => {
     serve(true);
     renderWithHeader();

@@ -446,16 +446,17 @@ function scheduleCostLedger() {
       },
     ],
   });
-  // Every minute (launch Phase 11, increment 4): the tripwire compares today's
-  // recorded unpaid AI spending with its level and pauses new paid AI work,
-  // ringing David's phone, when it passes. Rough by intent: a minute stale.
+  // Every minute (launch Phase 11, increment 4; Issue #2071): the day's
+  // uncovered AI spending, the site's and each account's, against its figures;
+  // rings David's phone, and pauses AI for everyone past the site's figure.
+  // Rough by intent: a minute stale.
   scheduleRecurringTask({
     cadenceMs: 60 * 1000,
     steps: [
       {
         id: "ai_tripwire",
         run: async () => {
-          await (await import("./lib/costLedger/pause")).runSpendCheck();
+          await (await import("./lib/costLedger/accountStop")).runDailySpendChecks();
         },
         failureMessage: "[aiPause] the tripwire could not run",
       },

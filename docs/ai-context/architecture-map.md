@@ -87,7 +87,8 @@ Routes in `artifacts/api-server/src/routes/*`; domain logic in
 - Domain libs (`artifacts/api-server/src/lib/`): `imagePrompt/`,
   `imagePromptJobs.ts`, `factEnrichment*.ts`, `enrichmentVersioning.ts`,
   `factTokenizer.ts`, `engines/`,
-  `moderation/` (safety scanners), `stripe*`, `budgetGate.ts`. (The token
+  `moderation/` (safety scanners), `stripe*`, `costLedger/` (the AI cost
+  record, the pause and each account's daily stop), `memberCosts.ts`. (The token
   *renderer*, `render-fact.ts`, is a **frontend** file —
   `artifacts/overhype-me/src/lib/render-fact.ts` — not an api-server lib.)
 

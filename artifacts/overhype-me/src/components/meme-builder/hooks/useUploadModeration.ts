@@ -7,13 +7,13 @@ import { preProcessImageFile } from "@/lib/image-upload";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { failureFromResponse, type Failure } from "@/lib/failure-copy";
 import { MEME_PICKER_TYPES, browserShows, convertOrSendAsIs, imageTypeOf } from "@/lib/image-types";
-import { PHOTO_SIZE_UNREADABLE_CODE, PHOTO_TOO_SMALL_CODE } from "@workspace/api-zod";
+import { PHOTO_SIZE_UNREADABLE_CODE, PHOTO_TOO_SMALL_CODE, isAiAccountRefusal, type AiAccountRefusalCode } from "@workspace/api-zod";
 import { isUnderMinimum, readPhotoSize } from "@/lib/photo-size";
 import { toStorageUrl } from "../integration/sourceKinds";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
-export type UploadError = "too-large" | "invalid-format" | "rejected" | "too-small" | "size-unreadable" | "unconfirmed" | "paused" | "ai-paused" | "busy" | "limit" | "network";
+export type UploadError = "too-large" | "invalid-format" | "rejected" | "too-small" | "size-unreadable" | "unconfirmed" | "paused" | "ai-paused" | "busy" | "limit" | "network" | AiAccountRefusalCode;
 
 export interface UploadedImage {
   objectPath: string;
@@ -151,6 +151,7 @@ export function useUploadModeration() {
         if (code === "conversion_busy") return fail("busy");
         // Paid AI work is paused, so the photo's safety check cannot run: said as the pause, never as a dropped connection (#1888).
         if (code === "AI_PAUSED" || code === "ai_paused") return fail("ai-paused");
+        if (isAiAccountRefusal(code)) return fail(code);
         return fail(isReadOnlyRefusal(res, body) ? "paused" : "network");
       }
 

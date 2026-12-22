@@ -3,11 +3,12 @@
  * @subsystem visual-pipeline
  */
 import { ENGINE_REFUSED_ERROR_CODE } from "../imagePromptAttempts";
+import { AI_ACCOUNT_STOPPED_CODE } from "@workspace/api-zod";
 import { AI_PAUSED_ERROR_CODE } from "../costLedger/pause";
 
 /** The output check refused the finished picture: quarantined, never delivered, its credit returned. */
 export const OUTPUT_REFUSED_ERROR_CODE = "output_refused";
-/** The spend backstop refused a paid call: "temporarily unavailable", its credit returned. */
+/** The spend backstop retired by Issue #2071 refused a paid call: kept for pictures that ended with it. */
 export const SPEND_BACKSTOP_ERROR_CODE = "spend_backstop";
 /** The recovery pass found the picture stranded or past its deadline. */
 export const STRANDED_ERROR_CODE = "member_picture_stranded";
@@ -27,6 +28,8 @@ const WORDS: Readonly<Record<string, string>> = {
   [SPEND_BACKSTOP_ERROR_CODE]: "Pictures were temporarily unavailable for this account, so this one wasn't drawn.",
   // Paid AI work is paused (the stop or the tripwire, launch Phase 11): the picture ended and its credit returned.
   [AI_PAUSED_ERROR_CODE]: "AI pictures were paused when this one was asked for, so it wasn't drawn.",
+  // Its account was stopped, or turned off, while it was being drawn (Issue #2071).
+  [AI_ACCOUNT_STOPPED_CODE]: "Your account's AI work was paused while this one was being drawn, so it wasn't finished.",
   [STRANDED_ERROR_CODE]: "This picture took too long to draw, so it was stopped.",
   [LATE_AFTER_RETURN_ERROR_CODE]: "This picture took too long to draw, so it was stopped.",
   render_input_invalid: "This picture could not be drawn from what was saved for it.",

@@ -552,15 +552,14 @@ Enumerated by searching the *column*, not the middleware — an earlier revision
 secured `authMiddleware`/`tierMiddleware` and reasoned as though those were all
 the readers. They weren't: `createMemeRecord.ts` (private-meme visibility, rate
 limits; its PuLID gate went with PuLID in launch Phase 4, ledger
-[`docs/retired/README.md`](../retired/README.md)) and `budgetGate.ts` (spend limit) both read
-`users.membership_tier` directly and are easy to miss because neither name
-suggests "membership."
+[`docs/retired/README.md`](../retired/README.md)) reads
+`users.membership_tier` directly and is easy to miss because its name does not
+suggest "membership."
 
 | Site | Reads for |
 |---|---|
 | `artifacts/api-server/src/middlewares/authMiddleware.ts` | everything downstream (~20 sites) |
 | `artifacts/api-server/src/lib/createMemeRecord.ts` | private visibility, rate limit |
-| `artifacts/api-server/src/lib/budgetGate.ts` | the admin exemption only: since launch Phase 7, increment 2, the spend limit is a backstop that follows the credits an account has been granted (`budget_per_credit_ceiling_usd` per credit, against the spend on record, which is kept 13 months), the same for every tier |
 | `artifacts/api-server/src/lib/stripeStorage.ts` | the fact-of-the-day mailing list, the revocation notice |
 | `artifacts/api-server/src/routes/admin.ts` | dashboard counts, the admin user list |
 | `artifacts/api-server/src/routes/users.ts`, `artifacts/api-server/src/routes/auth.ts`, `artifacts/api-server/src/routes/localAuth.ts` | login/profile payloads |
@@ -749,11 +748,8 @@ other, save that a paid membership invoice will grant credits (increment 5).
   The mode is read strictly (`readStripeLiveModeStrict`), never through
   `isLiveMode()`, which answers "test" for a failed read: an unreadable mode
   refuses a spend or an adjustment (`CreditModeUnreadableError`; the picture
-  route answers 503 "temporarily unavailable") and is never guessed. **The
-  per-account spending backstop (`budgetGate.ts`) is deliberately not split by
-  mode** (decision of 2026-11-25): it compares every credit ever granted with
-  every cost on record, and a test lot cannot pay for a live picture anyway,
-  because spend selection never sees it. The suggested refund on the admin
+  route answers 503 "temporarily unavailable") and is never guessed. The
+  suggested refund on the admin
   Refunds page is per purchase, from that lot's own rows, so it reads the same
   in either mode.
 

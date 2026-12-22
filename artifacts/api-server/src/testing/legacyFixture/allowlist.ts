@@ -498,6 +498,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       // 0177: the photo's subject check; the fixture predates it.
       subjectCheckState: "drop",
       subjectCheckRequestedAt: "drop",
+      subjectCheckDeferredUntil: "drop",
       // 0179: a friend's photo and its lifecycle; the fixture predates them.
       purpose: "drop",
       friendDeadline: "drop",

@@ -11,7 +11,9 @@ import { lockAccountForSpend } from "../credits/pictures";
 import { ensureLegendaryStart } from "../credits/redo";
 import { loadOverhype, accessOf, type OverhypeRecord } from "../overhypes";
 import { countryOf, someoneElseRefusal, type SomeoneElseRefusal } from "../memberPictures/someoneElse";
-import { assertAiNotPaused, isAiPaused } from "../costLedger/pause";
+import { aiPauseReasonOf, isAccountReason, memberRefusalFor } from "../costLedger/pause";
+import { assertAiAllowed } from "../costLedger/accountStop";
+import type { AiAccountRefusalCode } from "@workspace/api-zod";
 import { withCostContext } from "../costLedger/context";
 import { enqueueJob } from "../asyncJobs";
 import { ObjectStorageService } from "../objectStorage";
@@ -32,6 +34,8 @@ export type EnlargementRefusal =
   | SizeVerdict
   | "over_limit"
   | "ai_paused"
+  /** This account's own daily stop, or its AI work turned off (Issue #2071). */
+  | AiAccountRefusalCode
   /** A meme saved before its watermark choice was recorded: never redrawn, so never maxed from (Q2: 1). */
   | "before_max_it"
   /** A meme its source's enlargement could not make larger (a source far wider than the meme's frame; Q1: 1). */
@@ -142,6 +146,17 @@ export function pictureRefusal(o: OverhypeRecord | null, req: Request): "not_fou
   return null;
 }
 
+/** No run, and no place in the allowance, while the site's AI is paused or this account's is stopped. */
+async function assertMayUseAi(userId: string): Promise<void> {
+  try {
+    await assertAiAllowed(userId);
+  } catch (err) {
+    const reason = aiPauseReasonOf(err);
+    if (!reason) throw err;
+    throw new EnlargementRefusedError(isAccountReason(reason) ? (memberRefusalFor(reason).code as AiAccountRefusalCode) : "ai_paused");
+  }
+}
+
 /**
  * Start a run on the Overhype at `slug`, or answer the run that already exists. Throws
  * `EnlargementRefusedError` when the rule refuses.
@@ -170,12 +185,7 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
     const someone = await someoneElseRefusal(countryOf(req), userId);
     if (someone) throw new EnlargementRefusedError(someone);
   }
-  try {
-    await assertAiNotPaused();
-  } catch (err) {
-    if (isAiPaused(err)) throw new EnlargementRefusedError("ai_paused");
-    throw err;
-  }
+  await assertMayUseAi(userId);
 
   // The size decides before anything is reserved (D3): an Overhype is about 1,024 px a side, so in
   // practice it is never too small or not needed, but the rule is the one every source passes.
@@ -259,12 +269,7 @@ export async function startPhotoEnlargement(input: { req: Request; photoPath: st
   if (existing) return existing;
 
   if (!(await can(principalFromRequest(req), "max_it"))) throw new EnlargementRefusedError("not_entitled");
-  try {
-    await assertAiNotPaused();
-  } catch (err) {
-    if (isAiPaused(err)) throw new EnlargementRefusedError("ai_paused");
-    throw err;
-  }
+  await assertMayUseAi(userId);
   const size = await sourceSizeOf(photoPath);
   return reserveRun({ userId, requestId, source: { kind: "photo", photoPath }, factId: input.factId, size, override: input.override === true }, now);
 }

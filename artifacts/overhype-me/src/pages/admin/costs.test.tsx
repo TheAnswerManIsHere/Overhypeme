@@ -30,7 +30,8 @@ const RUNNING: PauseStatus = {
   enforcement: { enforcing: "running", confirmedAt: "2026-12-02T10:00:00.000Z" },
 };
 /** The pause panel loads its own state: every stub answers it with this. */
-const pauseAnswer = (url: string) => (String(url).startsWith("/api/admin/costs/pause") ? new Response(JSON.stringify(RUNNING), { status: 200 }) : null);
+const pauseAnswer = (url: string) => (String(url).startsWith("/api/admin/costs/accounts-today") ? new Response(JSON.stringify({ warningUsd: 5, accounts: [] }), { status: 200 })
+  : String(url).startsWith("/api/admin/costs/pause") ? new Response(JSON.stringify(RUNNING), { status: 200 }) : null);
 
 const REPORT: CostsReport = {
   period: { from: "2026-12-01", to: "2026-12-02" },

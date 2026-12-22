@@ -7,6 +7,7 @@ import { db } from "@workspace/db";
 import { asyncJobsTable, pictureEnlargementsTable } from "@workspace/db/schema";
 import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDeletions";
 import { logger } from "../logger";
+import { ENLARGEMENT_ACCOUNT_STOPPED_CODE, ENLARGEMENT_PAUSED_CODE } from "../costLedger/pause";
 import type { Executor } from "../visualConceptOwner";
 import { ENLARGEMENT_QUEUE } from "./recipe";
 
@@ -24,7 +25,9 @@ export const ENLARGEMENT_FAILURES = {
   rejected: "enlargement_vendor_rejected",
   wrongSize: "enlargement_wrong_size",
   outputRefused: "enlargement_output_refused",
-  paused: "enlargement_ai_paused",
+  paused: ENLARGEMENT_PAUSED_CODE,
+  accountStopped: ENLARGEMENT_ACCOUNT_STOPPED_CODE,
+  /** The per-Hypium backstop retired by Issue #2071: kept for runs that ended with it. */
   spendRefused: "enlargement_spend_backstop",
   pictureGone: "enlargement_picture_gone",
   noOriginal: "enlargement_no_original",

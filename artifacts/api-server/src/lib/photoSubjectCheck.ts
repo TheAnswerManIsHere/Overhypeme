@@ -28,7 +28,8 @@ export type PhotoSubject = "person" | "pet";
 export type StoredSubjectCheck =
   | { state: "checked"; subject: PhotoSubject }
   | { state: "checked"; subject: "unusable"; reason: string }
-  | { state: "pending" }
+  /** `waitingUntil`: put back on purpose, not running; its account's AI work is stopped until then (Issue #2071). */
+  | { state: "pending"; waitingUntil?: string }
   | { state: "failed"; lasting?: true }
   | { state: "unchecked" };
 
@@ -67,6 +68,7 @@ export function verdictOf(analysis: AnalysisVerdictFields | null | undefined): E
 export interface SubjectCheckColumns {
   subjectCheckState: string | null;
   subjectCheckRequestedAt: Date | string | null;
+  subjectCheckDeferredUntil?: Date | string | null;
   analysisVersion: string | null;
   analysis: AnalysisVerdictFields | null;
 }
@@ -77,6 +79,7 @@ const t = uploadImageMetadataTable;
 export const SUBJECT_CHECK_COLUMNS = {
   subjectCheckState: t.subjectCheckState,
   subjectCheckRequestedAt: t.subjectCheckRequestedAt,
+  subjectCheckDeferredUntil: t.subjectCheckDeferredUntil,
   analysisVersion: t.sourceImageAnalysisVersion,
   analysis: sql<AnalysisVerdictFields | null>`CASE WHEN ${t.sourceImageAnalysis} IS NULL THEN NULL ELSE jsonb_build_object(
     'classificationMethod', ${t.sourceImageAnalysis}->'classificationMethod',
@@ -89,7 +92,8 @@ export const SUBJECT_CHECK_COLUMNS = {
 /**
  * A photo's stored check. A current-version verdict wins whatever the state
  * column says (the live check stores one without touching it). A pending
- * check too old to finish reads as failed.
+ * check too old to finish reads as failed, its age counted from when it was
+ * asked or, when it was put back on purpose, from when it was due again.
  */
 export function storedSubjectOf(row: SubjectCheckColumns, now: number = Date.now()): StoredSubjectCheck {
   const current = row.analysisVersion === SOURCE_IMAGE_ANALYZER_VERSION;
@@ -98,8 +102,10 @@ export function storedSubjectOf(row: SubjectCheckColumns, now: number = Date.now
     if (verdict) return verdict;
   }
   if (row.subjectCheckState === "pending") {
-    const at = row.subjectCheckRequestedAt == null ? null : new Date(row.subjectCheckRequestedAt).getTime();
-    return at != null && now - at < PENDING_STALE_MS ? { state: "pending" } : { state: "failed" };
+    if (row.subjectCheckRequestedAt == null) return { state: "failed" };
+    const due = row.subjectCheckDeferredUntil == null ? 0 : new Date(row.subjectCheckDeferredUntil).getTime();
+    if (due > now) return { state: "pending", waitingUntil: new Date(due).toISOString() };
+    return now - Math.max(new Date(row.subjectCheckRequestedAt).getTime(), due) < PENDING_STALE_MS ? { state: "pending" } : { state: "failed" };
   }
   // A failed check whose stored reason is about the photo itself, not the
   // check (Issue #1204, item 3): a different photo is the way on.
@@ -146,11 +152,11 @@ export async function admitSubjectCheck(objectPath: string, userId: string): Pro
   if (!(await isPhotoConfirmed(userId, objectPath))) return null;
   const stale = new Date(Date.now() - PENDING_STALE_MS);
   const [marked] = await db.update(t)
-    .set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date() })
+    .set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date(), subjectCheckDeferredUntil: null })
     .where(and(
       checkablePhoto(objectPath, userId),
       needsSubjectCheck,
-      or(isNull(t.subjectCheckState), sql`${t.subjectCheckState} <> 'pending'`, sql`${t.subjectCheckRequestedAt} < ${stale}`),
+      or(isNull(t.subjectCheckState), sql`${t.subjectCheckState} <> 'pending'`, sql`greatest(${t.subjectCheckRequestedAt}, ${t.subjectCheckDeferredUntil}) < ${stale}`),
     ))
     .returning({ requestedAt: t.subjectCheckRequestedAt });
   return marked?.requestedAt ? { objectPath, userId, requestedAt: marked.requestedAt.toISOString() } : null;

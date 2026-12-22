@@ -34,6 +34,7 @@
  *   typed applies at once (#1572).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { AI_ACCOUNT_OFF_CODE, AI_ACCOUNT_OFF_MESSAGE, AI_ACCOUNT_STOPPED_CODE, AI_ACCOUNT_STOPPED_MESSAGE, type AiAccountRefusalCode } from "@workspace/api-zod";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { adminConfigTable, aiSpendAlertsTable, costLedgerChangesTable, type AiSpendAlertKind } from "@workspace/db/schema";
@@ -86,17 +87,47 @@ export const AI_PAUSED_MEMBER_MESSAGE = "AI pictures are paused for a moment. No
 /** Why new paid AI work is refused: the stop, the tripwire, or this server could not confirm the state. */
 export type AiPauseReason = "stop" | "tripwire" | "unconfirmed";
 
+/**
+ * Why one paid submission is refused: the site's pause, or its own account's
+ * daily stop ("account") or an account turned off by hand ("account_off")
+ * (Issue #2071, `accountStop.ts`). One refusal type, so everything that
+ * already ends, withholds or waits on a pause does the same for a stop.
+ */
+export type AiRefusalReason = AiPauseReason | "account" | "account_off";
+
+/** Whether the refusal is about one account, not the site. */
+export function isAccountReason(reason: AiRefusalReason | null | undefined): reason is "account" | "account_off" {
+  return reason === "account" || reason === "account_off";
+}
+
+/** What a member's refusal says for `reason`: the code the web app reads and the words. */
+export function memberRefusalFor(reason: AiRefusalReason | null): { code: typeof AI_PAUSED_CODE | AiAccountRefusalCode; message: string } {
+  if (reason === "account") return { code: AI_ACCOUNT_STOPPED_CODE, message: AI_ACCOUNT_STOPPED_MESSAGE };
+  if (reason === "account_off") return { code: AI_ACCOUNT_OFF_CODE, message: AI_ACCOUNT_OFF_MESSAGE };
+  return { code: AI_PAUSED_CODE, message: AI_PAUSED_MEMBER_MESSAGE };
+}
+
+/** The code a member's picture ends with for `reason`, when it was admitted and then refused. */
+export function pictureEndCode(reason: AiRefusalReason | null): string {
+  return isAccountReason(reason) ? AI_ACCOUNT_STOPPED_CODE : AI_PAUSED_ERROR_CODE;
+}
+
+/** "Max it"'s own codes for a run ended by a pause or a stop (`enlargements/settlement.ts`). */
+export const ENLARGEMENT_PAUSED_CODE = "enlargement_ai_paused";
+export const ENLARGEMENT_ACCOUNT_STOPPED_CODE = "enlargement_account_stopped";
+
 /** What an admin reads: the reason, and what to do about it. */
-export function adminPauseMessage(reason: AiPauseReason): string {
+export function adminPauseMessage(reason: AiRefusalReason): string {
+  if (isAccountReason(reason)) return "This account's AI work is stopped. Its daily stop is on its member sheet, under Billing.";
   if (reason === "unconfirmed") return "Paid AI work is refused for now: this server could not read whether AI is paused. Try again in a minute.";
-  const by = reason === "tripwire" ? "the tripwire (the day's unpaid AI spending passed its level)" : "the stop";
+  const by = reason === "tripwire" ? "the daily limit (the day's uncovered AI spending passed its figure)" : "the stop";
   return `Paid AI work is paused by ${by}. Resume it on the Costs page.`;
 }
 
 /** A new paid AI submission refused before anything was sent. */
 export class AiPausedError extends Error {
   readonly code = AI_PAUSED_CODE;
-  constructor(readonly reason: AiPauseReason) {
+  constructor(readonly reason: AiRefusalReason) {
     super(adminPauseMessage(reason));
     this.name = "AiPausedError";
   }
@@ -118,13 +149,16 @@ export function isAiPaused(err: unknown): boolean {
 }
 
 /** The reason carried by a pause refusal in `err`'s cause chain, or null. */
-export function aiPauseReasonOf(err: unknown): AiPauseReason | null {
+export function aiPauseReasonOf(err: unknown): AiRefusalReason | null {
   return findAiPaused(err)?.reason ?? null;
 }
 
-/** Whether a job's result is a job ending itself because of the pause (a member's picture returning its credit). */
+/** Every code a job ends itself with because of a pause or a stop: a picture returning its credit, a "Max it" its place. */
+const SETTLED_BY_PAUSE = new Set([AI_PAUSED_ERROR_CODE, AI_ACCOUNT_STOPPED_CODE, ENLARGEMENT_PAUSED_CODE, ENLARGEMENT_ACCOUNT_STOPPED_CODE]);
+
+/** Whether a job's result is a job ending itself because of a pause or a stop: it stays ended, and rings nothing. */
 export function endedByPause(result: { ok: boolean; retryable?: boolean; code?: string }): boolean {
-  return !result.ok && result.retryable === false && result.code === AI_PAUSED_ERROR_CODE;
+  return !result.ok && result.retryable === false && result.code != null && SETTLED_BY_PAUSE.has(result.code);
 }
 
 // ── The stored state ─────────────────────────────────────────────────
@@ -314,12 +348,13 @@ export function pauseEnforcement(): { enforcing: "paused" | "running" | "unconfi
 
 interface Witness {
   met: boolean;
-  reason: AiPauseReason | null;
+  reason: AiRefusalReason | null;
   parent: Witness | undefined;
 }
 const witnesses = new AsyncLocalStorage<Witness>();
 
-function notePauseMet(reason: AiPauseReason): void {
+/** Mark every enclosing witness: a paid submission was refused, and why. */
+export function notePauseMet(reason: AiRefusalReason): void {
   for (let w = witnesses.getStore(); w; w = w.parent) {
     w.met = true;
     w.reason ??= reason;
@@ -331,7 +366,7 @@ function notePauseMet(reason: AiPauseReason): void {
  * response layer reads it when the request answers, to say the pause was the
  * reason (`pauseResponses.ts`).
  */
-export function runWithPauseWitness(fn: () => void): { readonly met: boolean; readonly reason: AiPauseReason | null } {
+export function runWithPauseWitness(fn: () => void): { readonly met: boolean; readonly reason: AiRefusalReason | null } {
   const witness: Witness = { met: false, reason: null, parent: witnesses.getStore() };
   witnesses.run(witness, fn);
   return witness;
@@ -342,7 +377,7 @@ export function runWithPauseWitness(fn: () => void): { readonly met: boolean; re
  * not the refusal reached it: the job queue and the scheduler use this to put
  * work back to wait. Never changes what `fn` returns or throws.
  */
-export async function watchForPause<T>(fn: () => Promise<T>): Promise<{ outcome: PromiseSettledResult<T>; metPause: boolean }> {
+export async function watchForPause<T>(fn: () => Promise<T>): Promise<{ outcome: PromiseSettledResult<T>; metPause: boolean; reason: AiRefusalReason | null }> {
   const witness: Witness = { met: false, reason: null, parent: witnesses.getStore() };
   let outcome: PromiseSettledResult<T>;
   try {
@@ -350,7 +385,8 @@ export async function watchForPause<T>(fn: () => Promise<T>): Promise<{ outcome:
   } catch (reason) {
     outcome = { status: "rejected", reason };
   }
-  return { outcome, metPause: witness.met || (outcome.status === "rejected" && isAiPaused(outcome.reason)) };
+  const thrown = outcome.status === "rejected" ? findAiPaused(outcome.reason) : null;
+  return { outcome, metPause: witness.met || thrown != null, reason: witness.reason ?? thrown?.reason ?? null };
 }
 
 // ── Reading and writing the state ────────────────────────────────────

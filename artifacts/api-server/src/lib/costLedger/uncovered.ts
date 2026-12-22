@@ -48,6 +48,15 @@ export async function siteUncoveredOn(day: string, executor: Reader = db): Promi
   return Number(unpaid?.usd ?? 0) + Number(returned?.usd ?? 0) + Number(deleted?.usd ?? 0);
 }
 
+/** One account's uncovered spending on `day`. */
+export async function accountUncoveredOn(userId: string, day: string, executor: Reader = db): Promise<number> {
+  const [row] = await executor
+    .select({ usd: sql<string>`coalesce(sum(${costs.costUsd}), 0)` })
+    .from(costs)
+    .where(and(eq(costs.userId, userId), eq(costs.day, day), uncoveredCost()));
+  return Number(row?.usd ?? 0);
+}
+
 /**
  * For the account purge, inside its transaction and after it holds the user
  * row FOR UPDATE: keep what this account's failed pictures on purchased

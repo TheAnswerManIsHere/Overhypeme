@@ -410,11 +410,11 @@ describe("Phase 7 inc 2: refusals, before anything is spent", () => {
     assert.equal(await creditBalance(userId), 1);
   });
 
-  it("the spend backstop", async () => {
+  it("this account's AI work turned off (Issue #2071)", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     await db.update(usersTable).set({ monthlyGenerationLimitOverrideUsd: "0" }).where(eq(usersTable.id, userId));
-    await refusedWith(requestMemberPicture(await command(userId, factId)), "temporarily_unavailable");
+    await refusedWith(requestMemberPicture(await command(userId, factId)), "ai_account_off");
     assert.equal(await creditBalance(userId), 1);
   });
 
@@ -502,7 +502,7 @@ describe("Phase 7 inc 2: every failure returns the credit", () => {
     assert.equal(q.length, 1);
   });
 
-  it("the spend backstop at the engine submission ends it 'temporarily unavailable' and returns the credit", async () => {
+  it("its account stopped before the engine submission: it ends in its own words and returns the credit (Issue #2071)", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const { attemptId } = await requestMemberPicture(await command(userId, factId));
@@ -511,7 +511,7 @@ describe("Phase 7 inc 2: every failure returns the credit", () => {
     const { out, calls } = await draw(attemptId);
     assert.equal(out.ok, false);
     assert.deepEqual(calls, [], "no engine call");
-    assert.equal((await attempt(attemptId)).errorCode, "spend_backstop");
+    assert.equal((await attempt(attemptId)).errorCode, "ai_account_stopped");
     await assertSettled(attemptId, "returned");
   });
 

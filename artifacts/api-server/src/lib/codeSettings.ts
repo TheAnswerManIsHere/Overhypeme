@@ -87,11 +87,6 @@ export const CODE_SETTINGS = {
   uploadDailyLimitFree: UPLOAD_DAILY_LIMIT_FREE,
   /** Photos a paying (Legendary) member may upload in a day. */
   uploadDailyLimitPaying: UPLOAD_DAILY_LIMIT_LEGENDARY,
-  /**
-   * The backstop on what one account can cost in AI engine charges on record:
-   * this many dollars for every credit the account has ever been granted.
-   */
-  budgetPerCreditCeilingUsd: 0.3,
 
   // ── "Max it" (Phase 17 plan 3, increment 3; plan PLAN_PHASE17_LOOKS_MAXIT.md) ──
   /** How many times wider and taller a maxed picture is, and the allowance: shared with the page's words (`@workspace/api-zod`, maxIt.ts; Q96, Q97). */

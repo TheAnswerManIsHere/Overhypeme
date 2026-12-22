@@ -15,7 +15,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { LegendaryLockedButton } from "@/components/upgrade/LegendaryLockedButton";
 import { useToast } from "@/hooks/use-toast";
 import { formatShortDate } from "@/lib/formatDate";
-import { maxItFactorWords } from "@workspace/api-zod";
+import { AI_ACCOUNT_REFUSALS, AI_ACCOUNT_OFF_CODE, AI_ACCOUNT_STOPPED_CODE, maxItFactorWords } from "@workspace/api-zod";
 import { MaxItRefusedError, pictureKeys, startMaxIt, type MaxItReason, type OverhypeMaxIt as MaxIt } from "./pictureApi";
 
 /** The words for a "Max it" the rule refuses, by its reason, on an Overhype's page or a meme's. Null: say nothing. */
@@ -26,6 +26,8 @@ export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: strin
     case "over_limit":
       return `You've maxed ${allowance?.limit ?? "your"} ${on === "meme" ? "pictures" : "Overhypes"} this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
     case "ai_paused": return "Max it is paused for a moment. Please try again later.";
+    case AI_ACCOUNT_STOPPED_CODE:
+    case AI_ACCOUNT_OFF_CODE: return AI_ACCOUNT_REFUSALS[reason];
     case "not_available": return on === "meme"
       ? "This meme's picture can't be maxed: it's no longer available to use."
       : "This Overhype can't be maxed while its fact is off the site.";
