@@ -349,7 +349,7 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
  * The flow's photo preparation (plan PLAN_PHASE7_AI_PICTURE_FLOW.md): whether
  * one of the member's own photos shows a person or a pet, before anything is
  * asked about the subject. Spends no credit and queues no picture; the paid
- * check passes the gate and records its cost, and a photo already checked
+ * check stops with a pause or the account's daily stop and records its cost, and a photo already checked
  * answers from its cache. 422 when the photo cannot be used, 503
  * `photo_check_failed` when the check could not run (try again).
  */

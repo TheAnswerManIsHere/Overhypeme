@@ -9,7 +9,7 @@ import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 import { registerJobHandler, type JobHandler } from "../asyncJobs";
 import { logger } from "../logger";
-import { aiPauseReasonOf, isAccountReason, isAiPaused } from "../costLedger/pause";
+import { aiPauseReasonOf, isAccountReason } from "../costLedger/pause";
 import { nextUtcDay } from "../costLedger/record";
 import { PHOTO_SUBJECT_CHECK_QUEUE, SUBJECT_CHECK_LIMIT_MS, admitSubjectCheck, needsSubjectCheck, verdictOf, type AdmittedSubjectCheck } from "../photoSubjectCheck";
 import { analyzeMemberPhoto } from "./command";
@@ -32,6 +32,7 @@ async function settle(c: AdmittedSubjectCheck, set: Partial<typeof t.$inferInser
 
 export async function runPhotoSubjectCheck(check: AdmittedSubjectCheck): Promise<"person" | "pet" | "unusable" | "failed" | "skipped"> {
   const { objectPath, userId } = check;
+  const startedAt = new Date();
   const [row] = await db.select({ userId: t.userId, match: t.arachnidMatchType, purpose: t.purpose }).from(t).where(waitingFor(check)).limit(1);
   if (!row || row.match || row.userId !== userId) return "skipped";
   try {
@@ -57,8 +58,10 @@ export async function runPhotoSubjectCheck(check: AdmittedSubjectCheck): Promise
     // it is this account that is stopped, the queue runs it when the next UTC
     // day starts, and the photo says so, so it never reads as abandoned and is
     // not offered again meanwhile (Issue #2071).
-    if (isAiPaused(err)) {
-      if (isAccountReason(aiPauseReasonOf(err))) await settle(check, { subjectCheckDeferredUntil: nextUtcDay() });
+    const pausedFor = aiPauseReasonOf(err);
+    if (pausedFor) {
+      // Counted from the start: a refusal just before midnight never waits out the next day too.
+      if (isAccountReason(pausedFor)) await settle(check, { subjectCheckDeferredUntil: nextUtcDay(startedAt) });
       throw err;
     }
     logger.warn({ err, objectPath }, "[photo-subject-check] the check could not run");
@@ -137,9 +140,10 @@ export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd
     try {
       counts[admitted ? await runPhotoSubjectCheck(admitted) : "skipped"] += 1;
     } catch (err) {
-      if (!isAiPaused(err) || !admitted) throw err;
+      const pausedFor = aiPauseReasonOf(err);
+      if (!pausedFor || !admitted) throw err;
       // One account's stop is no reason to stop the run: its photo waits for a later one.
-      if (isAccountReason(aiPauseReasonOf(err))) {
+      if (isAccountReason(pausedFor)) {
         await settle(admitted, { subjectCheckState: "failed", subjectCheckDeferredUntil: null }).catch(() => undefined);
         counts.skipped += 1;
         continue;

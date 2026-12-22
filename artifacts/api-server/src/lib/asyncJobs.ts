@@ -614,6 +614,7 @@ async function processClaimedJob(
   // Set at registration with the handler, so present whenever the handler is.
   const limitMs = SETTINGS_OF_QUEUE.get(row.queue)!.executionLimitMs;
   let limitTimer: NodeJS.Timeout | undefined;
+  const startedAt = new Date();
 
   try {
     // The handler is responsible for not throwing; if it does, we treat it as a
@@ -645,7 +646,7 @@ async function processClaimedJob(
 
     const raced = await Promise.race([run, limit]);
     if (raced !== "limit" && "paused" in raced) {
-      await deferForPause(dbInstance, row, leaseToken, raced.reason, lane);
+      await deferForPause(dbInstance, row, leaseToken, raced.reason, startedAt, lane);
       return;
     }
     let outcome: HandlerResult;
@@ -714,10 +715,12 @@ async function holdWhilePaused(row: AsyncJobRow, paused: boolean, tx: unknown, l
  * plan *What a pause does to each kind of caller*): it does not use up an
  * attempt, is not marked done, does not fail for good and rings no job-failed
  * alert; it runs again within a minute of the resume, or, when its account is
- * what is stopped, when the next UTC day starts. One fenced write, like
+ * what is stopped, when the next UTC day after this run's
+ * start begins (a refusal just before midnight never waits out the next day
+ * too). One fenced write, like
  * every finalize: a claim already lost writes nothing.
  */
-async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, leaseToken: string, reason: AiRefusalReason | null, lane?: JobLane): Promise<void> {
+async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, leaseToken: string, reason: AiRefusalReason | null, startedAt: Date, lane?: JobLane): Promise<void> {
   const accountStop = isAccountReason(reason);
   try {
     const owned = await dbInstance.transaction(async (tx) => {
@@ -726,7 +729,7 @@ async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, le
         .set({
           status: requeueStatus(row),
           lastError: accountStop ? ACCOUNT_STOP_WAITING : AI_PAUSE_WAITING,
-          nextAttemptAt: accountStop ? nextUtcDay() : new Date(Date.now() + AI_PAUSE_RETRY_MS),
+          nextAttemptAt: accountStop ? nextUtcDay(startedAt) : new Date(Date.now() + AI_PAUSE_RETRY_MS),
           ...LEASE_RELEASED,
           updatedAt: new Date(),
         })

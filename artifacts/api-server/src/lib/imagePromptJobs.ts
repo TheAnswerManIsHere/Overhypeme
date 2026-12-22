@@ -82,7 +82,7 @@ import { deliverMemberPicture, isMemberPicture, isReturnedPicture, markReturnedP
 import { withCostContext } from "./costLedger/context";
 import { recordEngineRequestCost } from "./memberPictures/spend";
 import { LATE_AFTER_RETURN_ERROR_CODE, OUTPUT_REFUSED_ERROR_CODE } from "./memberPictures/failures";
-import { aiPauseReasonOf, isAiPaused, memberRefusalFor, pictureEndCode, type AiRefusalReason } from "./costLedger/pause";
+import { aiPauseReasonOf, memberRefusalFor, pictureEndCode, type AiRefusalReason } from "./costLedger/pause";
 import { sniffImage } from "./provenance/imageFile";
 import { imageJobDedupeKey } from "./imagePromptAttempts";
 import { checkMemberPictureOutput } from "./memberPictures/outputCheck";
@@ -431,9 +431,7 @@ export const imageGenerationHandler: JobHandler = {
       usable: (data) => Boolean(extractFirstImageUrl(data)),
       unusableError: () => new Error("fal response missing image url"),
       record: async () => {
-        if (memberPicture) {
-          if (await isReturnedPicture(p.attemptId)) throw new PictureReturnedError(p.attemptId);
-        }
+        if (memberPicture && await isReturnedPicture(p.attemptId)) throw new PictureReturnedError(p.attemptId);
         // The picture is paid: check this run still owns its job immediately
         // before recording and submitting it (plan §A).
         await assertJobOwnership();
@@ -450,14 +448,16 @@ export const imageGenerationHandler: JobHandler = {
       },
     }));
     } catch (err) {
-      return endIfReturned(p.attemptId, err);
+      if (err instanceof PictureReturnedError) return endReturned(p.attemptId);
+      throw err;
     }
     // Paid AI work is paused (launch Phase 11, increment 4): nothing was sent.
     // A member's picture ends and returns its credit, so nobody waits on a
     // pause of unknown length; any other render's job waits for the resume
     // (the queue sees the pause and puts it back without spending an attempt).
-    if (!drawn.ok && isAiPaused(drawn.err)) {
-      if (memberPicture) return endPaused(p.attemptId, aiPauseReasonOf(drawn.err));
+    const pausedFor = drawn.ok ? null : aiPauseReasonOf(drawn.err);
+    if (pausedFor) {
+      if (memberPicture) return endPaused(p.attemptId, pausedFor);
       return retryRender(p.attemptId, "paid AI work is paused; the render waits for the resume");
     }
     const resultUrl = drawn.ok ? extractFirstImageUrl(drawn.data) : null;
@@ -843,14 +843,8 @@ const RENDER_INPUT_INVALID = "render_input_invalid";
 const VENDOR_REJECTED_ERROR_CODE = "vendor_request_rejected";
 
 /** Paid AI work was refused for a member's picture already admitted (the site's pause, or its account's stop): it ends and its credit returns. */
-function endPaused(attemptId: number, reason: AiRefusalReason | null): Promise<HandlerResult> {
+function endPaused(attemptId: number, reason: AiRefusalReason): Promise<HandlerResult> {
   return recordTerminalAttemptFailure(attemptId, pictureEndCode(reason), memberRefusalFor(reason).message);
-}
-
-/** The picture was returned before this run could pay for it. Anything else is rethrown. */
-async function endIfReturned(attemptId: number, err: unknown): Promise<HandlerResult> {
-  if (err instanceof PictureReturnedError) return endReturned(attemptId);
-  throw err;
 }
 
 /**

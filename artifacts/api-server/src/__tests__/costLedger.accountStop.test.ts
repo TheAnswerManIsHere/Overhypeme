@@ -186,6 +186,20 @@ describe("one account's daily AI stop (Issue #2071)", () => {
     }
   });
 
+  it("a refusal just before midnight UTC waits for the day about to start, not the one after", async (t) => {
+    __resetHandlersForTest();
+    const id = await person();
+    t.mock.timers.enable({ apis: ["Date"], now: at(DAY, "23:59:59").getTime() });
+    registerJobHandler(QUEUE, { run: async () => {
+      t.mock.timers.setTime(at(NEXT, "00:00:01").getTime());
+      throw new AiPausedError("account");
+    } });
+    await withCostContext({ kind: "enrichment", initiator: "member", accountId: id }, () => enqueueJob({ queue: QUEUE, payload: {}, dedupeKey: "t:midnight" }));
+    await asyncJobsTick(db, new Date());
+    const [job] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, "t:midnight"));
+    assert.deepEqual([job!.status, job!.lastError, job!.nextAttemptAt.toISOString()], ["pending", ACCOUNT_STOP_WAITING, `${NEXT}T00:00:00.000Z`]);
+  });
+
   it("a photo whose check was put back reads as waiting until it is due, then gets its ordinary five minutes", () => {
     const due = Date.parse("2098-03-11T00:00:00Z");
     const row = { subjectCheckState: "pending", subjectCheckRequestedAt: at(DAY), subjectCheckDeferredUntil: new Date(due), analysisVersion: null, analysis: null };

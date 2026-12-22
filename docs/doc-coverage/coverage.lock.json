@@ -1591,7 +1591,7 @@
       "text": "fe3c3c45cdf3cbfc9a8ff81c3e701e045079fc909e4efbeb58d17d19404fc6c6",
       "sources": {
         "artifacts/api-server/src/lib/enlargements/allowance.ts": "2680cb8469fcdfd61de49d650e17a4484b19ee9cffcb937169698a447bd8bc9f",
-        "artifacts/api-server/src/lib/enlargements/start.ts": "b89510d1278b16426d147469087bc7eb4f88147cde464ccc2ae2e417877fdb62",
+        "artifacts/api-server/src/lib/enlargements/start.ts": "0052aefc04273472aaa6f568cac5195468a3991006748a8733061aa561b7b125",
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/full": "ea82e9b98b28123936dbf9f1541eacba93e35bd31e07dd7d9cdf90a5f31e3160",
         "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/max": "e9573d2aa9ace3c4dd0aa24eb0423bf1096ae1c13959831d10937df189a26db9",
         "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx": "35ff3e440f970410e9907f4a1a489347fe6e3644b77eb07440a20a541cc9334d",
@@ -2365,7 +2365,7 @@
       "text": "4e35efc71a54e188fd1c46a12ff0e93486b7dbb54c1f3372ddec5077d5d5fb43",
       "sources": {
         "artifacts/api-server/src/lib/costComputation.ts": "5cd382f08878745bc20d8923c53b1083cdcc22d69cc8e5328dcb5842cd840aab",
-        "artifacts/api-server/src/lib/costLedger/accountStop.ts": "5f97d02a6a14487ae9f6bc5324206f942facce19ba38c3429443847fafc79cc2",
+        "artifacts/api-server/src/lib/costLedger/accountStop.ts": "6fc4f26027a6216cccf715f6b048a8c83e3a672d5e4d5c5e7a8b1c91f7916d94",
         "artifacts/api-server/src/lib/costLedger/pricing.ts": "d57e8f9b3de83211e9bc3c874e75afdd1354d6de4d83950b38f9f8df1204156a",
         "artifacts/api-server/src/lib/entitlementVerification.ts": "8494d2670dd79f214c07a2660020e1755b5191da02a5aa92a1fb0a4d88d48a6f",
         "artifacts/api-server/src/lib/memberCosts.ts": "fc646a4f6c6070b0e8af392d9100dda3cbad9b1ae6c290fe1273d2fda56ba2ec",
@@ -2658,7 +2658,7 @@
     "manual/12-background-work.md#Boundaries & known limitations": {
       "text": "86579312d0f5ccbdbca56defaf4e60cd9920bb5e7cf33089bd5e5aa91066fd8d",
       "sources": {
-        "artifacts/api-server/src/lib/asyncJobs.ts": "75aca55ad8b159912075d13f7f8c66a1f7a75a4cfd7a9f0fd0f68b28dbfd4489",
+        "artifacts/api-server/src/lib/asyncJobs.ts": "6e5f30298a644466a8c1ccc60d13bbf6965a1a21f326dabe4d7b2155b5ba72b4",
         "artifacts/api-server/src/lib/jobFence.ts": "2e63bd1b1047f8617ba65b5638cd939c3b850683f6a8e706a1c12175dd0ad598",
         "artifacts/api-server/src/lib/queueHealth.ts": "a7fada4290f6fdf2daf84e7ad9ca6843ff33826712f78ea9455f7c2ebdd2820b",
         "lib/db/src/schema/asyncJobs.ts": "eecdd579808966520b51731d8495303c693b60417e119ef7be0959398a1ced58"
@@ -2697,7 +2697,7 @@
     "manual/12-background-work.md#How it works > The machinery": {
       "text": "02f17b3beff4e623c50d93a1c1aad528e4895bb53b5561880641ab1a9e8f097c",
       "sources": {
-        "artifacts/api-server/src/lib/asyncJobs.ts": "75aca55ad8b159912075d13f7f8c66a1f7a75a4cfd7a9f0fd0f68b28dbfd4489",
+        "artifacts/api-server/src/lib/asyncJobs.ts": "6e5f30298a644466a8c1ccc60d13bbf6965a1a21f326dabe4d7b2155b5ba72b4",
         "artifacts/api-server/src/lib/jobFence.ts": "2e63bd1b1047f8617ba65b5638cd939c3b850683f6a8e706a1c12175dd0ad598",
         "lib/db/src/schema/asyncJobs.ts": "eecdd579808966520b51731d8495303c693b60417e119ef7be0959398a1ced58"
       }
@@ -2717,7 +2717,7 @@
     "manual/12-background-work.md#What it does": {
       "text": "4ccdbf7de98e0db1d6d1810693a3ddef3164ad37ba4b761b5c252c8bbbc0b583",
       "sources": {
-        "artifacts/api-server/src/lib/asyncJobs.ts": "75aca55ad8b159912075d13f7f8c66a1f7a75a4cfd7a9f0fd0f68b28dbfd4489",
+        "artifacts/api-server/src/lib/asyncJobs.ts": "6e5f30298a644466a8c1ccc60d13bbf6965a1a21f326dabe4d7b2155b5ba72b4",
         "artifacts/api-server/src/lib/email.ts#emailJobHandler": "f9f20a4478dedbace04f8387655424623292c67bd7faf05bb9ea559b6d4332e8",
         "artifacts/api-server/src/lib/email.ts#sendEmail": "d251f64615444184064d679fe4a0ba130472b2d1a65ffb8d9caf7412be66bf81",
         "lib/db/src/schema/asyncJobs.ts": "eecdd579808966520b51731d8495303c693b60417e119ef7be0959398a1ced58"
@@ -2726,7 +2726,7 @@
     "manual/12-background-work.md#Why it works this way": {
       "text": "2ee08306a6411b5fd13488a71ec02a0635e78355ba108a5b752d5d0b1c718718",
       "sources": {
-        "artifacts/api-server/src/lib/asyncJobs.ts": "75aca55ad8b159912075d13f7f8c66a1f7a75a4cfd7a9f0fd0f68b28dbfd4489"
+        "artifacts/api-server/src/lib/asyncJobs.ts": "6e5f30298a644466a8c1ccc60d13bbf6965a1a21f326dabe4d7b2155b5ba72b4"
       }
     },
     "manual/12-background-work.md#_intro": {
@@ -3132,7 +3132,7 @@
       "sources": {
         "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "e365cf27e02b334818ea882aa73347e7e0db84ff66e97cb847c925c9c07e9fbd",
         "artifacts/api-server/src/lib/imagePrompt/directInput.ts#directGagInput": "b8d2ae21e9cc2817b7fbad4193e49666d1189005fbf0033d3803835111573187",
-        "artifacts/api-server/src/lib/imagePromptJobs.ts#imageGenerationHandler": "3c84faabe412252c344fc0d6ad56f13ff15de9960560de77ae5220a4c9d782b5",
+        "artifacts/api-server/src/lib/imagePromptJobs.ts#imageGenerationHandler": "80d6240ade444d967cff30f6f597b43abc7e091b99dfdc9ae68dd22c0f101630",
         "artifacts/api-server/src/lib/imagePromptJobs.ts#imagePromptGenerationHandler": "9acab6c0e2b9118f75b03a89a3ea17b91d70ca2616bc59035232d85b3a646484"
       }
     },

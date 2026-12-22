@@ -20,7 +20,8 @@ import { isRealAdminRow } from "../adminIdentity";
 import { logger } from "../logger";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { currentCostContext } from "./context";
-import { AiPausedError, assertAiNotPaused, claimSpendAlert, currentPauseRefusal, notePauseMet, runSpendCheck, type AiRefusalReason } from "./pause";
+import { cents } from "./entries";
+import { AiPausedError, claimSpendAlert, currentPauseRefusal, notePauseMet, runSpendCheck, settleAll, type AiRefusalReason } from "./pause";
 import { DAY_MS, utcDay } from "./record";
 import { accountUncoveredOn, uncoveredCost } from "./uncovered";
 
@@ -39,7 +40,7 @@ export function accountStopUsd(override: string | number | null | undefined): nu
 async function ringOnce(kind: Extract<AiSpendAlertKind, "account_warning" | "account_stop">, day: string, userId: string, spentUsd: number, stopUsd: number): Promise<boolean> {
   try {
     if (!(await claimSpendAlert(day, kind, userId))) return false;
-    const spent = Math.round(spentUsd * 100) / 100;
+    const spent = cents(spentUsd);
     logger.warn({ kind, day, userId, spentUsd: spent, stopUsd }, "[accountStop] an account reached a daily AI figure");
     reportOperationalAlert(kind === "account_stop" ? "ai_spend_account_stop" : "ai_spend_account_warning",
       { day, accountId: userId, spentUsd: spent, stopUsd }, [userId, day]);
@@ -52,8 +53,6 @@ async function ringOnce(kind: Extract<AiSpendAlertKind, "account_warning" | "acc
 
 const accountColumns = {
   id: usersTable.id,
-  email: usersTable.email,
-  emailVerifiedAt: usersTable.emailVerifiedAt,
   isAdmin: usersTable.isAdmin,
   override: usersTable.monthlyGenerationLimitOverrideUsd,
 };
@@ -85,8 +84,7 @@ export async function aiRefusal(userId: string | undefined = currentCostContext(
 
 /** Refuse a new paid submission while the site's AI is paused, or this account's is stopped. Collecting a request already sent never calls it. */
 export async function assertAiAllowed(userId: string | undefined = currentCostContext().accountId): Promise<void> {
-  await assertAiNotPaused();
-  const reason = userId ? await accountRefusal(userId, new Date()) : null;
+  const reason = await aiRefusal(userId);
   if (!reason) return;
   notePauseMet(reason);
   throw new AiPausedError(reason);
@@ -103,12 +101,12 @@ export interface AccountSpend {
 /** Accounts whose uncovered spending on `day` reached $5 or their own stop; an admin's own is never among them. */
 async function accountsAtAFigure(day: string): Promise<AccountSpend[]> {
   const spent: SQL<string> = sql`sum(${aiAccountCostsTable.costUsd})`;
-  const rows = await db.select({ ...accountColumns, spent })
+  const rows = await db.select({ ...accountColumns, email: usersTable.email, spent })
     .from(aiAccountCostsTable)
     .innerJoin(usersTable, eq(usersTable.id, aiAccountCostsTable.userId))
     .where(and(eq(aiAccountCostsTable.day, day), uncoveredCost()))
     .groupBy(usersTable.id)
-    .having(gte(spent, sql`least(${ACCOUNT_WARNING_USD}::numeric, coalesce(${usersTable.monthlyGenerationLimitOverrideUsd}, ${DEFAULT_ACCOUNT_STOP_USD}))`));
+    .having(gte(spent, sql`least(${ACCOUNT_WARNING_USD}::numeric, ${usersTable.monthlyGenerationLimitOverrideUsd})`));
   return rows.filter((r) => !isRealAdminRow(r)).map((r) => {
     const spentUsd = Number(r.spent);
     const stopUsd = accountStopUsd(r.override);
@@ -139,7 +137,5 @@ export async function runAccountSpendCheck(now = new Date()): Promise<void> {
 
 /** The minute check: the site's warning and pause, and every account's figures, each whatever became of the others. */
 export async function runDailySpendChecks(now = new Date()): Promise<void> {
-  const results = await Promise.allSettled([runSpendCheck(now), runAccountSpendCheck(now)]);
-  const failed = results.find((r) => r.status === "rejected");
-  if (failed) throw failed.reason;
+  await settleAll([runSpendCheck(now), runAccountSpendCheck(now)]);
 }

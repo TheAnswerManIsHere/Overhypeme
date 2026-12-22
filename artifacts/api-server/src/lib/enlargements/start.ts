@@ -11,7 +11,7 @@ import { lockAccountForSpend } from "../credits/pictures";
 import { ensureLegendaryStart } from "../credits/redo";
 import { loadOverhype, accessOf, type OverhypeRecord } from "../overhypes";
 import { countryOf, someoneElseRefusal, type SomeoneElseRefusal } from "../memberPictures/someoneElse";
-import { aiPauseReasonOf, isAccountReason, memberRefusalFor } from "../costLedger/pause";
+import { aiPauseReasonOf, commandRefusalCode } from "../costLedger/pause";
 import { assertAiAllowed } from "../costLedger/accountStop";
 import type { AiAccountRefusalCode } from "@workspace/api-zod";
 import { withCostContext } from "../costLedger/context";
@@ -153,7 +153,7 @@ async function assertMayUseAi(userId: string): Promise<void> {
   } catch (err) {
     const reason = aiPauseReasonOf(err);
     if (!reason) throw err;
-    throw new EnlargementRefusedError(isAccountReason(reason) ? (memberRefusalFor(reason).code as AiAccountRefusalCode) : "ai_paused");
+    throw new EnlargementRefusedError(commandRefusalCode(reason));
   }
 }
 

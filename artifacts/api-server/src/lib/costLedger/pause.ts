@@ -100,6 +100,12 @@ export function isAccountReason(reason: AiRefusalReason | null | undefined): rea
   return reason === "account" || reason === "account_off";
 }
 
+/** The code a refused picture or "Max it" command answers with for `reason`. */
+export function commandRefusalCode(reason: AiRefusalReason): AiAccountRefusalCode | typeof AI_PAUSED_ERROR_CODE {
+  if (reason === "account") return AI_ACCOUNT_STOPPED_CODE;
+  return reason === "account_off" ? AI_ACCOUNT_OFF_CODE : AI_PAUSED_ERROR_CODE;
+}
+
 /** What a member's refusal says for `reason`: the code the web app reads and the words. */
 export function memberRefusalFor(reason: AiRefusalReason | null): { code: typeof AI_PAUSED_CODE | AiAccountRefusalCode; message: string } {
   if (reason === "account") return { code: AI_ACCOUNT_STOPPED_CODE, message: AI_ACCOUNT_STOPPED_MESSAGE };
@@ -108,7 +114,7 @@ export function memberRefusalFor(reason: AiRefusalReason | null): { code: typeof
 }
 
 /** The code a member's picture ends with for `reason`, when it was admitted and then refused. */
-export function pictureEndCode(reason: AiRefusalReason | null): string {
+export function pictureEndCode(reason: AiRefusalReason): string {
   return isAccountReason(reason) ? AI_ACCOUNT_STOPPED_CODE : AI_PAUSED_ERROR_CODE;
 }
 
@@ -557,12 +563,16 @@ export async function runSiteWarning(now = new Date(), todayUsd?: number): Promi
   return rang;
 }
 
+/** Wait for every one, whatever became of the others, then throw the first failure if there was one. */
+export async function settleAll(work: Promise<unknown>[]): Promise<void> {
+  const failed = (await Promise.allSettled(work)).find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
 /** The minute check: the warning and the tripwire, each whatever became of the other. */
 export async function runSpendCheck(now = new Date()): Promise<void> {
   const todayUsd = await siteUncoveredOn(utcDay(now));
-  const results = await Promise.allSettled([runSiteWarning(now, todayUsd), runTripwire(now, todayUsd)]);
-  const failed = results.find((r) => r.status === "rejected");
-  if (failed) throw failed.reason;
+  await settleAll([runSiteWarning(now, todayUsd), runTripwire(now, todayUsd)]);
 }
 
 /**
