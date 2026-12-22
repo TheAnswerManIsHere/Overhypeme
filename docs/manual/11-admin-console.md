@@ -90,8 +90,12 @@ bottom:
   recorded, and the heading says so.
 - **A Seed invites tile** — invites sent, joined, not yet opened, and joined
   and submitted a fact (see *Seed invites* below).
-- **Email counts and spending today** — today's AI spend, unpaid spend
-  against the pause's tripwire, and the month so far.
+- **Email counts and spending today** — today's AI spend, today's
+  *uncovered* spend (AI cost no purchase paid for) against the figure that
+  pauses AI, and the month so far. The Costs page has both figures: past $25
+  in a day David's phone rings and AI keeps running; past the pause figure
+  ($100 unless changed there) AI stops for everyone and the public site goes
+  read-only, with the maintenance banner, until AI is resumed on that page.
 
 The page re-reads itself while it is open and says when it last did. It
 shows counts, ages and links only — never the content of a child-safety

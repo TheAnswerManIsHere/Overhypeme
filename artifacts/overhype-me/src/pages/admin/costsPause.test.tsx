@@ -1,23 +1,24 @@
 // Launch Phase 11, increment 4 (plan docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md):
-// the Costs page's AI pause — running with today's unpaid spending against its
-// threshold, the stop behind a confirmation, paused with its reason and the
-// resume, and the tripwire's level.
+// the Costs page's AI pause — running with today's uncovered spending against its
+// warning and pause figures, the stop behind a confirmation, paused with its reason and the
+// resume, and the pause figure.
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { AiPausePanel, PAUSE_POLL_MS, pauseSentence, type PauseStatus } from "./costsPause";
 
 const RUNNING: PauseStatus = {
   state: { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null },
-  levelUsd: 25,
+  levelUsd: 100,
+  warningUsd: 25,
   day: "2026-12-02",
   unpaidTodayUsd: 3.5,
-  thresholdTodayUsd: 25,
+  thresholdTodayUsd: 100,
   enforcement: { enforcing: "running", confirmedAt: "2026-12-02T10:00:00Z" },
 };
 const TRIPPED: PauseStatus = {
   ...RUNNING,
   state: { paused: true, reason: "tripwire", since: "2026-12-02T11:00:00Z", rearmDay: null, rearmUsd: null },
-  unpaidTodayUsd: 26,
+  unpaidTodayUsd: 101,
   enforcement: { enforcing: "paused", confirmedAt: "2026-12-02T11:00:00Z" },
 };
 
@@ -40,7 +41,7 @@ describe("the AI pause panel", () => {
     render(<AiPausePanel />);
     const running = await screen.findByTestId("costs-pause-running");
     expect(running.textContent).toContain("$3.50");
-    expect(running.textContent).toContain("$25.00");
+    expect(running.textContent, "the ring, then the pause").toMatch(/Past \$25\.00 your phone rings once and AI keeps running\..*Past \$100\.00 AI pauses for everyone/);
     fireEvent.click(screen.getByText("Stop paid AI work…"));
     expect(calls.filter((c) => c.method === "POST"), "nothing posted before the confirmation").toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Stop paid AI work" }));
@@ -50,16 +51,16 @@ describe("the AI pause panel", () => {
   });
 
   it("paused by the tripwire: says why, what members see, the re-arm figure, and resumes", async () => {
-    stub(TRIPPED, () => [200, { ...RUNNING, thresholdTodayUsd: 51, unpaidTodayUsd: 26 }]);
+    stub(TRIPPED, () => [200, { ...RUNNING, thresholdTodayUsd: 201, unpaidTodayUsd: 101 }]);
     render(<AiPausePanel />);
     const paused = await screen.findByTestId("costs-pause-paused");
-    expect(paused.textContent).toContain("paused by the tripwire");
-    expect(paused.textContent).toContain("Nothing was taken from your Hypium");
-    expect(paused.textContent, "re-arms at today's unpaid spending plus one level").toContain("$51.00");
+    expect(paused.textContent).toContain("paused by the daily limit");
+    expect(paused.textContent).toContain("read-only with the maintenance banner");
+    expect(paused.textContent, "re-arms at today's uncovered spending plus one full figure").toContain("$201.00");
     fireEvent.click(screen.getByRole("button", { name: "Resume paid AI work" }));
     await screen.findByTestId("costs-pause-running");
     expect(calls.find((c) => c.method === "POST")?.url).toBe("/api/admin/costs/pause/resume");
-    expect(screen.getByTestId("costs-pause-running").textContent).toContain("higher than the level because AI was resumed today");
+    expect(screen.getByTestId("costs-pause-running").textContent).toContain("higher than the one below because AI was resumed today");
   });
 
   it("a tripwire pause names the figures it tripped on, not today's, after midnight UTC (#1567)", async () => {
@@ -70,12 +71,12 @@ describe("the AI pause panel", () => {
       thresholdTodayUsd: 25,
       state: { ...TRIPPED.state, since: "2026-12-03T23:52:43Z", trip: { day: "2026-12-03", unpaidUsd: 0.56, thresholdUsd: 0.12 } },
     };
-    expect(pauseSentence(crossed)).toContain("2026-12-03's (UTC) unpaid AI spending reached $0.56, past $0.12.");
+    expect(pauseSentence(crossed)).toContain("2026-12-03's (UTC) uncovered AI spending reached $0.56, past $0.12.");
     expect(pauseSentence(crossed)).not.toContain("$0.00");
     const sameDay: PauseStatus = { ...crossed, day: "2026-12-03" };
-    expect(pauseSentence(sameDay)).toContain("today's unpaid AI spending reached $0.56, past $0.12.");
+    expect(pauseSentence(sameDay)).toContain("today's uncovered AI spending reached $0.56, past $0.12.");
     const legacy: PauseStatus = { ...crossed, state: { ...crossed.state, trip: undefined } };
-    expect(pauseSentence(legacy)).toContain("that day's unpaid AI spending passed its figure.");
+    expect(pauseSentence(legacy)).toContain("that day's uncovered AI spending passed its figure.");
     expect(pauseSentence(legacy)).not.toContain("$0.00");
   });
 
@@ -84,7 +85,7 @@ describe("the AI pause panel", () => {
     render(<AiPausePanel />);
     await screen.findByTestId("costs-pause-running");
     const input = screen.getByRole("textbox");
-    const save = () => screen.getByRole("button", { name: "Save level" }) as HTMLButtonElement;
+    const save = () => screen.getByRole("button", { name: "Save pause figure" }) as HTMLButtonElement;
     fireEvent.change(input, { target: { value: "0" } });
     expect(save().disabled).toBe(true);
     expect(screen.getByText("From $0.01 to $100,000.")).toBeTruthy();
@@ -134,7 +135,7 @@ describe("the AI pause panel", () => {
       current = TRIPPED;
       await vi.advanceTimersByTimeAsync(PAUSE_POLL_MS);
       await screen.findByTestId("costs-pause-paused");
-      expect((screen.getByRole("textbox") as HTMLInputElement).value, "an untouched field follows the server").toBe("25");
+      expect((screen.getByRole("textbox") as HTMLInputElement).value, "an untouched field follows the server").toBe("100");
     } finally {
       vi.useRealTimers();
     }

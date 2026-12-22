@@ -312,7 +312,7 @@ describe("Operations page", () => {
     await waitFor(() => expect(screen.getByTestId("operations-drill-started").textContent).toContain("stuck after 2 minutes"));
   });
   it("shows and hides the site-wide notice in this tab as soon as the switch is saved, without waiting for its next read (Issue #1111)", async () => {
-    const readOnly = (enforcing: "on" | "off") => ({ instanceId: "abcdef0123", enforcing, status: "ok", confirmedAt: new Date().toISOString(), savedAt: new Date().toISOString(), refreshSeconds: 30 });
+    const readOnly = (enforcing: "on" | "off") => ({ instanceId: "abcdef0123", enforcing, aiPaused: false, status: "ok", confirmedAt: new Date().toISOString(), savedAt: new Date().toISOString(), refreshSeconds: 30 });
     const configReads: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -339,8 +339,25 @@ describe("Operations page", () => {
     expect(screen.queryByTestId("read-only-notice")).toBeNull();
     expect(configReads.length, "no read of the switch was needed").toBe(1);
   });
+  it("shows the saved switch and an AI pause as separate causes, and keeps the notice when only the switch goes off", async () => {
+    const readOnly = (enforcing: "on" | "off") => ({ instanceId: "abcdef0123", enforcing, aiPaused: true, status: "ok", confirmedAt: new Date().toISOString(), savedAt: new Date().toISOString(), refreshSeconds: 30 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/config")) return new Response(JSON.stringify({ readOnlyMode: true }), { status: 200 });
+      if (url.includes("/costs/pause")) return new Response(JSON.stringify({ state: { paused: true } }), { status: 200 });
+      if (url.includes("/read-only") && init?.method === "PUT") return new Response(JSON.stringify({ readOnly: readOnly("off") }), { status: 200 });
+      return new Response(JSON.stringify({ checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [] }, incidents: { status: "ok", incidents: [] }, readOnly: readOnly("on") }), { status: 200 });
+    }));
+    render(<><ReadOnlyNotice /><AdminOperations /></>);
+    expect((await screen.findByTestId("read-only-ai-paused")).textContent).toContain("read-only until you turn both off");
+    expect(screen.getByTestId("read-only-state").textContent).toMatch(/^On:/);
+    fireEvent.click(screen.getByTestId("read-only-toggle"));
+    await waitFor(() => expect(screen.getByTestId("read-only-state").textContent).toMatch(/^Off:/));
+    expect(screen.getByTestId("read-only-ai-paused").textContent).toContain("read-only right now anyway");
+    expect(screen.getByTestId("read-only-notice"), "the AI pause still holds the site read-only").toBeTruthy();
+  });
   it("keeps the notice in this tab when a server that has not picked the save up answers the next read (Issue #1114)", async () => {
-    const readOnly = (enforcing: "on" | "off") => ({ instanceId: "abcdef0123", enforcing, status: "ok", confirmedAt: new Date().toISOString(), savedAt: new Date().toISOString(), refreshSeconds: 30 });
+    const readOnly = (enforcing: "on" | "off") => ({ instanceId: "abcdef0123", enforcing, aiPaused: false, status: "ok", confirmedAt: new Date().toISOString(), savedAt: new Date().toISOString(), refreshSeconds: 30 });
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       // Every read of the public config reaches a server still holding "off".

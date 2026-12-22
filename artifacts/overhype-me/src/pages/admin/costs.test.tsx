@@ -26,7 +26,7 @@ const vendorLine = (over: Partial<VendorLedgerLine> & Pick<VendorLedgerLine, "id
 
 const RUNNING: PauseStatus = {
   state: { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null },
-  levelUsd: 25, day: "2026-12-02", unpaidTodayUsd: 0.21, thresholdTodayUsd: 25,
+  levelUsd: 100, warningUsd: 25, day: "2026-12-02", unpaidTodayUsd: 0.21, thresholdTodayUsd: 100,
   enforcement: { enforcing: "running", confirmedAt: "2026-12-02T10:00:00.000Z" },
 };
 /** The pause panel loads its own state: every stub answers it with this. */

@@ -181,7 +181,7 @@ function Spending({ section }: { section: Section<DashboardData["spending"] exte
         <dl className="text-sm">
           {[
             ["AI spend today", money(section.data.todayUsd)],
-            ["Unpaid spend against the tripwire", `${money(section.data.unpaidTodayUsd)} of ${money(section.data.tripwireTodayUsd)}`],
+            ["Uncovered AI spend against the pause", `${money(section.data.unpaidTodayUsd)} of ${money(section.data.tripwireTodayUsd)}`],
             ["Month so far", `${money(section.data.monthUsd)}${section.data.monthIncomplete ? " (some bills not read yet)" : ""}`],
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between py-1.5 border-t border-border first:border-t-0">

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { noteReadOnlySaved } from "@/lib/readOnlyNotice";
+import { Link } from "wouter";
 import { AlertTriangle, BellRing, CheckCircle2, ExternalLink, Loader2, RefreshCw, Timer, XCircle } from "lucide-react";
 
 const POLL_INTERVAL_MS = 15_000;
@@ -244,7 +245,10 @@ function SomeoneElsePanel({ reading, onChanged }: { reading: SomeoneElseReading 
 
 interface ReadOnlyState {
   instanceId: string;
+  /** The saved switch; the site is also read-only while `aiPaused`. */
   enforcing: "on" | "off";
+  /** Paid AI work is paused, which keeps the public site read-only by itself. */
+  aiPaused: boolean;
   status: "ok" | "stale" | "unavailable";
   confirmedAt: string | null;
   savedAt: string | null;
@@ -281,7 +285,7 @@ function ReadOnlyPanel({ state, onChanged }: { state: ReadOnlyState | undefined;
       // next minute's read (Issue #1111), and a read from a server that has
       // not picked the save up yet does not undo it (Issue #1114); other tabs
       // keep the minute's pickup.
-      noteReadOnlySaved(next);
+      noteReadOnlySaved(next || body.readOnly.aiPaused);
     } catch (err) {
       setError(`The switch could not be saved (${err instanceof Error ? err.message : String(err)}). Nothing changed.`);
     } finally {
@@ -299,6 +303,13 @@ function ReadOnlyPanel({ state, onChanged }: { state: ReadOnlyState | undefined;
           {on ? "Turn read-only mode off" : "Turn read-only mode on"}
         </Button>
       </div>
+      {state.aiPaused && (
+        <p className="text-destructive" data-testid="read-only-ai-paused">
+          {on ? "Paid AI work is paused too, so the site stays read-only until you turn both off. " : "The site is read-only right now anyway, because paid AI work is paused. "}
+          <Link href="/admin/costs#paid-ai-work" className="underline">Resume AI on the Costs page</Link>.
+          {!on && " Turning the switch on keeps the site read-only after AI is resumed."}
+        </p>
+      )}
       {state.status === "stale" && (
         <p className="text-amber-600" data-testid="read-only-stale">
           Stale: this server could not re-read the switch; it is holding the last value it confirmed ({formatTime(state.confirmedAt)}).

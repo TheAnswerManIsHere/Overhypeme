@@ -2,16 +2,18 @@
  * @purpose The site-wide notice while read-only mode is on (launch Phase 16, increment 4): learned from the public config, re-read every minute and when the tab returns, and from any refused request; a refused action also shows the short message as a toast, and the form that sent it keeps what was typed.
  * @subsystem operations
  */
-import { useEffect, useRef } from "react";
-import { useLocation } from "wouter";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
 import { toast } from "@/hooks/use-toast";
 import {
+  READ_ONLY_ADMIN_AI_PAUSED,
   READ_ONLY_ADMIN_WARNING,
   READ_ONLY_EXPLANATION,
   onReadOnlyRefusal,
   READ_ONLY_REFUSED_MESSAGE,
   READ_ONLY_REFUSED_TITLE,
   applyReadOnlyRead,
+  fetchAiPaused,
   fetchReadOnlyFlag,
 } from "@/lib/readOnlyNotice";
 import { useReadOnly } from "@/hooks/use-read-only";
@@ -77,6 +79,16 @@ export function ReadOnlyNotice() {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const admin = /^\/admin(\/|$)/.test(path.startsWith(base) ? path.slice(base.length) || "/" : path);
 
+  // Which cause applies: an AI pause keeps the site read-only by itself, and
+  // only the Costs page ends it. Read again on each admin page.
+  const [aiPaused, setAiPaused] = useState(false);
+  useEffect(() => {
+    if (!on || !admin) { setAiPaused(false); return; }
+    let live = true;
+    void fetchAiPaused().then((paused) => { if (live) setAiPaused(paused); });
+    return () => { live = false; };
+  }, [on, admin, path]);
+
   if (!on) return null;
   return (
     <div
@@ -87,6 +99,9 @@ export function ReadOnlyNotice() {
       className="relative z-[60] w-full bg-primary text-primary-foreground text-center text-sm font-medium px-4 py-1.5 shadow"
     >
       {admin ? READ_ONLY_ADMIN_WARNING : READ_ONLY_EXPLANATION}
+      {admin && aiPaused && (
+        <> {READ_ONLY_ADMIN_AI_PAUSED} <Link href="/admin/costs#paid-ai-work" className="underline">resume it on the Costs page</Link>.</>
+      )}
     </div>
   );
 }
