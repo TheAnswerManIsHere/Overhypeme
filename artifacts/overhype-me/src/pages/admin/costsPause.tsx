@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2, PauseCircle, PlayCircle } from "lucide-react";
-import { applyReadOnlyRead, fetchReadOnlyFlag } from "@/lib/readOnlyNotice";
+import { refreshReadOnlyNotice } from "@/lib/readOnlyNotice";
 import { usd } from "./costsFormat";
 
 export interface PauseStatus {
@@ -135,8 +135,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
       if (what !== "level") {
         // This tab's banner follows the pause at once: the public config of the
         // server that saved it already says whether the site is read-only.
-        const readOnly = await fetchReadOnlyFlag();
-        if (readOnly !== null) applyReadOnlyRead(readOnly);
+        await refreshReadOnlyNotice();
       }
       onChanged?.();
     } catch (e) {

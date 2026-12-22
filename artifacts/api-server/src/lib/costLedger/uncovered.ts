@@ -14,14 +14,14 @@
  */
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { aiAccountCostsTable, aiCostRecordsTable, aiDeletedAccountReturnsTable } from "@workspace/db/schema";
+import { aiAccountCostsTable } from "@workspace/db/schema";
+import { pictureHasLedgerRow } from "../credits/pictures";
 
 const costs = aiAccountCostsTable;
 type Reader = Pick<typeof db, "select">;
 
 /** A paid account row whose picture failed and gave its credit back. */
-export const returnedPaidCost = (): SQL => sql`(${costs.funding} = 'paid' AND EXISTS (
-  SELECT 1 FROM credit_ledger c WHERE c.kind = 'picture_return' AND c.ref = 'picture:' || ${costs.attemptId}::text))`;
+export const returnedPaidCost = (): SQL => sql`(${costs.funding} = 'paid' AND ${pictureHasLedgerRow("picture_return", costs.attemptId)})`;
 
 /** An account row nothing purchased paid for. */
 export const uncoveredCost = (): SQL => sql`(${costs.funding} = 'unpaid' OR ${returnedPaidCost()})`;
@@ -33,19 +33,13 @@ export const uncoveredCost = (): SQL => sql`(${costs.funding} = 'unpaid' OR ${re
  * funding.
  */
 export async function siteUncoveredOn(day: string, executor: Reader = db): Promise<number> {
-  const [unpaid] = await executor
-    .select({ usd: sql<string>`coalesce(sum(${aiCostRecordsTable.recordedCostUsd}), 0)` })
-    .from(aiCostRecordsTable)
-    .where(and(eq(aiCostRecordsTable.day, day), eq(aiCostRecordsTable.funding, "unpaid")));
-  const [returned] = await executor
-    .select({ usd: sql<string>`coalesce(sum(${costs.costUsd}), 0)` })
-    .from(costs)
-    .where(and(eq(costs.day, day), returnedPaidCost()));
-  const [deleted] = await executor
-    .select({ usd: sql<string>`coalesce(sum(${aiDeletedAccountReturnsTable.costUsd}), 0)` })
-    .from(aiDeletedAccountReturnsTable)
-    .where(eq(aiDeletedAccountReturnsTable.day, day));
-  return Number(unpaid?.usd ?? 0) + Number(returned?.usd ?? 0) + Number(deleted?.usd ?? 0);
+  // One statement, so one snapshot: an account purge moving a cost from the
+  // second sum to the third is never missed or counted twice.
+  const [row] = await executor.select({ usd: sql<string>`
+    (SELECT coalesce(sum(recorded_cost_usd), 0) FROM ai_cost_records WHERE day = ${day} AND funding = 'unpaid')
+    + (SELECT coalesce(sum(${costs.costUsd}), 0) FROM ${costs} WHERE ${costs.day} = ${day} AND ${returnedPaidCost()})
+    + (SELECT coalesce(sum(cost_usd), 0) FROM ai_deleted_account_returns WHERE day = ${day})` }).from(sql`(SELECT 1) one`);
+  return Number(row?.usd ?? 0);
 }
 
 /** One account's uncovered spending on `day`. */

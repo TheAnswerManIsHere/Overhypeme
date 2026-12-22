@@ -22,7 +22,6 @@ import { db } from "@workspace/db";
 import {
   aiCostDaysTable,
   costRecordingObservationsTable,
-  creditLedgerTable,
   imageGenerationRequestsTable,
   pictureEnlargementsTable,
   serverStartsTable,
@@ -31,7 +30,7 @@ import {
 import { codeVersion } from "../codeVersion";
 import { logger } from "../logger";
 import { WORKER_INSTANCE_ID } from "../workerHeartbeats";
-import { pictureFunding, pictureRef } from "../credits/pictures";
+import { fundingOfPicture } from "../credits/pictures";
 import { withCostContext, type CostContext, type CostKind } from "./context";
 import { intendedSize } from "../enlargements/recipe";
 import { falSubmissionCost } from "./pricing";
@@ -221,12 +220,14 @@ async function enlargementOutputSize(runId: number | null): Promise<{ width: num
  * #2071); its return, if it failed, is read later like any other. Anything
  * whose funding cannot be told stays unpaid: a fault errs towards the tripwire.
  */
-async function repairedAttribution(row: { producer: string; actorUserId: string | null; attemptId: number | null; enlargementId: number | null }): Promise<Pick<CostContext, "funding" | "accountId" | "attemptId">> {
-  const accountId = row.actorUserId && (row.producer === "product_render" || row.producer === "picture_enlargement") ? { accountId: row.actorUserId } : {};
-  if (row.producer !== "product_render" || row.attemptId == null) return { funding: "unpaid", ...accountId };
-  const [spend] = await db.select({ lotId: creditLedgerTable.lotId }).from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.kind, "picture_spend"), eq(creditLedgerTable.ref, pictureRef(row.attemptId)))).limit(1);
-  return { funding: spend?.lotId != null ? await pictureFunding(spend.lotId, db) : "unpaid", attemptId: row.attemptId, ...accountId };
+async function repairedAttribution(row: { producer: string; actorUserId: string | null; attemptId: number | null }): Promise<Pick<CostContext, "funding" | "accountId" | "attemptId">> {
+  const picture = row.producer === "product_render" ? row.attemptId : null;
+  const members = row.producer === "product_render" || row.producer === "picture_enlargement";
+  return {
+    funding: picture != null ? await fundingOfPicture(picture, db) : "unpaid",
+    ...(members && row.actorUserId ? { accountId: row.actorUserId } : {}),
+    ...(picture != null ? { attemptId: picture } : {}),
+  };
 }
 
 /**

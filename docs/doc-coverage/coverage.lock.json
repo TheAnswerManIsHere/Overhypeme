@@ -2398,7 +2398,7 @@
       "text": "13d6a0c5e525a345c20948f60f76f21b5390aeaa182fc674256a8625cf490b11",
       "sources": {
         "artifacts/api-server/src/lib/accountDeletion.ts": "db54d22b6fd9e36b1956d566985b8c84c19ac40fd4daa67fa69966d4b232839f",
-        "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
+        "artifacts/api-server/src/lib/adminDashboard.ts": "d9ee5bf962d99c402eeabb63a6ca2af43c335cc11a0e7b07ceeb241adb568a67",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant": "4295b3f8f10714ec6b9674c20612a4a9a97dbec1ca398c846a0d95f67c611f1b",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminRevocation": "b464148e93d5b36efd62e2a6e405f11683f7ea52ad1baf2835ef7ad7a2edd120",
         "artifacts/api-server/src/lib/openDispute.ts": "12ac06f20459fabd1b1cf234c3f927feb25a485894378a9a5c7e842915d6cce4",
@@ -2497,7 +2497,7 @@
     "manual/11-admin-console.md#Boundaries & known limitations": {
       "text": "3d13b3ed88375a963b3d470d050b19c2e1c204b36e8ce11ee6a95b01d27cb48f",
       "sources": {
-        "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
+        "artifacts/api-server/src/lib/adminDashboard.ts": "d9ee5bf962d99c402eeabb63a6ca2af43c335cc11a0e7b07ceeb241adb568a67",
         "artifacts/api-server/src/routes/admin.ts#GET /admin/config": "b49f835e9f5835d4204552f30ea90bc19bd40156a5e055aaf18d0e4c09071c2a",
         "artifacts/overhype-me/src/components/admin/helpMap.ts": "655516c595a98b1c63bd6648cac72c7a6aa0366b00b68d80e2b60b012233c745",
         "artifacts/overhype-me/src/pages/admin/dashboardModel.ts": "f6a2fe2a77850e1544e51eb25ab487390c486cf964380f0979b0c15ce8ae261e"
@@ -2593,7 +2593,7 @@
     "manual/11-admin-console.md#How it works > The dashboard: what needs you now": {
       "text": "030f19dfeae5649243e6164edac330f3e965f2ca4c859b6bf7929af08a939ca6",
       "sources": {
-        "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
+        "artifacts/api-server/src/lib/adminDashboard.ts": "d9ee5bf962d99c402eeabb63a6ca2af43c335cc11a0e7b07ceeb241adb568a67",
         "artifacts/api-server/src/lib/stripeCheck/compare.ts": "c86d921ab6bbfd63b2bc278c8eb98499075909f2665663f419c3cfdbeb763b6a",
         "artifacts/api-server/src/lib/stripeCheck/panel.ts#readStripeCheckDashboard": "8747aa580e51ff7111ad5944532a74c3ed40eb99d67e2ffbaec044827a78d362",
         "artifacts/api-server/src/routes/adminDashboard.ts": "ed1bc833a70e53d3388f96e6a5f556ebd4ffef4742d57ae97102556ffa045319",
@@ -2644,7 +2644,7 @@
     "manual/11-admin-console.md#Why it works this way": {
       "text": "e4a857d7a5ddf64aa325e0365e22d4a8324d8d1592301f3f71ebc1e2eaa92e05",
       "sources": {
-        "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
+        "artifacts/api-server/src/lib/adminDashboard.ts": "d9ee5bf962d99c402eeabb63a6ca2af43c335cc11a0e7b07ceeb241adb568a67",
         "artifacts/api-server/src/lib/featureAccess.ts": "bd815dd9a4574537044390a5482bd8f31f09af9d88e545f080939f742782294a",
         "artifacts/api-server/src/lib/seedInvites.ts#consumeSeedInvite": "8d31653a78f989752247dfc60f09c73c09c8c1566bf003bd7983eed73cca2919",
         "artifacts/overhype-me/scripts/generate-admin-field-reference.ts": "c5e304692f9687fe8e5771f2e9d3e3c4bc5a0bbfffb75752b486fe45f229245e",
@@ -3251,7 +3251,7 @@
     "manual/7-public-site-and-sharing.md#How it works > Counting the friends who open a share": {
       "text": "25689affbb845b4d0690e55cfc1e58713e8aeb5593b35c983f67550844f459d6",
       "sources": {
-        "artifacts/api-server/src/lib/adminDashboard.ts": "dbb556773c2fd5b1462cdc41b2600c03fc23187deb3216649d3b2f4227c7d662",
+        "artifacts/api-server/src/lib/adminDashboard.ts": "d9ee5bf962d99c402eeabb63a6ca2af43c335cc11a0e7b07ceeb241adb568a67",
         "artifacts/api-server/src/lib/shareOpens.ts": "9570d9fa3771d9c2b1026eddc4265a745f4f10b491bdd6f2eb98234bbe8ffc76",
         "artifacts/api-server/src/routes/share.ts#POST /share/opened": "5f6b2e9f674627ec39c1aec696eb8287b6bff60cb8cac815ba9bcbf48978f78e",
         "artifacts/overhype-me/src/lib/shareMarker.ts": "974eb11b265940e99088db54f5756e75fb51917049397e489e33c9adc6747a51"

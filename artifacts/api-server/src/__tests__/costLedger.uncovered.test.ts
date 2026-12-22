@@ -21,6 +21,7 @@ import { writeSubmission } from "../lib/costLedger/record.js";
 import { keepReturnedSpendAtPurge, siteUncoveredOn } from "../lib/costLedger/uncovered.js";
 import { repairRenderReceipts } from "../lib/costLedger/upkeep.js";
 import { ACCOUNT_SPENDING_RETENTION_DAYS, runRetentionWindowJobs } from "../lib/dataLifecycle.js";
+import { dashboardSummary } from "../lib/adminDashboard.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __resetReadOnlyForTests, isReadOnly, readOnlyEnforcement, setReadOnly } from "../lib/readOnlyMode.js";
 
@@ -236,6 +237,8 @@ describe("uncovered AI spending (Issue #2071)", () => {
       await stopAi(null);
       assert.equal(await isReadOnly(), true);
       assert.deepEqual(await readOnlyEnforcement().then((e) => [e.enforcing, e.aiPaused]), ["off", true], "the switch is shown as saved");
+      const strip = (await dashboardSummary()).strip.readOnly;
+      assert.equal(strip.status === "ok" && strip.data.enforcing, "on", "the dashboard says what visitors meet");
       await resumeAi(null);
       assert.equal(await isReadOnly(), false);
       await spend(101);
