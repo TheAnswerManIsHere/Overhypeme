@@ -130,6 +130,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/verifyLinkSignsIn.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test prepares or creates its own accounts with unique addresses, signs up with an invite only from its worker's part of the pool, and finds its mail by its own addresses.",
+      "jobs": [
+        "acceptance-auth"
+      ]
+    },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
       "reason": "Runs the one global Stripe sync (a single flight, its status and stamps, and a failed sync it leaves recorded), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",

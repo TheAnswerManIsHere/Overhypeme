@@ -1,0 +1,165 @@
+{
+  "feature": "verify-link-signs-in",
+  "plan": "docs/plans/PLAN_VERIFY_LINK_SIGNS_IN.md",
+  "digests": [
+    "82b99407827195859e9c40d3b1cbe3c612d27a179a69007b3b7bb4efb67d8853"
+  ],
+  "builtThrough": 0,
+  "helpers": [],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "the emailed link opens set-up signed in, in a browser that has never been here"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "after the link, the password chosen at sign-up still signs in to the same account"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "an account created with Google and verified by the link still signs in with Google"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "an account created with Apple and verified by the link still signs in with Apple"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "a first Google sign-in to an unverified account leaves its password and its Apple sign-in working"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "Check your email says to click the link and that the window can be closed, with no button to press"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "the window left open says verified by itself, stays there, and Continue here goes to set-up"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "once set-up is finished in another tab, Continue here goes to the page the person signed up from"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "once a link has verified the address, no sign-up link signs anybody in, and one carries on where they are signed in"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "once a Google sign-in has verified the address, the emailed link signs nobody in"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "a link opened in a browser signed in to another account signs in to the link's account, and set-up shows its address"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "a made-up link, an expired one and a suspended account's verify nothing and sign nobody in"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "asking for a change needs proof, emails both addresses, and the link changes the address"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
+          "title": "a change link works for 24 hours and not after"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "a password reset replaces the password, signs other browsers out, and ends an Apple sign-in connected before the address was verified"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "an account whose address is not verified still cannot act"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "set-up returns to the page an email sign-up came from, in another browser and after reopening the link"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "set-up returns to the page a Google sign-up came from, in another browser and after reopening the link"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
+          "title": "Send the link again sends another link, and Sign out signs out"
+        }
+      ]
+    }
+  }
+}

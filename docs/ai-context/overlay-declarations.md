@@ -235,7 +235,9 @@ How it runs here:
   later feature's specs there cannot each sign up a new member. They sign in as
   a seeded account copy instead; `newestEmailChangeLink.spec.ts` changes the
   addresses of free copies 0 to 3, so nothing else in that job signs in as
-  those. A spec that
+  those. A spec about unverified accounts prepares its own in that database, as
+  `verifyLinkSignsIn.spec.ts` does, and reads only the seeded password's hash,
+  from a paid copy. A spec that
   needs any other stack (the enforced-CSP site) first gets that stack
   added to the shard.
 - **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
