@@ -108,6 +108,7 @@ invite.addEventListener("click", () => {
     motionAnswered = true;
     invite.hidden = true;
     if (ok) input.startMotion();
+    wink(ok ? "Tilt is on. Lean your phone." : "Tilt is off. Touch still works.");
   });
 });
 if (motionAnswered) input.startMotion();

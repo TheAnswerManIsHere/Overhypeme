@@ -21,7 +21,8 @@
     #frame { position: relative; width: 100%; max-width: 17rem; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; }
     #frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     #mute { position: absolute; right: 8px; top: 8px; z-index: 3; min-height: 36px; width: 36px; padding: 0; border-radius: 50%; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); font-size: 16px; }
-    #invite { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; white-space: nowrap; background: rgba(20,8,0,0.7); border: 1px solid hsl(24 100% 50% / 0.7); border-radius: 999px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    #invite { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3; white-space: nowrap; min-height: 48px; padding: 0 22px; font-size: 16px; font-weight: 700; color: #140700; background: var(--orange); border: 0; border-radius: 999px; box-shadow: 0 4px 18px rgba(0,0,0,0.55); }
+    #invite:active { transform: translateX(-50%) scale(0.96); }
     #start { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 24px; }
     #phrase { text-align: center; min-height: 1.6em; font-size: 18px; font-weight: 700; color: var(--ink); transition: opacity 0.3s; }
     .bar { height: 8px; border-radius: 999px; background: #222; overflow: hidden; }
@@ -52,7 +53,7 @@
     <div id="frame">
       <div id="start">Pick a sample and a wait to start.<br />Touch it, tilt your phone, look for surprises.</div>
       <button id="mute" aria-label="Mute">🔊</button>
-      <button id="invite" hidden>✨ Tilt your phone to play</button>
+      <button id="invite" hidden>Tap to turn on tilt</button>
     </div>
     <div id="phrase" aria-live="polite"></div>
     <div class="bar" aria-hidden="true"><i id="fill"></i></div>
