@@ -56,9 +56,9 @@ export const EXITS = [
     reason: "the Google or Apple sign-in window on a desktop; the button names the provider",
   },
   {
-    file: "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx",
-    pattern: /window\.open\(providerReauthUrl/,
-    reason: "the Google or Apple sign-in window to confirm it's you; the control names the provider",
+    file: "artifacts/overhype-me/src/components/account/SignInAgainDialog.tsx",
+    pattern: /window\.open\(reSignInUrl\(/,
+    reason: "the Sign in again dialog's Google or Apple sign-in window to confirm it's you (changing your email, connecting a sign-in method); the control names the provider",
   },
 ];
 
