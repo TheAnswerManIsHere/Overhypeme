@@ -1,0 +1,217 @@
+{
+  "feature": "ai-spend-alert",
+  "plan": "docs/plans/PLAN_AI_SPEND_ALERT.md",
+  "digests": [
+    "1f12006e77fa7407162108b30a7da069d367a955d348bea0c6855f12db324b09"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/aiSpendKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "old spending far past the per-Hypium allowance refuses no photo check, Overhype, safety check or Max it"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "past $25 in a day the phone rings once and AI keeps running"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "past $100 in a day AI pauses for everyone, at a figure the Costs page shows and changes"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "a failed picture whose bought Hypium came back counts as uncovered spending, once"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "each account that reaches $5 in a day rings once, on its own, whatever its override"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "at $10 in a day one account's new AI work stops until the next day, and nobody else's"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "the Costs page lists today's accounts at $5 or more, with a link to each member's sheet"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "the member sheet sets that account's own daily stop, and 0 turns its AI work off"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "when spending cannot be worked out, members' AI work goes ahead"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "while AI is paused for everyone the site is in maintenance, and resuming ends it"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "stopping and resuming AI by hand controls it, and a resumed day pauses only after another full figure"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "a delivered picture drawn on bought Hypium never counts as uncovered spending"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "a refused picture takes no Hypium, and one being drawn when its account is stopped gives it back"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "a safety check that cannot run lets nothing through"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "three pictures at once, 20 photos a day and 20 Max its a month still hold"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "an admin's own account has no warning, no stop and no place on the list"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "an Overhype still costs one Hypium, and a member's costs are recorded and kept 13 months"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "a suspended account and an uninvited one are still refused, each in its own words"
+        }
+      ]
+    },
+    "MNC-8": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "while its account is stopped, a resent picture or Max it command still returns its earlier answer"
+        }
+      ]
+    },
+    "MNC-9": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "read-only mode an admin switched on outlasts an AI pause and its resume"
+        }
+      ]
+    },
+    "MNC-10": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
+          "title": "one account's stop never puts the site, or that member, in maintenance"
+        }
+      ]
+    }
+  }
+}

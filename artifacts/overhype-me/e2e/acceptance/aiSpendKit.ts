@@ -127,6 +127,7 @@ export function nextDay(): void {
 /** A signed-in member in their own browser. */
 export async function member(browser: Browser, email: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
+  page.setDefaultTimeout(SOON.timeout);
   await signInThroughForm(page, email, TEST_ACCOUNT_PASSWORD);
   return page;
 }
@@ -136,6 +137,7 @@ export async function admin(browser: Browser): Promise<Page> {
   const context: BrowserContext = await browser.newContext();
   expect((await context.request.post("/api/auth/dev-admin-login")).ok(), "the admin signs in").toBe(true);
   const page = await context.newPage();
+  page.setDefaultTimeout(SOON.timeout);
   page.on("dialog", (d) => void d.accept());
   return page;
 }
@@ -251,6 +253,14 @@ export async function makeOverhype(page: Page): Promise<void> {
 export async function maxIt(page: Page): Promise<void> {
   await page.getByTestId("overhype-max-it-open").click(SOON);
   await page.getByRole("dialog").getByRole("button", { name: /max it/i }).click(SOON);
+}
+
+/** Try Max it on the open Overhype page: press it where it is offered, since a refusal may already stand in its place. */
+export async function tryMaxIt(page: Page): Promise<void> {
+  await page.reload();
+  await expect(page.getByTestId("overhype-max-it")).toBeVisible(SOON);
+  const open = page.getByTestId("overhype-max-it-open");
+  if ((await open.count()) && (await open.isEnabled())) await maxIt(page);
 }
 
 /** The member's Hypium, as the app reads it. */

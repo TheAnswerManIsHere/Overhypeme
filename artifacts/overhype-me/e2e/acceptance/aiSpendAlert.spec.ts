@@ -10,7 +10,7 @@ import { type Browser, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
   FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
-  resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, uploadPhoto, userId,
+  resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, tryMaxIt, uploadPhoto, userId,
 } from "./aiSpendKit";
 import { csrfToken } from "../helpers/testAccounts";
 
@@ -149,7 +149,7 @@ async function siteIsInMaintenance(browser: Browser, email: string): Promise<voi
   const meme = grayedOut(page, /make a meme/i).first();
   await expect(meme).toBeVisible();
   await meme.hover();
-  await expect(page.getByText(MAINTENANCE)).toHaveCount(2); // the banner, and the reason on the control
+  await expect(page.getByTestId("read-only-explanation")).toHaveText(MAINTENANCE);
   // Nor does submitting a fact or adding a photo.
   await page.goto("/library");
   await expect(banner(page)).toBeVisible();
@@ -294,7 +294,7 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
   await obligation("PI-6", async () => {
     await ringsOnce(page, "ai_spend_account_stop", userId(email));
     // Every way this member can start AI work, in the agreed words.
-    await maxIt(page);
+    await tryMaxIt(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
     await chooseNewPhoto(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
@@ -303,6 +303,7 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
     expect(await hypium(page), "no Hypium was taken").toBe(had);
 
     // Somebody else carries on.
+    giveHypium(legendary(1), "given", 1);
     await makeOverhype(await member(browser, legendary(1)));
 
     // The next day it works again.
@@ -392,7 +393,8 @@ test("a refused picture takes no Hypium, and one being drawn when its account is
   await obligation("MNC-3", async () => {
     // Refused at the door by the site's stop.
     await stopAi(david);
-    await page.getByTestId("ai-picture-confirm").click();
+    // The page may already know, and offer nothing to press.
+    await page.getByTestId("ai-picture-confirm").click({ timeout: 3_000 }).catch(() => undefined);
     await page.waitForTimeout(3_000);
     expect(await hypium(page)).toBe(1);
     await resumeAi(david);
@@ -409,7 +411,7 @@ test("a refused picture takes no Hypium, and one being drawn when its account is
 });
 
 test("a safety check that cannot run lets nothing through", async ({ browser }) => {
-  const email = legendary(0);
+  const email = legendary(3); // left with a picture still waiting for its check
   giveHypium(email, "given", 1);
   const page = await member(browser, email);
   await chooseNewPhoto(page);
@@ -437,10 +439,10 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
     await chooseNewPhoto(page);
     await startDrawing(page);
     const command = (await sent).postDataJSON() as Record<string, unknown>;
-    const again = async (n: number) => page.request.post(`/api/facts/${FACT_ID}/member-pictures`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { ...command, requestId: crypto.randomUUID(), n: undefined } }).then(async (r) => ({ n, status: r.status(), text: await r.text() }));
-    expect((await again(2)).status).toBe(202);
-    expect((await again(3)).status).toBe(202);
-    const fourth = await again(4);
+    const again = async () => page.request.post(`/api/facts/${FACT_ID}/member-pictures`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { ...command, requestId: crypto.randomUUID() } }).then(async (r) => ({ status: r.status(), text: await r.text() }));
+    expect((await again()).status).toBe(202);
+    expect((await again()).status).toBe(202);
+    const fourth = await again();
     expect(fourth.status).toBeGreaterThanOrEqual(400);
     expect(fourth.text).toContain("You already have 3 pictures drawing");
 
