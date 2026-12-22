@@ -25,7 +25,7 @@ import { sniffImage } from "../provenance/imageFile";
 import { liveContent, purgeDue } from "../contentVisibility";
 import { rowRestricted } from "../reports/restrictions";
 import { nonLiveReferenceUpload } from "../defaultReferenceResolver";
-import { cleanVendorCopyNow, uploadRecordedCopy } from "../vendorCleanup";
+import { cleanVendorCopiesOfEndedRun, uploadRecordedCopy } from "../vendorCleanup";
 import { ObjectStorageService } from "../objectStorage";
 import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDeletions";
 import { logger } from "../logger";
@@ -182,19 +182,22 @@ export const enlargementHandler: JobHandler = {
 
     // One copy of the original at fal serves both endpoints; uploaded only when a submission needs it.
     let copyUrl: string | null = null;
-    const copyMeta = { kind: source.kind === "photo" ? "member_photo" as const : "overhype" as const, userId: run.userId, uploadObjectPath: source.storagePath };
     const sourceUrl = async (): Promise<string> => {
       copyUrl ??= await uploadRecordedCopy(
         original, src.mime, ENLARGEMENT_UPLOAD_LIFECYCLE,
-        { ...copyMeta, holdMs: ENLARGEMENT_COPY_HOLD_MS },
+        {
+          kind: source.kind === "photo" ? "member_photo" : "overhype", userId: run.userId, uploadObjectPath: source.storagePath,
+          enlargementId: runId, holdMs: ENLARGEMENT_COPY_HOLD_MS,
+        },
         await nonLiveReferenceUpload({ expiresIn: ENLARGEMENT_UPLOAD_LIFECYCLE }),
       );
       return copyUrl;
     };
-    const releaseCopy = async () => {
-      if (!copyUrl) return;
-      await cleanVendorCopyNow(copyUrl, copyMeta).catch((err) => logger.warn({ err, runId }, "[enlargements] the copy at fal could not be deleted yet; the sweep retries"));
-    };
+    // The copies belong to the run, not to this attempt (Issue #1993): a retry leaves them, since a request
+    // still waiting at fal may not have read its picture yet, and the attempt that ends the run deletes
+    // them all, whichever attempt uploaded them. A run ended anywhere else leaves them to the sweep.
+    const releaseCopies = () => cleanVendorCopiesOfEndedRun(runId)
+      .catch((err) => logger.warn({ err, runId }, "[enlargements] the copies at fal could not be deleted yet; the sweep retries"));
 
     let resultUrl: string | null = null;
     let usedEndpoint: EnlargementEndpoint | null = null;
@@ -381,7 +384,7 @@ export const enlargementHandler: JobHandler = {
       else await discardStored();
       return terminalFailure(ENLARGEMENT_FAILURES.pictureGone, `This ${noun} was removed while it was being maxed.`);
     } finally {
-      await releaseCopy();
+      await releaseCopies();
     }
   },
   // Retries ran out: the run ends failed, its place given back (M3). The sweep covers a hook that never runs.

@@ -2,18 +2,18 @@
  * @purpose "Max it" (launch Phase 17, plan 3, increment 3; docs/plans/PLAN_PHASE17_LOOKS_MAXIT.md M1-M12, Testing Plan "Max it"): only an entitled owner of an eligible picture starts a run; a second press and a resend answer the same run; the allowance holds under concurrent presses and survives permanent deletion; the job enlarges by the pinned recipe, falls back to Bria on a SeedVR2 refusal within one run, collects rather than pays twice after a restart, publishes both larger files with their provenance in one step, and publishes nothing for a bad result or a picture removed meanwhile; a stranded run settles failed; the larger files follow the picture (its file inventory, its storage-object owner, its report target); the full representation serves only the full-screen view and a download, and the page keeps the screen-size picture.
  * @subsystem studio
  */
-import { describe, it, before, after, afterEach } from "node:test";
+import { describe, it, before, beforeEach, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import request from "supertest";
 import { ValidationError } from "@fal-ai/client";
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 
 import { db } from "@workspace/db";
 import {
   asyncJobsTable, factsTable, imageGenerationRequestsTable, imageProvenanceTable, membershipEntitlementsTable, membershipHistoryTable,
-  pictureEnlargementsTable, storedFileDeletionsTable, userAiImagesTable, usersTable,
+  pictureEnlargementsTable, storedFileDeletionsTable, userAiImagesTable, usersTable, vendorFileCleanupsTable,
 } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
@@ -32,6 +32,7 @@ import { BRIA_ENDPOINT, ENLARGEMENT_ENDPOINTS, SEEDVR_ENDPOINT, enlargementFacto
 import { CODE_SETTINGS } from "../lib/codeSettings.js";
 import { __setRenderFalForTest } from "../lib/renderFalTransport.js";
 import { __setRecoveryClockForTest } from "../lib/renderRequestRecovery.js";
+import { __setVendorCleanupCallsForTest, releaseVendorCopiesForUploads, runVendorCleanup, vendorCleanupCounts } from "../lib/vendorCleanup.js";
 import { __setOutputClassifierForTest } from "../lib/memberPictures/outputCheck.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
@@ -157,6 +158,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     __setReferenceFalUploadForTest(null);
     __setOutputClassifierForTest(null);
     __setRecoveryClockForTest(null);
+    await db.delete(vendorFileCleanupsTable).where(like(vendorFileCleanupsTable.fileUrl, "https://example.test/overhype-%"));
     const runs = await db.select({ id: pictureEnlargementsTable.id }).from(pictureEnlargementsTable).where(like(pictureEnlargementsTable.userId, `${PREFIX}%`));
     if (runs.length) {
       await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.dedupeKey, runs.map((r) => `enlargement:${r.id}`)));
@@ -461,6 +463,145 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       const queued = await db.select().from(storedFileDeletionsTable).where(eq(storedFileDeletionsTable.path, planned));
       assert.equal(queued.length, 1, "a file named but never published has an owner");
       assert.equal(queued[0]!.reason, "enlargement_unpublished");
+    });
+  });
+
+  describe("the copy at fal lives as long as its run (Issue #1993)", () => {
+    /** Files deleted at fal: a request naming one of them can no longer read its picture. */
+    let deleted: Set<string>;
+    let failDelete: boolean;
+    before(() => {
+      __setVendorCleanupCallsForTest({
+        deleteFile: async (u) => { if (failDelete) throw new Error("fal refused the delete: 500"); deleted.add(u); },
+        deletePayloads: async () => "deleted", status: async () => "COMPLETED",
+      });
+    });
+    beforeEach(() => { deleted = new Set(); failDelete = false; });
+    after(() => {
+      __setVendorCleanupCallsForTest(null);
+      __setRecoveryClockForTest({ sleep: async () => {} });
+    });
+
+    type Fal = {
+      /** What a submission does: accepted, accepted with the receipt lost, or refused by the picture check. */
+      submit?: (endpoint: string) => "ok" | "lost" | "refuse";
+      /** Still queued at fal, its picture not read yet. */
+      queued?: boolean;
+    };
+    const inputs = new Map<string, { endpoint: string; url: string; refuse: boolean }>();
+    /** One invocation of the job against a fal that reads the picture only when a request finishes. */
+    async function invoke(runId: number, fal: Fal = {}) {
+      const submitted: Array<{ endpoint: string; url: string }> = [];
+      const factor = Number((await runOf(runId)).factor);
+      let clock = Date.now();
+      __setRecoveryClockForTest({ now: () => clock, sleep: async (ms) => { clock += ms; } });
+      __setRenderFalForTest({
+        async submit(endpoint, input) {
+          const url = String((input as Record<string, unknown>)["image_url"]);
+          submitted.push({ endpoint, url });
+          const does = fal.submit?.(endpoint) ?? "ok";
+          if (does === "lost") throw new Error("socket hang up");
+          const id = `req-${randomUUID()}`;
+          inputs.set(id, { endpoint, url, refuse: does === "refuse" });
+          return id;
+        },
+        async status(_endpoint, id) { return fal.queued && !inputs.get(id)!.refuse ? "IN_QUEUE" : "COMPLETED"; },
+        async result(endpoint, id) {
+          const r = inputs.get(id)!;
+          const no = (type: string) => new ValidationError({ message: "Unprocessable Entity", status: 422, body: { detail: [{ loc: ["body", "image_url"], msg: type, type }] } });
+          if (r.refuse) throw no("content_policy_violation");
+          if (deleted.has(r.url)) throw no("file_download_error");
+          return { image: { url: `data:image/png;base64,${(await pngOf(upscalerReturns(endpoint, SRC, factor), "#a64")).toString("base64")}` } };
+        },
+        async history() { return []; },
+      });
+      try {
+        return { result: await enlargementHandler.run({ enlargementId: runId }, {} as never), submitted };
+      } finally {
+        __setRenderFalForTest(null);
+      }
+    }
+    const started = async () => {
+      const id = await legendary();
+      const pic = await overhype(id);
+      return { pic, runId: (await press(id, pic.slug)).body.run.id as number };
+    };
+    const copies = (pic: { storagePath: string }) => db.select().from(vendorFileCleanupsTable).where(eq(vendorFileCleanupsTable.uploadObjectPath, pic.storagePath));
+    /** The five-minute sweep, run once this picture's copies are past their first minutes (and their hold, when asked). */
+    async function sweep(pic: { storagePath: string }, pastHold: boolean) {
+      await db.update(vendorFileCleanupsTable).set({
+        createdAt: new Date(Date.now() - 60 * 60_000), lastAttemptAt: null, ...(pastHold ? { holdUntil: new Date(Date.now() - 60_000) } : {}),
+      }).where(and(eq(vendorFileCleanupsTable.uploadObjectPath, pic.storagePath), isNull(vendorFileCleanupsTable.cleanedAt)));
+      await runVendorCleanup();
+    }
+
+    for (const endpoint of ENLARGEMENT_ENDPOINTS) {
+      it(`a request still queued at ${endpoint} is collected after a retry and an expired hold, and the copy then goes at once`, async () => {
+        const { pic, runId } = await started();
+        const submit = (e: string) => (endpoint === BRIA_ENDPOINT && e === SEEDVR_ENDPOINT ? "refuse" as const : "ok" as const);
+        const first = await invoke(runId, { submit, queued: true });
+        assert.equal(first.result.ok, false, "fal is slow: a retry");
+        assert.equal((await runOf(runId)).state, "running");
+        const url = first.submitted.at(-1)!.url;
+        assert.ok(!deleted.has(url), "the attempt that ended did not take the copy with it");
+        await sweep(pic, true);
+        assert.ok(!deleted.has(url), "nor did the sweep, past the hold");
+        const second = await invoke(runId);
+        assert.deepEqual(second.submitted, [], "collected, never paid for twice");
+        const r = await runOf(runId);
+        assert.equal(r.state, "done");
+        assert.equal(r.endpointId, endpoint);
+        const rows = await copies(pic);
+        assert.ok(rows.length >= 1 && rows.every((c) => c.cleanedAt && deleted.has(c.fileUrl)), "the run ended: every copy it uploaded is deleted, though a different attempt uploaded it");
+      });
+
+      it(`a resubmission to ${endpoint} after a lost receipt uses a copy that is still there`, async () => {
+        const { pic, runId } = await started();
+        const submit = (e: string) => (endpoint === BRIA_ENDPOINT && e === SEEDVR_ENDPOINT ? "refuse" as const : "lost" as const);
+        assert.equal((await invoke(runId, { submit })).result.ok, false);
+        await sweep(pic, true);
+        const second = await invoke(runId);
+        assert.deepEqual(second.submitted.map((s) => s.endpoint), [endpoint]);
+        assert.equal((await runOf(runId)).state, "done", "the picture it named could still be read");
+        assert.ok((await copies(pic)).every((c) => c.cleanedAt));
+      });
+    }
+
+    it("a run ended by settlement, with no worker left, has its copy deleted by the sweep before the hold runs out", async () => {
+      const { pic, runId } = await started();
+      await invoke(runId, { queued: true });
+      const held = await vendorCleanupCounts();
+      await db.delete(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, `enlargement:${runId}`));
+      await db.update(pictureEnlargementsTable).set({ updatedAt: new Date(Date.now() - ENLARGEMENT_STRANDED_AFTER_MS - 60_000) }).where(eq(pictureEnlargementsTable.id, runId));
+      await runEnlargementSettlementPass();
+      assert.equal((await runOf(runId)).state, "failed");
+      const due = await vendorCleanupCounts();
+      assert.equal(held.filesInUse - due.filesInUse, 1, "Queue Health: in use while the run is open");
+      assert.equal(due.filesWaiting - held.filesWaiting, 1, "and waiting once it has ended");
+      await sweep(pic, false);
+      const [c] = await copies(pic);
+      assert.ok(c!.cleanedAt && deleted.has(c!.fileUrl));
+    });
+
+    it("a takedown of the source makes its copy due at once, though the run is still open", async () => {
+      const { pic, runId } = await started();
+      await invoke(runId, { queued: true });
+      assert.equal(await releaseVendorCopiesForUploads(db, [pic.storagePath]), 1);
+      await sweep(pic, false);
+      assert.equal((await runOf(runId)).state, "running");
+      assert.ok((await copies(pic))[0]!.cleanedAt);
+    });
+
+    it("a delete fal refuses when the run ends leaves the run done and the copy for the sweep", async () => {
+      const { pic, runId } = await started();
+      failDelete = true;
+      assert.equal((await invoke(runId)).result.ok, true);
+      const [c] = await copies(pic);
+      assert.equal(c!.cleanedAt, null);
+      assert.match(c!.lastError ?? "", /500/);
+      failDelete = false;
+      await sweep(pic, false);
+      assert.ok((await copies(pic))[0]!.cleanedAt);
     });
   });
 

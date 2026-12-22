@@ -11,7 +11,10 @@
  *   still be needed: until `hold_until`, and while the picture it was linked to
  *   is still being drawn (no picture, no error, inside the picture deadline: a
  *   retry sends the same address again). A copy linked to a picture goes as
- *   soon as that picture is delivered or has failed; the rest when their hold
+ *   soon as that picture is delivered or has failed; a copy uploaded by a
+ *   "Max it" run is kept while the run is queued or running, whichever of its
+ *   attempts uploaded it, and goes once the run has ended (Issue #1993); the
+ *   rest when their hold
  *   runs out, or at once when their use ends early: the friend's photo is
  *   cleaned, the account is purged, the photo is taken down.
  *
@@ -102,6 +105,8 @@ export interface VendorCopyMeta {
   uploadObjectPath: string | null;
   /** Kept at least this long from now. */
   holdMs: number;
+  /** The "Max it" run uploading it: the copy is then kept until that run ends. */
+  enlargementId?: number;
 }
 
 /** Record a copy (idempotent on its address). */
@@ -111,6 +116,7 @@ export async function recordVendorCopy(fileUrl: string, meta: VendorCopyMeta, so
     kind: meta.kind,
     userId: meta.userId,
     uploadObjectPath: meta.uploadObjectPath,
+    enlargementId: meta.enlargementId ?? null,
     holdUntil: sql`now() + ${`${Math.max(0, Math.round(meta.holdMs))} milliseconds`}::interval` as never,
     source,
   }).onConflictDoNothing({ target: vendorFileCleanupsTable.fileUrl });
@@ -165,7 +171,7 @@ export async function linkVendorCopyToAttempt(fileUrl: string, attemptId: number
 // ─── Ending a copy's use early ──────────────────────────────────────────────
 
 const t = vendorFileCleanupsTable;
-const releaseSet = { holdUntil: sql`now()` as never, attemptId: null };
+const releaseSet = { holdUntil: sql`now()` as never, attemptId: null, enlargementId: null };
 /**
  * A cleaned copy's record keeps no account: nothing reads the account of a
  * cleaned copy, and a record written just after its account was purged (an
@@ -186,6 +192,7 @@ export async function releaseVendorCopiesForAccount(tx: Executor, userId: string
     userId: null,
     holdUntil: sql`CASE WHEN ${t.cleanedAt} IS NULL THEN now() ELSE ${t.holdUntil} END` as never,
     attemptId: sql`CASE WHEN ${t.cleanedAt} IS NULL THEN NULL ELSE ${t.attemptId} END` as never,
+    enlargementId: sql`CASE WHEN ${t.cleanedAt} IS NULL THEN NULL ELSE ${t.enlargementId} END` as never,
   }).where(eq(t.userId, userId)).returning({ outstanding: sql<boolean>`${t.cleanedAt} IS NULL` });
   return rows.filter((r) => r.outstanding).length;
 }
@@ -219,7 +226,8 @@ export async function cleanVendorCopyNow(fileUrl: string, meta: Omit<VendorCopyM
 
 /**
  * The "Max it" run `runCol` names is still queued or running (Phase 17 plan 3, M9): its request at fal
- * holds the result the run has yet to download, so it is cleaned once the run is done or has failed.
+ * holds the result the run has yet to download, and may not have read its copy of the picture yet
+ * (Issue #1993), so both are cleaned once the run is done or has failed.
  */
 const enlarging = (runCol: string) => sql`EXISTS (SELECT 1 FROM picture_enlargements e WHERE e.id = ${sql.raw(runCol)} AND e.state IN ('queued', 'running'))`;
 /** The picture `attemptCol` names is still being drawn (`stillDrawing`, the one statement of that rule). */
@@ -267,17 +275,23 @@ async function cleanFiles(vendor: VendorCleanupCalls, limit: number, result: Ven
       SELECT f.id FROM vendor_file_cleanups f
       WHERE f.cleaned_at IS NULL
         AND (f.last_attempt_at IS NULL OR f.last_attempt_at < now() - ${CLAIM_LEASE}::interval)
-        AND (f.hold_until <= now() OR f.attempt_id IS NOT NULL)
+        AND (f.hold_until <= now() OR f.attempt_id IS NOT NULL OR f.enlargement_id IS NOT NULL)
         -- Never in its first minutes: its upload may still be sending bytes,
         -- and a delete that ran first would find nothing and let them land.
         AND f.created_at < now() - ${MIN_AGE}::interval
         AND NOT (f.attempt_id IS NOT NULL AND ${drawing("f.attempt_id")})
+        AND NOT ${enlarging("f.enlargement_id")}
       ORDER BY f.last_attempt_at ASC NULLS FIRST, f.id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED
     )
     RETURNING id, file_url`);
-  await inBatches(files.rows, async (row) => {
+  await deleteClaimedFiles(vendor, files.rows, result);
+}
+
+/** Delete copies already claimed (their try stamped and counted) and record each result; a failure is left for the sweep. */
+async function deleteClaimedFiles(vendor: VendorCleanupCalls, rows: Array<{ id: string; file_url: string }>, result: Pick<VendorCleanupResult, "filesCleaned" | "filesFailed">): Promise<void> {
+  await inBatches(rows, async (row) => {
     const open = and(eq(t.id, Number(row.id)), isNull(t.cleanedAt));
     try {
       await vendor.deleteFile(row.file_url);
@@ -289,6 +303,19 @@ async function cleanFiles(vendor: VendorCleanupCalls, limit: number, result: Ven
       logger.warn({ id: row.id, err: errText(err) }, "[vendor-cleanup] an engine copy could not be deleted; retried later");
     }
   });
+}
+
+/**
+ * Delete every copy a "Max it" run uploaded, whichever attempt uploaded it, once the run has ended;
+ * nothing while it is still queued or running (Issue #1993). One claim decides both, so a run is never
+ * judged ended on a stale read. A delete fal refuses is recorded and retried by the sweep.
+ */
+export async function cleanVendorCopiesOfEndedRun(enlargementId: number): Promise<void> {
+  const claimed = await db.execute<{ id: string; file_url: string }>(sql`
+    UPDATE vendor_file_cleanups f SET attempts = attempts + 1, last_attempt_at = now()
+    WHERE f.enlargement_id = ${enlargementId} AND f.cleaned_at IS NULL AND NOT ${enlarging("f.enlargement_id")}
+    RETURNING f.id, f.file_url`);
+  await deleteClaimedFiles(calls(), claimed.rows, { filesCleaned: 0, filesFailed: 0 });
 }
 
 /** The request half of a run: claim what is due, delete it at fal (or close it when there is nothing there), record each result. */
@@ -412,7 +439,7 @@ export async function vendorCleanupCounts(executor: Executor = db): Promise<Vend
   const [files, requests] = await Promise.all([executor.execute(sql`
     WITH f AS (
       SELECT cleaned_at, last_error,
-             ((hold_until > now() AND attempt_id IS NULL) OR (attempt_id IS NOT NULL AND ${drawing("attempt_id")})) AS in_use
+             ((hold_until > now() AND attempt_id IS NULL AND enlargement_id IS NULL) OR (attempt_id IS NOT NULL AND ${drawing("attempt_id")}) OR ${enlarging("vendor_file_cleanups.enlargement_id")}) AS in_use
         FROM vendor_file_cleanups
     )
     SELECT

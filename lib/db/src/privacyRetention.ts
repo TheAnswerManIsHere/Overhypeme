@@ -72,7 +72,7 @@ export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
   },
   "fal-enlargement-source": {
     holds: "a copy of a member's finished Overhype, for enlarging it (\"Max it\")",
-    period: "recorded before it is sent and deleted once the larger version is ready or has failed; set to expire after 1 day in any case (enlargements/upload.ts, ENLARGEMENT_UPLOAD_LIFECYCLE)",
+    period: "recorded before it is sent and deleted once the larger version is ready or has failed; set to expire after 1 day in any case (enlargements/recipe.ts, ENLARGEMENT_UPLOAD_LIFECYCLE)",
     mechanism: "app job",
   },
   "fal-generated": {

@@ -21,8 +21,9 @@ export const ENLARGEMENT_OUTPUT_FORMAT = "png";
 /** The copy of a finished Overhype handed to fal expires after a day in any case (Privacy: "fal-enlargement-source"). */
 export const ENLARGEMENT_UPLOAD_LIFECYCLE = 24 * 60 * 60;
 /**
- * The copy is kept at least this long, then goes: a run submits within seconds of uploading it, and a
- * resumed run collects its submission without it. Ended early when the run is done or has failed.
+ * The hold written on the copy's record. The copy follows its run (`enlargement_id`, Issue #1993): kept
+ * while the run is queued or running, deleted once it is done or has failed. The hold decides only for a
+ * release that does not read that column (a publish's overlap, a rollback).
  */
 export const ENLARGEMENT_COPY_HOLD_MS = 45 * 60_000;
 
