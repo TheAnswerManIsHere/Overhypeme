@@ -114,3 +114,11 @@ export function onboardAfterVerify(returnTo: unknown): string {
   const destination = getSafeReturnTo(returnTo) ?? PROFILE_AFTER_VERIFY;
   return `/onboard?returnTo=${encodeURIComponent(destination)}&verified=1`;
 }
+
+/**
+ * The same step for a link opened again by someone signed in to its account,
+ * whose address was verified before: nothing is counted or announced twice.
+ */
+export function onboardAlreadyVerified(returnTo: unknown): string {
+  return `/onboard?returnTo=${encodeURIComponent(getSafeReturnTo(returnTo) ?? "/profile")}`;
+}

@@ -110,36 +110,23 @@ export async function connectIdentity(
 }
 
 /**
- * Issue #1714: an account whose address was never verified was set up by
- * someone who never proved they own it, and anyone can sign up with any
- * address. When the address's owner proves it by another route than the
- * holder's own, every way in that holder made ends in the caller's transaction:
- * the password, each connected identity but the one the owner proved with
- * (marked disconnected, so the S7 email rule never reattaches it), the other
- * providers' flags, and every session. The owner then holds the only way in.
+ * Issue #1714: a password reset on an account whose address was never verified
+ * proves the inbox to someone who may not have set the account up, so it ends
+ * every way in the account had, in the caller's transaction: the password, each
+ * connected identity (marked disconnected, so the S7 email rule never
+ * reattaches it), the providers' flags, and every session. The reset's new
+ * password is then the only way in. Verifying by the emailed link, or by a
+ * first Google or Apple sign-in, ends nothing (David, Issue #2104).
  */
-export async function endUnprovenWaysIn(
-  tx: DbTransaction,
-  userId: string,
-  proven?: { provider: OAuthProvider; subject: string },
-): Promise<UserRow[]> {
+export async function endUnprovenWaysIn(tx: DbTransaction, userId: string): Promise<void> {
   const now = new Date();
-  const ours = and(eq(userSignInIdentitiesTable.userId, userId), isNull(userSignInIdentitiesTable.disconnectedAt));
   await tx.update(userSignInIdentitiesTable)
     .set({ disconnectedAt: now })
-    .where(proven
-      ? and(ours, sql`not (${userSignInIdentitiesTable.provider} = ${proven.provider} and ${userSignInIdentitiesTable.subject} is not distinct from ${proven.subject})`)
-      : ours);
+    .where(and(eq(userSignInIdentitiesTable.userId, userId), isNull(userSignInIdentitiesTable.disconnectedAt)));
   await revokeUserSessions(tx, userId);
-  return tx.update(usersTable)
-    .set({
-      passwordHash: null,
-      googleLinked: proven?.provider === "google",
-      appleLinked: proven?.provider === "apple",
-      updatedAt: now,
-    })
-    .where(eq(usersTable.id, userId))
-    .returning();
+  await tx.update(usersTable)
+    .set({ passwordHash: null, googleLinked: false, appleLinked: false, updatedAt: now })
+    .where(eq(usersTable.id, userId));
 }
 
 /**
@@ -221,9 +208,9 @@ export interface ProviderClaims {
  *   2. A disconnected identity is never reattached by email: unrecognised.
  *   3. An unseen identity whose email matches an account attaches to it when the
  *      claim is verified (S7), unless that account disconnected this provider
- *      while it was unconverted; an unverified claim is refused (S20). When
- *      that account's address was never verified, every other way in its
- *      holder made ends with the attach (`endUnprovenWaysIn`, Issue #1714).
+ *      while it was unconverted; an unverified claim is refused (S20). The
+ *      attach verifies the account's address and ends none of its other ways
+ *      in: owning the inbox is owning the account (David, Issue #2104).
  *   4. Anything else is unrecognised: the caller creates nothing.
  */
 export async function resolveProviderSignIn(claims: ProviderClaims): Promise<Resolution> {
@@ -250,11 +237,6 @@ export async function resolveProviderSignIn(claims: ProviderClaims): Promise<Res
       // A suspended account changes nothing at sign-in: not even its first attach.
       if (user.suspendedAt) return { kind: "account", user };
       const outcome = await connectIdentity(tx, user.id, provider, subject, email);
-      // The address's owner proves it here for the first time: whoever set the
-      // account up never did, so nothing they made survives (Issue #1714).
-      if (outcome !== "connected_elsewhere" && !user.emailVerifiedAt) {
-        [user] = await endUnprovenWaysIn(tx, user.id, { provider, subject });
-      }
       if (outcome === "connected_elsewhere") {
         // Attached to another account between our read and the insert: that
         // account owns it now, and this sign-in reaches it (step 1).

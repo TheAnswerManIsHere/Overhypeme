@@ -268,7 +268,8 @@ describe("POST /auth/register — success", () => {
 
 // Issue #1203 (Q6): an email-and-password sign-up returns to the page it
 // started from. The page is stored on the account at registration, handed
-// back once when the registration email is verified, and never read by an
+// back when the registration email is verified, cleared when set-up is
+// finished (Issue #2104), and never read by an
 // email-change confirmation.
 describe("sign-up return destination (Issue #1203)", () => {
   async function register(returnTo: unknown): Promise<string> {
@@ -294,25 +295,23 @@ describe("sign-up return destination (Issue #1203)", () => {
     });
     return raw;
   }
-  // Followed signed in to the account, as its own holder does (Issue #1714:
-  // a new address is verified only for someone signed in to the account).
-  const verify = async (raw: string) => {
-    const [t] = await db.select({ userId: emailVerificationTokensTable.userId }).from(emailVerificationTokensTable)
-      .where(eq(emailVerificationTokensTable.tokenHash, createHash("sha256").update(raw).digest("hex")));
+  // From a browser signed in to nothing, or, with `as`, to that account.
+  const verify = async (raw: string, as?: string) => {
     const req = request(makeApp()).get("/auth/verify-email").query({ token: raw });
-    return t ? req.set("Authorization", `Bearer ${await bearerForUser(t.userId)}`) : req;
+    return as ? req.set("Authorization", `Bearer ${await bearerForUser(as)}`) : req;
   };
 
-  it("stores the page at registration, hands it back once on verification, then clears it", async () => {
+  it("stores the page at registration, hands it back on verification, and keeps it for a link opened again before set-up is done (Issue #2104)", async () => {
     const id = await register("/fact/42?name=Alex#top");
     assert.equal(await stored(id), "/fact/42?name=Alex#top");
     const raw = await token(id);
     const res = await verify(raw);
     assert.equal(res.status, 200, res.text);
     assert.equal(res.body.returnTo, "/fact/42?name=Alex#top");
-    assert.equal(await stored(id), null, "cleared once handed back");
-    const again = await verify(raw);
-    assert.equal(again.body.message, "Email already verified.");
+    assert.equal(await stored(id), "/fact/42?name=Alex#top", "finishing set-up clears it, not the link");
+    const again = await verify(raw, id);
+    assert.equal(again.body.status, "already_verified");
+    assert.equal(again.body.returnTo, "/fact/42?name=Alex#top");
   });
 
   it("stores nothing for an unsafe, home or sign-in-flow destination, and verification returns null", async () => {
@@ -381,7 +380,6 @@ describe("sign-up return destination (Issue #1203)", () => {
     const verified = await verify(await newestTokenFromRealSend(id));
     assert.equal(verified.status, 200, verified.text);
     assert.equal(verified.body.returnTo, "/fact/99");
-    assert.equal(await stored(id), null);
   });
 
   it("after a failed first send, the check-email screen's own send returns the stored page", async () => {
@@ -680,7 +678,7 @@ describe("GET /auth/verify-email", () => {
     assert.match(res.body.error, /invalid or has expired/);
   });
 
-  it("happy path: marks the user as verified, followed signed in to the account (Issue #1714)", async () => {
+  it("happy path: marks the user as verified", async () => {
     const { id } = await createUserWithPassword();
     const rawToken = randomUUID().replace(/-/g, "");
     const tokenHash = createHash("sha256").update(rawToken).digest("hex");
@@ -777,6 +775,7 @@ describe("GET /auth/email-status", () => {
       .get("/auth/email-status")
       .set("authorization", `Bearer ${sid}`);
     assert.equal(res.status, 200);
+    assert.equal(res.body.userId, id);
     assert.equal(res.body.email, email);
     assert.equal(res.body.verified, false);
   });

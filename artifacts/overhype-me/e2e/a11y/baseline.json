@@ -52,13 +52,6 @@
     {
       "entry": "check-email",
       "state": "default",
-      "rule": "color-contrast",
-      "element": "span \"I've clicked the link\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "check-email",
-      "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",
       "deadline": "full-us"

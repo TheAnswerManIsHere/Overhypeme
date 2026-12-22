@@ -772,7 +772,7 @@
         "artifacts/overhype-me/src/pages/VerifyEmail.tsx",
         "artifacts/overhype-me/src/pages/ResetPassword.tsx",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx",
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/verify-email",
+        "artifacts/api-server/src/routes/localAuth.ts#GET /auth/verify-email",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification"
       ]

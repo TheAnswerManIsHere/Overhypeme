@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-22 · The "Verify your email" link signs you in, and only a password reset ends a sign-up's ways in (Issue #2104)
+
+- **Decision:** a sign-up's verification link verifies the address and signs its holder in, on any browser, with no password and no extra button. The sign-up's password and its Google or Apple sign-ins stay, there and at a first Google or Apple sign-in to an account never verified; only a password reset ends them. "Check your email" has no "I've clicked the link" button and changes by itself.
+- **Why:** David: *"Owning the inbox is the equivalent of owning the account. There's no difference because if they own the inbox they can reset the password"*, and *"We never reset the password that they typed during signup unless they specifically request a password reset."*
+- **Dissent, overridden:** the agent argued that someone who signs up with another person's address keeps a working password after the address's owner clicks the link or signs in with Google, so could still reach the account. David heard it and decided otherwise. Resetting the password ends it.
+- **Supersedes:** Issue #1714's Q1: 1 and Q2: 2 (a new address is verified only for someone signed in or giving the password), and its clean-up at a first Google or Apple sign-in. Its clean-up at a password reset stands.
+- **Reference:** `docs/plans/PLAN_VERIFY_LINK_SIGNS_IN.md`; [`accounts-and-auth.md`](./accounts-and-auth.md), *Email verification*.
+- **Revisit if:** an account someone else pre-registered is reported being used after its owner verified it.
+
 ### 2026-12-22 · Every password field has an eye that shows what is typed (Issue #2105)
 
 - **Decision:** wherever Overhype.me asks a person to type a password, for whatever reason, the field has an eye button on its right that shows the password as they type and hides it again. It starts hidden.

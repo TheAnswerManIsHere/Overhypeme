@@ -3,7 +3,8 @@
  * @subsystem accounts-auth
  */
 import crypto from "crypto";
-import { db, emailVerificationTokensTable, passwordResetTokensTable } from "@workspace/db";
+import { db, emailVerificationTokensTable, passwordResetTokensTable, usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { buildEmailChangeVerificationEmail, buildEmailVerificationEmail, buildPasswordResetEmail, sendEmail } from "./email";
 import { getSiteBaseUrl } from "./siteUrl";
 import type { DbTransaction as Tx } from "./auth";
@@ -16,23 +17,36 @@ export function newLinkToken(): { raw: string; hash: string } {
   return { raw, hash: crypto.createHash("sha256").update(raw).digest("hex") };
 }
 
+export type VerificationSend = "sent" | "verified" | "changed";
+
 /**
  * Queue a verification email for `email` (with `pendingEmail`, the email that
  * confirms a change of address to it). The link is saved only with its email
  * queued, in one transaction — the caller's, when one is passed — so a failed
  * enqueue leaves no token for the check-email screen's "is a link out?" test
  * to mistake for a sent one (#868, PR #871 round 1).
+ *
+ * A sign-up link signs its holder in (Issue #2104) and does not record its
+ * address, so it is made only under the account's row lock and only while
+ * `email` is still the account's unverified address. Otherwise nothing is made
+ * or sent, and the answer says which: `verified`, or `changed`.
  */
-export async function sendVerificationEmail(userId: string, email: string, pendingEmail?: string, outerTx?: Tx): Promise<void> {
+export async function sendVerificationEmail(userId: string, email: string, pendingEmail?: string, outerTx?: Tx): Promise<VerificationSend> {
   const token = newLinkToken();
   const verifyUrl = `${getSiteBaseUrl()}/verify-email?token=${token.raw}`;
   const content = pendingEmail ? buildEmailChangeVerificationEmail(pendingEmail, verifyUrl) : buildEmailVerificationEmail(verifyUrl);
-  const run = async (tx: Tx) => {
+  const run = async (tx: Tx): Promise<VerificationSend> => {
+    if (!pendingEmail) {
+      const [account] = await tx.select({ email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt })
+        .from(usersTable).where(eq(usersTable.id, userId)).for("update");
+      if (account?.emailVerifiedAt) return "verified";
+      if (account?.email !== email) return "changed";
+    }
     await tx.insert(emailVerificationTokensTable).values({ userId, tokenHash: token.hash, expiresAt: new Date(Date.now() + VERIFY_TTL_MS), pendingEmail: pendingEmail ?? null });
     await sendEmail({ to: email, kind: "email_verification", ...content }, tx, { insertUnderTestKey: false });
+    return "sent";
   };
-  if (outerTx) await run(outerTx);
-  else await db.transaction(run);
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
 
 /**

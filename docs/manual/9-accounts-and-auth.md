@@ -31,8 +31,9 @@ looks identical to the rest of the product no matter which door you came
 through. There's no "sign in via a link we email you" option. The emails
 that touch sign-in are a one-time verification message, sent after you
 register with email and password or change your email address, and a reset
-link if you've forgotten your password. Neither is a standing way to log
-in.
+link if you've forgotten your password. The link in the first one signs you
+in when you click it, on any device, the one time it confirms your address
+(David, 2026-12-22). Neither is a standing way to log in.
 
 For now Overhype.me is invite-only: creating an account, by any of the
 three doors, uses the invite an admin emailed (chapter 11,
@@ -80,7 +81,11 @@ the right screen.
 1. **[Verify your email](../ai-context/glossary.md#email-verification).** Until
    you do, you can sign in and look around, but nothing you try to do —
    submit, comment, rate, upload — goes through. (A Google or Apple sign-up
-   whose provider confirmed the email skips this step.)
+   whose provider confirmed the email skips this step.) Click the link in the
+   email and you're signed in and on to the next step, with nothing to type.
+   The password you chose, or the Google or Apple account you used, still
+   works. The window you signed up in can be closed; left open, it changes to
+   "You're verified" by itself.
 2. **[Onboard](../ai-context/glossary.md#onboarding).** One screen for every
    sign-in method asks for your date of birth, confirms your pronouns and
    name, and records your marketing choice. The box is pre-ticked for
@@ -330,7 +335,7 @@ How each limit is set is in
 - **A suspended member who had asked to delete their account can't keep
   it**, since keeping is an action a suspended account can't take.
 - **A change that lands in the very instant a suspension does** — a reset's
-  new password, a verification — can still be stored. It leaves no session
+  new password, a confirmed change of email address — can still be stored. It leaves no session
   and no new capability, so it ends where a moment-earlier action would
   have.
 - **Concurrent sign-ins are unlimited.** Overhype.me doesn't cap how many

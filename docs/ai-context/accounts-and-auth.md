@@ -39,12 +39,10 @@ it resolves the sign-in by the provider's permanent subject, not by email
 
 1. A connected `user_sign_in_identities` row names the account, whatever the email.
 2. A disconnected row is never reattached.
-3. An unseen identity attaches by the verified-email rule (S7/S20). When the
-   account's address was never verified, the attach ends every other way in
-   the account's holder made, in the same transaction: the password, other
-   identities (marked disconnected), the provider flags and every session
-   (`endUnprovenWaysIn`, Issue #1714). Anyone can sign up with any address, so
-   nothing made before the address's owner proved it survives their proof.
+3. An unseen identity attaches by the verified-email rule (S7/S20). The attach
+   verifies the account's address if it never was, and ends none of its other
+   ways in: the sign-up's password, connected identities and sessions stay
+   (David, Issue #2104, reversing Issue #1714 here).
 4. Anything else creates nothing. It waits on the "Already have an account?"
    step (`/sign-in/connect`, a `pending_sign_in_identities` row bound to the
    browser), where "Create a new account" or "Sign in and connect it" completes
@@ -55,10 +53,9 @@ Every journey is bound to the browser that started it (`oauth_pending_states.bro
 connected identity of that provider, or is still unconverted for it.
 
 **There is no magic-link/passwordless sign-in.** The password-reset email
-link is a *reset* mechanic (§ Password reset), not a login mechanic. Email
-verification links do mint a session as a side effect for a fresh
-registration (§ Email verification), but that's incidental, not a designed
-"sign in via email" feature.
+link is a *reset* mechanic (§ Password reset), not a login mechanic. The one
+emailed link that signs a person in is a sign-up's verification link, and only
+the first time, when it verifies the address (§ Email verification).
 
 **Correcting a documentation drift found while writing this spec:**
 [`threat-model.md`](../threat-model.md) and
@@ -332,10 +329,8 @@ copy of the address outlives the invite. A block already made stays in
 
 ## Email verification
 
-`GET /auth/verify-email?token=...` (`localAuth.ts:529`; and `POST
-/auth/verify-email`, `:536`; both run `verifyEmail`, `:545`), `GET
-/auth/email-status` (`localAuth.ts:730`), `POST
-/auth/resend-verification` (rate-limited, `localAuth.ts:764`), and an
+`GET /auth/verify-email?token=...`, `GET /auth/email-status` and `POST
+/auth/resend-verification` (rate-limited), all in `localAuth.ts`, and an
 admin override `POST /admin/users/:id/verify-email`
 (`routes/admin.ts:1262-1263`).
 
@@ -343,7 +338,7 @@ A link is sent at registration and on resend — and by the "Check your email"
 screen on arrival, which calls resend with `{ ifNoneOut: true }`: that sends
 only when the account has no live, unused link for its address, counts only
 an actual send against resend's limit, and is awaited, so the screen says
-"We sent a link" only once one is out. Without it, an unverified account that
+"We've sent a link" only once one is out. Without it, an unverified account that
 never registered locally (Google-made, or from before Phase 5) reached the
 screen with nothing sent (#868). It is the same route, so the verified-actor
 gate's exception table is unchanged.
@@ -354,30 +349,50 @@ takes an optional `returnTo` (the login page's safe `from`). `getSafeSignupRetur
 `/` or a sign-in-flow page (`SIGN_IN_FLOW_ROOTS`, mirrored from the client), and
 it is stored on `users.signup_return_to` (nullable `text`, so no length the
 validators accept can fail registration). A registration verification — never
-an email change — reads and clears it in one transaction and returns it as
-`returnTo`; `VerifyEmail.tsx` re-checks it (`onboardAfterVerify`) and sends the
+an email change — reads it and returns it as `returnTo`; finishing set-up
+(`POST /users/me/onboarding`) clears it, so a link opened again part-way
+through still finds it (Issue #2104). An account made from a Google or Apple
+sign-in whose address the provider did not vouch for stores its page too. `VerifyEmail.tsx` re-checks it (`onboardAfterVerify`) and sends the
 account to `/onboard?returnTo=<page>&verified=1`, or to the profile default as
 before. Because the page lives on the account, not the link, any registration
 link — first, resent, after an expired one, or the "Check your email" screen's
-`ifNoneOut` send — returns there, in any browser the account is signed in
-on. Roll back by restoring the code and keeping the column.
+`ifNoneOut` send — returns there, in any browser. Roll back by restoring the code and keeping the column.
 
-**A new address is verified only for the person who made the account**
-(Issue #1714; David, Q1: 1 and Q2: 2). Anyone can sign up with any address, so
-following the link proves the inbox, not that the follower made the account's
-password. A registration link whose address is not yet verified verifies only
-for a request signed in to that account, or one that gives the account's
-password with the token (`POST /auth/verify-email {token, password}`, under the
-password sign-in's own per-IP and per-address limits, the hash re-checked under
-the account's row lock). Anyone else gets `401 PASSWORD_TO_VERIFY` with
-`hasPassword`: nothing is verified, no session is minted, the link stays
-unused. `VerifyEmail.tsx` shows a password field ("One Last Step"), or, for an
-account with no password, asks them to sign in and open the link again. The
-address's owner who did not make the account gets in with Google or Apple
-(resolution step 3, which ends the sign-up's ways in) or a password reset,
-which ends every session and, on an address never verified, every identity the
-holder connected too; signed in, their own link then verifies. A link to an
-address already verified another way needs no session. An email-change link is unchanged.
+**The link signs its holder in** (Issue #2104; David, 2026-12-22, reversing
+Issue #1714's Q1: 1 and Q2: 2). Owning the inbox is owning the account, so a
+sign-up link verifies the address and signs in on any browser or device, with
+no password. The sign-up's password, connected identities and sessions stay;
+only a password reset ends them (`endUnprovenWaysIn`, Issue #1714).
+`redeemSignupLink` (`artifacts/api-server/src/lib/signupLink.ts`) does it in one
+transaction under the account's row lock:
+
+- It reads the link and the account again under the lock. A used, expired or
+  missing link, or a suspended account, verifies nothing and signs nobody in.
+- The address, the end of every other sign-up link of the account
+  (`endSignupLinks`) and the session commit together. The cookie is set after
+  the commit, and `VerifyEmail.tsx` drops a stored Bearer token, which would
+  outrank it.
+- Only our own page may redeem a link: a request whose `Sec-Fetch-Site` is not
+  `same-origin` is refused, so another site cannot load a link unseen and
+  switch its visitor into somebody else's account.
+- An address already verified, by any route, answers `already_verified` and
+  makes no session. `signedInHere` says whether this browser is signed in to
+  that account, and only then is `returnTo` told.
+
+A link does not record its address, so it must never outlive it.
+`sendVerificationEmail` makes a sign-up link only under the same lock and only
+for the account's own unverified address (else it answers `changed` or
+`verified`), and an admin's change of address or a confirmed email change ends
+the outstanding ones. **Any new code that changes an account's address calls
+`endSignupLinks`.** The email's body is never logged
+(`wouldHaveSentLogFields`). An email-change link is unchanged.
+
+**"Check your email" watches the server** (`use-verified-elsewhere.ts`): it asks
+`/auth/email-status` every three seconds while visible and at once when shown
+again. Only an answer about the account and address the window opened with counts.
+Verified, it says "You're verified" and offers "Continue here"; it never moves
+on by itself, whatever the signed-in user's refresh says. A session that ended,
+or another account, says "Signed out here".
 
 **Asking for an email change proves it is the owner** (Issue #1717, part 1;
 David, Q9: 1, 2026-12-08). `PATCH /users/me` with `email` is limited per
@@ -450,14 +465,11 @@ Part 2 of Issue #1717 (the
 register and sign-in answers that tell whether an address has an account)
 is still open on it.
 
-**A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in (and the link's password) re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`). Registration's first session commits in the same transaction as its account (round 4), so the owner's attach can never see an account whose session is still to come; and a correct password given with the link refunds its per-IP hit, as the password sign-in does (Q5, Issue #1043).
+**A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`). Registration's first session commits in the same transaction as its account (round 4), so a reset can never see an account whose session is still to come.
 
 Token: raw 32-byte random value, only its SHA-256 hash stored
 (`emailVerificationTokensTable`, `lib/db/src/schema/auth.ts:145`), a fixed
-expiry, single-use via `usedAt` (`localAuth.ts:565,682`). Verifying
-a fresh registration mints/refreshes a session as a side effect
-(`mintVerifiedSession`, `localAuth.ts:508`) — clicking the link from a cold browser logs the
-user in.
+expiry, single-use via `usedAt`.
 
 **`emailVerifiedAt` gates every write** since launch Phase 5's Increment 3:
 `authMiddleware` derives `req.user.eligibility` from it, and the
@@ -642,7 +654,7 @@ nothing and gives the same reply as for any address, so it tells nobody
 which accounts are suspended. Reset-password refuses a suspended owner's
 link before claiming it, so the link still works after an unsuspend.
 **Recorded gap:** a stored-field write that lands in the instant a
-suspension commits — a reset's new password, a verification, a provider
+suspension commits — a reset's new password, a confirmed email change, a provider
 link. Its end state is the one a moment-earlier action would have left,
 with no session and no capability (PR #835, round 3). Ruled out, so not
 re-proposed: a request-time suspension check in `authMiddleware` or
@@ -1105,6 +1117,8 @@ budget exemption, the test-purchase default and the invite exemption.
   (`loadRequestUserRow`, `requestUserOf`, where `identityFieldsOf` is spread).
 - `artifacts/api-server/src/lib/signInIdentities.ts` — Google/Apple identities:
   `resolveProviderSignIn`, `endUnprovenWaysIn`, the sign-in methods.
+- `artifacts/api-server/src/lib/signupLink.ts` — `redeemSignupLink`,
+  `endSignupLinks`: the sign-up link that signs its holder in.
 - `artifacts/api-server/src/lib/accountEmails.ts` — the verify-address and
   reset-password senders and their link lifetimes.
 - `artifacts/api-server/src/lib/devAdminLogin.ts` — `isDevAdminLoginEnabled`,
