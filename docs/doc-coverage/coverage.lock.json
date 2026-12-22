@@ -2066,7 +2066,7 @@
         "artifacts/api-server/src/lib/reports/handlingCopies.ts": "592fd927ee1d6446a97e9cb1f8170819b08b5e20e3535a6e17534b1dfe126d53",
         "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "f4a16902e6cfa654fddb1357979d69a756acb6f299b2708b229bf441e18f500f",
         "artifacts/api-server/src/lib/vendorCleanup.ts#MEMBER_COPY_HOLD_MS": "85ccc8d8a3201f0a87a1501c94ab8fd9afdca818434a7a69e883e45930cd9a12",
-        "lib/db/src/privacyRetention.ts": "0d862778a59ee646f1625774e140e7cafa7a1fa176a8c024003bddc09879813f",
+        "lib/db/src/privacyRetention.ts": "a11db9345fa5d89fbf9a9efa83ed1fc79534723f1a537bc7d2cd3b272cda103b",
         "lib/db/src/retentionSchedule.ts": "7f19c4a096ba43a8e5e3ff367814ccd3afeaaa40086f2c1254bebb417a207234"
       }
     },

@@ -1730,6 +1730,13 @@
       "when": 1793693800000,
       "tag": "0246_photo_check_deferred_until",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1793780200000,
+      "tag": "0247_vendor_file_cleanup_enlargement",
+      "breakpoints": true
     }
   ]
 }

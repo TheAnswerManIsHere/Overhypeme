@@ -29,9 +29,12 @@ export const vendorFileCleanupsTable = pgTable("vendor_file_cleanups", {
   uploadObjectPath: text("upload_object_path"),
   /** The picture drawing from it, once known (`image_prompt_attempts.id`); a plain value. */
   attemptId: bigint("attempt_id", { mode: "number" }),
+  /** The "Max it" run that uploaded it (`picture_enlargements.id`, migration 0247); a plain value. Kept while that run is queued or running, due once it has ended. */
+  enlargementId: bigint("enlargement_id", { mode: "number" }),
   /**
    * Kept at least until this time; after it, kept only while `attemptId`
-   * names a picture still being drawn. Set to now() when its use ends early
+   * names a picture still being drawn. A copy with an `enlargementId` follows
+   * its run instead. Set to now() when its use ends early
    * (the friend's photo cleaned, the account purged, the photo taken down).
    */
   holdUntil: timestamp("hold_until", { withTimezone: true }).notNull(),
@@ -47,6 +50,7 @@ export const vendorFileCleanupsTable = pgTable("vendor_file_cleanups", {
   uniqueIndex("UQ_vendor_file_cleanups_file_url").on(t.fileUrl),
   index("IDX_vendor_file_cleanups_outstanding").on(t.lastAttemptAt.asc().nullsFirst(), t.id).where(sql`cleaned_at IS NULL`),
   index("IDX_vendor_file_cleanups_attempt").on(t.attemptId).where(sql`attempt_id IS NOT NULL`),
+  index("IDX_vendor_file_cleanups_enlargement").on(t.enlargementId).where(sql`enlargement_id IS NOT NULL`),
   index("IDX_vendor_file_cleanups_user").on(t.userId).where(sql`user_id IS NOT NULL`),
   index("IDX_vendor_file_cleanups_upload").on(t.uploadObjectPath).where(sql`cleaned_at IS NULL`),
 ]);
