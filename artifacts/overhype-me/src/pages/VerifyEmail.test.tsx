@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import VerifyEmail from "./VerifyEmail";
 
 vi.mock("wouter", () => ({ useLocation: () => ["/verify-email", vi.fn()] }));
@@ -64,5 +64,22 @@ describe("the verification page's failures", () => {
     render(<VerifyEmail />);
     expect(await screen.findByText("Something went wrong on our side. Try again in a moment.")).toBeTruthy();
     expect(screen.queryByText(/Internal server error/)).toBeNull();
+  });
+});
+
+describe("the One Last Step password", () => {
+  it("has an eye that shows the password as typed, hides it again, and never submits", async () => {
+    fetchMock.mockReturnValue(answer(401, { code: "PASSWORD_TO_VERIFY", hasPassword: true }));
+    render(<VerifyEmail />);
+    const field = (await screen.findByTestId("verify-password")) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "hunter22" } });
+    expect(field.type).toBe("password");
+    const calls = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field.type).toBe("text");
+    expect(field.value).toBe("hunter22");
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(field.type).toBe("password");
+    expect(fetchMock.mock.calls.length).toBe(calls);
   });
 });

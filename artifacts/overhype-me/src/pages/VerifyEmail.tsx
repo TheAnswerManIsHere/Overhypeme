@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { CheckCircle, XCircle, Loader2, Mail } from "lucide-react";
 import { resendVerification } from "@/lib/resendVerification";
@@ -139,18 +139,16 @@ export default function VerifyEmail() {
                 <label htmlFor="verify-password" className="block text-left text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">
                   Password
                 </label>
-                <Input
+                <PasswordInput
                   id="verify-password"
                   data-testid="verify-password"
-                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                   autoComplete="current-password"
                   required
-                  className="mb-4"
                 />
-                <div className="flex flex-col gap-3">
+                <div className="mt-4 flex flex-col gap-3">
                   <Button type="submit" variant="primary" className="w-full" data-testid="verify-password-submit" disabled={submitting || !password}>
                     {submitting ? <BusyLabel>Verifying…</BusyLabel> : "Verify My Email"}
                   </Button>

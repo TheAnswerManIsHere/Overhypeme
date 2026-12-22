@@ -7,6 +7,7 @@ import { Link } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/auth/ProviderIcon";
 import { AlertTriangle, Link2, LogIn, UserPlus } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -197,7 +198,7 @@ export default function SignInConnect() {
                   {pending.signedIn.needsPassword && (
                     <div className="space-y-2">
                       <label htmlFor="connect-password" className="text-sm font-bold text-foreground">Your Overhype.me password</label>
-                      <Input id="connect-password" type="password" autoComplete="current-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                      <PasswordInput id="connect-password" autoComplete="current-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
                       <p className="text-xs text-muted-foreground">To connect a sign-in method, confirm it's you.</p>
                     </div>
                   )}
@@ -263,7 +264,7 @@ export default function SignInConnect() {
                   <div className="space-y-5" data-testid="sign-in-connect-choose">
                     <form onSubmit={signInWithPassword} className="space-y-3">
                       <Input type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Email" />
-                      <Input type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
+                      <PasswordInput autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
                       <Button type="submit" variant="primary" className="w-full" isLoading={busy}>SIGN IN</Button>
                       <p className="text-xs text-right">
                         <Link href="/forgot-password" className="text-muted-foreground underline hover:text-primary">Forgot password?</Link>

@@ -250,7 +250,7 @@ test("\"Sign in and connect it\" with a password: the password sign-in is the pr
   await page.getByTestId("sign-in-connect-existing").click();
   const choose = page.getByTestId("sign-in-connect-choose");
   await choose.getByLabel("Email").fill(FREE_ACCOUNT.email);
-  await choose.getByLabel("Password").fill(TEST_ACCOUNT_PASSWORD);
+  await choose.getByLabel("Password", { exact: true }).fill(TEST_ACCOUNT_PASSWORD);
   await choose.getByRole("button", { name: /^sign in$/i }).click();
   await expect(page.getByTestId("sign-in-connect-confirm")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByLabel(/your overhype\.me password/i), "a password sign-in already proved it").toHaveCount(0);
