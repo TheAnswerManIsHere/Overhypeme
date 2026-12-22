@@ -997,6 +997,9 @@ jobs:
       # build names every acceptance test that broke.
       - name: Run the acceptance tests that need captured email
         if: ${{ !cancelled() && matrix.acceptance }}
+        env:
+          # The production-mode stack's own database, so a spec can age a sign-in.
+          E2E_DATABASE_URL: postgres://overhype:overhype@localhost:5432/overhype_e2e_auth
         run: |
           E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink \
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \

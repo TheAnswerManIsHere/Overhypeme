@@ -7,6 +7,7 @@
  * because its captured mail holds the real links. Each test signs up its own
  * member, so none shares an address, a pending change or a request allowance.
  */
+import { execFileSync } from "node:child_process";
 import { type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import { clickFinishSetUp } from "../helpers/finishSetUp";
@@ -68,6 +69,25 @@ const currentAddress = (page: Page) => page.getByTestId("profile-email-current")
 const notice = (page: Page) => page.getByTestId("profile-email-pending");
 const cancelChange = (page: Page) => notice(page).getByRole("button", { name: "Cancel change" });
 
+/**
+ * Moves this browser's own sign-in back an hour in the stack's database, so the
+ * server itself no longer takes it as proof of who is asking. They stay signed in.
+ */
+async function makeSignInOld(page: Page): Promise<void> {
+  const url = process.env["E2E_DATABASE_URL"];
+  if (!url) throw new Error("E2E_DATABASE_URL is not set: it names the database of the stack under test (see the acceptance shard in build.yml).");
+  const sid = (await page.context().cookies()).find((c) => c.name === "sid")?.value;
+  if (!sid) throw new Error("this browser holds no session to age");
+  const aged = execFileSync("psql", [url, "-qAt", "-v", "ON_ERROR_STOP=1", "-v", `sid=${sid}`], {
+    encoding: "utf8",
+    input: `UPDATE sessions
+               SET sess = jsonb_set(sess, '{signedInAt}', to_jsonb((sess ->> 'signedInAt')::bigint - 3600000)) - 'passwordConfirmedAt'
+             WHERE sid = :'sid' AND current_setting('overhype.test_database', true) = 'yes'
+            RETURNING 1;`,
+  });
+  expect(aged.trim(), "this browser's session was aged, on a database marked as a test one").toBe("1");
+}
+
 /** Types the address and presses Send link; the caller says what should follow. */
 async function submitChange(page: Page, to: string): Promise<void> {
   await page.getByLabel("Change your email").fill(to);
@@ -101,7 +121,8 @@ async function openLinkAndExpectChange(page: Page, link: string, to: string): Pr
   const verified = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/auth/verify-email");
   await page.goto(link);
   expect((await verified).status(), "the link is accepted").toBe(200);
-  await openProfile(page);
+  // The app goes on to Profile by itself; navigating there too would race it.
+  await page.waitForURL((url) => url.pathname === "/profile");
   await expect(currentAddress(page)).toHaveText(to);
   await expect(notice(page)).toHaveCount(0);
 }
@@ -110,6 +131,8 @@ test("one press of Cancel change removes the notice, keeps the address and says 
   const email = await newMember(page);
   await requestChange(page, address("new"));
   await expect(notice(page).getByRole("button", { name: "Resend" })).toBeVisible();
+  // Too old to ask for a change, and still enough to cancel one.
+  await makeSignInOld(page);
 
   await obligation("PI-1", async () => {
     await cancelAndConfirm(page, email);
@@ -169,14 +192,21 @@ test("cancelling after the link was opened shows the new address and never claim
 test("asking for a change needs proof, emails both addresses, and the link changes the address", async ({ page }) => {
   const email = await newMember(page);
   const to = address("new");
-  // This member signed in a moment ago, which is proof by itself. The card is
-  // told it no longer is, so it asks; the server still judges the password.
+  await makeSignInOld(page);
+  // The card is told the sign-in still counts, so it sends the change with no
+  // proof and only the server's own refusal can make it ask.
   await page.route(/\/api\/users\/me\/email-change$/, (r) =>
-    r.fulfill({ json: { confirmedUntil: null, hasPassword: true, providers: [] } }));
+    r.fulfill({ json: { confirmedUntil: new Date(Date.now() + 8 * 60_000).toISOString(), hasPassword: true, providers: [] } }));
 
   await obligation("MNC-1", async () => {
+    const unproven = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === "/api/users/me");
     await submitChange(page, to);
+    const refusal = await unproven;
+    expect(refusal.request().postDataJSON(), "sent with no proof").toEqual({ email: to });
+    expect(refusal.status(), "refused by the server").toBe(401);
+    expect((await refusal.json()).code).toBe("REAUTH_REQUIRED");
     await expect(page.getByTestId("profile-email-confirm")).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
     await page.getByTestId("profile-email-password").fill("not-the-password");
     await page.getByTestId("profile-email-confirm-password").click();
     await expect(page.getByText("That password is not right.")).toBeVisible();
