@@ -139,3 +139,17 @@ describe("SignInConnect — both password fields have an eye", () => {
     showsAndHides((await screen.findByLabelText("Your Overhype.me password")) as HTMLInputElement);
   });
 });
+
+describe("SignInConnect — one Google or Apple start at a time", () => {
+  it("a tap locks both provider buttons and says which is opening", async () => {
+    // jsdom cannot navigate, so the address is a plain object here.
+    vi.stubGlobal("location", { ...window.location, search: "", href: "" });
+    pendingFor("apple");
+    render(<SignInConnect />);
+    fireEvent.click(await screen.findByTestId("sign-in-connect-existing"));
+    fireEvent.click(await screen.findByRole("button", { name: /sign in with another apple account/i }));
+    expect(window.location.href).toBe("/api/login/apple?returnTo=%2F&connect=1");
+    expect(screen.getByRole("button", { name: "Opening Apple…" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: /sign in with google/i })).toHaveProperty("disabled", true);
+  });
+});

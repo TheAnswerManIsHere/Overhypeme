@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, afterEach, vi, beforeEach, beforeAll } from "vitest";
-import { render, fireEvent, screen } from "@testing-library/react";
+import { act, render, fireEvent, screen } from "@testing-library/react";
 import React from "react";
 
 // ── Module mocks (must appear before any dynamic import of Login) ────────────
@@ -189,6 +189,54 @@ describe("Login.tsx — OAuth button redirect vs popup", () => {
         "_blank",
         expect.stringContaining("width=600"),
       );
+    });
+  });
+
+  // 2026-12-22: one Apple sign-in was started twice, 1.2 seconds apart, and neither finished.
+  describe("one start at a time", () => {
+    const iPhone = () => mockNavigator("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1", "iPhone", 5);
+
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("a second tap, on either provider, starts nothing, and the tapped button says it is opening", async () => {
+      iPhone();
+      const { googleBtn, appleBtn } = await renderLogin();
+      // Both taps in one batch: the second lands before React has rendered the lock.
+      act(() => { appleBtn.click(); capturedHref = undefined; appleBtn.click(); googleBtn.click(); });
+      expect(capturedHref).toBeUndefined();
+      expect(screen.getByRole("button", { name: "Opening Apple…" })).toHaveProperty("disabled", true);
+      expect(googleBtn).toHaveProperty("disabled", true);
+    });
+
+    it("a page still showing afterwards says so and can start again", async () => {
+      iPhone();
+      const { appleBtn } = await renderLogin();
+      fireEvent.click(appleBtn);
+      expect(screen.queryByTestId("provider-sign-in-unfinished")).toBeNull();
+      act(() => { vi.advanceTimersByTime(10_000); });
+      expect(screen.getByTestId("provider-sign-in-unfinished").textContent).toMatch(/not signed in yet/);
+      capturedHref = undefined;
+      fireEvent.click(screen.getByRole("button", { name: /continue with apple/i }));
+      expect(capturedHref).toMatch(/^\/api\/login\/apple/);
+      expect(screen.queryByTestId("provider-sign-in-unfinished")).toBeNull();
+    });
+
+    it("a page the browser restores on Back is unlocked at once", async () => {
+      iPhone();
+      const { appleBtn } = await renderLogin();
+      fireEvent.click(appleBtn);
+      act(() => { window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })); });
+      expect(screen.getByRole("button", { name: /continue with apple/i })).toHaveProperty("disabled", false);
+    });
+
+    it("a popup sign-in still open is pointed at its window, not called unfinished", async () => {
+      mockNavigator("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0", "Win32", 0);
+      const { googleBtn } = await renderLogin();
+      act(() => { googleBtn.click(); googleBtn.click(); });
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      act(() => { vi.advanceTimersByTime(10_000); });
+      expect(screen.getByTestId("provider-sign-in-unfinished").textContent).toMatch(/Google window/);
     });
   });
 });

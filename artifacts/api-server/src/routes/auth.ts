@@ -194,13 +194,57 @@ async function consumePendingState(state: string): Promise<PendingOAuthState | n
   };
 }
 
+/** The OAuth `state` value: random, opening with the provider so an unfinished journey can be told apart. */
+function newJourneyState(provider: OAuthProvider): string {
+  return `${provider}.${oidc.randomState()}`;
+}
+
+/** At most this many journeys are listed in one report; the count is always whole. */
+const UNFINISHED_REPORT_MAX = 20;
+
+interface UnfinishedJourney {
+  provider: string;
+  startedAt: string;
+  popup: boolean;
+  kind: "sign-in" | "connect" | "link";
+}
+
+/**
+ * Deletes expired journeys and reports them. A callback deletes its own row, so
+ * a row left to expire is a sign-in whose provider never sent the browser back:
+ * cancelled, abandoned, or lost inside the browser. Nothing else records the
+ * last of these, because no request ever reaches the server. Two starts a second
+ * or so apart suggest one person's overlapping attempts. Returns what it reported.
+ */
+export async function sweepExpiredJourneys(now = new Date()): Promise<UnfinishedJourney[]> {
+  const rows = await db
+    .delete(oauthPendingStatesTable)
+    .where(lt(oauthPendingStatesTable.expiresAt, now))
+    .returning();
+  if (rows.length === 0) return [];
+  const journeys = rows
+    .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
+    .slice(0, UNFINISHED_REPORT_MAX)
+    .map((row): UnfinishedJourney => ({
+      provider: /^(google|apple)\./.exec(row.state)?.[1] ?? "unknown",
+      startedAt: new Date(row.expiresAt.getTime() - PENDING_TTL).toISOString(),
+      popup: row.isPopup,
+      kind: row.linkUserId ? "link" : row.connectPending ? "connect" : "sign-in",
+    }));
+  logger.info({ count: rows.length, journeys }, "OAuth journeys never finished");
+  Sentry.captureMessage("OAuth journeys never finished", {
+    level: "info",
+    tags: { auth: "oauth-unfinished" },
+    extra: { count: rows.length, journeys },
+  });
+  return journeys;
+}
+
 // Sweep expired rows every 5 minutes so the table doesn't grow unboundedly.
 setInterval(async () => {
   try {
     const now = new Date();
-    await db
-      .delete(oauthPendingStatesTable)
-      .where(lt(oauthPendingStatesTable.expiresAt, now));
+    await sweepExpiredJourneys(now);
     await db
       .delete(pendingSignInIdentitiesTable)
       .where(lt(pendingSignInIdentitiesTable.expiresAt, now));
@@ -398,7 +442,7 @@ async function handleOAuthCallback(
     Sentry.captureMessage(pending ? "OAuth journey finished in another browser" : "OAuth pending state not found", {
       level: "warning",
       tags: { auth: "oauth-callback", provider },
-      extra: { stage: pending ? "browserBinding" : "consumePendingState", state: state?.slice(0, 8) + "…" },
+      extra: { stage: pending ? "browserBinding" : "consumePendingState", state: state?.slice(0, 16) + "…" },
     });
     res.redirect(`${basePath}/login?error=session_expired`);
     return;
@@ -680,7 +724,7 @@ router.get("/login/:provider", async (req: Request, res: Response) => {
   const callbackUrl = `${getSiteBaseUrl()}/api/callback/${provider}`;
   const returnTo = getSafeReturnTo(req.query.returnTo);
 
-  const state = oidc.randomState();
+  const state = newJourneyState(provider);
   const nonce = oidc.randomNonce();
   const codeVerifier = oidc.randomPKCECodeVerifier();
   const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
@@ -751,7 +795,7 @@ router.get("/link/:provider", async (req: Request, res: Response) => {
   const callbackUrl = `${getSiteBaseUrl()}/api/callback/${provider}`;
   const returnTo = getSafeReturnTo(req.query.returnTo);
 
-  const state = oidc.randomState();
+  const state = newJourneyState(provider);
   const nonce = oidc.randomNonce();
   const codeVerifier = oidc.randomPKCECodeVerifier();
   const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
