@@ -23,7 +23,7 @@ import { logger } from "./logger";
 import { eventObjectIds } from "./stripeEventObjects";
 import { recordHealthTransition } from "./healthTransitions";
 import { isDeliveryCheckEvent } from "./deliveryChecks/table";
-import { canaryHealth, canaryHealthy, raiseStoppedReports, type CanaryHealth } from "./deliveryChecks/health";
+import { canaryHealth, canaryHealthy, failsThisSite, raiseStoppedReports, type CanaryHealth } from "./deliveryChecks/health";
 
 const MINUTE = 60_000;
 
@@ -245,7 +245,8 @@ export interface OperationalHealth {
   reconciliation: Part<PaymentCheckHealth>;
   /**
    * The Stripe delivery checks (Operations watch, Phase 1; PLAN_OPS_CANARY.md):
-   * unhealthy while a check that runs here is failing or has stopped. In
+   * unhealthy while this site's own check is failing, or any that runs here has
+   * stopped; a failing knock on development is not production's fault. In
    * production it is the uptime check's fallback; development's is what
    * production's probe reads.
    */
@@ -401,7 +402,7 @@ export function publicSummary(h: OperationalHealth) {
     // overdue are told apart, and no id is shown.
     canary: {
       state: state(h.canary),
-      failing: count(h.canary, (d) => d.checks.filter((c) => c.failing).length),
+      failing: count(h.canary, (d) => d.checks.filter(failsThisSite).length),
       overdue: count(h.canary, (d) => d.checks.filter((c) => c.overdue).length),
     },
   };
