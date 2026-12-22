@@ -30,11 +30,18 @@ export interface LabInput {
   /** A pointer held still for 0.6 s fires this once (the long press). */
   longPress: { x: number; y: number } | null;
   /**
-   * Gravity in the screen's plane, smoothed: x −1 (left) to 1 (right), y −1 (up) to 1 (down).
-   * Flat on a table or no sensor: { x: 0, y: 0 }. Upright in the hand: y ≈ 1.
-   * Already rotated for the screen's orientation.
+   * The lean from however the phone is being held, amplified: about 20° of tilt reads as 1,
+   * capped at ±1.6. x > 0 when the right edge dips, y > 0 when the bottom edge dips (top tipped
+   * back toward you). Level (0, 0) is the pose at the show's start, drifting slowly to a new
+   * holding pose over ~25 s. Both axes are live. Use this for play: it is what a person feels as "tilting".
    */
   tilt: { x: number; y: number };
+  /**
+   * Raw gravity in the phone's screen plane, smoothed: x −1 (left) to 1 (right), y −1 (up) to 1 (down).
+   * Flat on a table or no sensor: { x: 0, y: 0 }. Upright in the hand: y ≈ 0.6–1. Small changes for
+   * a real tilt; use it only where the true direction of "down" matters.
+   */
+  gravity: { x: number; y: number };
   /** Whether a real tilt sensor is feeding `tilt`. */
   tiltLive: boolean;
   /** A shake impulse, 0–1, decaying over about half a second; 1 on a hard shake. */

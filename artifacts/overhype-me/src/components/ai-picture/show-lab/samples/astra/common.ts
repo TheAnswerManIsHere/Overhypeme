@@ -10,19 +10,25 @@ export type Beat = FrameState & {
   finale: boolean;
   shake: boolean;
   speed: number;
+  // Positive toward the dipping edge, in screen coordinates.
+  lean: { x: number; y: number };
+  effort: number;
+  overtime: number;
   low: boolean;
   aspect: number;
 };
 
 export class Sound {
   private bus: GainNode;
+  private limit = 32;
   private voices = new Set<OscillatorNode>();
   constructor(
     private ac: AudioContext,
     out: AudioNode,
   ) {
     this.bus = ac.createGain();
-    this.bus.gain.value = 0.48;
+    // Leave room for overlapping gestures. The harness limits the sum.
+    this.bus.gain.value = 0.85;
     this.bus.connect(out);
   }
   private voice(type: OscillatorType, hz: number) {
@@ -49,6 +55,10 @@ export class Sound {
       gain.setTargetAtTime(volume, this.ac.currentTime, 0.075);
     };
   }
+  // Reserve a chord even if a flurry of touches filled the rack.
+  finale() {
+    this.limit += 12;
+  }
   note(
     hz: number,
     volume: number,
@@ -57,7 +67,7 @@ export class Sound {
     end = hz,
     type: OscillatorType = "sine",
   ) {
-    if (this.voices.size > 32) return;
+    if (this.voices.size >= this.limit) return;
     const { osc, gain } = this.voice(type, hz);
     const t = this.ac.currentTime + delay;
     osc.frequency.setValueAtTime(hz, t);
@@ -106,7 +116,9 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D field, grain, photo, extra;
 uniform vec4 clockData, screenData, action, params, fingers[3];
-uniform vec2 tilt, crop;
+uniform vec2 tilt, crop, work;
+#define EFFORT work.x
+#define OVERTIME work.y
 uniform float charm; // elapsed time since the secret gesture
 uniform vec3 tint, lightTint;
 #define T clockData.x
@@ -217,14 +229,15 @@ void main(){
   if(R>=1.){ color=vec4(picture(vec2(0)),1.); return; }
   vec4 data=texture(field,uv);
   vec3 rgb=paint(data.b,vel(data));
-  if(powerHit>1. && age<1.18 && R==0.){
+  if(powerHit>0. && age<1.18 && R==0.){
+    float burst=powerHit>1. ? 1. : .43;
     vec2 d=p-hit;
     float r=length(d);
     float lane=(atan(d.y,d.x+.00001)/TAU+.5)*28.+age*3.;
     vec2 seed=noise2(vec2(mod(floor(lane),28.),17.)+.5);
-    float radius=(.13+.45*seed.x)*(1.-exp2(-age*4.7));
+    float radius=burst*(.13+.45*seed.x)*(1.-exp2(-age*4.7));
     vec2 delta=vec2((fract(lane)-.5)*r*.224,r-radius);
-    float spark=glint(delta*1.82)*smoothstep(.01,.085,age)*(1.-smoothstep(.26,1.17,age));
+    float spark=burst*glint(delta*1.82)*smoothstep(.01,.085,age)*(1.-smoothstep(.26,1.17,age));
     rgb+=mix(vec3(1.,.65,.14),ice,step(.68,seed.y))*spark;
   }
   color=vec4(rgb+(hash(gl_FragCoord.xy)-.5)/255.,1.);
@@ -248,7 +261,8 @@ function makeSample(design: Design): Sample {
     lastShake = -10,
     lastTap = -10,
     lastWink = -10;
-  let taps = 0;
+  let taps = 0,
+    overtimeSeconds = 0;
   let front = 0;
   const buffers: WebGLFramebuffer[] = [];
   const textures: WebGLTexture[] = [];
@@ -285,6 +299,7 @@ function makeSample(design: Design): Sample {
       crop = loc("crop");
     const finger = loc("fingers[0]"),
       tilt = loc("tilt"),
+      work = loc("work"),
       action = loc("action"),
       custom = loc("params");
     return (s: Beat) => {
@@ -295,7 +310,8 @@ function makeSample(design: Design): Sample {
       gl.uniform2f(crop, Math.min(1, ratio), Math.min(1, 1 / ratio));
       gl.uniform4f(clock, s.t, s.dt, s.progress, s.reveal);
       gl.uniform4f(screen, width / m, height / m, 1 / m, Number(s.low));
-      gl.uniform2f(tilt, s.input.tilt.x, -s.input.tilt.y);
+      gl.uniform2f(tilt, s.lean.x, -s.lean.y);
+      gl.uniform2f(work, s.effort, s.overtime);
       gl.uniform4fv(finger, fingers);
       gl.uniform4fv(custom, params);
       gl.uniform4f(action, impact.x, impact.y, s.t - impact.t, impact.force);
@@ -466,7 +482,10 @@ function makeSample(design: Design): Sample {
         }
         if (reward || tapPulse) ctx.haptic(reward ? [12, 42, 18] : 8);
       }
-      if (finale) ctx.haptic([18, 55, 28]);
+      if (finale) {
+        sound?.finale();
+        ctx.haptic([18, 55, 28]);
+      }
       let speed = 0;
       fingers.fill(0);
       for (let i = 0; i < 3; i++) {
@@ -482,7 +501,18 @@ function makeSample(design: Design): Sample {
         fingers[i * 4 + 2] = vx / Math.max(1, len);
         fingers[i * 4 + 3] = vy / Math.max(1, len);
       }
+      // Fast around rest, bounded at steep angles. The harness already
+      // smooths both axes. Only activity, never completion, runs on time.
+      overtimeSeconds = s.longWait ? overtimeSeconds + s.dt : 0;
       const beat = {
+        lean: {
+          x: Math.tanh(1.4 * input.tilt.x),
+          y: Math.tanh(1.4 * input.tilt.y),
+        },
+        effort: Math.min(1, Math.max(0, (t - 42) / 46)),
+        overtime: s.longWait
+          ? 0.4 + 0.6 * Math.min(1, overtimeSeconds / 27)
+          : 0,
         ...s,
         speed,
         down: !!down,

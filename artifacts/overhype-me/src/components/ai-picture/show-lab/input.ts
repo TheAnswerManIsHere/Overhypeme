@@ -1,5 +1,5 @@
 /**
- * @purpose The lab's inputs (prototype phase, #2046): touch and mouse on the canvas, tilt as a smoothed gravity vector in the screen's plane, and shake, gathered once per frame for whichever sample is playing. PROTOTYPE.
+ * @purpose The lab's inputs (prototype phase, #2046): touch and mouse on the canvas, tilt both as an amplified lean from however the phone is being held and as the raw gravity vector, and shake, gathered once per frame for whichever sample is playing. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { LabInput, LabPointer } from "./types";
@@ -16,6 +16,14 @@ export interface InputHub {
   attach(el: HTMLElement): void;
   /** Start listening to the tilt sensor (after permission on iPhone). */
   startMotion(): void;
+  /** Take the phone's current pose as "level" (each show start). */
+  recenter(): void;
+  /**
+   * The page's counter-rotation in degrees (0, 90 or −90): in landscape the lab
+   * turns itself back upright on the phone, so pointers and tilt are read in the
+   * phone's own frame rather than the browser's.
+   */
+  setRotation(deg: number): void;
   readonly motionLive: boolean;
   dispose(): void;
 }
@@ -41,10 +49,14 @@ export async function requestMotion(): Promise<boolean> {
   }
 }
 
-function screenAngle(): number {
-  const a = (screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0) as number;
-  return ((a % 360) + 360) % 360;
-}
+/** Degrees of lean that read as a full tilt of 1 (a lean of 20° is plainly deliberate, and easy to hold). */
+const FULL_TILT_DEG = 20;
+/** How far past full a lean can read: a hard tip registers as more, not the same. */
+const MAX_TILT = 1.6;
+/** Seconds for "level" to drift toward a new holding pose, so shifting in your seat re-centres slowly. */
+const RECENTER_S = 25;
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export function createInputHub(): InputHub {
   const tracks = new Map<number, Track>();
@@ -52,16 +64,28 @@ export function createInputHub(): InputHub {
   let ups: LabInput["ups"] = [];
   let longPress: LabInput["longPress"] = null;
   let el: HTMLElement | null = null;
-  let tiltRaw = { x: 0, y: 0 };
+  /** The phone's pose, in degrees, as the sensor reports it (device frame). */
+  let pose: { beta: number; gamma: number } | null = null;
+  /** The pose taken as level. */
+  let rest: { beta: number; gamma: number } | null = null;
+  let gravityRaw = { x: 0, y: 0 };
+  const gravity = { x: 0, y: 0 };
   const tilt = { x: 0, y: 0 };
+  let rotationDeg = 0;
   let shake = 0;
   let motionLive = false;
   let listening = false;
   let lastRead = performance.now() / 1000;
 
   const norm = (e: PointerEvent) => {
+    // The bounding box is the rotated one; undo the page's counter-rotation about its centre,
+    // then divide by the element's own (unrotated) size.
     const r = el!.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / Math.max(1, r.width), y: (e.clientY - r.top) / Math.max(1, r.height) };
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const a = (rotationDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+    const lx = dx * c + dy * s, ly = -dx * s + dy * c;
+    const w = Math.max(1, el!.offsetWidth), h = Math.max(1, el!.offsetHeight);
+    return { x: lx / w + 0.5, y: ly / h + 0.5 };
   };
   const now = () => performance.now() / 1000;
 
@@ -91,11 +115,12 @@ export function createInputHub(): InputHub {
   const onOrient = (e: DeviceOrientationEvent) => {
     if (e.beta == null || e.gamma == null) return;
     motionLive = true;
+    pose = { beta: e.beta, gamma: e.gamma };
+    if (!rest) rest = { ...pose };
     const b = (e.beta * Math.PI) / 180, g = (e.gamma * Math.PI) / 180;
-    // Gravity in device coordinates (x right, y down the screen).
-    const dx = Math.sin(g) * Math.cos(b), dy = Math.sin(b);
-    const a = (screenAngle() * Math.PI) / 180;
-    tiltRaw = { x: dx * Math.cos(a) + dy * Math.sin(a), y: -dx * Math.sin(a) + dy * Math.cos(a) };
+    // Gravity in the phone's frame (x right, y down its screen). The lab is always drawn
+    // upright on the phone (counter-rotated in landscape), so the phone's frame is the screen's.
+    gravityRaw = { x: Math.sin(g) * Math.cos(b), y: Math.sin(b) };
   };
   const onMotion = (e: DeviceMotionEvent) => {
     const a = e.acceleration;
@@ -118,13 +143,28 @@ export function createInputHub(): InputHub {
       window.addEventListener("deviceorientation", onOrient);
       window.addEventListener("devicemotion", onMotion);
     },
+    recenter() { rest = pose ? { ...pose } : null; },
+    setRotation(deg) { rotationDeg = deg; },
     get motionLive() { return motionLive; },
     read(t) {
       const dt = Math.min(0.1, Math.max(0, t - lastRead));
       lastRead = t;
       const k = 1 - Math.exp(-dt * 8);
-      tilt.x += (tiltRaw.x - tilt.x) * k;
-      tilt.y += (tiltRaw.y - tilt.y) * k;
+      gravity.x += (gravityRaw.x - gravity.x) * k;
+      gravity.y += (gravityRaw.y - gravity.y) * k;
+      // The lean from level, amplified: positive x when the right edge dips, positive y when
+      // the bottom edge dips (the top tipped back toward you), so it points "downhill" like gravity.
+      let lx = 0, ly = 0;
+      if (pose && rest) {
+        lx = clamp((pose.gamma - rest.gamma) / FULL_TILT_DEG, -MAX_TILT, MAX_TILT);
+        ly = clamp((pose.beta - rest.beta) / FULL_TILT_DEG, -MAX_TILT, MAX_TILT);
+        const d = 1 - Math.exp(-dt / RECENTER_S);
+        rest.beta += (pose.beta - rest.beta) * d;
+        rest.gamma += (pose.gamma - rest.gamma) * d;
+      }
+      const kt = 1 - Math.exp(-dt * 14);
+      tilt.x += (lx - tilt.x) * kt;
+      tilt.y += (ly - tilt.y) * kt;
       shake *= Math.exp(-dt * 4);
       const pointers: LabPointer[] = [];
       for (const tr of tracks.values()) {
@@ -137,7 +177,7 @@ export function createInputHub(): InputHub {
         if (t - tr.tLast > 0.05) { tr.vx *= 0.8; tr.vy *= 0.8; }
         pointers.push({ id: tr.id, x: tr.x, y: tr.y, vx: tr.vx, vy: tr.vy, held });
       }
-      const out: LabInput = { pointers, downs, ups, longPress, tilt: { x: tilt.x, y: tilt.y }, tiltLive: motionLive, shake };
+      const out: LabInput = { pointers, downs, ups, longPress, tilt: { x: tilt.x, y: tilt.y }, gravity: { x: gravity.x, y: gravity.y }, tiltLive: motionLive, shake };
       downs = []; ups = []; longPress = null;
       return out;
     },

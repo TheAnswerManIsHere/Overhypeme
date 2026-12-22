@@ -3,16 +3,96 @@
   "plan": "docs/plans/PLAN_DRAWING_SHOW_LAB.md",
   "answeredIn": "session chat",
   "questions": [
-    { "id": "scores", "type": "text", "text": "Score each sample A–F from 1 to 5, and say in a few words what you liked or didn't." },
-    { "id": "favourite", "type": "text", "text": "Which one would you most want to watch while your picture is being drawn, and why?" },
-    { "id": "story", "type": "choice", "options": ["the hero forms", "the forge", "the vessel fills", "mix them"], "text": "Which story of progress worked best?" },
-    { "id": "progress", "type": "choice", "options": ["yes, always", "mostly", "no"], "text": "Could you tell roughly how far along it was just by watching?" },
-    { "id": "play", "type": "choice", "options": ["delightful", "fine", "didn't notice", "annoying"], "text": "How did touching and tilting feel?" },
-    { "id": "rewards", "type": "text", "text": "Did you find any hidden surprises? Which made you smile?" },
-    { "id": "sound", "type": "choice", "options": ["love it", "fine", "too much", "I muted it"], "text": "How was the sound?" },
-    { "id": "haptics", "type": "text", "text": "Did you feel any vibration or ticks on your phone? When?" },
-    { "id": "slow", "type": "choice", "options": ["still fun", "got old", "worried something broke"], "text": "On the slow wait (past 90 seconds), how did it feel?" },
-    { "id": "vs-today", "type": "choice", "options": ["much better", "a bit better", "about the same", "worse"], "text": "Compared with today's drawing screen, is your favourite a better wait?" },
-    { "id": "else", "type": "text", "text": "Anything else?" }
-  ]
+    {
+      "id": "scores",
+      "type": "text",
+      "text": "Version 2: score each sample A–F from 1 to 5 again, and say what changed for you."
+    },
+    {
+      "id": "favourite",
+      "type": "text",
+      "text": "Which one would you most want while your picture is drawn, and why? Any to drop?"
+    },
+    {
+      "id": "progress",
+      "type": "choice",
+      "text": "Could you tell how far along it was just by watching?",
+      "options": [
+        "yes, always",
+        "mostly",
+        "no"
+      ]
+    },
+    {
+      "id": "tilt",
+      "type": "choice",
+      "text": "Is tilting (side to side, and front to back) now obvious and fun?",
+      "options": [
+        "yes",
+        "better but still weak",
+        "no"
+      ]
+    },
+    {
+      "id": "sound",
+      "type": "choice",
+      "text": "Did you hear sound, with your phone's silent switch on or off?",
+      "options": [
+        "yes, both",
+        "only with the switch off",
+        "no sound at all"
+      ]
+    },
+    {
+      "id": "haptics",
+      "type": "text",
+      "text": "Did you feel a tick when you tapped the show (iPhone ticks only on a tap)?"
+    },
+    {
+      "id": "slow",
+      "type": "choice",
+      "text": "On the slow wait (past 90 seconds), how did it feel?",
+      "options": [
+        "still fun",
+        "got old",
+        "worried something broke"
+      ]
+    },
+    {
+      "id": "rotation",
+      "type": "choice",
+      "text": "Turning the phone sideways: did the show stay upright in your hand?",
+      "options": [
+        "yes, good",
+        "yes, but the turn is jarring",
+        "no"
+      ]
+    },
+    {
+      "id": "else",
+      "type": "text",
+      "text": "Anything else?"
+    }
+  ],
+  "version1Answers": {
+    "answered": "2026-12-22, session chat",
+    "scores": {
+      "A": 3,
+      "B": 4,
+      "C": 4,
+      "D": 4,
+      "E": 4,
+      "F": 4
+    },
+    "favourite": "C for fun (shake was a surprise); D the most dramatic interactivity (tilt and shake)",
+    "story": "mix them; the fills were the most obvious progress",
+    "progress": "mostly or no, depending on the sample; should be more obvious",
+    "play": "delightful or fine; tilting should be much more sensitive; lock rotation",
+    "rewards": "shaking was a great surprise",
+    "sound": "did not work",
+    "haptics": "none felt",
+    "slow": "got old, or seemed stuck",
+    "vs-today": "much better"
+  },
+  "version": 2
 }

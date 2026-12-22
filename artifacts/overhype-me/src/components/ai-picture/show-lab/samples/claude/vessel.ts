@@ -1,5 +1,5 @@
 /**
- * @purpose Claude's "vessel fills" sample for the drawing show lab (prototype phase, #2046): luminous molten-gold liquid rises up the frame with progress; you tilt to slosh it, tap to splash, drag to make wakes and bubbles, and hold to blow a bubble. Its level follows progress only. A playful marimba score quickens as it fills, and at the reveal the liquid surges up and turns clear as glass over the picture. PROTOTYPE.
+ * @purpose Claude's "vessel fills" sample for the drawing show lab (prototype phase, #2046): luminous molten-gold liquid rises up a graduated glass with progress, each quarter mark lighting and chiming as it passes; tilt side to side to slosh it hard, tip it back to make it fizz and forward to roll a swell; tap to splash a crown of drops, drag for wakes, hold to blow a bubble. Its level follows progress only; past the typical wait it keeps building on its own clock (a rising boil, geysers). A marimba score quickens as it fills, and at the reveal the liquid surges up and turns clear as glass over the picture. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
@@ -20,6 +20,7 @@ uniform float uAspect, uTime, uReveal, uHeat, uAccent, uClear;
 uniform vec4 uBubbles[${MAX_BUBBLES}];
 uniform vec3 uDrops[${MAX_DROPS}];
 uniform vec3 uTint;
+uniform float uLevel, uMarkGlow[3];
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
@@ -71,6 +72,16 @@ void main(){
     vec2 q = uv - dr.xy; q.x *= uAspect; q.y *= 0.6;
     col += vec3(1.0, 0.7, 0.3) * smoothstep(dr.z, 0.0, length(q));
   }
+  // The glass is graduated: quarter marks on both walls and a faint line across, each lighting
+  // once the liquid passes it, so how full it is reads at a glance.
+  for (int i = 0; i < 3; i++){
+    float my = 0.06 + 0.84 * (float(i + 1) * 0.25);
+    float passed = step(my, uLevel);
+    float tick = exp(-pow((uv.y - my) * 260.0, 2.0)) * (smoothstep(0.16, 0.02, uv.x) + smoothstep(0.84, 0.98, uv.x));
+    float dash = exp(-pow((uv.y - my) * 400.0, 2.0)) * step(0.5, fract(uv.x * 18.0)) * 0.25;
+    vec3 markCol = mix(vec3(0.35, 0.3, 0.28), vec3(1.0, 0.9, 0.6), passed);
+    col += markCol * (tick * (0.6 + 0.9 * passed) + dash * (1.0 - inside * 0.6)) + vec3(0.4, 0.9, 1.0) * uMarkGlow[i] * (tick * 2.0 + exp(-pow((uv.y - my) * 60.0, 2.0)) * 0.5);
+  }
   // The vessel's glass: a soft edge reflection.
   col += vec3(0.9, 0.7, 0.5) * 0.06 * (smoothstep(0.06, 0.0, uv.x) + smoothstep(0.94, 1.0, uv.x));
   col = 1.0 - exp(-col * 1.1);
@@ -109,6 +120,10 @@ class Vessel implements Sample {
   private revealed = false;
   private surge = 0;
   private energy = 0;
+  /** Quarter marks passed so far, and each mark's fading glow from the moment it was passed. */
+  private marksPassed = 0;
+  private markGlow = new Float32Array(3);
+  private geyser = 0;
   // Sound
   private s!: Synth;
   private slosh!: { f: BiquadFilterNode; g: GainNode };
@@ -136,7 +151,7 @@ class Vessel implements Sample {
     this.slosh = { f: sf, g: sg };
     // A warm glassy hum that brightens as the vessel fills.
     const hf = s.a.createBiquadFilter(); hf.type = "lowpass"; hf.frequency.value = 400;
-    const hg = s.out(0.6); hg.gain.value = 0.05;
+    const hg = s.out(0.6); hg.gain.value = 0.12;
     hf.connect(hg);
     for (const m of [45, 52, 57]) { const o = s.track(s.a.createOscillator()); o.type = "triangle"; o.frequency.value = hz(m); o.connect(hf); o.start(); }
     this.hum = { g: hg, f: hf };
@@ -198,20 +213,34 @@ class Vessel implements Sample {
     this.surge = R > 0 ? Math.min(1, this.surge + dt * 1.5) : 0;
     const level = 0.06 + 0.84 * p + this.surge * 0.2;
 
-    // Tilt: the surface leans with gravity, and a sudden tilt starts a slosh.
-    const tx = Math.max(-1, Math.min(1, inp.tilt.x));
-    const dtx = tx - this.prevTilt.x, dty = inp.tilt.y - this.prevTilt.y;
-    this.prevTilt = { x: tx, y: inp.tilt.y };
-    this.tiltLevel.x += (tx - this.tiltLevel.x) * (1 - Math.exp(-dt * 3));
-    if (Math.abs(dtx) > 0.002) for (let i = 0; i < COLS; i++) this.v[i]! += (i / (COLS - 1) - 0.5) * dtx * 1.6;
-    if (inp.tilt.y < -0.75 && inp.tiltLive) this.wink("upside", "Upside down and it still won't spill. Gravity asked for your autograph.");
+    // Tilt: side to side, the surface leans hard and a sudden tilt starts a big slosh; tipping
+    // the top back makes it fizz with bubbles, tipping it forward rolls a swell across.
+    const tx = Math.max(-1.6, Math.min(1.6, inp.tilt.x)), ty = inp.tilt.y;
+    const dtx = tx - this.prevTilt.x, dty = ty - this.prevTilt.y;
+    this.prevTilt = { x: tx, y: ty };
+    this.tiltLevel.x += (tx - this.tiltLevel.x) * (1 - Math.exp(-dt * 7));
+    if (Math.abs(dtx) > 0.004) for (let i = 0; i < COLS; i++) this.v[i]! += (i / (COLS - 1) - 0.5) * dtx * 2.4;
+    if (ty > 0.35 && R === 0 && Math.random() < dt * 60 * (ty - 0.25) * this.budget) this.spawnBubble(Math.random(), 0.02 + Math.random() * level * 0.6, 0.004 + Math.random() * 0.009);
+    if (ty < -0.35) { const ph = t * 5; for (let i = 0; i < COLS; i++) this.v[i]! += Math.sin(i * 0.13 - ph) * (-ty - 0.25) * dt * 2.2; }
+    if (Math.abs(dty) > 0.06) this.poke(0.5, dty * 0.4, 30);
+    if (inp.gravity.y < -0.5 && inp.tiltLive) this.wink("upside", "Upside down and it still won't spill. Gravity asked for your autograph.");
+    if (Math.abs(tx) > 1.4) this.wink("tip", "Tip it all you like. It only fills as fast as your picture does.");
 
     // Touch: taps splash, drags make wakes and bubbles, a long press blows a bubble.
     for (const d of inp.downs) {
       const surfaceY = 1 - d.y < level;
-      if (surfaceY) { this.poke(d.x, -0.35, 2); for (let i = 0; i < 4; i++) this.spawnBubble(d.x + (Math.random() - 0.5) * 0.05, 1 - d.y, 0.008 + Math.random() * 0.01); this.bloop(0.01, 0.12); }
-      else { if (this.drops.length < MAX_DROPS) this.drops.push({ x: d.x, y: 1 - d.y, vy: 0, r: 0.012 }); this.plink(d.x); }
-      this.ctx.haptic(8);
+      if (surfaceY) {
+        // A splash: the surface punches down, a crown of drops leaps up, bubbles burst out.
+        this.poke(d.x, -0.9, 3);
+        for (let i = 0; i < 7; i++) this.drops.push({ x: d.x + (Math.random() - 0.5) * 0.1, y: level + 0.01, vy: 0.6 + Math.random() * 0.6, r: 0.007 + Math.random() * 0.006 });
+        for (let i = 0; i < 8; i++) this.spawnBubble(d.x + (Math.random() - 0.5) * 0.08, 1 - d.y, 0.006 + Math.random() * 0.014);
+        this.accent = Math.max(this.accent, 0.45);
+        this.bloop(0.004, 0.18); this.plink(d.x);
+      } else {
+        for (let i = 0; i < 3; i++) this.drops.push({ x: d.x + (i - 1) * 0.03, y: 1 - d.y + i * 0.02, vy: 0, r: 0.012 });
+        this.plink(d.x);
+      }
+      this.ctx.haptic(10);
     }
     for (const ptr of inp.pointers) {
       const sp = Math.hypot(ptr.vx, ptr.vy);
@@ -222,8 +251,10 @@ class Vessel implements Sample {
         if (Math.random() < dt * 6) this.ctx.haptic(3);
         continue;
       }
-      if (sp > 0.05 && Math.abs(py - level) < 0.06) this.poke(ptr.x, ptr.vy * 0.03, 3);
-      if (sp > 0.3 && py < level && Math.random() < dt * 20 * this.budget) this.spawnBubble(ptr.x, py, 0.005 + Math.random() * 0.008);
+      // A finger through the surface ploughs a wake; through the liquid it drags a churn of bubbles.
+      if (sp > 0.05 && Math.abs(py - level) < 0.16) this.poke(ptr.x, (ptr.vy * 0.12 - sp * 0.05) * (1 + 0.5 * Math.sign(level - py)), 4);
+      if (sp > 0.4 && py > level - 0.05 && Math.random() < dt * 25) { this.drops.push({ x: ptr.x, y: level + 0.01, vy: 0.4 + Math.random() * 0.5, r: 0.007 }); this.accent = Math.max(this.accent, 0.25); }
+      if (sp > 0.25 && py < level && Math.random() < dt * 70 * this.budget) this.spawnBubble(ptr.x, py, 0.005 + Math.random() * 0.008);
     }
     if (inp.longPress && 1 - inp.longPress.y < level) {
       const ptr = inp.pointers[0];
@@ -265,11 +296,35 @@ class Vessel implements Sample {
     let e = 0;
     for (let i = 0; i < COLS; i++) e += Math.abs(v[i]!);
     this.energy = e / COLS;
-    const lean = this.tiltLevel.x * 0.12 * Math.min(1, level * 3);
-    for (let i = 0; i < COLS; i++) this.surface[i] = level + Math.max(-0.12, Math.min(0.12, h[i]! * 0.25)) - lean * (i / (COLS - 1) - 0.5) * 2 * this.aspect + Math.sin(i * 0.3 + t * 1.5) * 0.002;
+    const lean = this.tiltLevel.x * 0.24 * Math.min(1, level * 3);
+    for (let i = 0; i < COLS; i++) this.surface[i] = Math.max(0.01, Math.min(0.99, level + Math.max(-0.12, Math.min(0.12, h[i]! * 0.25)) - lean * (i / (COLS - 1) - 0.5) * 2 * this.aspect + Math.sin(i * 0.3 + t * 1.5) * 0.002));
 
-    // Ambient bubbles from the bottom, more as it heats; the long wait adds a gentle fountain.
-    if (R === 0 && Math.random() < dt * (2 + 8 * p + (st.longWait ? 10 : 0)) * this.budget) this.spawnBubble(0.1 + Math.random() * 0.8, 0.02, 0.004 + Math.random() * 0.01);
+    // Quarter marks: passing one lights it, chimes, and throws a ring of light.
+    for (let i = 0; i < 3; i++) this.markGlow[i] = Math.max(0, this.markGlow[i]! - dt * 0.8);
+    const passedNow = R > 0 ? this.marksPassed : Math.min(3, Math.floor(p / 0.25 + 1e-6));
+    while (this.marksPassed < passedNow) {
+      const i = this.marksPassed++;
+      this.markGlow[i] = 1; this.accent = 1;
+      [76, 79, 83 + i * 2].forEach((m, k) => s.note(hz(m + i * 2), { type: "sine", gain: 0.1, decay: 1.4, send: 0.7, fm: 0.4, at: s.now + k * 0.07 }));
+      this.ctx.haptic([12, 40, 12]);
+      for (let k = 0; k < COLS; k++) this.v[k]! += Math.sin((k / COLS) * Math.PI * 2) * 0.25;
+    }
+    // Never stuck: past the typical wait the progress crawls, so the vessel keeps building on its
+    // own clock — the boil thickens, the surface churns, and on the long wait geysers erupt.
+    const push = smooth((t - 35) / 70);
+    if (R === 0 && push > 0) for (let i = 0; i < COLS; i++) this.v[i]! += (Math.random() - 0.5) * push * dt * 1.6;
+    if (st.longWait && R === 0) {
+      this.geyser -= dt;
+      if (this.geyser <= 0) {
+        this.geyser = 3.5 + Math.random() * 2;
+        const gx = 0.15 + Math.random() * 0.7;
+        this.poke(gx, 0.7, 2);
+        for (let i = 0; i < 6; i++) this.drops.push({ x: gx + (Math.random() - 0.5) * 0.05, y: level + 0.01, vy: 0.9 + Math.random() * 0.5, r: 0.008 });
+        for (let i = 0; i < 10; i++) this.spawnBubble(gx + (Math.random() - 0.5) * 0.06, 0.03 + Math.random() * 0.2, 0.006 + Math.random() * 0.012);
+        s.burst({ gain: 0.06, decay: 0.5, freq: 500, sweepTo: 2400, q: 1.2, send: 0.5 });
+      }
+    }
+    if (R === 0 && Math.random() < dt * (2 + 8 * p + 16 * push + (st.longWait ? 10 : 0)) * this.budget) this.spawnBubble(0.1 + Math.random() * 0.8, 0.02, 0.004 + Math.random() * 0.01);
     if (p > 0.75 && R === 0 && Math.random() < dt * 0.4) this.accent = Math.max(this.accent, 0.6);
     const surfAt = (x: number) => this.surface[Math.max(0, Math.min(COLS - 1, Math.round(x * (COLS - 1))))]!;
     this.bubbles = this.bubbles.filter((b) => {
@@ -287,7 +342,7 @@ class Vessel implements Sample {
     this.drops = this.drops.filter((d) => {
       d.vy -= dt * 1.6; d.y += d.vy * dt;
       if (d.vy < 0 && d.y <= surfAt(d.x)) { this.poke(d.x, -0.25, 2); this.plink(d.x); return false; }
-      return d.y > -0.1 && this.drops.length <= MAX_DROPS;
+      return d.y > -0.1;
     });
 
     // The reveal: the liquid surges to the brim, then turns clear.
@@ -306,7 +361,8 @@ class Vessel implements Sample {
     this.bubbleU.fill(0);
     this.bubbles.slice(0, MAX_BUBBLES).forEach((b, i) => { this.bubbleU.set([b.x, b.y, b.r, b.life], i * 4); });
     this.dropU.fill(0);
-    this.drops.slice(0, MAX_DROPS).forEach((d, i) => { this.dropU.set([d.x, d.y, d.r], i * 3); });
+    if (this.drops.length > MAX_DROPS * 2) this.drops.splice(0, this.drops.length - MAX_DROPS * 2);
+    this.drops.slice(-MAX_DROPS).forEach((d, i) => { this.dropU.set([d.x, d.y, d.r], i * 3); });
     const d = this.display;
     const pal = this.ctx.picture.palette[0] ?? [1, 1, 1];
     g.use(d, { uSurface: this.surfTex, uPicture: this.picTex });
@@ -316,6 +372,7 @@ class Vessel implements Sample {
     gl.uniform1f(d.u.uHeat!, smooth(p)); gl.uniform1f(d.u.uAccent!, this.accent);
     gl.uniform4fv(d.u.uBubbles!, this.bubbleU); gl.uniform3fv(d.u.uDrops!, this.dropU);
     gl.uniform3f(d.u.uTint!, pal[0], pal[1], pal[2]);
+    gl.uniform1f(d.u.uLevel!, level); gl.uniform1fv(d.u.uMarkGlow!, this.markGlow);
     g.draw(null);
 
     // Sound: sloshing follows the wave's energy; a marimba arpeggio quickens as it fills.
@@ -329,7 +386,7 @@ class Vessel implements Sample {
         this.arp = st.longWait ? 0.22 : 0.6 - 0.36 * p;
         const pat = [57, 64, 69, 71, 72, 71, 69, 64];
         const m = pat[this.arpStep++ % pat.length]! + (p > 0.5 ? 12 : 0);
-        s.note(hz(m), { type: "sine", gain: 0.05 + 0.03 * p, decay: 0.35, send: 0.35, fm: 0.9 });
+        s.note(hz(m), { type: "sine", gain: 0.08 + 0.04 * p, decay: 0.35, send: 0.35, fm: 0.9 });
       }
     } else {
       this.hum.g.gain.setTargetAtTime(0, now, 0.8);

@@ -1,5 +1,5 @@
 /**
- * @purpose Claude's "hero forms" sample for the drawing show lab (prototype phase, #2046): luminous ink fluid that you can swirl and pour, drawn ever more strongly into the hero's silhouette as progress rises, with a generative score that climbs a chord progression and resolves as the picture surfaces through the ink. PROTOTYPE.
+ * @purpose Claude's "hero forms" sample for the drawing show lab (prototype phase, #2046): luminous ink fluid that you can swirl and pour with touch and with big tilts on both axes, drawn ever more strongly into the hero's silhouette, which fills with light from the feet up as progress rises so how far along it is reads at a glance; past the typical wait it keeps building (wider wisps, outline flares, an aurora). A generative score climbs a chord progression and resolves as the picture surfaces through the ink. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
@@ -36,6 +36,10 @@ uniform sampler2D uDye, uBloom, uMask, uPicture;
 uniform vec2 uCover;
 uniform float uProgress, uReveal, uTime, uBloomGain, uAccent;
 uniform vec3 uTint;
+uniform vec2 uFig;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
 void main(){
   vec2 pu = (vUv - 0.5) * uCover + 0.5;
   vec3 dye = texture(uDye, vUv).rgb;
@@ -45,6 +49,14 @@ void main(){
   // Heat: the ink's brightness through Overhype's fire ramp, ember to white-hot, keeping a little of its own hue.
   float h = max(dye.r, max(dye.g, dye.b)) * 2.2 + rim * glow * (0.9 + 0.3 * sin(uTime * 2.3 + vUv.y * 9.0)) + m * glow * 0.25;
   h += dot(texture(uBloom, vUv).rgb, vec3(0.6)) * uBloomGain;
+  // Progress at a glance: the silhouette fills with light from the feet up, a bright front marking how far.
+  float fillY = mix(uFig.x, uFig.y, uProgress);
+  float body = smoothstep(0.4, 0.65, m) * (1.0 - uReveal);
+  float filled = smoothstep(fillY + 0.012, fillY - 0.012, pu.y);
+  // Filled: a molten glow that lets the ink's own swirls show through; above the front, a faint ghost.
+  h += body * filled * (0.22 + 0.25 * uProgress) * (0.7 + 0.6 * vnoise(pu * vec2(18.0, 30.0) + vec2(0.0, -uTime * 1.5)));
+  h += body * exp(-pow((pu.y - fillY) * 140.0, 2.0)) * (1.4 + 0.4 * sin(uTime * 9.0 + pu.x * 40.0));
+  h += body * 0.08;
   vec3 fire = vec3(1.0, 0.32, 0.02) * smoothstep(0.0, 0.5, h) + vec3(0.0, 0.42, 0.18) * smoothstep(0.35, 1.1, h) + vec3(0.0, 0.25, 0.75) * smoothstep(0.9, 2.2, h);
   fire *= smoothstep(0.0, 0.9, h) * 1.15;
   vec3 c = mix(fire, dye * 1.6, 0.18);
@@ -82,6 +94,11 @@ class Hero implements Sample {
   private loop = createLoopDetector();
   private winked = new Set<string>();
   private revealed = false;
+  /** The figure's feet and head in mask coordinates (0 bottom, 1 top). */
+  private fig: [number, number] = [0.1, 0.9];
+  private flare = 0;
+  private prevTilt = { x: 0, y: 0 };
+  private wind!: { f: BiquadFilterNode; g: GainNode };
   // Sound
   private s!: Synth;
   private pad: Array<{ o: OscillatorNode; o2: OscillatorNode; g: GainNode }> = [];
@@ -101,6 +118,7 @@ class Hero implements Sample {
     const sharp = figureMask(ctx.picture, 270, 480, 2);
     this.sharpTex = this.g.texture(sharp);
     this.outline = outlinePoints(sharp, 900);
+    this.fig = figureSpan(sharp);
     this.picTex = this.g.texture(ctx.picture.image);
     this.initSound();
   }
@@ -114,6 +132,11 @@ class Hero implements Sample {
     const padOut = s.out(0.7);
     padOut.gain.value = 0.11;
     this.padFilter.connect(padOut);
+    // Wind: tilting fast whooshes the ink.
+    const wf = s.a.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 700; wf.Q.value = 1.4;
+    const wg = s.out(0.5); wg.gain.value = 0;
+    const wn = s.noise(); wn.connect(wf).connect(wg); wn.start();
+    this.wind = { f: wf, g: wg };
     for (let i = 0; i < 4; i++) {
       const g = s.a.createGain(); g.gain.value = 0;
       const o = s.track(s.a.createOscillator()), o2 = s.track(s.a.createOscillator());
@@ -236,6 +259,20 @@ class Hero implements Sample {
       const k = 0.08 + 0.22 * p;
       fluid.splat(x, y, (Math.random() - 0.5) * simShort * 2, simShort * (0.5 + Math.random() * 1.5), [c[0] * k, c[1] * k, c[2] * k], 0.0004 + 0.0004 * Math.random());
     }
+    // Never stuck: past the typical wait the progress crawls, so the hero keeps building on its own
+    // clock — the wisps spread wider and hotter, and the outline flares every few seconds.
+    const push = R > 0 ? 0 : smooth((t - 35) / 60);
+    if (push > 0 && Math.random() < dt * 8 * push) {
+      const a = Math.random() * Math.PI * 2;
+      fluid.splat(0.5 + Math.cos(a) * 0.3, 0.5 + Math.sin(a) * 0.35, -Math.cos(a) * simShort * 10, -Math.sin(a) * simShort * 10, firePalette(0.7 + Math.random() * 0.3).map((v) => v * 0.35) as [number, number, number], 0.002);
+    }
+    this.flare -= dt;
+    if (push > 0.3 && this.flare <= 0) {
+      this.flare = st.longWait ? 3 : 5;
+      this.accent = Math.max(this.accent, 0.9);
+      this.trace += 60;
+      this.s.note(hz(CHORDS[Math.max(0, this.chordIndex) % 4]![3]! + 24), { type: "sine", gain: 0.07, decay: 2, send: 0.9, fm: 0.3 });
+    }
     // Past the long-wait mark: a slow violet aurora so it never looks stuck.
     if (st.longWait && Math.random() < dt * 1.5) {
       fluid.splat(Math.random(), 0.9, (Math.random() - 0.5) * simShort * 4, -simShort * 3, [0.35, 0.12, 0.7], 0.004);
@@ -261,10 +298,26 @@ class Hero implements Sample {
     // Forces, then the solver.
     const pull = simShort * (4 + 420 * smooth(p * 1.15)) * (1 - R);
     const swirl = simShort * 40 * smooth(p) * (1 - R);
-    const tilt = st.input.tilt;
+    // Tilt pours the ink: the lean from how the phone is held (big, both axes) plus a little true gravity.
+    const tilt = { x: st.input.tilt.x * 2.2 + st.input.gravity.x * 0.5, y: st.input.tilt.y * 2.2 + st.input.gravity.y * 0.5 };
+    const tiltSpeed = Math.hypot(st.input.tilt.x - this.prevTilt.x, st.input.tilt.y - this.prevTilt.y) / dt;
+    this.prevTilt = { ...st.input.tilt };
+    this.wind.g.gain.setTargetAtTime(Math.min(0.22, tiltSpeed * 0.05), this.s.now, 0.06);
+    this.wind.f.frequency.setTargetAtTime(500 + Math.min(2500, tiltSpeed * 400), this.s.now, 0.1);
+    // A real tilt pours a stream of fire in from the high side, so a lean always shows at once.
+    const lean = Math.hypot(st.input.tilt.x, st.input.tilt.y);
+    if (R === 0 && lean > 0.3 && Math.random() < dt * 30 * Math.min(1.5, lean)) {
+      const ux = st.input.tilt.x / lean, uy = -st.input.tilt.y / lean;
+      const sx = 0.5 - ux * 0.45 + (Math.random() - 0.5) * 0.3 * Math.abs(uy), sy = 0.5 - uy * 0.45 + (Math.random() - 0.5) * 0.3 * Math.abs(ux);
+      const c = firePalette(0.5 + Math.random() * 0.4), f = simShort * 16 * Math.min(1.5, lean);
+      fluid.splat(sx, sy, ux * f, uy * f, [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], 0.0016);
+    }
+    if (Math.abs(st.input.tilt.x) > 1.3 || Math.abs(st.input.tilt.y) > 1.3) this.wink("pour", "Pour all you like. The hero forms on the hero's schedule.");
     fluid.pass(this.force, fluid.velocity, { uMask: this.maskTex }, (u) => {
       gl.uniform2f(u.uCover!, this.cover[0], this.cover[1]);
-      gl.uniform2f(u.uTilt!, tilt.x * simShort * 6, -tilt.y * simShort * 6 + (st.input.tiltLive ? 0 : 0));
+      // The silhouette's pull grows with progress, so the tilt force grows with it, or tilting would fade out late.
+      const tk = simShort * (8 + 70 * smooth(p));
+      gl.uniform2f(u.uTilt!, tilt.x * tk, -tilt.y * tk);
       gl.uniform2f(u.uMaskTexel!, 1 / 180, 1 / 320);
       gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
       gl.uniform1f(u.uHold!, 3 * smooth(p)); gl.uniform1f(u.uDt!, dt);
@@ -281,6 +334,7 @@ class Hero implements Sample {
     gl.uniform1f(d.u.uProgress!, p); gl.uniform1f(d.u.uReveal!, smooth(R)); gl.uniform1f(d.u.uTime!, t);
     gl.uniform1f(d.u.uBloomGain!, 0.9); gl.uniform1f(d.u.uAccent!, this.accent);
     gl.uniform3f(d.u.uTint!, pal[0], pal[1], pal[2]);
+    gl.uniform2f(d.u.uFig!, this.fig[0], this.fig[1]);
     g.draw(null);
 
     // Score: the chord walks D–Bm–G–A as progress rises; the filter opens with it.
@@ -293,6 +347,16 @@ class Hero implements Sample {
     this.s?.dispose();
     this.g?.dispose();
   }
+}
+
+/** The figure's vertical extent in mask texture coordinates (0 = bottom, 1 = top, as uploaded flipped). */
+function figureSpan(mask: HTMLCanvasElement): [number, number] {
+  const g = mask.getContext("2d")!, { width: W, height: H } = mask;
+  const d = g.getImageData(0, 0, W, H).data;
+  let top = H, bottom = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4]! > 128) { top = Math.min(top, y); bottom = Math.max(bottom, y); break; }
+  if (top >= bottom) return [0.1, 0.9];
+  return [1 - bottom / H, 1 - top / H];
 }
 
 const entry: SampleEntry = { id: "claude-hero", story: "hero", create: () => new Hero() };
