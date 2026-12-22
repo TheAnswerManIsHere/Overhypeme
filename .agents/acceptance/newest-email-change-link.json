@@ -1,0 +1,85 @@
+{
+  "feature": "newest-email-change-link",
+  "plan": "docs/plans/PLAN_NEWEST_EMAIL_CHANGE_LINK.md",
+  "digests": [
+    "122f5f49bc4f6dd57ca2229b440fa03dbae63c0ec2ab8669a1867cd9670816a6"
+  ],
+  "builtThrough": 0,
+  "helpers": [],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
+          "title": "asking for a second address ends every link from the first request, and the second request's link works"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
+          "title": "asking again for the same address ends the earlier link, and the newest one works"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
+          "title": "Resend sends another link and the one before it still works"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
+          "title": "a change link works for 24 hours and not after"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "asking for a change needs proof, emails both addresses, and the link changes the address"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "after a cancellation every email-change link already sent is refused, to any address and resent ones included"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "a sign-up verification link still verifies the new account"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
+          "title": "signing in with an email and password opens that account"
+        }
+      ]
+    }
+  }
+}

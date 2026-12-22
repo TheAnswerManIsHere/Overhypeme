@@ -232,7 +232,10 @@ How it runs here:
   fixture. All three jobs run in the acceptance shard and report into the one
   artifact. The production-mode stack keeps its real limits: ten sign-ups
   an hour from one address, nine of them used by the email-change specs, so a
-  later feature's specs there cannot each sign up a new member. A spec that
+  later feature's specs there cannot each sign up a new member. They sign in as
+  a seeded account copy instead; `newestEmailChangeLink.spec.ts` changes the
+  addresses of free copies 0 to 3, so nothing else in that job signs in as
+  those. A spec that
   needs any other stack (the enforced-CSP site) first gets that stack
   added to the shard.
 - **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
