@@ -34,6 +34,8 @@ import { healthTransitionsTable, type HealthTransitionPart } from "@workspace/db
 import { ADVISORY_LOCK_KEYS } from "./advisoryLockKeys";
 import { reportOperationalDiagnosis } from "./operationalAlerts";
 import { logger } from "./logger";
+import { failsThisSite } from "./deliveryChecks/health";
+import type { DeliveryCheckId } from "./deliveryChecks/table";
 
 /** How long a transition is kept and listed, in days. Stated in the retention schedule too, and a test holds the two equal. */
 export const HEALTH_TRANSITION_RETENTION_DAYS = 30;
@@ -53,7 +55,7 @@ export interface HealthReading {
   jobs: Judged<{ unclaimedQueues: readonly string[]; held: readonly unknown[] }>;
   payments: Judged<{ unprocessed: number }>;
   reconciliation: Judged<{ open: number }>;
-  canary: Judged<{ checks: ReadonlyArray<{ id: string; failing: boolean; overdue: boolean }> }>;
+  canary: Judged<{ checks: ReadonlyArray<{ id: DeliveryCheckId; failing: boolean; overdue: boolean }> }>;
 }
 
 export interface HealthSummary {
@@ -87,7 +89,7 @@ export function summarizeHealth(h: HealthReading): HealthSummary {
   if (h.canary.status !== "ok") unjudgeable("canary");
   else if (!h.canary.healthy) {
     const bits: string[] = [];
-    const failing = h.canary.detail.checks.filter((c) => c.failing).map((c) => c.id);
+    const failing = h.canary.detail.checks.filter(failsThisSite).map((c) => c.id);
     const overdue = h.canary.detail.checks.filter((c) => c.overdue).map((c) => c.id);
     if (failing.length > 0) bits.push(`failing: ${failing.join(", ")}`);
     if (overdue.length > 0) bits.push(`stopped: ${overdue.join(", ")}`);

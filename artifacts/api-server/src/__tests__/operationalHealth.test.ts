@@ -79,6 +79,23 @@ describe("/api/health/alerts", () => {
     });
   }
 
+  const check = (id: "stripe_heartbeat" | "dev_webhook_probe", over: { failing?: boolean; overdue?: boolean } = {}) =>
+    ({ id, label: id, status: "passing", reason: null, failing: false, overdue: false, failingSince: null, lastAttemptAt: null, lastPassAt: null, lastJudgedAt: null, ...over });
+
+  it("answers 200 while only the development site fails its knock, and 503 on this site's own Stripe check or a stopped one", async () => {
+    const ask = async (...checks: ReturnType<typeof check>[]) => {
+      __setOperationalHealthDepsForTest({ ...quiet, canary: async () => ({ checks }) });
+      return request(app()).get("/api/health/alerts");
+    };
+    const developmentOnly = await ask(check("stripe_heartbeat"), check("dev_webhook_probe", { failing: true }));
+    assert.equal(developmentOnly.status, 200);
+    assert.deepEqual(developmentOnly.body.canary, { state: "ok", failing: 0, overdue: 0 });
+    const own = await ask(check("stripe_heartbeat", { failing: true }), check("dev_webhook_probe", { failing: true }));
+    assert.equal(own.status, 503);
+    assert.deepEqual(own.body.canary, { state: "unhealthy", failing: 1, overdue: 0 });
+    assert.equal((await ask(check("stripe_heartbeat"), check("dev_webhook_probe", { overdue: true }))).status, 503);
+  });
+
   it("says only states and counts: no queue names, ids or error text", async () => {
     __setOperationalHealthDepsForTest({
       ...quiet,
