@@ -353,8 +353,10 @@ an email change — reads it and returns it as `returnTo`; finishing set-up
 (`POST /users/me/onboarding`) clears it, so a link opened again part-way
 through still finds it (Issue #2104). An account made from a Google or Apple
 sign-in whose address the provider did not vouch for stores its page too. `VerifyEmail.tsx` re-checks it (`onboardAfterVerify`) and sends the
-account to `/onboard?returnTo=<page>&verified=1`, or to the profile default as
-before. Because the page lives on the account, not the link, any registration
+account to `/onboard?returnTo=<page>&verified=1`, or with no page to the home
+page (David, 2026-12-22: *"once their account is fully set up, they should land
+on the home page, not their profile page"*). A confirmed change of address goes
+back to the profile instead (`ONBOARD_AFTER_EMAIL_CHANGE`). Because the page lives on the account, not the link, any registration
 link — first, resent, after an expired one, or the "Check your email" screen's
 `ifNoneOut` send — returns there, in any browser. Roll back by restoring the code and keeping the column.
 

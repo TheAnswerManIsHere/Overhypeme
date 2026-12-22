@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { accountHrefFrom } from "./account-entry";
-import { getSafeReturnTo, loginHrefFrom, onboardAfterVerify, signupHrefFrom } from "./safe-return-to";
+import { getSafeReturnTo, loginHrefFrom, onboardAfterVerify, onboardAlreadyVerified, signupHrefFrom } from "./safe-return-to";
 
 describe("getSafeReturnTo", () => {
   it("passes through a plain same-origin path", () => {
@@ -178,11 +178,10 @@ describe("onboardAfterVerify (Issue #1203)", () => {
   it("ends set-up on the page the sign-up came from", () => {
     expect(onboardAfterVerify("/fact/42?name=Alex")).toBe("/onboard?returnTo=%2Ffact%2F42%3Fname%3DAlex&verified=1");
   });
-  it("falls back to the profile exactly as before when there is no page, or an unsafe one", () => {
-    const before = "/onboard?returnTo=%2Fprofile%3FemailVerified%3D1&verified=1";
-    expect(onboardAfterVerify(null)).toBe(before);
-    expect(onboardAfterVerify(undefined)).toBe(before);
-    expect(onboardAfterVerify("https://evil.com")).toBe(before);
-    expect(onboardAfterVerify("//evil.com")).toBe(before);
+  it("ends on the home page when there is no page, or an unsafe one (Issue #2104)", () => {
+    for (const none of [null, undefined, "https://evil.com", "//evil.com"]) {
+      expect(onboardAfterVerify(none)).toBe("/onboard?returnTo=%2F&verified=1");
+      expect(onboardAlreadyVerified(none)).toBe("/onboard?returnTo=%2F");
+    }
   });
 });

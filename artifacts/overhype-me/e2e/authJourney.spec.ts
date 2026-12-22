@@ -117,11 +117,9 @@ test("a production-mode account: register, verify, act, sign out, recover the pa
   // Agreeing to the Terms is set-up's own explicit step (launch Phase 14, increment 4).
   await page.getByTestId("onboard-legal-agree").check();
   await clickFinishSetUp(page);
-  // An adult is offered the optional photo; skipping it lands on the profile.
+  // An adult is offered the optional photo; skipping it lands on the home page (Issue #2104).
   await page.getByRole("button", { name: "Skip for now" }).click();
-  // The profile carries the verification confirmation; the server must have
-  // accepted the token, which the next assertion checks directly.
-  await expect(page.getByText(/verified successfully/i)).toBeVisible();
+  await page.waitForURL((url) => url.pathname === "/");
   expect((await currentUser(page))?.["pronouns"], "the onboarding choice was saved").toBe("they/them");
   expect((await currentUser(page))?.["eligibility"]).toBe("eligible");
   const profile = await page.request.get("/api/users/me");
