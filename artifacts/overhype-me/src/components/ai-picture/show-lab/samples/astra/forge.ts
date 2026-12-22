@@ -7,13 +7,11 @@ import { entry } from "./common";
 export default entry({
   story: "forge",
   wink: "The sun just asked for your autograph.",
+  // Softer than version 2, which was "a little too sensitive" (David).
+  tiltGain: 0.9,
   setup(_, sound) {
-    const bass = sound.drone(62, "triangle");
-    const rotor = sound.drone(124);
-    const arc = sound.drone(250, "triangle");
     let phase = 0,
-      last = -Infinity,
-      lastArc = -1;
+      last = -Infinity;
     return {
       update(
         {
@@ -39,14 +37,8 @@ export default entry({
           (0.66 + heat * 0.86 + speed + effort * 0.68 + pull * 1.6 + overtime);
         u[0] = phase;
         u[1] = Math.max(input.shake, u[1] - dt * 0.88, reward ? 1 : 0);
-        const hz = 61.74 + 20.67 * heat;
-        const fade = Math.max(0, 1 - 4 * reveal);
-        bass(hz, 0.104 * fade);
-        rotor(hz * 2 + 0.82, (0.059 + 0.019 * Math.sin(phase * 6)) * fade);
-        arc(
-          hz * (5 + lean.x - 2 * lean.y + speed),
-          (0.042 + heat * 0.015 + pull * 0.047 + speed * 0.033) * fade,
-        );
+        // Everything sounds in the score's key (E), low; movement itself is silent.
+        const hz = 41.2;
         if (finale) {
           sound.note(310, 0.14, 1.23, 0, 49, "triangle");
           sound.note(164.81, 0.15, 1.49, 0.09, 82.41);
@@ -55,24 +47,23 @@ export default entry({
           sound.note(659.26, 0.031, 1, 0.32);
         } else if (!reveal) {
           if (phase - last > Math.PI) {
-            sound.note(hz * 8, 0.1, 0.72, 0, hz * 3, "triangle");
-            if (overtime) sound.note(hz * 4, 0.059, 0.41, 0.16, hz * 9);
+            sound.note(hz * 3, 0.1, 0.5, 0, hz * 2, "triangle");
+            if (overtime) sound.note(hz * 2, 0.08, 0.41, 0.16, hz * 3);
             last = phase;
           }
           if (reward) {
             for (let i = 0; i < 5; i++)
               sound.note(
-                98 + i * 37,
+                82 + i * 20,
                 0.06,
                 0.5,
                 i * 0.068,
-                392 + i * 74,
+                165 + i * 41,
                 "triangle",
               );
-          } else if (down || (speed > 0.23 && t - lastArc > 0.23)) {
-            const freq = 222 + (input.pointers[0]?.x ?? 0.5) * 280;
+          } else if (down) {
+            const freq = 110 + (input.pointers[0]?.x ?? 0.5) * 110;
             sound.note(freq, 0.107, 0.29, 0, freq * 0.45, "triangle");
-            lastArc = t;
           }
         }
       },

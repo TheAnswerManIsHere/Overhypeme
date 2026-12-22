@@ -6,66 +6,59 @@
     {
       "id": "scores",
       "type": "text",
-      "text": "Version 2: score each sample A–F from 1 to 5 again, and say what changed for you."
+      "text": "Version 3: score A, C, D, E and F from 1 to 5. Is F still the one?"
     },
     {
-      "id": "favourite",
-      "type": "text",
-      "text": "Which one would you most want while your picture is drawn, and why? Any to drop?"
-    },
-    {
-      "id": "progress",
+      "id": "music",
       "type": "choice",
-      "text": "Could you tell how far along it was just by watching?",
+      "text": "The lab's own quiet beat: does it drive the wait forward?",
       "options": [
-        "yes, always",
-        "mostly",
-        "no"
+        "yes, keep this kind of music",
+        "right idea, wrong sound",
+        "no, use a downloaded track"
+      ]
+    },
+    {
+      "id": "track",
+      "type": "text",
+      "text": "If you tried a downloaded track with 'Try a music file': which one, and with which sample?"
+    },
+    {
+      "id": "effects",
+      "type": "choice",
+      "text": "The touch and movement sounds now?",
+      "options": [
+        "right",
+        "still too much",
+        "too quiet"
       ]
     },
     {
       "id": "tilt",
       "type": "choice",
-      "text": "Is tilting (side to side, and front to back) now obvious and fun?",
+      "text": "Tilt sensitivity, and A's direction?",
       "options": [
-        "yes",
-        "better but still weak",
-        "no"
-      ]
-    },
-    {
-      "id": "sound",
-      "type": "choice",
-      "text": "Did you hear sound, with your phone's silent switch on or off?",
-      "options": [
-        "yes, both",
-        "only with the switch off",
-        "no sound at all"
+        "right",
+        "still too sensitive",
+        "now too weak"
       ]
     },
     {
       "id": "haptics",
-      "type": "text",
-      "text": "Did you feel a tick when you tapped the show (iPhone ticks only on a tap)?"
-    },
-    {
-      "id": "slow",
       "type": "choice",
-      "text": "On the slow wait (past 90 seconds), how did it feel?",
+      "text": "With sound muted, did a tap on the show give a tick?",
       "options": [
-        "still fun",
-        "got old",
-        "worried something broke"
+        "yes",
+        "no"
       ]
     },
     {
       "id": "rotation",
       "type": "choice",
-      "text": "Turning the phone sideways: did the show stay upright in your hand?",
+      "text": "Turning the phone sideways?",
       "options": [
-        "yes, good",
-        "yes, but the turn is jarring",
-        "no"
+        "fine",
+        "still looks wrong"
       ]
     },
     {
@@ -94,5 +87,24 @@
     "slow": "got old, or seemed stuck",
     "vs-today": "much better"
   },
-  "version": 2
+  "version": 3,
+  "version2Answers": {
+    "answered": "2026-12-22, session chat",
+    "scores": {
+      "A": 4,
+      "B": 2,
+      "C": 4,
+      "D": 4,
+      "E": 4,
+      "F": 5
+    },
+    "favourite": "F",
+    "progress": "yes, always",
+    "tilt": "yes; A leaned the wrong way, C and D a bit too sensitive",
+    "sound": "heard with the silent switch on; the high-pitched and swishing motion sounds are annoying; keep it very subtle, with a musical beat that drives forward, in the style of quiz 'thinking time' tracks; everything must fade out at completion",
+    "haptics": "none felt",
+    "slow": "still fun",
+    "rotation": "no: it still tried to rotate and looked weird",
+    "B": "the outline ruins the fun reveal"
+  }
 }

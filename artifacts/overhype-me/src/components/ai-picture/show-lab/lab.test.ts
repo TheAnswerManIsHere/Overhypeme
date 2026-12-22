@@ -1,11 +1,13 @@
 /**
- * @purpose The drawing show lab's machine checks (prototype phase, #2046): the clock's progress depends on time alone, the three waits end as agreed, the blind letters are fixed and complete, and the quality ladder keeps a steady 30 fps animated while stepping an unusable rate down to the still image.
+ * @purpose The drawing show lab's machine checks (prototype phase, #2046): the clock's progress depends on time alone, the three waits end as agreed, the letters are fixed and each has its sample and its score, and the quality ladder keeps a steady 30 fps animated while stepping an unusable rate down to the still image.
  * @subsystem visual-pipeline
  */
 import { describe, expect, it } from "vitest";
 import { DONE_AT, readClock } from "./clock";
 import { createLadder } from "./quality";
 import { LETTERS, ROSTER } from "./roster";
+import { SCORES } from "./score";
+import { lean } from "./input";
 
 describe("lab clock", () => {
   it("takes no input: progress is a function of the wait and elapsed time only", () => {
@@ -51,12 +53,31 @@ describe("lab clock", () => {
   });
 });
 
-describe("blind letters", () => {
-  it("are six fixed letters over six distinct samples, two builders × three stories", () => {
-    expect(LETTERS.map((l) => l.letter)).toEqual(["A", "B", "C", "D", "E", "F"]);
-    const ids = LETTERS.map((l) => l.id);
-    expect(new Set(ids).size).toBe(6);
-    for (const b of ["claude", "astra"]) for (const s of ["hero", "forge", "vessel"]) expect(ids).toContain(`${b}-${s}`);
+describe("tilt", () => {
+  // Down on the screen's axes for a phone held at `tip` degrees and rolled right by `roll`.
+  const held = (tip: number, roll: number) => {
+    const t = (tip * Math.PI) / 180, r = (roll * Math.PI) / 180;
+    return { x: Math.sin(r), y: Math.sin(t) * Math.cos(r), z: Math.cos(t) * Math.cos(r) };
+  };
+  it("reads the same roll however upright the phone is held", () => {
+    for (const tip of [20, 50, 80, 95]) {
+      expect(lean(held(tip, 18)).roll).toBeCloseTo(18, 5);
+      expect(lean(held(tip, 18)).tip).toBeCloseTo(tip, 5);
+    }
+  });
+});
+
+describe("letters", () => {
+  it("keep version 1's letters, without B", () => {
+    expect(LETTERS.map((l) => l.letter)).toEqual(["A", "C", "D", "E", "F"]);
+    expect(new Set(LETTERS.map((l) => l.id)).size).toBe(5);
+  });
+
+  it("each have a score of 16-step patterns", () => {
+    for (const { id } of LETTERS) {
+      expect(SCORES[id]!.bass).toMatch(/^[0-3]{16}$/);
+      expect(SCORES[id]!.riff).toMatch(/^[.0-3]{16}$/);
+    }
   });
 
   it("every letter has its sample, and each sample declares the id its letter names", () => {
