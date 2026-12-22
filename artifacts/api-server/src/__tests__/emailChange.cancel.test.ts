@@ -52,6 +52,10 @@ async function link(userId: string, pendingEmail: string | null): Promise<string
   return raw;
 }
 
+async function markUsed(raw: string): Promise<void> {
+  await db.update(emailVerificationTokensTable).set({ usedAt: new Date() }).where(eq(emailVerificationTokensTable.tokenHash, createHash("sha256").update(raw).digest("hex")));
+}
+
 /** A change to `to` waiting on the account, with its link. */
 async function waiting(m: Member, to = address()): Promise<{ to: string; raw: string }> {
   await db.update(usersTable).set({ pendingEmail: to }).where(eq(usersTable.id, m.id));
@@ -62,6 +66,7 @@ const cancel = (m: Member, accountId = m.id) => request(app).post(CANCEL).set("a
 const open = (raw: string) => request(app).get("/api/auth/verify-email").query({ token: raw });
 const change = (m: Member, to: string) => request(app).patch("/api/users/me").set("authorization", m.auth).send({ email: to });
 const resend = (m: Member) => request(app).post("/api/auth/resend-verification").set("authorization", m.auth);
+const adminResend = (admin: Member, m: Member) => request(app).post(`/api/admin/users/${m.id}/send-verification`).set("authorization", admin.auth).send({});
 
 async function account(m: Member) {
   const [row] = await db.select({ email: usersTable.email, pendingEmail: usersTable.pendingEmail }).from(usersTable).where(eq(usersTable.id, m.id));
@@ -143,7 +148,7 @@ describe("POST /users/me/email-change/cancel", () => {
     const m = await member();
     const signUp = await link(m.id, null);
     const used = await link(m.id, address());
-    await db.update(emailVerificationTokensTable).set({ usedAt: new Date() }).where(eq(emailVerificationTokensTable.tokenHash, createHash("sha256").update(used).digest("hex")));
+    await markUsed(used);
     await waiting(m);
     const other = await member();
     const theirs = await waiting(other);
@@ -292,15 +297,14 @@ describe("a cancellation overlapping another step", () => {
 
   it("an admin's resend, on either side of a cancel, leaves no working link", async () => {
     const admin = await member({ isAdmin: true });
-    const send = (m: Member) => request(app).post(`/api/admin/users/${m.id}/send-verification`).set("authorization", admin.auth).send({});
     const a = await member();
     await waiting(a);
-    const [sent] = await inOrder(a, () => send(a), () => cancel(a));
+    const [sent] = await inOrder(a, () => adminResend(admin, a), () => cancel(a));
     assert.equal(sent.status, 200);
     assert.equal((await links(a)).length, 0);
     const b = await member();
     await waiting(b);
-    const [, refused] = await inOrder(b, () => cancel(b), () => send(b));
+    const [, refused] = await inOrder(b, () => cancel(b), () => adminResend(admin, b));
     assert.notEqual(refused.status, 200);
     assert.equal((await links(b)).length, 0);
   });
@@ -313,7 +317,7 @@ describe("a new email-change request", () => {
     const m = await member();
     const signUp = await link(m.id, null);
     const used = await link(m.id, address());
-    await db.update(emailVerificationTokensTable).set({ usedAt: new Date() }).where(eq(emailVerificationTokensTable.tokenHash, createHash("sha256").update(used).digest("hex")));
+    await markUsed(used);
     const older = await link(m.id, address());
     const { to: first, raw } = await waiting(m);
     const resent = await link(m.id, first);
@@ -392,8 +396,7 @@ describe("a new email-change request", () => {
 
   it("after a resend in flight, the member's or an admin's: the resent link goes too", async () => {
     const admin = await member({ isAdmin: true });
-    const byAdmin = (m: Member) => request(app).post(`/api/admin/users/${m.id}/send-verification`).set("authorization", admin.auth).send({});
-    for (const send of [resend, byAdmin]) {
+    for (const send of [resend, (m: Member) => adminResend(admin, m)]) {
       const m = await member();
       await waiting(m);
       const to = address();
