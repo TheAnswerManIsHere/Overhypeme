@@ -227,8 +227,11 @@ How it runs here:
   `acceptance-auth` (the production-mode stack, whose captured mail gives a
   spec the real emailed links), and import `test` and `obligation` from the
   fixture. Both jobs run in the acceptance shard and report into the one
-  artifact. A spec that needs any other stack (the enforced-CSP site) first
-  gets that stack added to the shard.
+  artifact. The production-mode stack keeps its real limits: ten sign-ups
+  an hour from one address, nine of them used by the email-change specs, so a
+  later feature's specs there cannot each sign up a new member. A spec that
+  needs any other stack (the enforced-CSP site) first gets that stack
+  added to the shard.
 - **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
   the job non-empty, and carries the lock hash, while no feature has a
   manifest. It maps to no plan item.
