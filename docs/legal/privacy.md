@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-18.2
+version: 2026-12-18.3
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -41,7 +41,7 @@ To run the Service and your account; to make the pictures you ask for; to modera
 
 **We do not sell your personal information**, and we do not share it for advertising targeted on other sites.
 
-**Photos.** We check that a photo shows a face, but we do not build face templates from it, recognise you, or identify anyone. We do not use your photos to train artificial-intelligence models. fal.ai's terms say it will not use what we send it to train models, apart from models it marks as excluded; none of the models that make or enlarge Overhypes today is marked excluded (we checked on December 5, 2026 for the models that make them, and on December 17, 2026 for the two that enlarge them, and check again when we change models). fal.ai's terms do let it use anonymised or aggregated information about how its service is used. The image models that make Overhypes come from OpenAI and Google, and receive the photo an Overhype is drawn from through fal.ai. When you max an Overhype ("Max it"), we send the finished Overhype through fal.ai to an upscaling model to make a larger version: SeedVR2, from ByteDance, or, for a picture SeedVR2 declines, Bria's upscaler, which Bria runs itself.
+**Photos.** We check that a photo shows a face, but we do not build face templates from it, recognise you, or identify anyone. We do not use your photos to train artificial-intelligence models. fal.ai's terms say it will not use what we send it to train models, apart from models it marks as excluded; none of the models that make or enlarge Overhypes today is marked excluded (we checked on December 5, 2026 for the models that make them, and on December 17, 2026 for the two that enlarge them, and check again when we change models). fal.ai's terms do let it use anonymised or aggregated information about how its service is used. The image models that make Overhypes come from OpenAI and Google, and receive the photo an Overhype is drawn from through fal.ai. When you max an Overhype ("Max it"), we send the finished Overhype through fal.ai to an upscaling model to make a larger version: SeedVR2, from ByteDance, or, for a picture SeedVR2 declines, Bria's upscaler, which Bria runs itself. When you max a meme made from a photo you uploaded (your profile photo included), we send that photo through fal.ai to the same models in the same way, to make a larger version of the photo; the photo itself is kept as it is, and the larger version is used only to make your memes of it larger.
 
 ## Who receives it
 
@@ -51,7 +51,7 @@ We share personal information only with the providers that run parts of the Serv
 |---|---|---|
 | Replit (with Google Cloud) | Hosts the site, database and stored files | Everything the Service stores |
 | Cloudflare | Network, security, bot checks, and forwarding email sent to our addresses | Your IP address and requests, and the email you send us |
-| fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you, your pet or someone else you choose; makes the larger version of an Overhype you max | Your photo, for the safety check at upload and to draw an Overhype from it; the prompt for each picture it makes; a finished Overhype you max, to enlarge it |
+| fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you, your pet or someone else you choose; makes the larger version of an Overhype or photo you max | Your photo, for the safety check at upload, to draw an Overhype from it, and to enlarge it when you max a meme made from it; the prompt for each picture it makes; a finished Overhype you max, to enlarge it |
 | OpenAI | Writing aids and content checks | Fact and comment text, and in some checks a photo |
 | Project Arachnid (Canadian Centre for Child Protection) | Detects known child sexual abuse material | Uploaded images |
 | Stripe | Payments, and fraud prevention on the checkout page | Your email, account reference and purchases; on the checkout page, the device and activity information its form collects |

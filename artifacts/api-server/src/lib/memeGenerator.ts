@@ -250,6 +250,39 @@ export function captionPlainText(caption: MemeCaption): string {
 }
 
 /**
+ * The size a meme is rendered at from a picture of `picture`'s size (the one rule `generateMemeBuffer` draws
+ * with, and the one "Max it" predicts a larger meme with, PLAN_PHASE17_MEME_MAXIT.md Q1: 1): the visible part
+ * of the picture, in its own pixels, never below the logical canvas; at most MAX_PHOTO_RENDER_PX on the
+ * longest edge, or, for a larger meme, at most `limits.maxPixels`.
+ */
+export function memeRenderSize(
+  picture: { width: number; height: number },
+  aspectRatio: MemeAspectRatio,
+  framingTransform: FramingTransform | null | undefined,
+  limits: { maxPixels?: number } = {},
+): { width: number; height: number } {
+  const { w: logicalW, h: logicalH } = MEME_CANVAS_DIMS[aspectRatio];
+  const framingOffset = framingTransform
+    ? { x: Number(framingTransform.offsetX ?? 0), y: Number(framingTransform.offsetY ?? 0) }
+    : null;
+  const placement = coverPlacement(picture.width, picture.height, logicalW, logicalH, framingOffset);
+  let renderW = Math.max(logicalW, Math.round(logicalW / placement.ratio));
+  let renderH = Math.round(renderW * (logicalH / logicalW));
+  const longest = Math.max(renderW, renderH);
+  if (limits.maxPixels === undefined && longest > MAX_PHOTO_RENDER_PX) {
+    const shrink = MAX_PHOTO_RENDER_PX / longest;
+    renderW = Math.round(renderW * shrink);
+    renderH = Math.round(renderW * (logicalH / logicalW));
+  }
+  if (limits.maxPixels !== undefined && renderW * renderH > limits.maxPixels) {
+    // Floored on both sides, so the product never passes the bound whatever the ratio.
+    renderW = Math.floor(Math.sqrt(limits.maxPixels * (logicalW / logicalH)));
+    renderH = Math.floor(renderW * (logicalH / logicalW));
+  }
+  return { width: renderW, height: renderH };
+}
+
+/**
  * Renders a meme to a JPEG with the shared drawing (`drawMeme`, #870), the
  * one the builder's preview uses, in the same logical canvas, so the file is
  * what the preview showed. The output is drawn at the photo's own resolution
@@ -349,21 +382,7 @@ export async function generateMemeBuffer(
     ? { x: Number(framingTransform.offsetX ?? 0), y: Number(framingTransform.offsetY ?? 0) }
     : null;
 
-  // The visible part of the photo, in its own pixels, sets the output size.
-  const placement = coverPlacement(img.width, img.height, logicalW, logicalH, framingOffset);
-  let renderW = Math.max(logicalW, Math.round(logicalW / placement.ratio));
-  let renderH = Math.round(renderW * (logicalH / logicalW));
-  const longest = Math.max(renderW, renderH);
-  if (limits.maxPixels === undefined && longest > MAX_PHOTO_RENDER_PX) {
-    const shrink = MAX_PHOTO_RENDER_PX / longest;
-    renderW = Math.round(renderW * shrink);
-    renderH = Math.round(renderW * (logicalH / logicalW));
-  }
-  if (limits.maxPixels !== undefined && renderW * renderH > limits.maxPixels) {
-    // Floored on both sides, so the product never passes the bound whatever the ratio.
-    renderW = Math.floor(Math.sqrt(limits.maxPixels * (logicalW / logicalH)));
-    renderH = Math.floor(renderW * (logicalH / logicalW));
-  }
+  const { width: renderW, height: renderH } = memeRenderSize({ width: img.width, height: img.height }, aspectRatio, framingTransform, limits);
 
   const canvas: Canvas = createCanvas(renderW, renderH);
   const ctx = canvas.getContext("2d");

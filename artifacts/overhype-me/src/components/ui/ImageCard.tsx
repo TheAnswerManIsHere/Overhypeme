@@ -39,6 +39,8 @@ export interface ImageCardProps {
   href?: string;
   /** With no `href`, a tap opens the picture whole in the site's modal, under this heading. */
   modalTitle?: string;
+  /** What that modal shows, when not `src`: a larger representation (a maxed meme's, PLAN_PHASE17_MEME_MAXIT.md D9). */
+  modalSrc?: string;
   /** What it is, in the menu's name and the share button's: "meme", "Overhype", "photo". */
   noun?: string;
   /** An AI picture: the "Made with AI" label, which a thumbnail always shows. */
@@ -194,6 +196,7 @@ export function ImageCard({
   isAuthProtected = false,
   href,
   modalTitle = "The picture",
+  modalSrc,
   noun = "picture",
   madeWithAi = false,
   isPrivate = false,
@@ -367,7 +370,7 @@ export function ImageCard({
         <DeleteConfirmDialog open onOpenChange={setConfirmingDelete} kind={deleteKind} onConfirm={onDelete} />
       )}
       {modalOpen && !href && displaySrc && (
-        <TileModal src={src} isAuthProtected={isAuthProtected} onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} alt={alt} />
+        <TileModal src={modalSrc ?? src} isAuthProtected={isAuthProtected} onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} alt={alt} />
       )}
     </div>
   );

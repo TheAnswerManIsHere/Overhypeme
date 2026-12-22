@@ -252,7 +252,13 @@ export interface OverhypeView {
 /** Why "Max it" cannot start now: the server's reasons (`lib/enlargements/start.ts`). */
 export type MaxItReason =
   | "not_found" | "not_entitled" | "not_available" | "over_limit" | "ai_paused"
-  | "off" | "location" | "account";
+  | "off" | "location" | "account"
+  // The size rule (PLAN_PHASE17_MEME_MAXIT.md D3; Q5: 2, Q101: 1, Q108: 1).
+  | "too_small" | "not_needed" | "not_needed_final"
+  // A meme saved before its watermark choice was recorded (Q2: 1).
+  | "before_max_it"
+  // A meme its source's enlargement could not make larger (Q1: 1, David 2026-12-18).
+  | "already_largest";
 
 export interface OverhypeMaxIt {
   /** The picture's latest run. */
@@ -261,6 +267,8 @@ export interface OverhypeMaxIt {
   failure: string | null;
   available: boolean;
   reason: MaxItReason | null;
+  /** "Max it anyway" is offered: the only reason is `not_needed` (D3). */
+  canOverride?: boolean;
   entitled: boolean;
   allowance: { per: "day" | "month"; limit: number; used: number; renewsAt: string } | null;
 }
@@ -277,22 +285,37 @@ export class MaxItRefusedError extends Error {
  * Start "Max it" on this Overhype. The request id is made once per confirmation, so a resend after a lost
  * answer is the same run; the server answers a second press with the run the picture already has.
  */
-export async function startMaxIt(slug: string, requestId: string): Promise<{ id: number; state: string }> {
+export async function startMaxIt(slug: string, requestId: string, override = false): Promise<{ id: number; state: string }> {
+  const body = await postMaxIt(`/api/overhypes/${encodeURIComponent(slug)}/max`, requestId, override);
+  if (!body.run) throw new PictureRequestError(failureOf(500, body));
+  return body.run;
+}
+
+/**
+ * Start "Max it" from a meme (PLAN_PHASE17_MEME_MAXIT.md D2): the server maxes the meme's source, or, once
+ * the source is maxed and the meme's larger file failed after its free retries, schedules one more, free.
+ */
+export async function startMemeMaxIt(slug: string, requestId: string, override = false): Promise<void> {
+  await postMaxIt(`/api/memes/${encodeURIComponent(slug)}/max`, requestId, override);
+}
+
+/** One press of "Max it": `override` is "Max it anyway" (D3). Throws `MaxItRefusedError` on a refusal. */
+async function postMaxIt(url: string, requestId: string, override: boolean): Promise<{ run?: { id: number; state: string }; redraw?: string }> {
   let r: Response;
   try {
-    r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/max`, {
+    r = await fetch(url, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestId }),
+      body: JSON.stringify(override ? { requestId, override: true } : { requestId }),
     });
   } catch {
     throw new PictureRequestError(failureOf(null, null));
   }
-  const body = (await r.json().catch(() => null)) as { code?: string; reason?: MaxItReason; renewsAt?: string | null; run?: { id: number; state: string } } | null;
+  const body = (await r.json().catch(() => null)) as { code?: string; reason?: MaxItReason; renewsAt?: string | null; run?: { id: number; state: string }; redraw?: string } | null;
   if (r.status === 403 && body?.code === "MAX_IT_REFUSED" && body.reason) throw new MaxItRefusedError(body.reason, body.renewsAt ?? null);
-  if (!r.ok || !body?.run) throw new PictureRequestError(failureOf(r.status, body));
-  return body.run;
+  if (!r.ok || !body || (!body.run && !body.redraw)) throw new PictureRequestError(failureOf(r.status, body));
+  return body;
 }
 
 /** Why a picture cannot be returned now: the server's reasons (`lib/credits/redo.ts`). */

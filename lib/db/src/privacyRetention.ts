@@ -173,8 +173,8 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["upload_image_metadata", "image_prompt_attempts", "fal-member-reference"],
   },
   {
-    information: "An Overhype you max",
-    howLong: "Its larger version is kept with the Overhype and deleted with it, under the same rules. Each meme you made from it gets a larger version too, kept with the meme and deleted with it. The copy given to fal.ai to enlarge it is deleted once the larger version is ready or has failed, and expires after 1 day in any case. A note of each Overhype you maxed is kept so your allowance counts it, until your account is deleted",
+    information: "An Overhype or photo you max",
+    howLong: "Its larger version is kept with the Overhype or photo and deleted with it, under the same rules. Each meme you made from it gets a larger version too, kept with the meme and deleted with it. The copy given to fal.ai to enlarge it is deleted once the larger version is ready or has failed, and expires after 1 day in any case. A note of each Overhype or photo you maxed is kept so your allowance counts it, until your account is deleted",
     covers: ["picture_enlargements", "meme_enlargements", "fal-enlargement-source"],
   },
   {

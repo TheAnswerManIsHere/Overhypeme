@@ -272,6 +272,37 @@ test.describe("Public described screens", () => {
     }
   });
 
+  // "Max it" for memes (PLAN_PHASE17_MEME_MAXIT.md D9; Testing Plan "Who sees what"): a visitor sees the
+  // control greyed with the page's one Legendary offer, on a phone and a desktop; a maxed meme carries
+  // "Maxed", and its full-screen view opens the larger file while the page keeps its own.
+  test("a meme page shows Max it greyed with one offer to a visitor, and a maxed meme's full-screen view opens the larger file", async ({ page }) => {
+    const notMine = { mine: false, state: null, sourceKind: null, failure: null, available: false, reason: null, canOverride: false, entitled: false, allowance: null };
+    await stubPublicFacts(page, {
+      facts: [factDetail({ id: 561, text: "{NAME} benches the moon." })],
+      memeDetails: [
+        memeDetail({ id: 5611, factId: 561, permalinkSlug: "e2e-maxable", factText: "David Franklin benches the moon.", maxed: false, fullImageUrl: "/api/memes/e2e-maxable/full", maxIt: { maxed: false, ...notMine } }),
+        memeDetail({ id: 5612, factId: 561, permalinkSlug: "e2e-maxed", factText: "David Franklin benches the moon.", maxed: true, fullImageUrl: "/api/memes/e2e-maxed/full", maxIt: { maxed: true, ...notMine } }),
+      ],
+      images: ["/api/memes/e2e-maxable/image", "/api/memes/e2e-maxed/image", "/api/memes/e2e-maxed/full"],
+    });
+    for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/m/e2e-maxable");
+      await expect(page.getByTestId("meme-max-it-locked")).toBeVisible();
+      await expect(page.getByTestId("meme-max-it-locked")).toBeDisabled();
+      await expect(page.getByTestId("meme-legendary-offer")).toHaveCount(1);
+      await expect(page.getByTestId("meme-legendary-offer")).toContainText("Members can max only their own memes.");
+      await expect(page.getByTestId("maxed-label")).toHaveCount(0);
+    }
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/m/e2e-maxed");
+    await expect(page.getByTestId("maxed-label")).toBeVisible();
+    await expect(page.getByTestId("meme-legendary-offer")).toHaveCount(0);
+    await expect(page.getByTestId("meme-image")).toHaveAttribute("src", /\/api\/memes\/e2e-maxed\/image$/);
+    await page.getByTestId("meme-image-open").click();
+    await expect(page.getByTestId("meme-full-view").locator("img")).toHaveAttribute("src", /\/api\/memes\/e2e-maxed\/full$/);
+  });
+
   // PR402 step 5 — logged out, the fact page's meme gallery shows the public meme.
   test("logged out, the fact page's gallery shows the public meme and not the private one", async ({ page }) => {
     // A fact page asks a visitor with no name first (identity-flow Phase 4); this test is about the page.
