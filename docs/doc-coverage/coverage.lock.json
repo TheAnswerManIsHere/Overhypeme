@@ -1770,7 +1770,7 @@
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx": "b3845fd7f59edbcc4362b1748276944d203d2d62ee953df940f1ed1d83c2557a",
         "artifacts/overhype-me/src/pages/ResetPassword.tsx": "b6b2cefd70300accd112bfe6327e51f043acb406fce0d8048da17bdffef9a918",
-        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "efa6b349550729d72182b0616852df91690e55726a02a7ecd937381a038b82fd"
+        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "01a043b05404a5d29ac149abfcdc2b13abb60d461936c5dc3ba9425d02ffab03"
       }
     },
     "help/signing-in.md#Why am I asked \"Already have an account?\"": {
@@ -1788,7 +1788,7 @@
         "artifacts/api-server/src/lib/verifiedAccount.ts": "a4c42f8285fcd01277199147830f94364929b3b971b2d1ec1591ba10d2763ceb",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification": "52c73dbc70191465bdfedc1843b9fbcfafcc6b2e84aa0b87cb4ec72cf9fb0f93",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx": "b3845fd7f59edbcc4362b1748276944d203d2d62ee953df940f1ed1d83c2557a",
-        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "efa6b349550729d72182b0616852df91690e55726a02a7ecd937381a038b82fd"
+        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "01a043b05404a5d29ac149abfcdc2b13abb60d461936c5dc3ba9425d02ffab03"
       }
     },
     "help/signing-in.md#_intro": {
@@ -3497,7 +3497,7 @@
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/register": "0fa3d05d5fc89a2547da21c183d59af9a98232391a9287627aad038aa587cbe1",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
-        "artifacts/overhype-me/src/lib/safe-return-to.ts": "18091099893bef8bc6f9753c6f21e41e78a61cb1aee3c51ed9be2a1d9c702393",
+        "artifacts/overhype-me/src/lib/safe-return-to.ts": "d2fe8672eb57b137aa332d270594606cdb51e9686c2972e66a71577cd87c6808",
         "artifacts/overhype-me/src/pages/Login.tsx": "7dcfcfac15ff567a90278f7b1fa06f8a1c6007743274aabca19415ddb17cd12f"
       }
     },
