@@ -13,6 +13,7 @@ import { readSupportCredential, SUPPORT_VIEWING_HEADER } from "./lib/supportView
 import { inspectForSupportRefusal } from "./lib/supportViewingState";
 import { startMonitoring } from "./lib/sentry";
 import { recordLastSignIn } from "./lib/lastSignIn";
+import { letZoomedPagePan } from "./lib/pageZoom";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "@fontsource/inter/400.css";
@@ -27,6 +28,9 @@ import "./index.css";
 // A sign-in that just succeeded marks its method for this device's "Last used"
 // badge (Issue #846): every sign-in ends in a full page load, so once is enough.
 recordLastSignIn();
+
+// A zoomed page can be moved around while a dialog is open (Issue #2080).
+letZoomedPagePan();
 
 // ---------------------------------------------------------------------------
 // Global fetch interceptor — attaches Authorization: Bearer <token> to every

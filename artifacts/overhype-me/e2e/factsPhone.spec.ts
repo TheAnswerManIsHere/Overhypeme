@@ -27,7 +27,8 @@
  *     screen both ways, a draft kept across a turn; every page's phone
  *     layout on a short screen;
  *   - Pinch-zoomed (Issue #2079): the list makes no scroll of its own and
- *     takes no finger; zoomed back out it settles on a card;
+ *     takes no finger; zoomed back out it settles on a card; a picture
+ *     opened large can be dragged around once zoomed (Issue #2080);
  *   - Name editing: signed out, the name changes from the top bar on a phone,
  *     on the Facts page and on a fact page, and the name row is gone;
  *   - Seen list: a fact shown on a fact page counts as seen in this browser;
@@ -920,16 +921,16 @@ test.describe("The Facts page pinch-zoomed on a tablet (Issue #2079)", () => {
    * protocol measures a touch on a zoomed page from the zoomed view's corner,
    * in page pixels, so a place read off the unzoomed screen lands off the page.
    */
-  async function onCard(page: Page): Promise<[number, number]> {
-    const at = await page.evaluate(() => {
+  async function onCard(page: Page, within = '[data-testid="hero-fact-list"]'): Promise<[number, number]> {
+    const at = await page.evaluate((within) => {
       const v = visualViewport!;
       const places: [number, number][] = [];
       for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) places.push([(v.width * i) / 20, (v.height * j) / 20]);
       const off = ([x, y]: [number, number]) => Math.hypot(x - v.width / 2, y - v.height / 2);
       return places.sort((a, b) => off(a) - off(b))
-        .find(([x, y]) => document.elementFromPoint(v.offsetLeft + x, v.offsetTop + y)?.closest('[data-testid="hero-fact-list"]')) ?? null;
-    });
-    expect(at, "a card is in the zoomed view").not.toBeNull();
+        .find(([x, y]) => document.elementFromPoint(v.offsetLeft + x, v.offsetTop + y)?.closest(within)) ?? null;
+    }, within);
+    expect(at, "a card (or `within`) is in the zoomed view").not.toBeNull();
     return at!;
   }
 
@@ -1024,6 +1025,54 @@ test.describe("The Facts page pinch-zoomed on a tablet (Issue #2079)", () => {
     expect((await view(page)).scale).toBeGreaterThan(1.5);
     expect(short).toBeGreaterThan(5);
     expect(after).toBe(0);
+  });
+
+  // Issue #2080: an open window cancels a one-finger drag to hold the page
+  // behind it, zoomed or not, so a zoomed picture could not be looked around.
+  test("a picture opened large can be dragged around once zoomed; unzoomed, the page behind it is held (Issue #2080)", async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/facts/9100");
+    await page.getByTestId("hero-picture-full").first().click();
+    await expect(page.getByTestId("picture-lightbox")).toBeVisible();
+    // Whether anything cancelled a drag, read after every listener has run.
+    await page.evaluate(() => {
+      const w = window as unknown as Zoomed;
+      w.taken = 0;
+      window.addEventListener("touchmove", (e) => setTimeout(() => { if (e.defaultPrevented) w.taken++; }), { passive: true, capture: true });
+    });
+    const y0 = await page.evaluate(() => scrollY);
+    await fingers(page, [[590, 500]], [[590, 300]], 120);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(y0);
+    expect((await view(page)).taken).toBeGreaterThan(0);
+
+    await pinchIn(page);
+    await page.waitForTimeout(100);
+    await page.evaluate(() => { (window as unknown as Zoomed).taken = 0; });
+    const zoomed = await view(page);
+    expect(zoomed.scale).toBeGreaterThan(1.5);
+    const across = zoomed.x > (1180 - 1180 / zoomed.scale) / 2 ? 1 : -1;
+    for (const [dx, dy] of [[80 * across, 5], [0, 60], [0, -60]] as const) {
+      const before = await view(page);
+      const [x, y] = await onCard(page, '[data-testid="picture-lightbox"]');
+      await fingers(page, [[x, y]], [[x + dx, y + dy]], 120);
+      const put = await view(page);
+      if (dx) expect(Math.sign(put.x - before.x)).toBe(-Math.sign(dx));
+      else expect(Math.sign(put.y - before.y)).toBe(-Math.sign(dy));
+      expect(put.taken).toBe(0);
+      await page.waitForTimeout(400);
+      const after = await view(page);
+      expect(Math.hypot(after.x - put.x, after.y - put.y)).toBeLessThan(2);
+    }
+    // A trackpad's or wheel's scroll moves the zoomed view too.
+    const before = await view(page);
+    const room = 820 - 820 / before.scale; // how far down the view can go
+    const up = before.y - y0 > room / 2;
+    await page.mouse.move(100, 100);
+    await page.mouse.wheel(0, up ? -60 : 60);
+    await expect.poll(async () => Math.sign((await view(page)).y - before.y)).toBe(up ? -1 : 1);
   });
 
   test("zoomed back out, the list settles on a card once the fingers lift, and a swipe moves one card again", async ({ page }) => {
