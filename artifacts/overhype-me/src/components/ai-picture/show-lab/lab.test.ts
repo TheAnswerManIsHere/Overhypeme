@@ -8,6 +8,7 @@ import { createLadder } from "./quality";
 import { LETTERS, ROSTER } from "./roster";
 import { SCORES } from "./score";
 import { lean } from "./input";
+import { playhead, TRACKS } from "./track";
 
 describe("lab clock", () => {
   it("takes no input: progress is a function of the wait and elapsed time only", () => {
@@ -106,5 +107,20 @@ describe("quality ladder", () => {
     const l = createLadder(0);
     for (let i = 0; i < 20; i++) l.tick(2);
     expect(l.level).toBe(0);
+  });
+});
+
+describe("generated music", () => {
+  it("plays straight through a normal wait, then loops whole bars for as long as it takes", () => {
+    for (const { loop } of TRACKS) {
+      expect(((loop[1] - loop[0]) / 2) % 1).toBeCloseTo(0, 5);
+      expect(loop[1]).toBeGreaterThan(DONE_AT.normal / 1000);
+      expect(playhead(10, loop)).toBe(10);
+      for (const t of [60, 90, 119]) {
+        expect(playhead(t, loop)).toBeGreaterThanOrEqual(loop[0]);
+        expect(playhead(t, loop)).toBeLessThan(loop[1]);
+      }
+      expect(playhead(loop[1] + 1, loop)).toBeCloseTo(loop[0] + 1, 5);
+    }
   });
 });

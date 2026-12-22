@@ -78,6 +78,8 @@ export interface LabContext {
   audio: AudioContext;
   /** The master bus; the harness's mute is downstream of it. */
   out: AudioNode;
+  /** Call every frame with whether a finger is drawing lightning: the electricity is heard only then. */
+  zap(touching: boolean): void;
   /** Vibrate where supported (a pattern in ms, as navigator.vibrate). Silent where not. Keep it sparing. */
   haptic(pattern: number | number[]): void;
   /** Show a one-line wink in the phrase area for ~3 s (a hidden-reward message). */

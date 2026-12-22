@@ -90,6 +90,8 @@ type Design = {
   wink: string;
   /** How strongly this design feels a tilt; 1 unless set. */
   tiltGain?: number;
+  /** How big a tap's ring and sparks are; 0.8 unless set, above 1 for the full burst. */
+  tapForce?: number;
   setup(ctx: LabContext, sound: Sound): Scene;
   shared: string;
   flow: string;
@@ -460,7 +462,7 @@ function makeSample(design: Design): Sample {
           x: ((target.x - 0.5) * width) / m,
           y: ((0.5 - target.y) * height) / m,
           t,
-          force: reward ? 2.5 : 0.8,
+          force: reward ? 2.5 : (design.tapForce ?? 0.8),
         };
         const tapPulse = t - lastTap > 0.26;
         if (down) {

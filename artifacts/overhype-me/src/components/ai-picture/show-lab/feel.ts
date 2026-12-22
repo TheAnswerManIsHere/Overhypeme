@@ -11,6 +11,8 @@ export interface SoundBus {
   audio: AudioContext;
   /** Samples connect here. */
   out: GainNode;
+  /** The one effect allowed to be bright: electricity under a finger. */
+  bright: AudioNode;
   /** The score connects here. */
   music: GainNode;
   /** Everything the show plays, after the end-of-show fade and before the mute. */
@@ -48,17 +50,19 @@ export function createSoundBus(): SoundBus {
   const out = audio.createGain(); out.gain.value = 0.3;
   const dark = audio.createBiquadFilter(); dark.type = "lowpass"; dark.frequency.value = 1500; dark.Q.value = 0.5;
   const music = audio.createGain(); music.gain.value = 0.5;
+  const bright = audio.createBiquadFilter(); bright.type = "lowpass"; bright.frequency.value = 4000; bright.Q.value = 0.5;
   const comp = audio.createDynamicsCompressor();
   comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
   const show = audio.createGain();
   const mute = audio.createGain();
-  out.connect(dark).connect(comp); music.connect(comp);
+  out.connect(dark).connect(comp); music.connect(comp); bright.connect(comp);
   comp.connect(show).connect(mute).connect(audio.destination);
   let muted = readMuted();
   mute.gain.value = muted ? 0 : LOUDNESS;
   return {
     audio,
     out,
+    bright,
     music,
     show,
     open() {
