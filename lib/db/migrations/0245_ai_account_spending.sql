@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS "ai_spend_alerts" (
 	"kind" varchar(20) NOT NULL,
 	"user_id" varchar,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ai_spend_alerts_once" UNIQUE NULLS NOT DISTINCT("day","kind","user_id"),
+	CONSTRAINT "ai_spend_alerts_once" UNIQUE("day","kind","user_id"),
 	CONSTRAINT "ai_spend_alerts_shape_check" CHECK ((("kind")::text = 'site_warning'::text) = ("user_id" IS NULL)),
 	CONSTRAINT "ai_spend_alerts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action
 );
@@ -44,3 +44,5 @@ CREATE INDEX IF NOT EXISTS "IDX_ai_account_costs_user_day" ON "ai_account_costs"
 CREATE INDEX IF NOT EXISTS "IDX_ai_account_costs_day" ON "ai_account_costs" USING btree ("day");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "IDX_ai_spend_alerts_user" ON "ai_spend_alerts" USING btree ("user_id") WHERE "user_id" IS NOT NULL;
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "UQ_ai_spend_alerts_site" ON "ai_spend_alerts" USING btree ("day","kind") WHERE "user_id" IS NULL;
