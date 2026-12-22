@@ -118,7 +118,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
       ) : (
         <>
           {maxIt.run === "failed" && maxIt.failure && (
-            <p className="text-sm text-destructive" data-testid="overhype-max-it-failed">{maxIt.failure} Nothing was changed; you can try again.</p>
+            <p className="text-sm text-destructive" data-testid="overhype-max-it-failed">{maxIt.failure} Nothing was changed{maxIt.available || maxIt.canOverride ? "; you can try again" : ""}.</p>
           )}
           {maxIt.available && (
             <div className="flex items-center gap-2">
@@ -134,7 +134,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
           {maxIt.canOverride && (
             <PausedWhenReadOnly className="w-full">
               <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => open(true)} data-testid="overhype-max-it-anyway">
-                <Expand className="h-4 w-4" aria-hidden="true" /> Max it anyway
+                <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.run === "failed" ? "Try maxing it anyway again" : "Max it anyway"}
               </Button>
             </PausedWhenReadOnly>
           )}
