@@ -19,6 +19,9 @@ const MAIL_WAIT = { timeout: 45_000, intervals: [1_000] };
 /** Shorter than the test's own limit, so an unbuilt control fails inside its obligation step. */
 const SOON = { timeout: 10_000 };
 
+// Independent members, so the tests may run side by side.
+test.describe.configure({ mode: "parallel" });
+
 let sequence = 0;
 function address(label: string): string {
   sequence += 1;
