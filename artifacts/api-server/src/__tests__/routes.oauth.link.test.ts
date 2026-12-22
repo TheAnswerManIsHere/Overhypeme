@@ -34,6 +34,7 @@ import { and, eq, isNull, like } from "drizzle-orm";
 
 import authRouter, {
   OAUTH_BINDING_COOKIE,
+  LINK_REFUSED_COOKIE,
   TEST_OAUTH_BINDING,
   _storePendingStateForTest,
   _setAuthCodeGrantForTest,
@@ -259,6 +260,24 @@ describe("GET /api/link/:provider", () => {
     }
   });
 
+  it("asks Google to show its account list, so the person chooses which Google account to connect (Issue #2069)", async () => {
+    const restoreEnv = applyFakeGoogleEnv();
+    _setClientDiscoveryForTest(makeFakeDiscovery());
+    let captured: Record<string, string> | undefined;
+    _setBuildAuthorizationUrlForTest((_config, params) => {
+      captured = params as Record<string, string>;
+      return new URL("https://accounts.google.com/o/oauth2/v2/auth?state=fake");
+    });
+    try {
+      const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const res = await request(makeApp(userId)).get("/api/link/google");
+      assert.equal(res.status, 302);
+      assert.equal(captured?.["prompt"], "select_account");
+    } finally {
+      restoreEnv();
+    }
+  });
+
   it("stores the journey for the signed-in account, bound to this browser by a cookie", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
@@ -347,6 +366,32 @@ describe("GET /api/callback/google — link mode", () => {
       assert.equal((await linkCallback(makeApp(other), other, makeFakeTokens("g@other.local", sub))).headers["location"], "/profile?link_error=connected_elsewhere");
       assert.equal((await connectedIdentities(owner)).length, 1, "still the owner's");
       assert.equal((await connectedIdentities(other)).length, 0);
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  it("a refusal because the account is connected elsewhere names the refused address to this browser, never in the page address (Issue #2069)", async () => {
+    const restoreEnv = applyFakeGoogleEnv();
+    _setClientDiscoveryForTest(makeFakeDiscovery());
+    try {
+      const owner = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const other = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const sub = `google|${randomUUID()}`;
+      const refusedCookie = (res: { headers: Record<string, unknown> }) =>
+        ([res.headers["set-cookie"] ?? []].flat() as string[]).find((c) => c.startsWith(`${LINK_REFUSED_COOKIE}=`));
+
+      const connected = await linkCallback(makeApp(owner), owner, makeFakeTokens("g+2069@other.local", sub));
+      assert.equal(connected.headers["location"], "/profile?linked=1");
+      assert.equal(refusedCookie(connected), undefined, "a connection names nothing");
+
+      const refused = await linkCallback(makeApp(other), other, makeFakeTokens("g+2069@other.local", sub));
+      assert.equal(refused.headers["location"], "/profile?link_error=connected_elsewhere", "the address is not in the page address");
+      const cookie = refusedCookie(refused);
+      assert.ok(cookie, "the refused address reaches this browser");
+      assert.equal(decodeURIComponent(cookie!.split(";")[0]!.slice(LINK_REFUSED_COOKIE.length + 1)), "g+2069@other.local");
+      assert.doesNotMatch(cookie!, /HttpOnly/i, "readable by the web app, which shows it once and clears it");
+      assert.match(cookie!, /Max-Age=\d+/i, "short-lived");
     } finally {
       restoreEnv();
     }
