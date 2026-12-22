@@ -5,7 +5,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey, useUpdateMyProfile, type UserProfile } from "@workspace/api-client-react";
-import { useAuth } from "@workspace/replit-auth-web";
 import { AlertTriangle, Mail, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SignInAgainDialog, reSignInWithProvider } from "@/components/account/SignInAgainDialog";
@@ -166,14 +165,15 @@ function ResendNotice({ testId, onResend, onCancel, busy = false, children }: {
 
 /** What a finished Cancel change says: the outcome, never a cancellation that did not happen. */
 function cancelOutcomeText(result: CancelEmailChangeResult, shownPending: string | null | undefined): string {
-  if (result.kind === "otherAccount" || result.kind === "failed") return result.message;
+  if ("message" in result) return result.message;
   const { email } = result;
   if (result.kind === "cancelled") return email ? `Email change cancelled. Your email is still ${email}.` : "Email change cancelled.";
   if (email && email === shownPending) return `The link had already been opened, so your email is now ${email}.`;
   return email ? `No email change is waiting. Your email is ${email}.` : "No email change is waiting.";
 }
 
-export function EmailAddressCard({ profile }: { profile: UserProfile }) {
+/** `onAccountChanged`: a different account is signed in than the one on the page, so the page re-reads who it is. */
+export function EmailAddressCard({ profile, onAccountChanged }: { profile: UserProfile; onAccountChanged?: () => void }) {
   const queryClient = useQueryClient();
   const updateProfile = useUpdateMyProfile();
   const [draft, setDraft] = useState("");
@@ -188,7 +188,6 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const cancelNoteRef = useRef<HTMLParagraphElement>(null);
   /** Counts the changes ended from this card, so a Resend that answers after one says nothing. */
   const endedChanges = useRef(0);
-  const { refreshUser } = useAuth();
   /** Stays until the member types again: the return found a different account. */
   const [returnNote, setReturnNote] = useState("");
   const saving = status.kind === "saving";
@@ -229,7 +228,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
     }
     setCancelNote({ failed: result.kind === "failed", text: cancelOutcomeText(result, shownPending) });
     setCancelling(false);
-    if (result.kind === "otherAccount") void refreshUser();
+    if (result.kind === "otherAccount") onAccountChanged?.();
     await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
   }
 

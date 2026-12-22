@@ -418,7 +418,29 @@ dialog (David, Q10: 1, 2026-12-09). No code is emailed to confirm a change:
 the emailed-code step of PR #1768 was reverted on David's word ("No emailing
 codes, no hurdles"). A server `REAUTH_REQUIRED` always reopens the dialog, so
 the server stays the judge.
-Part 2 of the issue (the
+
+**A pending change can be cancelled** (Issue #2083; David, 2026-12-22:
+"I need a way to cancel an email address change if I've changed my mind").
+*Cancel change* sits beside Resend in the pending notice and calls
+`POST /users/me/email-change/cancel`: no password, sign-in or second press,
+since it only keeps the address the account has. It clears `pendingEmail` and
+**deletes every unused email-change link the account has**, whichever address
+each went to, because an earlier request's link works until it is used.
+Deleted, not marked used: a used link answers "already verified", a missing
+one answers invalid or expired. Sign-up links (no `pendingEmail`) are
+untouched, no mail is sent, and the hourly request allowance is neither used
+nor given back. The body names the account whose notice was pressed; when
+someone else is signed in by then it answers `409 ACCOUNT_CHANGED` and
+changes nothing. It is allowed in read-only mode, where the emailed link
+works too. **The ordering rule** (`lib/emailChange.ts`): requesting,
+resending, confirming and cancelling each take the account's row lock first
+and the links after, and confirming re-reads its link under that lock and
+uses it up in the same transaction, so whichever comes first wins whole. A
+new path that makes or consumes a change link takes the same lock. A second
+request still leaves the first address's link working until the change is
+cancelled or that link is used.
+
+Part 2 of Issue #1717 (the
 register and sign-in answers that tell whether an address has an account)
 is still open on it.
 
