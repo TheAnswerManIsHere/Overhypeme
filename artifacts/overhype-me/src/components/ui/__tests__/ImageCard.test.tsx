@@ -56,9 +56,12 @@ describe("ImageCard: screen-size copies (Issue #2017)", () => {
     expect(screen.getByTestId("tile-modal").querySelector("img")!.getAttribute("src")).toBe(src);
   });
 
-  it("a meme's tile keeps its own address (memes are sized in a later release)", () => {
-    render(<ImageCard src="/api/memes/abc/image" alt="Meme" href="/m/abc" noun="meme" />);
-    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/memes/abc/image");
+  it("a meme's and an Overhype's tile draws its tile copy (Phase 2)", () => {
+    const { unmount } = render(<ImageCard src="/api/memes/abc/image" alt="Meme" href="/m/abc" noun="meme" />);
+    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/memes/abc/image?size=tile");
+    unmount();
+    render(<ImageCard src="/api/overhypes/xyz/image" alt="Overhype" href="/o/xyz" noun="Overhype" />);
+    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/overhypes/xyz/image?size=tile");
   });
 });
 

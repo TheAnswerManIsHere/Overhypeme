@@ -26,6 +26,7 @@ const SHORT_BODY_MIN_PX = 120;
 /** The portrait card's body height: about 44% of the upright screen, never under 300 px. */
 const HERO_BODY_H = "max(300px, calc(var(--upright-h, 100svh) * 0.44))";
 import { MaskedExampleImage } from "../example-mask/MaskedExample";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 /** The placeholder a fact without an example shows (Q18: every fact has one by production). */
 function Placeholder() {
@@ -55,6 +56,8 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   const expanded = expansion.isExpanded(fact.id);
   const rank = showRank ? fact.rank : null;
   const src = picture?.imageUrl ?? null;
+  // A member's picture is drawn from its screen-size copy (Issue #2017); a lightbox opens `src` itself.
+  const shown = sizedPictureUrl(src, "screen");
   // A square picture goes under the fact like a landscape one, in a square
   // box: down the right side it was cropped to the column (David, 2026-12-17).
   const square = src != null && picture?.shape === "square";
@@ -166,7 +169,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
                 ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
-                : <img src={src} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />)}
+                : <img src={shown ?? undefined} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />)}
           </div>
         </div>
       ) : wide ? (
@@ -193,7 +196,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
             <div className="absolute inset-0">
               {pictureLink(picture?.source === "example" && src
                 ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
-                : <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />)}
+                : <img src={shown ?? undefined} alt="" className="w-full h-full object-contain" />)}
             </div>
           </div>
         </>
@@ -208,7 +211,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
                 ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" onLoad={onPictureLoad} />
-                : <img src={src} alt="" className="w-full h-full object-cover" onLoad={onPictureLoad} />)}
+                : <img src={shown ?? undefined} alt="" className="w-full h-full object-cover" onLoad={onPictureLoad} />)}
           </div>
         </div>
       )}

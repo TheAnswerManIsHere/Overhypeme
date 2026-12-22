@@ -14,6 +14,7 @@ import { overhypeListable } from "./creators";
 import { overhypeImageUrl } from "./overhypes";
 import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
+import { memeDisplayUrl } from "./pictureCopies/memeFile";
 import { buildFactSummaries } from "./factSummaries";
 import { COUNT, allTermsMatch, factFields, factTagNames, factWords, queryTerms } from "./textMatch";
 import { likePrefix } from "./sqlLike";
@@ -117,7 +118,7 @@ async function searchMemes(q: string, w: Window): Promise<SearchGroup<SearchMeme
     .from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId))
     .where(where).orderBy(desc(memesTable.id)).limit(w.limit).offset(w.offset);
   return group(rows, w, ({ m }) => ({
-    id: m.id, permalinkSlug: m.permalinkSlug, imageUrl: m.imageUrl, factId: m.factId, aspectRatio: m.aspectRatio ?? "landscape",
+    id: m.id, permalinkSlug: m.permalinkSlug, imageUrl: memeDisplayUrl(m), factId: m.factId, aspectRatio: m.aspectRatio ?? "landscape",
     createdAt: m.createdAt.toISOString(), reactionCounts: m.reactionCounts as ReactionCounts, reactionTotal: m.reactionTotal,
     madeWithAi: memeMadeWithAi(m.imageSource),
   }), () => db.select(COUNT).from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId)).where(where));

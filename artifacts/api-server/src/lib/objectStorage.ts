@@ -64,13 +64,11 @@ export class ObjectStorageService {
     return null;
   }
 
-  async downloadObject(file: File, cacheTtlSec: number = 3600): Promise<Response> {
+  /** The headers an object is served with, from the metadata and access-policy reads a download makes first. Reads no bytes; throws when either read fails. */
+  async objectHeaders(file: File, cacheTtlSec: number = 3600): Promise<Record<string, string>> {
     const [metadata] = await file.getMetadata();
     const aclPolicy = await getObjectAclPolicy(file);
     const isPublic = aclPolicy?.visibility === "public";
-
-    const nodeStream = file.createReadStream();
-    const webStream = Readable.toWeb(nodeStream) as ReadableStream;
 
     const headers: Record<string, string> = {
       "Content-Type": (metadata.contentType as string) || "application/octet-stream",
@@ -79,8 +77,12 @@ export class ObjectStorageService {
     if (metadata.size) {
       headers["Content-Length"] = String(metadata.size);
     }
+    return headers;
+  }
 
-    return new Response(webStream, { headers });
+  async downloadObject(file: File, cacheTtlSec: number = 3600): Promise<Response> {
+    const headers = await this.objectHeaders(file, cacheTtlSec);
+    return new Response(Readable.toWeb(file.createReadStream()) as ReadableStream, { headers });
   }
 
   /** The bucket and object name an `/objects/...` path names, or ObjectNotFoundError for anything else. */

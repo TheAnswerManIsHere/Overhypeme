@@ -12,6 +12,7 @@ import {
   STATUS_WORDS,
 } from "@/components/ai-picture/pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 /**
  * The builder's Overhypes tab (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §8):
@@ -105,7 +106,8 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
                   className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >
                   {/* The whole picture, never cropped (Phase 17, increment 4). */}
-                  <img src={url} alt="" className="h-28 w-24 rounded bg-black object-contain" loading="lazy" />
+                  {/* Drawn at about 112 CSS px: the thumbnail copy; the builder is handed the canonical URL. */}
+                  <img src={sizedPictureUrl(url, "thumb")} alt="" className="h-28 w-24 rounded bg-black object-contain" loading="lazy" />
                 </button>
               );
             })}

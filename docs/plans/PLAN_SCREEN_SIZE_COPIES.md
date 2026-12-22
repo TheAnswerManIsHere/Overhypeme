@@ -11,7 +11,8 @@
    - Every avatar, tile, card, meme and Overhype page, picker and link preview
      (admin thumbnails included) loads a copy sized for where it is drawn: a
      320-pixel square for profile-photo avatars, about 160 px for tiny
-     thumbnails, about 640 px for tiles and cards, about 1,600 px for a picture
+     thumbnails (256 px for memes and Overhypes, so they stay traceable;
+     Amendment 1), about 640 px for tiles and cards, about 1,600 px for a picture
      on its own page, up to 1,200 px for link previews. Memes and Overhypes are
      never cropped: every copy keeps exactly the marks its original has.
      A picture already smaller is never blown up.
@@ -128,7 +129,7 @@ Library/grid tiles first.
   120 CSS px square; a long- or short-side bound alone leaves either a soft
   crop or a large wide file), **for member uploads only**. `thumb`: whole
   picture, long side 160 px (40 px search suggestions, 56 px admin
-  thumbnails). `tile`: whole picture, long side 640 px (grid
+  thumbnails); **256 px for memes and Overhypes** (Amendment 1). `tile`: whole picture, long side 640 px (grid
   tiles, cards and pickers at 2× of their widest ~320 CSS px column).
   `screen`: whole picture, long side 1,600 px (a picture on its own page at 2×
   of an ~800 CSS px column; 3× phones at 390 CSS px need 1,170). `og`: whole
@@ -501,7 +502,7 @@ the E2E smoke shards). Invariants, each with negative cases:
 7. **Traceability**: resized watermarked memes and marked Overhypes trace to
    their copy's record from the final file and from a metadata-stripped
    version, without a tampering report, at every marked size including the
-   160 px `thumb`; every copy carries exactly its source's visible marks.
+   256 px `thumb` of a marked kind (Amendment 1); every copy carries exactly its source's visible marks.
 8. **Validators and previews**: a replaced copy gets a new ETag; a fallback
    is `no-store`; an inapplicable or already-small size is a plain source
    response; `og:image` dimensions equal the delivered file's, portrait
@@ -594,3 +595,20 @@ before showing it, and a failed resize delays or fails the save.
   and a link preview each deliver the sized file (checked by response size and
   dimensions), and a meme's Download gives the full file.
 - UAT passed by David.
+
+## Amendment 1 — a 256 px thumbnail for memes and Overhypes (David, 2026-12-17, Q1: 1)
+
+The `thumb` copy of an AI-marked picture, a meme bake or an Overhype's served
+file, fits inside **256×256**, not 160×160. Member uploads keep the 160 px
+`thumb` (Phase 1, unchanged). Every other size is unchanged.
+
+Why: in Phase 1's tracing experiment (Implementation Step 2, Issue #2017) a
+re-marked copy traced to its own record, with no tampering report, for 10 of
+17 real memes and Overhypes at 160 px and for 17 of 17 at 256 px; `tile`,
+`og` and `screen` traced 51 of 51. The seven 160 px failures, all with a
+short side of 89–90 px, read no watermark at all once metadata was stripped.
+Under *Making copies*, no marked copy ships at a size that does not trace,
+so the choice went to David, who chose 256 px for marked kinds.
+
+The size rule therefore depends on the source's kind for `thumb` alone; the
+size's name, the closed set and the applicability table are unchanged.

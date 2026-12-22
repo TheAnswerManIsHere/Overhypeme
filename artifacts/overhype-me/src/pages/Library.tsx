@@ -107,7 +107,7 @@ interface AiImageItem {
 type DeletedItem =
   | { kind: "photo"; key: string; objectPath: string; deletedAt: string; purgeAfter: string }
   | { kind: "generated"; key: string; id: number; storagePath: string; deletedAt: string; purgeAfter: string }
-  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi?: boolean };
+  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi?: boolean; imageUrl?: string };
 
 interface RecentlyDeleted {
   items: DeletedItem[];
@@ -783,7 +783,7 @@ function deletedItemSrc(item: DeletedItem): string {
   switch (item.kind) {
     case "photo": return `${BASE_URL}api/storage${item.objectPath}`;
     case "generated": return `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(item.storagePath)}`;
-    case "meme": return `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/image`;
+    case "meme": return item.imageUrl ?? `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/image`;
   }
 }
 

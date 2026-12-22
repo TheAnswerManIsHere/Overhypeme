@@ -1,26 +1,32 @@
 /**
- * The member-upload screen-size copy backfill (plan docs/plans/PLAN_SCREEN_SIZE_COPIES.md, *Backfill*;
- * Issue #2017). A dry run counts and estimates only, and writes nothing. The write pass starts the
- * member-upload conversion (from then on the upload trigger, the hourly sweep and read-triggered repair
- * cover every upload, not only those stored since the release) and makes every missing copy through the
- * write order. Run the write pass only after the dry run's report has been given to David. A second
- * write pass makes nothing.
+ * The screen-size copy backfill for one kind (plan docs/plans/PLAN_SCREEN_SIZE_COPIES.md, *Backfill*;
+ * Issue #2017): `member_upload` (the default, Phase 1), `meme_bake` or `overhype` (Phase 2). A dry run
+ * counts and estimates only, and writes nothing. The write pass starts that kind's conversion (from then on
+ * its trigger, the hourly sweep and read-triggered repair cover every picture of the kind, not only those
+ * stored since its release) and makes every missing copy through the write order. Run a kind's write pass
+ * only after its dry run's report has been given to David. A second write pass makes nothing.
  *
  * Run (on the Repl):
- *   pnpm --filter @workspace/api-server exec tsx scripts/backfill-picture-copies.ts                      # dry run
- *   pnpm --filter @workspace/api-server exec tsx scripts/backfill-picture-copies.ts --check-storage      # dry run, also counting missing files
- *   pnpm --filter @workspace/api-server exec tsx scripts/backfill-picture-copies.ts --write --by <who>   # the write pass
+ *   pnpm --filter @workspace/api-server exec tsx scripts/backfill-picture-copies.ts --kind meme_bake                     # dry run
+ *   pnpm --filter @workspace/api-server exec tsx scripts/backfill-picture-copies.ts --kind meme_bake --check-storage     # dry run, also counting missing files
+ *   pnpm --filter @workspace/api-server exec tsx scripts/backfill-picture-copies.ts --kind meme_bake --write --by <who>  # the write pass
  */
 import { installStdioGuard } from "../src/lib/stdioGuard.js";
 installStdioGuard();
 
 import { fileURLToPath } from "node:url";
-import { backfillMemberUploads, dryRunMemberUploads } from "../src/lib/pictureCopies/work.js";
+import { backfill, dryRun } from "../src/lib/pictureCopies/work.js";
+import type { SourceKind } from "../src/lib/pictureCopies/sizes.js";
+
+const KINDS: readonly SourceKind[] = ["member_upload", "meme_bake", "overhype"];
 
 async function main(): Promise<void> {
+  const k = process.argv.indexOf("--kind");
+  const kind = (k > -1 ? String(process.argv[k + 1] ?? "") : "member_upload") as SourceKind;
+  if (!KINDS.includes(kind)) throw new Error(`--kind must be one of ${KINDS.join(", ")}`);
   const write = process.argv.includes("--write");
   if (!write) {
-    const report = await dryRunMemberUploads({ checkStorage: process.argv.includes("--check-storage") });
+    const report = await dryRun(kind, { checkStorage: process.argv.includes("--check-storage") });
     console.log(JSON.stringify({ mode: "dry-run", ...report }));
     process.exit(0);
   }
@@ -29,7 +35,7 @@ async function main(): Promise<void> {
   if (!startedBy) throw new Error("--write needs --by <who ran it>, recorded as who started the conversion");
   const lim = process.argv.indexOf("--limit");
   const limit = lim > -1 ? Number(process.argv[lim + 1]) : undefined;
-  const result = await backfillMemberUploads({ startedBy, ...(limit ? { limit } : {}) });
+  const result = await backfill(kind, { startedBy, ...(limit ? { limit } : {}) });
   console.log(JSON.stringify({ mode: "write", ...result }));
   process.exit(0);
 }

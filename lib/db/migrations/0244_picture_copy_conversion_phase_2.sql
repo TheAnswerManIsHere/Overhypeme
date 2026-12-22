@@ -1,0 +1,20 @@
+-- Screen-size copies, Phase 2 (docs/plans/PLAN_SCREEN_SIZE_COPIES.md,
+-- approved by David 2026-12-18, Implementation Steps 6 and 8; Issue #2017).
+-- EXPAND only, data rows only: no table, column, constraint or index changes.
+--
+-- picture_copy_conversion gains one row per Phase 2 source kind, as 0241 said
+-- it would: memes' baked files (`meme_bake`) and Overhypes' served files
+-- (`overhype`). Each row's `covers_since` is this migration's run, so from the
+-- release on the creation and delivery triggers, the hourly sweep and
+-- read-triggered repair make copies of pictures stored since then only. The
+-- memes and Overhypes stored before it are reached only once that kind's
+-- backfill write pass sets `started_at`, which runs only after its dry-run
+-- report has been given to David.
+--
+-- Row-state matrix: two rows inserted; no existing row changes. Re-run: a
+-- no-op (ON CONFLICT DO NOTHING keeps the first run's `covers_since`).
+--
+-- Recovery: the previous release never reads these rows (it makes no copies of
+-- these kinds), so they can stay; deleting them stops automatic work for
+-- these kinds (the gate then finds no row).
+INSERT INTO "picture_copy_conversion" ("kind") VALUES ('meme_bake'), ('overhype') ON CONFLICT ("kind") DO NOTHING;

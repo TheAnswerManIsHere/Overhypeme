@@ -42,6 +42,8 @@ import { liveContent } from "./contentVisibility";
 import { effectiveTierExpr } from "./membershipState";
 import { CODE_SETTINGS } from "./codeSettings";
 import { scheduleMemeRedraws } from "./enlargements/memes";
+import { requestCopies } from "./pictureCopies/work";
+import { memeObjectPaths } from "./storageKeys";
 
 
 const IDEM_WINDOW_MS = 60_000;
@@ -433,6 +435,9 @@ export async function createMemeRecord(
     return row!;
   });
   alertAdmitted(admitted, "meme");
+  // Its screen-size copies, after the row commits and outside it, so a resize failure never fails a save
+  // (plan PLAN_SCREEN_SIZE_COPIES.md, *Making copies*; Issue #2017). Never throws.
+  await requestCopies(memeObjectPaths(meme.permalinkSlug)[0]!);
 
   idempotencyMap.set(idemKey, {
     memeId: meme.id,

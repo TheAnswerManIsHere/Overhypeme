@@ -26,6 +26,9 @@ import { ownedAiImageServedPath } from "../lib/objectAccess";
 import { ownedAiPicturePath } from "../lib/uploadOwnership";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { memeObjectPaths } from "../lib/storageKeys";
+import { parseSizeParam } from "../lib/pictureCopies/sizes";
+import { sendSized } from "../lib/pictureCopies/serve";
+import { memeDisplayUrl, storedMemePath } from "../lib/pictureCopies/memeFile";
 import { renderStoredMeme } from "../lib/memeBake";
 import { BudgetExceededError, BudgetGateError } from "../lib/budgetGate";
 import { classifyAndDecide } from "../lib/moderation/nsfwClassifier";
@@ -321,7 +324,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     id: meme.id,
     factId: meme.factId,
     templateId: meme.templateId,
-    imageUrl: meme.imageUrl,
+    imageUrl: memeDisplayUrl(meme),
     permalinkSlug: meme.permalinkSlug,
     permalinkUrl: `/m/${meme.permalinkSlug}`,
     isPublic: meme.isPublic,
@@ -403,7 +406,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       id: m.id,
       factId: m.factId,
       templateId: m.templateId,
-      imageUrl: m.imageUrl,
+      imageUrl: memeDisplayUrl(m),
       permalinkSlug: m.permalinkSlug,
       isPublic: m.isPublic,
       createdById: m.createdById,
@@ -435,6 +438,9 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
  * IMPORTANT: must be registered before /memes/:slug/image to avoid wildcard capture.
  */
 router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
+  // `size` names a screen-size copy (Issue #2017): one of a closed set, else a 400 before any read.
+  const sized = parseSizeParam(req.query["size"]);
+  if (!sized.ok) { res.status(400).json({ error: "Unknown size" }); return; }
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
 
   const storagePath = String(req.query["storagePath"] ?? "").trim();
@@ -447,6 +453,12 @@ router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
   const servedPath = await ownedAiImageServedPath(req.user.id, storagePath);
   if (!servedPath) {
     res.status(403).json({ error: "Image not found or not owned by you" }); return;
+  }
+
+  if (sized.size) {
+    // Owner-only and never shared, as the unsized answer: the representation of the file served to the owner.
+    await sendSized(req, res, { sourcePath: objectStorageService.normalizeObjectEntityPath(servedPath), size: sized.size, cache: "private", fallbackType: "image/png", log: { storagePath } });
+    return;
   }
 
   try {
@@ -504,6 +516,10 @@ router.get("/memes/ai-picture/:aiImageId/original", async (req: Request, res: Re
 router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   const slug = req.params["slug"] as string;
   if (!slug) { res.status(400).end(); return; }
+  // `size` names a screen-size copy (Issue #2017): one of a closed set, else a 400 before any read. With no
+  // size, this route behaves exactly as before, byte for byte.
+  const sized = parseSizeParam(req.query["size"]);
+  if (!sized.ok) { res.status(400).json({ error: "Unknown size" }); return; }
 
   const [meme] = await db
     .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
@@ -523,6 +539,23 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   // Decided before any answer, a 304 included (Issue #596, Phase Two). The
   // storage branch below re-asserts it after copying the object's headers.
   if (memeIsPrivate) setNoStore(res);
+
+  // ── A sized request (Issue #2017) ────────────────────────────────
+  // The decision above ran on the meme, unchanged; now the representation of its stored file. A sized
+  // request never takes the live render: a meme with no stored file is a 404 at a size.
+  if (sized.size) {
+    const objectPath = await storedMemePath({ slug, bakedAt: meme.bakedAt, imageSource: meme.imageSource }).catch((err) => {
+      req.log.warn({ err, slug }, "a meme's stored file could not be looked for");
+      return null;
+    });
+    if (objectPath) {
+      await sendSized(req, res, { sourcePath: objectPath, size: sized.size, cache: memeIsPrivate ? "no-store" : "public", fallbackType: "image/jpeg", log: { slug } });
+      return;
+    }
+    setNoStore(res);
+    res.status(404).end();
+    return;
+  }
 
   // ── The meme's file (plan S16) ───────────────────────────────────
   // A meme is baked to a file at save; a legacy meme was stored as one before

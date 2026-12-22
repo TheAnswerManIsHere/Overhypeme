@@ -88,6 +88,7 @@ import { checkMemberPictureOutput } from "./memberPictures/outputCheck";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { logger } from "./logger";
 import { storeMarkedCopy } from "./memberPictures/markedCopy";
+import { requestCopies } from "./pictureCopies/work";
 
 import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE } from "./imagePromptAttempts";
 export { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE };
@@ -616,6 +617,9 @@ export const imageGenerationHandler: JobHandler = {
         logger.warn({ attemptId: p.attemptId }, "[imagePromptJobs] member picture finished after its credit was returned; not delivered");
         return terminalFailure(LATE_AFTER_RETURN_ERROR_CODE, RETURNED_MESSAGE);
       }
+      // Its screen-size copies, after the delivery commits and outside it, so a resize failure never fails a
+      // delivery (plan PLAN_SCREEN_SIZE_COPIES.md, *Making copies*; Issue #2017). Never throws.
+      await requestCopies(markedPath);
       return { ok: true, result: { attemptId: p.attemptId, generatedImageObjectPath: storedPath } };
     }
 

@@ -7,15 +7,28 @@
 export type PictureSize = "avatar" | "thumb" | "tile" | "screen" | "og";
 
 /**
- * The routes that take `size` in this release: a stored object (member uploads; a kind the server makes no
- * copy of is answered with the stored file, as today) and the admin console's member-content image. Memes
- * and Overhypes join in Phase 2.
+ * The routes that take `size`: a stored object (a kind the server makes no copy of is answered with the stored
+ * file, as before), the admin console's member-content image, and, from Phase 2, a meme's and an Overhype's
+ * picture and a member's own AI picture by path. A meme's and an Overhype's `/full` file never takes one.
  */
-const SIZED_ROUTES = [/^\/api\/storage\/objects\//, /^\/api\/admin\/users\/[^/]+\/content\/image$/];
+const SIZED_ROUTES = [
+  /^\/api\/storage\/objects\//,
+  /^\/api\/admin\/users\/[^/]+\/content\/image$/,
+  /^\/api\/memes\/(?!ai-user\/|ai-picture\/)[^/]+\/image$/,
+  /^\/api\/overhypes\/[^/]+\/image$/,
+  /^\/api\/memes\/ai-user\/image$/,
+];
+
+/**
+ * How the server marks a meme's address while the meme has no file yet (an older recipe waiting for its bake): it
+ * is drawn live at full size, and asking for a size of it is a 404. The server's copy is `UNSIZED_MARK` in
+ * `api-server/src/lib/pictureCopies/memeFile.ts`.
+ */
+export const UNSIZED_MARK = "#unsized";
 
 /**
  * `url` for drawing at `size`, or `url` unchanged when its route takes no size (an outside picture, a data or
- * blob URL, a meme). Relative or same-origin absolute URLs are both handled; the result keeps the URL's form.
+ * blob URL) or the server marked it `UNSIZED_MARK`. Relative or same-origin absolute URLs are both handled; the result keeps the URL's form.
  */
 export function sizedPictureUrl<T extends string | null | undefined>(url: T, size: PictureSize): T {
   if (!url) return url;
@@ -27,6 +40,7 @@ export function sizedPictureUrl<T extends string | null | undefined>(url: T, siz
   }
   const relative = parsed.origin === "http://local.invalid";
   if (!relative && typeof window !== "undefined" && parsed.origin !== window.location.origin) return url;
+  if (parsed.hash === UNSIZED_MARK) return url;
   if (!SIZED_ROUTES.some((r) => r.test(parsed.pathname))) return url;
   parsed.searchParams.set("size", size);
   return (relative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString()) as T;
