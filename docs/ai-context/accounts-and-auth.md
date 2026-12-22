@@ -361,8 +361,12 @@ link — first, resent, after an expired one, or the "Check your email" screen's
 **The link signs its holder in** (Issue #2104; David, 2026-12-22, reversing
 Issue #1714's Q1: 1 and Q2: 2). Owning the inbox is owning the account, so a
 sign-up link verifies the address and signs in on any browser or device, with
-no password. The sign-up's password, connected identities and sessions stay;
-only a password reset ends them (`endUnprovenWaysIn`, Issue #1714).
+no password. The sign-up's password, connected identities and sessions stay.
+A password reset ends all three only while the address was never verified
+(`endUnprovenWaysIn`, Issue #1714). Once it is verified, a reset replaces the
+password and ends every session, and connected Google and Apple sign-ins stay
+until they are disconnected in Profile; a reset cannot reach an account whose
+address has since been changed.
 `redeemSignupLink` (`artifacts/api-server/src/lib/signupLink.ts`) does it in one
 transaction under the account's row lock:
 

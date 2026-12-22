@@ -200,8 +200,8 @@ export class StaleSignInCredentialError extends Error {
  * `stillAuthorized`, when given, re-checks the credential the door accepted
  * before it took this lock, under it: the stored password hash it compared, or
  * the identity resolution named. A change that ends that credential (a
- * password reset, an unproven sign-up's ways in ending when the address's
- * owner proves it, Issue #1714) takes the row FOR UPDATE, so it serializes the
+ * password reset, which on an address never verified also ends the connected
+ * identities, Issue #1714) takes the row FOR UPDATE, so it serializes the
  * same way: committed first, this sign-in is refused with
  * `StaleSignInCredentialError`; committed after, it revokes the session.
  */
