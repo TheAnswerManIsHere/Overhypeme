@@ -37,6 +37,9 @@ const SOURCES = {
   ai_tripwire: { title: "AI paused for everyone, site read-only: the day's uncovered AI spending passed its figure", label: "AI paused (tripwire)", level: "error" },
   // Issue #2071: the day's uncovered AI spending passed $25. AI keeps running.
   ai_spend_site_warning: { title: "The site's uncovered AI spending passed $25 in a day", label: "AI spending (site)", level: "error" },
+  // One account's day: $5 (nothing stops), and its stop. One Sentry issue per account and day.
+  ai_spend_account_warning: { title: "One account's AI spending reached $5 in a day", label: "AI spending (one account)", level: "error" },
+  ai_spend_account_stop: { title: "One account's new AI work is stopped until tomorrow (UTC): it reached its daily figure", label: "AI stopped (one account)", level: "error" },
   photo_check_failing: { title: "The photo check that decides every upload keeps failing", label: "Photo check failing", level: "error" },
   audit_boundary: { title: "The safety ledger's database protection is not in place", label: "Audit boundary", level: "error" },
   // Launch Phase 9, increment 2: an intimate-image or involves-a-minor report
@@ -111,13 +114,15 @@ export function __setAlertCaptureForTest(fn: Capture | null): void {
 /**
  * Report one operational failure. `detail` holds short, non-personal facts
  * (ids, queue names, counts) that help David act; never an email address,
- * a name or a payload.
+ * a name or a payload. `incident` separates incidents of one source that must
+ * not hide one another (two accounts on one day): each is its own Sentry issue.
  */
 export function reportOperationalAlert(
   source: AlertSource,
   detail: Record<string, string | number | boolean | null> = {},
+  incident: string[] = [],
 ): void {
-  send(SOURCES[source].title, SOURCES[source].level, ["operational-alert", source], { alert_source: source }, detail);
+  send(SOURCES[source].title, SOURCES[source].level, ["operational-alert", source, ...incident], { alert_source: source }, detail);
 }
 
 type Detail = Record<string, string | number | boolean | null>;

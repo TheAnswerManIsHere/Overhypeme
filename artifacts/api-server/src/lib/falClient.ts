@@ -165,7 +165,7 @@ export async function catalogueCallBound(endpoint: string): Promise<number | nul
 /**
  * The in-server recorder's price for one call. It reads the product's own
  * price cache first (the `fal_pricing_cache` table `falPricing.ts` fills),
- * which the budget gate has usually just stored for this endpoint, and only
+ * which the product has usually just stored for this endpoint, and only
  * without a fresh row does it ask the pricing API. A second live read is what
  * fal rate-limits: on the 2026-10-16 capture run the recorder's own fetch for
  * `fal-ai/flux-pulid` got 429 seconds after the cache had stored that price,

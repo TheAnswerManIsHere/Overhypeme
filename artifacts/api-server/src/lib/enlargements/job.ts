@@ -16,10 +16,10 @@ import { drawOrCollect } from "../renderRequestRecovery";
 import { actorForUser, finishAndStore, newProvenanceId, recordGenerationRequest } from "../provenance/records";
 import { storeMarkedCopy } from "../memberPictures/markedCopy";
 import { checkMemberPictureOutput } from "../memberPictures/outputCheck";
-import { gateMemberCall, MemberSpendRefusedError, recordEngineRequestCost } from "../memberPictures/spend";
+import { recordEngineRequestCost } from "../memberPictures/spend";
 import { downloadToBuffer, extractFirstImageUrl } from "../imageEngineRequest";
 import { ensureFalConfigured, falContentRefusal, falPermanentRejection, falSubmitErrorMessage } from "../falClient";
-import { isAiPaused } from "../costLedger/pause";
+import { aiPauseReasonOf, isAccountReason, type AiRefusalReason } from "../costLedger/pause";
 import { withCostContext } from "../costLedger/context";
 import { sniffImage } from "../provenance/imageFile";
 import { liveContent, purgeDue } from "../contentVisibility";
@@ -49,6 +49,13 @@ async function endFailed(runId: number, code: EnlargementFailureCode, message: s
   const queued = await fencedTransaction(db, (tx) => failRunIn(tx, runId, code, message));
   if (queued?.length) await cleanUpQueuedFiles(queued);
   return terminalFailure(code, message);
+}
+
+/** AI work was refused, for the site or for this account: the run ends and its place in the allowance returns. */
+function endPaused(runId: number, reason: AiRefusalReason): Promise<HandlerResult> {
+  return isAccountReason(reason)
+    ? endFailed(runId, ENLARGEMENT_FAILURES.accountStopped, "This account's AI work was stopped when this picture was being maxed.")
+    : endFailed(runId, ENLARGEMENT_FAILURES.paused, "AI work was paused when this picture was being maxed.");
 }
 
 const retry = (message: string): HandlerResult => ({ ok: false, error: message });
@@ -205,44 +212,33 @@ export const enlargementHandler: JobHandler = {
       for (const endpoint of endpoints) {
         const earlier = await collectableRequest(runId, endpoint);
         const input = earlier ?? enlargementInput(endpoint, await sourceUrl(), factor);
-        // Priced by endpoint and output size (D3): the gate, the member's spend, the platform cost and the repair.
+        // Priced by endpoint and output size (D3): the member's spend, the platform cost and the repair.
         const engine = { endpointId: endpoint, estimatedCostUsdPerCall: expectedSubmissionUsd(endpoint, outputSize) };
-        let drawn: Awaited<ReturnType<typeof drawOrCollect>>;
-        try {
-          drawn = await withCostContext({ outputSize, estimateUsd: engine.estimatedCostUsdPerCall, accountId: run.userId }, () => drawOrCollect({
-            attemptId: attemptId ?? 0,
-            enlargementId: runId,
-            endpointId: endpoint,
-            input,
-            usable: (data) => Boolean(extractFirstImageUrl(data)),
-            unusableError: () => new Error("fal response missing image url"),
-            record: async () => {
-              // Every new paid submission passes the account's backstop (M2); collecting one already paid for does not.
-              await gateMemberCall(run.userId, engine);
-              await assertJobOwnership();
-              return recordGenerationRequest({
-                producer: "picture_enlargement",
-                engineId: null,
-                endpointId: endpoint,
-                request: input,
-                actor,
-                attemptId: null,
-                enlargementId: runId,
-                factId,
-                // The member's picture goes to fal: its request is cleaned there like a member photo's (M9).
-                memberPhoto: true,
-              });
-            },
-          }));
-        } catch (err) {
-          if (err instanceof MemberSpendRefusedError) {
-            return await endFailed(runId, ENLARGEMENT_FAILURES.spendRefused, "This account has reached its limit on AI work for now.");
-          }
-          throw err;
-        }
-        if (!drawn.ok && isAiPaused(drawn.err)) {
-          return await endFailed(runId, ENLARGEMENT_FAILURES.paused, "AI work was paused when this picture was being maxed.");
-        }
+        const drawn = await withCostContext({ outputSize, estimateUsd: engine.estimatedCostUsdPerCall, accountId: run.userId }, () => drawOrCollect({
+          attemptId: attemptId ?? 0,
+          enlargementId: runId,
+          endpointId: endpoint,
+          input,
+          usable: (data) => Boolean(extractFirstImageUrl(data)),
+          unusableError: () => new Error("fal response missing image url"),
+          record: async () => {
+            await assertJobOwnership();
+            return recordGenerationRequest({
+              producer: "picture_enlargement",
+              engineId: null,
+              endpointId: endpoint,
+              request: input,
+              actor,
+              attemptId: null,
+              enlargementId: runId,
+              factId,
+              // The member's picture goes to fal: its request is cleaned there like a member photo's (M9).
+              memberPhoto: true,
+            });
+          },
+        }));
+        const pausedFor = drawn.ok ? null : aiPauseReasonOf(drawn.err);
+        if (pausedFor) return await endPaused(runId, pausedFor);
         const url = drawn.ok ? extractFirstImageUrl(drawn.data) : null;
         if (drawn.ok && url) {
           await recordEngineRequestCost({
@@ -286,15 +282,9 @@ export const enlargementHandler: JobHandler = {
       }
       const format = sniffImage(enlarged);
       // The same output check a new picture passes (M4), its cost recorded as "Max it" (M8), never as a new picture.
-      let check;
-      try {
-        check = await checkMemberPictureOutput({ attemptId: attemptId ?? 0, userId: run.userId, imageUrl: resultUrl, bytes: enlarged, mimeType: format.mime, costKind: "picture_enlargement" });
-      } catch (err) {
-        if (err instanceof MemberSpendRefusedError) return await endFailed(runId, ENLARGEMENT_FAILURES.spendRefused, "This account has reached its limit on AI work for now.");
-        throw err;
-      }
+      const check = await checkMemberPictureOutput({ attemptId: attemptId ?? 0, userId: run.userId, imageUrl: resultUrl, bytes: enlarged, mimeType: format.mime, costKind: "picture_enlargement" });
       if (check.outcome === "refused") return await endFailed(runId, ENLARGEMENT_FAILURES.outputRefused, "The larger picture did not pass our checks.");
-      if (check.outcome === "paused") return await endFailed(runId, ENLARGEMENT_FAILURES.paused, "AI work was paused when this picture was being maxed.");
+      if (check.outcome === "paused") return await endPaused(runId, check.reason);
       if (check.outcome === "unavailable") return retry(check.message);
 
       // The paths are named on the run before any file is stored (M5): a worker stopped between uploads

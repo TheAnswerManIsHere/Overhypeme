@@ -43,6 +43,15 @@ export async function siteUncoveredOn(day: string, executor: Reader = db): Promi
   return Number(row?.usd ?? 0);
 }
 
+/** One account's uncovered spending on `day`. */
+export async function accountUncoveredOn(userId: string, day: string, executor: Reader = db): Promise<number> {
+  const [row] = await executor
+    .select({ usd: sql<string>`coalesce(sum(${costs.costUsd}), 0)` })
+    .from(costs)
+    .where(and(eq(costs.userId, userId), eq(costs.day, day), uncoveredCost()));
+  return Number(row?.usd ?? 0);
+}
+
 /** Add to what deleted accounts' failed pictures on bought credits cost on `day`, naming nobody. */
 export async function addDeletedReturn(tx: Pick<typeof db, "execute">, day: string, costUsd: string): Promise<void> {
   await tx.execute(sql`

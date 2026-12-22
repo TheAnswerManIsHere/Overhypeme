@@ -422,121 +422,73 @@ never feeds.
   read is the stop, and a server that cannot confirm the state for five
   minutes refuses. **A safety check is never skipped for a pause**: the NSFW
   classifier answers `paused`, never fail-open, and the upload is refused
-  (503, `AI_PAUSED`); the output check withholds the picture. The tripwire
-  runs every minute, counts only `funding = 'unpaid'` spending, and rings
-  `ai_tripwire`. Stopping, resuming and setting the level are behind
+  (503, `AI_PAUSED`); the output check withholds the picture. Every minute the
+  day's **uncovered** spending (UTC; `costLedger/uncovered.ts`: AI cost no
+  purchase paid for, a failed picture whose bought credit came back included)
+  is compared with two figures: past $25 it rings `ai_spend_site_warning` once
+  and AI keeps running; past the pause figure ($100 unless changed) it pauses
+  and rings `ai_tripwire`. **While AI is stored as paused, for either reason,
+  the public site is read-only** (`isReadOnly`, `readOnlyMode.ts`): derived,
+  never written to the read-only switch, so neither control undoes the other.
+  An unreadable pause state refuses AI but does not make the site read-only.
+  Stopping, resuming and setting the figure are behind
   `requireAdmin`, the level bounded ($0.01–$100,000), and each is written to
   `cost_ledger_changes` with the admin. It is **not a spending limit**: it
   acts within about a minute and a half and running calls finish.
 
-## Generation spend enforcement
+## One account's daily AI stop
 
-Distinct from the membership-grant trust above: this is the per-user **spend
-ceiling** on paid generation (fal.ai image calls), and it is a
-fail-closed control, not just a budgeting nicety — an unbounded generation path
-spends real money with no upper limit.
+A disaster backstop for one runaway account, never a cost-per-Hypium limit on
+members (David, 2026-12-21; Issue #2071; plan
+`docs/plans/PLAN_AI_SPEND_ALERT.md`; [`decisions.md`](./decisions.md)). It is
+`costLedger/accountStop.ts`, and it looks at one account's uncovered spending
+on the current UTC day only.
 
-**Its one caller is the member picture** (launch Phase 7): `gateMemberCall`
-(`artifacts/api-server/src/lib/memberPictures/spend.ts`) checks it before each paid render and photo
-check. The platform's own spending record is the separate AI cost record
-above (launch Phase 11), which this gate never reads.
+- **The figures.** At $5 David's phone rings (`ai_spend_account_warning`) and
+  nothing stops. At $10, or the member sheet's *Daily AI stop*
+  (`users.monthly_generation_limit_override_usd`, a name kept from when it was
+  monthly), new AI work for that account is refused until the next UTC day and
+  the phone rings (`ai_spend_account_stop`). A daily stop of 0 turns the
+  account's AI work off, in its own words, and never rings. Each ring is
+  claimed once per account, day and kind in `ai_spend_alerts`, with its own
+  Sentry fingerprint, and carries the account id and amounts, never a name or
+  an address.
+- **Where it is asked.** At the provider seam (`refuseIfPaused`), after the
+  site's pause, whose words win; and at the admission of a picture, a Max it
+  and an upload, after a resent command has found its earlier answer and
+  before Hypium or an allowance place is taken. Collecting a request already
+  sent never asks. The refusal is an `AiPausedError` with its own reason
+  (`account`, `account_off`), so everything that ends, withholds or waits on
+  the pause does the same for it: a safety check is **never** skipped, a
+  picture ends and returns its Hypium, a Max it returns its place. A job waits
+  for the next UTC day rather than a minute, and a photo check put back this
+  way is marked with when it runs again
+  (`upload_image_metadata.subject_check_deferred_until`), so it is neither
+  read as abandoned nor asked for twice.
+- **Admins are exempt** from the ring, the stop and the Costs page's list
+  (`isRealAdminRow`), not from the record.
+- **A figure that cannot be worked out refuses nobody**: it is logged and the
+  work goes ahead. This is the opposite of the pause's rule on purpose. The
+  site's pause still bounds the total, and a database fault must not tell
+  every member they are out of AI. Safety checks that cannot run still
+  withhold.
+- **Attribution.** `ai_account_costs` holds one row per submission an account
+  caused, written in the ledger row's own transaction, for 35 days or until
+  the account is deleted (`recordSubmission`). Deleting an account first adds
+  its returned paid amounts to `ai_deleted_account_returns`, which names
+  nobody, so a deletion never lowers the site's figure.
 
-**One layer now; there were two.** `checkBudget` (`budgetGate.ts`) is the
-**durable, ledger-backed per-user ceiling** and is what the rest of this
-section describes. `enforceGovernance` (`resourceGovernance.ts`) used to run
-*first* on the synchronous user image route in `routes/memes.ts`, with an
-**in-memory, per-process** spend, rate, concurrency and payload backstop; that
-route went with PuLID in launch Phase 4, and the module, with its admin read
-`GET /admin/resource-governance`, went in removal 11 once nothing called it (same ledger).
-Its [decision record](./decisions.md) is history.
+**A member's cost history is separate and refuses nothing.**
+`user_generation_costs` (`memberCosts.ts`, 13 months) keeps what each call made
+for a member cost; `check-record-cost-unconditional.mjs` fails CI when a
+`recordCost` call that exists is written in one branch only of a price-named
+conditional. `is_estimated` says whether a figure came from a published rate
+or an estimate, never a provider's charge; see the glossary. A row that cannot
+be written increments `ledger_write_failures`.
 
-**The ledger the gate reads is part of the control too.** PRs #474/#498
-hardened the gate; PR #498 hardened what it counts. The SUM is only an
-enforcement figure if every gated generation leaves a row — a generation that
-was checked, ran, and cost money but recorded nothing makes the ceiling
-progressively stop binding, silently, with nothing erroring. Three CI guards now
-hold the three halves of that, and each documents its own residual limits:
-
-| guard | what it actually checks |
-| --- | --- |
-| `check-budget-gate-unconditional.mjs` | of the `checkBudget` calls that **exist**, none sits inside a price-named conditional |
-| `check-record-cost-unconditional.mjs` | of the `recordCost` calls that **exist**, a price-named conditional does not write in one branch only |
-| `check-budget-gate-thunk.mjs` | every `checkBudget` call passes a thunk, never a value (see [`decisions.md`](./decisions.md)) |
-
-**Read that table narrowly — it is deliberately not phrased as "the gate is
-never skipped."** All three are conditional-shape tripwires over calls that are
-already present: a new spend path that never calls `checkBudget` at all passes
-every one of them, as does a conditional hidden behind a helper or a
-non-price-named flag like `resolved`. They stop a specific regression from
-returning; they do not establish that every paid-generation path is gated. A
-green CI is not that proof, and treating it as such is the failure mode
-[`known-failure-patterns.md`](./known-failure-patterns.md)'s *guard that
-encodes the shape that occurred* entry exists to describe.
-
-Two properties of the ledger follow from that, both settled in
-[`decisions.md`](./decisions.md): every row **written by the Release B writers
-onward** records **provenance** (`is_estimated` — a provider-resolved rate, or
-an operator-configured estimate), and estimated rows **count toward the
-ceiling** exactly like provider-resolved ones. **Never call the
-`is_estimated = false` side "measured"** — see the glossary: no ledger row holds
-an actual provider charge, so that word invites a reader to treat these rows as
-billing measurements when they are a published rate times a computed quantity. `is_estimated` is nullable and **rows
-predating Release B are `NULL`** until Release C's classification backfill
-runs — a query or review that treats `NULL` as impossible is wrong today. A writer that
-cannot obtain its figure skips the row and increments `ledger_write_failures`
-rather than substituting a constant; a fabricated figure, and especially a
-zero, is worse than an absent row because it exists and hides itself. (The one
-known exception, `recordStage2Cost`, which read its engine before its own `try`
-— the 2026-08-18 skip-and-count entry in [`decisions.md`](./decisions.md) and
-#511 — lived in the video pipeline and went with it in launch Phase 4; ledger
-[`docs/retired/README.md`](../retired/README.md).)
-
-`checkBudget`'s contract, established across #409 / PR #443 / PR #474:
-
-- **It denies when it cannot answer.** A config-read, tier-lookup, or ledger-sum
-  failure throws `BudgetGateError` rather than returning `{allowed: true}`. That
-  error is deliberately distinct from `BudgetExceededError`: the first is a
-  retry-able 503 ("we could not tell"), the second a 429 that sends the user to
-  the upgrade path ("you are over"). **Never conflate them** — telling someone
-  hitting a transient database error to go buy more credit is the failure this
-  split exists to prevent.
-- **The gate's input is part of the gate.** Resolving the fal price can fail, and
-  a call site that skips the check when it does leaves the ceiling unenforced at
-  precisely the wrong moment. Every call site therefore either degrades to a
-  defensible estimate and still gates, or denies. See the
-  [precondition failure pattern](./known-failure-patterns.md) for the general
-  shape. `scripts/check-budget-gate-unconditional.mjs` is a CI guard that walks
-  the TypeScript AST and fails the build when an **existing** `checkBudget` call
-  sits inside a **price-named** conditional — the exact regression that occurred.
-  Read it with the narrowing above: it does not see a conditional behind a helper
-  or a non-price-named flag, and it cannot see a spend path that never calls
-  `checkBudget` at all. A backstop against one recurrence, not the control.
-- **The fallback estimate's persisted-row path is gone.** It preferred an
-  `engines` row's `estimatedCostUsdPerCall` over the code catalogue's and denied
-  when that row could not be read; migration 0138 dropped the table, so an
-  engine's estimate is its code definition's and that deny path no longer
-  exists ([decisions.md, 2026-11-14](./decisions.md#2026-11-14--the-stored-ai-settings-and-the-engines-table-are-deleted-a-read-only-page-shows-the-values)).
-- **The admin exemption precedes the *cost* resolution and the config/ledger
-  reads — not every fallible read.** `checkBudget` must first read the user row
-  to know whether the caller is an admin at all, and that read sits inside the
-  same fail-closed catch, so a `users`-table failure denies an admin like anyone
-  else. What the exemption does guarantee is that an admin never triggers, or is
-  denied by, the *proposed-cost* lookup or the downstream config/ledger reads: a
-  caller whose cost is itself fallible to determine passes a **thunk**, which
-  `checkBudget` invokes only after the exemption.
-- **The ledger records how a figure was arrived at, from Release B onward.**
-  `is_estimated` distinguishes a provider-resolved rate (`false`) from an
-  estimate (`true`); **no row is a reconciled provider charge either way** — see
-  the glossary, and never call the `false` side "measured". One live residual,
-  stated above rather than repeated here: rows predating Release B are `NULL`
-  until Release C's backfill. (A second, the `recordStage2Cost` path of #511,
-  went with video in launch Phase 4.) **What Release B
-  changed for this gate:** an unpriced generation on a synchronous path is now
-  recorded from a fallback estimate rather than skipped, so a sustained pricing
-  outage no longer freezes recorded spend while generations continue — the
-  failure this bullet used to describe as current. Which writers produce which
-  kind of figure is **not** enumerated here: derive it from the code rather than
-  from any doc, because that breakdown was mis-stated three times in one review.
+The per-Hypium block these replaced (`checkBudget`, `gateMemberCall`, 30 cents
+of recorded cost per credit ever granted) was retired by Issue #2071: it
+refused members for ordinary use and blamed their photo (Issue #2070).
 
 ## HTTP security headers (C5)
 

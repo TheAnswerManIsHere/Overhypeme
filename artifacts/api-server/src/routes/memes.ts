@@ -30,7 +30,6 @@ import { parseSizeParam } from "../lib/pictureCopies/sizes";
 import { sendSized } from "../lib/pictureCopies/serve";
 import { memeDisplayUrl, storedMemePath } from "../lib/pictureCopies/memeFile";
 import { renderStoredMeme } from "../lib/memeBake";
-import { BudgetExceededError, BudgetGateError } from "../lib/budgetGate";
 import { classifyAndDecide } from "../lib/moderation/nsfwClassifier";
 import { quarantineImage } from "../lib/moderation/quarantine";
 import { ModerationRejectedError, GENERIC_REJECT_MESSAGE } from "../lib/moderation/types";

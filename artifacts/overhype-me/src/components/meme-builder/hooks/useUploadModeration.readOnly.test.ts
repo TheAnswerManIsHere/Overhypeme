@@ -42,6 +42,16 @@ describe("a refused meme-builder upload", () => {
     expect(UPLOAD_ERROR_COPY["ai-paused"]).toMatch(/paused for a moment/);
   });
 
+  // Issue #2071: the member's own account is stopped, or turned off: its own words, not the site's pause.
+  it.each([["ai_account_stopped", /unusual amount of AI today.*paused until tomorrow/], ["ai_account_off", /turned off for your account/]] as const)("says so for the account's own refusal (%s)", async (code, words) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code, error: "x" }), { status: 503 })));
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+    const { result } = renderHook(() => useUploadModeration());
+    await act(async () => { await result.current.upload(jpeg()); });
+    expect(result.current.error).toBe(code);
+    expect(UPLOAD_ERROR_COPY[code]).toMatch(words);
+  });
+
   it("is still 'network' for any other server failure", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("boom", { status: 500 })));
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));

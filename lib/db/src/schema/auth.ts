@@ -107,6 +107,7 @@ export const usersTable = pgTable("users", {
   marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
   marketingConsentMethod: varchar("marketing_consent_method", { length: 20 }),
   marketingConsentWordingVersion: varchar("marketing_consent_wording_version", { length: 40 }),
+  /** The account's own daily AI stop in USD (Issue #2071): null is the usual $10, 0 is no AI work. The name is from the older limit it replaced. */
   monthlyGenerationLimitOverrideUsd: numeric("monthly_generation_limit_override_usd", { precision: 10, scale: 4 }),
   /** When the account was verified as an adult by a provider (launch Phase 5, 0121). Read by nothing yet; separate from the date-derived 18+. */
   adultVerifiedAt: timestamp("adult_verified_at", { withTimezone: true }),

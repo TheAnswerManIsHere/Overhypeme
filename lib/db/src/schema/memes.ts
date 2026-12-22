@@ -185,6 +185,12 @@ export const uploadImageMetadataTable = pgTable("upload_image_metadata", {
   /** When the current check was asked: a `pending` older than the queue's limit reads as failed. */
   subjectCheckRequestedAt: timestamp("subject_check_requested_at", { withTimezone: true }),
   /**
+   * When a check put back on purpose runs again: its account's AI work is
+   * stopped until then (migration 0246, Issue #2071). Null for every other
+   * check; a new request clears it.
+   */
+  subjectCheckDeferredUntil: timestamp("subject_check_deferred_until", { withTimezone: true }),
+  /**
    * A friend's photo, uploaded for Someone Else (migration 0179, plan
    * PLAN_OVERHYPE_WHO.md): 'friend', or NULL for every other upload. A friend's
    * photo is used for that Overhype only, never listed, and cleaned up once it

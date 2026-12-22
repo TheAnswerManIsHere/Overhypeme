@@ -1,67 +1,16 @@
 /**
- * Budget Gate
+ * @purpose A member's own cost history: what each AI submission made for them cost, one row each, kept 13 months, and the counter of rows that could not be written
+ * @subsystem cost-ledger
  *
- * Pre-generation budget check and post-generation cost ledger recording.
- * The limit is a backstop that follows the credits an account has been
- * granted (`CODE_SETTINGS.budgetPerCreditCeilingUsd` per credit, against the spend on
- * record, kept 13 months; launch Phase 7), the same rule for every account; an admin is exempt and a per-user
- * override replaces it. Its figure is set in code.
- *
- * `checkBudget` FAILS CLOSED: if the check itself cannot complete, it throws
- * `BudgetGateError` rather than granting the generation. It previously
- * returned `{ allowed: true, limit: Infinity }` on any internal error, which
- * lifted the spend ceiling for the duration of a database hiccup and made it
- * the only permission function in this codebase that failed open (#409).
+ * A record, not a limit: nothing is refused from it. The per-Hypium block that
+ * read it was retired by Issue #2071 (`costLedger/accountStop.ts` is the
+ * account's daily stop, read from its own table).
  */
 
 import { db } from "@workspace/db";
-import { creditLedgerTable, userGenerationCostsTable, usersTable } from "@workspace/db/schema";
-import { eq, sql } from "drizzle-orm";
-import { CODE_SETTINGS } from "./codeSettings";
+import { userGenerationCostsTable } from "@workspace/db/schema";
+import { sql } from "drizzle-orm";
 import { logger } from "./logger";
-import { isRealAdminRow } from "./adminIdentity";
-
-export interface BudgetStatus {
-  allowed: boolean;
-  currentSpend: number;
-  limit: number;
-  remainingBudget: number;
-}
-
-/**
- * Thrown when a generation job would exceed the user's period budget.
- * Catch this in route handlers to return HTTP 429.
- */
-export class BudgetExceededError extends Error {
-  public readonly budgetStatus: BudgetStatus;
-  public readonly upgradePath: string;
-  constructor(status: BudgetStatus, upgradePath = "/upgrade") {
-    super("BUDGET_EXCEEDED");
-    this.name = "BudgetExceededError";
-    this.budgetStatus = status;
-    this.upgradePath = upgradePath;
-  }
-}
-
-/**
- * Thrown when the budget check itself could not complete — a config read,
- * tier lookup, or ledger sum failed.
- *
- * This is NOT "you are out of budget"; it means we could not determine
- * whether you are. Callers must deny the generation and surface a retry-able
- * error, and must never conflate it with `BudgetExceededError`, which is a
- * definitive over-limit answer that should send the user to the upgrade path.
- *
- * The message is deliberately user-safe and carries no internals: it reaches
- * end users verbatim through the async job paths, which surface `err.message`
- * as the failure reason. The underlying error travels in `cause` for logs.
- */
-export class BudgetGateError extends Error {
-  constructor(cause: unknown) {
-    super("Budget check unavailable. Please try again.", { cause });
-    this.name = "BudgetGateError";
-  }
-}
 
 export interface RecordCostParams {
   userId: string;
@@ -84,113 +33,6 @@ export interface RecordCostParams {
   isEstimated: boolean;
 }
 
-let perCreditCeilingForTest: number | null = null;
-
-/** Test seam: replaces the per-credit ceiling from code until reset with `null`. */
-export function __setPerCreditCeilingForTest(value: number | null): void {
-  perCreditCeilingForTest = value;
-}
-
-/**
- * Check whether a user has budget remaining for a proposed generation cost.
- *
- * Fails CLOSED: throws `BudgetGateError` if the check cannot complete.
- * Determining spend is a precondition for spending money, so a gate that
- * cannot answer denies rather than grants.
- *
- * `proposedCost` may be a number or a thunk. Pass a THUNK when determining the
- * cost is itself expensive or fallible — it is invoked only after the admin
- * exemption, so an exempt admin never triggers a lookup their request does not
- * need, and a failure in that lookup cannot deny them. A thunk that throws is
- * caught by this function's own handler and surfaces as `BudgetGateError`,
- * which is the correct classification: the cost could not be determined, so
- * the check could not complete. That is NOT the same as being over limit, and
- * callers must keep treating the two differently (#409).
- */
-export async function checkBudget(
-  userId: string,
-  proposedCost: number | (() => Promise<number>),
-): Promise<BudgetStatus> {
-  try {
-    // Look up user tier and per-user override
-    const [user] = await db
-      // Effective tier: this decides which SPENDING limit applies, from its
-      // own select, so it bypasses the authMiddleware chokepoint too.
-      .select({
-        id: usersTable.id,
-        email: usersTable.email,
-        emailVerifiedAt: usersTable.emailVerifiedAt,
-        isAdmin: usersTable.isAdmin,
-        monthlyGenerationLimitOverrideUsd: usersTable.monthlyGenerationLimitOverrideUsd,
-      })
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .limit(1);
-
-    // The canonical three-mechanism check, not the raw column — an env- or
-    // bootstrap-granted admin (no `is_admin` row) was silently paying like a
-    // regular user. Round 2 of PR #425's review caught this.
-    const isAdmin = !!user && isRealAdminRow(user);
-
-    // Admins are exempt from budget limits — resolved before any config read,
-    // so a transient config-read failure never denies an admin who doesn't
-    // need the limit at all.
-    if (isAdmin) {
-      return { allowed: true, currentSpend: 0, limit: Infinity, remainingBudget: Infinity };
-    }
-
-    // Resolve the proposed cost only now, AFTER the exemption. A caller whose
-    // cost is itself expensive or fallible to determine passes a thunk rather
-    // than a number, so an exempt admin never pays for — or gets denied by —
-    // a lookup their request does not need. Round 4 of PR #474's review caught
-    // the eager form: `checkBudget(userId, await resolveCost())` evaluates its
-    // argument before this function is entered, so a throwing resolver
-    // preempted the exemption above and rejected admins outright.
-    const proposedCostUsd = typeof proposedCost === "function" ? await proposedCost() : proposedCost;
-
-    // One rule for every account (launch Phase 7, plan
-    // PLAN_PHASE7_IMAGE_OFFERING.md §2): the engine dollars an account may
-    // cause IN TOTAL are bounded by the credits it has ever been granted times
-    // a per-credit ceiling. A fixed per-tier monthly figure would stop someone
-    // using credits they bought (credits never expire), and make membership
-    // the gate again. A returned credit adds no allowance (only grant rows
-    // count), so a picture that keeps failing cannot keep spending. The
-    // per-credit ceiling is set in code (Issue #1707: the Configuration page
-    // is gone, and suspension and the AI pause cover a runaway account).
-    const perCreditCeiling = perCreditCeilingForTest ?? CODE_SETTINGS.budgetPerCreditCeilingUsd;
-    const [[{ granted }], [{ total }]] = await Promise.all([
-      db
-        .select({ granted: sql<string>`COALESCE(SUM(${creditLedgerTable.credits}), 0)` })
-        .from(creditLedgerTable)
-        .where(sql`${creditLedgerTable.userId} = ${userId} AND ${creditLedgerTable.lotId} IS NULL`),
-      // This account's recorded spend: every cost row on record, which the
-      // retention job keeps 13 months (dataLifecycle.ts). Not a lifetime total
-      // once rows age out; whether it should be is open (PR #1300).
-      db
-        .select({ total: sql<string>`COALESCE(SUM(${userGenerationCostsTable.computedCostUsd}), 0)` })
-        .from(userGenerationCostsTable)
-        .where(sql`${userGenerationCostsTable.userId} = ${userId}`),
-    ]);
-    const creditAllowance = parseFloat(granted ?? "0") * perCreditCeiling;
-    const perUserOverride = user?.monthlyGenerationLimitOverrideUsd != null
-      ? parseFloat(String(user.monthlyGenerationLimitOverrideUsd))
-      : null;
-    const limit = (perUserOverride !== null && !isNaN(perUserOverride))
-      ? perUserOverride
-      : creditAllowance;
-
-    const currentSpend = parseFloat(total ?? "0");
-    const remainingBudget = Math.max(0, limit - currentSpend);
-    const allowed = currentSpend + proposedCostUsd <= limit;
-
-    return { allowed, currentSpend, limit, remainingBudget };
-  } catch (err) {
-    // Fail closed (#409). A gate that cannot determine spend must not grant it.
-    logger.error({ err, userId }, "[budgetGate] checkBudget failed — denying generation");
-    throw new BudgetGateError(err);
-  }
-}
-
 /**
  * Record a completed generation job's cost into the ledger.
  * Call this AFTER a successful fal.ai call — not before.
@@ -198,9 +40,8 @@ export async function checkBudget(
  * the user's generation here would punish them for our bookkeeping.
  *
  * A swallowed failure is NOT harmless, and the plan is explicit that this is
- * accepted rather than solved (David, 2026-08-17): the enforcement SUM stays
- * permanently low, so the ceiling is measured against an understated total from
- * that moment on. `noteLedgerWriteFailure` is what makes that visible instead
+ * accepted rather than solved (David, 2026-08-17): the member's recorded cost
+ * stays permanently low from that moment on. `noteLedgerWriteFailure` is what makes that visible instead
  * of silent — it does not make it correct.
  */
 export async function recordCost(params: RecordCostParams): Promise<void> {
@@ -222,7 +63,7 @@ export async function recordCost(params: RecordCostParams): Promise<void> {
   } catch (err) {
     logger.warn(
       { err, userId: params.userId, jobType: params.jobType, endpointId: params.endpointId },
-      "[budgetGate] recordCost failed (non-fatal) — this user's recorded spend is now permanently understated",
+      "[memberCosts] recordCost failed (non-fatal) — this user's recorded spend is now permanently understated",
     );
     // NOT awaited. The bounds inside `noteLedgerWriteFailure` cover the SQL,
     // but `db.transaction` first waits for a client from the shared pool, and
@@ -306,7 +147,7 @@ export async function noteLedgerWriteFailure(): Promise<void> {
           -- preserve. min_value 0 additionally refuses a negative count.
           ('ledger_write_failures', '1', 'integer',
            'Lost ledger writes',
-           'Count of generation-cost rows that could not be written. Each one permanently understates that user''s recorded spend, so the ceiling binds against a low total. Non-zero warrants investigation.',
+           'Count of generation-cost rows that could not be written. Each one permanently understates that user''s recorded spend. Non-zero warrants investigation.',
            0, false),
           ('ledger_write_failure_last_at', now()::text, 'string',
            'Last lost ledger write',
@@ -337,6 +178,6 @@ export async function noteLedgerWriteFailure(): Promise<void> {
   } catch (err) {
     // The floor. See the doc comment: this failing is an expected outcome of
     // the failure it reports, not a defect to guard against.
-    logger.warn({ err }, "[budgetGate] could not record the ledger-write failure counter");
+    logger.warn({ err }, "[memberCosts] could not record the ledger-write failure counter");
   }
 }

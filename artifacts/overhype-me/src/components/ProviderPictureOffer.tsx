@@ -11,7 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { usePhotoConfirmation } from "@/components/PhotoConfirmationProvider";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { AI_PAUSED_LINE } from "@/lib/failure-copy";
-import { PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
+import { AI_ACCOUNT_REFUSALS, PHOTO_TOO_SMALL_MESSAGE, isAiAccountRefusal } from "@workspace/api-zod";
 
 const OFFER = "/api/users/me/provider-picture-offer";
 const TITLE = "Use your Google picture as your photo?";
@@ -70,6 +70,9 @@ export function ProviderPictureOffer() {
           // Paid AI work is paused (#1928): the picture's safety check cannot
           // run, so it waits; the server keeps the offer for after the resume.
           toast({ title: "Your Google picture isn't added yet.", description: AI_PAUSED_LINE });
+        } else if (isAiAccountRefusal(result.outcome)) {
+          // This account's own AI work is stopped (Issue #2071): the offer is kept, as for a pause.
+          toast({ title: "Your Google picture isn't added yet.", description: AI_ACCOUNT_REFUSALS[result.outcome] });
         } else if (result.outcome === "too_small") {
           // The picture Google sent is under the minimum (plan PLAN_MIN_PHOTO_SIZE.md).
           couldNotUse(`${PHOTO_TOO_SMALL_MESSAGE} You can upload one from your profile.`);

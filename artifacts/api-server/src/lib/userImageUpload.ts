@@ -16,14 +16,15 @@ import { isArachnidFailOpen, scanFaceSource } from "./moderation/arachnid";
 import { quarantineImage } from "./moderation/quarantine";
 import { checkUploadRateLimit } from "./moderation/uploadRateLimit";
 import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from "./moderation/nsfwClassifier";
-import { AI_PAUSED_CODE, AI_PAUSED_MEMBER_MESSAGE, currentPauseRefusal, isAiPaused } from "./costLedger/pause";
+import { aiPauseReasonOf, memberRefusalFor, type AiRefusalReason } from "./costLedger/pause";
+import { aiRefusal } from "./costLedger/accountStop";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { finishAndStore, storedObjectPath } from "./provenance/records";
 import { requestCopies } from "./pictureCopies/work";
 import { checkConfirmationVersion, recordPhotoConfirmation, sendRefusal } from "./photoConfirmation";
 import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
-import { withCostKind } from "./costLedger/context";
+import { withCostContext } from "./costLedger/context";
 import { reserveHeicSlot, type HeicSlot } from "./heicToJpeg";
 import { admitUpload, alertAdmitted, enterCopyBoundary } from "./reports/copyMatching";
 import { stripJpegEmbeddedData } from "./jpegEmbeddedData";
@@ -443,7 +444,7 @@ async function runNsfwClassifier(
     const classifierUrl = await uploadForClassifier(blob);
     // The NSFW opt-in is withdrawn until adult content ships (launch Phase 5,
     // S13): a flagged upload is rejected whatever the account's old column says.
-    const decision = await withCostKind("safety_check", () => classifyAndDecide(classifierUrl, { nsfwModeEnabled: false }));
+    const decision = await withCostContext({ kind: "safety_check", accountId: req.user!.id }, () => classifyAndDecide(classifierUrl, { nsfwModeEnabled: false }));
     if (decision.outcome === "reject") {
       try {
         await quarantineImage({
@@ -466,7 +467,7 @@ async function runNsfwClassifier(
       res.status(422).json(memberRefusal(GENERIC_REJECT_MESSAGE));
       return { state: "rejected" };
     }
-    if (decision.outcome === "paused") return refuseWhilePaused(req, res);
+    if (decision.outcome === "paused") return refuseWhilePaused(req, res, decision.reason);
     if (decision.outcome === "error") {
       const failOpen = await isNsfwClassifierFailOpen();
       if (failOpen) {
@@ -488,7 +489,8 @@ async function runNsfwClassifier(
     // The pause is never "could not classify, fail open" (launch Phase 11, increment 4):
     // a step the pause does not itself refuse (the copy to the classifier's
     // storage) can fail while paused, so the pause is asked before failing open.
-    if (isAiPaused(err) || (await currentPauseRefusal()) != null) return refuseWhilePaused(req, res);
+    const reason = aiPauseReasonOf(err) ?? (await aiRefusal(req.user!.id));
+    if (reason) return refuseWhilePaused(req, res, reason);
     const failOpen = await isNsfwClassifierFailOpen();
     if (failOpen) {
       req.log.warn({ err }, "[user-upload] NSFW classifier step failed — failing open by config");
@@ -501,13 +503,14 @@ async function runNsfwClassifier(
 }
 
 /**
- * Paid AI work is paused (the stop or the tripwire): the upload's safety check
- * could not run, so the upload is refused, never let through unchecked,
+ * Paid AI work is paused, or this account's is stopped: the upload's safety check
+ * cannot run, so the upload is refused, never let through unchecked,
  * whatever `nsfw_classifier_fail_open` says.
  */
-function refuseWhilePaused(req: Request, res: Response): { state: "rejected" } {
-  req.log.warn("[user-upload] paid AI work is paused — the upload's safety check cannot run, so the upload is refused");
-  res.status(503).json({ error: AI_PAUSED_MEMBER_MESSAGE, code: AI_PAUSED_CODE });
+function refuseWhilePaused(req: Request, res: Response, reason: AiRefusalReason): { state: "rejected" } {
+  req.log.warn({ reason }, "[user-upload] paid AI work is paused — the upload's safety check cannot run, so the upload is refused");
+  const { code, message } = memberRefusalFor(reason);
+  res.status(503).json({ error: message, code });
   return { state: "rejected" };
 }
 
@@ -621,6 +624,15 @@ export async function processAndStoreUserUpload(
     return null;
   }
   const claimed = screened.variant === "meme" ? screened.claimed : null;
+
+  // Every upload needs a safety check. One that cannot run is refused here,
+  // before the photo uses a place in the daily allowance (Issue #2071).
+  const { getFalApiKey } = await import("./falClient");
+  const refused = getFalApiKey() ? await aiRefusal(req.user.id) : null;
+  if (refused) {
+    refuseWhilePaused(req, res, refused);
+    return null;
+  }
 
   // A HEIC needs one of the converter's two slots. It is taken before the
   // allowance is counted, so a member told "busy, try again" keeps that upload;

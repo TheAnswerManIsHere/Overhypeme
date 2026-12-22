@@ -17,7 +17,7 @@ const FIELD_WORDS: Record<string, string> = {
   adminNotifications: "Admin alert emails",
   disputeNotifications: "Dispute alert emails",
   mayTestPurchase: "May make test purchases",
-  monthlyGenerationLimitOverrideUsd: "Monthly AI limit (USD)",
+  monthlyGenerationLimitOverrideUsd: "Daily AI stop (USD)",
   dateOfBirth: "Date of birth",
   emailVerifiedAt: "Email verified",
   subscribed: "Subscribed",

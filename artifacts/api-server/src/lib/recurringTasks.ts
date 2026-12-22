@@ -255,7 +255,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "ai_tripwire",
-    label: "AI tripwire (pauses paid AI work when a day's unpaid AI spending passes its level)",
+    label: "Daily AI spending checks (the site's warning and pause, and each account's ring and stop)",
     site: "index.ts",
     cadenceMs: () => MINUTE,
     firstRunMs: MINUTE,

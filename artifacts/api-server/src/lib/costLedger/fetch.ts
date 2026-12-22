@@ -26,7 +26,7 @@
 import type { AiCostBasis, AiCostOutcome, AiCostProvider } from "@workspace/db/schema";
 import { currentCostContext } from "./context";
 import { markRequestRefused, recordSubmission, track } from "./record";
-import { assertAiNotPaused } from "./pause";
+import { assertAiAllowed } from "./accountStop";
 import { logger } from "../logger";
 
 export interface PricedCost {
@@ -206,14 +206,15 @@ export function ledgerFetch(base: Fetch = globalThis.fetch.bind(globalThis)): Fe
 }
 
 /**
- * Refuse a new paid submission while AI is paused (plan, *The pause*). A
+ * Refuse a new paid submission while AI is paused (plan, *The pause*), or while
+ * the account it is for is stopped for the day (Issue #2071). A
  * render's request row, written before it is sent, is marked refused before
  * the refusal is thrown; a mark that cannot be written leaves the row for the
  * repair to record as uncertain, which errs towards the tripwire.
  */
 export async function refuseIfPaused(): Promise<void> {
   try {
-    await assertAiNotPaused();
+    await assertAiAllowed();
   } catch (err) {
     const requestId = currentCostContext().generationRequestId;
     if (requestId != null) {

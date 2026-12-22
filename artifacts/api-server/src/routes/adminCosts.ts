@@ -10,6 +10,7 @@
  *   DELETE /admin/costs/entries/:id                  — remove a cost entered by mistake
  *   PUT    /admin/costs/shares                       — set a vendor's share from a month on
  *   GET    /admin/costs/pause                        — the AI pause: state, level, today's unpaid spending (increment 4)
+ *   GET    /admin/costs/accounts-today               — accounts at $5 or more of uncovered AI spending today (Issue #2071)
  *   POST   /admin/costs/pause/stop                   — the stop: pause every new paid AI call
  *   POST   /admin/costs/pause/resume                 — resume; a tripwire pause re-arms one level higher
  *   PUT    /admin/costs/pause/level                  — set the tripwire's level (USD of unpaid spending a day)
@@ -30,6 +31,7 @@ import { recomputeOpenDays } from "../lib/costLedger/upkeep";
 import { z } from "zod";
 import { COST_CATEGORIES, VENDOR_COST_ENTRY_TYPES, VENDOR_COST_PERIODS } from "@workspace/db/schema";
 import { bounded, text, idParams } from "../lib/adminInputBounds";
+import { ACCOUNT_WARNING_USD, accountsToday } from "../lib/costLedger/accountStop";
 import { MAX_UNPAID_LEVEL_USD, MIN_UNPAID_LEVEL_USD, readPauseStatus, resumeAi, setUnpaidLevel, stopAi } from "../lib/costLedger/pause";
 import {
   CostEntryError,
@@ -169,6 +171,16 @@ router.get("/admin/costs/pause", requireAdmin, bounded(), async (_req: Request, 
   } catch (err) {
     logger.error({ err }, "[costs] the pause could not be read");
     res.status(500).json({ error: "Whether AI is paused could not be read. Try again in a moment." });
+  }
+});
+
+/** Today's accounts at $5 or more of uncovered AI spending (Issue #2071). */
+router.get("/admin/costs/accounts-today", requireAdmin, bounded(), async (_req: Request, res: Response) => {
+  try {
+    res.json({ warningUsd: ACCOUNT_WARNING_USD, accounts: await accountsToday() });
+  } catch (err) {
+    logger.error({ err }, "[costs] today's accounts could not be read");
+    res.status(500).json({ error: "Today's accounts could not be read. Try again in a moment." });
   }
 });
 

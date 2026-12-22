@@ -36,6 +36,8 @@ describe("the words when Max it can't start", () => {
   });
   it("says a paused one is for a moment, and an Overhype whose fact is off can't be maxed", () => {
     expect(maxItUnavailableLine("ai_paused", null, allowance)).toContain("paused");
+    expect(maxItUnavailableLine("ai_account_stopped", null, allowance)).toContain("paused until tomorrow");
+    expect(maxItUnavailableLine("ai_account_off", null, allowance)).toContain("turned off for your account");
     expect(maxItUnavailableLine("not_available", null, allowance)).toContain("fact is off the site");
   });
 });

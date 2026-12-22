@@ -27,7 +27,7 @@ import {
 import { getViewerReactions, holdsCounted, reactionFields, ownsItem } from "../lib/reactions";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
-import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
+import { isAiAccountRefusal, GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
 import { sendEmail, buildEmailChangeVerificationEmail, buildEmailChangeRequestedEmail } from "../lib/email";
 import { VERIFY_TTL_MS, newLinkToken } from "../lib/accountEmails";
 import { cancelEmailChange, startEmailChange } from "../lib/emailChange";
@@ -808,7 +808,7 @@ router.post("/users/me/provider-picture-offer", async (req: Request, res: Respon
   const outcome = await copyProviderPictureIn(req.user.id, picture, offerPictureFetcher(), { confirmation: req.body.version });
   // Paid AI work paused under the copy (#1928): the offer is put back, so it is
   // made again once the pause lifts, as the paused line's "try again later" says.
-  if (outcome === "paused" && req.authSessionId) await returnProviderPicture(req.authSessionId, picture);
+  if ((outcome === "paused" || isAiAccountRefusal(outcome)) && req.authSessionId) await returnProviderPicture(req.authSessionId, picture);
   res.json({ outcome });
 });
 

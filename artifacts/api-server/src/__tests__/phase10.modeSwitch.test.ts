@@ -58,8 +58,6 @@ import {
   getStripePublishableKey, getStripeSecretKey, getStripeSync, getVerifiedStripeClient, invalidateStripeSync,
 } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
-import { checkBudget } from "../lib/budgetGate.js";
-import { CODE_SETTINGS } from "../lib/codeSettings.js";
 import { clearStripeEnv, setStoredMode, stubAccountRetriever, withEnv } from "./helpers/stripeGuardHarness.js";
 
 const RUN = randomUUID().slice(0, 6);
@@ -315,21 +313,13 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
       assert.equal(await ledgerRows(u), rows);
     });
 
-    it("a tester with heavy recorded test spending who buys a live pack can make a picture", async () => {
+    it("a tester who spent every test credit and buys a live pack can make a picture", async () => {
       const u = await user();
       await buy(u, 40, TEST, TEST);
       await spend(u, 40);
-      // Every dollar the test credits allowed, recorded: the per-account backstop is not split by mode (2026-11-25).
-      const perCredit = CODE_SETTINGS.budgetPerCreditCeilingUsd; // set in code (Issue #1707)
-      await db.insert(userGenerationCostsTable).values({
-        userId: u, jobType: "image", endpointId: "fal-ai/test/phase10", unitPriceAtCreation: "0.01", billingUnits: "1",
-        computedCostUsd: String(40 * perCredit), pricingFetchedAt: new Date(),
-      });
       stored = LIVE;
       await buy(u, 30, LIVE, LIVE);
       assert.equal((await view(u, LIVE)).balance, 30);
-      const status = await checkBudget(u, 0.05);
-      assert.equal(status.allowed, true, "the live pack's credits add their allowance to the recorded spend");
       await spend(u, 1);
       assert.equal((await view(u, LIVE)).balance, 29);
     });

@@ -7,6 +7,7 @@
  * share, so an Overhype that finishes in one place is re-read in the others.
  */
 import type { AspectRatio } from "@/components/meme-builder/types";
+import type { AiAccountRefusalCode } from "@workspace/api-zod";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import type { VisibilityCopy } from "@/components/meme-builder/copy";
@@ -161,7 +162,8 @@ export function fetchMemberPicture(attemptId: number): Promise<{ picture: Member
 export type StoredSubjectCheck =
   | { state: "checked"; subject: "person" | "pet" }
   | { state: "checked"; subject: "unusable"; reason: string }
-  | { state: "pending" }
+  /** `waitingUntil`: not running; the account's AI work is stopped until then (Issue #2071). */
+  | { state: "pending"; waitingUntil?: string }
   | { state: "failed"; lasting?: true }
   | { state: "unchecked" };
 
@@ -251,7 +253,7 @@ export interface OverhypeView {
 
 /** Why "Max it" cannot start now: the server's reasons (`lib/enlargements/start.ts`). */
 export type MaxItReason =
-  | "not_found" | "not_entitled" | "not_available" | "over_limit" | "ai_paused"
+  | "not_found" | "not_entitled" | "not_available" | "over_limit" | "ai_paused" | AiAccountRefusalCode
   | "off" | "location" | "account"
   // The size rule (PLAN_PHASE17_MEME_MAXIT.md D3; Q5: 2, Q101: 1, Q108: 1).
   | "too_small" | "not_needed" | "not_needed_final"

@@ -7,17 +7,17 @@ import { classifyAndDecide, DEFAULT_NSFW_ENDPOINT, isNsfwClassifierFailOpen } fr
 import { quarantineImage } from "../moderation/quarantine";
 import { getFalApiKey } from "../falClient";
 import { logger } from "../logger";
-import { gateMemberCall } from "./spend";
-import { recordCost } from "../budgetGate";
+import { recordCost } from "../memberCosts";
 import { withCostContext, type CostKind } from "../costLedger/context";
+import type { AiRefusalReason } from "../costLedger/pause";
 
 type OutputCheckOutcome =
   | { outcome: "pass" }
   | { outcome: "refused" }
   /** The check could not run and is configured to fail closed: the caller retries. */
   | { outcome: "unavailable"; message: string }
-  /** Paid AI work is paused: the check could not run, so the picture is withheld (never fail-open) and the caller ends it. */
-  | { outcome: "paused" };
+  /** Paid AI work is paused, for the site or for this account: the check could not run, so the picture is withheld (never fail-open) and the caller ends it. */
+  | { outcome: "paused"; reason: AiRefusalReason };
 
 type Classifier = (imageUrl: string) => ReturnType<typeof classifyAndDecide>;
 // A member picture's output check is part of what the picture costs (launch
@@ -37,7 +37,7 @@ export function __setOutputClassifierForTest(fn: Classifier | null): void {
   keyPresent = fn ? () => true : defaultKeyPresent;
 }
 
-/** The classifier's cost per call, for the gate and the ledger: a fraction of a cent, recorded as an estimate. */
+/** The classifier's cost per call, for the member's cost history: a fraction of a cent, recorded as an estimate. */
 export const CLASSIFIER_CALL_USD = 0.001;
 
 export async function checkMemberPictureOutput(args: {
@@ -55,12 +55,11 @@ export async function checkMemberPictureOutput(args: {
     logger.warn({ attemptId: args.attemptId }, "[memberPictures] no fal key; the output check is skipped");
     return { outcome: "pass" };
   }
-  await gateMemberCall(args.userId, { endpointId: DEFAULT_NSFW_ENDPOINT, estimatedCostUsdPerCall: CLASSIFIER_CALL_USD });
   // Uncovered whoever paid for the picture (Issue #2071): a check is the site's
   // own cost, counted against the account whose picture it is.
   const decision = await withCostContext({ kind: args.costKind ?? "member_picture", funding: "unpaid", accountId: args.userId }, () => classify(args.imageUrl));
   // Refused before it was sent: nothing was paid, and nothing passes unchecked.
-  if (decision.outcome === "paused") return { outcome: "paused" };
+  if (decision.outcome === "paused") return { outcome: "paused", reason: decision.reason };
   if (decision.outcome !== "error") {
     await recordCost({
       userId: args.userId, jobType: "image", endpointId: DEFAULT_NSFW_ENDPOINT,

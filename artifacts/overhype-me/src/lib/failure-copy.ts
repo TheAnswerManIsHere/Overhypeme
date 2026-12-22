@@ -4,6 +4,7 @@
  */
 import { READ_ONLY_REFUSED_FULL, isReadOnlyAnswer } from "@/lib/readOnlyCopy";
 import { HYPIUM } from "@/lib/creditWord";
+import { AI_ACCOUNT_REFUSALS } from "@workspace/api-zod";
 
 /** What can be told apart about a failure. Never carries server prose except `memberMessage`. */
 export interface Failure {
@@ -88,6 +89,8 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   // Pictures, photos and memes.
   AI_PAUSED: AI_PAUSED_LINE,
   ai_paused: AI_PAUSED_LINE,
+  // This account's own daily stop, or its AI work turned off (Issue #2071).
+  ...AI_ACCOUNT_REFUSALS,
   photo_confirmation_required: "Confirm this photo before using it.",
   photo_confirmation_outdated: "The photo confirmation changed since this page loaded. Reload and confirm it again.",
   photo_unusable: "We can't use this photo. Try a photo with one clear face or pet.",

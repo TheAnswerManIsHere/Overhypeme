@@ -88,7 +88,6 @@ describe("migration 0224: the Configuration page's three settings move into code
     for (const [key, value] of Object.entries(MOVED_SETTINGS_0224)) assert.equal(value, PRODUCTION_CONFIG[key], key);
     assert.equal(CODE_SETTINGS.uploadDailyLimitFree, 20);
     assert.equal(CODE_SETTINGS.uploadDailyLimitPaying, 200);
-    assert.equal(CODE_SETTINGS.budgetPerCreditCeilingUsd, 0.3);
   });
 
   it("lists exactly the registry's moved keys, at the registry's values", () => {

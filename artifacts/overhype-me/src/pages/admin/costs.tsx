@@ -18,6 +18,7 @@ import { formatAmount } from "@/components/subscriptionHelpers";
 import { usd } from "./costsFormat";
 import { CATEGORY_LABELS, VendorLedger, type EntryView, type LedgerReport, type ShareView } from "./costsVendors";
 import { AiPausePanel } from "./costsPause";
+import { AccountsTodayPanel } from "./costsAccounts";
 
 type Period = { from: string; to: string };
 
@@ -289,6 +290,7 @@ export default function AdminCosts() {
 
         {/* The AI pause: the stop, the warning, the pause figure (increment 4) */}
         <AiPausePanel />
+        <AccountsTodayPanel />
 
         {/* Headline */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="costs-headline">

@@ -157,7 +157,7 @@ we've sequenced for later.
   decision #4, and reconciliation remains unbuilt. Original entry kept below for
   the reasoning.
 
-  - **What.** `budgetGate.recordCost` catches and logs at WARN, deliberately —
+  - **What.** `memberCosts.recordCost` catches and logs at WARN, deliberately —
     it runs *after* a successful fal call, so throwing would fail a generation
     the user has already been charged compute for. The consequence is that a
     persistent ledger-write failure means spend accumulates while recorded

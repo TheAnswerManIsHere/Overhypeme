@@ -27,7 +27,8 @@
 // Through the shared facade, so the AI double and the recorder reach this call too.
 import { fal } from "../falClient";
 import { logger } from "../logger";
-import { currentPauseRefusal, isAiPaused } from "../costLedger/pause";
+import { aiPauseReasonOf, type AiRefusalReason } from "../costLedger/pause";
+import { aiRefusal } from "../costLedger/accountStop";
 import { CODE_SETTINGS } from "../codeSettings";
 
 export const DEFAULT_NSFW_ENDPOINT = "fal-ai/imageutils/nsfw";
@@ -156,11 +157,11 @@ export type NsfwDecision =
   | { outcome: "reject"; score: number; model: string; raw: unknown }
   | { outcome: "error"; message: string }
   /**
-   * Paid AI work is paused (launch Phase 11, increment 4): the check could not
+   * Paid AI work is paused, for the site or for this account: the check could not
    * run. Never an "error": fail-open may let an error through, and a pause
    * must never let anything through unchecked. Every caller refuses its subject.
    */
-  | { outcome: "paused" };
+  | { outcome: "paused"; reason: AiRefusalReason };
 
 /**
  * Run classifier and apply the decision matrix. Callers pass
@@ -179,7 +180,8 @@ export async function classifyAndDecide(
     // included, so a slow read can lose to the timer. An error is what
     // fail-open lets through; a pause — or a state this server cannot
     // confirm — never is. Not bounded by a deadline: a slow read only delays.
-    if (isAiPaused(err) || (await currentPauseRefusal()) != null) return { outcome: "paused" };
+    const reason = aiPauseReasonOf(err) ?? (await aiRefusal());
+    if (reason) return { outcome: "paused", reason };
     const message = err instanceof Error ? err.message : String(err);
     return { outcome: "error", message };
   }

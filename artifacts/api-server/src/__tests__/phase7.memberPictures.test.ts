@@ -34,6 +34,7 @@ import {
 } from "@workspace/db/schema";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
+import { refuseIfPaused } from "../lib/costLedger/fetch.js";
 import { requestMemberPicture, MemberPictureError, type MemberPictureCommand } from "../lib/memberPictures/command.js";
 import { SOMEONE_TICK } from "../lib/photoConfirmationWording.js";
 import { LIKENESS_RULE } from "../lib/imagePrompt/likenessRule.js";
@@ -140,6 +141,7 @@ async function draw(attemptId: number, answer: (endpoint: string) => Answer = ()
   const answers = new Map<string, Answer>();
   __setRenderFalForTest({
     async submit(endpoint) {
+      await refuseIfPaused(); // as the seam under the real transport does
       calls.push(endpoint);
       const a = answer(endpoint);
       if (a instanceof Error) throw a;
@@ -334,21 +336,18 @@ describe("Phase 7 inc 2: one command, one picture", () => {
     assert.equal(await costRows(), before, "and records no cost");
   });
 
-  it("once recorded spend reaches the allowance, the next command is refused before the vision check runs", async () => {
+  it("recorded spend far past the old per-Hypium figure refuses nothing (Issue #2071, PI-1)", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     await db.insert(userGenerationCostsTable).values({
-      userId, jobType: "image", endpointId: "t", unitPriceAtCreation: "0.30", billingUnits: 1, computedCostUsd: "0.30",
+      userId, jobType: "image", endpointId: "t", unitPriceAtCreation: "9.00", billingUnits: 1, computedCostUsd: "9.00",
       pricingFetchedAt: new Date(), jobReferenceId: `t-spent-${userId}`, isEstimated: true,
     } as never);
-    let checks = 0;
-    __setTier3ForTest(async () => { checks++; return { ...PERSON } as never; });
-    await assert.rejects(requestMemberPicture(await command(userId, factId)), (e: unknown) => e instanceof MemberPictureError && e.code === "temporarily_unavailable");
-    assert.equal(checks, 0);
-    assert.equal(await creditBalance(userId), 1, "nothing spent");
+    assert.equal((await requestMemberPicture(await command(userId, factId))).created, true);
+    assert.equal(await creditBalance(userId), 0);
   });
 
-  it("the photo check passes the gate and its cost is recorded once per photo", async () => {
+  it("the photo check's cost is recorded once per photo", async () => {
     const userId = await newMember(3);
     const { factId } = await liveFact();
     const key = await photos.seed(userId);
@@ -410,11 +409,11 @@ describe("Phase 7 inc 2: refusals, before anything is spent", () => {
     assert.equal(await creditBalance(userId), 1);
   });
 
-  it("the spend backstop", async () => {
+  it("this account's AI work turned off (Issue #2071)", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     await db.update(usersTable).set({ monthlyGenerationLimitOverrideUsd: "0" }).where(eq(usersTable.id, userId));
-    await refusedWith(requestMemberPicture(await command(userId, factId)), "temporarily_unavailable");
+    await refusedWith(requestMemberPicture(await command(userId, factId)), "ai_account_off");
     assert.equal(await creditBalance(userId), 1);
   });
 
@@ -502,7 +501,7 @@ describe("Phase 7 inc 2: every failure returns the credit", () => {
     assert.equal(q.length, 1);
   });
 
-  it("the spend backstop at the engine submission ends it 'temporarily unavailable' and returns the credit", async () => {
+  it("its account stopped before the engine submission: it ends in its own words and returns the credit (Issue #2071)", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const { attemptId } = await requestMemberPicture(await command(userId, factId));
@@ -511,7 +510,7 @@ describe("Phase 7 inc 2: every failure returns the credit", () => {
     const { out, calls } = await draw(attemptId);
     assert.equal(out.ok, false);
     assert.deepEqual(calls, [], "no engine call");
-    assert.equal((await attempt(attemptId)).errorCode, "spend_backstop");
+    assert.equal((await attempt(attemptId)).errorCode, "ai_account_stopped");
     await assertSettled(attemptId, "returned");
   });
 

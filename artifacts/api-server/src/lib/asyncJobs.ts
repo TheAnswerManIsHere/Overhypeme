@@ -31,7 +31,8 @@ import {
 import { logger } from "./logger";
 import { JobInvocation, LEASE_INTERVAL, ownedBy, runAsInvocation } from "./jobFence";
 import { runWithJobCostContext, storableCostContext } from "./costLedger/context";
-import { aiPauseReasonOf, currentPauseRefusal, endedByPause, watchForPause } from "./costLedger/pause";
+import { currentPauseRefusal, endedByPause, isAccountReason, watchForPause, type AiRefusalReason } from "./costLedger/pause";
+import { nextUtcDay } from "./costLedger/record";
 import {
   WORKER_INSTANCE_ID,
   stampLaneScheduled,
@@ -613,6 +614,7 @@ async function processClaimedJob(
   // Set at registration with the handler, so present whenever the handler is.
   const limitMs = SETTINGS_OF_QUEUE.get(row.queue)!.executionLimitMs;
   let limitTimer: NodeJS.Timeout | undefined;
+  const startedAt = new Date();
 
   try {
     // The handler is responsible for not throwing; if it does, we treat it as a
@@ -632,7 +634,7 @@ async function processClaimedJob(
       // unless it ended itself because of the pause (a member's picture,
       // which returns its credit rather than wait a pause of unknown length).
       if (watched.metPause && !endedByPause(result)) {
-        return { paused: true, reason: watched.outcome.status === "rejected" ? aiPauseReasonOf(watched.outcome.reason) : null };
+        return { paused: true, reason: watched.reason };
       }
       return result;
     });
@@ -644,7 +646,7 @@ async function processClaimedJob(
 
     const raced = await Promise.race([run, limit]);
     if (raced !== "limit" && "paused" in raced) {
-      await deferForPause(dbInstance, row, leaseToken, lane);
+      await deferForPause(dbInstance, row, leaseToken, raced.reason, startedAt, lane);
       return;
     }
     let outcome: HandlerResult;
@@ -681,13 +683,15 @@ async function processClaimedJob(
 }
 
 /** A run that met the AI pause: it is put back to wait, and is neither a success nor a failure. */
-type PausedRun = { paused: true; reason: string | null };
+type PausedRun = { paused: true; reason: AiRefusalReason | null };
 
 /** How long a job that met the AI pause waits before it is tried again: the pause is re-read about every half minute. */
 export const AI_PAUSE_RETRY_MS = 60_000;
 
 /** The `lastError` of a job put back to wait for the resume; the claim holds such a job while the pause is still on. */
 export const AI_PAUSE_WAITING = "waiting: paid AI work is paused";
+/** The same for a job whose account is stopped for the day (Issue #2071): due again when the next UTC day starts, not every minute. */
+export const ACCOUNT_STOP_WAITING = "waiting: this account's AI work is stopped until the next UTC day";
 
 /**
  * Hold a job that already met the pause while this server still reads the
@@ -710,18 +714,22 @@ async function holdWhilePaused(row: AsyncJobRow, paused: boolean, tx: unknown, l
  * Put a job that met the AI pause back to wait (launch Phase 11, increment 4,
  * plan *What a pause does to each kind of caller*): it does not use up an
  * attempt, is not marked done, does not fail for good and rings no job-failed
- * alert; it runs again within a minute of the resume. One fenced write, like
+ * alert; it runs again within a minute of the resume, or, when its account is
+ * what is stopped, when the next UTC day after this run's
+ * start begins (a refusal just before midnight never waits out the next day
+ * too). One fenced write, like
  * every finalize: a claim already lost writes nothing.
  */
-async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, leaseToken: string, lane?: JobLane): Promise<void> {
+async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, leaseToken: string, reason: AiRefusalReason | null, startedAt: Date, lane?: JobLane): Promise<void> {
+  const accountStop = isAccountReason(reason);
   try {
     const owned = await dbInstance.transaction(async (tx) => {
       const updated = await tx
         .update(asyncJobsTable)
         .set({
           status: requeueStatus(row),
-          lastError: AI_PAUSE_WAITING,
-          nextAttemptAt: new Date(Date.now() + AI_PAUSE_RETRY_MS),
+          lastError: accountStop ? ACCOUNT_STOP_WAITING : AI_PAUSE_WAITING,
+          nextAttemptAt: accountStop ? nextUtcDay(startedAt) : new Date(Date.now() + AI_PAUSE_RETRY_MS),
           ...LEASE_RELEASED,
           updatedAt: new Date(),
         })
@@ -729,7 +737,7 @@ async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, le
         .returning({ id: asyncJobsTable.id });
       return updated.length > 0;
     });
-    logger.info({ ...laneField(lane), id: row.id, queue: row.queue, owned }, `${lanePrefix(lane)} job met the AI pause — waiting for the resume, no attempt used`);
+    logger.info({ ...laneField(lane), id: row.id, queue: row.queue, owned, reason }, `${lanePrefix(lane)} job met the AI pause — waiting, no attempt used`);
   } catch (err) {
     logger.error({ ...laneField(lane), err, queue: row.queue, id: row.id }, `${lanePrefix(lane)} deferring a paused job failed — row left in processing for the reclaim sweep`);
   }

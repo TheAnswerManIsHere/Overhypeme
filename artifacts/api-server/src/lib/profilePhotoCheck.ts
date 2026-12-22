@@ -33,7 +33,7 @@ export type ProfilePhotoCheck =
 export async function awaitProfilePhotoCheck(objectPath: string, userId: string): Promise<ProfilePhotoCheck> {
   const deadline = Date.now() + waitMs();
   let read = await readSubjectCheckWithAnalysis(objectPath, userId);
-  while (read.check.state === "pending" && Date.now() < deadline) {
+  while (read.check.state === "pending" && !read.check.waitingUntil && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, Math.min(POLL_MS, Math.max(0, deadline - Date.now()))));
     read = await readSubjectCheckWithAnalysis(objectPath, userId);
   }

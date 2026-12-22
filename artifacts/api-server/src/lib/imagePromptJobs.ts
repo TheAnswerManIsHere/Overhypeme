@@ -80,9 +80,9 @@ import type { EngineFallbackRecord } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import { deliverMemberPicture, isMemberPicture, isReturnedPicture, markReturnedPictureFailed, PictureReturnedError, RETURNED_MESSAGE, returnUndeliveredPicture } from "./memberPictures/settlement";
 import { withCostContext } from "./costLedger/context";
-import { gateMemberCall, MemberSpendRefusedError, recordEngineRequestCost } from "./memberPictures/spend";
+import { recordEngineRequestCost } from "./memberPictures/spend";
 import { LATE_AFTER_RETURN_ERROR_CODE, OUTPUT_REFUSED_ERROR_CODE } from "./memberPictures/failures";
-import { AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE, isAiPaused } from "./costLedger/pause";
+import { aiPauseReasonOf, memberRefusalFor, pictureEndCode, type AiRefusalReason } from "./costLedger/pause";
 import { sniffImage } from "./provenance/imageFile";
 import { imageJobDedupeKey } from "./imagePromptAttempts";
 import { checkMemberPictureOutput } from "./memberPictures/outputCheck";
@@ -416,11 +416,10 @@ export const imageGenerationHandler: JobHandler = {
     // Draw it, or collect the picture an earlier run already submitted (plan
     // PLAN_JOB_RESUME.md §C): a resumed render reads its request record first
     // and pays again only when that request failed or cannot be found.
-    // A member's picture: every new paid submission passes the budget gate
-    // (the first draw, the styled fallback, a redraw recovery makes on
-    // purpose); collecting a request already paid for does not (plan
-    // PLAN_PHASE7_IMAGE_OFFERING.md §2). A refusal ends the picture and
-    // returns its credit.
+    // Every new paid submission passes the seam's pause and account stop (the
+    // first draw, the styled fallback, a redraw recovery makes on purpose);
+    // collecting a request already paid for does not. A refusal ends a
+    // member's picture and returns its credit.
     const memberPicture = isMemberPicture(attempt) && attempt.userId != null;
     let drawn: Awaited<ReturnType<typeof drawOrCollect>>;
     try {
@@ -432,10 +431,7 @@ export const imageGenerationHandler: JobHandler = {
       usable: (data) => Boolean(extractFirstImageUrl(data)),
       unusableError: () => new Error("fal response missing image url"),
       record: async () => {
-        if (memberPicture) {
-          if (await isReturnedPicture(p.attemptId)) throw new PictureReturnedError(p.attemptId);
-          await gateMemberCall(attempt.userId!, engine);
-        }
+        if (memberPicture && await isReturnedPicture(p.attemptId)) throw new PictureReturnedError(p.attemptId);
         // The picture is paid: check this run still owns its job immediately
         // before recording and submitting it (plan §A).
         await assertJobOwnership();
@@ -452,14 +448,16 @@ export const imageGenerationHandler: JobHandler = {
       },
     }));
     } catch (err) {
-      return endIfSpendRefused(p.attemptId, err);
+      if (err instanceof PictureReturnedError) return endReturned(p.attemptId);
+      throw err;
     }
     // Paid AI work is paused (launch Phase 11, increment 4): nothing was sent.
     // A member's picture ends and returns its credit, so nobody waits on a
     // pause of unknown length; any other render's job waits for the resume
     // (the queue sees the pause and puts it back without spending an attempt).
-    if (!drawn.ok && isAiPaused(drawn.err)) {
-      if (memberPicture) return recordTerminalAttemptFailure(p.attemptId, AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE);
+    const pausedFor = drawn.ok ? null : aiPauseReasonOf(drawn.err);
+    if (pausedFor) {
+      if (memberPicture) return endPaused(p.attemptId, pausedFor);
       return retryRender(p.attemptId, "paid AI work is paused; the render waits for the resume");
     }
     const resultUrl = drawn.ok ? extractFirstImageUrl(drawn.data) : null;
@@ -532,16 +530,11 @@ export const imageGenerationHandler: JobHandler = {
     // rejection, and its credit returns (plan §2).
     if (memberPicture) {
       if (await isReturnedPicture(p.attemptId)) return endReturned(p.attemptId);
-      let check;
-      try {
-        check = await checkMemberPictureOutput({ attemptId: p.attemptId, userId: attempt.userId!, imageUrl: resultUrl, bytes: buf, mimeType: sniffImage(buf).mime });
-      } catch (err) {
-        return endIfSpendRefused(p.attemptId, err);
-      }
+      const check = await checkMemberPictureOutput({ attemptId: p.attemptId, userId: attempt.userId!, imageUrl: resultUrl, bytes: buf, mimeType: sniffImage(buf).mime });
       if (check.outcome === "refused") return recordTerminalAttemptFailure(p.attemptId, OUTPUT_REFUSED_ERROR_CODE, GENERIC_REJECT_MESSAGE);
       if (check.outcome === "unavailable") return retryRender(p.attemptId, check.message);
       // The output check was refused by the pause: the picture is withheld, never let through unchecked, and its credit returns.
-      if (check.outcome === "paused") return recordTerminalAttemptFailure(p.attemptId, AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE);
+      if (check.outcome === "paused") return endPaused(p.attemptId, check.reason);
     }
     // Saved under the format the engine actually returned, and recorded,
     // stamped and hashed before it is stored (image tracing). Reference
@@ -849,11 +842,9 @@ const RENDER_INPUT_INVALID = "render_input_invalid";
 /** fal rejected the request for a cause a retry cannot change (not a content refusal). */
 const VENDOR_REJECTED_ERROR_CODE = "vendor_request_rejected";
 
-/** The spend backstop refused a member's paid call: the picture ends and its credit returns. Anything else is rethrown. */
-async function endIfSpendRefused(attemptId: number, err: unknown): Promise<HandlerResult> {
-  if (err instanceof MemberSpendRefusedError) return recordTerminalAttemptFailure(attemptId, err.code, err.message);
-  if (err instanceof PictureReturnedError) return endReturned(attemptId);
-  throw err;
+/** Paid AI work was refused for a member's picture already admitted (the site's pause, or its account's stop): it ends and its credit returns. */
+function endPaused(attemptId: number, reason: AiRefusalReason): Promise<HandlerResult> {
+  return recordTerminalAttemptFailure(attemptId, pictureEndCode(reason), memberRefusalFor(reason).message);
 }
 
 /**
