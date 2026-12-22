@@ -26,6 +26,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { memeObjectPaths } from "../lib/storageKeys";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
 import { sendSized } from "../lib/pictureCopies/serve";
+import { storedMemePath } from "../lib/pictureCopies/memeFile";
 import { renderStoredMeme } from "../lib/memeBake";
 import { BudgetExceededError, BudgetGateError } from "../lib/budgetGate";
 import { classifyAndDecide } from "../lib/moderation/nsfwClassifier";
@@ -529,10 +530,11 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   // The decision above ran on the meme, unchanged; now the representation of its stored file. A sized
   // request never takes the live render: a meme with no stored file is a 404 at a size.
   if (sized.size) {
-    const candidates = meme.bakedAt ? memeObjectPaths(slug).slice(0, 1) : !meme.imageSource ? memeObjectPaths(slug) : [];
-    for (const objectPath of candidates) {
-      // A baked meme has one key, read only when no copy is served; a legacy one is found among its older forms.
-      if (!meme.bakedAt && !(await objectStorageService.getObjectEntityFile(objectPath).then(() => true, () => false))) continue;
+    const objectPath = await storedMemePath({ slug, bakedAt: meme.bakedAt, imageSource: meme.imageSource }).catch((err) => {
+      req.log.warn({ err, slug }, "a meme's stored file could not be looked for");
+      return null;
+    });
+    if (objectPath) {
       await sendSized(req, res, { sourcePath: objectPath, size: sized.size, cache: memeIsPrivate ? "no-store" : "public", fallbackType: "image/jpeg", log: { slug } });
       return;
     }

@@ -28,7 +28,8 @@ import { finishAndStore, newProvenanceId } from "../lib/provenance/records.js";
 import { readWatermark, watermarkPixels, WATERMARK_SCHEME } from "../lib/provenance/watermark.js";
 import { readStampedId } from "../lib/provenance/imageFile.js";
 import { makeCopy, makeCopiesOf, sourceOf } from "../lib/pictureCopies/maker.js";
-import { dryRun, inAutomaticScope, memeBakePathSql } from "../lib/pictureCopies/work.js";
+import { backfill, dryRun, inAutomaticScope, memeBakePathSql, runCopySweep } from "../lib/pictureCopies/work.js";
+import { __setObjectExistsForTest, storedMemePath } from "../lib/pictureCopies/memeFile.js";
 import { ruleFor, withinBound } from "../lib/pictureCopies/sizes.js";
 import { destroyStoredFiles } from "../lib/reports/preservation.js";
 import { memeEnlargedKey, memeKey, memeObjectPaths } from "../lib/storageKeys.js";
@@ -92,6 +93,23 @@ async function bakedMeme(ownerId: string, opts: { w?: number; h?: number; isPubl
     ...(opts.deleted === "purge-due" ? { deletedAt: new Date(Date.now() - 2 * 86_400_000), purgeAfter: new Date(Date.now() - 86_400_000) } : {}),
   } as never).returning({ id: memesTable.id });
   return { id: row!.id, slug, path: file?.path ?? memeObjectPaths(slug)[0]!, recordId: file?.id ?? null };
+}
+
+/** A meme stored as a file before recipes: no recipe, never baked, its unmarked file under one of the older keys. */
+async function legacyMeme(ownerId: string, opts: { form?: number; w?: number; h?: number; imageUrl?: string; isPublic?: boolean; stored?: boolean } = {}) {
+  const slug = slugOf();
+  const path = memeObjectPaths(slug)[opts.form ?? 3]!;
+  if (opts.stored !== false) {
+    const w = opts.w ?? 1500, h = opts.h ?? 1000;
+    const img = sharp(await texturedRgba(w, h), { raw: { width: w, height: h, channels: 4 } });
+    const png = path.endsWith(".png");
+    await storage.uploadObjectBuffer({ subPath: path.replace("/objects/", ""), buffer: png ? await img.png().toBuffer() : await img.removeAlpha().jpeg().toBuffer(), contentType: png ? "image/png" : "image/jpeg" });
+  }
+  const [row] = await db.insert(memesTable).values({
+    factId, createdById: ownerId, templateId: "legacy", imageUrl: opts.imageUrl ?? `/api/memes/${slug}/image`, permalinkSlug: slug,
+    isPublic: opts.isPublic ?? true, renderedFactText: "t",
+  } as never).returning({ id: memesTable.id });
+  return { id: row!.id, slug, path };
 }
 
 /** A delivered Overhype of `ownerId`: its unmarked original and its marked, served copy. */
@@ -395,6 +413,91 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       assert.match(card.text, new RegExp(`/api/overhypes/${o.slug}/image\\?size=og`));
       assert.match(card.text, new RegExp(`og:image:width" content="${og.width}"`));
       assert.match(card.text, new RegExp(`og:image:height" content="${og.height}"`));
+    });
+  });
+
+  describe("a meme stored before recipes is a source everywhere (review round 2)", () => {
+    it("is found under each older key; a recipe not baked yet and a meme with no file have none", async () => {
+      const owner = await member();
+      for (const form of [0, 1, 2, 3]) {
+        const m = await legacyMeme(owner, { form, w: 60, h: 40 });
+        assert.equal(await storedMemePath({ slug: m.slug, bakedAt: null, imageSource: null }), m.path);
+        const r = await db.execute(sql`SELECT ${memeBakePathSql("m", "png")} AS p FROM memes m WHERE m.id = ${m.id}`);
+        assert.equal((r.rows[0] as { p: string }).p, memeObjectPaths(m.slug)[1], "the hashed png key, in SQL");
+      }
+      const gone = await legacyMeme(owner, { stored: false });
+      assert.equal(await storedMemePath({ slug: gone.slug, bakedAt: null, imageSource: null }), null);
+      assert.equal(await storedMemePath({ slug: gone.slug, bakedAt: null, imageSource: { type: "upload" } }), null);
+    });
+
+    it("its preview is provisional until its copy is ready, then names the delivered file's size", async () => {
+      const m = await legacyMeme(await member());
+      const card = () => request(ogApp()).get(`/api/og/m/${m.slug}?noredirect=1`);
+      const early = await card();
+      assert.match(early.text, new RegExp(`/api/memes/${m.slug}/image\\?size=og`));
+      assert.doesNotMatch(early.text, /og:image:width/);
+      assert.match(String(early.headers["cache-control"]), /no-store/);
+      await makeCopiesOf(m.path);
+      const ready = await card();
+      const sent = await binary(request(memeApp(null)).get(`/api/memes/${m.slug}/image?size=og`));
+      const size = await sharp(sent.body as Buffer).metadata();
+      assert.deepEqual([size.width, size.height], [1200, 800]);
+      assert.match(ready.text, /og:image:width" content="1200"/);
+      assert.match(ready.text, /og:image:height" content="800"/);
+      assert.match(String(ready.headers["x-origin-cache-control"]), /^public\b/);
+    });
+
+    it("keeps today's card for a picture outside our storage, a meme with no file, an unbaked recipe and a storage error; a private one stays hidden", async () => {
+      const owner = await member();
+      const outside = await legacyMeme(owner, { imageUrl: "https://cdn.example.test/a.jpg" });
+      const outsideCard = await request(ogApp()).get(`/api/og/m/${outside.slug}?noredirect=1`);
+      assert.match(outsideCard.text, /og:image" content="https:\/\/cdn\.example\.test\/a\.jpg"/);
+      const stored = await legacyMeme(owner);
+      for (const m of [await legacyMeme(owner, { stored: false }), await bakedMeme(owner, { baked: false }), stored]) {
+        if (m === stored) __setObjectExistsForTest(async () => { throw new Error("storage down"); });
+        try {
+          const c = await request(ogApp()).get(`/api/og/m/${m.slug}?noredirect=1`);
+          assert.doesNotMatch(c.text, /size=og/);
+          assert.match(c.text, /og:image:width" content="1920"/, "the nominal size, as before");
+        } finally { __setObjectExistsForTest(null); }
+      }
+      const priv = await legacyMeme(owner, { isPublic: false });
+      assert.equal((await request(ogApp()).get(`/api/og/m/${priv.slug}?noredirect=1`)).status, 404);
+    });
+
+    it("the dry run counts it, the write pass converts it once, and an interrupted one is picked up again by the sweep", async () => {
+      const owner = await member();
+      const m = await legacyMeme(owner);
+      const small = await legacyMeme(owner, { w: 200, h: 100 });
+      const gone = await legacyMeme(owner, { stored: false });
+      const old = [m.id, small.id, gone.id];
+      await db.update(memesTable).set({ createdAt: new Date("2020-01-01") } as never).where(inArray(memesTable.id, old));
+      const [gate] = (await db.execute(sql`SELECT started_at, started_by FROM picture_copy_conversion WHERE kind = 'meme_bake'`)).rows as { started_at: string | null; started_by: string | null }[];
+      try {
+        await db.execute(sql`UPDATE picture_copy_conversion SET started_at = NULL, started_by = NULL WHERE kind = 'meme_bake'`);
+        const dry = await dryRun("meme_bake", { checkStorage: true });
+        assert.ok(dry.legacyMemes!.sources >= 3 && dry.legacyMemes!.noStoredFile >= 1);
+        assert.ok(dry.eligible >= 2 && dry.missingFile! >= 1);
+        assert.equal(dry.sources, dry.complete + dry.ineligible + dry.eligible + dry.missingFile!);
+        await runCopySweep();
+        const queued = async (p: string) => (await db.execute(sql`SELECT 1 FROM async_jobs WHERE dedupe_key = ${`copies:${p}`}`)).rows.length;
+        assert.equal(await queued(m.path), 0, "nothing automatic before the write pass opens the gate");
+
+        await backfill("meme_bake", { startedBy: "test" });
+        for (const size of ["thumb", "tile", "og"]) assert.ok((await copyRow(m.path, size))?.objectPath, size);
+        for (const size of ["thumb", "tile", "og", "screen"]) assert.equal((await copyRow(small.path, size))!.objectPath, null, "already small: recorded, no file");
+        const again = await backfill("meme_bake", { startedBy: "test" });
+        assert.equal(again.outcomes.published + again.outcomes.within, 0, "a second pass makes nothing");
+        assert.ok(again.outcomes.missing >= 1);
+
+        await db.delete(pictureCopiesTable).where(and(eq(pictureCopiesTable.sourceObjectPath, m.path), eq(pictureCopiesTable.size, "tile")));
+        await runCopySweep();
+        assert.equal(await queued(m.path), 1);
+        assert.equal(await queued(small.path), 0);
+      } finally {
+        await db.execute(sql`DELETE FROM async_jobs WHERE dedupe_key LIKE 'copies:/objects/memes/%'`);
+        await db.execute(sql`UPDATE picture_copy_conversion SET started_at = ${gate!.started_at}, started_by = ${gate!.started_by} WHERE kind = 'meme_bake'`);
+      }
     });
   });
 

@@ -33,7 +33,8 @@ import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
 import { ogDimensions } from "../lib/pictureCopies/serve";
-import { memeObjectPaths } from "../lib/storageKeys";
+import { logger } from "../lib/logger";
+import { storedMemePath } from "../lib/pictureCopies/memeFile";
 import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
 import { resolveHandle } from "../lib/handles";
 import { loadCreatorHeader } from "../lib/creators";
@@ -249,7 +250,15 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     factText = fact?.canonicalText ?? fact?.text ?? "";
   }
 
-  const image = await ogImage(meme.bakedAt ? memeObjectPaths(slug)[0]! : null, absolutize(meme.imageUrl, baseUrl), aspectRatioToDims(meme.aspectRatio));
+  // An older meme's address can be a picture outside our storage, which takes no size: only our own image route does.
+  const cardUrl = absolutize(meme.imageUrl, baseUrl);
+  const storedPath = cardUrl === `${baseUrl}/api/memes/${slug}/image`
+    ? await storedMemePath({ slug, bakedAt: meme.bakedAt, imageSource: meme.imageSource }).catch((err) => {
+        logger.warn({ err, slug }, "[og] a meme's stored file could not be looked for; its card keeps the full picture");
+        return null;
+      })
+    : null;
+  const image = await ogImage(storedPath, cardUrl, aspectRatioToDims(meme.aspectRatio));
   const factLine = firstLine(factText ?? "", 110);
   const title = createdByName
     ? `${createdByName} — ${factLine || SITE_NAME}`
