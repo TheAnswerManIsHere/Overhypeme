@@ -154,6 +154,15 @@ export async function fetchReadOnlyFlag(): Promise<boolean | null> {
   }
 }
 
+/**
+ * Read the switch and show what it says. A failed read keeps what is known; one
+ * contradicting this tab's own recent save is held off (Issue #1114, `applyReadOnlyRead`).
+ */
+export async function refreshReadOnlyNotice(): Promise<void> {
+  const flag = await fetchReadOnlyFlag();
+  if (flag !== null) applyReadOnlyRead(flag);
+}
+
 /** Whether paid AI work is paused, for an admin's screen; false when it cannot be read (or this admin may not). */
 export async function fetchAiPaused(): Promise<boolean> {
   try {

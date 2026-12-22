@@ -12,9 +12,8 @@ import {
   onReadOnlyRefusal,
   READ_ONLY_REFUSED_MESSAGE,
   READ_ONLY_REFUSED_TITLE,
-  applyReadOnlyRead,
   fetchAiPaused,
-  fetchReadOnlyFlag,
+  refreshReadOnlyNotice,
 } from "@/lib/readOnlyNotice";
 import { useReadOnly } from "@/hooks/use-read-only";
 
@@ -29,13 +28,6 @@ const POLL_MS = 60_000;
  */
 export const NOTICE_HEIGHT_VAR = "--read-only-notice-h";
 
-async function readSwitch(): Promise<void> {
-  const flag = await fetchReadOnlyFlag();
-  // A failed read keeps what is known; one contradicting this tab's own
-  // recent save is held off (Issue #1114, applyReadOnlyRead).
-  if (flag !== null) applyReadOnlyRead(flag);
-}
-
 export function ReadOnlyNotice() {
   const on = useReadOnly();
 
@@ -43,9 +35,9 @@ export function ReadOnlyNotice() {
     const offRefusal = onReadOnlyRefusal(() => {
       toast({ title: READ_ONLY_REFUSED_TITLE, description: READ_ONLY_REFUSED_MESSAGE });
     });
-    void readSwitch();
-    const timer = window.setInterval(() => void readSwitch(), POLL_MS);
-    const onVisible = () => { if (document.visibilityState === "visible") void readSwitch(); };
+    void refreshReadOnlyNotice();
+    const timer = window.setInterval(() => void refreshReadOnlyNotice(), POLL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") void refreshReadOnlyNotice(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       offRefusal();

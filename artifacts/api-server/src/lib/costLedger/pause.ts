@@ -48,7 +48,7 @@ export const AI_PAUSE_LEVEL_CONFIG_KEY = "ai_uncovered_pause_daily_usd";
 /**
  * The tripwire's figure before Issue #2071, $25 unless changed. Read for one
  * thing only: a day re-armed under it is converted to the new figure
- * (`rearmBase`). Its row is never written or read as today's figure.
+ * (`parsePauseState`). Its row is never written or read as today's figure.
  */
 export const RETIRED_LEVEL_CONFIG_KEY = "ai_unpaid_daily_level_usd";
 const RETIRED_DEFAULT_LEVEL_USD = 25;
@@ -135,7 +135,7 @@ export interface AiPauseState {
   reason: "stop" | "tripwire" | null;
   /** When the pause began (ISO), while paused. */
   since: string | null;
-  /** The UTC day a resume re-armed the tripwire for, and the unpaid total it trips past that day. */
+  /** The UTC day a resume re-armed the tripwire for, and the total it trips past. Kept in step for a rollback only: an older release reads it, this one reads `rearmBaseUsd`. */
   rearmDay: string | null;
   rearmUsd: number | null;
   /** What had been spent when that resume re-armed the day: the figure is this plus today's level. Absent on a state saved before Issue #2071. */
@@ -367,13 +367,9 @@ async function lockState(tx: Tx): Promise<{ state: AiPauseState; levelUsd: numbe
     description: "Whether new paid AI work is refused, and why (the stop, or the tripwire on unpaid spending). Set on the Costs page; an incident lever.",
     isPublic: false,
   }).onConflictDoNothing({ target: adminConfigTable.key });
-  const [row] = await tx.select({ value: adminConfigTable.value }).from(adminConfigTable)
+  await tx.select({ key: adminConfigTable.key }).from(adminConfigTable)
     .where(eq(adminConfigTable.key, AI_PAUSE_CONFIG_KEY)).for("update");
-  const [level] = await tx.select({ value: adminConfigTable.value }).from(adminConfigTable)
-    .where(eq(adminConfigTable.key, AI_PAUSE_LEVEL_CONFIG_KEY)).limit(1);
-  const [retired] = await tx.select({ value: adminConfigTable.value }).from(adminConfigTable)
-    .where(eq(adminConfigTable.key, RETIRED_LEVEL_CONFIG_KEY)).limit(1);
-  return { state: parsePauseState(row?.value, parseRetiredLevel(retired?.value)), levelUsd: parseLevel(level?.value) };
+  return readConfigRows(tx);
 }
 
 /** Save the state inside `tx`; this server enforces it at once when the transaction commits. */
@@ -410,15 +406,15 @@ export interface PauseStatus {
   enforcement: ReturnType<typeof pauseEnforcement>;
 }
 
-/** The pause as the Costs page shows it, read fresh from the store. */
-/** The stored pause and level values, unlocked. */
-async function readConfigRows(): Promise<{ state: AiPauseState; levelUsd: number }> {
-  const rows = await db.select({ key: adminConfigTable.key, value: adminConfigTable.value }).from(adminConfigTable)
+/** The stored pause and level values. */
+async function readConfigRows(executor: Pick<typeof db, "select"> = db): Promise<{ state: AiPauseState; levelUsd: number }> {
+  const rows = await executor.select({ key: adminConfigTable.key, value: adminConfigTable.value }).from(adminConfigTable)
     .where(sql`${adminConfigTable.key} IN (${AI_PAUSE_CONFIG_KEY}, ${AI_PAUSE_LEVEL_CONFIG_KEY}, ${RETIRED_LEVEL_CONFIG_KEY})`);
   const of = (key: string) => rows.find((r) => r.key === key)?.value;
   return { state: parsePauseState(of(AI_PAUSE_CONFIG_KEY), parseRetiredLevel(of(RETIRED_LEVEL_CONFIG_KEY))), levelUsd: parseLevel(of(AI_PAUSE_LEVEL_CONFIG_KEY)) };
 }
 
+/** The pause as the Costs page shows it, read fresh from the store. */
 export async function readPauseStatus(now = new Date()): Promise<PauseStatus> {
   const day = utcDay(now);
   // The answering server's own read runs too, so its enforcement is current.
@@ -476,9 +472,7 @@ export async function setUnpaidLevel(levelUsd: number, actorId: string | null, n
   await db.transaction(async (tx) => {
     // The pause row first, as a resume and the tripwire take it, so the
     // re-armed figure and the level change together.
-    const { state } = await lockState(tx);
-    const [before] = await tx.select({ value: adminConfigTable.value }).from(adminConfigTable)
-      .where(eq(adminConfigTable.key, AI_PAUSE_LEVEL_CONFIG_KEY)).for("update");
+    const { state, levelUsd: before } = await lockState(tx);
     const day = utcDay(now);
     if (state.rearmDay === day && state.rearmBaseUsd != null) {
       const rearmUsd = cents(state.rearmBaseUsd + Number(value));
@@ -494,7 +488,7 @@ export async function setUnpaidLevel(levelUsd: number, actorId: string | null, n
       isPublic: false,
       updatedById: actorId,
     }).onConflictDoUpdate({ target: adminConfigTable.key, set: { value, updatedAt: sql`now()`, updatedById: actorId } });
-    await logChange(tx, actorId, "ai_level_set", { levelUsd: parseLevel(before?.value) }, { levelUsd: Number(value) }, now);
+    await logChange(tx, actorId, "ai_level_set", { levelUsd: before }, { levelUsd: Number(value) }, now);
   });
   return Number(value);
 }
@@ -515,10 +509,10 @@ export async function claimSpendAlert(day: string, kind: AiSpendAlertKind, userI
  * failed picture's credit can come back after midnight, and a lost receipt is
  * repaired an hour later, so a day can pass its figure after its last check.
  */
-export async function runSiteWarning(now = new Date()): Promise<string[]> {
+export async function runSiteWarning(now = new Date(), todayUsd?: number): Promise<string[]> {
   const rang: string[] = [];
   for (const day of [utcDay(new Date(now.getTime() - DAY_MS)), utcDay(now)]) {
-    const uncoveredUsd = await siteUncoveredOn(day);
+    const uncoveredUsd = (day === utcDay(now) ? todayUsd : undefined) ?? (await siteUncoveredOn(day));
     if (uncoveredUsd <= SITE_WARNING_USD || !(await claimSpendAlert(day, "site_warning", null))) continue;
     logger.warn({ day, uncoveredUsd }, "[aiPause] the day's uncovered AI spending passed the warning figure");
     reportOperationalAlert("ai_spend_site_warning", { day, uncoveredUsd: cents(uncoveredUsd), warningUsd: SITE_WARNING_USD });
@@ -529,21 +523,22 @@ export async function runSiteWarning(now = new Date()): Promise<string[]> {
 
 /** The minute check: the warning and the tripwire, each whatever became of the other. */
 export async function runSpendCheck(now = new Date()): Promise<void> {
-  const results = await Promise.allSettled([runSiteWarning(now), runTripwire(now)]);
+  const todayUsd = await siteUncoveredOn(utcDay(now));
+  const results = await Promise.allSettled([runSiteWarning(now, todayUsd), runTripwire(now, todayUsd)]);
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw failed.reason;
 }
 
 /**
- * The tripwire, once a minute: when today's unpaid AI spending passes today's
+ * The tripwire, once a minute: when today's uncovered AI spending passes today's
  * figure and nothing is paused, pause with reason "tripwire" and ring David's
  * phone. Trips once per crossing; a pause already on is left as it is.
  */
-export async function runTripwire(now = new Date()): Promise<{ tripped: boolean; unpaidUsd: number; thresholdUsd: number }> {
+export async function runTripwire(now = new Date(), todayUsd?: number): Promise<{ tripped: boolean; unpaidUsd: number; thresholdUsd: number }> {
   const day = utcDay(now);
   // Most minutes nothing trips: read without a lock, and take the locking
   // transaction (which re-checks) only when this read says it would trip.
-  const [{ state: seen, levelUsd: seenLevel }, unpaidNow] = await Promise.all([readConfigRows(), siteUncoveredOn(day)]);
+  const [{ state: seen, levelUsd: seenLevel }, unpaidNow] = await Promise.all([readConfigRows(), todayUsd ?? siteUncoveredOn(day)]);
   const seenThreshold = thresholdFor(seen, seenLevel, day);
   if (seen.paused || unpaidNow <= seenThreshold) return { tripped: false, unpaidUsd: unpaidNow, thresholdUsd: seenThreshold };
   const result = await change(async (tx) => {

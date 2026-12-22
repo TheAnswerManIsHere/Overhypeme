@@ -99,7 +99,8 @@ async function statusStrip(emailsP: Promise<{ count: number; since: string | nul
     }),
     section("readOnly", async () => {
       const r = await readOnlyEnforcement();
-      return { enforcing: r.enforcing, status: r.status };
+      // What visitors meet: the switch, or an AI pause, which makes the site read-only by itself.
+      return { enforcing: r.enforcing === "on" || r.aiPaused ? "on" as const : "off" as const, status: r.status };
     }),
     section("ai", async () => {
       const p = await readPauseStatus();

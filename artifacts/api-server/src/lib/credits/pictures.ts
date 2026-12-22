@@ -147,3 +147,10 @@ export async function pictureFunding(lotId: number, tx: Executor): Promise<"paid
   if (lot.kind === "redo_grant") return lot.lotPaid ? "paid" : "unpaid";
   return PURCHASED_LOT_KINDS.has(lot.kind) ? "paid" : "unpaid";
 }
+
+/** The funding of the lot a picture's spend drew on; "unpaid" when it has none. */
+export async function fundingOfPicture(attemptId: number, tx: Executor): Promise<"paid" | "unpaid"> {
+  const [spend] = await tx.select({ lotId: creditLedgerTable.lotId }).from(creditLedgerTable)
+    .where(and(eq(creditLedgerTable.kind, "picture_spend"), eq(creditLedgerTable.ref, pictureRef(attemptId)))).limit(1);
+  return spend?.lotId != null ? pictureFunding(spend.lotId, tx) : "unpaid";
+}
