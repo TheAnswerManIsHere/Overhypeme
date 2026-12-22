@@ -1858,8 +1858,8 @@
     "help/your-profile.md#How do I change my name, pronouns or email?": {
       "text": "8a08b10c3289b3b0d867c25fe305483ecf762cc6da3e7a8fbf3a12b2f9cf4fff",
       "sources": {
-        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "a9e1725a27acc1b8bcfae16983c49405ec5537913c5d7e8fd00c21d76c28cf9a",
-        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "ac64d0ba4ee7c7ab159b55deecf359ba225083f0ee5e4e192d0b8917d41b6de1",
+        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "c664abaf7b5c1ba8dc0cddcec6f960cfcde43d6c968cfc99c47bf6859a7fde58",
+        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "f8ff00f54cbd3fff119544bd470478ab03666a5b82a6ac891ebe69ccc76b62d6",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "bbb7ffc6b58467bf4a69ce7132243f9802ca50638fd8845b5d8945b3896937da",
         "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "d32116962207ed989d68f482251d14c83506726c277aeda21205a09388f849e3"
       }
@@ -2310,7 +2310,7 @@
     "manual/1-personalization-and-grammar.md#How it works > For the reader": {
       "text": "8e2206e50c02a7f8bd1b7cef5096ebc262097970489f136e9178d9787f7e681f",
       "sources": {
-        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "a9e1725a27acc1b8bcfae16983c49405ec5537913c5d7e8fd00c21d76c28cf9a",
+        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "c664abaf7b5c1ba8dc0cddcec6f960cfcde43d6c968cfc99c47bf6859a7fde58",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
         "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal": "f908675d1e8d61942968d7ca7a15581e07bcde33ed472efc845eab769bb5aa89",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "a9f56251714e35c564161733244846de6024b7638489b45c38a6d41f43a08e43",
