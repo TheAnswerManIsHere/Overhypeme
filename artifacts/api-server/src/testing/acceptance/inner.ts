@@ -63,7 +63,7 @@ export interface InnerConfig {
   allowanceUsd?: string;
   aiDoubleFail?: string;
   /** Keep the server running after the journeys until SIGTERM (serve mode). */
-  serve?: { port: number; origin: string };
+  serve?: { port: number; origin: string; spendControlDir?: string };
   /** Capture mode (increment 8, D7): run the capture journeys instead of the baseline, writing images to `out`. */
   capture?: { doc: CaptureDoc; out: string; commit: string };
 }
@@ -150,7 +150,11 @@ function controlSettings(cfg: InnerConfig): Record<string, unknown> | undefined 
   // The legacy fixture's admin_config held fail-open on (dev's hand-set row);
   // a fixture run keeps that behaviour now the setting lives in code.
   const failOpen = cfg.control === "upload-failure" || cfg.variant === "fixture" ? { nsfwFailOpen: true } : {};
-  const pins = { ...failOpen, ...(cfg.control === "render-failure" ? { maxAttempts: { image_generation: 1 } } : {}) };
+  // The spending specs hold the safety check to production's rule: one that cannot run lets nothing through.
+  const failOpenPin = cfg.serve?.spendControlDir ? { nsfwFailOpen: false } : failOpen;
+  const pins = { ...failOpenPin, ...(cfg.control === "render-failure" ? { maxAttempts: { image_generation: 1 } } : {}),
+    // The minute check every two seconds, so a spec sees a crossing without waiting out a minute.
+    ...(cfg.serve?.spendControlDir ? { spendControls: { dir: cfg.serve.spendControlDir, minuteCheckMs: 2_000 } } : {}) };
   return Object.keys(pins).length > 0 ? pins : undefined;
 }
 

@@ -21,7 +21,7 @@ if (refusals.length > 0) {
 // non-test database above, is now the only thing that can change them.
 const testSettings = process.env.ACCEPTANCE_TEST_SETTINGS;
 if (testSettings) {
-  const settings = JSON.parse(testSettings) as { nsfwFailOpen?: boolean; maxAttempts?: Record<string, number> };
+  const settings = JSON.parse(testSettings) as { nsfwFailOpen?: boolean; maxAttempts?: Record<string, number>; spendControls?: { dir: string; minuteCheckMs: number } };
   if (settings.nsfwFailOpen !== undefined) {
     const { __setNsfwFailOpenForTest } = await import("../lib/moderation/nsfwClassifier");
     __setNsfwFailOpenForTest(settings.nsfwFailOpen);
@@ -29,6 +29,10 @@ if (testSettings) {
   if (settings.maxAttempts) {
     const { __setMaxAttemptsForTest } = await import("../lib/asyncJobs");
     for (const [queue, n] of Object.entries(settings.maxAttempts)) __setMaxAttemptsForTest(queue, n);
+  }
+  if (settings.spendControls) {
+    const { installSpendControls } = await import("./acceptance/spendControls");
+    await installSpendControls(settings.spendControls.dir, settings.spendControls.minuteCheckMs);
   }
 }
 

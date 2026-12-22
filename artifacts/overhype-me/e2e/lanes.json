@@ -57,6 +57,10 @@
       "runs": "build.yml, E2E Smoke (acceptance): the production-mode stack (5174/8081), mail captured to a directory; its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
+    "acceptance-spend": {
+      "runs": "build.yml, E2E Smoke (acceptance): the acceptance launcher's serve mode with the AI spending controls (5180/8090); its reports join the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "storage": {
       "runs": "the storage-double environment, outside these jobs (docs/tests/TESTING.md, the photo-upload suite)",
       "ci": false
@@ -96,6 +100,13 @@
       "reason": "Walks each surface as a visitor, its worker's own accounts or the dev admin, and writes nothing. The walks are independent and run across workers.",
       "jobs": [
         "smoke"
+      ]
+    },
+    "acceptance/aiSpendAlert.spec.ts": {
+      "lane": "serial",
+      "reason": "Pauses AI for the whole site, switches read-only mode and moves the stack's day; each test starts on a new one, so it runs alone and in order.",
+      "jobs": [
+        "acceptance-spend"
       ]
     },
     "acceptance/canary.spec.ts": {

@@ -83,8 +83,31 @@ function noteMiss(kind: RecordingKind, target: string, print: string): void {
   logCall(kind, target, print, "no-recording");
 }
 
+/** An answer for one operation, or undefined to leave it to the recordings. */
+export type ScriptedAnswer = (kind: RecordingKind, target: string, request: unknown) => Promise<unknown | undefined>;
+let scripted: ScriptedAnswer | null = null;
+
+/**
+ * Test seam: answer some operations from a script instead of a recording, for
+ * an acceptance spec whose member uploads a photo or draws a picture no
+ * recording holds. Set only by the acceptance launcher
+ * (`src/testing/acceptance/spendControls.ts`), which refuses any database not
+ * marked as a test one. An operation the script does not answer still needs
+ * its recording, so nothing unforeseen passes for an answer.
+ */
+export function __setScriptedAnswerForTest(fn: ScriptedAnswer | null): void {
+  scripted = fn;
+}
+
 /** Answer one operation from its recording, or fail visibly. */
-function replay(kind: RecordingKind, target: string, request: unknown): unknown {
+async function replay(kind: RecordingKind, target: string, request: unknown): Promise<unknown> {
+  const answer = scripted ? await scripted(kind, target, request) : undefined;
+  if (answer !== undefined) {
+    const print = fingerprint(kind, request);
+    doubleCalls.push({ kind, target, outcome: "replayed" });
+    logCall(kind, target, print, "replayed");
+    return answer;
+  }
   const failure = failureRequested(kind, target, request);
   if (failure) {
     const recorded = allRecordings().find((r) => r.kind === kind && r.target === target && r.error);
@@ -165,7 +188,7 @@ async function replayRecorded(kind: RecordingKind, target: string, request: unkn
   await refuseIfPaused();
   let response: unknown;
   try {
-    response = replay(kind, target, request);
+    response = await replay(kind, target, request);
   } catch (err) {
     // A call the double has no recording for never reached a provider in
     // production terms either; a recorded vendor error or a requested
@@ -188,7 +211,7 @@ export const falDouble: FalLike = {
   storage: {
     async upload(file) {
       const request = await falUploadRequest(file);
-      replay("fal.storage.upload", "storage", request);
+      await replay("fal.storage.upload", "storage", request);
       return falUploadUrl(request.sha256);
     },
   },
@@ -210,7 +233,7 @@ export const falDouble: FalLike = {
 };
 
 /** The recorded fal pricing response for an endpoint, as `fetch(...).json()` would return it. */
-export function falPricingReplay(endpointId: string): unknown {
+export function falPricingReplay(endpointId: string): Promise<unknown> {
   return replay("fal.pricing", endpointId, { endpoint: endpointId });
 }
 

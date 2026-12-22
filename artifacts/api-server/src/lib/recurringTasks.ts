@@ -509,6 +509,7 @@ export const TIMER_SITES: readonly TimerSite[] = [
   { file: "shutdown.ts", calls: 1, kind: "not-recurring", note: "The forced-exit timer at shutdown." },
   { file: "testing/acceptance/driver.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
   { file: "testing/acceptance/inner.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
+  { file: "testing/acceptance/spendControls.ts", calls: 1, kind: "not-recurring", note: "Test tooling: a scripted engine that takes as long to draw as a spec asks." },
   { file: "testing/acceptance/selfTest.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
   { file: "testing/acceptance/sink.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
   { file: "testing/factOfTheDayControl.ts", calls: 1, kind: "not-recurring", note: "Test tooling: polls until one control run's emails have left the queue." },
