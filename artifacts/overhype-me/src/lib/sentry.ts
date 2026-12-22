@@ -54,6 +54,18 @@ function scrubUrlFields(data: Record<string, unknown> | undefined): void {
   }
 }
 
+/**
+ * The first words of a console line that an email link scanner's own script
+ * writes into every page it opens; nothing of ours writes them. A scanner calls
+ * itself an ordinary Chrome and drops requests midway, so its visits read as
+ * broken pages nobody saw (docs/SENTRY.md, *Email link scanners*).
+ */
+const SCANNER_CONSOLE_LINE = "antifingerprint not defined yet";
+
+// Set for the rest of the page's life, not read back from the event: an event
+// carries only the newest breadcrumbs, and the scanner's line is the first.
+let _scannerVisit = false;
+
 let monitoringStarted = false;
 
 /**
@@ -82,6 +94,7 @@ export function startMonitoring(): void {
     // Resend, fal.ai, etc.) — that would leak our trace IDs and trip CORS.
     tracePropagationTargets: [/^\/api\//],
     beforeSend(event) {
+      if (_scannerVisit) return null;
       if (_debugTestPending) {
         _debugTestPending = false;
         event.tags = { ...event.tags, debug: "sentry-test" };
@@ -99,6 +112,7 @@ export function startMonitoring(): void {
       return event;
     },
     beforeBreadcrumb(breadcrumb) {
+      if (breadcrumb.category === "console" && breadcrumb.message?.startsWith(SCANNER_CONSOLE_LINE)) _scannerVisit = true;
       if (breadcrumb.data?.url && typeof breadcrumb.data.url === "string") {
         breadcrumb.data.url = scrubUrl(breadcrumb.data.url, window.location.origin);
       }

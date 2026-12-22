@@ -2123,7 +2123,7 @@
         "artifacts/overhype-me/src/hooks/use-person-name.ts": "b232d8cf14c2c96cdcb0a91f261c721321ea5d1c898ce9e8c3d73de9f5a5e44f",
         "artifacts/overhype-me/src/lib/analytics.ts": "803948c11151a05309da848605bb0705e34887b3cff41af22b070d5902efa74b",
         "artifacts/overhype-me/src/lib/seenFacts.ts": "50eadb57dc9537a1b94bcce1ef6061f4e907959b47dba172cf8f9ff567d82c60",
-        "artifacts/overhype-me/src/lib/sentry.ts": "70f4c067d71875886ec0142304cba3b5299733319c3eb2c068f7d0461c7d840f"
+        "artifacts/overhype-me/src/lib/sentry.ts": "f20dd4a140c0136227cf219c13b6013e12d085e9642e851b72ed7b313d93d844"
       }
     },
     "legal/privacy.md#Who receives it": {
@@ -2142,7 +2142,7 @@
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout": "b8f06200eb7cc71142c5abddfbd5eb42e8050e70e672c9ef4c2a0bf992a0160f",
         "artifacts/overhype-me/src/lib/analytics.ts": "803948c11151a05309da848605bb0705e34887b3cff41af22b070d5902efa74b",
-        "artifacts/overhype-me/src/lib/sentry.ts": "70f4c067d71875886ec0142304cba3b5299733319c3eb2c068f7d0461c7d840f"
+        "artifacts/overhype-me/src/lib/sentry.ts": "f20dd4a140c0136227cf219c13b6013e12d085e9642e851b72ed7b313d93d844"
       }
     },
     "legal/privacy.md#Your choices and rights": {
@@ -2622,7 +2622,7 @@
     "manual/11-admin-console.md#How it works > Watching the machinery": {
       "text": "f0f4b85458b01dfba3036acb9d1b035c5239bb1649dfb37dfad930ffef928707",
       "sources": {
-        "artifacts/api-server/src/lib/operationalHealth.ts": "14a3ba7ff0dfa1f50c6c05d7ac8274427d8dc46ef98ab3788fc7de31f1b3fc73",
+        "artifacts/api-server/src/lib/operationalHealth.ts": "98753de8bd73c82fa343b3974909f48d354e09236c11224347a687c2cf094f0c",
         "artifacts/api-server/src/routes/adminOperations.ts": "7e0dd8c01504abdee5a51bae3b09b14f93bcf9de8812897a3df70342965d8f12",
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailDetailModal": "bc3a9169a13d67346b908fe58c6d5370de3b80fdd830b8b1d5db44c103428cb1",
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailQueueTable": "fbbb14cc666ff7d0146e14c2ef6fc5b085a07003fc4bc5dc64fac6bdaf6960ab",
