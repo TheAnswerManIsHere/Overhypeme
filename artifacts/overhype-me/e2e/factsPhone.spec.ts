@@ -26,6 +26,8 @@
  *     that hides with the tab bar while moving down, each card's actions on
  *     screen both ways, a draft kept across a turn; every page's phone
  *     layout on a short screen;
+ *   - Pinch-zoomed (Issue #2079): the list makes no scroll of its own and
+ *     takes no finger; zoomed back out it settles on a card;
  *   - Name editing: signed out, the name changes from the top bar on a phone,
  *     on the Facts page and on a fact page, and the name row is gone;
  *   - Seen list: a fact shown on a fact page counts as seen in this browser;
@@ -877,6 +879,169 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
     await expect(dialog).toBeHidden();
     await page.waitForTimeout(400);
     expect(Math.abs((await boxOf(first)).y - top0)).toBeLessThan(2);
+  });
+});
+
+// Issue #2079: on an iPad, a pinch-zoomed page was thrown off the picture as
+// soon as a drag stopped. The list's own scrolling names the page's left edge,
+// and in Safari window.scrollX/Y are the zoomed view's position (WebKit bug
+// 170981), so each call sent the view there. Chromium keeps the two apart, so
+// the sideways throw itself cannot show here: what is held is the cause, that
+// the list makes no scroll of its own and takes no finger while zoomed.
+test.describe("The Facts page pinch-zoomed on a tablet (Issue #2079)", () => {
+  test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
+
+  type Zoomed = Window & { listScrolls: number; taken: number };
+
+  /** Fingers go down at `from`, move to `to`, rest `hold` ms, then lift. */
+  async function fingers(page: Page, from: [number, number][], to: [number, number][], hold = 0, held?: () => Promise<void>) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", pts: [number, number][]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    await send("touchStart", from);
+    for (let i = 1; i <= 10; i++) {
+      await send("touchMove", from.map(([x, y], n) => [x + ((to[n]![0] - x) * i) / 10, y + ((to[n]![1] - y) * i) / 10]));
+      await page.waitForTimeout(16);
+    }
+    if (hold) await page.waitForTimeout(hold);
+    await held?.();
+    await send("touchEnd", []);
+    await cdp.detach();
+  }
+  const pinchIn = (page: Page) => fingers(page, [[560, 400], [620, 460]], [[520, 360], [660, 500]], 150); // held still, or the browser flings the view on release
+
+  const view = (page: Page) => page.evaluate(() => ({
+    scale: visualViewport!.scale, x: visualViewport!.pageLeft, y: visualViewport!.pageTop,
+    listScrolls: (window as unknown as Zoomed).listScrolls, taken: (window as unknown as Zoomed).taken,
+  }));
+
+  /**
+   * The place in the zoomed view nearest its middle that is on a card. The
+   * protocol measures a touch on a zoomed page from the zoomed view's corner,
+   * in page pixels, so a place read off the unzoomed screen lands off the page.
+   */
+  async function onCard(page: Page): Promise<[number, number]> {
+    const at = await page.evaluate(() => {
+      const v = visualViewport!;
+      const places: [number, number][] = [];
+      for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) places.push([(v.width * i) / 20, (v.height * j) / 20]);
+      const off = ([x, y]: [number, number]) => Math.hypot(x - v.width / 2, y - v.height / 2);
+      return places.sort((a, b) => off(a) - off(b))
+        .find(([x, y]) => document.elementFromPoint(v.offsetLeft + x, v.offsetTop + y)?.closest('[data-testid="hero-fact-list"]')) ?? null;
+    });
+    expect(at, "a card is in the zoomed view").not.toBeNull();
+    return at!;
+  }
+
+  /** The list on its second card, counting from here the scrolls it makes and the finger moves it takes. */
+  async function openOnSecondCard(page: Page, pictures: Promise<void>) {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page, { shapes: { 9100: "landscape" }, gate: pictures });
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await fingers(page, [[590, 650]], [[590, 450]]);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      const w = window as unknown as Zoomed;
+      w.listScrolls = w.taken = 0;
+      const own = window.scrollTo.bind(window);
+      window.scrollTo = ((...a: [number, number]) => { w.listScrolls++; own(...a); }) as typeof window.scrollTo;
+      // Last on the way up, so it sees whether the list took the move.
+      setTimeout(() => window.addEventListener("touchmove", (e) => { if (e.defaultPrevented) w.taken++; }, { passive: true }));
+    });
+  }
+
+  test("a zoomed page stays where the reader puts it: a drag moves it with the finger, and nothing moves it after", async ({ page }) => {
+    let arrive!: () => void;
+    await openOnSecondCard(page, new Promise<void>((r) => { arrive = r; }));
+    await pinchIn(page);
+    await page.waitForTimeout(100); // the browser's own pinch settles over a few frames
+    const zoomed = await view(page);
+    expect(zoomed.scale).toBeGreaterThan(1.5); // accessibility zoom is available
+    await page.waitForTimeout(500); // well past the idle snap
+    expect(await view(page)).toMatchObject({ scale: zoomed.scale, x: zoomed.x, y: zoomed.y, listScrolls: 0, taken: 0 });
+
+    // Up, down, across and back, each held still before lifting: the view follows and
+    // stays. Where the pinch lands varies, so across is toward the roomier side.
+    const across = zoomed.x > (1180 - 1180 / zoomed.scale) / 2 ? 1 : -1;
+    for (const [dx, dy] of [[0, -80], [0, 60], [80 * across, 5], [-60 * across, 5]] as const) {
+      const before = await view(page);
+      const [x, y] = await onCard(page);
+      await fingers(page, [[x, y]], [[x + dx, y + dy]], 120);
+      const put = await view(page);
+      if (Math.abs(dy) > 20) expect(Math.sign(put.y - before.y)).toBe(-Math.sign(dy));
+      if (Math.abs(dx) > 20) expect(Math.sign(put.x - before.x)).toBe(-Math.sign(dx));
+      await page.waitForTimeout(500);
+      const after = await view(page);
+      expect(Math.abs(after.x - put.x)).toBeLessThan(2);
+      expect(Math.abs(after.y - put.y)).toBeLessThan(2);
+      expect(after).toMatchObject({ listScrolls: 0, taken: 0 });
+    }
+
+    // A picture arriving above, a wheel and an arrow key: none is the list's to act on.
+    const tall = () => page.getByTestId("hero-fact-card").first().evaluate((e) => (e as HTMLElement).offsetHeight);
+    const h = await tall();
+    arrive();
+    await expect.poll(tall).not.toBe(h);
+    await page.mouse.move(590, 400);
+    await page.mouse.wheel(0, 100);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(500);
+    expect((await view(page)).listScrolls).toBe(0);
+  });
+
+  test("a pinch begun while a card is gliding stops the glide", async ({ page }) => {
+    await openOnSecondCard(page, Promise.resolve());
+    // The scrolls made once zoomed, and whether the glide was still short of
+    // the third card then: a glide already over would prove nothing.
+    await page.evaluate(() => {
+      const w = window as unknown as Zoomed & { short: number | null; atZoom: number };
+      w.short = null;
+      visualViewport!.addEventListener("resize", () => {
+        if (w.short != null) return;
+        w.atZoom = w.listScrolls;
+        const bar = document.querySelector('[data-testid="fact-tabs"]')!.closest(".sticky")!.getBoundingClientRect().bottom;
+        w.short = document.querySelector('[data-fact-id="9102"]')!.getBoundingClientRect().top - bar - 12;
+      });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", pts: [number, number][]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    await send("touchStart", [[590, 650]]);
+    for (let i = 1; i <= 4; i++) await send("touchMove", [[590, 650 - 15 * i]]);
+    await send("touchEnd", []); // lifted early: most of the way to the third card is the glide's
+    await send("touchStart", [[560, 400], [620, 460]]);
+    for (let i = 1; i <= 4; i++) await send("touchMove", [[560 - 20 * i, 400 - 20 * i], [620 + 20 * i, 460 + 20 * i]]);
+    await page.waitForTimeout(700);
+    await send("touchEnd", []);
+    await cdp.detach();
+    const { short, after } = await page.evaluate(() => {
+      const w = window as unknown as Zoomed & { short: number; atZoom: number };
+      return { short: w.short, after: w.listScrolls - w.atZoom };
+    });
+    expect((await view(page)).scale).toBeGreaterThan(1.5);
+    expect(short).toBeGreaterThan(5);
+    expect(after).toBe(0);
+  });
+
+  test("zoomed back out, the list settles on a card once the fingers lift, and a swipe moves one card again", async ({ page }) => {
+    await openOnSecondCard(page, Promise.resolve());
+    await pinchIn(page);
+    const [x, y] = await onCard(page);
+    await fingers(page, [[x, y]], [[x, y - 60]], 120);
+    // Out again, the fingers left resting on the glass: nothing moves under them.
+    await fingers(page, [[20, 20], [320, 220]], [[160, 110], [180, 130]], 400, async () => {
+      const v = await view(page);
+      expect(v.scale).toBeCloseTo(1, 1);
+      expect(v.listScrolls).toBe(0);
+    });
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).not.toBeNull();
+    const at = Number(await restingCard(page));
+    await page.waitForTimeout(300);
+    await fingers(page, [[590, 650]], [[590, 450]]);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(String(at + 1));
   });
 });
 
