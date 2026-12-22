@@ -432,7 +432,7 @@ untouched, no mail is sent, and the hourly request allowance is neither used
 nor given back. The body names the account whose notice was pressed; when
 someone else is signed in by then it answers `409 ACCOUNT_CHANGED` and
 changes nothing. It is allowed in read-only mode, where the emailed link
-works too. **The ordering rule** (`lib/emailChange.ts`): requesting,
+works too. **The ordering rule** (`artifacts/api-server/src/lib/emailChange.ts`): requesting,
 resending, confirming and cancelling each take the account's row lock first
 and the links after, and confirming re-reads its link under that lock and
 uses it up in the same transaction, so whichever comes first wins whole. A
