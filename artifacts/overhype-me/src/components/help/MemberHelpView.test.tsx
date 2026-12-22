@@ -153,17 +153,21 @@ describe("MemberHelpView", () => {
     expect(tops).toContain(0);
   });
 
-  it("on a /help page, lands a repeat pick clear of the site's navigation, and otherwise navigates as before", async () => {
+  it("on a /help page, pins search under the site's navigation and lands every answer clear of both, a repeat pick included", async () => {
     load.mockResolvedValue({ html: CREDITS });
     const { rerender } = view("credits-and-membership", "no-such-anchor", "page");
     await screen.findByText("One picture.");
-    rerender("what-a-credit-buys");
-    await waitFor(() => expect(scrolledInto.map((e) => e.id)).toEqual(["what-a-credit-buys"]));
-    // An unknown fragment, and the first landing, never move the window themselves.
+    const bar = screen.getByTestId("member-help-page-bar");
+    expect(bar.contains(screen.getByTestId("member-help-search"))).toBe(true);
+    expect(bar.contains(screen.getByTestId("member-help-all-topics"))).toBe(true);
+    expect(bar.hasAttribute("data-sticky-nav"), "a landing measures it as navigation").toBe(true);
+    // An unknown fragment moves nothing.
     expect(window.scrollTo).not.toHaveBeenCalled();
-    await pickFromSearch("picture", "What a credit buys");
+    rerender("what-a-credit-buys");
     await waitFor(() => expect(window.scrollTo).toHaveBeenCalledTimes(1));
-    expect(scrolledInto).toHaveLength(1);
+    await pickFromSearch("picture", "What a credit buys");
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledTimes(2));
+    expect(scrolledInto).toHaveLength(0);
   });
 
   it("moves within help on a help link, and leaves for the site on a site link", async () => {

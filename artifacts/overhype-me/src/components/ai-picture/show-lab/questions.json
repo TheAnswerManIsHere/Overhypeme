@@ -1,0 +1,18 @@
+{
+  "feature": "Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (Issue #2046)",
+  "plan": "docs/plans/PLAN_DRAWING_SHOW_LAB.md",
+  "answeredIn": "session chat",
+  "questions": [
+    { "id": "scores", "type": "text", "text": "Score each sample A–F from 1 to 5, and say in a few words what you liked or didn't." },
+    { "id": "favourite", "type": "text", "text": "Which one would you most want to watch while your picture is being drawn, and why?" },
+    { "id": "story", "type": "choice", "options": ["the hero forms", "the forge", "the vessel fills", "mix them"], "text": "Which story of progress worked best?" },
+    { "id": "progress", "type": "choice", "options": ["yes, always", "mostly", "no"], "text": "Could you tell roughly how far along it was just by watching?" },
+    { "id": "play", "type": "choice", "options": ["delightful", "fine", "didn't notice", "annoying"], "text": "How did touching and tilting feel?" },
+    { "id": "rewards", "type": "text", "text": "Did you find any hidden surprises? Which made you smile?" },
+    { "id": "sound", "type": "choice", "options": ["love it", "fine", "too much", "I muted it"], "text": "How was the sound?" },
+    { "id": "haptics", "type": "text", "text": "Did you feel any vibration or ticks on your phone? When?" },
+    { "id": "slow", "type": "choice", "options": ["still fun", "got old", "worried something broke"], "text": "On the slow wait (past 90 seconds), how did it feel?" },
+    { "id": "vs-today", "type": "choice", "options": ["much better", "a bit better", "about the same", "worse"], "text": "Compared with today's drawing screen, is your favourite a better wait?" },
+    { "id": "else", "type": "text", "text": "Anything else?" }
+  ]
+}

@@ -228,7 +228,9 @@ mid-flight scope is taken as *next*; and a bugfix's regression test is never suc
    that tripped its cap — is a 🛑 banner, even with no choice in it. Work
    continuing on a named wake rings nothing. **When the approved work is
    finished and nothing of mine is scheduled after it, the message's last
-   line is `✅ **PLAN DONE** — <what finished>`**, at the start of its own
+   line is `✅ **PLAN DONE** — <what finished>`** (a feature under the
+   acceptance lock is not finished while any of its items is `pending`:
+   `planning-contract.md`, section 9), at the start of its own
    line. **Before it, in the same turn, the `archive` skill's check runs**
    (after any `sync-fleet` delivery), its result — with `📦 READY TO ARCHIVE`
    when nothing dies with the session — directly above the line; a UAT run
@@ -279,7 +281,9 @@ explicit override.
 
 - **Feature-building is the default** — pre-plan conversation, plan, plan
   review, build, post-merge verification, UAT section, ship-the-UI-surface
-  gate — for a **production-phase** feature. A prototype-phase feature keeps
+  gate — for a **production-phase** feature, with an acceptance PR between
+  plan review and build where the lock is enabled (`planning-contract.md`,
+  section 9). A prototype-phase feature keeps
   the conversation, plan and plan review for its first version (a later one
   only when he asks in words), then the surface and the machine lanes.
   **Ceremony scales to the artifact, not the phrasing**: agent-facing markdown
@@ -349,7 +353,9 @@ not the memory.
    the ignored working tree; at approval **the canonical disclosure check runs
    on it** (`workstream-tracking.md`), and a plan that passes is committed
    under `docs/plans/` and pushed that turn, merging with the first
-   increment's PR; one that fails goes to the private path, **never to a
+   increment's PR — or, under the acceptance lock, inside the acceptance PR,
+   which merges before any increment (`planning-contract.md`, section 9);
+   one that fails goes to the private path, **never to a
    working tree alone**. Mechanics: `plan-review-loop`, *Close-out*.
 4. **The scope-of-work gate opens the loop** (a production-phase feature, a
    prototype's first version): before the first push the scope — direction,
@@ -415,7 +421,9 @@ here, and `working-modes.md` governs on any conflict.
 | **Prototype phase** | David, per feature, in the consumer's `overlay-declarations.md` | automatic pass read only for a defect that stops the feature working | green CI (on `main`, where nothing is downstream) |
 
 - An exempt PR's body carries `Review class: trivial`, `sync`, `registry` or
-  `prototype` on a line of its own — the only thing the review gate reads.
+  `prototype` on a line of its own — the only thing the review gate reads to
+  exempt it from the rounds (the acceptance lock still binds a locked file it
+  touches: `planning-contract.md`, section 9).
   A Trivial PR quotes his declaration. Each Codex thread is resolved (with one
   line citing his ruling, on Trivial).
 - **Neither class covers** a script, a check, CI, a setting, a permission, an
@@ -524,7 +532,11 @@ assessor** each read the same findings, agreed intent and revision separately.
   `review-gate: waived by David` and a comment starting `Review gate waived:`
   with the reason, applied by him alone — is a 🛑 ask, **only for assessors that genuinely cannot run**. An exempt
   PR says so on its `Review class:` line (*Two classes and a phase that leave
-  the loop*), which the gate reads to exempt it.
+  the loop*), which the gate reads to exempt it from the rounds.
+- **Where the overlay enables it, the same status carries the acceptance
+  lock** (`planning-contract.md`, section 9): a change to a locked acceptance
+  test fails it without both assessors' agreement to that exact change, and
+  neither the waiver nor an exempt class opens the lock.
 - **The dispatch refuses unless the tree is at the reviewed commit and
   clean.** No clock stops a loop; flip conditions **name an observable**.
 
@@ -598,11 +610,15 @@ merge unasked, save the one before a plan-done line.
    A guarded string goes in defanged. **A plan that failed the disclosure
    check gets a sanitized oracle** that keeps each requirement's meaning, says
    it is sanitized, and names the private path. The canonical
-   check covers the whole body before the PR opens.
+   check covers the whole body before the PR opens. Under the acceptance
+   lock an implementation PR also carries `Acceptance: <feature> increment
+   <k>` on a line of its own (`planning-contract.md`, section 9).
 4. **`Oracle source:`** on one line: the plan's filename and full sha256 digest
    (with `private path` for one that failed the check); the issue where scope
    was agreed; the bugfix tier; `no plan`; or `prototype phase — <feature>`
-   with its questions file and any plan digest.
+   with its questions file and any plan digest. Under the acceptance lock the
+   review gate reads it: the digest must be one the feature's manifest
+   admitted (section 9 of `planning-contract.md`).
 5. **Post-merge verification + `## UAT` section** for a product-visible
    production-phase feature PR, written to `uat-doc-format.md` before the PR
    opens; such a PR is not done until the verification section has real
@@ -639,7 +655,9 @@ security review left Running. A prototype-phase feature's work continues.
 **The sequence. I load the `close-out` skill before every merge**; each step
 binds whether or not it is loaded:
 
-1. **Re-verify live PR state immediately before merging.**
+1. **Re-verify live PR state immediately before merging** — under the
+   acceptance lock, including that the gate's success names `main`'s current
+   lock (`planning-contract.md`, section 9; the `close-out` skill's step 1).
 2. **Squash-merge** — for a display fix, GitHub's auto-merge does it once CI
    is green (or I merge on the CI wake where the repository does not allow
    it), step 1 is read when the merge event arrives, and that event starts
@@ -709,11 +727,14 @@ any git operation beyond a plain push of new commits to my own branch.
 2. **Scheduled check-ins** only for a **named external condition that won't
    wake me** — never a heartbeat or a substitute for finishing now — each with
    its condition, cadence and exit. Caps: **3 consecutive no-op wakes or 6
-   wakes / 24 hours**, then disarm and report on a 🛑. A no-change wake is
+   wakes / 24 hours**, then arm no further wake and report on a 🛑. A no-change wake is
    silent.
-3. **`send_later` one-shots only** — never `create_trigger`, `update_trigger`
-   or `delete_trigger`. An obsolete one-shot is left alone: it fires once,
-   no-ops and self-disables.
+3. **`send_later` one-shots only.** `create_trigger`, `update_trigger` and
+   `delete_trigger` are refused by `permissions.deny` (`mcp__*__…`, so every
+   server spelling) in every session that reads the repository's settings,
+   and by this line in one that does not
+   ([`cloud-sessions-only-no-permission-rule-fix.md`](../memory/cloud-sessions-only-no-permission-rule-fix.md)). An obsolete one-shot is left alone: it
+   fires once, no-ops and self-disables.
 4. **Every Codex review request — the automatic one at PR open or
    ready-for-review included — arms a 15-minute `send_later`** on a PR whose
    merge waits on that pass (standard, Documentation, Trivial; never a
@@ -746,7 +767,9 @@ any git operation beyond a plain push of new commits to my own branch.
   judgement does not dispatch: it runs in my main loop and is a signal to
   classify it in a PR; any other subagent judgement is sized to
   its work. Adding or removing a dispatch bar is a contract change, shipped
-  through the ordinary PR path. **Assessments advise; neither decides.**
+  through the ordinary PR path. **Assessments advise; neither decides** —
+  save an acceptance amendment, where both agreeing is the condition the gate
+  reads to open a locked test (`planning-contract.md`, section 9).
   **A false premise produces a confidently wrong assessment**: pin the commit,
   check my tree matches, tell the assessor to verify premises, and write every
   premise under *A load-bearing claim*; a wrong input is corrected and re-asked.
@@ -773,7 +796,9 @@ is [`replit-environment.md`](../../docs/ai-context/replit-environment.md).
   no Agent and are the read path.
 - **Syncing the Repl is authorized at close-out** (and a prototype environment
   after its branch moves). **Publishing is not** — `publish_app` is explicitly
-  asked, every time.
+  asked, every time, and where the repository's settings are read,
+  `permissions.ask` (`mcp__*__publish_app`) holds each call for his approval
+  in the app even when he has asked.
 - **Never build product features through the connector**; it is for ops,
   diagnostics and debugging. Probes are reverted in the same session, never
   committed or left in the worktree. Anything meant to persist goes branch →
@@ -793,7 +818,9 @@ is [`replit-environment.md`](../../docs/ai-context/replit-environment.md).
 through `codex exec` in this container.** An Astra review is that reviewer on
 a plan (`plan-review-loop`) or a code round (`review-proxy.mjs`); both advise,
 read-only. Its standing is interaction rule 12's; its *presence* on a findings
-round is what the review gate enforces.
+round is what the review gate enforces, and, with the Fable assessor's, its
+agreement is what opens a locked acceptance test (`review-proxy.mjs
+--acceptance-amendment`; `planning-contract.md`, section 9).
 
 - **Sign-in comes first in every session whose work can reach an Astra review,
   and it is David's phone step** — a plan loop, a standard-loop PR, or a

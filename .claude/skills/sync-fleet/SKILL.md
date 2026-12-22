@@ -129,7 +129,9 @@ node "$SCRATCH/kitt-main/scripts/sync.mjs" --to "$CLONE" --dry-run
 node "$SCRATCH/kitt-main/scripts/sync.mjs" --to "$CLONE"
 ```
 
-Read every `NOTE` the sync prints. A missing settings entry it names is
+Read every `NOTE` the sync prints: a hook entry, or a `permissions.deny` or
+`permissions.ask` rule, that the consumer's own settings lack (KITT's
+`docs/consuming-repos.md`, step 4). A missing settings entry it names is
 merged by hand from the template in **a separate PR under its own class**,
 since a settings or permissions change is not a sync; the `NOTE` goes in the
 sync PR body so it is not lost. The one hand edit the sync PR itself carries
@@ -161,7 +163,9 @@ The bar is the Trivial class's, nothing more (`working-modes.md`,
 automatic pass (`claude-core.md`, *Waiting, and scheduled check-ins*, item
 4), read that pass for a P1 — judged and reported, fixed in a named commit
 or merged with the reason — resolve each thread citing the declaration,
-merge on green CI by squash. No review is requested.
+merge on green CI by squash, after `close-out` step 1's read (its base-lock
+comparison included where the consumer enables the acceptance lock). No review
+is requested.
 
 **A sync PR whose CI fails is a finding about KITT, not about the
 consumer**: the payload broke something there. It stays open, the failure
