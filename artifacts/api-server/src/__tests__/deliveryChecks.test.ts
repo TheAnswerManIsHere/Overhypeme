@@ -677,6 +677,21 @@ describe("the canary health part", () => {
     assert.equal(canaryHealthy(await judge(row({ status: "pending" }))), true);
   });
 
+  it("a failing knock on the development site never makes production unhealthy; its own heartbeat, or a knock that stopped, does", async () => {
+    // 2026-12-21: development answered nothing, and the uptime check rang "site down" for a site that was up.
+    const both = (probe: Partial<DeliveryCheckResult>, heartbeat: Partial<DeliveryCheckResult> = {}) =>
+      canaryHealth({
+        read: async () => new Map([["stripe_heartbeat", row(heartbeat)], ["dev_webhook_probe", row({ checkId: "dev_webhook_probe", ...probe })]]),
+        now: () => new Date("2026-12-17T10:00:00Z"), processStartedAt: started, runsHere: () => true, environment: "production",
+      });
+    const unreachable = await both({ status: "failing", failing: true });
+    assert.equal(canaryHealthy(unreachable), true);
+    assert.equal(unreachable.checks.find((c) => c.id === "dev_webhook_probe")!.failing, true, "Operations still shows it failing");
+    assert.equal(canaryHealthy(await both({ status: "asleep", failing: true })), true, "asleep after an unread answer");
+    assert.equal(canaryHealthy(await both({}, { status: "failing", failing: true })), false, "production's own heartbeat");
+    assert.equal(canaryHealthy(await both({ lastJudgedAt: new Date("2026-12-17T07:00:00Z") })), false, "a knock that stopped is production's own fault");
+  });
+
   it("waking just after a same-hour attempt is not stalling until the next hour's attempt can be judged (round 6, 4969551005)", async () => {
     // 10:00's attempt is in flight when the app sleeps; it restarts at 10:05,
     // marks the attempt interrupted at 10:15, and may not try again until 11:00.
