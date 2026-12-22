@@ -1,10 +1,11 @@
 /**
- * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend, and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717; David, 2026-12-09): the card asks the server whether this session's sign-in still confirms one and sends at once when it does; otherwise a Sign in again dialog opens with the account's own sign-in methods (its password, Continue with Google or Apple in a popup), and the link is sent once the member has signed in again, only for the account that started it. The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
+ * @purpose The Account group's email card (plan PLAN_PROFILE_REDESIGN.md): the address on the account and whether it is verified, the pending-change and unverified notices with Resend (and Cancel change on a pending change, Issue #2083), and the change-email field with its own Send link. A change needs the owner confirmed (Issue #1717; David, 2026-12-09): the card asks the server whether this session's sign-in still confirms one and sends at once when it does; otherwise a Sign in again dialog opens with the account's own sign-in methods (its password, Continue with Google or Apple in a popup), and the link is sent once the member has signed in again, only for the account that started it. The change still waits for the new address to be verified; the field keeps what was typed until a request for exactly that address is accepted.
  * @subsystem accounts-auth
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey, useUpdateMyProfile, type UserProfile } from "@workspace/api-client-react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { AlertTriangle, Mail, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SignInAgainDialog, reSignInWithProvider } from "@/components/account/SignInAgainDialog";
@@ -12,6 +13,7 @@ import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { resendVerification } from "@/lib/resendVerification";
+import { cancelEmailChange, type CancelEmailChangeResult } from "@/lib/cancelEmailChange";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { PROFILE_SECTIONS } from "@/lib/profileLanding";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
@@ -128,18 +130,47 @@ function refusalOf(err: unknown): { code?: string; providers?: string[]; hasPass
   };
 }
 
-/** An amber notice about the address with its Resend link (paused while the site is read-only). */
-function ResendNotice({ testId, onResend, children }: { testId: string; onResend: () => void; children: ReactNode }) {
+const NOTICE_LINK = "text-xs text-amber-400 hover:text-amber-300 underline shrink-0 transition-colors aria-disabled:opacity-60 aria-disabled:no-underline aria-disabled:cursor-default";
+
+/**
+ * An amber notice about the address with its Resend link (paused while the
+ * site is read-only) and, for a pending change, Cancel change, which works
+ * then too because the change's emailed link does. While `busy` both do
+ * nothing; they keep their focus, which `disabled` would drop.
+ */
+function ResendNotice({ testId, onResend, onCancel, busy = false, children }: {
+  testId: string;
+  onResend: () => void;
+  onCancel?: () => void;
+  busy?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex items-start justify-between gap-4 bg-amber-500/15 border border-amber-500/60 rounded-sm p-3 mt-4" data-testid={testId}>
+    <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-x-4 gap-y-2 bg-amber-500/15 border border-amber-500/60 rounded-sm p-3 mt-4" data-testid={testId}>
       <div className="text-sm text-foreground">{children}</div>
-      <PausedWhenReadOnly>
-        <button onClick={onResend} className="text-xs text-amber-400 hover:text-amber-300 underline shrink-0 transition-colors">
-          Resend
-        </button>
-      </PausedWhenReadOnly>
+      <div className="flex items-center gap-4 shrink-0">
+        <PausedWhenReadOnly>
+          <button type="button" onClick={() => { if (!busy) onResend(); }} aria-disabled={busy} className={NOTICE_LINK}>
+            Resend
+          </button>
+        </PausedWhenReadOnly>
+        {onCancel && (
+          <button type="button" onClick={() => { if (!busy) onCancel(); }} aria-disabled={busy} className={NOTICE_LINK}>
+            Cancel change
+          </button>
+        )}
+      </div>
     </div>
   );
+}
+
+/** What a finished Cancel change says: the outcome, never a cancellation that did not happen. */
+function cancelOutcomeText(result: CancelEmailChangeResult, shownPending: string | null | undefined): string {
+  if (result.kind === "otherAccount" || result.kind === "failed") return result.message;
+  const { email } = result;
+  if (result.kind === "cancelled") return email ? `Email change cancelled. Your email is still ${email}.` : "Email change cancelled.";
+  if (email && email === shownPending) return `The link had already been opened, so your email is now ${email}.`;
+  return email ? `No email change is waiting. Your email is ${email}.` : "No email change is waiting.";
 }
 
 export function EmailAddressCard({ profile }: { profile: UserProfile }) {
@@ -152,6 +183,12 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const { allowLeave } = useUnsavedChanges();
   const [status, setStatus] = useSaveStatus(8000);
   const [resendStatus, setResendStatus] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelNote, setCancelNote] = useState<{ failed: boolean; text: string } | null>(null);
+  const cancelNoteRef = useRef<HTMLParagraphElement>(null);
+  /** Counts the changes ended from this card, so a Resend that answers after one says nothing. */
+  const endedChanges = useRef(0);
+  const { refreshUser } = useAuth();
   /** Stays until the member types again: the return found a different account. */
   const [returnNote, setReturnNote] = useState("");
   const saving = status.kind === "saving";
@@ -160,14 +197,46 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   const dialogOpen = confirm !== null && (confirm.providers.length > 0 || confirm.hasPassword);
   useReportUnsaved("your new email address", dirty);
 
+  // The pressed link goes with the notice, so its focus moves to the answer.
+  useEffect(() => { if (cancelNote && !cancelNote.failed) cancelNoteRef.current?.focus(); }, [cancelNote]);
+
   async function resend() {
+    const before = endedChanges.current;
     setResendStatus("");
-    setResendStatus((await resendVerification()).message);
+    setCancelNote(null);
+    const result = await resendVerification();
+    if (endedChanges.current !== before) return;
+    setResendStatus(result.message);
+    // Refused because the change was cancelled or confirmed elsewhere: show what is true now.
+    if (!result.sent) void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+  }
+
+  async function cancelChange() {
+    if (cancelling || saving) return;
+    const shownPending = profile.pendingEmail;
+    setCancelling(true);
+    setCancelNote(null);
+    const result = await cancelEmailChange(profile.id);
+    if (result.kind !== "failed") {
+      endedChanges.current += 1;
+      setResendStatus("");
+      setStatus({ kind: "idle" });
+    }
+    if (result.kind === "cancelled" || result.kind === "notWaiting") {
+      // Shown from the answer, so a slow or failed re-read cannot leave the notice up beside it.
+      queryClient.setQueryData<UserProfile>(getGetMyProfileQueryKey(), (p) =>
+        p && p.id === profile.id ? { ...p, email: result.email, pendingEmail: null } : p);
+    }
+    setCancelNote({ failed: result.kind === "failed", text: cancelOutcomeText(result, shownPending) });
+    setCancelling(false);
+    if (result.kind === "otherAccount") void refreshUser();
+    await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
   }
 
   /** Sends the change, with the password when one was typed in the confirm panel. */
   async function send(sent: string, withPassword: string | null) {
     const email = sent.trim();
+    setCancelNote(null);
     setStatus({ kind: "saving" });
     try {
       const result = await updateProfile.mutateAsync({ data: withPassword ? { email, password: withPassword } : { email } });
@@ -196,7 +265,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
   }
 
   async function save() {
-    if (!dirty || saving) return;
+    if (!dirty || saving || cancelling) return;
     // Changing the email is paused while the site is read-only; the field keeps it.
     if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
     setStatus({ kind: "saving" });
@@ -256,7 +325,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
       </div>
 
       {profile.pendingEmail && (
-        <ResendNotice testId="profile-email-pending" onResend={() => { void resend(); }}>
+        <ResendNotice testId="profile-email-pending" onResend={() => { void resend(); }} onCancel={() => { void cancelChange(); }} busy={cancelling || saving}>
           <span className="font-bold">Email change pending.</span> Open the link we sent to <strong className="break-all">{profile.pendingEmail}</strong> to finish.
         </ResendNotice>
       )}
@@ -267,6 +336,17 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
             <span><span className="font-bold">Check your email.</span> We sent a verification link to <strong className="break-all">{profile.email}</strong>. Verify to unlock all features.</span>
           </p>
         </ResendNotice>
+      )}
+      {cancelNote && (
+        <p
+          ref={cancelNoteRef}
+          tabIndex={-1}
+          role={cancelNote.failed ? "alert" : "status"}
+          className={`text-sm mt-2 break-words ${cancelNote.failed ? "text-destructive font-medium" : "text-foreground"}`}
+          data-testid="profile-email-cancel-note"
+        >
+          {cancelNote.text}
+        </p>
       )}
       {resendStatus && <p className="text-sm text-muted-foreground mt-2" role="status">{resendStatus}</p>}
 
@@ -286,7 +366,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
             />
           </PausedWhenReadOnly>
           <PausedWhenReadOnly>
-            <Button onClick={() => { void save(); }} disabled={!dirty || saving || confirm !== null} variant="outline" className="gap-2 shrink-0" data-testid="profile-email-save">
+            <Button onClick={() => { void save(); }} disabled={!dirty || saving || cancelling || confirm !== null} variant="outline" className="gap-2 shrink-0" data-testid="profile-email-save">
               {saving ? <BusyLabel>Sending…</BusyLabel> : <><Send className="w-4 h-4" /> Send link</>}
             </Button>
           </PausedWhenReadOnly>
