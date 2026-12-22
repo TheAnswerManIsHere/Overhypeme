@@ -1,5 +1,5 @@
 /**
- * @purpose Claude's "hero forms" sample for the drawing show lab (prototype phase, #2046): luminous ink fluid that you can swirl and pour with touch and with big tilts on both axes, drawn ever more strongly into the hero's silhouette, which fills with light from the feet up as progress rises so how far along it is reads at a glance; past the typical wait it keeps building (wider wisps, outline flares, an aurora). A generative score climbs a chord progression and resolves as the picture surfaces through the ink. PROTOTYPE.
+ * @purpose Claude's "hero forms" sample for the drawing show lab (prototype phase, #2046): luminous ink fluid that you can swirl and pour with touch and with big tilts on both axes, drawn ever more strongly into the hero's silhouette, which fills with light from the feet up as progress rises so how far along it is reads at a glance; past the typical wait it keeps building (wider wisps, outline flares, an aurora). The lab's score carries the music; the picture surfaces through the ink. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
@@ -72,7 +72,7 @@ void main(){
 }`;
 
 const SCALE_DEGREES = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
-const CHORDS = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]]; // D, Bm, G, A
+
 
 class Hero implements Sample {
   private g!: GL;
@@ -97,13 +97,8 @@ class Hero implements Sample {
   /** The figure's feet and head in mask coordinates (0 bottom, 1 top). */
   private fig: [number, number] = [0.1, 0.9];
   private flare = 0;
-  private prevTilt = { x: 0, y: 0 };
-  private wind!: { f: BiquadFilterNode; g: GainNode };
   // Sound
   private s!: Synth;
-  private pad: Array<{ o: OscillatorNode; o2: OscillatorNode; g: GainNode }> = [];
-  private padFilter!: BiquadFilterNode;
-  private chordIndex = -1;
   private noteCooldown = 0;
 
   init(ctx: LabContext): void {
@@ -120,42 +115,7 @@ class Hero implements Sample {
     this.outline = outlinePoints(sharp, 900);
     this.fig = figureSpan(sharp);
     this.picTex = this.g.texture(ctx.picture.image);
-    this.initSound();
-  }
-
-  private initSound() {
-    const s = (this.s = new Synth(this.ctx.audio, this.ctx.out, 3.5));
-    this.padFilter = s.a.createBiquadFilter();
-    this.padFilter.type = "lowpass";
-    this.padFilter.frequency.value = 300;
-    this.padFilter.Q.value = 2;
-    const padOut = s.out(0.7);
-    padOut.gain.value = 0.11;
-    this.padFilter.connect(padOut);
-    // Wind: tilting fast whooshes the ink.
-    const wf = s.a.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 700; wf.Q.value = 1.4;
-    const wg = s.out(0.5); wg.gain.value = 0;
-    const wn = s.noise(); wn.connect(wf).connect(wg); wn.start();
-    this.wind = { f: wf, g: wg };
-    for (let i = 0; i < 4; i++) {
-      const g = s.a.createGain(); g.gain.value = 0;
-      const o = s.track(s.a.createOscillator()), o2 = s.track(s.a.createOscillator());
-      o.type = "sawtooth"; o2.type = "triangle"; o2.detune.value = 7; o.detune.value = -6;
-      o.connect(g); o2.connect(g); g.connect(this.padFilter);
-      o.start(); o2.start();
-      this.pad.push({ o, o2, g });
-    }
-  }
-
-  private setChord(i: number) {
-    if (i === this.chordIndex) return;
-    this.chordIndex = i;
-    const t = this.s.now, chord = CHORDS[i % CHORDS.length]!;
-    this.pad.forEach((v, k) => {
-      const f = hz(chord[k]!);
-      v.o.frequency.setTargetAtTime(f, t, 0.25); v.o2.frequency.setTargetAtTime(f * 2, t, 0.25);
-      v.g.gain.setTargetAtTime(0.22, t, 0.6);
-    });
+    this.s = new Synth(this.ctx.audio, this.ctx.out, 3.5);
   }
 
   resize(w: number, h: number, scale: number): void {
@@ -183,7 +143,7 @@ class Hero implements Sample {
     if (this.noteCooldown > 0) return;
     this.noteCooldown = 0.07;
     const deg = SCALE_DEGREES[Math.max(0, Math.min(SCALE_DEGREES.length - 1, Math.floor((1 - y) * SCALE_DEGREES.length)))]!;
-    this.s.note(hz(62 + deg), { type: "triangle", gain, decay: 1.6, send: 0.7, fm: 0.6 });
+    this.s.note(hz(45 + deg), { type: "triangle", gain, decay: 1.6, send: 0.7, fm: 0.6 });
   }
 
   frame(st: FrameState): void {
@@ -217,8 +177,8 @@ class Hero implements Sample {
         fluid.splat(lp.x, 1 - lp.y, Math.cos(a) * f, Math.sin(a) * f, [0.15, 0.7, 1.0], 0.0012);
       }
       this.accent = 1;
-      this.s.note(hz(86), { type: "sine", gain: 0.12, decay: 2.5, send: 0.9 });
-      this.s.note(hz(93), { type: "sine", gain: 0.08, decay: 3, send: 0.9, at: this.s.now + 0.08 });
+      this.s.note(hz(57), { type: "sine", gain: 0.12, decay: 2.5, send: 0.9 });
+      this.s.note(hz(62), { type: "sine", gain: 0.08, decay: 3, send: 0.9, at: this.s.now + 0.08 });
       this.ctx.haptic([12, 40, 20]);
       this.wink("nova", "Supernova. You were born with patience; you just never needed it.");
     }
@@ -226,13 +186,13 @@ class Hero implements Sample {
     if (st.input.shake > 0.5 && Math.random() < st.input.shake) {
       const c = firePalette(Math.random());
       fluid.splat(Math.random(), Math.random(), (Math.random() - 0.5) * simShort * 30, (Math.random() - 0.5) * simShort * 30, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], 0.002);
-      this.s.burst({ gain: 0.08, decay: 0.25, freq: 3000 + Math.random() * 2000, q: 6, send: 0.3 });
+      this.s.burst({ gain: 0.08, decay: 0.25, freq: 260 + Math.random() * 200, q: 2, send: 0.3 });
       if (st.input.shake > 0.85) this.wink("shake", "Easy — heroes are stirred, not shaken.");
     }
     if (this.loop(st.input)) {
       this.wink("halo", "You drew a halo. Accurate.");
       this.accent = 0.8;
-      this.s.note(hz(81), { type: "sine", gain: 0.1, decay: 2.5, send: 0.9 });
+      this.s.note(hz(57), { type: "sine", gain: 0.1, decay: 2.5, send: 0.9 });
     }
 
     // Wisps: emitters circling the frame that feed the ink; more, and hotter, as the hero forms.
@@ -271,7 +231,7 @@ class Hero implements Sample {
       this.flare = st.longWait ? 3 : 5;
       this.accent = Math.max(this.accent, 0.9);
       this.trace += 60;
-      this.s.note(hz(CHORDS[Math.max(0, this.chordIndex) % 4]![3]! + 24), { type: "sine", gain: 0.07, decay: 2, send: 0.9, fm: 0.3 });
+      this.s.note(hz(50), { type: "sine", gain: 0.07, decay: 2, send: 0.9, fm: 0.3 });
     }
     // Past the long-wait mark: a slow violet aurora so it never looks stuck.
     if (st.longWait && Math.random() < dt * 1.5) {
@@ -288,25 +248,20 @@ class Hero implements Sample {
         const c = pal[i % pal.length]!;
         fluid.splat(0.42 + (Math.random() - 0.5) * 0.3, 0.45 + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * simShort * 12, simShort * (2 + Math.random() * 8), [c[0] * 0.9, c[1] * 0.9, c[2] * 0.9], 0.003);
       }
-      this.setChord(0);
       const base = this.s.now;
-      [74, 78, 81, 86, 90].forEach((m, i) => this.s.note(hz(m), { type: "sine", gain: 0.1, decay: 2.8, send: 0.9, at: base + 0.12 * i }));
-      this.s.burst({ gain: 0.12, decay: 1.6, freq: 400, sweepTo: 6000, q: 0.7, send: 0.8 });
+      [50, 57, 62, 66, 69].forEach((m, i) => this.s.note(hz(m), { type: "sine", gain: 0.1, decay: 2.8, send: 0.9, at: base + 0.12 * i }));
+      this.s.burst({ gain: 0.12, decay: 1.6, freq: 160, sweepTo: 700, q: 0.7, send: 0.8 });
       this.ctx.haptic([20, 60, 30]);
     }
 
     // Forces, then the solver.
     const pull = simShort * (4 + 420 * smooth(p * 1.15)) * (1 - R);
     const swirl = simShort * 40 * smooth(p) * (1 - R);
-    // Tilt pours the ink: the lean from how the phone is held (big, both axes) plus a little true gravity.
-    const tilt = { x: st.input.tilt.x * 2.2 + st.input.gravity.x * 0.5, y: st.input.tilt.y * 2.2 + st.input.gravity.y * 0.5 };
-    const tiltSpeed = Math.hypot(st.input.tilt.x - this.prevTilt.x, st.input.tilt.y - this.prevTilt.y) / dt;
-    this.prevTilt = { ...st.input.tilt };
-    this.wind.g.gain.setTargetAtTime(Math.min(0.22, tiltSpeed * 0.05), this.s.now, 0.06);
-    this.wind.f.frequency.setTargetAtTime(500 + Math.min(2500, tiltSpeed * 400), this.s.now, 0.1);
+    // Tilt pours the ink: the lean from how the phone is held (both axes) plus a little true gravity.
+    const tilt = { x: st.input.tilt.x * 1.9 + st.input.gravity.x * 0.5, y: st.input.tilt.y * 1.9 + st.input.gravity.y * 0.5 };
     // A real tilt pours a stream of fire in from the high side, so a lean always shows at once.
     const lean = Math.hypot(st.input.tilt.x, st.input.tilt.y);
-    if (R === 0 && lean > 0.3 && Math.random() < dt * 30 * Math.min(1.5, lean)) {
+    if (R === 0 && lean > 0.4 && Math.random() < dt * 20 * Math.min(1.5, lean)) {
       const ux = st.input.tilt.x / lean, uy = -st.input.tilt.y / lean;
       const sx = 0.5 - ux * 0.45 + (Math.random() - 0.5) * 0.3 * Math.abs(uy), sy = 0.5 - uy * 0.45 + (Math.random() - 0.5) * 0.3 * Math.abs(ux);
       const c = firePalette(0.5 + Math.random() * 0.4), f = simShort * 16 * Math.min(1.5, lean);
@@ -336,11 +291,6 @@ class Hero implements Sample {
     gl.uniform3f(d.u.uTint!, pal[0], pal[1], pal[2]);
     gl.uniform2f(d.u.uFig!, this.fig[0], this.fig[1]);
     g.draw(null);
-
-    // Score: the chord walks D–Bm–G–A as progress rises; the filter opens with it.
-    if (R === 0) this.setChord(Math.min(3, Math.floor(p * 4.2)) + (st.longWait ? Math.floor(t / 6) % 4 : 0));
-    const cutoff = 300 + 3200 * p * p + (st.input.pointers.length ? 600 : 0) + 2500 * R;
-    this.padFilter.frequency.setTargetAtTime(cutoff, this.s.now, 0.3);
   }
 
   dispose(): void {

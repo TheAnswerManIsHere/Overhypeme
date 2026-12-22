@@ -30,7 +30,7 @@ export interface LabInput {
   /** A pointer held still for 0.6 s fires this once (the long press). */
   longPress: { x: number; y: number } | null;
   /**
-   * The lean from however the phone is being held, amplified: about 20° of tilt reads as 1,
+   * The lean from however the phone is being held, amplified: about 20° of true lean reads as 1,
    * capped at ±1.6. x > 0 when the right edge dips, y > 0 when the bottom edge dips (top tipped
    * back toward you). Level (0, 0) is the pose at the show's start, drifting slowly to a new
    * holding pose over ~25 s. Both axes are live. Use this for play: it is what a person feels as "tilting".

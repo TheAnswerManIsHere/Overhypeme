@@ -1,5 +1,5 @@
 /**
- * @purpose Claude's "vessel fills" sample for the drawing show lab (prototype phase, #2046): luminous molten-gold liquid rises up a graduated glass with progress, each quarter mark lighting and chiming as it passes; tilt side to side to slosh it hard, tip it back to make it fizz and forward to roll a swell; tap to splash a crown of drops, drag for wakes, hold to blow a bubble. Its level follows progress only; past the typical wait it keeps building on its own clock (a rising boil, geysers). A marimba score quickens as it fills, and at the reveal the liquid surges up and turns clear as glass over the picture. PROTOTYPE.
+ * @purpose Claude's "vessel fills" sample for the drawing show lab (prototype phase, #2046): luminous molten-gold liquid rises up a graduated glass with progress, each quarter mark lighting and chiming as it passes; tilt side to side to slosh it hard, tip it back to make it fizz and forward to roll a swell; tap to splash a crown of drops, drag for wakes, hold to blow a bubble. Its level follows progress only; past the typical wait it keeps building on its own clock (a rising boil, geysers). Splashes are low and soft; the lab's score carries the music. At the reveal the liquid surges up and turns clear as glass over the picture. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
@@ -119,17 +119,13 @@ class Vessel implements Sample {
   private winked = new Set<string>();
   private revealed = false;
   private surge = 0;
-  private energy = 0;
   /** Quarter marks passed so far, and each mark's fading glow from the moment it was passed. */
   private marksPassed = 0;
   private markGlow = new Float32Array(3);
   private geyser = 0;
   // Sound
   private s!: Synth;
-  private slosh!: { f: BiquadFilterNode; g: GainNode };
-  private hum!: { g: GainNode; f: BiquadFilterNode };
-  private arp = 0;
-  private arpStep = 0;
+  private lastBloop = 0;
 
   init(ctx: LabContext): void {
     this.ctx = ctx;
@@ -144,17 +140,7 @@ class Vessel implements Sample {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, COLS, 1, 0, gl.RED, gl.FLOAT, this.surface);
-    const s = (this.s = new Synth(ctx.audio, ctx.out, 1.8));
-    const sf = s.a.createBiquadFilter(); sf.type = "lowpass"; sf.frequency.value = 600; sf.Q.value = 3;
-    const sg = s.out(0.3); sg.gain.value = 0;
-    const n = s.noise(); n.connect(sf).connect(sg); n.start();
-    this.slosh = { f: sf, g: sg };
-    // A warm glassy hum that brightens as the vessel fills.
-    const hf = s.a.createBiquadFilter(); hf.type = "lowpass"; hf.frequency.value = 400;
-    const hg = s.out(0.6); hg.gain.value = 0.12;
-    hf.connect(hg);
-    for (const m of [45, 52, 57]) { const o = s.track(s.a.createOscillator()); o.type = "triangle"; o.frequency.value = hz(m); o.connect(hf); o.start(); }
-    this.hum = { g: hg, f: hf };
+    this.s = new Synth(ctx.audio, ctx.out, 1.8);
   }
 
   resize(w: number, h: number, scale: number): void {
@@ -175,16 +161,13 @@ class Vessel implements Sample {
   }
 
   private bloop(r: number, gain = 0.1) {
-    const s = this.s, now = s.now, f0 = 900 - Math.min(700, r * 9000);
+    const s = this.s, now = s.now, f0 = 230 - Math.min(130, r * 1800);
+    if (now - this.lastBloop < 0.12) return;
+    this.lastBloop = now;
     const o = s.track(s.a.createOscillator()), g = s.out(0.4);
-    o.type = "sine"; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f0 * 1.9, now + 0.09);
+    o.type = "sine"; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f0 * 1.5, now + 0.09);
     g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(gain, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
     o.connect(g); o.start(now); o.stop(now + 0.2);
-  }
-
-  private plink(x: number) {
-    const scale = [72, 74, 76, 79, 81, 84, 86, 88];
-    this.s.note(hz(scale[Math.min(scale.length - 1, Math.floor(x * scale.length))]!), { type: "sine", gain: 0.09, decay: 0.5, send: 0.5, fm: 0.4 });
   }
 
   /** Push the surface at column fraction x. */
@@ -235,10 +218,10 @@ class Vessel implements Sample {
         for (let i = 0; i < 7; i++) this.drops.push({ x: d.x + (Math.random() - 0.5) * 0.1, y: level + 0.01, vy: 0.6 + Math.random() * 0.6, r: 0.007 + Math.random() * 0.006 });
         for (let i = 0; i < 8; i++) this.spawnBubble(d.x + (Math.random() - 0.5) * 0.08, 1 - d.y, 0.006 + Math.random() * 0.014);
         this.accent = Math.max(this.accent, 0.45);
-        this.bloop(0.004, 0.18); this.plink(d.x);
+        this.bloop(0.004, 0.22);
       } else {
         for (let i = 0; i < 3; i++) this.drops.push({ x: d.x + (i - 1) * 0.03, y: 1 - d.y + i * 0.02, vy: 0, r: 0.012 });
-        this.plink(d.x);
+        this.bloop(0.03, 0.14);
       }
       this.ctx.haptic(10);
     }
@@ -293,11 +276,9 @@ class Vessel implements Sample {
       mean /= COLS;
       for (let i = 0; i < COLS; i++) h[i]! -= mean;
     }
-    let e = 0;
-    for (let i = 0; i < COLS; i++) e += Math.abs(v[i]!);
-    this.energy = e / COLS;
-    const lean = this.tiltLevel.x * 0.24 * Math.min(1, level * 3);
-    for (let i = 0; i < COLS; i++) this.surface[i] = Math.max(0.01, Math.min(0.99, level + Math.max(-0.12, Math.min(0.12, h[i]! * 0.25)) - lean * (i / (COLS - 1) - 0.5) * 2 * this.aspect + Math.sin(i * 0.3 + t * 1.5) * 0.002));
+    // Liquid stays level while the glass turns: dip the right edge and it climbs the right side.
+    const lean = this.tiltLevel.x * 0.32 * Math.min(1, level * 3);
+    for (let i = 0; i < COLS; i++) this.surface[i] = Math.max(0.01, Math.min(0.99, level + Math.max(-0.12, Math.min(0.12, h[i]! * 0.25)) + lean * (i / (COLS - 1) - 0.5) * 2 * this.aspect + Math.sin(i * 0.3 + t * 1.5) * 0.002));
 
     // Quarter marks: passing one lights it, chimes, and throws a ring of light.
     for (let i = 0; i < 3; i++) this.markGlow[i] = Math.max(0, this.markGlow[i]! - dt * 0.8);
@@ -321,7 +302,7 @@ class Vessel implements Sample {
         this.poke(gx, 0.7, 2);
         for (let i = 0; i < 6; i++) this.drops.push({ x: gx + (Math.random() - 0.5) * 0.05, y: level + 0.01, vy: 0.9 + Math.random() * 0.5, r: 0.008 });
         for (let i = 0; i < 10; i++) this.spawnBubble(gx + (Math.random() - 0.5) * 0.06, 0.03 + Math.random() * 0.2, 0.006 + Math.random() * 0.012);
-        s.burst({ gain: 0.06, decay: 0.5, freq: 500, sweepTo: 2400, q: 1.2, send: 0.5 });
+        s.burst({ gain: 0.1, decay: 0.5, freq: 130, sweepTo: 320, q: 1.2, send: 0.4 });
       }
     }
     if (R === 0 && Math.random() < dt * (2 + 8 * p + 16 * push + (st.longWait ? 10 : 0)) * this.budget) this.spawnBubble(0.1 + Math.random() * 0.8, 0.02, 0.004 + Math.random() * 0.01);
@@ -330,7 +311,7 @@ class Vessel implements Sample {
     this.bubbles = this.bubbles.filter((b) => {
       if (this.blowing?.b === b) return true;
       b.vy = Math.min(0.5, b.vy + dt * 0.08);
-      b.y += b.vy * dt; b.wob += dt * 5; b.x += Math.sin(b.wob) * 0.0008 + inp.tilt.x * dt * 0.02;
+      b.y += b.vy * dt; b.wob += dt * 5; b.x += Math.sin(b.wob) * 0.0008 - inp.tilt.x * dt * 0.02;
       if (b.y + b.r * 0.5 >= surfAt(b.x)) {
         this.poke(b.x, b.r * 3, 2);
         if (b.r > 0.012 || Math.random() < 0.15) this.bloop(b.r, b.big ? 0.16 : 0.05);
@@ -341,7 +322,7 @@ class Vessel implements Sample {
     });
     this.drops = this.drops.filter((d) => {
       d.vy -= dt * 1.6; d.y += d.vy * dt;
-      if (d.vy < 0 && d.y <= surfAt(d.x)) { this.poke(d.x, -0.25, 2); this.plink(d.x); return false; }
+      if (d.vy < 0 && d.y <= surfAt(d.x)) { this.poke(d.x, -0.25, 2); return false; }
       return d.y > -0.1;
     });
 
@@ -350,8 +331,8 @@ class Vessel implements Sample {
       this.revealed = true;
       for (let i = 0; i < COLS; i++) this.v[i]! += Math.sin((i / COLS) * Math.PI * 3) * 0.5;
       const now = s.now;
-      [72, 76, 79, 84, 88, 91].forEach((m, i) => s.note(hz(m), { type: "sine", gain: 0.08, decay: 2.2, send: 0.8, fm: 0.3, at: now + i * 0.06 }));
-      s.burst({ gain: 0.2, decay: 1.2, freq: 300, sweepTo: 5000, q: 0.9, send: 0.7 });
+      [57, 60, 64, 69, 72, 76].forEach((m, i) => s.note(hz(m), { type: "sine", gain: 0.08, decay: 2.2, send: 0.8, fm: 0.3, at: now + i * 0.06 }));
+      s.burst({ gain: 0.16, decay: 1.2, freq: 160, sweepTo: 700, q: 0.9, send: 0.6 });
       this.ctx.haptic([20, 50, 20]);
     }
 
@@ -374,23 +355,6 @@ class Vessel implements Sample {
     gl.uniform3f(d.u.uTint!, pal[0], pal[1], pal[2]);
     gl.uniform1f(d.u.uLevel!, level); gl.uniform1fv(d.u.uMarkGlow!, this.markGlow);
     g.draw(null);
-
-    // Sound: sloshing follows the wave's energy; a marimba arpeggio quickens as it fills.
-    const now = s.now;
-    this.slosh.g.gain.setTargetAtTime(Math.min(0.18, this.energy * 1.2), now, 0.08);
-    this.slosh.f.frequency.setTargetAtTime(300 + this.energy * 3000, now, 0.1);
-    this.hum.f.frequency.setTargetAtTime(300 + 1500 * p, now, 0.5);
-    if (R === 0) {
-      this.arp -= dt;
-      if (this.arp <= 0) {
-        this.arp = st.longWait ? 0.22 : 0.6 - 0.36 * p;
-        const pat = [57, 64, 69, 71, 72, 71, 69, 64];
-        const m = pat[this.arpStep++ % pat.length]! + (p > 0.5 ? 12 : 0);
-        s.note(hz(m), { type: "sine", gain: 0.08 + 0.04 * p, decay: 0.35, send: 0.35, fm: 0.9 });
-      }
-    } else {
-      this.hum.g.gain.setTargetAtTime(0, now, 0.8);
-    }
   }
 
   dispose(): void {

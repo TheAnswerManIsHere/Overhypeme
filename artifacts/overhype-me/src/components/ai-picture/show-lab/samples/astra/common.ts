@@ -47,14 +47,6 @@ export class Sound {
     };
     return { osc, gain: gain.gain };
   }
-  drone(hz: number, type: OscillatorType = "sine") {
-    const { osc, gain } = this.voice(type, hz);
-    osc.start();
-    return (pitch: number, volume: number) => {
-      osc.frequency.setTargetAtTime(pitch, this.ac.currentTime, 0.1);
-      gain.setTargetAtTime(volume, this.ac.currentTime, 0.075);
-    };
-  }
   // Reserve a chord even if a flurry of touches filled the rack.
   finale() {
     this.limit += 12;
@@ -96,6 +88,8 @@ interface Scene {
 type Design = {
   story: SampleEntry["story"];
   wink: string;
+  /** How strongly this design feels a tilt; 1 unless set. */
+  tiltGain?: number;
   setup(ctx: LabContext, sound: Sound): Scene;
   shared: string;
   flow: string;
@@ -506,8 +500,8 @@ function makeSample(design: Design): Sample {
       overtimeSeconds = s.longWait ? overtimeSeconds + s.dt : 0;
       const beat = {
         lean: {
-          x: Math.tanh(1.4 * input.tilt.x),
-          y: Math.tanh(1.4 * input.tilt.y),
+          x: Math.tanh(1.4 * (design.tiltGain ?? 1) * input.tilt.x),
+          y: Math.tanh(1.4 * (design.tiltGain ?? 1) * input.tilt.y),
         },
         effort: Math.min(1, Math.max(0, (t - 42) / 46)),
         overtime: s.longWait

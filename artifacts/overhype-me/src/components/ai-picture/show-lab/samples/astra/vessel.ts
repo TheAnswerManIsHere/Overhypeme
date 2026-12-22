@@ -1,5 +1,5 @@
 /**
- * @purpose Tilt a finite pool of luminous honey and play its surface like a glass harp.
+ * @purpose Tilt a finite pool of luminous honey and tap low, soft drops out of it (movement itself is silent).
  * @subsystem visual-pipeline
  */
 import { entry, type Beat } from "./common";
@@ -114,55 +114,41 @@ function tank() {
 
 export default entry({
   story: "vessel",
+  tiltGain: 1.35,
   wink: "The moon blames you for the tides.",
   setup(_, sound) {
     const water = tank();
-    const glass = sound.drone(261.63),
-      bowl = sound.drone(130.81);
-    let next = 0,
-      pitch = 0,
-      tick = 0;
+    let pitch = 0;
     function drop(hz: number, delay = 0, amp = 0.11) {
       sound.note(hz * 0.64, amp, 0.22, delay, hz);
-      sound.note(hz * 2.17, amp * 0.24, 0.35, delay + 0.016, hz * 2.02);
     }
     return {
       data: water.data,
       update(b, u) {
         const {
-          t,
           dt,
           speed,
           input,
-          progress,
           reveal,
           finale,
           reward,
           down,
-          lean,
-          effort,
-          overtime,
         } = b;
         const roll = water.update(b);
         u[0] = Math.max(u[0] - dt * 0.91, input.shake, reward ? 1 : 0);
         u[1] = Math.min(1, roll + speed);
-        const hz = 261.63 * (1 + progress * 0.5);
-        glass(
-          hz * (1.5 - 0.26 * lean.y + 0.12 * lean.x),
-          (0.031 + 0.046 * u[1] + 0.006 * Math.sin(t * 1.8)) * (1 - reveal),
-        );
-        bowl(hz * 0.5, (0.031 + 0.009 * Math.cos(t * 2.41)) * (1 - reveal));
+        const hz = 130.81;
         if (finale) {
-          [523.25, 659.25, 783.99, 1046.5].forEach((n, i) =>
+          [130.81, 196, 261.63, 329.63].forEach((n, i) =>
             drop(n, i * 0.081),
           );
-          sound.note(523.25, 0.054, 1.3, 0.29);
-          sound.note(392, 0.047, 1.1, 0.42);
+          sound.note(261.63, 0.054, 1.3, 0.29);
+          sound.note(196, 0.047, 1.1, 0.42);
         } else if (!reveal) {
           if (reward) {
             for (let j = 0; j < 7; j++)
               drop(hz * (1 + j * 0.25), j * 0.062, 0.046);
-          } else if (down || t >= next || (u[1] > 0.32 && t - tick > 0.16)) {
+          } else if (down) {
             const x = input.pointers[0]?.x;
             pitch = (pitch + 3) % 7;
             const i =
@@ -170,14 +156,8 @@ export default entry({
             drop(
               hz * [1, 1.125, 1.25, 1.5, 1.67, 2, 2.5][i],
               0,
-              down ? 0.135 : 0.085,
+              0.135,
             );
-            if (overtime && pitch % 2) drop(hz * 2, 0.11, 0.061);
-            next =
-              t +
-              (1.21 + 0.39 * Math.sin(t * 4.2)) *
-                (1.5 - progress * 0.77 - effort * 0.15);
-            tick = t;
           }
         }
       },

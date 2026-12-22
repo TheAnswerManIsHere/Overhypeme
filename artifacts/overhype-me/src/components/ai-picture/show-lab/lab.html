@@ -29,6 +29,15 @@
     #stage { text-align: center; color: var(--muted); font-size: 14px; }
     #debug { color: #66615c; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
     .hint { color: var(--muted); font-size: 13px; text-align: center; margin: 0; }
+    .tracks { justify-content: center; }
+    #track-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .pick { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #1b1b1f; cursor: pointer; }
+    /* A phone turned sideways: the show keeps its shape and fits the height, controls beside it. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      main { max-width: none; grid-template-columns: auto minmax(0, 24rem); justify-content: center; column-gap: 24px; align-content: center; }
+      #frame { grid-column: 1; grid-row: 1 / span 8; width: auto; max-width: none; height: calc(100svh - 28px); }
+      main > :not(#frame) { grid-column: 2; }
+    }
   </style>
 </head>
 <body>
@@ -41,14 +50,20 @@
       <button data-wait="instant">Instant</button>
     </div>
     <div id="frame">
-      <div id="start">Pick a sample (A–F) and a wait to start.<br />Touch it, tilt your phone, look for surprises.</div>
+      <div id="start">Pick a sample and a wait to start.<br />Touch it, tilt your phone, look for surprises.</div>
       <button id="mute" aria-label="Mute">🔊</button>
       <button id="invite" hidden>✨ Tilt your phone to play</button>
     </div>
     <div id="phrase" aria-live="polite"></div>
     <div class="bar" aria-hidden="true"><i id="fill"></i></div>
     <div id="stage"></div>
-    <p class="hint">Samples are labelled blind. Answer the questions in chat.</p>
+    <div class="row tracks">
+      <label class="pick" for="track-file">Try a music file</label>
+      <input id="track-file" type="file" accept="audio/*,.mp3,.wav,.m4a" />
+      <button id="track-clear" hidden>Back to lab music</button>
+    </div>
+    <p class="hint">Music: <span id="track-name">Lab music</span></p>
+    <p class="hint">Version 3. Answer the questions in chat.</p>
     <div id="debug"></div>
   </main>
   <script type="module" src="./lab.ts"></script>

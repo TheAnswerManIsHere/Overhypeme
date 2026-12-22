@@ -1,5 +1,5 @@
 /**
- * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt side to side to pour the streams, tip front-back to spin them faster or reverse them, stir them, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). A cinematic riser and heartbeat build to an impact as the core bursts open into the picture. PROTOTYPE.
+ * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt side to side to pour the streams, tip front-back to spin them faster or reverse them, stir them, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). A low drone brightens under the lab's score, to an impact as the core bursts open into the picture. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
@@ -114,9 +114,8 @@ class Forge implements Sample {
   private winked = new Set<string>();
   // Sound
   private s!: Synth;
-  private drone!: { f: BiquadFilterNode; oscs: OscillatorNode[]; g: GainNode };
+  private drone!: { f: BiquadFilterNode; g: GainNode };
   private roar!: { f: BiquadFilterNode; g: GainNode };
-  private beat = 0;
   private chargeOsc: { o: OscillatorNode; g: GainNode } | null = null;
 
   init(ctx: LabContext): void {
@@ -129,16 +128,16 @@ class Forge implements Sample {
     this.display = this.g.program(DISPLAY);
     this.picTex = this.g.texture(ctx.picture.image);
     const s = (this.s = new Synth(ctx.audio, ctx.out, 2.5));
-    // Drone: two detuned saws an octave apart, low-passed; rises with heat.
+    // Drone: two detuned saws an octave apart, low-passed; brightens with heat.
     const f = s.a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 120; f.Q.value = 6;
-    const g = s.out(0.3); g.gain.value = 0.16;
+    const g = s.out(0.3); g.gain.value = 0.045;
     f.connect(g);
-    const oscs = [0, 1, 2].map((i) => {
+    for (const i of [0, 1, 2]) {
       const o = s.track(s.a.createOscillator());
       o.type = "sawtooth"; o.frequency.value = hz(33 + (i === 2 ? 12 : 0)); o.detune.value = i === 1 ? 9 : -4;
-      o.connect(f); o.start(); return o;
-    });
-    this.drone = { f, oscs, g };
+      o.connect(f); o.start();
+    }
+    this.drone = { f, g };
     // Roar: noise through a band-pass that climbs.
     const rf = s.a.createBiquadFilter(); rf.type = "bandpass"; rf.frequency.value = 200; rf.Q.value = 1.2;
     const rg = s.out(0.4); rg.gain.value = 0.0;
@@ -173,10 +172,10 @@ class Forge implements Sample {
   }
 
   private clang(intensity: number) {
-    const s = this.s, base = 220 + Math.random() * 40;
+    const s = this.s, base = 110 + Math.random() * 8;
     s.note(base, { type: "sine", gain: 0.16 * intensity, decay: 1.8, fm: 3.2, send: 0.6 });
     s.note(base * 2.76, { type: "sine", gain: 0.06 * intensity, decay: 1.2, send: 0.6 });
-    s.burst({ gain: 0.18 * intensity, decay: 0.12, freq: 5000, q: 1.5, send: 0.2 });
+    s.burst({ gain: 0.18 * intensity, decay: 0.12, freq: 800, q: 1.2, send: 0.2 });
   }
 
   private sparks(x: number, y: number, n: number, speed: number, hot = 0.8) {
@@ -214,7 +213,7 @@ class Forge implements Sample {
         this.charge.x = ptr.x; this.charge.y = ptr.y;
         const c = firePalette(0.5);
         fluid.splat(ptr.x, 1 - ptr.y, 0, 0, [c[0] * 0.04 + 0.02, c[1] * 0.04 + 0.06 * this.charge.amount, 0.12 * this.charge.amount], 0.0006 + 0.0012 * this.charge.amount);
-        if (this.chargeOsc) this.chargeOsc.o.frequency.setTargetAtTime(110 + 330 * this.charge.amount, s.now, 0.05);
+        if (this.chargeOsc) this.chargeOsc.o.frequency.setTargetAtTime(82 + 138 * this.charge.amount, s.now, 0.05);
       }
     }
     for (const d of inp.downs) {
@@ -225,7 +224,7 @@ class Forge implements Sample {
         this.ctx.haptic(18);
       } else {
         this.sparks(d.x, 1 - d.y, 5, 6, 0.4);
-        s.burst({ gain: 0.05, decay: 0.15, freq: 2500, q: 3, send: 0.3 });
+        s.burst({ gain: 0.05, decay: 0.15, freq: 420, q: 1.5, send: 0.3 });
         this.ctx.haptic(6);
       }
     }
@@ -250,7 +249,7 @@ class Forge implements Sample {
       for (let i = 0; i < 6; i++) fluid.splat(ch.x, 1 - ch.y, (dx / L) * f, (dy / L) * f, [0.1, 0.5 * ch.amount + 0.2, 1.0], 0.0012);
       this.accent = 0.6 + 0.4 * ch.amount;
       if (this.chargeOsc) { this.chargeOsc.g.gain.setTargetAtTime(0, s.now, 0.05); this.chargeOsc.o.stop(s.now + 0.3); this.chargeOsc = null; }
-      s.burst({ gain: 0.2, decay: 0.7, freq: 300, sweepTo: 4000, q: 1, send: 0.6 });
+      s.burst({ gain: 0.2, decay: 0.7, freq: 140, sweepTo: 700, q: 1, send: 0.6 });
       this.ctx.haptic([10, 30, 25]);
       if (ch.amount > 0.6) this.wink("bolt", "Direct hit. The forge says thank you, sir.");
       this.charge = null;
@@ -263,7 +262,7 @@ class Forge implements Sample {
     }
 
     // Tilt: side to side pours the streams across the frame; tipping the top back spins them
-    // faster, tipping it forward slows and reverses them. Fast tilts roar.
+    // faster, tipping it forward slows and reverses them. Fast tilts throw sparks.
     const tiltSpeed = Math.hypot(inp.tilt.x - this.prevTilt.x, inp.tilt.y - this.prevTilt.y) / dt;
     this.prevTilt = { ...inp.tilt };
     this.spin += ((1 + inp.tilt.y * 1.6) - this.spin) * (1 - Math.exp(-dt * 4));
@@ -328,7 +327,7 @@ class Forge implements Sample {
     const swirl = simShort * (10 + 22 * p) * (1 - R);
     fluid.pass(this.force, fluid.velocity, {}, (u) => {
       gl.uniform2f(u.uCore!, CORE[0], CORE[1]);
-      gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 20, -inp.tilt.y * simShort * 8);
+      gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 28, -inp.tilt.y * simShort * 9);
       gl.uniform1f(u.uAspect!, this.aspect); gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
       gl.uniform1f(u.uAbsorb!, 6 * (1 - R)); gl.uniform1f(u.uDt!, dt); gl.uniform1f(u.uBurst!, this.burst * simShort * 3);
     });
@@ -346,22 +345,12 @@ class Forge implements Sample {
     gl.uniform1f(d.u.uProgress!, R > 0 ? 1 : p); gl.uniform1f(d.u.uThrob!, this.throb);
     g.draw(null);
 
-    // Score: the drone rises in pitch and brightness; a heartbeat quickens.
+    // The drone holds the score's home note and brightens; the lab's score carries the beat.
     if (R === 0) {
       const now = s.now;
-      this.drone.f.frequency.setTargetAtTime(120 + 2200 * heat * heat + (inp.pointers.length ? 300 : 0), now, 0.3);
-      this.drone.oscs.forEach((o, i) => o.frequency.setTargetAtTime(hz(33 + (i === 2 ? 12 : 0) + 7 * heat), now, 0.5));
-      this.roar.f.frequency.setTargetAtTime(150 + 1800 * heat, now, 0.4);
-      this.roar.g.gain.setTargetAtTime(0.03 + 0.08 * heat + Math.min(0.15, tiltSpeed * 0.03), now, 0.15);
-      this.beat -= dt;
-      if (this.beat <= 0) {
-        this.beat = st.longWait ? 0.45 : 1.3 - 0.85 * heat;
-        const k = s.track(s.a.createOscillator()), kg = s.out(0.1);
-        k.frequency.setValueAtTime(70, now); k.frequency.exponentialRampToValueAtTime(38, now + 0.25);
-        kg.gain.setValueAtTime(0.0001, now); kg.gain.linearRampToValueAtTime(0.22 + 0.15 * heat, now + 0.01); kg.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-        k.connect(kg); k.start(now); k.stop(now + 0.4);
-        if (heat > 0.25) this.ctx.haptic(5);
-      }
+      this.drone.f.frequency.setTargetAtTime(120 + 700 * heat * heat, now, 0.3);
+      this.roar.f.frequency.setTargetAtTime(120 + 380 * heat, now, 0.4);
+      this.roar.g.gain.setTargetAtTime(0.03 + 0.08 * heat, now, 0.15);
     }
   }
 
