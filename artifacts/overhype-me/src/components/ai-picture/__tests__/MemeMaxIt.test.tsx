@@ -57,7 +57,7 @@ describe("who sees what (D9)", () => {
 });
 
 describe("the owner's Max it (D8)", () => {
-  it("confirms first: what is maxed, every meme from it, one place, a face may change, no way back", async () => {
+  it("confirms first: what is maxed, every meme from it, one place, no way back", async () => {
     startMemeMaxIt.mockResolvedValueOnce(undefined);
     renderControl(idle);
     expect(screen.getByTestId("meme-max-it-allowance").textContent).toBe("17 of 20 left this month.");
@@ -65,7 +65,7 @@ describe("the owner's Max it (D8)", () => {
     const dialog = screen.getByTestId("meme-max-it-confirm").textContent!;
     expect(dialog).toContain("the photo this meme was made from");
     expect(dialog).toContain("your other memes from that photo");
-    expect(dialog).toContain("may change a face slightly");
+    expect(dialog).not.toMatch(/face|except/);
     expect(dialog).toContain("no way back");
     expect(dialog).toContain("This uses 1 of your 20 this month.");
     fireEvent.click(screen.getByTestId("meme-max-it-confirm-button"));
