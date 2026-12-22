@@ -1,4 +1,4 @@
-import { pgTable, bigint, varchar, text, numeric, timestamp, date, integer, boolean, index, check, primaryKey, jsonb, unique } from "drizzle-orm/pg-core";
+import { pgTable, bigint, varchar, text, numeric, timestamp, date, integer, boolean, index, check, primaryKey, jsonb, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 
@@ -113,8 +113,10 @@ export const aiSpendAlertsTable = pgTable("ai_spend_alerts", {
   userId: varchar("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  unique("ai_spend_alerts_once").on(t.day, t.kind, t.userId).nullsNotDistinct(),
+  unique("ai_spend_alerts_once").on(t.day, t.kind, t.userId),
   index("IDX_ai_spend_alerts_user").on(t.userId).where(sql`${t.userId} IS NOT NULL`),
+  // An account is null for the site, and nulls never conflict: the site's own once-a-day.
+  uniqueIndex("UQ_ai_spend_alerts_site").on(t.day, t.kind).where(sql`${t.userId} IS NULL`),
   check("ai_spend_alerts_shape_check", sql`((${t.kind})::text = 'site_warning'::text) = (${t.userId} IS NULL)`),
 ]);
 
