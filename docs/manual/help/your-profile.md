@@ -9,7 +9,7 @@ Type into the **Name and pronouns** card under **You** and choose its **Save**. 
 
 Under **Your real name**, your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there.
 
-To change your email, type the new address on the **Email address** card under **Account** and send the link. The change happens once you click the link we send to the new address.
+To change your email, type the new address on the **Email address** card under **Account** and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose **Cancel change** on the same card before you click the link: your email stays as it is, and the link stops working.
 
 If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident.
 

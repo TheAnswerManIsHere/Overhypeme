@@ -459,7 +459,7 @@ export default function Profile() {
         </ProfileGroup>
 
         <ProfileGroup id={PROFILE_SECTIONS.account} title="Account">
-          <EmailAddressCard profile={profile} />
+          <EmailAddressCard profile={profile} onAccountChanged={() => { void refreshUser(); }} />
           <SignInCard profile={profile} linkSuccess={linkSuccess} linkError={linkError} />
           <SessionCard email={profile.email} />
         </ProfileGroup>

@@ -45,6 +45,8 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   // Undoing harm the pause must not make worse: the deletion job keeps running
   // (Q3: 1), and a buyer back from Stripe has already paid.
   "POST /users/me/deletion/cancel": { allowed: true, why: "keeps an account the still-running deletion job would remove" },
+  // A change's emailed link works during a pause, so stopping one must too (Issue #2083).
+  "POST /users/me/email-change/cancel": { allowed: true, why: "keeps the address an account already has; the change's link still works while paused" },
   "POST /stripe/checkout/confirm": { allowed: true, why: "confirms a purchase already paid for" },
   // Stripe keeps renewing while paused, so a member can still stop paying.
   "POST /stripe/subscription/cancel": { allowed: true, why: "stops a subscription Stripe keeps renewing while paused" },

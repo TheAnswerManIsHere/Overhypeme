@@ -2,7 +2,6 @@
  * @purpose Local-account routes: register, email/password login, forgot and reset password, email verification and resend, email status, set-password, unlinking an OAuth provider, and dev-admin-login (404 unless isDevAdminLoginEnabled).
  * @subsystem accounts-auth
  */
-import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
 import { Router, type IRouter, type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -15,6 +14,7 @@ import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
 import { setLastSignInCookie } from "./auth";
 import { checkSharedRateLimit, refundSharedRateLimit } from "../lib/sharedRateLimiter";
 import { queuePasswordResetEmail, sendVerificationEmail } from "../lib/accountEmails";
+import { confirmEmailChange, resendEmailChangeLink } from "../lib/emailChange";
 import { LOGIN_EMAIL_MAX, LOGIN_EMAIL_WINDOW_MS, signInAddressScope } from "../lib/signInThrottle";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { logger } from "../lib/logger";
@@ -548,6 +548,14 @@ router.post("/auth/verify-email", (req: Request, res: Response) => {
   return verifyEmail(req, res, body.token, body.password);
 });
 
+function refuseDeadLink(res: Response): void {
+  res.status(400).json(memberRefusal("This verification link is invalid or has expired."));
+}
+
+function answerAlreadyVerified(res: Response): void {
+  res.status(200).json({ status: "already_verified", message: "Email already verified." });
+}
+
 async function verifyEmail(req: Request, res: Response, token: unknown, password: string | undefined): Promise<void> {
   if (!token || typeof token !== "string") {
     res.status(400).json({ error: "Invalid or missing token" });
@@ -564,12 +572,12 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
     .limit(1);
 
   if (!record) {
-    res.status(400).json(memberRefusal("This verification link is invalid or has expired."));
+    refuseDeadLink(res);
     return;
   }
 
   if (record.usedAt !== null) {
-    res.status(200).json({ status: "already_verified", message: "Email already verified." });
+    answerAlreadyVerified(res);
     return;
   }
 
@@ -591,22 +599,17 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
   if (record.pendingEmail) {
     // Email change verification — promote pendingEmail to email. An address
     // grants no admin standing (launch Phase 18, Q38: 1), so this path needs
-    // no last-admin guard.
-    const pendingEmail = record.pendingEmail;
-    await db.transaction(async (tx) => {
-      const [current] = await tx
-        .select({ email: usersTable.email })
-        .from(usersTable)
-        .where(eq(usersTable.id, record.userId))
-        .limit(1);
-
-      await tx
-        .update(usersTable)
-        .set({ email: pendingEmail, pendingEmail: null, emailVerifiedAt: new Date() })
-        .where(eq(usersTable.id, record.userId));
-      // The old address's unsubscribe links end with it (launch Phase 12).
-      await retireMemberListTokensOnAddressChange(tx, record.userId, current?.email, pendingEmail);
-    });
+    // no last-admin guard. The link is read again under the account's lock: a
+    // cancellation may have ended it since the read above (Issue #2083).
+    const outcome = await confirmEmailChange(record);
+    if (outcome === "gone") {
+      refuseDeadLink(res);
+      return;
+    }
+    if (outcome === "used") {
+      answerAlreadyVerified(res);
+      return;
+    }
   } else {
     // New account email verification. The page they signed up from is read
     // and cleared in the same transaction (Issue #1203): it is handed back
@@ -681,12 +684,12 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
     signupReturnTo = verified.returnTo;
     viaPassword = verified.passwordProven;
     if (viaPassword) provenHash = comparedHash;
-  }
 
-  await db
-    .update(emailVerificationTokensTable)
-    .set({ usedAt: new Date() })
-    .where(eq(emailVerificationTokensTable.id, record.id));
+    await db
+      .update(emailVerificationTokensTable)
+      .set({ usedAt: new Date() })
+      .where(eq(emailVerificationTokensTable.id, record.id));
+  }
 
   // Fetch the updated user so we can establish a session
   const [verifiedUser] = await db
@@ -842,11 +845,17 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
   // If there's a pending email change, resend the change verification email
   // Awaited: "sent" is said only once the email is queued (PR #871 round 1).
   if (user.pendingEmail) {
+    let sent: boolean;
     try {
-      await sendVerificationEmail(userId, user.pendingEmail, user.pendingEmail);
+      sent = await resendEmailChangeLink(userId);
     } catch (err) {
       logger.error({ err }, "[auth] Failed to resend email change verification");
       res.status(502).json(memberRefusal("We couldn't send the link. Try again in a minute."));
+      return;
+    }
+    if (!sent) {
+      // Cancelled or confirmed since the read above (Issue #2083).
+      res.status(409).json(memberRefusal("That email change isn't waiting any more, so we didn't send a link."));
       return;
     }
     res.status(200).json({ message: "Verification email sent to your new address. Please check your inbox." });
