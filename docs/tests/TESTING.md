@@ -831,7 +831,10 @@ outright (`docs/ai-context/decisions.md`).
   increment 3f), and the locked acceptance tests (the `acceptance` shard: the
   permanent canary and every feature's acceptance specs, on the dev stack or,
   for a spec that follows a real emailed link, the production-mode stack
-  beside it (the `acceptance-auth` job), whose JSON reports
+  beside it (the `acceptance-auth` job), or, for a spec whose members spend on
+  AI, the acceptance launcher's serve mode with `--spend-controls` (the
+  `acceptance-spend` job: scripted AI answers and prices, no vendor key;
+  `testing/acceptance/spendControls.ts`), whose JSON reports
   are the `acceptance-results` artifact the review gate reads; the Shell,
   KITT #370, and `overlay-declarations.md`, *Acceptance lock*). They run as
   eight parallel shards (`E2E Smoke (<shard>)`, the
