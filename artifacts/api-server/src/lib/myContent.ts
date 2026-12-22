@@ -3,6 +3,7 @@
  * @subsystem studio
  */
 import { maxedSql } from "./enlargements/files";
+import { publishedLargerMemeSql } from "./enlargements/memes";
 import { settleItemStatus, withItemStatus } from "./itemStatus";
 import { factOffSql, notRestrictedSql, rowNotRestricted, rowRestricted, type FactOff } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
@@ -374,6 +375,8 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
         reactionCounts: t.reactionCounts,
         imageSource: t.imageSource,
         restricted: rowRestricted("meme"),
+        // "Maxed" (PLAN_PHASE17_MEME_MAXIT.md, Admin/User UX): the meme's larger file is published.
+        maxed: sql<boolean>`${publishedLargerMemeSql} IS NOT NULL`.mapWith(Boolean),
       })
       .from(t)
       .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))

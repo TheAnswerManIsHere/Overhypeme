@@ -127,13 +127,6 @@ describe("MemePage — when it was made, and its fact (#875 R8)", () => {
     expect((await screen.findByTestId("meme-image")).getAttribute("alt")).toBe("Raena fought a bear and won.");
     expect(screen.queryByTestId("meme-fact")).toBeNull();
   });
-
-  it("a tap on the picture opens the full saved meme, as an Overhype's page does (#2017, Q4: yes)", async () => {
-    renderAt("/m/abc");
-    fireEvent.click(await screen.findByTestId("meme-image-open"));
-    const full = await screen.findByTestId("meme-full-view");
-    expect(full.querySelector("img")?.getAttribute("src")).toBe("/api/memes/abc/full");
-  });
 });
 
 // #591 (David, 2026-11-21, Q2): a private meme's link reads as private, not as

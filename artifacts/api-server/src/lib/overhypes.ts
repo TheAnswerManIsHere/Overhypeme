@@ -5,7 +5,7 @@
 import { isSomeoneSubject } from "./imagePrompt/likenessRule";
 import { factOffSql, rowRestricted, type FactOff } from "./reports/restrictions";
 import type { Request } from "express";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
 import { legendaryMarkOf, liveContent, publicHandleOf } from "./contentVisibility";
@@ -89,7 +89,16 @@ function drawnAsOf(subject: { name?: unknown; pronouns?: unknown } | null, rende
 }
 
 /** The Overhype with this slug, whatever its state, or null when no member picture has it. */
-export async function loadOverhype(slug: string): Promise<OverhypeRecord | null> {
+export function loadOverhype(slug: string): Promise<OverhypeRecord | null> {
+  return loadOverhypeWhere(eq(userAiImagesTable.permalinkSlug, slug));
+}
+
+/** The Overhype with this row id (a meme's source, PLAN_PHASE17_MEME_MAXIT.md D2), as `loadOverhype` reads one. */
+export function loadOverhypeById(id: number): Promise<OverhypeRecord | null> {
+  return loadOverhypeWhere(eq(userAiImagesTable.id, id));
+}
+
+async function loadOverhypeWhere(which: SQL): Promise<OverhypeRecord | null> {
   const a = userAiImagesTable;
   const [row] = await db
     .select({
@@ -106,7 +115,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
     .innerJoin(factsTable, eq(factsTable.id, a.factId))
     .leftJoin(imagePromptAttemptsTable, eq(imagePromptAttemptsTable.id, a.attemptId))
     .leftJoin(usersTable, eq(usersTable.id, a.userId))
-    .where(and(eq(a.permalinkSlug, slug), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE)))
+    .where(and(which, eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE)))
     .limit(1);
   if (!row || !row.slug) return null;
   const drawnAs = drawnAsOf(row.memberSubject, row.renderControls);

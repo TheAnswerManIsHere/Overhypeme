@@ -27,8 +27,8 @@ import { setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { factPublicForWrite } from "../lib/factWriteGuard";
 import { redoEligibility, returnForRedo, RedoRefusedError, REDO_REQUEST_ID_MAX } from "../lib/credits/redo";
 import { publishedEnlargementOf, overhypeFullImageUrl } from "../lib/enlargements/files";
-import { maxItView } from "../lib/enlargements/view";
-import { startEnlargement, EnlargementRefusedError, EnlargementSourceUnreadableError } from "../lib/enlargements/start";
+import { answerMaxItError, maxItView } from "../lib/enlargements/view";
+import { startEnlargement } from "../lib/enlargements/start";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
 import { sendSized } from "../lib/pictureCopies/serve";
 
@@ -179,21 +179,7 @@ router.post("/overhypes/:slug/max", async (req: Request, res: Response) => {
     const run = await startEnlargement({ req, slug, requestId: parsed.data.requestId, override: parsed.data.override === true });
     res.status(202).json({ run: { id: run.id, state: run.state } });
   } catch (err) {
-    if (err instanceof EnlargementSourceUnreadableError) {
-      res.status(503).json({ error: "This picture can't be read just now. Try again in a moment.", code: "MAX_IT_RETRY" });
-      return;
-    }
-    if (err instanceof EnlargementRefusedError) {
-      if (err.reason === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
-      res.status(403).json({
-        error: "This Overhype can't be maxed now",
-        code: "MAX_IT_REFUSED",
-        reason: err.reason,
-        ...(err.reason === "not_entitled" ? { upgradeRequired: true, feature: "max_it" } : {}),
-        renewsAt: err.renewsAt?.toISOString() ?? null,
-      });
-      return;
-    }
+    if (answerMaxItError(res, err, "Overhype")) return;
     throw err;
   }
 });
