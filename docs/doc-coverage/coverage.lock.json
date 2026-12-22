@@ -3485,7 +3485,7 @@
     "manual/9-accounts-and-auth.md#How it works > Signing in": {
       "text": "e388bb2576ffeb30a34b926e206b970d7612ae91ffd824f1e97cd5e903bc66ea",
       "sources": {
-        "artifacts/api-server/src/lib/accountEmails.ts": "fd2f8767e0d288d8541047b89fee6968eeb7f61c6863f8b2498bfb1a67c1e25f",
+        "artifacts/api-server/src/lib/accountEmails.ts": "65f02f2960a0dab27a3993de98657a1552c2102a60e61d2fcf2eb31c796a8a19",
         "artifacts/api-server/src/lib/safeReturnTo.ts": "db912dd195532f392e5537db2d69618f68572dd6ef410b8187872a8fa3f753a9",
         "artifacts/api-server/src/lib/seedInvites.ts#admitBySeedInvite": "5629e00c21fb2539850f9264e7e7f42cdc09782a1c17b61479624e566bc9e68e",
         "artifacts/api-server/src/lib/signInIdentities.ts#resolveProviderSignIn": "4f3c9cd66bc367467e28d3659fb423fb6afbbbd452c2cb78fe436b15800690ec",
