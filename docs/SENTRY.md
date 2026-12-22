@@ -63,6 +63,18 @@ noise out of production dashboards:
 In Sentry's left filter sidebar, set **Environment = production** to hide
 all dev noise.
 
+## Email link scanners
+
+Mail security services open the links in our emails in an automated browser that
+calls itself ordinary Chrome. It drops requests midway, so its visits used to file
+issues such as "Face cut-out not drawn" and "Object Not Found Matching Id" that no
+person had seen. Its own script writes a console line beginning
+`antifingerprint not defined yet`, which nothing of ours writes; once the browser
+code sees that line, it sends no errors for the rest of that page load
+(`artifacts/overhype-me/src/lib/sentry.ts`). The same error from any other visit is
+still sent. A scanner that stops writing the line, or a different one, will show up
+again: look for a shared first console line in the event's breadcrumbs.
+
 ## Release naming
 
 Release names are derived from the same expression on both ends:
