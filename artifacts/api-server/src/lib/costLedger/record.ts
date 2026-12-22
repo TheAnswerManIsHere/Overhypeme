@@ -36,8 +36,10 @@ import {
   type AiCostOutcome,
   type AiCostProvider,
 } from "@workspace/db/schema";
+import { purgedSpendOf } from "../credits/pictures";
 import { logger } from "../logger";
 import { reportOperationalAlert } from "../operationalAlerts";
+import { addDeletedReturn } from "./uncovered";
 import { currentCostContext, type CostContext } from "./context";
 
 export interface Submission {
@@ -156,12 +158,15 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * Say whose submission a ledger row was, in the ledger row's own transaction,
  * so the two never disagree on an amount and neither writer counts one twice.
  * The account is held FOR SHARE, as above: an account already gone gets no
- * row, and a purge waits for this one and then removes it.
+ * row, and a purge waits for this one and then removes it. A bought picture
+ * its deletion noted as returned still joins the day's figure, anonymously.
  */
 async function attribute(tx: Tx, sub: Submission, ctx: CostContext, day: string, at: Date): Promise<void> {
-  if (!ctx.accountId) return;
-  const [owner] = await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, ctx.accountId)).for("share");
-  if (!owner) return;
+  const [owner] = ctx.accountId ? await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, ctx.accountId)).for("share") : [];
+  if (!owner) {
+    if (ctx.funding === "paid" && ctx.attemptId != null && (await purgedSpendOf(ctx.attemptId, tx)) === "returned") await addDeletedReturn(tx, day, sub.usd.toFixed(6));
+    return;
+  }
   await tx.insert(aiAccountCostsTable).values({
     userId: owner.id, day, attemptId: ctx.attemptId ?? null, costUsd: sub.usd.toFixed(6), funding: ctx.funding, occurredAt: at,
   });

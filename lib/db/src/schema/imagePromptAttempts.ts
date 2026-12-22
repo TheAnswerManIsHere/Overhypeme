@@ -67,6 +67,13 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   memberConsent: jsonb("member_consent").$type<{ wording: "person" | "pet"; at: string; version?: string }>(),
   /** The friend's photo (`upload_image_metadata.object_path`, purpose 'friend') this attempt draws from. */
   memberFriendUpload: text("member_friend_upload"),
+  /**
+   * Set only as the account is deleted, for a picture on a bought credit whose
+   * cost is not recorded yet (migration 0245, Issue #2071): "returned" when it
+   * failed and gave the credit back, else "paid". The credit rows that say so
+   * go with the account, and the late cost still has to be counted correctly.
+   */
+  purgedSpend: varchar("purged_spend", { length: 8 }).$type<"paid" | "returned">(),
   /** The tracked engine copy of a stored photo drawn as Someone Else (migration 0181, plan PLAN_OVERHYPE_WHO_2.md). */
   memberReferenceUrl: text("member_reference_url"),
   memberReferenceCleanedAt: timestamp("member_reference_cleaned_at", { withTimezone: true }),

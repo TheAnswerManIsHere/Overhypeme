@@ -12,10 +12,11 @@
  * `picture_return` makes a cost uncovered: a delivered picture an admin
  * removed, or one a member returned as their redo, was paid for.
  */
-import { sql, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { aiAccountCostsTable } from "@workspace/db/schema";
-import { pictureHasLedgerRow } from "../credits/pictures";
+import { aiAccountCostsTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { fundingOfPicture, pictureHasLedgerRow } from "../credits/pictures";
+import type { Executor } from "../visualConceptOwner";
 
 const costs = aiAccountCostsTable;
 type Reader = Pick<typeof db, "select">;
@@ -42,16 +43,33 @@ export async function siteUncoveredOn(day: string, executor: Reader = db): Promi
   return Number(row?.usd ?? 0);
 }
 
+/** Add to what deleted accounts' failed pictures on bought credits cost on `day`, naming nobody. */
+export async function addDeletedReturn(tx: Pick<typeof db, "execute">, day: string, costUsd: string): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO ai_deleted_account_returns (day, cost_usd) VALUES (${day}, ${costUsd})
+    ON CONFLICT (day) DO UPDATE SET cost_usd = ai_deleted_account_returns.cost_usd + excluded.cost_usd`);
+}
+
 /**
  * For the account purge, inside its transaction and after it holds the user
- * row FOR UPDATE: keep what this account's failed pictures on purchased
- * credits cost, per day and naming nobody, before the records that show it go.
- * A cost write racing the purge holds the row FOR SHARE, so it is either
- * already counted here or finds no account.
+ * row FOR UPDATE: keep what the site's figure needs before the records that
+ * show it go. A cost write racing the purge holds the row FOR SHARE, so it is
+ * either already counted here or finds no account.
+ *  - What this account's failed pictures on bought credits have cost, per day
+ *    and naming nobody.
+ *  - For a bought picture whose cost is still to come, whether it was
+ *    returned, on the attempt, which outlives the account and names nobody:
+ *    the late write counts a returned one and leaves a delivered one covered.
  */
-export async function keepReturnedSpendAtPurge(tx: { execute: (query: SQL) => Promise<unknown> }, userId: string): Promise<void> {
-  await tx.execute(sql`
-    INSERT INTO ai_deleted_account_returns (day, cost_usd)
-    SELECT ${costs.day}, sum(${costs.costUsd}) FROM ${costs} WHERE ${costs.userId} = ${userId} AND ${returnedPaidCost()} GROUP BY ${costs.day}
-    ON CONFLICT (day) DO UPDATE SET cost_usd = ai_deleted_account_returns.cost_usd + excluded.cost_usd`);
+export async function keepReturnedSpendAtPurge(tx: Executor & Pick<typeof db, "execute">, userId: string): Promise<void> {
+  const kept = await tx.select({ day: costs.day, usd: sql<string>`sum(${costs.costUsd})` }).from(costs)
+    .where(and(eq(costs.userId, userId), returnedPaidCost())).groupBy(costs.day);
+  for (const k of kept) await addDeletedReturn(tx, k.day, k.usd);
+
+  const a = imagePromptAttemptsTable;
+  const owed = await tx.select({ id: a.id, returned: sql<boolean>`${pictureHasLedgerRow("picture_return", a.id)}` }).from(a)
+    .where(and(eq(a.userId, userId), sql`EXISTS (SELECT 1 FROM image_generation_requests r WHERE r.attempt_id = ${a.id} AND r.cost_recorded_at IS NULL)`));
+  for (const { id, returned } of owed) {
+    if ((await fundingOfPicture(id, tx)) === "paid") await tx.update(a).set({ purgedSpend: returned ? "returned" : "paid" }).where(eq(a.id, id));
+  }
 }
