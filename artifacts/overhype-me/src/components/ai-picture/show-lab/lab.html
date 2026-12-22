@@ -30,9 +30,9 @@
     #stage { text-align: center; color: var(--muted); font-size: 14px; }
     #debug { color: #66615c; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
     .hint { color: var(--muted); font-size: 13px; text-align: center; margin: 0; }
-    .tracks { justify-content: center; }
-    #track-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-    .pick { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #1b1b1f; cursor: pointer; }
+    .music { align-items: center; }
+    .music span { color: var(--muted); font-size: 13px; }
+    .music button { flex: 1; padding: 0 8px; white-space: nowrap; }
     /* A phone turned sideways: the show keeps its shape and fits the height, controls beside it. */
     @media (orientation: landscape) and (max-height: 500px) {
       main { max-width: none; grid-template-columns: auto minmax(0, 24rem); justify-content: center; column-gap: 24px; align-content: center; }
@@ -58,13 +58,16 @@
     <div id="phrase" aria-live="polite"></div>
     <div class="bar" aria-hidden="true"><i id="fill"></i></div>
     <div id="stage"></div>
-    <div class="row tracks">
-      <label class="pick" for="track-file">Try a music file</label>
-      <input id="track-file" type="file" accept="audio/*,.mp3,.wav,.m4a" />
-      <button id="track-clear" hidden>Back to lab music</button>
+    <div class="row music" role="group" aria-label="Music">
+      <span>Music</span>
+      <button data-music="1">1</button>
+      <button data-music="2">2</button>
+      <button data-music="3">3</button>
+      <button data-music="4">4</button>
+      <button data-music="lab">Lab beat</button>
     </div>
-    <p class="hint">Music: <span id="track-name">Lab music</span></p>
-    <p class="hint">Version 3. Answer the questions in chat.</p>
+    <p class="hint" id="music-name"></p>
+    <p class="hint">Version 4. Answer the questions in chat.</p>
     <div id="debug"></div>
   </main>
   <script type="module" src="./lab.ts"></script>

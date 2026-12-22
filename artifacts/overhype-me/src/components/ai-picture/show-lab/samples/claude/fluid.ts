@@ -14,9 +14,12 @@ out vec4 o;
 const ADVECT = HEAD + `
 uniform sampler2D uVelocity, uSource;
 uniform vec2 uTexel;
-uniform float uDt, uDissipation;
+uniform float uDt, uDissipation, uFlow, uMaxFlow;
 void main(){
-  vec2 c = vUv - uDt * texture(uVelocity, vUv).xy * uTexel;
+  // What the eye sees moving: the velocity slowed, and never faster than the cap however hard it is pushed.
+  vec2 v = texture(uVelocity, vUv).xy * uFlow;
+  v /= sqrt(1.0 + dot(v, v) / (uMaxFlow * uMaxFlow));
+  vec2 c = vUv - uDt * v * uTexel;
   o = texture(uSource, c) / (1.0 + uDissipation * uDt);
 }`;
 
@@ -105,6 +108,10 @@ export interface FluidOptions {
   dyeDissipation: number;
   pressure: number;
   pressureIterations: number;
+  /** How much of its velocity the ink travels: below 1 is slow motion, with the same swirls. */
+  flow: number;
+  /** The fastest the ink is ever seen to move, in screen widths a second. */
+  maxFlow: number;
 }
 
 function sizeFor(res: number, aspect: number): [number, number] {
@@ -187,6 +194,7 @@ export class Fluid {
     g.use(p.grad, { uPressure: this.pressure.read.tex, uVelocity: this.velocity.read.tex }); gl.uniform2f(p.grad.u.uTexel!, vt[0], vt[1]);
     g.draw(this.velocity.write); this.velocity.swap();
     g.use(p.advect, { uVelocity: this.velocity.read.tex, uSource: this.velocity.read.tex });
+    gl.uniform1f(p.advect.u.uFlow!, opts.flow); gl.uniform1f(p.advect.u.uMaxFlow!, opts.maxFlow * opts.simRes);
     gl.uniform2f(p.advect.u.uTexel!, vt[0], vt[1]); gl.uniform1f(p.advect.u.uDt!, dt); gl.uniform1f(p.advect.u.uDissipation!, opts.velocityDissipation);
     g.draw(this.velocity.write); this.velocity.swap();
     g.use(p.advect, { uVelocity: this.velocity.read.tex, uSource: this.dye.read.tex });

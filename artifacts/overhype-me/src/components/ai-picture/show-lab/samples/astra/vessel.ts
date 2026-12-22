@@ -37,9 +37,9 @@ function tank() {
   }: Beat) {
     const { pointers, downs, longPress } = input;
     const gravity = 0.99 + tilt.y * 0.18;
-    for (const pt of downs) kick(pt.x, -1.82, 0.079);
-    for (const pt of input.ups) kick(pt.x, 0.85, 0.058);
-    if (longPress) kick(longPress.x, 3.7, 0.093);
+    for (const pt of downs) kick(pt.x, -4.4, 0.1);
+    for (const pt of input.ups) kick(pt.x, 2.4, 0.075);
+    if (longPress) kick(longPress.x, 6.2, 0.12);
     if (shake) {
       kick(0.21, 3.15, 0.15);
       kick(0.64, -3.45, 0.18);
@@ -47,7 +47,7 @@ function tank() {
     for (const pt of pointers) {
       const speed = Math.min(1, Math.hypot(pt.vx, pt.vy));
       const force = Math.max(-1, Math.min(1, -pt.vy));
-      kick(pt.x, (force * 14 - speed * 6) * dt, 0.088);
+      kick(pt.x, (force * 38 - speed * 17) * dt, 0.11);
     }
     carry += dt;
     const stiffness = ((width * 0.49 * gravity) / Math.max(1, aspect)) ** 2;
@@ -115,6 +115,7 @@ function tank() {
 export default entry({
   story: "vessel",
   tiltGain: 1.35,
+  tapForce: 1.5,
   wink: "The moon blames you for the tides.",
   setup(_, sound) {
     const water = tank();
@@ -135,7 +136,7 @@ export default entry({
           down,
         } = b;
         const roll = water.update(b);
-        u[0] = Math.max(u[0] - dt * 0.91, input.shake, reward ? 1 : 0);
+        u[0] = Math.max(u[0] - dt * 0.91, input.shake, reward ? 1 : 0, down ? 0.6 : 0, input.pointers.length ? speed * 0.55 : 0);
         u[1] = Math.min(1, roll + speed);
         const hz = 130.81;
         if (finale) {
@@ -295,7 +296,13 @@ vec3 paint(float ink,vec2 v){
   }
   float suspended=motes(p-.056*v,22.,.92)*ink;
   col+=vec3(1.,.63,.18)*suspended*2.+gold(ink*.12*smoothstep(.0,.15,d)+flash*.39);
-  for(int i=0;i<3;i++) col+=vec3(1.,.76,.39)*glint(p-fingers[i].xy);
+  for(int i=0;i<3;i++){
+    // A finger lights the honey around it, with rings running out from it.
+    vec2 f=p-fingers[i].xy;
+    float far=length(f);
+    float ripple=pow(.5+.5*cos(far*74.-T*11.),5.)*exp2(-far*7.);
+    col+=vec3(1.,.76,.39)*glint(f)+vec3(1.,.6,.2)*(.62*exp2(-far*9.)+.5*ripple);
+  }
   col+=ice*(flash*.56+fizz*edge*.86);
   if(charm<3. && R==0.){
     // One impossibly buoyant heart-shaped bubble.

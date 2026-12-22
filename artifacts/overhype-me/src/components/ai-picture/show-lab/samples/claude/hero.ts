@@ -105,7 +105,7 @@ class Hero implements Sample {
     this.ctx = ctx;
     this.g = new GL(ctx.canvas);
     const L = LEVELS[0];
-    this.fluid = new Fluid(this.g, { simRes: L.sim, dyeRes: L.dye, curl: 28, velocityDissipation: 0.35, dyeDissipation: 0.55, pressure: 0.8, pressureIterations: L.iters });
+    this.fluid = new Fluid(this.g, { simRes: L.sim, dyeRes: L.dye, curl: 28, velocityDissipation: 0.35, dyeDissipation: 0.55, pressure: 0.8, pressureIterations: L.iters, flow: 0.45, maxFlow: 0.4 });
     this.bloom = new Bloom(this.g);
     this.force = this.g.program(FORCE);
     this.display = this.g.program(DISPLAY);
@@ -200,13 +200,13 @@ class Hero implements Sample {
     this.emit += dt * rate;
     while (this.emit >= 1) {
       this.emit -= 1;
-      const a = t * (st.longWait ? 1.1 : 0.6) + Math.random() * Math.PI * 2;
+      const a = t * (st.longWait ? 0.5 : 0.3) + Math.random() * Math.PI * 2;
       const rx = 0.42 + Math.random() * 0.08, ry = 0.44 + Math.random() * 0.06;
       const x = 0.5 + Math.cos(a) * rx, y = 0.5 + Math.sin(a) * ry;
       const tang = [-Math.sin(a), Math.cos(a)];
       const f = simShort * (4 + Math.random() * 5);
       const c = firePalette(0.25 + p * 0.6 + Math.random() * 0.15);
-      const k = 0.16 + p * 0.12;
+      const k = 0.11 + p * 0.08;
       fluid.splat(x, y, tang[0]! * f, tang[1]! * f, [c[0] * k, c[1] * k, c[2] * k], 0.0012 + Math.random() * 0.0012);
     }
     // Tracers: hot sparks laid along the hero's outline, more as progress rises, so the figure draws itself in light.
@@ -216,7 +216,7 @@ class Hero implements Sample {
       const [ox, oy] = this.outline[Math.floor(Math.random() * this.outline.length)]!;
       const x = (ox - 0.5) / this.cover[0] + 0.5, y = (oy - 0.5) / this.cover[1] + 0.5;
       const c = firePalette(0.55 + 0.45 * p);
-      const k = 0.08 + 0.22 * p;
+      const k = 0.055 + 0.15 * p;
       fluid.splat(x, y, (Math.random() - 0.5) * simShort * 2, simShort * (0.5 + Math.random() * 1.5), [c[0] * k, c[1] * k, c[2] * k], 0.0004 + 0.0004 * Math.random());
     }
     // Never stuck: past the typical wait the progress crawls, so the hero keeps building on its own
@@ -258,10 +258,10 @@ class Hero implements Sample {
     const pull = simShort * (4 + 420 * smooth(p * 1.15)) * (1 - R);
     const swirl = simShort * 40 * smooth(p) * (1 - R);
     // Tilt pours the ink: the lean from how the phone is held (both axes) plus a little true gravity.
-    const tilt = { x: st.input.tilt.x * 1.9 + st.input.gravity.x * 0.5, y: st.input.tilt.y * 1.9 + st.input.gravity.y * 0.5 };
+    const tilt = { x: st.input.tilt.x * 0.8 + st.input.gravity.x * 0.5, y: st.input.tilt.y * 0.8 + st.input.gravity.y * 0.5 };
     // A real tilt pours a stream of fire in from the high side, so a lean always shows at once.
     const lean = Math.hypot(st.input.tilt.x, st.input.tilt.y);
-    if (R === 0 && lean > 0.4 && Math.random() < dt * 20 * Math.min(1.5, lean)) {
+    if (R === 0 && lean > 0.4 && Math.random() < dt * 9 * Math.min(1.5, lean)) {
       const ux = st.input.tilt.x / lean, uy = -st.input.tilt.y / lean;
       const sx = 0.5 - ux * 0.45 + (Math.random() - 0.5) * 0.3 * Math.abs(uy), sy = 0.5 - uy * 0.45 + (Math.random() - 0.5) * 0.3 * Math.abs(ux);
       const c = firePalette(0.5 + Math.random() * 0.4), f = simShort * 16 * Math.min(1.5, lean);
@@ -277,7 +277,7 @@ class Hero implements Sample {
       gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
       gl.uniform1f(u.uHold!, 3 * smooth(p)); gl.uniform1f(u.uDt!, dt);
     });
-    fluid.opts.dyeDissipation = R > 0 ? 0.2 : 1.1 - 0.5 * p;
+    fluid.opts.dyeDissipation = R > 0 ? 0.2 : 0.75 - 0.35 * p;
     fluid.step(dt);
     this.bloom.apply(fluid.dye.read.tex, 0.45, 0.7);
 

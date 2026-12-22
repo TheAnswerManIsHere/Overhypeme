@@ -9,7 +9,7 @@ export default entry({
   wink: "The sun just asked for your autograph.",
   // Softer than version 2, which was "a little too sensitive" (David).
   tiltGain: 0.9,
-  setup(_, sound) {
+  setup(ctx, sound) {
     let phase = 0,
       last = -Infinity;
     return {
@@ -30,6 +30,8 @@ export default entry({
         },
         u,
       ) {
+        // Electricity only while a finger draws the lightning.
+        ctx.zap(!reveal && (down || input.pointers.length > 0));
         const heat = Math.min(1, progress * 1.19);
         const pull = Math.min(1, Math.hypot(lean.x, lean.y));
         phase +=

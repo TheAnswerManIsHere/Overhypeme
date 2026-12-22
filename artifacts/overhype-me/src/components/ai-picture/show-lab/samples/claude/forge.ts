@@ -122,7 +122,7 @@ class Forge implements Sample {
     this.ctx = ctx;
     this.g = new GL(ctx.canvas);
     const L = LEVELS[0];
-    this.fluid = new Fluid(this.g, { simRes: L.sim, dyeRes: L.dye, curl: 22, velocityDissipation: 0.4, dyeDissipation: 0.9, pressure: 0.8, pressureIterations: L.iters });
+    this.fluid = new Fluid(this.g, { simRes: L.sim, dyeRes: L.dye, curl: 22, velocityDissipation: 0.4, dyeDissipation: 0.9, pressure: 0.8, pressureIterations: L.iters, flow: 0.5, maxFlow: 0.45 });
     this.bloom = new Bloom(this.g);
     this.force = this.g.program(FORCE);
     this.display = this.g.program(DISPLAY);
@@ -265,10 +265,10 @@ class Forge implements Sample {
     // faster, tipping it forward slows and reverses them. Fast tilts throw sparks.
     const tiltSpeed = Math.hypot(inp.tilt.x - this.prevTilt.x, inp.tilt.y - this.prevTilt.y) / dt;
     this.prevTilt = { ...inp.tilt };
-    this.spin += ((1 + inp.tilt.y * 1.6) - this.spin) * (1 - Math.exp(-dt * 4));
-    this.phase += dt * (st.longWait ? 0.5 : 0.22) * this.spin * 2.2;
-    if (tiltSpeed > 2.5 && R === 0) this.sparks(CORE[0], CORE[1], 1, 12, 0.6);
-    if (this.spin < -0.6) this.wink("reverse", "Reversing the forge. Bold. It still runs on picture time.");
+    this.spin += ((1 + inp.tilt.y * 0.9) - this.spin) * (1 - Math.exp(-dt * 1.5));
+    this.phase += dt * (st.longWait ? 0.24 : 0.13) * this.spin * 2.2;
+    if (tiltSpeed > 5 && R === 0) this.sparks(CORE[0], CORE[1], 1, 12, 0.6);
+    if (this.spin < -0.3) this.wink("reverse", "Reversing the forge. Bold. It still runs on picture time.");
     // Streams: three rivers of molten ink pour in from the rim, turning.
     if (R === 0) {
       this.emit += dt * (9 + 4 * p + (st.longWait ? 3 : 0));
@@ -280,7 +280,7 @@ class Forge implements Sample {
         const tx = CORE[0] - x, ty = CORE[1] - y, L = Math.hypot(tx, ty) + 1e-3;
         const f = simShort * (5 + 6 * p);
         const c = firePalette(0.2 + 0.55 * p + Math.random() * 0.2);
-        const amt = 0.2 + 0.08 * p;
+        const amt = 0.14 + 0.055 * p;
         fluid.splat(x, y, (tx / L) * f - (ty / L) * f * 0.6, (ty / L) * f + (tx / L) * f * 0.6, [c[0] * amt, c[1] * amt, c[2] * amt], 0.0014 + Math.random() * 0.0014);
       }
       // Late in the wait, cool-blue arcs leap from the core now and then.
@@ -327,11 +327,11 @@ class Forge implements Sample {
     const swirl = simShort * (10 + 22 * p) * (1 - R);
     fluid.pass(this.force, fluid.velocity, {}, (u) => {
       gl.uniform2f(u.uCore!, CORE[0], CORE[1]);
-      gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 28, -inp.tilt.y * simShort * 9);
+      gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 11, -inp.tilt.y * simShort * 5);
       gl.uniform1f(u.uAspect!, this.aspect); gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
       gl.uniform1f(u.uAbsorb!, 6 * (1 - R)); gl.uniform1f(u.uDt!, dt); gl.uniform1f(u.uBurst!, this.burst * simShort * 3);
     });
-    fluid.opts.dyeDissipation = 0.9 + 0.8 * p;
+    fluid.opts.dyeDissipation = 0.6 + 0.55 * p;
     fluid.step(dt);
     this.bloom.apply(fluid.dye.read.tex, 0.5, 0.7);
 

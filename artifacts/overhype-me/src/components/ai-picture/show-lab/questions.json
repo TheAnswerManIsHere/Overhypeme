@@ -4,67 +4,58 @@
   "answeredIn": "session chat",
   "questions": [
     {
-      "id": "scores",
-      "type": "text",
-      "text": "Version 3: score A, C, D, E and F from 1 to 5. Is F still the one?"
-    },
-    {
       "id": "music",
+      "type": "text",
+      "text": "Music 1, 2, 3, 4 or the lab beat: score each from 1 to 5."
+    },
+    {
+      "id": "pairing",
       "type": "choice",
-      "text": "The lab's own quiet beat: does it drive the wait forward?",
+      "text": "One track for every animation, or a different one for each?",
       "options": [
-        "yes, keep this kind of music",
-        "right idea, wrong sound",
-        "no, use a downloaded track"
+        "one for all",
+        "different ones"
       ]
     },
     {
-      "id": "track",
-      "type": "text",
-      "text": "If you tried a downloaded track with 'Try a music file': which one, and with which sample?"
-    },
-    {
-      "id": "effects",
+      "id": "speed",
       "type": "choice",
-      "text": "The touch and movement sounds now?",
+      "text": "D and F: speed and tilt now?",
       "options": [
         "right",
-        "still too much",
-        "too quiet"
+        "still too fast",
+        "now too slow"
       ]
     },
     {
-      "id": "tilt",
+      "id": "electricity",
       "type": "choice",
-      "text": "Tilt sensitivity, and A's direction?",
+      "text": "C's electricity while you tap and hold?",
       "options": [
         "right",
-        "still too sensitive",
-        "now too weak"
+        "too loud",
+        "wrong sound"
       ]
     },
     {
-      "id": "haptics",
+      "id": "touch",
       "type": "choice",
-      "text": "With sound muted, did a tap on the show give a tick?",
+      "text": "E's tap and drag now?",
       "options": [
-        "yes",
-        "no"
+        "right",
+        "still too subtle",
+        "too much"
       ]
     },
     {
-      "id": "rotation",
+      "id": "ready",
       "type": "choice",
-      "text": "Turning the phone sideways?",
+      "text": "Are these ready to go into the real drawing screen?",
       "options": [
-        "fine",
-        "still looks wrong"
+        "yes, all five",
+        "yes, but only some",
+        "not yet"
       ]
-    },
-    {
-      "id": "else",
-      "type": "text",
-      "text": "Anything else?"
     }
   ],
   "version1Answers": {
@@ -87,7 +78,7 @@
     "slow": "got old, or seemed stuck",
     "vs-today": "much better"
   },
-  "version": 3,
+  "version": 4,
   "version2Answers": {
     "answered": "2026-12-22, session chat",
     "scores": {
@@ -106,5 +97,31 @@
     "slow": "still fun",
     "rotation": "no: it still tried to rotate and looked weird",
     "B": "the outline ruins the fun reveal"
+  },
+  "version3Answers": {
+    "answered": "2026-12-22, session chat",
+    "scores": {
+      "A": 4,
+      "C": 4,
+      "D": 4,
+      "E": 4,
+      "F": 4
+    },
+    "A": "keep; a little boring",
+    "C": "add an electricity sound, only while tapping or holding",
+    "D": "far too sensitive to tilt and too fast; slower shows the swirls",
+    "E": "make tap and drag more dramatic",
+    "F": "too fast and sensitive, like D",
+    "music": "beat pretty good; pre-produced tracks better; try AI music on fal (Envato and Epidemic Sound cost too much)",
+    "effects": "right, except C",
+    "haptics": "yes, ticks",
+    "rotation": "fine now"
+  },
+  "music": {
+    "1": "elevenlabs/music/v2.5",
+    "2": "google/lyria-3.5, quiz-show brief",
+    "3": "google/lyria-3.5, electronic brief",
+    "4": "sonilo/v1.1/text-to-music",
+    "electricity": "elevenlabs/sound-effects/v3"
   }
 }

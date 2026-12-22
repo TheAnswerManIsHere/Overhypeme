@@ -9,7 +9,8 @@ import { createHaptics, createSoundBus, type SoundBus } from "./feel";
 import { drawStandIn } from "./picture";
 import { ROSTER } from "./roster";
 import { Score, SCORES } from "./score";
-import { decodeTrack, TrackScore } from "./track";
+import { fetchAudio, loadTrack, TRACKS, TrackScore } from "./track";
+import { Zap, ZAP_URL } from "./zap";
 import type { LabContext, Sample } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,8 +38,9 @@ let letter = ROSTER[0]!.letter;
 let mode: WaitMode = "normal";
 let sample: Sample | null = null;
 let score: Score | TrackScore | null = null;
-/** A music file picked on this device to audition in place of the lab's own score. */
-let track: AudioBuffer | null = null;
+/** The chosen music: a generated track's id, or "lab" for the synthesised score. */
+let music = TRACKS[0]!.id;
+let zap: Zap | null = null;
 /** Set once the picture is ready and everything is fading to silence. */
 let faded = false;
 /** Seconds from ready to silence: long enough for the closing chord to land. */
@@ -65,29 +67,40 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-wait]")) {
   b.addEventListener("click", () => { mode = b.dataset.wait as WaitMode; start(); });
 }
 
-// Audition a downloaded track: it is decoded and played on this device only, never uploaded.
-const trackFile = $<HTMLInputElement>("track-file");
-const trackName = $<HTMLElement>("track-name");
-const trackClear = $<HTMLButtonElement>("track-clear");
-trackFile.addEventListener("change", () => {
-  const file = trackFile.files?.[0];
-  if (!file) return;
-  trackName.textContent = "Loading";
-  void decodeTrack(ensureBus().audio, file).then(
-    (buffer) => { track = buffer; trackName.textContent = file.name; trackClear.hidden = false; start(); },
-    () => { trackName.textContent = "That file would not play. Try an MP3 or WAV."; },
+// The music being compared. Changing it mid-show swaps the music and leaves the show running.
+const musicName = $<HTMLElement>("music-name");
+const musicButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-music]")];
+for (const b of musicButtons) {
+  b.addEventListener("click", () => {
+    music = b.dataset.music!;
+    if (running && !faded) { ensureBus(); playMusic(); } else start();
+  });
+}
+for (const url of [...TRACKS.map((t) => t.url), ZAP_URL]) void fetchAudio(url).catch(() => { /* retried when played */ });
+
+function playMusic() {
+  const b = ensureBus(), wanted = music, show = startMs;
+  score?.dispose();
+  score = null;
+  for (const m of musicButtons) m.setAttribute("aria-pressed", String(m.dataset.music === music));
+  const lab = () => { score = new Score(b.audio, b.music, SCORES[ROSTER.find((r) => r.letter === letter)!.entry.id]!); };
+  const track = TRACKS.find((t) => t.id === music);
+  musicName.textContent = "";
+  if (!track) { lab(); return; }
+  // Loaded late, it joins where it would have been; for a show or a choice since replaced, not at all.
+  const current = () => music === wanted && startMs === show && !faded && !score;
+  void loadTrack(b.audio, track).then(
+    (buffer) => { if (current()) score = new TrackScore(b.audio, b.music, buffer, track.loop, (performance.now() - startMs) / 1000); },
+    () => { if (current()) { musicName.textContent = "That track did not load, so this is the lab beat."; lab(); } },
   );
-});
-trackClear.addEventListener("click", () => {
-  track = null; trackFile.value = ""; trackName.textContent = "Lab music"; trackClear.hidden = true;
-  if (running) start();
-});
+}
 
 function ensureBus(): SoundBus {
   if (!bus) {
     bus = createSoundBus();
     muteBtn.textContent = bus.muted ? "🔇" : "🔊";
   }
+  zap ??= new Zap(bus.audio, bus.bright);
   bus.unlock();
   return bus;
 }
@@ -129,6 +142,7 @@ function teardown() {
   cancelAnimationFrame(raf);
   if (sample) { try { sample.dispose(); } catch { /* a broken sample must not break the lab */ } }
   sample = null;
+  zap?.stop();
   canvas?.remove();
   canvas = null;
 }
@@ -169,7 +183,7 @@ function mount() {
   if (level >= 3) { sizeCanvas(canvas); return; }
   const entry = ROSTER.find((r) => r.letter === letter)!.entry;
   const b = ensureBus();
-  const ctx: LabContext = { canvas, audio: b.audio, out: b.out, haptic: (p) => haptics.haptic(p), wink, picture };
+  const ctx: LabContext = { canvas, audio: b.audio, out: b.out, zap: (on) => zap?.set(on), haptic: (p) => haptics.haptic(p), wink, picture };
   try {
     sample = entry.create();
     sample.init(ctx);
@@ -193,8 +207,6 @@ function start() {
   const b = ensureBus();
   b.open();
   faded = false;
-  score?.dispose();
-  score = track ? new TrackScore(b.audio, b.music, track) : new Score(b.audio, b.music, SCORES[ROSTER.find((r) => r.letter === letter)!.entry.id]!);
   haptics.haptic(12);
   startNote.hidden = true;
   if (!motionAnswered) invite.hidden = false;
@@ -206,6 +218,7 @@ function start() {
   phrase.textContent = "";
   winkUntil = 0;
   startMs = performance.now();
+  playMusic();
   lastS = startMs / 1000;
   mount();
   running = true;
