@@ -31,6 +31,7 @@ import {
   MEME_ENLARGEMENT_FAILURES, MEME_ENLARGEMENT_QUEUE, MEME_REDRAW_MAX_FAILURES, memeEnlargementHandler, runMemeEnlargementPass, scheduleMemeRedraws,
 } from "../lib/enlargements/memes.js";
 import { plannedEnlargement } from "../lib/enlargements/recipe.js";
+import { seedvrUpscale } from "./helpers/upscalerDouble.js";
 import { finishAndStore } from "../lib/provenance/records.js";
 import { readWatermark } from "../lib/provenance/watermark.js";
 import { memeEnlargedKey, memeKey, memeSlugOfObjectPath } from "../lib/storageKeys.js";
@@ -63,10 +64,10 @@ async function legendary(name = "Alex"): Promise<string> {
   return id;
 }
 
-/** A photo with texture, so a meme of it is not a flat colour; confirmed by its member, with its own provenance record. */
-async function photo(userId: string, size: { width: number; height: number }): Promise<string> {
+/** A photo with texture, so a meme of it is not a flat colour (a red block `block` px high, top left); confirmed by its member, with its own provenance record. */
+async function photo(userId: string, size: { width: number; height: number }, block = Math.round(size.height / 2)): Promise<string> {
   const bytes = await sharp({ create: { ...size, channels: 3, background: "#4a7" } })
-    .composite([{ input: await sharp({ create: { width: Math.round(size.width / 2), height: Math.round(size.height / 2), channels: 3, background: "#c52" } }).png().toBuffer(), top: 0, left: 0 }])
+    .composite([{ input: await sharp({ create: { width: Math.round(size.width / 2), height: block, channels: 3, background: "#c52" } }).png().toBuffer(), top: 0, left: 0 }])
     .jpeg().toBuffer();
   const { objectPath } = await finishAndStore({
     store: storage, subPathFor: () => `uploads/test-${randomUUID()}`, aclPolicy: { owner: userId, visibility: "private" },
@@ -77,10 +78,10 @@ async function photo(userId: string, size: { width: number; height: number }): P
   return objectPath;
 }
 
-async function meme(userId: string, uploadKey: string, opts: { aspectRatio?: "landscape" | "square" | "portrait"; watermark?: boolean; isPublic?: boolean } = {}) {
+async function meme(userId: string, uploadKey: string, opts: { aspectRatio?: "landscape" | "square" | "portrait"; watermark?: boolean; isPublic?: boolean; framingTransform?: { offsetX: number; offsetY: number } } = {}) {
   const saved = await createMemeRecord({
     userId, factId, imageSource: { type: "upload", uploadKey }, aspectRatio: opts.aspectRatio ?? "landscape",
-    watermark: opts.watermark ?? true, isPublic: opts.isPublic ?? true, decisions: DECISIONS,
+    watermark: opts.watermark ?? true, isPublic: opts.isPublic ?? true, decisions: DECISIONS, framingTransform: opts.framingTransform,
   });
   const [row] = await db.select().from(memesTable).where(eq(memesTable.id, saved.memeId));
   return row!;
@@ -90,7 +91,7 @@ async function meme(userId: string, uploadKey: string, opts: { aspectRatio?: "la
 async function maxedPhoto(userId: string, photoPath: string, size: { width: number; height: number }) {
   const { factor, output } = plannedEnlargement(size);
   const original = await bytesAt(photoPath);
-  const big = await sharp(original!).resize(output.width, output.height).png().toBuffer();
+  const { bytes: big, size: back } = await seedvrUpscale(original!, size, factor);
   const [src] = await db.select({ id: imageProvenanceTable.id }).from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, photoPath));
   const { objectPath } = await finishAndStore({
     store: storage, subPathFor: (e) => `photo-maxed/test-${randomUUID()}.${e}`, bytes: big, kind: "ai_enlarged",
@@ -100,7 +101,7 @@ async function maxedPhoto(userId: string, photoPath: string, size: { width: numb
     const r = await tx.insert(pictureEnlargementsTable).values({
       sourceKind: "photo", photoPath, userId, requestId: randomUUID(), state: "done", periodRef: (await enlargementAllowance(userId)).periodRef,
       factor, sourceWidth: size.width, sourceHeight: size.height, intendedWidth: output.width, intendedHeight: output.height,
-      outputWidth: output.width, outputHeight: output.height, enlargedPath: objectPath, finishedAt: new Date(),
+      outputWidth: back.width, outputHeight: back.height, enlargedPath: objectPath, finishedAt: new Date(),
     }).returning();
     // As the job does with the run's done (D5).
     await scheduleMemeRedraws(tx, { runId: r[0]!.id });
@@ -385,6 +386,34 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
       const [done] = await rowsOf(m.id);
       const canvas = { landscape: 1280, square: 1080, portrait: 720 }[m.aspectRatio as "landscape"];
       assert.ok(done!.width! > canvas, `${m.aspectRatio}: ${done!.width} > ${canvas}`);
+    }
+  });
+
+  it("the redraw keeps the meme's framing when the upscaler stretched the picture (Issue #2073)", async () => {
+    // 1,024 × 683 comes back 3,072 × 2,064, not 2,049: drawn at that ratio, the picture would sit up to 6 px off.
+    const id = await legendary();
+    const size = { width: 1024, height: 683 };
+    const p = await photo(id, size, 68);
+    /** The row, in fractions of the height, where the red block ends near the left edge. */
+    const blockEnd = async (bytes: Buffer) => {
+      const { data, info } = await sharp(bytes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const x = Math.round(info.width * 0.01);
+      for (let y = 0; y < info.height; y++) {
+        const i = (y * info.width + x) * info.channels;
+        if (data[i + 1]! > data[i]!) return { y, height: info.height };
+      }
+      throw new Error("no edge");
+    };
+    for (const framingTransform of [undefined, { offsetX: 0, offsetY: 60 }, { offsetX: 0, offsetY: 999 }]) {
+      const m = await meme(id, p, { framingTransform });
+      if (!framingTransform) await maxedPhoto(id, p, size);
+      const [row] = await rowsOf(m.id);
+      assert.equal((await runRedraw(row!.id)).ok, true);
+      const [done] = await rowsOf(m.id);
+      const own = await blockEnd((await bytesAt(`/objects/${memeKey(m.permalinkSlug, "jpg")}`))!);
+      const larger = await blockEnd((await bytesAt(done!.path!))!);
+      const expected = own.y * (larger.height / own.height);
+      assert.ok(Math.abs(larger.y - expected) <= larger.height / own.height + 1, `offset ${framingTransform?.offsetY}: the block ends at row ${larger.y}, not ${expected.toFixed(1)} of ${larger.height}`);
     }
   });
 

@@ -29,6 +29,7 @@ import { hashesOfPaths, itemsWithHashes, originalPaths, resolveTarget } from "..
 import { enlargementHandler } from "../lib/enlargements/job.js";
 import { enlargementAllowance } from "../lib/enlargements/allowance.js";
 import { photoEnlargedPathsSql } from "../lib/enlargements/files.js";
+import { MEASURED_UPSCALES, upscalerReturns } from "./helpers/upscalerDouble.js";
 import { ENLARGEMENT_MAX_PIXELS } from "@workspace/db/schema";
 import {
   BRIA_ENDPOINT, SEEDVR_ENDPOINT, briaAccepts, endpointsFor, expectedSubmissionUsd, plannedEnlargement, pictureUnits,
@@ -122,11 +123,11 @@ async function runOf(id: number) {
   return r!;
 }
 
-/** Run the job, each endpoint answering with a picture of the run's planned output, or refusing. */
-async function runJob(runId: number, answer: (endpoint: string) => "picture" | "refuse" = () => "picture", sent: Buffer[] = []) {
+/** Run the job, each endpoint answering with a picture of the size it really returns (or `size`), or refusing. */
+async function runJob(runId: number, answer: (endpoint: string) => "picture" | "refuse" = () => "picture", sent: Buffer[] = [], size?: { width: number; height: number }) {
   const submits: string[] = [];
   const r = await runOf(runId);
-  const out = { width: r.intendedWidth!, height: r.intendedHeight! };
+  const source = { width: r.sourceWidth!, height: r.sourceHeight! };
   const answers = new Map<string, string>();
   __setReferenceFalUploadForTest(async (bytes: Uint8Array) => { sent.push(Buffer.from(bytes)); return `https://example.test/src-${randomUUID()}.png`; });
   __setRenderFalForTest({
@@ -137,10 +138,11 @@ async function runJob(runId: number, answer: (endpoint: string) => "picture" | "
       return id;
     },
     async status() { return "COMPLETED"; },
-    async result(_endpoint, id) {
+    async result(endpoint, id) {
       if (answers.get(id) === "refuse") {
         throw new ValidationError({ message: "Unprocessable Entity", status: 422, body: { detail: [{ loc: ["body", "image_url"], msg: "flagged", type: "content_policy_violation" }] } });
       }
+      const out = size ?? upscalerReturns(endpoint, source, Number(r.factor));
       return { image: { url: `data:image/png;base64,${(await pngOf(out, "#a64")).toString("base64")}` } };
     },
     async history() { return []; },
@@ -238,7 +240,7 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
     });
 
     it("plans every output at the source's ratio, at most 3× a side and never above 36 MP", () => {
-      for (const w of [512, 513, 777, 1024, 1500, 2048, 2999, 3000, 3500, 4999]) {
+      for (const w of [512, 513, 777, 1000, 1024, 1080, 1500, 1920, 2048, 2316, 2999, 3000, 3024, 3088, 3500, 4032, 4999]) {
         for (const ratio of [1, 4 / 3, 16 / 9, 9 / 16, 3 / 4, 2.5, 0.4]) {
           const source = { width: w, height: Math.max(1, Math.round(w / ratio)) };
           if (sizeRefuses(sizeVerdict(source), true)) continue;
@@ -247,12 +249,28 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
           assert.ok(output.width * output.height <= ENLARGEMENT_MAX_PIXELS, `${JSON.stringify(source)} → ${JSON.stringify(output)}`);
           assert.equal(output.width, Math.round(source.width * factor));
           assert.equal(output.height, Math.round(source.height * factor));
+          for (const endpoint of endpointsFor(source)) {
+            const back = upscalerReturns(endpoint, source, factor);
+            assert.ok(back.width * back.height <= ENLARGEMENT_MAX_PIXELS, `${endpoint} ${JSON.stringify(source)} × ${factor} comes back ${JSON.stringify(back)}`);
+            assert.equal(resultSizeOk(endpoint, output, back), true, `${endpoint} ${JSON.stringify(source)} × ${factor}: ${JSON.stringify(back)} for ${JSON.stringify(output)}`);
+          }
         }
       }
       assert.deepEqual(plannedEnlargement({ width: 1024, height: 1024 }), { factor: 3, output: { width: 3072, height: 3072 } });
       assert.deepEqual(plannedEnlargement({ width: 3000, height: 3000 }), { factor: 2, output: { width: 6000, height: 6000 } });
-      assert.equal(resultSizeOk({ width: 6000, height: 6000 }, { width: 6000, height: 6000 }), true, "an exact 6,000 × 6,000 result is valid");
-      assert.equal(resultSizeOk({ width: 6000, height: 6000 }, { width: 6001, height: 6000 }), false, "never above 36 MP, within the tolerance or not");
+      assert.equal(resultSizeOk(SEEDVR_ENDPOINT, { width: 6000, height: 6000 }, { width: 6000, height: 6000 }), true, "an exact 6,000 × 6,000 result is valid");
+      assert.equal(resultSizeOk(SEEDVR_ENDPOINT, { width: 6000, height: 6000 }, { width: 6001, height: 6000 }), false, "never above 36 MP, within the tolerance or not");
+    });
+
+    it("the doubles return what the live upscalers returned, and the rule accepts each one at most 36 MP (Issue #2073)", () => {
+      for (const m of MEASURED_UPSCALES) {
+        const name = `${m.endpoint} ${m.source.width}×${m.source.height} × ${m.factor}`;
+        assert.deepEqual(upscalerReturns(m.endpoint, m.source, m.factor), m.returned, name);
+        const planned = { width: Math.round(m.source.width * m.factor), height: Math.round(m.source.height * m.factor) };
+        assert.equal(resultSizeOk(m.endpoint, planned, m.returned), m.returned.width * m.returned.height <= ENLARGEMENT_MAX_PIXELS, name);
+      }
+      // SeedVR2 took 3,088 × 2,316 at 2.24 to 36.03 MP: the plan leaves room for the rounding.
+      assert.equal(plannedEnlargement({ width: 3088, height: 2316 }).factor, 2.23);
     });
 
     it("uses Bria only within its limits, and prices it by output size", () => {
@@ -357,10 +375,10 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       const done = await runOf(run.id);
       assert.equal(done.state, "done");
       assert.equal(done.enlargedMarkedPath, null, "a photo run publishes one file");
-      assert.deepEqual([done.outputWidth, done.outputHeight], [1800, 1560]);
+      assert.deepEqual([done.outputWidth, done.outputHeight], [1808, 1568], "1,800 × 1,560, as SeedVR2 rounds it");
       assert.ok(done.enlargedPath!.startsWith("/objects/photo-maxed/"));
       const big = await sharp((await bytesAt(done.enlargedPath!))!).metadata();
-      assert.deepEqual([big.width, big.height], [1800, 1560]);
+      assert.deepEqual([big.width, big.height], [1808, 1568]);
       assert.ok((await bytesAt(path))!.equals(bytes), "the original is kept, unchanged");
       const [rec] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, done.enlargedPath!));
       const [src] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, path));
@@ -378,6 +396,35 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
         const res = await request(buildTestApp(viewer, storageRouter)).get(`/api/storage${done.enlargedPath}`);
         assert.notEqual(res.status, 200, "never served to anyone but the server");
       }
+    });
+
+    it("a photo whose sides the upscaler rounds is maxed, at the size it came back (Issue #2073)", async () => {
+      const id = await legendary();
+      for (const [size, answer, back] of [
+        [{ width: 1000, height: 750 }, () => "picture" as const, [3008, 2256]],
+        // Bria, after SeedVR2 refuses, returns the planned size itself.
+        [{ width: 1001, height: 777 }, (e: string) => (e === SEEDVR_ENDPOINT ? "refuse" as const : "picture" as const), [3003, 2331]],
+      ] as const) {
+        const path = await photo(id, await pngOf(size), size);
+        const run = await photoRun(id, path, size);
+        const { result } = await runJob(run.id, answer);
+        assert.equal(result.ok, true, JSON.stringify(result));
+        const done = await runOf(run.id);
+        assert.deepEqual([done.state, done.outputWidth, done.outputHeight], ["done", ...back]);
+        const big = await sharp((await bytesAt(done.enlargedPath!))!).metadata();
+        assert.deepEqual([big.width, big.height], back, "kept exactly as the upscaler made it");
+      }
+    });
+
+    it("a result of the wrong size publishes nothing and gives the place back", async () => {
+      const id = await legendary();
+      const size = { width: 1000, height: 750 };
+      const path = await photo(id, await pngOf(size), size);
+      const run = await photoRun(id, path, size);
+      await runJob(run.id, () => "picture", [], { width: 2000, height: 1504 });
+      const failed = await runOf(run.id);
+      assert.deepEqual([failed.state, failed.failureCode, failed.enlargedPath], ["failed", "enlargement_wrong_size", null]);
+      assert.equal((await enlargementAllowance(id)).used, 0);
     });
 
     it("a photo SeedVR2 refuses outside Bria's limits fails and gives its place back", async () => {
@@ -482,7 +529,7 @@ async function runJobAfterPlan(runId: number) {
   const r = await runOf(runId);
   const original = await bytesAt((await db.select({ p: userAiImagesTable.storagePath }).from(userAiImagesTable).where(eq(userAiImagesTable.id, r.imageId!)))[0]!.p);
   const drawn = await drawnSource(original!);
-  const { output } = plannedEnlargement(drawn!.size, Number(r.factor));
+  const output = upscalerReturns(SEEDVR_ENDPOINT, drawn!.size, plannedEnlargement(drawn!.size, Number(r.factor)).factor);
   __setReferenceFalUploadForTest(async () => `https://example.test/src-${randomUUID()}.png`);
   __setRenderFalForTest({
     async submit() { return `req-${randomUUID()}`; },

@@ -1,5 +1,5 @@
 /**
- * @purpose The "Max it" job (Phase 17 plan 3, M3-M5, M8, M9; PLAN_PHASE17_MEME_MAXIT.md D1, D3, D4, D7): enlarges a member's Overhype from its stored unmarked original, or a member's uploaded photo from its stored file, as the meme renderer draws it, by the pinned recipe (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, only within Bria's input limits) to the output fixed for the run (at most 36 MP); checks the result (the intended size and ratio, the ceiling, and the output check every new picture passes); stores, for an Overhype, the larger original and a larger marked copy, and for a photo its one larger private original, each with its own provenance record chained to its source's; and publishes them with the run's `done` in one step while the worker owns its job and the source is still eligible. Every submission is recorded before it is sent and found again by its run, so a restart collects it and never pays twice; anything else ends the run failed, its place given back and its unpublished files queued for deletion.
+ * @purpose The "Max it" job (Phase 17 plan 3, M3-M5, M8, M9; PLAN_PHASE17_MEME_MAXIT.md D1, D3, D4, D7): enlarges a member's Overhype from its stored unmarked original, or a member's uploaded photo from its stored file, as the meme renderer draws it, by the pinned recipe (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, only within Bria's input limits) to the output fixed for the run (at most 36 MP); checks the result (the planned size and ratio up to the upscaler's own rounding, the ceiling, and the output check every new picture passes); stores, for an Overhype, the larger original and a larger marked copy, and for a photo its one larger private original, each with its own provenance record chained to its source's; and publishes them with the run's `done` in one step while the worker owns its job and the source is still eligible. Every submission is recorded before it is sent and found again by its run, so a restart collects it and never pays twice; anything else ends the run failed, its place given back and its unpublished files queued for deletion.
  * @subsystem visual-pipeline
  */
 import sharp from "sharp";
@@ -278,9 +278,9 @@ export const enlargementHandler: JobHandler = {
       } catch (err) {
         return retry(`the larger picture could not be downloaded (${err instanceof Error ? err.message : String(err)})`);
       }
-      // The intended size and ratio (M4) and the ceiling (D3), else nothing is published.
+      // The planned size and ratio, up to the upscaler's own rounding (M4), and the ceiling (D3), else nothing is published.
       const got = await sizeOf(enlarged).catch(() => null);
-      if (!got || !resultSizeOk(outputSize, got)) {
+      if (!got || !resultSizeOk(usedEndpoint, outputSize, got)) {
         return await endFailed(runId, ENLARGEMENT_FAILURES.wrongSize,
           `The larger picture came back ${got ? `${got.width}×${got.height}` : "unreadable"}, not ${outputSize.width}×${outputSize.height}.`);
       }

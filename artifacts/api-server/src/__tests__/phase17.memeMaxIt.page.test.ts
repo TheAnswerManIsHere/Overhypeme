@@ -24,7 +24,8 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
 import { enlargementAllowance } from "../lib/enlargements/allowance.js";
 import { MEME_ENLARGEMENT_FAILURES, MEME_REDRAW_MAX_FAILURES, memeEnlargementHandler, scheduleMemeRedraws } from "../lib/enlargements/memes.js";
-import { plannedEnlargement } from "../lib/enlargements/recipe.js";
+import { SEEDVR_ENDPOINT, plannedEnlargement } from "../lib/enlargements/recipe.js";
+import { upscalerReturns } from "./helpers/upscalerDouble.js";
 import { finishAndStore } from "../lib/provenance/records.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -98,7 +99,8 @@ async function overhypeMeme(userId: string, size = { width: 1024, height: 1024 }
 /** A done photo run of `photoPath`, as the job publishes one, with its memes' redraws scheduled. */
 async function maxedPhoto(userId: string, photoPath: string, size: { width: number; height: number }) {
   const { factor, output } = plannedEnlargement(size);
-  const big = await sharp({ create: { ...output, channels: 3, background: "#4a7" } }).png().toBuffer();
+  const back = upscalerReturns(SEEDVR_ENDPOINT, size, factor);
+  const big = await sharp({ create: { ...back, channels: 3, background: "#4a7" } }).png().toBuffer();
   const { objectPath } = await finishAndStore({
     store: storage, subPathFor: (e) => `photo-maxed/test-${randomUUID()}.${e}`, bytes: big, kind: "ai_enlarged",
     actor: { kind: "member", userId, email: null }, stamp: false, snapshot: { test: true },
@@ -107,7 +109,7 @@ async function maxedPhoto(userId: string, photoPath: string, size: { width: numb
     const [r] = await tx.insert(pictureEnlargementsTable).values({
       sourceKind: "photo", photoPath, userId, requestId: randomUUID(), state: "done", periodRef: (await enlargementAllowance(userId)).periodRef,
       factor, sourceWidth: size.width, sourceHeight: size.height, intendedWidth: output.width, intendedHeight: output.height,
-      outputWidth: output.width, outputHeight: output.height, enlargedPath: objectPath, finishedAt: new Date(),
+      outputWidth: back.width, outputHeight: back.height, enlargedPath: objectPath, finishedAt: new Date(),
     }).returning();
     await scheduleMemeRedraws(tx, { runId: r!.id });
     return r!;

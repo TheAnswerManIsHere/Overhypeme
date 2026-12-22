@@ -371,9 +371,10 @@ export async function generateMemeBuffer(
   marks: { watermark?: boolean; madeWithAi?: boolean } = {},
   /**
    * The output's bound: by default at most MAX_PHOTO_RENDER_PX on the longest edge. A larger meme
-   * ("Max it", PLAN_PHASE17_MEME_MAXIT.md D5) is bounded by its pixel count instead.
+   * ("Max it", PLAN_PHASE17_MEME_MAXIT.md D5) is bounded by its pixel count instead. `pictureSize` is the
+   * size the picture is placed as, when its file was stretched away from its true ratio; its own by default.
    */
-  limits: { maxPixels?: number } = {},
+  limits: { maxPixels?: number; pictureSize?: { width: number; height: number } } = {},
 ): Promise<Buffer> {
   ensureFontsRegistered();
   const { w: logicalW, h: logicalH } = MEME_CANVAS_DIMS[aspectRatio];
@@ -382,7 +383,8 @@ export async function generateMemeBuffer(
     ? { x: Number(framingTransform.offsetX ?? 0), y: Number(framingTransform.offsetY ?? 0) }
     : null;
 
-  const { width: renderW, height: renderH } = memeRenderSize({ width: img.width, height: img.height }, aspectRatio, framingTransform, limits);
+  const picture = limits.pictureSize ?? { width: img.width, height: img.height };
+  const { width: renderW, height: renderH } = memeRenderSize(picture, aspectRatio, framingTransform, limits);
 
   const canvas: Canvas = createCanvas(renderW, renderH);
   const ctx = canvas.getContext("2d");
@@ -393,8 +395,8 @@ export async function generateMemeBuffer(
   ctx.scale(scale, scale);
 
   drawMeme(ctx as unknown as MemeCanvasContext, {
-    image: img,
-    drawImage: (image, x, y, w, h) => ctx.drawImage(image, x, y, w, h),
+    image: picture,
+    drawImage: (_picture, x, y, w, h) => ctx.drawImage(img, x, y, w, h),
     aspectRatio,
     framingOffset,
     caption: drawnCaption(factText, options, caption),

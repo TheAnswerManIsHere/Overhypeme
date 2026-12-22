@@ -28,7 +28,7 @@ import { currentCostContext } from "../lib/costLedger/context.js";
 import { enlargementHandler } from "../lib/enlargements/job.js";
 import { runEnlargementSettlementPass, ENLARGEMENT_FAILURES, ENLARGEMENT_STRANDED_AFTER_MS } from "../lib/enlargements/settlement.js";
 import { enlargementAllowance, periodAt } from "../lib/enlargements/allowance.js";
-import { BRIA_ENDPOINT, SEEDVR_ENDPOINT, enlargementFactor, resultSizeOk } from "../lib/enlargements/recipe.js";
+import { BRIA_ENDPOINT, ENLARGEMENT_ENDPOINTS, SEEDVR_ENDPOINT, enlargementFactor, resultSizeOk } from "../lib/enlargements/recipe.js";
 import { CODE_SETTINGS } from "../lib/codeSettings.js";
 import { __setRenderFalForTest } from "../lib/renderFalTransport.js";
 import { __setRecoveryClockForTest } from "../lib/renderRequestRecovery.js";
@@ -37,6 +37,7 @@ import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { withCast } from "./helpers/gagCast.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
+import { upscalerReturns } from "./helpers/upscalerDouble.js";
 
 const photos = photoBackgrounds();
 
@@ -99,7 +100,6 @@ async function runJob(runId: number, answer: (endpoint: string) => Answer = () =
   const submits: string[] = [];
   const answers = new Map<string, Answer>();
   const factor = Number((await runOf(runId)).factor);
-  const out = { width: Math.round(SRC.width * factor), height: Math.round(SRC.height * factor) };
   let flakyLeft = 1;
   __setRenderFalForTest({
     async submit(endpoint) {
@@ -111,12 +111,13 @@ async function runJob(runId: number, answer: (endpoint: string) => Answer = () =
       return id;
     },
     async status() { return "COMPLETED"; },
-    async result(_endpoint, id) {
+    async result(endpoint, id) {
       const a = answers.get(id) ?? "picture";
       if (a === "refuse") {
         throw new ValidationError({ message: "Unprocessable Entity", status: 422, body: { detail: [{ loc: ["body", "image_url"], msg: "flagged", type: "content_policy_violation" }] } });
       }
       if (a === "flaky" && flakyLeft-- > 0) throw new Error("connection reset while reading the result");
+      const out = upscalerReturns(endpoint, SRC, factor);
       const size = a === "wrong-size" ? { width: out.width + 7, height: out.height } : out;
       return { image: { url: `data:image/png;base64,${(await pngOf(size, "#a64")).toString("base64")}` } };
     },
@@ -167,12 +168,22 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
   });
 
   describe("the recipe", () => {
-    it("accepts exactly the intended size and ratio, within the tolerance", () => {
+    it("accepts the planned size, up to the upscaler's own rounding, and nothing else", () => {
       const want = { width: SRC.width * 3, height: SRC.height * 3 };
-      assert.equal(resultSizeOk(want, { width: SRC.width * 3, height: SRC.height * 3 }), true);
-      assert.equal(resultSizeOk(want, { width: SRC.width * 3 + 1, height: SRC.height * 3 - 1 }), true, "rounding at the upscaler");
-      assert.equal(resultSizeOk(want, { width: SRC.width * 3 + 7, height: SRC.height * 3 }), false);
-      assert.equal(resultSizeOk(want, { width: SRC.width * 2, height: SRC.height * 2 }), false, "the wrong factor");
+      for (const endpoint of ENLARGEMENT_ENDPOINTS) {
+        assert.equal(resultSizeOk(endpoint, want, want), true);
+        assert.equal(resultSizeOk(endpoint, want, { width: want.width + 1, height: want.height - 1 }), true, "a pixel either way");
+        assert.equal(resultSizeOk(endpoint, want, { width: want.width + 7, height: want.height }), false, "already a multiple of 16: nothing to round");
+        assert.equal(resultSizeOk(endpoint, want, { width: SRC.width * 2, height: SRC.height * 2 }), false, "the wrong factor");
+        assert.equal(resultSizeOk(endpoint, want, SRC), false, "the source itself");
+        assert.equal(resultSizeOk(endpoint, want, { width: want.height, height: want.width }), false, "turned on its side");
+      }
+      // 3,000 × 2,250 rounds up to 3,008 × 2,256 at SeedVR2, and not at all at Bria.
+      const photo = { width: 3000, height: 2250 };
+      assert.equal(resultSizeOk(SEEDVR_ENDPOINT, photo, { width: 3008, height: 2256 }), true);
+      assert.equal(resultSizeOk(BRIA_ENDPOINT, photo, { width: 3008, height: 2256 }), false);
+      assert.equal(resultSizeOk(SEEDVR_ENDPOINT, photo, { width: 3024, height: 2256 }), false, "one step past the rounding");
+      assert.equal(resultSizeOk(SEEDVR_ENDPOINT, photo, { width: 2992, height: 2240 }), false, "a step short: smaller than planned");
     });
     it("counts by the membership month, or by the UTC day for an account with no recorded start", () => {
       const since = new Date("2026-01-15T10:00:00Z");

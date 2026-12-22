@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it"'s pinned recipe (Phase 17 plan 3, M4; Amendments 1 and 2; PLAN_PHASE17_MEME_MAXIT.md D3): the two upscalers in the order a run uses them (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, and only within Bria's input limits), each one's exact input, which sources may be maxed by size (too small, not needed, not needed and final), the output a run plans (the source's ratio, at most the factor a side, at most 36 MP), the size a result must have, and what a submission is expected to cost by endpoint and output size. The one statement of the recipe the start, the job, the pricers and the tests read.
+ * @purpose "Max it"'s pinned recipe (Phase 17 plan 3, M4; Amendments 1 and 2; PLAN_PHASE17_MEME_MAXIT.md D3): the two upscalers in the order a run uses them (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, and only within Bria's input limits), each one's exact input, which sources may be maxed by size (too small, not needed, not needed and final), the output a run plans (the source's ratio, at most the factor a side, at most 36 MP), the size each upscaler returns for that output and the check a result must pass (SeedVR2 rounds its sides up, Issue #2073), and what a submission is expected to cost by endpoint and output size. The one statement of the recipe the start, the job, the pricers and the tests read.
  * @subsystem visual-pipeline
  */
 import { MIN_PHOTO_SHORT_SIDE_PX } from "@workspace/api-zod";
@@ -71,14 +71,15 @@ const twoDecimalsDown = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 /**
  * What a run makes from a source (D3): the source's ratio, each side at most `maxFactor` times, at most
  * ENLARGEMENT_MAX_PIXELS. The factor is the one sent to the upscaler and stored on the run (two decimals);
- * the output is that factor applied, as the upscaler rounds. Never less than 1: a source already over
- * the ceiling is refused by `sizeVerdict` before any run is planned.
+ * the output is that factor applied. The ceiling holds for what the upscaler returns, its rounding
+ * included (`returnedSize`), so a result is never refused for the plan's own size. Never less than 1: a
+ * source already over the ceiling is refused by `sizeVerdict` before any run is planned.
  */
 export function plannedEnlargement(source: Size, maxFactor = enlargementFactor()): { factor: number; output: Size } {
   let factor = twoDecimalsDown(Math.min(maxFactor, Math.sqrt(ENLARGEMENT_MAX_PIXELS / (source.width * source.height))));
   factor = Math.max(1, factor);
   let output = intendedSize(source, factor);
-  while (factor > 1 && output.width * output.height > ENLARGEMENT_MAX_PIXELS) {
+  while (factor > 1 && !ENLARGEMENT_ENDPOINTS.every((e) => withinCeiling(returnedSize(e, output)))) {
     factor = twoDecimalsDown(factor - 0.01);
     output = intendedSize(source, factor);
   }
@@ -109,21 +110,39 @@ export function enlargementInput(endpoint: EnlargementEndpoint, imageUrl: string
 
 export interface Size { width: number; height: number }
 
-/** The size a result must have: each side times the factor, rounded. */
+/** The output a run plans: each side times the factor, rounded. Bria returns exactly this; SeedVR2 rounds it up. */
 export function intendedSize(source: Size, factor: number): Size {
   return { width: Math.round(source.width * factor), height: Math.round(source.height * factor) };
 }
 
+const withinCeiling = (size: Size) => size.width * size.height <= ENLARGEMENT_MAX_PIXELS;
+
+/** SeedVR2 returns each side rounded up to a multiple of this (measured 2026-12-21, Issue #2073). */
+export const SEEDVR_SIDE_MULTIPLE_PX = 16;
+
 /**
- * A result is the intended size, each side within the tolerance of the intended side (M4), and at most
- * ENLARGEMENT_MAX_PIXELS by its actual size (D3). That is also the aspect-ratio check: each side is
- * pinned to its own planned side, so the ratio can differ only by the upscaler's rounding. A result
- * that is not publishes nothing.
+ * The size `endpoint` returns for a planned output: SeedVR2 rounds each side up to a multiple of 16 and
+ * stretches the whole picture to fill it, so its ratio is off by up to 15 px a side; Bria returns the
+ * planned size. The larger meme is drawn at the planned ratio, not the returned one (memes.ts).
  */
-export function resultSizeOk(intended: Size, result: Size): boolean {
-  return Math.abs(result.width - intended.width) <= SIZE_TOLERANCE_PX
-    && Math.abs(result.height - intended.height) <= SIZE_TOLERANCE_PX
-    && result.width * result.height <= ENLARGEMENT_MAX_PIXELS;
+export function returnedSize(endpoint: EnlargementEndpoint, planned: Size): Size {
+  if (endpoint !== SEEDVR_ENDPOINT) return planned;
+  const up = (side: number) => Math.ceil(side / SEEDVR_SIDE_MULTIPLE_PX) * SEEDVR_SIDE_MULTIPLE_PX;
+  return { width: up(planned.width), height: up(planned.height) };
+}
+
+/**
+ * Whether `result` is `endpoint`'s answer to a planned output (M4): each side from the planned one to the
+ * one the endpoint rounds it to, within the tolerance, and at most ENLARGEMENT_MAX_PIXELS by its actual
+ * size (D3). That is also the aspect-ratio check: each side is pinned to its own planned side, so the
+ * ratio can differ only by the upscaler's rounding. A result that is not publishes nothing.
+ */
+export function resultSizeOk(endpoint: EnlargementEndpoint, planned: Size, result: Size): boolean {
+  const most = returnedSize(endpoint, planned);
+  const sideOk = (side: number, from: number, to: number) => side >= from - SIZE_TOLERANCE_PX && side <= to + SIZE_TOLERANCE_PX;
+  return sideOk(result.width, planned.width, most.width)
+    && sideOk(result.height, planned.height, most.height)
+    && withinCeiling(result);
 }
 
 /**
