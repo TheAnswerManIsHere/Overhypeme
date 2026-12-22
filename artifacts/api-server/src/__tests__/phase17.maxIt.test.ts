@@ -470,13 +470,15 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     /** Files deleted at fal: a request naming one of them can no longer read its picture. */
     let deleted: Set<string>;
     let failDelete: boolean;
-    before(() => {
+    // Before each test, not once: another suite in the same process sets and clears this double per test.
+    beforeEach(() => {
+      deleted = new Set();
+      failDelete = false;
       __setVendorCleanupCallsForTest({
         deleteFile: async (u) => { if (failDelete) throw new Error("fal refused the delete: 500"); deleted.add(u); },
         deletePayloads: async () => "deleted", status: async () => "COMPLETED",
       });
     });
-    beforeEach(() => { deleted = new Set(); failDelete = false; });
     after(() => {
       __setVendorCleanupCallsForTest(null);
       __setRecoveryClockForTest({ sleep: async () => {} });
