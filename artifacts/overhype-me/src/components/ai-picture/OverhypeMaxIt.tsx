@@ -142,7 +142,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
         </>
       )}
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
-        <DialogContent className="sm:max-w-md" data-testid="overhype-max-it-confirm">
+        <DialogContent className="sm:max-w-lg" data-testid="overhype-max-it-confirm">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this Overhype?</DialogTitle>
             <DialogDescription asChild>
@@ -156,10 +156,10 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" onClick={onDownloadCurrent} disabled={busy} data-testid="overhype-max-it-download-current">Download the current one</Button>
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy} data-testid="overhype-max-it-cancel">Cancel</Button>
+            <Button variant="outline" className="whitespace-nowrap px-4" onClick={onDownloadCurrent} disabled={busy} data-testid="overhype-max-it-download-current">Download the current one</Button>
+            <Button variant="outline" className="whitespace-nowrap px-4" onClick={() => setConfirming(false)} disabled={busy} data-testid="overhype-max-it-cancel">Cancel</Button>
             <PausedWhenReadOnly>
-              <Button variant="primary" onClick={() => void start()} disabled={busy} data-testid="overhype-max-it-confirm-button">
+              <Button variant="primary" className="whitespace-nowrap px-6" onClick={() => void start()} disabled={busy} data-testid="overhype-max-it-confirm-button">
                 {busy ? <BusyLabel>Starting…</BusyLabel> : "Max it"}
               </Button>
             </PausedWhenReadOnly>

@@ -1588,13 +1588,13 @@
       }
     },
     "help/overhypes.md#What is \"Max it\"?": {
-      "text": "d71fd729011b2b2f1be7aa9875c7ae5855b21adfd950f3ba6130a8e6b3e00e42",
+      "text": "fe3c3c45cdf3cbfc9a8ff81c3e701e045079fc909e4efbeb58d17d19404fc6c6",
       "sources": {
         "artifacts/api-server/src/lib/enlargements/allowance.ts": "2680cb8469fcdfd61de49d650e17a4484b19ee9cffcb937169698a447bd8bc9f",
         "artifacts/api-server/src/lib/enlargements/start.ts": "050906d90e179c2b58d387ab396437846864b928a6b76749bbbd1b60f155e6c3",
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/full": "ea82e9b98b28123936dbf9f1541eacba93e35bd31e07dd7d9cdf90a5f31e3160",
         "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/max": "e9573d2aa9ace3c4dd0aa24eb0423bf1096ae1c13959831d10937df189a26db9",
-        "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx": "f82a2f06518468ad6e10c813465518f5ef487a70337fa45ec785cce18fca5388",
+        "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx": "6b0aad348b2933a9f1fca1b320614b63e21c4878a37e703d7b6c885f9a7f3829",
         "lib/api-zod/src/maxIt.ts": "2d219a923305ec7596cbd97d1bfd3889ba5daa22ec8f2ad4f99c821d987c43f1"
       }
     },

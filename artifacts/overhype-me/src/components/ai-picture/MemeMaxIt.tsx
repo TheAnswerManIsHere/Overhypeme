@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it" on a meme's page (PLAN_PHASE17_MEME_MAXIT.md D8, D9): for its owner, a button that, after a confirmation saying what changes for whom (every eligible meme from this source, the source itself for a meme of an Overhype, one of the month's places, a face may change slightly, no way back), maxes the meme's source; then the source's progress and the meme's own larger file being prepared, read from the server so it survives leaving and returning; "Maxed" once the larger file is published; a failure in member words with a way to try again (a failed redraw tries again free); "not needed" with "Max it anyway" where the size rule allows it. Everyone else (signed out, another member, a member without Legendary) sees the button greyed with the page's one offer, which says members can max only their own memes. Whether anything can start is the server's one rule (`lib/enlargements/memeMaxIt.ts`); this shows what it says.
+ * @purpose "Max it" on a meme's page (PLAN_PHASE17_MEME_MAXIT.md D8, D9): for its owner, a button that, after a confirmation saying what changes for whom (every eligible meme from this source, the source itself for a meme of an Overhype, one of the month's places, no way back), maxes the meme's source; then the source's progress and the meme's own larger file being prepared, read from the server so it survives leaving and returning; "Maxed" once the larger file is published; a failure in member words with a way to try again (a failed redraw tries again free); "not needed" with "Max it anyway" where the size rule allows it. Everyone else (signed out, another member, a member without Legendary) sees the button greyed with the page's one offer, which says members can max only their own memes. Whether anything can start is the server's one rule (`lib/enlargements/memeMaxIt.ts`); this shows what it says.
  * @subsystem studio
  */
 import { useRef, useState } from "react";
@@ -177,7 +177,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
         </>
       )}
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
-        <DialogContent className="sm:max-w-md" data-testid="meme-max-it-confirm">
+        <DialogContent className="sm:max-w-lg" data-testid="meme-max-it-confirm">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this meme?</DialogTitle>
             <DialogDescription asChild>
@@ -188,17 +188,17 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
                     : "We make a sharper version of the photo this meme was made from. Your photo itself is kept as it is."}
                   {override ? " It's already large, so it gets only as large as Max it makes any picture." : ""}
                 </p>
-                <p>Then this meme, and your other memes from that {noun} (except any made before Max it for memes), get a larger full-screen view and download, for everyone who can see them. The pages themselves look the same.</p>
-                <p>The upscaler may change a face slightly. There's no way back afterwards.</p>
+                <p>Then this meme, and your other memes from that {noun}, get a larger full-screen view and download, for everyone who can see them. The pages themselves look the same.</p>
+                <p>There's no way back afterwards.</p>
                 {maxIt.allowance && <p>This uses 1 of your {maxIt.allowance.limit} this {maxIt.allowance.per}.</p>}
               </div>
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-2">
-            {onDownloadCurrent && <Button variant="outline" onClick={onDownloadCurrent} disabled={busy} data-testid="meme-max-it-download-current">Download the current one</Button>}
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy} data-testid="meme-max-it-cancel">Cancel</Button>
+            {onDownloadCurrent && <Button variant="outline" className="whitespace-nowrap px-4" onClick={onDownloadCurrent} disabled={busy} data-testid="meme-max-it-download-current">Download the current one</Button>}
+            <Button variant="outline" className="whitespace-nowrap px-4" onClick={() => setConfirming(false)} disabled={busy} data-testid="meme-max-it-cancel">Cancel</Button>
             <PausedWhenReadOnly>
-              <Button variant="primary" onClick={() => void press(override, () => setConfirming(false))} disabled={busy} data-testid="meme-max-it-confirm-button">
+              <Button variant="primary" className="whitespace-nowrap px-6" onClick={() => void press(override, () => setConfirming(false))} disabled={busy} data-testid="meme-max-it-confirm-button">
                 {busy ? <BusyLabel>Starting…</BusyLabel> : "Max it"}
               </Button>
             </PausedWhenReadOnly>
