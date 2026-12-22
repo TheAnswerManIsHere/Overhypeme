@@ -102,23 +102,23 @@ export function returnToFromSearch(search: string): string {
   return getSafeReturnTo(new URLSearchParams(search).get("returnTo")) ?? "/";
 }
 
-/** Where set-up ends when a sign-up recorded no page to return to (as before Issue #1203). */
-const PROFILE_AFTER_VERIFY = "/profile?emailVerified=1";
-
 /**
- * Onboarding after an email is verified, ending on the page the sign-up came
- * from when the server handed one back (Issue #1203, Q6), re-checked here, and
- * on the profile otherwise. `verified=1` lets onboarding count it once.
+ * Onboarding after a sign-up's email is verified, ending on the page the
+ * sign-up came from when the server handed one back (Issue #1203, Q6),
+ * re-checked here, and on the home page otherwise (David, 2026-12-22, Issue
+ * #2104). `verified=1` lets onboarding count it once.
  */
 export function onboardAfterVerify(returnTo: unknown): string {
-  const destination = getSafeReturnTo(returnTo) ?? PROFILE_AFTER_VERIFY;
-  return `/onboard?returnTo=${encodeURIComponent(destination)}&verified=1`;
+  return `${onboardAlreadyVerified(returnTo)}&verified=1`;
 }
 
 /**
  * The same step for a link opened again by someone signed in to its account,
- * whose address was verified before: nothing is counted or announced twice.
+ * whose address was verified before: nothing is counted twice.
  */
 export function onboardAlreadyVerified(returnTo: unknown): string {
-  return `/onboard?returnTo=${encodeURIComponent(getSafeReturnTo(returnTo) ?? "/profile")}`;
+  return `/onboard?returnTo=${encodeURIComponent(getSafeReturnTo(returnTo) ?? "/")}`;
 }
+
+/** After a changed address is confirmed: back to the profile, where it was changed and which says it is verified. */
+export const ONBOARD_AFTER_EMAIL_CHANGE = `/onboard?returnTo=${encodeURIComponent("/profile?emailVerified=1")}&verified=1`;

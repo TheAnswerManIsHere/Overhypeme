@@ -10,7 +10,7 @@ import { CheckCircle, XCircle, Loader2, Mail } from "lucide-react";
 import { resendVerification } from "@/lib/resendVerification";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { clearBearerToken } from "@/lib/bearerToken";
-import { onboardAfterVerify, onboardAlreadyVerified, SIGN_IN_PATH } from "@/lib/safe-return-to";
+import { ONBOARD_AFTER_EMAIL_CHANGE, onboardAfterVerify, onboardAlreadyVerified, SIGN_IN_PATH } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
@@ -48,7 +48,7 @@ export default function VerifyEmail() {
         // Hard navigation so the new session cookie is picked up by the auth cache
         // `verified=1` lets onboarding count the verification once (analytics).
         // Replaced, so the link, spent now, is left in no address bar or history.
-        window.location.replace(onboardAfterVerify(data.returnTo));
+        window.location.replace(data.signedIn ? onboardAfterVerify(data.returnTo) : ONBOARD_AFTER_EMAIL_CHANGE);
       }
       return;
     }

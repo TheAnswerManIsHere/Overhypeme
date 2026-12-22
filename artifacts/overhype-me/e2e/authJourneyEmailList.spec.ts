@@ -88,7 +88,7 @@ test("a member who ticks Fact of the Day at sign-up gets it, unsubscribes throug
   await page.getByTestId("onboard-legal-agree").check();
   await clickFinishSetUp(page);
   await page.getByRole("button", { name: "Skip for now" }).click();
-  await expect(page.getByText(/verified successfully/i)).toBeVisible();
+  await page.waitForURL((url) => url.pathname === "/");
   expect((await emailChoices(page))["fact_of_the_day"], "the tick was saved as the member's choice").toBe(true);
 
   // The day's send emails them, with an unsubscribe link of their own.

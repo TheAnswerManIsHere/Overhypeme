@@ -84,11 +84,17 @@ describe("where a followed link goes (Issue #2104)", () => {
     expect(localStorage.getItem("auth_token")).toBeNull();
   });
 
-  it("a confirmed change of address goes on, keeping the stored token", async () => {
+  it("signed in by the link with no page to return to: set-up ends on the home page", async () => {
+    fetchMock.mockReturnValue(answer(200, { success: true, signedIn: true, returnTo: null }));
+    render(<VerifyEmail />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboard?returnTo=%2F&verified=1"));
+  });
+
+  it("a confirmed change of address goes back to the profile, keeping the stored token", async () => {
     localStorage.setItem("auth_token", "mine");
     fetchMock.mockReturnValue(answer(200, { success: true, returnTo: null }));
     render(<VerifyEmail />);
-    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboard?returnTo=%2Fprofile%3FemailVerified%3D1&verified=1"));
     expect(localStorage.getItem("auth_token")).toBe("mine");
   });
 
