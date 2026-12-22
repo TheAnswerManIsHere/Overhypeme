@@ -3189,7 +3189,7 @@
         "artifacts/api-server/src/lib/createMemeRecord.ts#resolveMemeDecisions": "d3a5216604d25607e499ac1cb75c1521886ec1ad510e27093dc09e3c19a0c17e",
         "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe": "1657455a5550915b61b0f169dc6d9d67fab6ea3b1c0b91ef9ca7449c52aedf8f",
         "artifacts/api-server/src/lib/memeBake.ts#storeMemeFile": "4f4aeea32ebb405b702043389dbf2afe5515fe9c3644ff21e8c2201749efff31",
-        "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug/image": "cc492ae062b407d3c4d87d117eae60503b87fdda75e19021af23c452d9dcacac",
+        "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug/image": "a4ec403825af28603e420f0f041256ee8463d5afdada8c383dc7ab572694d4f8",
         "artifacts/api-server/src/routes/memes.ts#POST /memes": "fbe9d9277a56ca962aeacc8cb30c8b5ae4f5b5acd6800d0cd37788043d2f8065"
       }
     },
@@ -3215,7 +3215,7 @@
       "sources": {
         "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord": "fb053970e56f811071bd254e447a2eca4674d96d18ad9cfed95d81a89f5c03ec",
         "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe": "1657455a5550915b61b0f169dc6d9d67fab6ea3b1c0b91ef9ca7449c52aedf8f",
-        "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug/image": "cc492ae062b407d3c4d87d117eae60503b87fdda75e19021af23c452d9dcacac"
+        "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug/image": "a4ec403825af28603e420f0f041256ee8463d5afdada8c383dc7ab572694d4f8"
       }
     },
     "manual/6-meme-and-video-studio.md#_intro": {
@@ -3228,7 +3228,7 @@
         "artifacts/api-server/src/lib/factTabs.ts": "3e9cd4759e2260ca8b007572dabf1a87d7113cc9454628662a2e968a7b4973e3",
         "artifacts/api-server/src/lib/shareOpens.ts": "9570d9fa3771d9c2b1026eddc4265a745f4f10b491bdd6f2eb98234bbe8ffc76",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId": "9494c268ec35bd06dfa4e7e8ef897cfe8147b6567dd8943283270f7af2c32df6",
-        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "8a72c1c3acb823ac6a38d713fd7e368933e8a1ac80e421e9ee6f3b31129514c8",
+        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "53e6de0e7d4507936a9d65204082297da5d9bf54c7d38f4d548aefa82ba86506",
         "artifacts/api-server/src/routes/og.ts#factCardImage": "4e7672ebf010c8dfe3b3fc45a0bf02dac1abd8cc3a987624a09cc3caaae75708",
         "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId": "801347488ec9baafd8393e0dd48704e5e9cf0bc3905d1c18810f03d4e2adbe02",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
@@ -3292,7 +3292,7 @@
         "artifacts/api-server/src/routes/og.ts#GET /og/creators/:handle": "72a840f857b076ef2625eefd33249367eeb5410cf29c51b27332a423bd052438",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId": "9494c268ec35bd06dfa4e7e8ef897cfe8147b6567dd8943283270f7af2c32df6",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId/image": "e28a1e3c4f6369674b7ef0907af359dd6a79d9d26c4ba8cb83fa292f69651f20",
-        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "8a72c1c3acb823ac6a38d713fd7e368933e8a1ac80e421e9ee6f3b31129514c8",
+        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug": "53e6de0e7d4507936a9d65204082297da5d9bf54c7d38f4d548aefa82ba86506",
         "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug": "faaec6a691e8ab6d3aa95cb5e9795ae58d515e0b4bd55575f478fe2fbd5cc305",
         "artifacts/api-server/src/routes/og.ts#factCardImage": "4e7672ebf010c8dfe3b3fc45a0bf02dac1abd8cc3a987624a09cc3caaae75708",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
