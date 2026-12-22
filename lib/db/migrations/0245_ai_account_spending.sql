@@ -1,12 +1,14 @@
 -- AI spending by account, increment 1 (docs/plans/PLAN_AI_SPEND_ALERT.md,
 -- approved by David 2026-12-21; Issue #2071). EXPAND only: three new, empty
--- tables. Nothing existing changes and nothing is backfilled, so account
+-- tables and one nullable column. Nothing is backfilled, so account
 -- figures start partway through the day of the deploy.
 --
 -- ai_account_costs: which account caused a submission, written beside its
 --   ai_cost_records row. Kept 35 days; an account's rows go with the account.
 -- ai_spend_alerts: one row per alert, account and UTC day, so each rings once.
 -- ai_deleted_account_returns: one anonymous amount per UTC day.
+-- image_prompt_attempts.purged_spend: set as an account is deleted, on a bought
+--   picture whose cost is not recorded yet. Null on every existing row.
 --
 -- Row-state matrix: no existing row. Re-run: every statement is IF NOT EXISTS,
 -- since Replit's publish may create these tables before this runs.
@@ -46,3 +48,5 @@ CREATE INDEX IF NOT EXISTS "IDX_ai_account_costs_day" ON "ai_account_costs" USIN
 CREATE INDEX IF NOT EXISTS "IDX_ai_spend_alerts_user" ON "ai_spend_alerts" USING btree ("user_id") WHERE "user_id" IS NOT NULL;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "UQ_ai_spend_alerts_site" ON "ai_spend_alerts" USING btree ("day","kind") WHERE "user_id" IS NULL;
+--> statement-breakpoint
+ALTER TABLE "image_prompt_attempts" ADD COLUMN IF NOT EXISTS "purged_spend" varchar(8);

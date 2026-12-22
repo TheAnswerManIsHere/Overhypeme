@@ -325,6 +325,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     memberSubject: "drop",
     memberConsent: "drop",
     memberFriendUpload: "drop",
+    purgedSpend: "drop",
     // 0181: a stored photo's tracked engine copy and the watermark choice; the fixture predates them.
     memberReferenceUrl: "drop",
     memberReferenceCleanedAt: "drop",

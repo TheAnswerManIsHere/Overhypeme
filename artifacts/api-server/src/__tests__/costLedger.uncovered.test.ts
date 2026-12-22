@@ -10,7 +10,7 @@ import { eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   adminConfigTable, aiAccountCostsTable, aiCostRecordsTable, aiDeletedAccountReturnsTable, aiSpendAlertsTable, costLedgerChangesTable,
-  creditLedgerTable, imageGenerationRequestsTable, usersTable, type AiCostFunding,
+  creditLedgerTable, factsTable, imageGenerationRequestsTable, imagePromptAttemptsTable, usersTable, type AiCostFunding,
 } from "@workspace/db/schema";
 import { parseStoredCostContext, storableCostContext, withCostContext, type CostContext } from "../lib/costLedger/context.js";
 import {
@@ -25,6 +25,7 @@ import { dashboardSummary } from "../lib/adminDashboard.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __resetReadOnlyForTests, isReadOnly, readOnlyEnforcement, setReadOnly } from "../lib/readOnlyMode.js";
 
+const cents = (usd: number) => Math.round(usd * 100) / 100;
 const DAY = "2097-03-10";
 const NEXT = "2097-03-11";
 const at = (day: string, time = "12:00:00") => new Date(`${day}T${time}Z`);
@@ -180,6 +181,66 @@ describe("uncovered AI spending (Issue #2071)", () => {
       await race;
       assert.equal((await rowsOf(id)).length, 0);
       assert.equal(await siteUncoveredOn(DAY), 37, "the failed picture's $8 is still counted, once, and the late $9");
+    });
+
+    it("a bought picture's cost arriving after its account is gone counts only if the picture was returned, live or by repair, once", async () => {
+      const id = await person();
+      const [fact] = await db.insert(factsTable).values({ text: "{NAME} waits for the bill.", isActive: false }).returning({ id: factsTable.id });
+      await db.execute(sql`INSERT INTO server_starts (instance_id, records_costs, started_at) VALUES ('tuncov', true, now() - interval '3 days')`);
+      const now = new Date();
+      const sent = new Date(now.getTime() - 2 * 60 * 60_000);
+      const today = sent.toISOString().slice(0, 10);
+      try {
+        /** A bought picture drawn, its cost not recorded: its real attempt, request, spend and, if it failed, return. */
+        const drawn = async (returned: boolean) => {
+          const [att] = await db.insert(imagePromptAttemptsTable).values({
+            factId: fact!.id, userId: id, renderJobId: randomUUID(), generationMode: "i2i", subjectRenderMode: "human_identity_i2i", targetEngine: "nano_banana_2",
+            sourceImageAnalysis: {} as never, identityPolicy: {} as never, renderControls: {} as never, factEnrichmentSnapshot: {} as never, archetypeStrategyVersion: "v2",
+          } as typeof imagePromptAttemptsTable.$inferInsert).returning({ id: imagePromptAttemptsTable.id });
+          const [lot] = await db.insert(creditLedgerTable).values({ userId: id, kind: "pack_grant", credits: 1, ref: `tuncov:${randomUUID()}` }).returning({ id: creditLedgerTable.id });
+          await db.insert(creditLedgerTable).values({ userId: id, kind: "picture_spend", credits: -1, ref: `picture:${att!.id}`, lotId: lot!.id });
+          if (returned) await db.insert(creditLedgerTable).values({ userId: id, kind: "picture_return", credits: 1, ref: `picture:${att!.id}`, lotId: lot!.id });
+          const [req] = await db.insert(imageGenerationRequestsTable).values({
+            producer: "product_render", endpointId: `tuncov-${randomUUID()}`, request: {}, actorKind: "member", actorUserId: id, attemptId: att!.id,
+            vendorRequestId: `tuncov-${randomUUID()}`, createdAt: sent,
+          } as typeof imageGenerationRequestsTable.$inferInsert).returning({ id: imageGenerationRequestsTable.id });
+          return { attemptId: att!.id, generationRequestId: req!.id };
+        };
+        const live = (usd: number, p: { attemptId: number; generationRequestId: number }) => spend(usd, { accountId: id, funding: "paid", ...p }, sent);
+        const [racingFailed, lateFailed, lateKept, repairedFailed, repairedKept] = [await drawn(true), await drawn(true), await drawn(false), await drawn(true), await drawn(false)];
+        const start = await siteUncoveredOn(today);
+
+        let race: Promise<unknown> = Promise.resolve();
+        await db.transaction(async (tx) => {
+          await tx.execute(sql`SELECT 1 FROM users WHERE id = ${id} FOR UPDATE`);
+          race = live(3, racingFailed); // holds its request, waits for the account
+          await new Promise((r) => setTimeout(r, 100));
+          await keepReturnedSpendAtPurge(tx, id);
+          await tx.execute(sql`ALTER TABLE credit_ledger DISABLE TRIGGER credit_ledger_append_only`);
+          await tx.delete(usersTable).where(eq(usersTable.id, id));
+          await tx.execute(sql`ALTER TABLE credit_ledger ENABLE TRIGGER credit_ledger_append_only`);
+        });
+        await race;
+        await live(5, lateFailed);
+        await live(100, lateKept);
+        assert.equal(cents(await siteUncoveredOn(today) - start), 8, "the two returned ones, never the delivered one");
+
+        const beforeRepair = await siteUncoveredOn(today);
+        await Promise.all([repairRenderReceipts(now), repairRenderReceipts(now)]);
+        const [failedRow] = await db.select({ usd: aiCostRecordsTable.recordedCostUsd, funding: aiCostRecordsTable.funding }).from(aiCostRecordsTable)
+          .innerJoin(imageGenerationRequestsTable, eq(imageGenerationRequestsTable.endpointId, aiCostRecordsTable.endpoint)).where(eq(imageGenerationRequestsTable.id, repairedFailed.generationRequestId));
+        const [keptRow] = await db.select({ funding: aiCostRecordsTable.funding }).from(aiCostRecordsTable)
+          .innerJoin(imageGenerationRequestsTable, eq(imageGenerationRequestsTable.endpointId, aiCostRecordsTable.endpoint)).where(eq(imageGenerationRequestsTable.id, repairedKept.generationRequestId));
+        assert.deepEqual([failedRow!.funding, keptRow!.funding], ["paid", "paid"], "a repair still knows both were bought");
+        assert.equal(cents(await siteUncoveredOn(today) - beforeRepair), cents(Number(failedRow!.usd)), "the repaired returned one, once");
+        assert.equal((await rowsOf(id)).length, 0);
+        const notes = await db.select({ userId: imagePromptAttemptsTable.userId }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.factId, fact!.id));
+        assert.ok(notes.every((n) => n.userId === null), "the attempts name nobody");
+      } finally {
+        await db.execute(sql`DELETE FROM server_starts WHERE instance_id = 'tuncov'`);
+        await db.delete(aiDeletedAccountReturnsTable).where(eq(aiDeletedAccountReturnsTable.day, today));
+        await db.delete(factsTable).where(eq(factsTable.id, fact!.id));
+      }
     });
   });
 
