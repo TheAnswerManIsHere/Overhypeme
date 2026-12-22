@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list — on a tablet, beside its column and on the top navigation above it too — is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, a phone's tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a trackpad gesture moves one card, its inertia tail swallowed, and a mouse wheel one card for every click, spinning included (Issue #1752), and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to. A phone held sideways whose visitor chose "Show them anyway" gets the list's free mode (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md): no gesture of the list's, no snapping, no resize repositioning, bars always shown, and cards at their upright-phone size, so the page simply scrolls.
+ * @purpose The Facts page's list on every screen (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list — on a tablet, beside its column and on the top navigation above it too — is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, a phone's tabs) snaps to the nearest card once it stops — and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. While the page is pinch-zoomed the list does none of this: the reader pans it as any page, and zoomed back out it settles on the nearest card (Issue #2079). A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's. On a desktop or tablet (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md) a trackpad gesture moves one card, its inertia tail swallowed, and a mouse wheel one card for every click, spinning included (Issue #1752), and so do the arrow, Page and space keys when no control has focus; a gesture outward from the first or last card, one that begins in a dialog, menu or popup, and any while a fact's comments are open or a dialog holds the page belong to the browser. On a short screen (a phone held sideways) the Facts bar and the bottom tab bar slide away while the list moves down a card and come back when it moves up (data-chrome on the root, styled in index.css), and a card's resting place is read for the state they are moving to. A phone held sideways whose visitor chose "Show them anyway" gets the list's free mode (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md): no gesture of the list's, no snapping, no resize repositioning, bars always shown, and cards at their upright-phone size, so the page simply scrolls.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useRef, type RefObject } from "react";
@@ -9,6 +9,7 @@ import { useHeroPictures } from "./heroPictures";
 import { scrollBehavior } from "@/lib/motion";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { isShortScreen, PHONE_QUERY } from "@/hooks/use-mobile";
+import { pageZoomed } from "@/lib/pageZoom";
 
 /** A swipe moves one card once the finger has travelled this far … */
 const SWIPE_MIN_PX = 40;
@@ -223,6 +224,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
    */
   const glideTo = useCallback((factId: number, v0 = 0, dir = 0) => {
     stop();
+    if (pageZoomed()) return; // the page is the reader's to pan
     // A short screen's bars go with the direction of travel, set before the
     // resting place is read so it is read for the state they are moving to.
     if (isShortScreen() && dir !== 0) setChromeHidden(dir > 0 && facts[0]?.id !== factId);
@@ -298,6 +300,29 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     };
     const hover = (e: PointerEvent) => { if (held && e.buttons === 0) letGo(); };
 
+    // While the page is pinch-zoomed the list lets it alone: a finger, a wheel
+    // and the keys pan the zoomed page natively, and nothing here scrolls it.
+    // Every scrollTo here names the page's left edge, and on iOS Safari that
+    // is the zoomed view's left edge too, so one call threw the reader off
+    // the picture they had zoomed in on (Issue #2079). `pinching` is true
+    // from a second finger landing until every finger has lifted, so a pinch
+    // back out is not snapped under the fingers. At rest again unzoomed, the
+    // list settles on the nearest card.
+    let pinching = false;
+    let zoomed = pageZoomed();
+    const onZoom = () => {
+      const now = pageZoomed();
+      if (now === zoomed) return;
+      zoomed = now;
+      if (now) {
+        window.clearTimeout(idle);
+        stop();
+        gesture = null;
+        // The reader may pan anywhere: no card is the one at rest any more.
+        currentId.current = null;
+      } else onScroll(); // as if the page had just scrolled here
+    };
+
     // A wheel, a keyboard or a swipe that began off the list: snap once it stops.
     // Never off the very top of the page, however near the first card's
     // resting place is: without the strip that place is a few pixels down,
@@ -307,7 +332,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
       window.clearTimeout(idle);
       idle = window.setTimeout(() => {
         // A glide or drag begun since the scroll that armed this owns the list.
-        if (gesture || anim.current != null || held) return;
+        if (gesture || anim.current != null || held || pinching || pageZoomed()) return;
         if (pastEnd() || aboveStart() || window.scrollY <= 0 || released.current || pageLocked()) return;
         const f = facts[nearest()];
         if (f) glideTo(f.id);
@@ -315,6 +340,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     };
     const onScroll = () => {
       window.clearTimeout(idle);
+      if (pageZoomed()) return;
       // Free above the first card, a short screen's bars are always shown.
       if (chromeHidden() && isShortScreen() && (window.scrollY <= 0 || aboveStart())) setChromeHidden(false);
       if (gesture || anim.current != null || released.current) return;
@@ -349,8 +375,10 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     };
     const down = (e: TouchEvent) => {
       const t = e.touches[0];
+      pinching = e.touches.length > 1;
+      if (pinching || pageZoomed()) { stop(); gesture = null; return; }
       const inList = e.target instanceof Node && listRef.current?.contains(e.target);
-      if (!t || !(inList || aroundList(t, e.target)) || e.touches.length !== 1) { gesture = null; return; }
+      if (!t || !(inList || aroundList(t, e.target))) { gesture = null; return; }
       stop(); // a finger catches the glide
       // A page closer to the first card's resting place than a swipe's own
       // least travel is at the first card: a tablet's page loads 12px above
@@ -393,6 +421,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     const up = (e: TouchEvent) => {
       const g = gesture;
       gesture = null;
+      if (pinching && e.touches.length === 0) { pinching = false; armSnap(); }
       if (!g?.vertical) return;
       const last = g.samples[g.samples.length - 1]!;
       const first = g.samples.find((s) => last.t - s.t <= VELOCITY_WINDOW_MS) ?? last;
@@ -444,7 +473,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
       return Math.abs(dy) >= Math.max(NEW_SWIPE_MIN_PX, NEW_SWIPE_RISE * Math.min(...w.recent.slice(-3)));
     };
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return; // pinch-zoom
+      if (e.ctrlKey || pageZoomed()) return; // pinch-zoom, and panning a zoomed page
       let clicks = wheelNotches(e);
       const dy = wheelPixels(e, window.innerHeight);
       const wd = Math.abs((e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0); // legacy, not in the DOM types
@@ -509,7 +538,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
 
     // The arrow, Page and space keys, when nothing focused keeps its own keys.
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || pageZoomed()) return;
       const dir = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey) ? 1
         : e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey) ? -1 : 0;
       if (!dir) return;
@@ -526,7 +555,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     // target itself, and a drag follows its anchor.
     // (Absent only outside a browser, as in the unit tests' DOM.)
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
-      if (gesture || anim.current != null || currentId.current == null) return;
+      if (gesture || anim.current != null || currentId.current == null || pinching || pageZoomed()) return;
       const id = currentId.current;
       const to = restOf(id);
       if (to == null) return;
@@ -541,6 +570,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     });
     cards.current.forEach((el) => resized?.observe(el));
 
+    window.visualViewport?.addEventListener("resize", onZoom);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey);
@@ -555,6 +585,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     window.addEventListener("blur", letGo);
     return () => {
       resized?.disconnect();
+      window.visualViewport?.removeEventListener("resize", onZoom);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
@@ -582,6 +613,10 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     // In free mode no card fits the room: the room is not published.
     if (free) { list.style.removeProperty("--hero-room"); return; }
     const measure = () => {
+      // In Safari a window's measures follow the zoomed view (WebKit bug
+      // 170981), so none is read until the page is zoomed back out: a smaller
+      // room would shrink the cards under the reader (Issue #2079).
+      if (pageZoomed()) return;
       const stuckBottom = (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight;
       // The navigation is fixed to the foot of the screen: its top read from
       // layout, as the bar's foot is (a fixed element's box lags on iOS too).
@@ -593,7 +628,12 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     resized?.observe(slot);
     window.addEventListener("resize", measure);
-    return () => { resized?.disconnect(); window.removeEventListener("resize", measure); };
+    window.visualViewport?.addEventListener("resize", measure); // zoomed back out
+    return () => {
+      resized?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
   }, [slotRef, free]);
 
   // Leaving the page (or the list) always brings a short screen's bars back.
