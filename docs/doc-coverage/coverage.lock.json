@@ -1740,7 +1740,7 @@
         "artifacts/api-server/src/routes/seedInvites.ts#POST /invite/open": "8dccebf24b7fd7be9bd678091a7aba36d4a417921598991d03c0968f8a6b01fd",
         "artifacts/overhype-me/src/components/account/InviteGate.tsx": "1b752123522fa5bf3bc0764301618c469c013f75ecd73d78dc44633114421604",
         "artifacts/overhype-me/src/pages/Invite.tsx": "9c188b863b3dac50985b9ea24e5d778a5006ddc46802407c8c12a089da3be572",
-        "artifacts/overhype-me/src/pages/Login.tsx": "7dcfcfac15ff567a90278f7b1fa06f8a1c6007743274aabca19415ddb17cd12f"
+        "artifacts/overhype-me/src/pages/Login.tsx": "be98d372a38a83f78b2795c6448106744418a9dff62b0359f0cb8ab931da5bd6"
       }
     },
     "help/signing-in.md#I forgot my password": {
@@ -1779,7 +1779,7 @@
         "artifacts/api-server/src/routes/auth.ts#GET /auth/pending-identity": "3c86f274d7a762a932e68a5e08658373ecbba52d0f3bedd7d9b034fb6a6a5e3e",
         "artifacts/api-server/src/routes/auth.ts#POST /auth/pending-identity/connect": "ec1a1c14fe62ada94f5d18c795bd20937a8953a74812477b25802a3dbc141940",
         "artifacts/api-server/src/routes/auth.ts#POST /auth/pending-identity/create": "44dafb7335f0099fb9a9340ba964bfe1b640379eacd87826a45ec8cc8c911673",
-        "artifacts/overhype-me/src/pages/SignInConnect.tsx": "e5d761efc69241fac5926f3a8d89cc8e822e11351bd0ba6368cdb26d49f62e53"
+        "artifacts/overhype-me/src/pages/SignInConnect.tsx": "016df9e7fc607c0de44d75c045abdec3eb94a07263c82465f7b006c24e66df35"
       }
     },
     "help/signing-in.md#Why do I need to verify my email?": {
@@ -1794,9 +1794,9 @@
     "help/signing-in.md#_intro": {
       "text": "2e934c0e41849ab1cd52aae157da2e1fe7c9016512e12e6358889057aeac772f",
       "sources": {
-        "artifacts/api-server/src/routes/auth.ts#GET /login/:provider": "1bf23ad0fed2ff29e7d3c3dfa7c185ae8ed1f6b8cb7bb40265b3dee9d50b39f9",
+        "artifacts/api-server/src/routes/auth.ts#GET /login/:provider": "fd92c2aefa26f3276fac7e342a7e37719a503542e662a5f4d41df1a906cabfc2",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/local-login": "fb4a30ba89981f059fc78fa7fa02b29b6ea72305b8eb76389dc65d8ace90f459",
-        "artifacts/overhype-me/src/pages/Login.tsx": "7dcfcfac15ff567a90278f7b1fa06f8a1c6007743274aabca19415ddb17cd12f"
+        "artifacts/overhype-me/src/pages/Login.tsx": "be98d372a38a83f78b2795c6448106744418a9dff62b0359f0cb8ab931da5bd6"
       }
     },
     "help/submitting-facts.md#Do I need hashtags?": {
@@ -3484,21 +3484,21 @@
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Signing in": {
-      "text": "4ad04e3b2d3e977e612f86b33d14d9d0c0cd01739f965495506aed062a9fd725",
+      "text": "2db77ff8f7504abead3078c850f0fab072f88fc925b21b1edb3c9c10fcd2c78e",
       "sources": {
         "artifacts/api-server/src/lib/accountEmails.ts": "540350b902c6aaf49fbd2ce991e9c10814828ec8eecd74c702035ad05acd4b68",
         "artifacts/api-server/src/lib/safeReturnTo.ts": "db912dd195532f392e5537db2d69618f68572dd6ef410b8187872a8fa3f753a9",
         "artifacts/api-server/src/lib/seedInvites.ts#admitBySeedInvite": "5629e00c21fb2539850f9264e7e7f42cdc09782a1c17b61479624e566bc9e68e",
         "artifacts/api-server/src/lib/signInIdentities.ts#resolveProviderSignIn": "06181097e5af6fa6677f33359abdfdb41db4a2648c758e80f2d011981357017e",
         "artifacts/api-server/src/routes/auth.ts#POST /auth/pending-identity/create": "44dafb7335f0099fb9a9340ba964bfe1b640379eacd87826a45ec8cc8c911673",
-        "artifacts/api-server/src/routes/auth.ts#handleOAuthCallback": "24f7380e3a0bb7dfa3e4396037ab8916c85401f9f8d7646f521038b55d1df0f2",
+        "artifacts/api-server/src/routes/auth.ts#handleOAuthCallback": "cff2403f3d597b672159cf35cd59febbe9eddbe87c3bf564d99f769c0afdf5f6",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/forgot-password": "355faa551cc3b011813d7f83468e69c39fc1352454e27acaafe750f6e1a2197d",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/local-login": "fb4a30ba89981f059fc78fa7fa02b29b6ea72305b8eb76389dc65d8ace90f459",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/register": "0fa3d05d5fc89a2547da21c183d59af9a98232391a9287627aad038aa587cbe1",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
         "artifacts/overhype-me/src/lib/safe-return-to.ts": "d2fe8672eb57b137aa332d270594606cdb51e9686c2972e66a71577cd87c6808",
-        "artifacts/overhype-me/src/pages/Login.tsx": "7dcfcfac15ff567a90278f7b1fa06f8a1c6007743274aabca19415ddb17cd12f"
+        "artifacts/overhype-me/src/pages/Login.tsx": "be98d372a38a83f78b2795c6448106744418a9dff62b0359f0cb8ab931da5bd6"
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Staying signed in": {

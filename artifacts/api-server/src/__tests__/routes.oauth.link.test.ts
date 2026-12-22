@@ -37,6 +37,7 @@ import authRouter, {
   LINK_REFUSED_COOKIE,
   TEST_OAUTH_BINDING,
   _storePendingStateForTest,
+  sweepExpiredJourneys,
   _setAuthCodeGrantForTest,
   _resetAuthCodeGrantForTest,
   _setBuildAuthorizationUrlForTest,
@@ -293,6 +294,7 @@ describe("GET /api/link/:provider", () => {
       assert.ok(capturedState, "buildAuthorizationUrl must have been called with a state param");
       const [row] = await db.select().from(oauthPendingStatesTable).where(eq(oauthPendingStatesTable.state, capturedState!));
       assert.ok(row, "A pending state row should exist");
+      assert.match(row.state, /^google\../, "the journey names its provider");
       assert.equal(row.linkUserId, userId);
       assert.equal(row.returnTo, "/settings");
       assert.match(row.browserBindingHash ?? "", /^[0-9a-f]{64}$/, "the journey is bound to a browser");
@@ -419,6 +421,29 @@ describe("GET /api/callback/google — link mode", () => {
       assert.equal((await connectedIdentities(userId)).length + (await connectedIdentities(suspended)).length, 0, "nothing was connected");
     } finally {
       restoreEnv();
+    }
+  });
+});
+
+// ── Journeys that never finish ────────────────────────────────────────────────
+
+describe("the expired-journey sweep", () => {
+  it("reports each journey no callback ever finished, then deletes it, and leaves a live one", async () => {
+    // Long past, so the sweep's cutoff touches no other test's row.
+    const at = (s: number) => new Date(Date.UTC(2001, 0, 1, 0, 10, s));
+    const row = (state: string, expiresAt: Date) => ({ state, codeVerifier: "v", nonce: "n", returnTo: "/goat", expiresAt });
+    const [first, second, live] = [`apple.${randomUUID()}`, `apple.${randomUUID()}`, `google.${randomUUID()}`];
+    await db.insert(oauthPendingStatesTable).values([row(second, at(37)), row(first, at(36)), row(live, at(59))]);
+    try {
+      assert.deepEqual(await sweepExpiredJourneys(at(40)), [
+        { provider: "apple", startedAt: "2001-01-01T00:00:36.000Z", popup: false, kind: "sign-in" },
+        { provider: "apple", startedAt: "2001-01-01T00:00:37.000Z", popup: false, kind: "sign-in" },
+      ]);
+      assert.deepEqual(await sweepExpiredJourneys(at(40)), []);
+      const kept = await db.select().from(oauthPendingStatesTable).where(eq(oauthPendingStatesTable.state, live));
+      assert.equal(kept.length, 1);
+    } finally {
+      await db.delete(oauthPendingStatesTable).where(eq(oauthPendingStatesTable.state, live));
     }
   });
 });

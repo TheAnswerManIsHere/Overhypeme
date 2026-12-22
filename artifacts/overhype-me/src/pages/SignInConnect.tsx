@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/auth/ProviderIcon";
+import { ProviderButtonLabel, ProviderSignInNotice, useProviderSignIn } from "@/hooks/use-provider-sign-in";
 import { AlertTriangle, Link2, LogIn, UserPlus } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -88,11 +89,12 @@ export default function SignInConnect() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  const providerSignIn = useProviderSignIn();
   const startProvider = (provider: SignInProvider, connect: boolean) => {
     // A full-page journey: the step's own sign-in comes back here (connect=1).
     const params = new URLSearchParams({ returnTo: "/" });
     if (connect) params.set("connect", "1");
-    window.location.href = `${BASE_URL}api/login/${provider}?${params}`;
+    providerSignIn.start(provider, () => { window.location.href = `${BASE_URL}api/login/${provider}?${params}`; });
   };
 
   async function signInWithPassword(e: React.FormEvent) {
@@ -170,10 +172,13 @@ export default function SignInConnect() {
               <p className="text-muted-foreground">It's been more than 10 minutes, or it was finished in another browser. Start again:</p>
               <div className="flex flex-col gap-3">
                 {(["google", "apple"] as const).map((p) => (
-                  <Button key={p} variant="outline" className="w-full gap-2" onClick={() => startProvider(p, false)}>
-                    <ProviderIcon provider={p} /> CONTINUE WITH {PROVIDER_NAME[p].toUpperCase()}
+                  <Button key={p} variant="outline" className="w-full gap-2" disabled={providerSignIn.opening !== null} onClick={() => startProvider(p, false)}>
+                    <ProviderButtonLabel provider={p} opening={providerSignIn.opening}>
+                      <ProviderIcon provider={p} /> CONTINUE WITH {PROVIDER_NAME[p].toUpperCase()}
+                    </ProviderButtonLabel>
                   </Button>
                 ))}
+                <ProviderSignInNotice unfinished={providerSignIn.unfinished} />
               </div>
               <Link href="/login" className="text-sm text-muted-foreground underline hover:text-primary">Back to sign in</Link>
             </div>
@@ -272,11 +277,14 @@ export default function SignInConnect() {
                     </form>
                     <div className="flex flex-col gap-3">
                       {(["google", "apple"] as const).map((p) => (
-                        <Button key={p} variant="outline" className="w-full gap-2" onClick={() => startProvider(p, true)}>
-                          <ProviderIcon provider={p} />
-                          {p === pending.provider ? `SIGN IN WITH ANOTHER ${PROVIDER_NAME[p].toUpperCase()} ACCOUNT` : `SIGN IN WITH ${PROVIDER_NAME[p].toUpperCase()}`}
+                        <Button key={p} variant="outline" className="w-full gap-2" disabled={providerSignIn.opening !== null} onClick={() => startProvider(p, true)}>
+                          <ProviderButtonLabel provider={p} opening={providerSignIn.opening}>
+                            <ProviderIcon provider={p} />
+                            {p === pending.provider ? `SIGN IN WITH ANOTHER ${PROVIDER_NAME[p].toUpperCase()} ACCOUNT` : `SIGN IN WITH ${PROVIDER_NAME[p].toUpperCase()}`}
+                          </ProviderButtonLabel>
                         </Button>
                       ))}
+                      <ProviderSignInNotice unfinished={providerSignIn.unfinished} />
                     </div>
                     <button type="button" className="text-sm text-muted-foreground underline hover:text-primary" onClick={() => { setChoosingSignIn(false); setError(null); }}>
                       Back
