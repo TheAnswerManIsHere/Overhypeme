@@ -2430,7 +2430,7 @@
     {
       "doc": "manual/10-payments-and-membership.md",
       "section": "Boundaries & known limitations",
-      "text": "No member generates anything that costs per render today",
+      "text": "What a member's AI work costs us never limits them.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
