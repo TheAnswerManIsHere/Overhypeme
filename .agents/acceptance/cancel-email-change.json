@@ -1,0 +1,101 @@
+{
+  "feature": "cancel-email-change",
+  "plan": "docs/plans/PLAN_CANCEL_EMAIL_CHANGE.md",
+  "digests": [
+    "e75e42fe3e53b2c7157952164044388f2dad8e9e77764964d117c7c911bbf024"
+  ],
+  "builtThrough": 0,
+  "helpers": [],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "one press of Cancel change removes the notice, keeps the address and says so"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "after a cancellation every email-change link already sent is refused, to any address and resent ones included"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "cancelling after the link was opened shows the new address and never claims a cancellation"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "asking for a change needs proof, emails both addresses, and the link changes the address"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "Resend sends another link that works"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "a sixth change request within the hour is refused"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "a sign-up verification link still verifies the new account"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "cancelling sends no email to either address"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "cancelling neither uses nor restores a change request"
+        }
+      ]
+    }
+  }
+}

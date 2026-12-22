@@ -223,10 +223,12 @@ How it runs here:
   stack. Each lane's Playwright JSON report goes up as the
   `acceptance-results` artifact, which the gate reads.
 - **Acceptance specs live in `artifacts/overhype-me/e2e/acceptance/`**, in
-  `e2e/lanes.json` under the job `acceptance`, and import `test` and
-  `obligation` from the fixture. A spec that needs a stack other than the
-  dev stack (the production-mode server, the enforced-CSP site) first gets
-  that stack added to the acceptance shard.
+  `e2e/lanes.json` under the job `acceptance` (the dev stack) or
+  `acceptance-auth` (the production-mode stack, whose captured mail gives a
+  spec the real emailed links), and import `test` and `obligation` from the
+  fixture. Both jobs run in the acceptance shard and report into the one
+  artifact. A spec that needs any other stack (the enforced-CSP site) first
+  gets that stack added to the shard.
 - **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
   the job non-empty, and carries the lock hash, while no feature has a
   manifest. It maps to no plan item.

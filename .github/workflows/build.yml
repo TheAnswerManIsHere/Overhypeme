@@ -708,6 +708,7 @@ jobs:
           - shard: billing-auth-capture
             billing: true
             prodmode: true
+            prodstack: true
             capture: true
           # The journeys under the published site's enforced web CSP (launch
           # Phase 15, increment 3f): the production build served by
@@ -716,11 +717,13 @@ jobs:
             enforcedcsp: true
           # The locked acceptance tests (the Shell, KITT #370): every
           # feature's acceptance specs and the permanent canary, against the
-          # dev stack. Its JSON reports are the `acceptance-results` artifact
+          # dev stack, and beside it the production-mode stack (`prodstack`)
+          # for the specs that follow real emailed links. Its JSON reports are the `acceptance-results` artifact
           # the review gate reads as evidence (docs/ai-context/
           # overlay-declarations.md, *Acceptance lock*).
           - shard: acceptance
             acceptance: true
+            prodstack: true
 
     permissions:
       contents: read
@@ -819,7 +822,7 @@ jobs:
       # email queue). It gets its own database so the dev server's queue worker
       # can never claim its email.
       - name: Prepare production-mode database
-        if: matrix.prodmode || matrix.enforcedcsp
+        if: matrix.prodstack || matrix.enforcedcsp
         env:
           AUTH_DB: postgres://overhype:overhype@localhost:5432/overhype_e2e_auth
         run: |
@@ -829,8 +832,8 @@ jobs:
           DATABASE_URL="$AUTH_DB" pnpm --filter @workspace/api-server exec tsx scripts/seed-e2e-test-accounts.ts
 
       # Two stacks, booted together so the total wait is the slowest boot, not
-      # the sum. Every shard boots the dev stack; only the shard that runs the
-      # production-mode journey boots the second.
+      # the sum. Every shard boots the dev stack; only the shards that run
+      # production-mode specs (`prodstack`) boot the second.
       #
       # The dev stack: real dev entrypoints, minus the supervisor wrapper (a
       # crash should fail CI, not restart). ENABLE_DEV_ADMIN_LOGIN is safe here
@@ -863,7 +866,7 @@ jobs:
             pnpm exec tsx src/index.ts > /tmp/api-server.log 2>&1 &)
           (cd artifacts/overhype-me && PORT=5173 BASE_PATH=/ \
             pnpm exec vite > /tmp/vite.log 2>&1 &)
-          if [ "${{ matrix.prodmode }}" = "true" ]; then
+          if [ "${{ matrix.prodstack }}" = "true" ]; then
             # A constructed environment (#631 increment 6, plan D3): `env -i` passes
             # only the named settings, and the launcher refuses any variable outside
             # its allowlist, so no vendor key can reach this server whatever the
@@ -889,7 +892,7 @@ jobs:
           }
           wait_for_url http://localhost:8080/api/config api-server /tmp/api-server.log
           wait_for_url http://localhost:5173/ "Vite-dev-server" /tmp/vite.log
-          if [ "${{ matrix.prodmode }}" = "true" ]; then
+          if [ "${{ matrix.prodstack }}" = "true" ]; then
             wait_for_url http://localhost:8081/api/config "production-mode api-server" /tmp/api-server-prodmode.log
             wait_for_url http://localhost:5174/ "production-mode Vite" /tmp/vite-prodmode.log
           fi
@@ -987,6 +990,17 @@ jobs:
         run: |
           E2E_BASE_URL=http://localhost:5173 E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance
+
+      # The acceptance specs that follow a real emailed link: the same fixture
+      # and report directory, one JSON file per job and lane, against the
+      # production-mode stack. Run even when the step above failed, so a red
+      # build names every acceptance test that broke.
+      - name: Run the acceptance tests that need captured email
+        if: ${{ !cancelled() && matrix.acceptance }}
+        run: |
+          E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink \
+            E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            pnpm --filter @workspace/overhype-me run e2e:acceptance-auth
 
       # The evidence. The gate takes it only from a Build run that concluded
       # success, so a red run's reports are uploaded for reading, never as

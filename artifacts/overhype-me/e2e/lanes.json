@@ -53,6 +53,10 @@
       "runs": "build.yml, E2E Smoke (acceptance): the dev stack; each lane's JSON report is the acceptance-results artifact the review gate reads (the Shell, KITT #370)",
       "ci": true
     },
+    "acceptance-auth": {
+      "runs": "build.yml, E2E Smoke (acceptance): the production-mode stack (5174/8081), mail captured to a directory; its reports join the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "storage": {
       "runs": "the storage-double environment, outside these jobs (docs/tests/TESTING.md, the photo-upload suite)",
       "ci": false
@@ -99,6 +103,13 @@
       "reason": "Opens the home page as a visitor and writes nothing; locked acceptance specs join it in this job.",
       "jobs": [
         "acceptance"
+      ]
+    },
+    "acceptance/cancelEmailChange.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test signs up its own new account with a unique address from its worker's part of the invite pool, and finds its mail by its own addresses.",
+      "jobs": [
+        "acceptance-auth"
       ]
     },
     "adminBillingSync.spec.ts": {
