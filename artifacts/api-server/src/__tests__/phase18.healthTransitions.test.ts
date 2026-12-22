@@ -137,6 +137,18 @@ describe("the health-transition record", () => {
     assert.equal(healthSignature(mixed), healthSignature(more));
   });
 
+  it("the recorded reason names this site's failing Stripe check and any stopped one, never a failing knock on development", () => {
+    const reason = (probe: { failing: boolean; overdue: boolean }) =>
+      summarizeHealth({
+        checkedAt: new Date(), healthy: false, lanes: { status: "ok", healthy: true, detail: [] }, tasks: { status: "ok", healthy: true, detail: [] },
+        jobs: { status: "ok", healthy: true, detail: { unclaimedQueues: [], held: [] } }, payments: { status: "ok", healthy: true, detail: { unprocessed: 0 } },
+        reconciliation: { status: "ok", healthy: true, detail: { open: 0 } },
+        canary: { status: "ok", healthy: false, detail: { checks: [{ id: "stripe_heartbeat", failing: true, overdue: false }, { id: "dev_webhook_probe", ...probe }] } },
+      }).failedParts;
+    assert.deepEqual(reason({ failing: true, overdue: false }), [{ part: "canary", state: "unhealthy", reason: "failing: stripe_heartbeat" }]);
+    assert.deepEqual(reason({ failing: true, overdue: true }), [{ part: "canary", state: "unhealthy", reason: "failing: stripe_heartbeat; stopped: dev_webhook_probe" }]);
+  });
+
   it("when the write fails, the answer is unchanged and the diagnosis goes once to the database-independent path", async () => {
     const reports: Array<{ kind: string; detail: unknown }> = [];
     __setHealthTransitionDepsForTest({
