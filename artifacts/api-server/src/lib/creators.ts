@@ -14,6 +14,7 @@ import { COUNT, allTermsMatch, factMatches, factWords, matchCount, queryTerms } 
 import { overhypeImageUrl } from "./overhypes";
 import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
+import { memeDisplayUrl } from "./pictureCopies/memeFile";
 
 /** The public Overhypes, as SQL over user_ai_images joined to facts. */
 export function overhypeListable(): SQL {
@@ -111,7 +112,7 @@ export async function listCreatorMemes(userId: string, cursor: number | null, q?
     matchCount(filter, cursor, () => db.select(COUNT).from(memesTable).where(scope)),
   ]);
   return { ...page(rows, (r) => ({
-    id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: r.imageUrl, factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
+    id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: memeDisplayUrl(r), factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
     madeWithAi: memeMadeWithAi(r.imageSource),
   })), matches };

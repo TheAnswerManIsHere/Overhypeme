@@ -62,7 +62,7 @@ interface HealthPayload {
   lanes: LaneRow[];
   /** Picture files on the durable cleanup list, still to delete (Issue #1304). */
   storedFileDeletions?: { outstanding: number; failing: number; oldestQueuedAt: string | null };
-  pictureCopies?: { jobsWaiting: number; jobsFailed: number; attemptsPending: number; attemptsAwaitingDischarge: number; failedSources: string[] };
+  pictureCopies?: { jobsWaiting: number; jobsFailed: number; attemptsPending: number; attemptsAwaitingDischarge: number; failedSources: string[]; moreFailedSources?: boolean };
   friendPhotos?: { open: number; awaitingCleanup: number; failing: number };
   /** Engine cleanup of members' photos (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8). */
   engineCleanup?: {
@@ -321,7 +321,7 @@ export default function AdminQueueHealth() {
               <p className={`text-xs ${data.pictureCopies.failedSources.length > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
                 {data.pictureCopies.jobsWaiting} picture{data.pictureCopies.jobsWaiting === 1 ? " is" : "s are"} waiting for smaller copies
                 {data.pictureCopies.failedSources.length > 0
-                  ? `; ${data.pictureCopies.failedSources.length} still failed after every retry and load full size until fixed`
+                  ? `; ${data.pictureCopies.moreFailedSources ? `more than ${data.pictureCopies.failedSources.length}` : data.pictureCopies.failedSources.length} still failed after every retry and load full size until fixed${data.pictureCopies.moreFailedSources ? ` (the newest ${data.pictureCopies.failedSources.length} are listed)` : ""}`
                   : ""}
                 {data.pictureCopies.attemptsAwaitingDischarge > 0
                   ? `; ${data.pictureCopies.attemptsAwaitingDischarge} unfinished cop${data.pictureCopies.attemptsAwaitingDischarge === 1 ? "y is" : "ies are"} being cleaned up`

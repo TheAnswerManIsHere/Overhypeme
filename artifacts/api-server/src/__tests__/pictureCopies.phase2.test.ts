@@ -27,8 +27,11 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { finishAndStore, newProvenanceId } from "../lib/provenance/records.js";
 import { readWatermark, watermarkPixels, WATERMARK_SCHEME } from "../lib/provenance/watermark.js";
 import { readStampedId } from "../lib/provenance/imageFile.js";
+import { __setCopyFileForTest } from "../lib/pictureCopies/serve.js";
 import { makeCopy, makeCopiesOf, sourceOf } from "../lib/pictureCopies/maker.js";
-import { backfill, dryRun, inAutomaticScope, memeBakePathSql, runCopySweep } from "../lib/pictureCopies/work.js";
+import { backfill, copyWorkHealth, dryRun, inAutomaticScope, memeBakePathSql, runCopySweep } from "../lib/pictureCopies/work.js";
+import { listMemesPage, listRecentlyDeleted } from "../lib/myContent.js";
+import { listCreatorMemes } from "../lib/creators.js";
 import { __setObjectExistsForTest, storedMemePath } from "../lib/pictureCopies/memeFile.js";
 import { ruleFor, withinBound } from "../lib/pictureCopies/sizes.js";
 import { destroyStoredFiles } from "../lib/reports/preservation.js";
@@ -414,6 +417,45 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       assert.match(card.text, new RegExp(`og:image:width" content="${og.width}"`));
       assert.match(card.text, new RegExp(`og:image:height" content="${og.height}"`));
     });
+
+    it("a copy whose file cannot be served is provisional again: gone, it is repaired; unreadable, its row stays (review round 4)", async () => {
+      const owner = await member();
+      const m = await bakedMeme(owner);
+      const o = await overhype(owner);
+      const small = await bakedMeme(owner, { w: 600, h: 400 });
+      for (const p of [m.path, o.path, small.path]) await makeCopiesOf(p);
+      const card = (path: string) => request(ogApp()).get(`/api/og/${path}?noredirect=1`);
+      const provisional = (r: request.Response) => {
+        assert.match(r.text, /image\?size=og/);
+        assert.doesNotMatch(r.text, /og:image:(width|height)/);
+        assert.match(String(r.headers["cache-control"]), /no-store/);
+        assert.doesNotMatch(String(r.headers["x-origin-cache-control"] ?? ""), /public/);
+      };
+      const settled = (r: request.Response) => {
+        assert.match(r.text, /og:image:width/);
+        assert.match(String(r.headers["x-origin-cache-control"]), /^public\b/);
+      };
+      const cards = [{ card: `m/${m.slug}`, path: m.path }, { card: `o/${o.slug}`, path: o.path }];
+
+      __setCopyFileForTest(async () => ({ getMetadata: async () => { throw new Error("metadata read failed"); } }) as never);
+      try {
+        for (const c of cards) provisional(await card(c.card));
+        settled(await card(`m/${small.slug}`));
+      } finally { __setCopyFileForTest(null); }
+      for (const c of cards) {
+        const row = (await copyRow(c.path, "og"))!;
+        assert.ok(row.objectPath, "a storage error leaves the row");
+        settled(await card(c.card));
+
+        await (await storage.getObjectEntityFile(row.objectPath)).delete();
+        provisional(await card(c.card));
+        for (let i = 0; i < 50 && await copyRow(c.path, "og"); i++) await new Promise((r) => setTimeout(r, 40));
+        assert.equal(await copyRow(c.path, "og"), null, "a confirmed absence retires the row");
+        await makeCopiesOf(c.path);
+        settled(await card(c.card));
+      }
+      await db.execute(sql`DELETE FROM async_jobs WHERE queue = 'picture_copies'`);
+    });
   });
 
   describe("a meme stored before recipes is a source everywhere (review round 2)", () => {
@@ -497,6 +539,59 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       } finally {
         await db.execute(sql`DELETE FROM async_jobs WHERE dedupe_key LIKE 'copies:/objects/memes/%'`);
         await db.execute(sql`UPDATE picture_copy_conversion SET started_at = ${gate!.started_at}, started_by = ${gate!.started_by} WHERE kind = 'meme_bake'`);
+      }
+    });
+  });
+
+  describe("a recipe meme with no file yet keeps its unsized picture (review round 3)", () => {
+    it("every list a browser draws it from marks its address until it is baked; a size of it stays a 404", async () => {
+      const owner = await member();
+      const m = await bakedMeme(owner, { baked: false });
+      const gone = await bakedMeme(owner, { baked: false, deleted: "restorable" });
+      const stored = await legacyMeme(owner);
+      const own = `/api/memes/${m.slug}/image`;
+      const addresses = async () => ({
+        page: (await request(memeApp(null)).get(`/api/memes/${m.slug}`)).body.imageUrl as string,
+        fact: ((await request(memeApp(owner)).get(`/api/facts/${factId}/memes?visibility=mine`)).body.memes as { id: number; imageUrl: string }[]).find((x) => x.id === m.id)?.imageUrl,
+        library: (await listMemesPage(owner, { limit: 10 })).items.find((x) => x.id === m.id)?.imageUrl,
+        creator: (await listCreatorMemes(owner, null)).items.find((x) => x.id === m.id)?.imageUrl,
+      });
+      const marked = `${own}#unsized`;
+      assert.deepEqual(await addresses(), { page: marked, fact: marked, library: marked, creator: marked });
+      const deleted = (await listRecentlyDeleted(owner)).items.find((x) => x.key === gone.slug);
+      assert.equal(deleted?.kind === "meme" && deleted.imageUrl, `/api/memes/${gone.slug}/image#unsized`);
+      assert.equal((await listMemesPage(owner, { limit: 10 })).items.find((x) => x.id === stored.id)?.imageUrl, `/api/memes/${stored.slug}/image`, "an older stored meme has a file, so it keeps its sizes");
+      assert.equal((await request(memeApp(null)).get(`${own}?size=screen`)).status, 404);
+
+      await db.update(memesTable).set({ bakedAt: new Date() }).where(eq(memesTable.id, m.id));
+      assert.deepEqual(await addresses(), { page: own, fact: own, library: own, creator: own });
+    });
+  });
+
+  describe("Queue Health lists a source still failing (review round 3)", () => {
+    it("behind any number of newer recovered failures, however old, until its copies exist; and says when there are more than ten", async () => {
+      const owner = await member();
+      const failing = await bakedMeme(owner);
+      const fixed = await bakedMeme(owner);
+      await makeCopiesOf(fixed.path);
+      const fail = (path: string, at: Date) => db.execute(sql`INSERT INTO async_jobs (queue, payload, status, updated_at) VALUES ('picture_copies', ${JSON.stringify({ sourcePath: path })}::jsonb, 'failed', ${at.toISOString()}::timestamptz)`);
+      try {
+        await db.execute(sql`DELETE FROM async_jobs WHERE queue = 'picture_copies'`);
+        await fail(failing.path, new Date(Date.now() - 9 * 86_400_000));
+        await fail(fixed.path, new Date());
+        // Sources gone since: nothing outstanding, but no copy rows either, so only the per-source check drops them.
+        for (let i = 0; i < 60; i++) await fail(`/objects/uploads/${P}gone-${i}.jpg`, new Date());
+        const before = await copyWorkHealth();
+        assert.deepEqual([before.failedSources, before.moreFailedSources], [[failing.path], false]);
+        await makeCopiesOf(failing.path);
+        assert.deepEqual((await copyWorkHealth()).failedSources, []);
+
+        await db.delete(pictureCopiesTable).where(inArray(pictureCopiesTable.sourceObjectPath, [failing.path, fixed.path]));
+        for (let i = 0; i < 9; i++) await fail((await bakedMeme(owner, { w: 64, h: 64 })).path, new Date());
+        const many = await copyWorkHealth();
+        assert.deepEqual([many.failedSources.length, many.moreFailedSources], [10, true]);
+      } finally {
+        await db.execute(sql`DELETE FROM async_jobs WHERE queue = 'picture_copies'`);
       }
     });
   });

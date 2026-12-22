@@ -13,11 +13,11 @@ vi.mock("@/components/admin/AdminLayout", () => ({
 
 import AdminQueueHealth from "./queueHealth";
 
-function stubApi(engineCleanup: Record<string, number>) {
+function stubApi(engineCleanup: Record<string, number> | undefined, pictureCopies?: Record<string, unknown>) {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes("/api/admin/queue-health")) {
-      return new Response(JSON.stringify({ ts: new Date().toISOString(), queues: [], lanes: [], engineCleanup }), { status: 200 });
+      return new Response(JSON.stringify({ ts: new Date().toISOString(), queues: [], lanes: [], engineCleanup, pictureCopies }), { status: 200 });
     }
     return new Response(JSON.stringify({ rows: [], total: 0 }), { status: 200 });
   }));
@@ -41,5 +41,25 @@ describe("AdminQueueHealth: photos at the image engine", () => {
     const section = await screen.findByTestId("engine-cleanup");
     expect(section.textContent).not.toContain("we try again");
     expect(section.textContent).not.toContain("traced back");
+  });
+});
+
+describe("AdminQueueHealth: screen-size copies (Issue #2017)", () => {
+  const health = { jobsWaiting: 0, jobsFailed: 0, attemptsPending: 0, attemptsAwaitingDischarge: 0, failedSources: [] as string[], moreFailedSources: false };
+
+  it("lists what still failed, and says when the list is not all of it", async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `/objects/uploads/${i}.jpg`);
+    stubApi(undefined, { ...health, failedSources: ten, moreFailedSources: true });
+    render(<AdminQueueHealth />);
+    const section = await screen.findByTestId("picture-copies");
+    expect(section.textContent).toContain("more than 10 still failed after every retry and load full size until fixed (the newest 10 are listed).");
+    expect(section.textContent).not.toContain("Every picture's smaller copies are made");
+    expect(screen.getByTestId("picture-copies-failed").children).toHaveLength(10);
+  });
+
+  it("says every copy is made only when nothing waits and nothing failed", async () => {
+    stubApi(undefined, health);
+    render(<AdminQueueHealth />);
+    expect((await screen.findByTestId("picture-copies")).textContent).toContain("Every picture's smaller copies are made.");
   });
 });

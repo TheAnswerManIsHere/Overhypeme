@@ -439,6 +439,40 @@ export interface CopyWorkHealth {
   attemptsAwaitingDischarge: number;
   /** Sources whose copies still failed after every retry, newest first (at most 10): listed, never silently left to fall back. */
   failedSources: string[];
+  /** There are more of them than `failedSources` lists. */
+  moreFailedSources: boolean;
+}
+
+const FAILED_SOURCES_SHOWN = 10;
+const FAILURE_PAGE = 50;
+
+/**
+ * Up to `cap` sources whose copy job failed for good and that still need a copy automatic work may make, newest
+ * failure first. A failed job row outlives its repair, so what is outstanding is decided before anything is
+ * limited: sources with every applicable copy row are left out in SQL (this is polled every few seconds, and
+ * after a recovered outage they are most of the rows), and the rest are checked a page at a time until `cap` are
+ * found or none are left. A lookup that fails throws: an unanswered question is never read as "nothing failing".
+ */
+async function outstandingFailures(cap: number): Promise<string[]> {
+  // A meme's file is the only source under `memes/`; every other kind needs at least the smaller count of rows.
+  const others = Math.min(...GENERATED_KINDS.filter((k) => k !== "meme_bake").map((k) => APPLICABLE_SIZES[k].length));
+  const found: string[] = [];
+  for (let offset = 0; ; offset += FAILURE_PAGE) {
+    const r = await db.execute(sql`
+      SELECT f.path FROM (
+        SELECT payload->>'sourcePath' AS path, max(updated_at) AS at FROM async_jobs
+        WHERE queue = ${PICTURE_COPY_QUEUE} AND status = 'failed' AND payload->>'sourcePath' IS NOT NULL
+        GROUP BY 1) f
+      WHERE (SELECT count(*) FROM picture_copies pc WHERE pc.source_object_path = f.path)
+        < CASE WHEN f.path LIKE '/objects/memes/%' THEN ${APPLICABLE_SIZES.meme_bake.length}::int ELSE ${others}::int END
+      ORDER BY f.at DESC, f.path LIMIT ${FAILURE_PAGE} OFFSET ${offset}`);
+    const page = (r.rows as { path: string }[]).map((x) => x.path);
+    for (const path of page) {
+      if ((await outstandingSizes(path)).length && (await inAutomaticScope(path))) found.push(path);
+      if (found.length >= cap) return found;
+    }
+    if (page.length < FAILURE_PAGE) return found;
+  }
 }
 
 export async function copyWorkHealth(): Promise<CopyWorkHealth> {
@@ -449,18 +483,10 @@ export async function copyWorkHealth(): Promise<CopyWorkHealth> {
       (SELECT count(*) FROM picture_copy_attempts WHERE state = 'pending')::int AS pending,
       (SELECT count(*) FROM picture_copy_attempts WHERE state = 'abandoned' AND discharged_at IS NULL)::int AS awaiting`);
   const row = r.rows[0] as { waiting: number; failed: number; pending: number; awaiting: number };
-  // A failed job whose source still lacks a copy row: fixed sources drop off as soon as their copies exist.
-  const failed = await db.execute(sql`
-    SELECT payload->>'sourcePath' AS p, max(updated_at) AS at FROM async_jobs
-    WHERE queue = ${PICTURE_COPY_QUEUE} AND status = 'failed' AND updated_at > now() - interval '7 days' AND payload->>'sourcePath' IS NOT NULL
-    GROUP BY payload->>'sourcePath' ORDER BY at DESC LIMIT 50`);
-  const failedSources: string[] = [];
-  for (const { p } of failed.rows as { p: string }[]) {
-    if (failedSources.length >= 10) break;
-    if ((await outstandingSizes(p).catch(() => [])).length) failedSources.push(p);
-  }
+  // One past the cap, so the page can say there are more rather than show a sample as the whole.
+  const failed = await outstandingFailures(FAILED_SOURCES_SHOWN + 1);
   return {
     jobsWaiting: row.waiting, jobsFailed: row.failed, attemptsPending: row.pending, attemptsAwaitingDischarge: row.awaiting,
-    failedSources,
+    failedSources: failed.slice(0, FAILED_SOURCES_SHOWN), moreFailedSources: failed.length > FAILED_SOURCES_SHOWN,
   };
 }

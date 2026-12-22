@@ -28,7 +28,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { memeObjectPaths } from "../lib/storageKeys";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
 import { sendSized } from "../lib/pictureCopies/serve";
-import { storedMemePath } from "../lib/pictureCopies/memeFile";
+import { memeDisplayUrl, storedMemePath } from "../lib/pictureCopies/memeFile";
 import { renderStoredMeme } from "../lib/memeBake";
 import { BudgetExceededError, BudgetGateError } from "../lib/budgetGate";
 import { classifyAndDecide } from "../lib/moderation/nsfwClassifier";
@@ -324,7 +324,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     id: meme.id,
     factId: meme.factId,
     templateId: meme.templateId,
-    imageUrl: meme.imageUrl,
+    imageUrl: memeDisplayUrl(meme),
     permalinkSlug: meme.permalinkSlug,
     permalinkUrl: `/m/${meme.permalinkSlug}`,
     isPublic: meme.isPublic,
@@ -406,7 +406,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       id: m.id,
       factId: m.factId,
       templateId: m.templateId,
-      imageUrl: m.imageUrl,
+      imageUrl: memeDisplayUrl(m),
       permalinkSlug: m.permalinkSlug,
       isPublic: m.isPublic,
       createdById: m.createdById,

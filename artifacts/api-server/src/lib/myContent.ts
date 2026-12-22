@@ -16,6 +16,7 @@ import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { COUNT, allTermsMatch, factWords, matchCount, queryTerms } from "./textMatch";
 import { RESTORED, aiImageIsOwnersOwn, deletionStamp, liveContent, restorable } from "./contentVisibility";
 import { measureStoredUpload } from "./photoSize";
+import { memeDisplayUrl } from "./pictureCopies/memeFile";
 import { isPhotoSizeKnown } from "@workspace/api-zod";
 
 /** A page and where the next one starts; `nextCursor` is null on the last page. */
@@ -374,6 +375,7 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
         uploadFileSizeBytes: t.uploadFileSizeBytes,
         reactionCounts: t.reactionCounts,
         imageSource: t.imageSource,
+        bakedAt: t.bakedAt,
         restricted: rowRestricted("meme"),
         // "Maxed" (PLAN_PHASE17_MEME_MAXIT.md, Admin/User UX): the meme's larger file is published.
         maxed: sql<boolean>`${publishedLargerMemeSql} IS NOT NULL`.mapWith(Boolean),
@@ -384,7 +386,8 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
       .limit(opts.limit + 1),
     matchCount(filter, opts.cursor, () => db.select(COUNT).from(t).where(scope)),
   ]);
-  return { ...idPage(rows, opts.limit), matches };
+  const page = idPage(rows, opts.limit);
+  return { ...page, items: page.items.map(({ bakedAt, ...r }) => ({ ...r, imageUrl: memeDisplayUrl({ ...r, bakedAt }) })), matches };
 }
 
 // ── Recently deleted ───────────────────────────────────────────────
@@ -392,7 +395,7 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
 export type DeletedItem =
   | { kind: "photo"; key: string; objectPath: string; deletedAt: string; purgeAfter: string }
   | { kind: "generated"; key: string; id: number; storagePath: string; deletedAt: string; purgeAfter: string }
-  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi: boolean };
+  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi: boolean; imageUrl: string };
 
 /**
  * "Delete now" from Recently deleted: ends a deleted item's restore window at
@@ -483,7 +486,7 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
       .orderBy(desc(a.deletedAt))
       .limit(RECENTLY_DELETED_LIMIT + 1),
     db
-      .select({ slug: m.permalinkSlug, deletedAt: m.deletedAt, purgeAfter: m.purgeAfter, imageSource: m.imageSource })
+      .select({ slug: m.permalinkSlug, deletedAt: m.deletedAt, purgeAfter: m.purgeAfter, imageSource: m.imageSource, imageUrl: m.imageUrl, bakedAt: m.bakedAt })
       .from(m)
       .where(and(eq(m.createdById, userId), restorable(m, now), ne(m.status, "quarantined"), match(DELETED_KIND_LABEL.meme, ownMemeFields)))
       .orderBy(desc(m.deletedAt))
@@ -493,7 +496,7 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
   const all: DeletedItem[] = [
     ...photos.map((r) => ({ kind: "photo" as const, key: r.objectPath, objectPath: r.objectPath, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter) })),
     ...generated.map((r) => ({ kind: "generated" as const, key: String(r.id), id: r.id, storagePath: r.storagePath, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter) })),
-    ...memes.map((r) => ({ kind: "meme" as const, key: r.slug, slug: r.slug, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter), madeWithAi: memeMadeWithAi(r.imageSource) })),
+    ...memes.map((r) => ({ kind: "meme" as const, key: r.slug, slug: r.slug, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter), madeWithAi: memeMadeWithAi(r.imageSource), imageUrl: memeDisplayUrl(r) })),
   ].sort((x, y) => y.deletedAt.localeCompare(x.deletedAt));
   return { items: all.slice(0, RECENTLY_DELETED_LIMIT), truncated: all.length > RECENTLY_DELETED_LIMIT };
 }

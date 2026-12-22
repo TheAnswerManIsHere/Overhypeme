@@ -20,8 +20,15 @@ const SIZED_ROUTES = [
 ];
 
 /**
+ * How the server marks a meme's address while the meme has no file yet (an older recipe waiting for its bake): it
+ * is drawn live at full size, and asking for a size of it is a 404. The server's copy is `UNSIZED_MARK` in
+ * `api-server/src/lib/pictureCopies/memeFile.ts`.
+ */
+export const UNSIZED_MARK = "#unsized";
+
+/**
  * `url` for drawing at `size`, or `url` unchanged when its route takes no size (an outside picture, a data or
- * blob URL, a meme). Relative or same-origin absolute URLs are both handled; the result keeps the URL's form.
+ * blob URL) or the server marked it `UNSIZED_MARK`. Relative or same-origin absolute URLs are both handled; the result keeps the URL's form.
  */
 export function sizedPictureUrl<T extends string | null | undefined>(url: T, size: PictureSize): T {
   if (!url) return url;
@@ -33,6 +40,7 @@ export function sizedPictureUrl<T extends string | null | undefined>(url: T, siz
   }
   const relative = parsed.origin === "http://local.invalid";
   if (!relative && typeof window !== "undefined" && parsed.origin !== window.location.origin) return url;
+  if (parsed.hash === UNSIZED_MARK) return url;
   if (!SIZED_ROUTES.some((r) => r.test(parsed.pathname))) return url;
   parsed.searchParams.set("size", size);
   return (relative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString()) as T;

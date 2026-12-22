@@ -298,7 +298,7 @@ test.describe("Public described screens", () => {
     await page.goto("/m/e2e-maxed");
     await expect(page.getByTestId("maxed-label")).toBeVisible();
     await expect(page.getByTestId("meme-legendary-offer")).toHaveCount(0);
-    await expect(page.getByTestId("meme-image")).toHaveAttribute("src", /\/api\/memes\/e2e-maxed\/image$/);
+    await expect(page.getByTestId("meme-image")).toHaveAttribute("src", /\/api\/memes\/e2e-maxed\/image\?size=screen$/);
     await page.getByTestId("meme-image-open").click();
     await expect(page.getByTestId("meme-full-view").locator("img")).toHaveAttribute("src", /\/api\/memes\/e2e-maxed\/full$/);
   });

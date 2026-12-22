@@ -24,6 +24,11 @@ describe("sizedPictureUrl (Issue #2017)", () => {
     }
   });
 
+  it("leaves a meme the server marked as having no file yet at its own address (review round 3)", () => {
+    expect(sizedPictureUrl("/api/memes/abc/image#unsized", "tile")).toBe("/api/memes/abc/image#unsized");
+    expect(sizedPictureUrl("/api/memes/abc/image#other", "tile")).toBe("/api/memes/abc/image?size=tile#other");
+  });
+
   it("leaves every other URL as it is: full files, outside pictures, data and blob URLs, nothing", () => {
     for (const u of [
       "https://lh3.googleusercontent.com/a/photo.jpg",

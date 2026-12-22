@@ -41,6 +41,23 @@ async function sourceRecord(sourcePath: string) {
 }
 
 /**
+ * The one test of "this copy can be served": its file is found and `prepare` succeeds on it. Null when not, after
+ * which the source is what a request for this size gets. Only a confirmed-missing file queues the repair that
+ * retires the copy's row; a transient error leaves it. The image routes and the link preview share it, so a
+ * preview never states the size of a copy that would not be delivered.
+ */
+async function openCopy<T>(sourcePath: string, size: CopySize, objectPath: string, prepare: (storage: ObjectStorageService, file: File) => Promise<T>): Promise<T | null> {
+  try {
+    const storage = new ObjectStorageService();
+    return await prepare(storage, await (fileOverride ?? ((p: string) => storage.getObjectEntityFile(p)))(objectPath));
+  } catch (err) {
+    if (err instanceof ObjectNotFoundError) void repairOnRead(sourcePath, { size, objectPath });
+    else logger.warn({ err, sourcePath, size }, "[picture-copies] a copy could not be prepared; its source is served");
+    return null;
+  }
+}
+
+/**
  * Choose what a sized request for `sourcePath` is served. Called only after the route's own access decision
  * on the source allowed it. A copy is chosen only once its file is found and its download prepared (the
  * metadata and access-policy reads `downloadObject` makes); any failure before then falls back to the source.
@@ -55,16 +72,10 @@ export async function chooseRepresentation(sourcePath: string, size: CopySize, c
   const row = await publishedCopyOf(sourcePath, size);
   if (row && row.objectPath == null) return { kind: "source", etag: etagOf((await sourceRecord(sourcePath))?.sha256) };
   if (row?.objectPath) {
-    try {
-      const storage = new ObjectStorageService();
-      const file = await (fileOverride ?? ((p: string) => storage.getObjectEntityFile(p)))(row.objectPath);
-      const download = await storage.downloadObject(file, cacheTtlSec);
-      return { kind: "copy", download, objectPath: row.objectPath, etag: etagOf(row.sha256) };
-    } catch (err) {
-      if (err instanceof ObjectNotFoundError) void repairOnRead(sourcePath, { size, objectPath: row.objectPath });
-      else logger.warn({ err, sourcePath, size }, "[picture-copies] a copy could not be prepared; serving its source");
-      return { kind: "fallback", etag: etagOf((await sourceRecord(sourcePath).catch(() => null))?.sha256) };
-    }
+    const download = await openCopy(sourcePath, size, row.objectPath, (storage, file) => storage.downloadObject(file, cacheTtlSec));
+    return download
+      ? { kind: "copy", download, objectPath: row.objectPath, etag: etagOf(row.sha256) }
+      : { kind: "fallback", etag: etagOf((await sourceRecord(sourcePath).catch(() => null))?.sha256) };
   }
   // No row yet: a source its record shows already within the bound is a plain response, never outstanding.
   const rec = await sourceRecord(sourcePath);
@@ -137,8 +148,8 @@ export async function sendSized(
 
 /**
  * What a link preview states for a picture's `og` size (plan, *Client*): the delivered file's stored width and
- * height once the representation is settled (a ready copy, or the source when it is already within the bound),
- * or `provisional` while a copy is still to come, when the preview names no dimensions and is not cached (its
+ * height once the representation is settled (a ready copy whose file can be served now, or the source when it is already within the bound),
+ * or `provisional` while a copy is still to come or cannot be served, when the preview names no dimensions and is not cached (its
  * HTML is cached apart from the image). A provisional answer queues the copy's work. Null when the path is
  * no source with an `og` size: the card keeps today's unsized image and nominal size.
  */
@@ -147,6 +158,7 @@ export async function ogDimensions(path: string): Promise<{ width: number; heigh
   const kind = (await sourceOf(db, sourcePath).catch(() => null))?.kind;
   if (!kind || !GENERATED_KINDS.includes(kind) || !APPLICABLE_SIZES[kind].includes("og")) return null;
   const row = await publishedCopyOf(sourcePath, "og").catch(() => null);
+  if (row?.objectPath && !(await openCopy(sourcePath, "og", row.objectPath, (storage, file) => storage.objectHeaders(file)))) return "provisional";
   if (row?.width && row.height) return { width: row.width, height: row.height };
   const rec = await sourceRecord(sourcePath).catch(() => null);
   if (rec?.width && rec.height && withinBound("og", rec.width, rec.height, kind)) return { width: rec.width, height: rec.height };
