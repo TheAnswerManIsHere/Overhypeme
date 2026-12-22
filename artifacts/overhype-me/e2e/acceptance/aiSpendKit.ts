@@ -185,6 +185,9 @@ export async function freshStart(browser: Browser): Promise<void> {
   expect((await page.request.put("/api/admin/costs/pause/level", { data: { levelUsd: Number(await defaultPauseLevel(page)) }, headers: await csrf() })).ok(), "the pause figure is the default").toBe(true);
   sql("UPDATE users SET monthly_generation_limit_override_usd = NULL, suspended_at = NULL WHERE email LIKE 'e2e-%';");
   nextDay();
+  // A photo check an earlier test left waiting (for a resume, or its account's next day) runs now, never inside this test.
+  sql("UPDATE async_jobs SET next_attempt_at = now() WHERE queue = 'photo_subject_check' AND status = 'pending';");
+  await expect.poll(() => sql("SELECT count(*) FROM async_jobs WHERE queue = 'photo_subject_check' AND status IN ('pending', 'processing');"), { message: "no earlier photo check is still waiting", ...SOON }).toBe("0");
   nextDay(); // two days, so no test's spending is another's yesterday
   await page.context().close();
   seenAlerts = allAlerts().length;
