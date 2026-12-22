@@ -35,7 +35,10 @@
  *                      the recorder's spend ledger written to an empty --out.
  *                      Red when a shot was not produced.
  *   --mode serve       The acceptance server, left running on --port for a
- *                      browser spec (`e2e:storage`); no journeys.
+ *                      browser spec (`e2e:storage`); no journeys. With
+ *                      `--spend-controls <dir>`, members' AI calls are scripted
+ *                      and priced from that directory and alerts are written to
+ *                      it (`src/testing/acceptance/spendControls.ts`).
  *   --mode probe       The detector's feasibility check alone.
  *
  *   --variant fresh|fixture|both   (default: both for acceptance and live, fresh otherwise)
@@ -96,7 +99,7 @@ type Control = (typeof CONTROLS)[number];
 const mode = arg("mode") as RunMode | undefined;
 if (!mode || !MODES.includes(mode)) {
   console.error(`usage: acceptance-run.ts --mode ${MODES.join("|")} [--variant fresh|fixture|both] [--control ${CONTROLS.join("|")}] [--report-dir <dir>]
-       record: --allowance <usd> --out <dir> [--resume];  live: [--allowance <usd>];  serve: [--port <n>] [--origin http://localhost:<port>]
+       record: --allowance <usd> --out <dir> [--resume];  live: [--allowance <usd>];  serve: [--port <n>] [--origin http://localhost:<port>] [--spend-controls <dir>]
        capture: --doc <UAT doc stem> --allowance <usd> --out <empty dir>`);
   process.exit(2);
 }
@@ -122,6 +125,7 @@ if (sourceDump && !fs.existsSync(sourceDump)) refusals.push(`--source-dump ${sou
 // stack, which already holds :5173.
 const serveOrigin = arg("origin") ?? "http://localhost:5173";
 if (mode === "serve" && !/^http:\/\/localhost:\d{2,5}$/.test(serveOrigin)) refusals.push(`--origin must be http://localhost:<port>, got ${serveOrigin}`);
+if (mode !== "serve" && arg("spend-controls") !== undefined) refusals.push("--spend-controls applies to --mode serve only");
 if (mode !== "serve" && arg("origin") !== undefined) refusals.push("--origin applies to --mode serve only");
 const CREDENTIAL = /^(FAL_|OPENAI_|STRIPE_|RESEND_|ARACHNID_|NCMEC_|TURNSTILE_|SENTRY_DSN)/;
 if (mode === "acceptance" || mode === "replay" || mode === "serve" || mode === "probe") {
@@ -411,7 +415,7 @@ async function runVariantUnguarded(variant: Variant, liveRecordings: string, liv
       control === "render-failure" ? `fal.subscribe:${RENDER_FAILURE_ENDPOINT}`
       : control === "upload-failure" ? `fal.storage.upload:storage@${photoSha}`
       : undefined,
-    ...(mode === "serve" ? { serve: { port: Number(arg("port") ?? 8080), origin: serveOrigin } } : {}),
+    ...(mode === "serve" ? { serve: { port: Number(arg("port") ?? 8080), origin: serveOrigin, ...(arg("spend-controls") ? { spendControlDir: path.resolve(arg("spend-controls")!) } : {}) } } : {}),
     ...(mode === "capture" ? { capture: { doc: arg("doc") as CaptureDoc, out, commit: headCommit() } } : {}),
   };
   const cfgPath = path.join(work, "inner-config.json");

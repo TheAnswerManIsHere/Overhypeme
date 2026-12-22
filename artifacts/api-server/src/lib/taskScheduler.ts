@@ -92,8 +92,22 @@ export async function runStepsOnce(opts: ScheduleOptions): Promise<number> {
   return opts.nextMarkMs ? opts.nextMarkMs() : opts.cadenceMs;
 }
 
+const cadenceForTest = new Map<RecurringTaskId, number>();
+
+/**
+ * Test seam: run the timer holding this task at another cadence, from its
+ * first run on, so an acceptance spec need not wait out a real minute. Read
+ * when the task is armed. Set only by the acceptance launcher.
+ */
+export function __setTaskCadenceForTest(id: RecurringTaskId, ms: number | null): void {
+  if (ms === null) cadenceForTest.delete(id);
+  else cadenceForTest.set(id, ms);
+}
+
 /** Arms the steps: first run per the inventory, then on the rules above, for the life of the process. */
-export function scheduleRecurringTask(opts: ScheduleOptions): void {
+export function scheduleRecurringTask(asked: ScheduleOptions): void {
+  const quicker = asked.steps.map((s) => cadenceForTest.get(s.id)).filter((ms) => ms !== undefined);
+  const opts = quicker.length > 0 ? { ...asked, cadenceMs: Math.min(...quicker) } : asked;
   const setTimer = opts.setTimer ?? defaultTimer;
   // Never later than the cadence itself (an operator can tune a cadence below a first-run delay).
   const firstMs = Math.min(opts.cadenceMs, ...opts.steps.map((s) => taskFirstRunMs(s.id)));

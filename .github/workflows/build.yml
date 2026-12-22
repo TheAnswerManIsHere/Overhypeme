@@ -1005,6 +1005,29 @@ jobs:
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-auth
 
+      # The AI spending specs (docs/plans/PLAN_AI_SPEND_ALERT.md): members spend
+      # by using the product, so they need a server whose AI answers and prices
+      # are scripted. The acceptance launcher's serve mode is that server: a
+      # fresh marked database with the legacy fixture and no vendor key.
+      - name: Start the acceptance server for the AI spending tests
+        if: ${{ !cancelled() && matrix.acceptance }}
+        run: |
+          (cd artifacts/api-server && pnpm exec tsx scripts/acceptance-run.ts --mode serve --variant fixture \
+            --port 8090 --origin http://localhost:5180 --spend-controls /tmp/spend-controls > /tmp/acceptance-serve.log 2>&1 &)
+          (cd artifacts/overhype-me && PORT=5180 BASE_PATH=/ API_PROXY_TARGET=http://localhost:8090 \
+            pnpm exec vite --port 5180 > /tmp/vite-capture.log 2>&1 &)
+          timeout 300 bash -c 'until curl -sf http://localhost:8090/api/config > /dev/null; do sleep 3; done' \
+            || { echo "::error::the acceptance server never became healthy"; tail -50 /tmp/acceptance-serve.log; exit 1; }
+          timeout 90 bash -c 'until curl -sf http://localhost:5180/ > /dev/null; do sleep 2; done' \
+            || { echo "::error::its Vite never became healthy"; tail -50 /tmp/vite-capture.log; exit 1; }
+
+      - name: Run the AI spending acceptance tests
+        if: ${{ !cancelled() && matrix.acceptance }}
+        run: |
+          E2E_BASE_URL=http://localhost:5180 E2E_SPEND_CONTROL_DIR=/tmp/spend-controls \
+            E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            pnpm --filter @workspace/overhype-me run e2e:acceptance-spend
+
       # The evidence. The gate takes it only from a Build run that concluded
       # success, so a red run's reports are uploaded for reading, never as
       # evidence. Kept 30 days: the gate re-reads it whenever it re-evaluates
