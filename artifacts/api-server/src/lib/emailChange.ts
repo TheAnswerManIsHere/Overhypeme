@@ -6,6 +6,7 @@ import { db, emailVerificationTokensTable, usersTable } from "@workspace/db";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { sendVerificationEmail } from "./accountEmails";
 import type { DbTransaction as Tx } from "./auth";
+import { endSignupLinks } from "./signupLink";
 import { retireMemberListTokensOnAddressChange } from "./emailChoices";
 
 async function lockAccount(tx: Tx, userId: string): Promise<{ email: string | null; pendingEmail: string | null } | null> {
@@ -84,6 +85,8 @@ export async function confirmEmailChange(link: { id: number; userId: string }): 
       .set({ email: current.pendingEmail, pendingEmail: null, emailVerifiedAt: now })
       .where(eq(usersTable.id, link.userId));
     await tx.update(emailVerificationTokensTable).set({ usedAt: now }).where(eq(emailVerificationTokensTable.id, link.id));
+    // Sign-up links went to the address this replaces (Issue #2104).
+    await endSignupLinks(tx, link.userId, now);
     // The old address's unsubscribe links end with it (launch Phase 12).
     await retireMemberListTokensOnAddressChange(tx, link.userId, account.email, current.pendingEmail);
     return "changed";

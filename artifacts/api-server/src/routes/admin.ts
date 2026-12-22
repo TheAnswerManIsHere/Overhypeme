@@ -1,6 +1,7 @@
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
+import { endSignupLinks } from "../lib/signupLink";
 import { z } from "zod";
 import * as Sentry from "@sentry/node";
 import { db, usersTable, sessionsTable } from "@workspace/db";
@@ -320,6 +321,8 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
     // The old address's unsubscribe links end with it (launch Phase 12).
     if (row && updates.email !== undefined) {
       await retireMemberListTokensOnAddressChange(tx, id, previousEmail, updates.email as string | null);
+      // So do its sign-up links, which would sign in whoever holds it (Issue #2104).
+      if (updates.email !== previousEmail) await endSignupLinks(tx, id);
     }
     // Who changed what, with its values before and after, in this transaction
     // (PLAN_ADMIN_USERS_SUPPORT.md, "History recording"). A save that changed

@@ -348,6 +348,8 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
         pronouns: pronouns.value,
         onboardingCompletedAt: now,
         onboardingDraft: null,
+        // The page they signed up from is used by the end of set-up (Issue #2104).
+        signupReturnTo: null,
       })
       .where(and(eq(usersTable.id, userId), isNull(usersTable.onboardingCompletedAt), isNull(usersTable.ageRefusedAt)))
       .returning({ id: usersTable.id, email: usersTable.email });

@@ -13,7 +13,7 @@ import { eq, inArray, like, sql } from "drizzle-orm";
 import seedInvitesRouter from "../routes/seedInvites.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { logger } from "../lib/logger.js";
-import { deliveryUpdate, wouldHaveSentLogFields, buildSeedInviteEmail } from "../lib/email.js";
+import { deliveryUpdate, wouldHaveSentLogFields, buildEmailVerificationEmail, buildSeedInviteEmail } from "../lib/email.js";
 import { newToken } from "../lib/emailChoices.js";
 import { SafeDbError } from "../lib/safeDbError.js";
 
@@ -153,7 +153,10 @@ describe("a Seed invite's link and names stay out of logs and stored errors", ()
     for (const secret of ["Wilhelmina", "/invite#t=", email]) assert.ok(!all.includes(secret), `the error holds no ${secret}`);
   });
 
-  it("the development log of an invite not sent shows no body; other kinds keep theirs", () => {
+  it("the development log of an invite or a sign-in link not sent shows no body; other kinds keep theirs", () => {
+    // A verification link signs its holder in (Issue #2104).
+    const verify = wouldHaveSentLogFields({ to: "a@b.c", kind: "email_verification", ...buildEmailVerificationEmail("https://overhype.me/verify-email?token=abc") }, "f", null);
+    assert.ok(!dump(verify).includes("token=abc"));
     const built = buildSeedInviteEmail("Bartholomew", "https://overhype.me/invite#t=abc", 30, null);
     const invite = wouldHaveSentLogFields({ to: "a@b.c", kind: "seed_invite", ...built }, "f", null);
     assert.ok(!dump(invite).includes("Bartholomew") && !dump(invite).includes("#t=abc"));

@@ -579,6 +579,11 @@ export default function Onboard() {
           <p className="text-muted-foreground text-sm">
             You only do this once. Then every fact is about you.
           </p>
+          {user?.email && (
+            <p className="text-muted-foreground text-xs break-words">
+              Signed in as <span className="text-foreground font-semibold">{user.email}</span>
+            </p>
+          )}
         </div>
 
         <section className="space-y-2" aria-labelledby="onboard-name">

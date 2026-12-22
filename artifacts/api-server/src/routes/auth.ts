@@ -36,7 +36,7 @@ import {
   type SessionData,
 } from "../lib/auth";
 import { getSiteBaseUrl } from "../lib/siteUrl";
-import { getSafeReturnTo } from "../lib/safeReturnTo";
+import { getSafeReturnTo, getSafeSignupReturnTo } from "../lib/safeReturnTo";
 import { logger } from "../lib/logger";
 import { recordTaskCompleted } from "../lib/recurringTasks";
 import { googlePictureUrl } from "../lib/providerPicture";
@@ -921,6 +921,9 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
           emailVerifiedAt: pending.emailVerified && pending.email ? new Date() : null,
           // A self-registration: cleaned up if never onboarded (0118).
           registeredUnderOnboarding: true,
+          // An address the provider did not vouch for is verified by the emailed
+          // link, perhaps in another browser, which returns here after set-up.
+          signupReturnTo: pending.emailVerified ? null : getSafeSignupReturnTo(pending.returnTo),
         })
         .returning();
       const outcome = await connectIdentity(tx, user.id, provider, pending.subject, pending.email);

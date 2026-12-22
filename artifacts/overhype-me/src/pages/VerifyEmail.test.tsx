@@ -1,9 +1,9 @@
 /**
- * @purpose Proves the email-verification page's failures (Phase 17, increment 1): every failure is worded by our copy table, never the server's own error text; a link already used says it is verified from the answer's status, not its prose; and the error view offers only a next step that can work for its viewer (F54): signed out, Sign in; signed in, Resend.
+ * @purpose Proves the email-verification page's failures (Phase 17, increment 1): every failure is worded by our copy table, never the server's own error text; a link already used says it is verified from the answer's status, not its prose; and the error view offers only a next step that can work for its viewer (F54): signed out, Sign in; signed in, Resend. A link that signed its holder in goes on to set-up, dropping any stored token first; one already verified carries on only where its account is signed in (Issue #2104).
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import VerifyEmail from "./VerifyEmail";
 
 vi.mock("wouter", () => ({ useLocation: () => ["/verify-email", vi.fn()] }));
@@ -67,19 +67,50 @@ describe("the verification page's failures", () => {
   });
 });
 
-describe("the One Last Step password", () => {
-  it("has an eye that shows the password as typed, hides it again, and never submits", async () => {
-    fetchMock.mockReturnValue(answer(401, { code: "PASSWORD_TO_VERIFY", hasPassword: true }));
+describe("where a followed link goes (Issue #2104)", () => {
+  const replace = vi.fn();
+  beforeEach(() => {
+    replace.mockReset();
+    localStorage.clear();
+    vi.stubGlobal("location", { ...window.location, search: "?token=abc", replace });
+  });
+
+  it("signed in by the link: on to set-up, the link replaced in the address bar and a stored token dropped", async () => {
+    localStorage.setItem("auth_token", "somebody-else");
+    fetchMock.mockReturnValue(answer(200, { success: true, signedIn: true, returnTo: "/facts/7" }));
     render(<VerifyEmail />);
-    const field = (await screen.findByTestId("verify-password")) as HTMLInputElement;
-    fireEvent.change(field, { target: { value: "hunter22" } });
-    expect(field.type).toBe("password");
-    const calls = fetchMock.mock.calls.length;
-    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
-    expect(field.type).toBe("text");
-    expect(field.value).toBe("hunter22");
-    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
-    expect(field.type).toBe("password");
-    expect(fetchMock.mock.calls.length).toBe(calls);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(String(replace.mock.calls[0]![0])).toMatch(/^\/onboard\?/);
+    expect(localStorage.getItem("auth_token")).toBeNull();
+  });
+
+  it("a confirmed change of address goes on, keeping the stored token", async () => {
+    localStorage.setItem("auth_token", "mine");
+    fetchMock.mockReturnValue(answer(200, { success: true, returnTo: null }));
+    render(<VerifyEmail />);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem("auth_token")).toBe("mine");
+  });
+
+  it("a link that fails leaves the stored token alone", async () => {
+    localStorage.setItem("auth_token", "mine");
+    fetchMock.mockReturnValue(answer(400, { error: "x" }));
+    render(<VerifyEmail />);
+    await screen.findByText("Verification Failed");
+    expect(localStorage.getItem("auth_token")).toBe("mine");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("already verified, signed in to the account: carries on", async () => {
+    fetchMock.mockReturnValue(answer(200, { status: "already_verified", signedInHere: true, returnTo: "/facts/7" }));
+    render(<VerifyEmail />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/onboard?returnTo=%2Ffacts%2F7"));
+  });
+
+  it("already verified, not signed in to the account: offers Sign in and stays", async () => {
+    fetchMock.mockReturnValue(answer(200, { status: "already_verified", signedInHere: false }));
+    render(<VerifyEmail />);
+    expect(await screen.findByTestId("verify-already-sign-in")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

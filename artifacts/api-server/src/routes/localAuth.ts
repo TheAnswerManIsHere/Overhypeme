@@ -13,7 +13,8 @@ import { previewKeyAdmits, refuseDevPreview } from "../middlewares/devPreviewGat
 import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
 import { setLastSignInCookie } from "./auth";
 import { checkSharedRateLimit, refundSharedRateLimit } from "../lib/sharedRateLimiter";
-import { queuePasswordResetEmail, sendVerificationEmail } from "../lib/accountEmails";
+import { queuePasswordResetEmail, sendVerificationEmail, type VerificationSend } from "../lib/accountEmails";
+import { redeemSignupLink } from "../lib/signupLink";
 import { confirmEmailChange, resendEmailChangeLink } from "../lib/emailChange";
 import { LOGIN_EMAIL_MAX, LOGIN_EMAIL_WINDOW_MS, signInAddressScope } from "../lib/signInThrottle";
 import { ipFromRequest } from "../lib/transientRenderLog";
@@ -510,60 +511,43 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
   res.status(200).json({ message: "Password reset successfully. You can now log in with your new password." });
 });
 
-/** The verification link's session, refused if a suspension landed while the link was being followed. */
-async function mintVerifiedSession(
-  data: SessionData,
-  userId: string,
-  res: Response,
-  stillAuthorized?: (tx: DbTransaction) => Promise<boolean>,
-): Promise<string | null> {
-  try {
-    const sid = await createSignInSession(data, userId, undefined, stillAuthorized);
-    setSessionCookie(res, sid);
-    return sid;
-  } catch (err) {
-    if (err instanceof StaleSignInCredentialError) {
-      res.status(401).json(memberRefusal("That password isn't right. Use the one you chose when you signed up.", { code: "PASSWORD_TO_VERIFY", hasPassword: true }));
-      return null;
-    }
-    if (!(err instanceof SuspendedAccountError)) throw err;
-    res.status(403).json({ error: SUSPENDED_MESSAGE, code: "ACCOUNT_SUSPENDED" });
-    return null;
-  }
-}
-
-router.get("/auth/verify-email", (req: Request, res: Response) =>
-  verifyEmail(req, res, (req.query as { token?: unknown }).token, undefined));
-
-// The verification link's page, followed where nobody is signed in to the
-// account, sends the account's password with the token (Issue #1714, David
-// Q2: 2): the inbox and the password together prove the person who made the
-// account, in one step.
-router.post("/auth/verify-email", (req: Request, res: Response) => {
-  const body = (req.body ?? {}) as { token?: unknown; password?: unknown };
-  if (typeof body.password !== "string" || body.password.length === 0 || body.password.length > 128) {
-    res.status(400).json(memberRefusal("Enter your password."));
-    return;
-  }
-  return verifyEmail(req, res, body.token, body.password);
-});
-
 function refuseDeadLink(res: Response): void {
   res.status(400).json(memberRefusal("This verification link is invalid or has expired."));
 }
 
-function answerAlreadyVerified(res: Response): void {
-  res.status(200).json({ status: "already_verified", message: "Email already verified." });
+function refuseExpiredLink(res: Response): void {
+  res.status(400).json(memberRefusal("This verification link has expired. Please request a new one."));
 }
 
-async function verifyEmail(req: Request, res: Response, token: unknown, password: string | undefined): Promise<void> {
+function refuseSuspended(res: Response): void {
+  res.status(403).json({ error: SUSPENDED_MESSAGE, code: "ACCOUNT_SUSPENDED" });
+}
+
+const ALREADY_VERIFIED = { status: "already_verified", message: "Email already verified." } as const;
+
+/**
+ * The emailed verification link, of either kind. A sign-up link verifies the
+ * address and signs its holder in, on any browser: owning the inbox is owning
+ * the account (David, Issue #2104). An email-change link moves the account to
+ * its new address.
+ */
+router.get("/auth/verify-email", async (req: Request, res: Response) => {
+  // Only our own page redeems a link. A GET carries no CSRF token, so without
+  // this another site could load a link's address unseen and switch its visitor
+  // into somebody else's account. Every current browser sends this header.
+  const from = req.get("sec-fetch-site");
+  if (from !== undefined && from !== "same-origin") {
+    refuseDeadLink(res);
+    return;
+  }
+
+  const { token } = req.query as { token?: unknown };
   if (!token || typeof token !== "string") {
     res.status(400).json({ error: "Invalid or missing token" });
     return;
   }
 
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-
   const [record] = await db
     .select({ ...getTableColumns(emailVerificationTokensTable), ownerSuspendedAt: usersTable.suspendedAt })
     .from(emailVerificationTokensTable)
@@ -575,165 +559,92 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
     refuseDeadLink(res);
     return;
   }
+  if (record.pendingEmail) await followEmailChangeLink(req, res, record);
+  else await followSignupLink(req, res, record);
+});
 
+async function followSignupLink(req: Request, res: Response, link: { id: number; userId: string }): Promise<void> {
+  const outcome = await redeemSignupLink(link);
+  switch (outcome.kind) {
+    case "signed_in":
+      // After the commit, so a failure leaves this browser as it was.
+      setSessionCookie(res, outcome.sid);
+      res.status(200).json({ success: true, message: "Email verified successfully!", signedIn: true, returnTo: outcome.returnTo });
+      return;
+    case "already_verified": {
+      // The page they signed up from is told only to someone signed in to the account.
+      const signedInHere = req.isAuthenticated() && req.user.id === link.userId;
+      res.status(200).json({ ...ALREADY_VERIFIED, signedInHere, ...(signedInHere ? { returnTo: outcome.returnTo } : {}) });
+      return;
+    }
+    case "expired": refuseExpiredLink(res); return;
+    case "suspended": refuseSuspended(res); return;
+    case "gone": refuseDeadLink(res); return;
+  }
+}
+
+async function followEmailChangeLink(
+  req: Request,
+  res: Response,
+  record: { id: number; userId: string; usedAt: Date | null; expiresAt: Date; ownerSuspendedAt: Date | null },
+): Promise<void> {
   if (record.usedAt !== null) {
-    answerAlreadyVerified(res);
+    res.status(200).json(ALREADY_VERIFIED);
     return;
   }
-
   if (record.expiresAt < new Date()) {
-    res.status(400).json(memberRefusal("This verification link has expired. Please request a new one."));
+    refuseExpiredLink(res);
     return;
   }
-
   // A suspended account's link verifies nothing and signs nobody in (plan,
   // transition table); the token stays unused for after an unsuspend.
   if (record.ownerSuspendedAt) {
-    res.status(403).json({ error: SUSPENDED_MESSAGE, code: "ACCOUNT_SUSPENDED" });
+    refuseSuspended(res);
     return;
   }
 
-  let signupReturnTo: string | null = null;
-  let viaPassword = false;
-  let provenHash: string | null = null;
-  if (record.pendingEmail) {
-    // Email change verification — promote pendingEmail to email. An address
-    // grants no admin standing (launch Phase 18, Q38: 1), so this path needs
-    // no last-admin guard. The link is read again under the account's lock: a
-    // cancellation may have ended it since the read above (Issue #2083).
-    const outcome = await confirmEmailChange(record);
-    if (outcome === "gone") {
-      refuseDeadLink(res);
-      return;
-    }
-    if (outcome === "used") {
-      answerAlreadyVerified(res);
-      return;
-    }
-  } else {
-    // New account email verification. The page they signed up from is read
-    // and cleared in the same transaction (Issue #1203): it is handed back
-    // once, and an email change never reads it.
-    //
-    // Issue #1714: anyone can sign up with any address, so the link proves
-    // only the inbox, not that its holder made the account's password. An
-    // address not yet verified is verified only for the account's holder who
-    // also holds the inbox: someone signed in to the account on this browser,
-    // or someone who gives the account's password with the link (David, Q2: 2).
-    // Anyone else verifies nothing and the link stays unused. The address's
-    // owner who did not make the account gets in with Google or Apple, or by
-    // resetting the password, which ends every session.
-    const signedInHere = req.isAuthenticated() && req.user.id === record.userId;
-    const [account] = await db
-      .select({ email: usersTable.email, passwordHash: usersTable.passwordHash, emailVerifiedAt: usersTable.emailVerifiedAt })
-      .from(usersTable)
-      .where(eq(usersTable.id, record.userId))
-      .limit(1);
-    let comparedHash: string | null = null;
-    if (!signedInHere && account && !account.emailVerifiedAt && password !== undefined) {
-      // The password sign-in's own limits: per IP, and per address.
-      const ipLimit = await checkSharedRateLimit(
-        { endpoint: "auth.local-login", ip: ipFromRequest(req) },
-        { limit: LOGIN_IP_MAX, windowMs: LOGIN_IP_WINDOW_MS },
-      );
-      const addressLimit = account.email
-        ? await checkSharedRateLimit(signInAddressScope(account.email), { limit: LOGIN_EMAIL_MAX, windowMs: LOGIN_EMAIL_WINDOW_MS })
-        : { allowed: true };
-      if (!ipLimit.allowed || !addressLimit.allowed) {
-        res.status(429).json({ error: GENERIC_THROTTLE_MESSAGE });
-        return;
-      }
-      if (account.passwordHash && (await bcrypt.compare(password, account.passwordHash))) {
-        comparedHash = account.passwordHash;
-        // A right password is not a failed sign-in: its per-IP hit is given
-        // back, as the password sign-in does (Q5, Issue #1043). The refund is
-        // bookkeeping; if it cannot be saved, the hit simply counts.
-        try {
-          await refundSharedRateLimit({ endpoint: "auth.local-login", ip: ipFromRequest(req) }, ipLimit.resetAt);
-        } catch (err) {
-          logger.warn({ err }, "[localAuth] verification's per-IP refund could not be saved; continuing");
-        }
-      }
-    }
-    const verified = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .select({ signupReturnTo: usersTable.signupReturnTo, emailVerifiedAt: usersTable.emailVerifiedAt, passwordHash: usersTable.passwordHash })
-        .from(usersTable)
-        .where(eq(usersTable.id, record.userId))
-        .for("update");
-      // The password was compared before this lock: it proves the holder only
-      // while it is still the account's (PR #1722 round 1).
-      const passwordProven = comparedHash !== null && row?.passwordHash === comparedHash;
-      if (row && !row.emailVerifiedAt && !signedInHere && !passwordProven) return null;
-      await tx
-        .update(usersTable)
-        .set({ emailVerifiedAt: row?.emailVerifiedAt ?? new Date(), signupReturnTo: null })
-        .where(eq(usersTable.id, record.userId));
-      return { returnTo: getSafeSignupReturnTo(row?.signupReturnTo), passwordProven };
-    });
-    if (!verified) {
-      const hasPassword = !!account?.passwordHash;
-      const why = password !== undefined
-        ? "That password isn't right. Use the one you chose when you signed up."
-        : hasPassword
-          ? "Enter the password you chose when you signed up to finish verifying."
-          : "Sign in to your account on this device, then open the link in your email again.";
-      res.status(401).json(memberRefusal(why, { code: "PASSWORD_TO_VERIFY", hasPassword }));
-      return;
-    }
-    signupReturnTo = verified.returnTo;
-    viaPassword = verified.passwordProven;
-    if (viaPassword) provenHash = comparedHash;
-
-    await db
-      .update(emailVerificationTokensTable)
-      .set({ usedAt: new Date() })
-      .where(eq(emailVerificationTokensTable.id, record.id));
+  // Promote pendingEmail to email. An address grants no admin standing (launch
+  // Phase 18, Q38: 1), so this path needs no last-admin guard. The link is read
+  // again under the account's lock: a cancellation may have ended it since the
+  // read above (Issue #2083).
+  const outcome = await confirmEmailChange(record);
+  if (outcome === "gone") {
+    refuseDeadLink(res);
+    return;
+  }
+  if (outcome === "used") {
+    res.status(200).json(ALREADY_VERIFIED);
+    return;
   }
 
-  // Fetch the updated user so we can establish a session
-  const [verifiedUser] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.id, record.userId))
-    .limit(1);
-
-  if (verifiedUser) {
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, record.userId)).limit(1);
+  if (user) {
     const sessionData: SessionData = {
       user: {
-        id: verifiedUser.id,
-        email: verifiedUser.email,
-        profileImageUrl: verifiedUser.profileImageUrl,
-        membershipTier: effectiveTierForRow(verifiedUser),
+        id: user.id,
+        email: user.email,
+        profileImageUrl: user.profileImageUrl,
+        membershipTier: effectiveTierForRow(user),
       },
       access_token: "",
-      isAdmin: !!verifiedUser.isAdmin,
-      // The password given with the link is a password sign-in (Issue #846's proof).
-      ...(viaPassword ? { signInMethod: "password" as const } : {}),
+      isAdmin: !!user.isAdmin,
     };
-
-    if (record.pendingEmail) {
-      // Email change: user is already logged in — just update their existing
-      // session, the one that authenticated, not the raw selector (#799).
-      const existingSid = req.authSessionId;
-      if (existingSid) {
-        await updateSession(existingSid, sessionData);
-      } else {
-        const sid = await mintVerifiedSession(sessionData, verifiedUser.id, res);
-        if (!sid) return;
-      }
+    // Someone already signed in keeps their session, updated: the one that
+    // authenticated, not the raw selector (#799).
+    if (req.authSessionId) {
+      await updateSession(req.authSessionId, sessionData);
     } else {
-      // New account: create a fresh session so the user is immediately logged
-      // in; one proven by its password only while that password still stands.
-      const sid = await mintVerifiedSession(sessionData, verifiedUser.id, res, provenHash === null ? undefined : async (tx) => {
-        const [current] = await tx.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, verifiedUser.id));
-        return current?.passwordHash === provenHash;
-      });
-      if (!sid) return;
+      try {
+        setSessionCookie(res, await createSignInSession(sessionData, user.id));
+      } catch (err) {
+        // A suspension landed while the link was being followed.
+        if (!(err instanceof SuspendedAccountError)) throw err;
+        refuseSuspended(res);
+        return;
+      }
     }
   }
-
-  res.status(200).json({ success: true, message: "Email verified successfully!", returnTo: signupReturnTo });
+  res.status(200).json({ success: true, message: "Email verified successfully!", returnTo: null });
 }
 
 router.get("/auth/email-status", async (req: Request, res: Response) => {
@@ -754,11 +665,20 @@ router.get("/auth/email-status", async (req: Request, res: Response) => {
   }
 
   res.json({
+    // Which account this is about: the "Check your email" window acts only on
+    // the one it opened with (Issue #2104).
+    userId: req.user.id,
     email: user.email,
     verified: user.emailVerifiedAt !== null,
     verifiedAt: user.emailVerifiedAt,
   });
 });
+
+/** The address was verified, or changed, between a resend's read and its send (Issue #2104). */
+function answerNotSent(res: Response, outcome: Exclude<VerificationSend, "sent">): void {
+  if (outcome === "verified") res.status(200).json({ status: "verified", message: "Your email is already verified." });
+  else res.status(409).json(memberRefusal("Your email address just changed, so we didn't send a link. Refresh this page and try again."));
+}
 
 // `{ ifNoneOut: true }` is the "Check your email" screen's arrival call
 // (#868): the screen says a link was sent, but only registration and an
@@ -831,13 +751,15 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
       res.status(429).json(memberRefusal("Too many links sent. Try again later."));
       return;
     }
+    let outcome: VerificationSend;
     try {
-      await sendVerificationEmail(userId, user.email);
+      outcome = await sendVerificationEmail(userId, user.email);
     } catch (err) {
       logger.error({ err }, "[auth] Failed to send verification email from the check-email screen");
       res.status(502).json(memberRefusal("We couldn't send the link. Try again in a minute."));
       return;
     }
+    if (outcome !== "sent") { answerNotSent(res, outcome); return; }
     res.status(200).json({ status: "sent", message: "Verification email sent. Please check your inbox." });
     return;
   }
@@ -872,13 +794,15 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
     return;
   }
 
+  let outcome: VerificationSend;
   try {
-    await sendVerificationEmail(userId, user.email);
+    outcome = await sendVerificationEmail(userId, user.email);
   } catch (err) {
     logger.error({ err }, "[auth] Failed to resend verification email");
     res.status(502).json(memberRefusal("We couldn't send the link. Try again in a minute."));
     return;
   }
+  if (outcome !== "sent") { answerNotSent(res, outcome); return; }
 
   res.status(200).json({ message: "Verification email sent. Please check your inbox." });
 });

@@ -316,8 +316,8 @@ async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject"
 }
 
 /**
- * What the development log shows of an email it did not send. An invite's
- * body is its link and the invitee's name (#1600): never logged.
+ * What the development log shows of an unsent email: never an invite's body (its link and
+ * the invitee's name, #1600) or a verification email's (its link signs in, #2104).
  */
 export function wouldHaveSentLogFields(payload: EmailPayload, from: unknown, replyTo: unknown): Record<string, unknown> {
   return {
@@ -325,7 +325,7 @@ export function wouldHaveSentLogFields(payload: EmailPayload, from: unknown, rep
     from,
     replyTo,
     subject: payload.subject,
-    ...(payload.kind === "seed_invite" ? {} : { body: payload.text }),
+    ...(payload.kind === "seed_invite" || payload.kind === "email_verification" ? {} : { body: payload.text }),
   };
 }
 
@@ -943,6 +943,8 @@ export function buildEmailVerificationEmail(verifyUrl: string): Pick<EmailPayloa
     "Verify your email here — link valid for 24 hours:",
     verifyUrl,
     "",
+    "The link signs you in, so keep it to yourself.",
+    "",
     "Didn't sign up? Ignore this and carry on.",
     "",
     "— The Overhype.me Team",
@@ -951,7 +953,7 @@ export function buildEmailVerificationEmail(verifyUrl: string): Pick<EmailPayloa
   const body = `
 <h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">Your Legend<br/>Begins Here.</h1>
 <p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Before we add you to the database of greatness, we need to verify that you're actually you. (Or a reasonable facsimile. We're&nbsp;not&nbsp;picky.)</p>
-<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">Hit the button. This link expires in <strong style="color:#ffffff;">24&nbsp;hours</strong>&nbsp;— unlike your legend, which is&nbsp;forever.</p>
+<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">Hit the button. This link expires in <strong style="color:#ffffff;">24&nbsp;hours</strong>&nbsp;— unlike your legend, which is&nbsp;forever. It signs you in, so keep it to&nbsp;yourself.</p>
 ${ctaButton(verifyUrl, "Verify My Email")}
 ${linkFallback(verifyUrl)}
 ${divider()}

@@ -458,7 +458,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "why-do-i-need-to-verify-my-email",
     "sectionTitle": "Why do I need to verify my email?",
-    "text": "Why do I need to verify my email? Verifying proves the email address is yours. Until you do, the site keeps you on the Check your email screen, though help, support and the legal pages stay open. Click the link in the email we sent you. On the Check your email screen, choose I've clicked the link once you have, or Send the link again if it didn't arrive. Check your spam folder too."
+    "text": "Why do I need to verify my email? Verifying proves the email address is yours. Until you do, the site keeps you on the Check your email screen, though help, support and the legal pages stay open. Click the link in the email we sent you: it signs you in, on any device, so don't share it. The password you chose still works. You can close the Check your email window. If the link didn't arrive, check your spam folder, then choose Send the link again there."
   },
   {
     "doc": "signing-in",

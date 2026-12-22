@@ -181,7 +181,8 @@ router.post("/admin/users/:id/send-verification", requireAdmin, bounded({ params
   const to = pending ?? member.email;
   if (!to) throw new Refusal("They have no email address to send it to.");
   if (!pending && member.emailVerifiedAt) throw new Refusal("Their email is already verified.");
-  await sendVerificationEmail(member.id, to, pending ?? undefined, tx);
+  const outcome = await sendVerificationEmail(member.id, to, pending ?? undefined, tx);
+  if (outcome !== "sent") throw new Refusal(outcome === "verified" ? "Their email is already verified." : "Their email address just changed. Look at it again, then send.");
   await recordMemberAction(tx, { memberId: member.id, actorId: adminId, action: "member_verification_sent", detail: { to, pendingChange: pending !== null, queued: true } });
   return pending ? `A verification email is queued to ${to}, the new address they asked for. Its link works for 24 hours.` : `A verification email is queued to ${to}. Its link works for 24 hours.`;
 }));

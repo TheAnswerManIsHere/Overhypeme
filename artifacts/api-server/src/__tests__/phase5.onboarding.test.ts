@@ -150,6 +150,7 @@ describe("POST /api/users/me/onboarding", () => {
   it("writes every field in one write, clears the draft, and the account can act", async () => {
     const id = await user();
     const sid = await bearer(id);
+    await db.update(usersTable).set({ signupReturnTo: "/facts/7" }).where(eq(usersTable.id, id));
     const app = createApp();
     await request(app).put("/api/users/me/onboarding/draft").set("authorization", `Bearer ${sid}`).send({ pronouns: "they/them" });
     const res = await request(app).post("/api/users/me/onboarding").set("authorization", `Bearer ${sid}`).set("cf-ipcountry", "US").send(COMPLETE);
@@ -166,6 +167,7 @@ describe("POST /api/users/me/onboarding", () => {
       ["product_news", "signup", "default_checked", LIST_WORDING_VERSION],
     ]);
     assert.equal(r.onboardingDraft, null);
+    assert.equal(r.signupReturnTo, null, "the page they signed up from is done with (Issue #2104)");
     const accepted = (await acceptances(id)).map((a) => `${a.document}@${a.version}`).sort();
     assert.deepEqual(accepted, [`privacy@${ACCEPTED.privacy}`, `terms@${ACCEPTED.terms}`]);
     const me = await request(app).get("/api/auth/user").set("authorization", `Bearer ${sid}`);
