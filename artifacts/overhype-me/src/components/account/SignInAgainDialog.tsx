@@ -21,9 +21,9 @@ const PROVIDER_LABEL: Record<ReSignInProvider, string> = { google: "Google", app
  * whole page making the trip.
  */
 export function reSignInWithProvider(provider: ReSignInProvider, returnTo: string): void {
-  const url = (popup: boolean) => `${BASE_URL}api/login/${provider}?returnTo=${encodeURIComponent(returnTo)}${popup ? "&popup=1" : ""}`;
-  const popup = window.open(url(true), "overhype-reauth", "popup,width=480,height=640");
-  if (!popup) pageNavigation.go(url(false));
+  const reSignInUrl = (popup: boolean) => `${BASE_URL}api/login/${provider}?returnTo=${encodeURIComponent(returnTo)}${popup ? "&popup=1" : ""}`;
+  const popup = window.open(reSignInUrl(true), "overhype-reauth", "popup,width=480,height=640");
+  if (!popup) pageNavigation.go(reSignInUrl(false));
 }
 
 export interface SignInAgainDialogProps {
