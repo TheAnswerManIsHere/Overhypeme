@@ -28,6 +28,7 @@
 import { eq, isNull, and, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
+  aiAccountCostsTable,
   aiCostRecordsTable,
   imageGenerationRequestsTable,
   usersTable,
@@ -149,6 +150,23 @@ export function utcDaysBetween(from: string, to: string): string[] {
   return out;
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Say whose submission a ledger row was, in the ledger row's own transaction,
+ * so the two never disagree on an amount and neither writer counts one twice.
+ * The account is held FOR SHARE, as above: an account already gone gets no
+ * row, and a purge waits for this one and then removes it.
+ */
+async function attribute(tx: Tx, sub: Submission, ctx: CostContext, day: string, at: Date): Promise<void> {
+  if (!ctx.accountId) return;
+  const [owner] = await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, ctx.accountId)).for("share");
+  if (!owner) return;
+  await tx.insert(aiAccountCostsTable).values({
+    userId: owner.id, day, attemptId: ctx.attemptId ?? null, costUsd: sub.usd.toFixed(6), funding: ctx.funding, occurredAt: at,
+  });
+}
+
 /**
  * Write one submission with `ctx`. Resolves to whether a row was inserted;
  * throws on a database failure (the detached wrapper counts it). Exported for
@@ -170,7 +188,13 @@ export async function writeSubmission(sub: Submission, ctx: CostContext): Promis
     providerRequestId: sub.providerRequestId ?? null,
   };
   if (ctx.generationRequestId == null) {
-    await db.insert(aiCostRecordsTable).values(values);
+    if (!ctx.accountId) await db.insert(aiCostRecordsTable).values(values);
+    else {
+      await db.transaction(async (tx) => {
+        await tx.insert(aiCostRecordsTable).values(values);
+        await attribute(tx, sub, ctx, values.day, at);
+      });
+    }
     return true;
   }
   const requestId = ctx.generationRequestId;
@@ -196,6 +220,7 @@ export async function writeSubmission(sub: Submission, ctx: CostContext): Promis
       if (!owner) providerRequestId = null; // the account is gone: never re-link it
     }
     await tx.insert(aiCostRecordsTable).values({ ...values, providerRequestId });
+    await attribute(tx, sub, ctx, values.day, at);
     return true;
   });
 }

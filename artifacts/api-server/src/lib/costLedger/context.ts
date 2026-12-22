@@ -6,7 +6,8 @@
  * *Kind of work and who started it*, *What the tripwire counts*; Issue #1435).
  * The context is ambient: a request or a job sets it where it begins, the code
  * doing the work names its kind, and the seam reads it when a submission
- * leaves for a provider. Nothing here identifies a person.
+ * leaves for a provider. The account, where there is one, is kept for its own
+ * daily figure and never reaches the ledger row (Issue #2071).
  *
  * Funding is paid ONLY where a member picture's admission drew a purchased
  * credit; everything else, and anything that cannot be told, is unpaid, so a
@@ -55,6 +56,14 @@ export interface CostContext {
   kind?: CostKind;
   initiator: AiCostInitiator;
   funding: AiCostFunding;
+  /**
+   * The account whose work this is (Issue #2071), an admin's own included.
+   * Never on the ledger row: it is written beside it, for the account's daily
+   * figure. Absent for a visitor, the system and an operator's run.
+   */
+  accountId?: string;
+  /** The member picture a render submission draws, so its cost can be told from a failed picture's. */
+  attemptId?: number;
   /** The image request row a render submission belongs to, so the record and the "already counted" mark commit together. */
   generationRequestId?: number;
   /** The kind is a default (a job queue's, a route group's), not named by the work: a child job does not inherit it. */
@@ -107,10 +116,11 @@ export interface StoredCostContext {
   kind?: CostKind;
   initiator: AiCostInitiator;
   funding: AiCostFunding;
+  accountId?: string;
 }
 
 export function storableCostContext(ctx: CostContext = currentCostContext()): StoredCostContext {
-  return { ...(ctx.kind && !ctx.kindIsDefault ? { kind: ctx.kind } : {}), initiator: ctx.initiator, funding: ctx.funding };
+  return { ...(ctx.kind && !ctx.kindIsDefault ? { kind: ctx.kind } : {}), initiator: ctx.initiator, funding: ctx.funding, ...(ctx.accountId ? { accountId: ctx.accountId } : {}) };
 }
 
 const INITIATORS = new Set<string>(["member", "visitor", "admin", "system"]);
@@ -123,6 +133,7 @@ export function parseStoredCostContext(raw: unknown): StoredCostContext {
     ...(typeof r.kind === "string" && KINDS.has(r.kind) ? { kind: r.kind as CostKind } : {}),
     initiator: typeof r.initiator === "string" && INITIATORS.has(r.initiator) ? (r.initiator as AiCostInitiator) : "system",
     funding: r.funding === "paid" ? "paid" : "unpaid",
+    ...(typeof r.accountId === "string" && r.accountId ? { accountId: r.accountId } : {}),
   };
 }
 
@@ -176,8 +187,8 @@ const ROUTE_DEFAULT_KINDS: Array<[prefix: string, kind: CostKind]> = [
  */
 export function costContextMiddleware() {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    const user = (req as Request & { user?: { isAdmin?: boolean } }).user;
+    const user = (req as Request & { user?: { id?: string; isAdmin?: boolean } }).user;
     const kind = ROUTE_DEFAULT_KINDS.find(([prefix]) => req.originalUrl.startsWith(prefix))?.[1];
-    store.run({ initiator: user ? (user.isAdmin ? "admin" : "member") : "visitor", funding: "unpaid", ...(kind ? { kind, kindIsDefault: true } : {}) }, next);
+    store.run({ initiator: user ? (user.isAdmin ? "admin" : "member") : "visitor", funding: "unpaid", ...(user?.id ? { accountId: user.id } : {}), ...(kind ? { kind, kindIsDefault: true } : {}) }, next);
   };
 }

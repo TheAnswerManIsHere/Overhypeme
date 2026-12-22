@@ -24,7 +24,7 @@ import { and, eq, inArray, like } from "drizzle-orm";
 
 import {
   AI_PAUSE_CONFIG_KEY,
-  AI_UNPAID_LEVEL_CONFIG_KEY,
+  AI_PAUSE_LEVEL_CONFIG_KEY,
   AiPausedError,
   PAUSE_UNCONFIRMED_LIMIT_MS,
   __agePauseCacheForTest,
@@ -49,7 +49,7 @@ import { flushCostWrites } from "../lib/costLedger/record.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __resetHandlersForTest, asyncJobsTick, enqueueJob, registerJobHandler, terminalFailure, AI_PAUSE_RETRY_MS, AI_PAUSE_WAITING } from "../lib/asyncJobs.js";
 
-const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null, trip: null };
+const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null, rearmBaseUsd: null, trip: null };
 const STOPPED: AiPauseState = { ...RUNNING, paused: true, reason: "stop", since: "2099-01-01T00:00:00Z" };
 const QUEUE_PREFIX = "test_ai_pause_";
 
@@ -73,7 +73,7 @@ describe("the pause (launch Phase 11, increment 4)", () => {
     __resetHandlersForTest();
     await flushCostWrites();
     await db.delete(aiCostRecordsTable).where(like(aiCostRecordsTable.endpoint, "tpause-%"));
-    await db.delete(adminConfigTable).where(inArray(adminConfigTable.key, [AI_PAUSE_CONFIG_KEY, AI_UNPAID_LEVEL_CONFIG_KEY]));
+    await db.delete(adminConfigTable).where(inArray(adminConfigTable.key, [AI_PAUSE_CONFIG_KEY, AI_PAUSE_LEVEL_CONFIG_KEY]));
     await db.delete(costLedgerChangesTable).where(and(eq(costLedgerChangesTable.vendor, "ai"), like(costLedgerChangesTable.action, "ai_%")));
     await db.delete(asyncJobsTable).where(like(asyncJobsTable.queue, `${QUEUE_PREFIX}%`));
     __resetPauseCacheForTest();
@@ -99,9 +99,17 @@ describe("the pause (launch Phase 11, increment 4)", () => {
     });
 
     it("today's figure is the re-armed one only on the day a resume set it", () => {
-      const s = { ...RUNNING, rearmDay: "2099-01-01", rearmUsd: 7 };
+      const s = { ...RUNNING, rearmDay: "2099-01-01", rearmUsd: 7, rearmBaseUsd: 2 };
       assert.equal(thresholdFor(s, 5, "2099-01-01"), 7);
       assert.equal(thresholdFor(s, 5, "2099-01-02"), 5);
+    });
+
+    it("a day re-armed under the retired level keeps what had been spent and takes the new level (Issue #2071)", () => {
+      const day = "2099-01-01";
+      const saved = JSON.stringify({ paused: false, reason: null, since: null, rearmDay: day, rearmUsd: 30, trip: null });
+      assert.equal(thresholdFor(parsePauseState(saved), 100, day), 105, "$5 spent at the resume under the $25 default");
+      assert.equal(thresholdFor(parsePauseState(saved, 10), 100, day), 120, "$20 spent, under a level that had been set to $10");
+      assert.equal(thresholdFor(parsePauseState(saved), 100, "2099-01-02"), 100);
     });
 
     it("finds the refusal however deep an SDK wraps it", () => {

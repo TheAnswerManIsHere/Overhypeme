@@ -1,0 +1,47 @@
+-- AI spending by account, increment 1 (docs/plans/PLAN_AI_SPEND_ALERT.md,
+-- approved by David 2026-12-21; Issue #2071). EXPAND only: three new, empty
+-- tables. Nothing existing changes and nothing is backfilled, so account
+-- figures start partway through the day of the deploy.
+--
+-- ai_account_costs: which account caused a submission, written beside its
+--   ai_cost_records row. Kept 35 days; an account's rows go with the account.
+-- ai_spend_alerts: one row per alert, account and UTC day, so each rings once.
+-- ai_deleted_account_returns: one anonymous amount per UTC day.
+--
+-- Row-state matrix: no existing row. Re-run: a no-op (the migration ledger).
+-- Rollback: the previous release never reads these tables; they can stay.
+CREATE TABLE "ai_account_costs" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_account_costs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"user_id" varchar NOT NULL,
+	"day" date NOT NULL,
+	"attempt_id" bigint,
+	"cost_usd" numeric(12, 6) NOT NULL,
+	"funding" varchar(8) NOT NULL,
+	"occurred_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "ai_account_costs_funding_check" CHECK (("funding")::text = ANY (ARRAY[('paid'::character varying)::text, ('unpaid'::character varying)::text]))
+);
+--> statement-breakpoint
+CREATE TABLE "ai_spend_alerts" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_spend_alerts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"day" date NOT NULL,
+	"kind" varchar(20) NOT NULL,
+	"user_id" varchar,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "ai_spend_alerts_once" UNIQUE NULLS NOT DISTINCT("day","kind","user_id"),
+	CONSTRAINT "ai_spend_alerts_shape_check" CHECK ((("kind")::text = 'site_warning'::text) = ("user_id" IS NULL))
+);
+--> statement-breakpoint
+CREATE TABLE "ai_deleted_account_returns" (
+	"day" date PRIMARY KEY NOT NULL,
+	"cost_usd" numeric(14, 6) NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "ai_account_costs" ADD CONSTRAINT "ai_account_costs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "ai_spend_alerts" ADD CONSTRAINT "ai_spend_alerts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+--> statement-breakpoint
+CREATE INDEX "IDX_ai_account_costs_user_day" ON "ai_account_costs" USING btree ("user_id","day");
+--> statement-breakpoint
+CREATE INDEX "IDX_ai_account_costs_day" ON "ai_account_costs" USING btree ("day");
+--> statement-breakpoint
+CREATE INDEX "IDX_ai_spend_alerts_user" ON "ai_spend_alerts" USING btree ("user_id") WHERE "user_id" IS NOT NULL;

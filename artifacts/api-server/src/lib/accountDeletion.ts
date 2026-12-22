@@ -54,6 +54,7 @@ import { aiImageObjectPaths, enlargedPathsSql } from "./objectAccess";
 import { photoEnlargedPathsSql, uploadObjectPaths } from "./enlargements/files";
 import { memeEnlargedPathsSql, memeFilePaths } from "./enlargements/memes";
 import { blankRequestIdsForAccount } from "./costLedger/record";
+import { keepReturnedSpendAtPurge } from "./costLedger/uncovered";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "./billableSubscriptions";
 
 
@@ -792,6 +793,10 @@ async function purgeAccount(userId: string): Promise<void> {
     // racing this purge either committed first and is blanked here, or waits
     // and then finds no account and stores no id.
     await blankRequestIdsForAccount(tx, userId);
+    // Under that same lock: what its failed pictures on bought credits cost
+    // stays in the day's figure, naming nobody (Issue #2071). Its account cost
+    // and alert rows go with the user row.
+    await keepReturnedSpendAtPurge(tx, userId);
 
     // The handle (launch Phase 6, increment 5): held 30 days naming no one, so
     // nobody can take a departed member's address straight away and it

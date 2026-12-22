@@ -1,4 +1,4 @@
-import { pgTable, bigint, varchar, text, numeric, timestamp, date, integer, boolean, index, check, primaryKey, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, bigint, varchar, text, numeric, timestamp, date, integer, boolean, index, check, primaryKey, jsonb, unique } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 
@@ -68,6 +68,66 @@ export const aiCostRecordsTable = pgTable("ai_cost_records", {
 ]);
 
 export type AiCostRecord = typeof aiCostRecordsTable.$inferSelect;
+
+/**
+ * Which account caused a submission, beside its `ai_cost_records` row and in
+ * the same transaction (plan docs/plans/PLAN_AI_SPEND_ALERT.md, Issue #2071).
+ * Kept apart so the ledger above still names nobody, and only as long as a
+ * daily figure needs it (35 days); an account's rows go with the account.
+ *
+ * Whether a row is *uncovered* is worked out when read, never stored: unpaid,
+ * or drawn on a purchased credit that came back because the picture failed
+ * (`picture_return` on `attempt_id`). A cost that lands after the return is
+ * therefore counted with no second write (`costLedger/uncovered.ts`).
+ */
+export const aiAccountCostsTable = pgTable("ai_account_costs", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  /** The UTC day the submission was sent, as its ledger row has it. */
+  day: date("day", { mode: "string" }).notNull(),
+  /** The member picture this submission drew; null for everything else. */
+  attemptId: bigint("attempt_id", { mode: "number" }),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull(),
+  funding: varchar("funding", { length: 8 }).$type<AiCostFunding>().notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("IDX_ai_account_costs_user_day").on(t.userId, t.day),
+  index("IDX_ai_account_costs_day").on(t.day),
+  check("ai_account_costs_funding_check", sql`(${t.funding})::text = ANY (ARRAY[('paid'::character varying)::text, ('unpaid'::character varying)::text])`),
+]);
+
+/** What David's phone is rung for, once a day each: the site's warning, one account's warning, one account's stop. */
+export const AI_SPEND_ALERT_KINDS = ["site_warning", "account_warning", "account_stop"] as const;
+export type AiSpendAlertKind = (typeof AI_SPEND_ALERT_KINDS)[number];
+
+/**
+ * One row per ring, so whichever server or refusal gets there first is the
+ * only one that reports it. Unique with a null account counted as a value:
+ * the site's warning is once a day too.
+ */
+export const aiSpendAlertsTable = pgTable("ai_spend_alerts", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  day: date("day", { mode: "string" }).notNull(),
+  kind: varchar("kind", { length: 20 }).$type<AiSpendAlertKind>().notNull(),
+  /** Null for the whole site. */
+  userId: varchar("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  unique("ai_spend_alerts_once").on(t.day, t.kind, t.userId).nullsNotDistinct(),
+  index("IDX_ai_spend_alerts_user").on(t.userId).where(sql`${t.userId} IS NOT NULL`),
+  check("ai_spend_alerts_shape_check", sql`((${t.kind})::text = 'site_warning'::text) = (${t.userId} IS NULL)`),
+]);
+
+/**
+ * What deleted accounts' failed pictures on purchased credits cost, per UTC
+ * day, naming nobody. Deleting an account removes both records that show such
+ * a cost was uncovered; the purge adds it here first, so an account removed in
+ * the middle of an incident never lowers the site's figure.
+ */
+export const aiDeletedAccountReturnsTable = pgTable("ai_deleted_account_returns", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  costUsd: numeric("cost_usd", { precision: 14, scale: 6 }).notNull(),
+});
 
 /** Permanent daily totals. No identifier: a day's rows are recomputed from detail while the day is open. */
 export const aiCostDailyTotalsTable = pgTable("ai_cost_daily_totals", {

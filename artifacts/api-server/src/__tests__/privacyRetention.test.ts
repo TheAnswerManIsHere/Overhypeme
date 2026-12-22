@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { RETENTION_SCHEDULE } from "@workspace/db/retention-schedule";
 import { PRIVACY_RETENTION_ROWS, OFF_DATABASE_STORES, renderPrivacyRetentionTable } from "@workspace/db/privacy-retention";
-import { SEARCH_HISTORY_RETENTION_DAYS, GENERATION_COST_RETENTION_MONTHS, WEBHOOK_AUDIT_RETENTION_DAYS } from "../lib/dataLifecycle.js";
+import { SEARCH_HISTORY_RETENTION_DAYS, ACCOUNT_SPENDING_RETENTION_DAYS, GENERATION_COST_RETENTION_MONTHS, WEBHOOK_AUDIT_RETENTION_DAYS } from "../lib/dataLifecycle.js";
 import { DELETION_COOLING_OFF_DAYS, NEVER_ONBOARDED_AFTER_DAYS } from "../lib/accountDeletion.js";
 import { GENERATED_OUTPUT_EXPIRY_SECONDS } from "../lib/falRetention.js";
 import { CLASSIFIER_UPLOAD_LIFECYCLE } from "../lib/moderation/nsfwClassifier.js";
@@ -42,7 +42,7 @@ describe("the Privacy page's retention table", () => {
     assert.match(row("Your account"), new RegExp(`${DELETION_COOLING_OFF_DAYS} days after you ask`));
     assert.match(row("An account that never finished signing up"), new RegExp(`${NEVER_ONBOARDED_AFTER_DAYS} days old.*${DELETION_COOLING_OFF_DAYS} days later`));
     assert.equal(row("Your searches"), `${SEARCH_HISTORY_RETENTION_DAYS} days`);
-    assert.match(row("What your pictures cost us"), new RegExp(`^${GENERATION_COST_RETENTION_MONTHS} months`));
+    assert.match(row("What your use of AI costs us, and any alert we get about it"), new RegExp(`^${GENERATION_COST_RETENTION_MONTHS} months.*${ACCOUNT_SPENDING_RETENTION_DAYS} days`));
     assert.match(row("Payment records"), new RegExp(`kept ${WEBHOOK_AUDIT_RETENTION_DAYS} days`));
     assert.match(row("Emails we send you"), /30 days after it was queued\./);
     assert.doesNotMatch(row("Emails we send you"), /except|is kept/, "the purge has no exemption, so the row states none");

@@ -28,7 +28,7 @@
  * @subsystem admin
  */
 
-import { AI_PAUSE_CONFIG_KEY, AI_UNPAID_LEVEL_CONFIG_KEY } from "./costLedger/pause";
+import { AI_PAUSE_CONFIG_KEY, AI_PAUSE_LEVEL_CONFIG_KEY, RETIRED_LEVEL_CONFIG_KEY } from "./costLedger/pause";
 import { READ_ONLY_CONFIG_KEY } from "./readOnlyMode";
 import { RENDER_APPROVAL_AUDIT_KEY } from "./renderApprovalAudit";
 import { ACTIVITY_PASS_SCANNED_TO_KEY, ACTIVITY_PASS_SINCE_KEY } from "./activityPassKeys";
@@ -127,7 +127,7 @@ export function validateLeverValue(
  */
 export const RUNNING_STATE_KEYS: readonly string[] = [
   AI_PAUSE_CONFIG_KEY,
-  AI_UNPAID_LEVEL_CONFIG_KEY,
+  RETIRED_LEVEL_CONFIG_KEY,
   READ_ONLY_CONFIG_KEY,
   RENDER_APPROVAL_AUDIT_KEY,
   SOMEONE_ELSE_CONFIG_KEY,
@@ -140,9 +140,10 @@ export const RUNNING_STATE_KEYS: readonly string[] = [
 /**
  * Running state added after migration 0222, whose kept list `RUNNING_STATE_KEYS` mirrors as it stood: rows the
  * product writes itself, refused by the generic route like the rest. The Activity pass's cutoff and watermark
- * (Phase 17 plan 1, increment 6c; lib/activityPass.ts).
+ * (Phase 17 plan 1, increment 6c; lib/activityPass.ts), and the AI pause figure (Issue #2071), whose
+ * predecessor above is read only to convert a day re-armed under it.
  */
-export const LATER_RUNNING_STATE_KEYS: readonly string[] = [ACTIVITY_PASS_SINCE_KEY, ACTIVITY_PASS_SCANNED_TO_KEY];
+export const LATER_RUNNING_STATE_KEYS: readonly string[] = [ACTIVITY_PASS_SINCE_KEY, ACTIVITY_PASS_SCANNED_TO_KEY, AI_PAUSE_LEVEL_CONFIG_KEY];
 
 // ── Moved into code ──────────────────────────────────────────────────────────
 

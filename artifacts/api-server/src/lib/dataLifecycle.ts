@@ -3,7 +3,8 @@
  * @subsystem accounts-auth
  */
 import { db, usersTable, sessionsTable, emailVerificationTokensTable, passwordResetTokensTable } from "@workspace/db";
-import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable, healthTransitionsTable } from "@workspace/db/schema";
+import { DAY_MS, utcDay } from "./costLedger/record";
+import { aiAccountCostsTable, aiDeletedAccountReturnsTable, aiSpendAlertsTable, searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable, healthTransitionsTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, lt, ne } from "drizzle-orm";
 import { adminMemberView } from "./adminMemberView";
 import { healthRetentionCutoff } from "./healthTransitions";
@@ -41,6 +42,8 @@ export interface RetentionWindowResult {
   invitesExpired: number;
   /** Seed invite addresses cleared: 30 days after expiry or revocation, or once the joined account is gone (0209). */
   inviteAddressesCleared: number;
+  /** Account AI costs, spending alerts and deleted accounts' daily subtotals past their 35 days (0245). */
+  oldAccountSpendingDeleted: number;
   /** Health-transition rows older than 30 days (0228; launch Phase 18, increment 2). */
   oldHealthTransitionsDeleted: number;
 }
@@ -52,12 +55,18 @@ export interface RetentionWindowResult {
 export const SEARCH_HISTORY_RETENTION_DAYS = 90;
 
 /**
- * What a member's pictures cost, in months (David, Q15, 2026-11-18). The
- * spend backstop (budgetGate.ts) sums the rows on record, so a row deleted
- * here stops counting against it. Stated in the retention schedule too, and a
+ * What a member's pictures cost, in months (David, Q15, 2026-11-18). Stated in the retention schedule too, and a
  * test holds the two equal.
  */
 export const GENERATION_COST_RETENTION_MONTHS = 13;
+
+/**
+ * Which account caused which AI cost, and which spending alerts rang, in days
+ * (Issue #2071): only a day's figure and the day before's are ever read, so
+ * this is long enough to look back over a month's incidents and no more.
+ * Stated in the retention schedule too, and a test holds the two equal.
+ */
+export const ACCOUNT_SPENDING_RETENTION_DAYS = 35;
 
 /**
  * Stripe webhook deliveries' audit rows (David, Q15) and the processed-event
@@ -125,6 +134,12 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
   // The health-transition record, 30 days (launch Phase 18, increment 2).
   const oldHealth = await db.delete(healthTransitionsTable).where(lt(healthTransitionsTable.recordedAt, healthRetentionCutoff(now))).returning({ id: healthTransitionsTable.id });
 
+  // Account spending, by its own UTC day (Issue #2071).
+  const spendingCutoff = utcDay(new Date(now.getTime() - ACCOUNT_SPENDING_RETENTION_DAYS * DAY_MS));
+  const oldAccountCosts = await db.delete(aiAccountCostsTable).where(lt(aiAccountCostsTable.day, spendingCutoff)).returning({ id: aiAccountCostsTable.id });
+  const oldSpendAlerts = await db.delete(aiSpendAlertsTable).where(lt(aiSpendAlertsTable.day, spendingCutoff)).returning({ id: aiSpendAlertsTable.id });
+  const oldReturns = await db.delete(aiDeletedAccountReturnsTable).where(lt(aiDeletedAccountReturnsTable.day, spendingCutoff)).returning({ day: aiDeletedAccountReturnsTable.day });
+
   // Resolved payment-check items, 90 days after resolution (launch Phase 10, increment 4).
   const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/state");
   const oldStripeCheckItems = await purgeResolvedStripeCheckItems(now);
@@ -147,6 +162,7 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     releasedHandlesDeleted: releasedHandles.length,
     invitesExpired: invites.invitesExpired,
     inviteAddressesCleared: invites.inviteAddressesCleared,
+    oldAccountSpendingDeleted: oldAccountCosts.length + oldSpendAlerts.length + oldReturns.length,
     oldHealthTransitionsDeleted: oldHealth.length,
   };
 }

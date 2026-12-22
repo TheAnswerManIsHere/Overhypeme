@@ -1716,6 +1716,13 @@
       "when": 1793521000000,
       "tag": "0244_picture_copy_conversion_phase_2",
       "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1793607400000,
+      "tag": "0245_ai_account_spending",
+      "breakpoints": true
     }
   ]
 }

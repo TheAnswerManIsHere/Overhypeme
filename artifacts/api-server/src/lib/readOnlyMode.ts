@@ -5,6 +5,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { adminConfigTable } from "@workspace/db/schema";
+import { isAiStoredPaused } from "./costLedger/pause";
 import { logger } from "./logger";
 import { WORKER_INSTANCE_ID } from "./workerHeartbeats";
 
@@ -73,11 +74,22 @@ export function refreshReadOnly(): Promise<void> {
 }
 
 /**
- * Whether the affected writes are refused right now. Refreshes when the
- * confirmed value is older than the interval. A confirmed value is kept when
- * the refresh fails; with nothing confirmed at all, the answer is "refuse".
+ * Whether the affected writes are refused right now: the switch is on, or AI
+ * is paused for everyone (David, 2026-12-21, Issue #2071: a member who can
+ * make nothing should find a site in maintenance, not one that looks broken).
+ * Worked out here, so everything that asks follows; the pause never writes the
+ * switch, so neither can undo the other.
  */
 export async function isReadOnly(): Promise<boolean> {
+  return (await isSwitchedReadOnly()) || (await isAiStoredPaused());
+}
+
+/**
+ * The switch alone. Refreshes when the confirmed value is older than the
+ * interval. A confirmed value is kept when the refresh fails; with nothing
+ * confirmed at all, the answer is "refuse".
+ */
+async function isSwitchedReadOnly(): Promise<boolean> {
   if (!confirmed || Date.now() - confirmed.confirmedAt >= READ_ONLY_REFRESH_MS) await refreshReadOnly();
   return confirmed ? confirmed.on : true;
 }
@@ -110,8 +122,10 @@ export async function setReadOnly(on: boolean, adminId: string | null): Promise<
 export type ReadOnlyEnforcement = {
   /** The server that answered: each server holds its own copy of the switch. */
   instanceId: string;
-  /** What this server refuses right now. */
+  /** The saved switch, as this server holds it. */
   enforcing: "on" | "off";
+  /** AI is paused for everyone, which makes the site read-only whatever the switch says. */
+  aiPaused: boolean;
   /** ok: confirmed within the interval; stale: the last refresh failed, the last confirmed value holds; unavailable: never confirmed, so writes are refused. */
   status: "ok" | "stale" | "unavailable";
   confirmedAt: string | null;
@@ -121,11 +135,12 @@ export type ReadOnlyEnforcement = {
 
 /** This server's view, for the Operations page. Refreshes first when due. */
 export async function readOnlyEnforcement(): Promise<ReadOnlyEnforcement> {
-  const on = await isReadOnly();
+  const [on, aiPaused] = await Promise.all([isSwitchedReadOnly(), isAiStoredPaused()]);
   const stale = confirmed !== null && (lastFailureAt !== null || Date.now() - confirmed.confirmedAt >= READ_ONLY_REFRESH_MS);
   return {
     instanceId: WORKER_INSTANCE_ID,
     enforcing: on ? "on" : "off",
+    aiPaused,
     status: confirmed === null ? "unavailable" : stale ? "stale" : "ok",
     confirmedAt: confirmed ? new Date(confirmed.confirmedAt).toISOString() : null,
     savedAt: confirmed && confirmed.updatedAt > 0 ? new Date(confirmed.updatedAt).toISOString() : null,
