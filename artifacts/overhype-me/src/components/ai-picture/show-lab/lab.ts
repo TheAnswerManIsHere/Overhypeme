@@ -8,6 +8,8 @@ import { createInputHub, motionNeedsPermission, requestMotion } from "./input";
 import { createHaptics, createSoundBus, type SoundBus } from "./feel";
 import { drawStandIn } from "./picture";
 import { ROSTER } from "./roster";
+import { Score, SCORES } from "./score";
+import { decodeTrack, TrackScore } from "./track";
 import type { LabContext, Sample } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -34,6 +36,13 @@ let motionAnswered = !motionNeedsPermission();
 let letter = ROSTER[0]!.letter;
 let mode: WaitMode = "normal";
 let sample: Sample | null = null;
+let score: Score | TrackScore | null = null;
+/** A music file picked on this device to audition in place of the lab's own score. */
+let track: AudioBuffer | null = null;
+/** Set once the picture is ready and everything is fading to silence. */
+let faded = false;
+/** Seconds from ready to silence: long enough for the closing chord to land. */
+const FADE_OUT_S = 3.2;
 let canvas: HTMLCanvasElement | null = null;
 let ladder: Ladder = createLadder();
 let level: Level = reducedMotion ? 3 : 0;
@@ -55,6 +64,24 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-wait]")) {
   b.setAttribute("aria-pressed", "false");
   b.addEventListener("click", () => { mode = b.dataset.wait as WaitMode; start(); });
 }
+
+// Audition a downloaded track: it is decoded and played on this device only, never uploaded.
+const trackFile = $<HTMLInputElement>("track-file");
+const trackName = $<HTMLElement>("track-name");
+const trackClear = $<HTMLButtonElement>("track-clear");
+trackFile.addEventListener("change", () => {
+  const file = trackFile.files?.[0];
+  if (!file) return;
+  trackName.textContent = "Loading";
+  void decodeTrack(ensureBus().audio, file).then(
+    (buffer) => { track = buffer; trackName.textContent = file.name; trackClear.hidden = false; start(); },
+    () => { trackName.textContent = "That file would not play. Try an MP3 or WAV."; },
+  );
+});
+trackClear.addEventListener("click", () => {
+  track = null; trackFile.value = ""; trackName.textContent = "Lab music"; trackClear.hidden = true;
+  if (running) start();
+});
 
 function ensureBus(): SoundBus {
   if (!bus) {
@@ -86,34 +113,11 @@ invite.addEventListener("click", () => {
 if (motionAnswered) input.startMotion();
 
 // Any touch on the show is a gesture: it (re)starts sound — iPhone can suspend or interrupt the
-// audio session — and a finger lifting off is a moment iPhone lets the page tick a haptic.
+// audio session.
 frameEl.addEventListener("pointerdown", () => { if (running) ensureBus(); }, { capture: true });
-frameEl.addEventListener("pointerup", () => { if (running) haptics.release(); }, { capture: true });
-
-/**
- * iPhone Safari cannot lock rotation in a tab (ScreenOrientation.lock is unsupported on iOS), so a
- * phone turned past landscape would re-lay the page out mid-show. Instead the lab turns itself back
- * upright on the phone: in landscape on a touch screen, the page is counter-rotated so it stays
- * portrait in the hand, and the input hub reads pointers in that frame.
- */
-const mainEl = document.querySelector<HTMLElement>("main")!;
-const touchScreen = window.matchMedia("(pointer: coarse)").matches;
-function holdPortrait() {
-  const raw = (screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0) as number;
-  const angle = ((raw % 360) + 360) % 360;
-  const W = window.innerWidth, H = window.innerHeight;
-  const rot = touchScreen && W > H ? (angle === 90 ? -90 : angle === 270 ? 90 : 0) : 0;
-  if (rot === 0) {
-    mainEl.removeAttribute("style");
-  } else {
-    Object.assign(mainEl.style, {
-      position: "fixed", width: `${H - 24}px`, height: `${W}px`, left: `${(W - (H - 24)) / 2}px`, top: `${(H - W) / 2}px`,
-      transform: `rotate(${rot}deg)`, overflow: "auto", maxWidth: "none", padding: "12px 0",
-    });
-  }
-  input.setRotation(rot);
-}
-holdPortrait();
+// On iPhone the show is touched through a switch label, so every tap ticks (feel.ts).
+if (haptics.surface) frameEl.appendChild(haptics.surface);
+const touchTarget = () => (haptics.surface?.querySelector("label") ?? canvas)!;
 
 function wink(text: string) {
   phrase.textContent = text;
@@ -160,7 +164,7 @@ function mount() {
   teardown();
   canvas = document.createElement("canvas");
   frameEl.insertBefore(canvas, frameEl.firstChild);
-  input.attach(canvas);
+  input.attach(touchTarget());
   if (level >= 3) { sizeCanvas(canvas); return; }
   const entry = ROSTER.find((r) => r.letter === letter)!.entry;
   const b = ensureBus();
@@ -179,18 +183,22 @@ function mount() {
     canvas.remove();
     canvas = document.createElement("canvas");
     frameEl.insertBefore(canvas, frameEl.firstChild);
-    input.attach(canvas);
+    input.attach(touchTarget());
     sizeCanvas(canvas);
   }
 }
 
 function start() {
-  ensureBus();
+  const b = ensureBus();
+  b.open();
+  faded = false;
+  score?.dispose();
+  score = track ? new TrackScore(b.audio, b.music, track) : new Score(b.audio, b.music, SCORES[ROSTER.find((r) => r.letter === letter)!.entry.id]!);
   haptics.haptic(12);
   startNote.hidden = true;
   if (!motionAnswered) invite.hidden = false;
-  for (const b of letters.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.letter === letter));
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-wait]")) b.setAttribute("aria-pressed", String(b.dataset.wait === mode));
+  for (const l of letters.querySelectorAll("button")) l.setAttribute("aria-pressed", String(l.dataset.letter === letter));
+  for (const w of document.querySelectorAll<HTMLButtonElement>("[data-wait]")) w.setAttribute("aria-pressed", String(w.dataset.wait === mode));
   level = reducedMotion ? 3 : 0;
   ladder = createLadder(level);
   input.recenter();
@@ -233,6 +241,13 @@ function tick(nowMs: number) {
     drawStill(canvas, reading.progress, reading.reveal);
   }
 
+  if (!reading.done) score?.update(reading.progress, (nowMs - startMs) / 1000, reading.longWait);
+  else if (!faded) {
+    faded = true;
+    score?.finish();
+    bus?.fadeOut(FADE_OUT_S);
+  }
+
   fill.style.width = `${(reading.progress * 100).toFixed(1)}%`;
   stage.textContent = stageLine(reading);
   if (winkUntil && nowMs > winkUntil) { phrase.textContent = ""; winkUntil = 0; }
@@ -250,13 +265,13 @@ let resizeTimer = 0;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
-    holdPortrait();
     if (!canvas) return;
-    const { w, h, scale } = sizeCanvas(canvas);
-    sample?.resize(w, h, scale);
+    // Turning the phone re-fits the frame but never its shape, so the running show is only
+    // stretched to the new size: re-allocating would wipe the fluid mid-show.
+    if (sample) return;
+    sizeCanvas(canvas);
   }, 120);
 });
-window.addEventListener("orientationchange", () => window.setTimeout(holdPortrait, 50));
 document.addEventListener("visibilitychange", () => {
   if (!bus) return;
   if (document.hidden) void bus.audio.suspend(); else if (running) void bus.audio.resume();
@@ -270,16 +285,27 @@ document.addEventListener("visibilitychange", () => {
   /** Freeze the quality ladder (software-rendered test browsers are slow, not unusable phones). */
   holdLevel() { ladder = { level, tick: () => null, fps: () => 0 } as unknown as Ladder; },
   get level() { return level; },
-  /** Loudness of what the playing sample sends to the sound bus (RMS, before mute), for the scripted lane. */
+  /** Loudness of the whole show (RMS, after the fade, before mute), for the scripted lane. */
   audioLevel(): number {
     if (!bus) return 0;
     const b = bus as SoundBus & { probe?: AnalyserNode };
-    if (!b.probe) { b.probe = b.audio.createAnalyser(); b.probe.fftSize = 2048; b.out.connect(b.probe); }
+    if (!b.probe) { b.probe = b.audio.createAnalyser(); b.probe.fftSize = 2048; b.show.connect(b.probe); }
     const buf = new Float32Array(b.probe.fftSize);
     b.probe.getFloatTimeDomainData(buf);
     let sum = 0;
     for (const v of buf) sum += v * v;
     return Math.sqrt(sum / buf.length);
+  },
+  /** Share of the show's sound energy above `hz`, for the scripted lane's "nothing high-pitched" check. */
+  audioAbove(hz: number): number {
+    // Call audioLevel() first: it attaches the probe.
+    const probe = (bus as (SoundBus & { probe?: AnalyserNode }) | null)?.probe;
+    if (!probe) return 0;
+    const db = new Float32Array(probe.frequencyBinCount);
+    probe.getFloatFrequencyData(db);
+    let above = 0, all = 1e-12;
+    db.forEach((v, i) => { const e = Math.pow(10, v / 10); all += e; if ((i * bus!.audio.sampleRate) / probe.fftSize > hz) above += e; });
+    return above / all;
   },
   get audioState() { return bus ? bus.audio.state : "none"; },
 };
