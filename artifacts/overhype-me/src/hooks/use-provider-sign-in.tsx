@@ -1,8 +1,9 @@
 /**
- * @purpose Starting a Google or Apple sign-in once: the first tap locks every provider button and shows which one is opening, and a page still here afterwards says the sign-in did not finish and lets the person try again. Two overlapping starts replace each other's browser-binding cookie, so only one of them can ever finish.
+ * @purpose Starting a Google or Apple sign-in once: the first tap locks every provider button and shows which one is opening, and a page still here afterwards, or come back to with Back, says the sign-in did not finish and lets the person try again. Two overlapping starts replace each other's browser-binding cookie, so only one of them can ever finish.
  * @subsystem accounts-auth
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { PROVIDER_NAME, type SignInProvider } from "@/components/auth/ProviderIcon";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
@@ -14,16 +15,46 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
  */
 export const PROVIDER_START_HOLD_MS = 10_000;
 
+/** A sign-in this page started: which provider, and whether it opened a popup or left the page. */
+interface Attempt { provider: SignInProvider; popup: boolean }
+
+/** The full-page trip this tab last left on, for a Back that rebuilds the page instead of restoring it. */
+const LEFT_FOR_KEY = "overhype.providerSignInLeftFor";
+
+function noteLeaving({ provider, popup }: Attempt) {
+  try {
+    if (popup) sessionStorage.removeItem(LEFT_FOR_KEY);
+    else sessionStorage.setItem(LEFT_FOR_KEY, provider);
+  } catch { /* No storage: a rebuilt page shows no notice, and its buttons still work. */ }
+}
+
+/** Reads the note once. It counts only when Back or Forward brought this page up. */
+function takeLeftFor(): Attempt | null {
+  try {
+    const provider = sessionStorage.getItem(LEFT_FOR_KEY);
+    sessionStorage.removeItem(LEFT_FOR_KEY);
+    const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (load?.type !== "back_forward") return null;
+    return provider === "google" || provider === "apple" ? { provider, popup: false } : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface ProviderSignIn {
   /** The provider being opened; every provider button is locked while set. */
   opening: SignInProvider | null;
-  /** Set once a start released its hold with this page still showing. */
-  unfinished: { provider: SignInProvider; popup: boolean } | null;
+  /** Set once a start released its hold, or Back returned here, with nobody signed in. */
+  unfinished: Attempt | null;
   /** Runs `go` unless a start is already under way. */
   start: (provider: SignInProvider, go: () => void, popup?: boolean) => void;
 }
 
 export function useProviderSignIn(): ProviderSignIn {
+  const { isAuthenticated, refreshUser } = useAuth();
+  const readAccount = useRef(refreshUser);
+  useEffect(() => { readAccount.current = refreshUser; });
+  const attempt = useRef<Attempt | null>(null);
   // A ref as well as state: two taps can land before React renders the lock.
   const held = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -37,9 +68,21 @@ export function useProviderSignIn(): ProviderSignIn {
   }, []);
 
   useEffect(() => {
-    // Back from the provider's page: the browser may restore this one as it was left, locked.
-    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) release(); };
+    // Back after a start. The sign-in may have worked, and a restored page still
+    // holds what it knew before, so the account is read again before anything is said.
+    const cameBack = async () => {
+      const last = attempt.current;
+      if (!last) return;
+      release();
+      setUnfinished(null);
+      const answered = await readAccount.current();
+      // A tap made during the read is a new attempt, and wins.
+      if (answered && attempt.current === last) setUnfinished(last);
+    };
+    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) void cameBack(); };
     window.addEventListener("pageshow", onPageShow);
+    attempt.current ??= takeLeftFor();
+    void cameBack();
     return () => {
       window.removeEventListener("pageshow", onPageShow);
       clearTimeout(timer.current);
@@ -49,16 +92,19 @@ export function useProviderSignIn(): ProviderSignIn {
   const start = useCallback((provider: SignInProvider, go: () => void, popup = false) => {
     if (held.current) return;
     held.current = true;
+    const started = { provider, popup };
+    attempt.current = started;
+    noteLeaving(started);
     setUnfinished(null);
     setOpening(provider);
     timer.current = setTimeout(() => {
       release();
-      setUnfinished({ provider, popup });
+      setUnfinished(started);
     }, PROVIDER_START_HOLD_MS);
     go();
   }, [release]);
 
-  return { opening, unfinished, start };
+  return { opening, unfinished: isAuthenticated ? null : unfinished, start };
 }
 
 /** A provider button's words: its own label, or "Opening Apple…" while that provider opens. */
@@ -66,7 +112,7 @@ export function ProviderButtonLabel({ provider, opening, children }: { provider:
   return opening === provider ? <BusyLabel>Opening {PROVIDER_NAME[provider]}…</BusyLabel> : <>{children}</>;
 }
 
-/** Said when a start released its hold and this page is still showing. */
+/** Said when a started sign-in has not signed anyone in and this page is showing. */
 export function ProviderSignInNotice({ unfinished }: Pick<ProviderSignIn, "unfinished">) {
   return (
     <div role="status">

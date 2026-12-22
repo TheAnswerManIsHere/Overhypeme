@@ -74,9 +74,10 @@ for real and then hand you to a look-alike site.
 
 Tapping Continue with Google or Apple starts one sign-in: both buttons lock
 and the one you tapped says it is opening, because overlapping attempts get
-in each other's way. If you're still on the page a little later, it says
-you're not signed in yet and you can try again. A Google or Apple
-sign-in that never comes back is recorded for us, with no name or address.
+in each other's way. If you're still on the page a little later, or
+come back to it without having signed in, it says you're not signed in yet
+and you can try again. A Google or Apple sign-in that never comes back is
+recorded for us, with no name or address.
 
 ### Verify, then onboard, then act
 

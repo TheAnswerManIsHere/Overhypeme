@@ -52,9 +52,11 @@ Every journey is bound to the browser that started it (`oauth_pending_states.bro
 The binding is one cookie per browser, so a second start replaces the first's
 and only one of two overlapping journeys can finish. On `/login`, `/signup` and
 `/sign-in/connect` the first tap therefore holds every provider button
-(`hooks/use-provider-sign-in.tsx`) for 10 seconds or until the browser restores
-the page; one still showing then says the sign-in has not finished and lets the
-person try again. A callback deletes its journey's row, so one left to expire
+(`hooks/use-provider-sign-in.tsx`) for 10 seconds; a page still showing then
+says the sign-in has not finished and lets the person try again. Back from the
+provider says the same at once, whether the browser restores the page or
+rebuilds it, but only after a fresh account read finds nobody signed in: a
+restored page still holds what it knew before the trip. A callback deletes its journey's row, so one left to expire
 never came back: `sweepExpiredJourneys` (`routes/auth.ts`) reports it to the
 log and Sentry as `OAuth journeys never finished` (tag `auth:oauth-unfinished`)
 with its provider, start time and kind. Cancelled sign-ins are in that report too.

@@ -3484,7 +3484,7 @@
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Signing in": {
-      "text": "574069b1a140523eeb094bf541443b8db1a219eec8eb5eb2392d2306bcd8cc32",
+      "text": "2db77ff8f7504abead3078c850f0fab072f88fc925b21b1edb3c9c10fcd2c78e",
       "sources": {
         "artifacts/api-server/src/lib/accountEmails.ts": "540350b902c6aaf49fbd2ce991e9c10814828ec8eecd74c702035ad05acd4b68",
         "artifacts/api-server/src/lib/safeReturnTo.ts": "db912dd195532f392e5537db2d69618f68572dd6ef410b8187872a8fa3f753a9",
