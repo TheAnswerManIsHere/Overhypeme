@@ -310,16 +310,16 @@ down.
 
 ## Boundaries & known limitations
 
-- **No member generates anything that costs per render today**, so nothing new
-  reaches a member's spend record: the last such path went with PuLID in
-  launch Phase 4 (ledger [`docs/retired/README.md`](../retired/README.md)),
-  and paid generation returns in Phase 7, on Hypium sold as packs and with
-  membership ([product strategy](../ai-context/product-strategy.md#what-is-paid)). The two spend limitations below
-  describe the record as it stands and the gate as it will run again.
+- **What a member's AI work costs us never limits them.** Each picture, check
+  and Max it is recorded, and no figure per Hypium refuses anyone. One backstop
+  stops a runaway account for the rest of the day: past $10 of AI cost no
+  purchase paid for, or the figure on its Billing tab (*Daily AI stop*), its
+  new AI work waits until tomorrow and its Hypium is untouched. David's phone
+  rings at $5, and again at the stop.
 - **Spend recorded during a past pricing outage is permanently missing, and
   is not reconstructed.** This used to be a live gap: a generation priced from
-  our own cost estimate rather than a real provider rate was checked against
-  the member's budget and then not added to their spend record at all, so
+  our own cost estimate rather than a real provider rate was
+  not added to the member's spend record at all, so
   during an outage the recorded total stopped growing while generating
   continued. That is fixed — an estimated generation is now recorded at the
   estimate, so the running total keeps moving whether or not a real price was

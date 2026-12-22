@@ -188,7 +188,8 @@ Separate screens cover the product's Stripe-facing side: billing
 configuration and plan pricing, the daily check against Stripe (what it
 repaired, what waits on an admin, **Check now** and **Repair from Stripe**),
 what AI work costs (and the pause that stops all paid AI at once, which puts
-the public site in read-only mode until AI is resumed), and a log
+the public site in read-only mode until AI is resumed; it also lists every
+account whose AI work cost $5 or more today with no purchase paying for it), and a log
 of refunds and disputes as they happen — covered in
 [`10-payments-and-membership.md`](./10-payments-and-membership.md#for-the-admin).
 The dashboard's disputes row reads open disputes from Stripe itself, with
@@ -209,8 +210,9 @@ them: each AI step's model, the parameters its requests actually carry, and
 every system prompt, all read from the code. There is no general settings
 page any more: the Configuration page was removed in December 2026, its two
 remaining levers (the payment check's brake and Stripe live mode) moved to
-Billing, and the upload caps and the AI spend per Hy moved into the code
-(the decision log's 2026-12-07 entry). Features is specifically about what each membership tier — including the
+Billing, and the upload caps moved into the code
+(the decision log's 2026-12-07 entry; the AI spend per Hy that moved with them
+is gone). Features is specifically about what each membership tier — including the
 Admin column — is allowed to do: a grid of features against tiers, so
 "can a free user do X" is one clear answer in one place, and the grid
 is part of the site's code, so it changes only with a release and nothing

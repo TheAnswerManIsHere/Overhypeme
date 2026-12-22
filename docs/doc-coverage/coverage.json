@@ -1304,7 +1304,8 @@
       "covers": [
         "artifacts/api-server/src/lib/costLedger/pricing.ts",
         "artifacts/api-server/src/lib/costComputation.ts",
-        "artifacts/api-server/src/lib/budgetGate.ts",
+        "artifacts/api-server/src/lib/memberCosts.ts",
+        "artifacts/api-server/src/lib/costLedger/accountStop.ts",
         "artifacts/api-server/src/lib/membershipSources.ts#nextGraceEpisode",
         "artifacts/api-server/src/lib/membershipState.ts",
         "artifacts/api-server/src/lib/membershipRefresh.ts",
@@ -2765,7 +2766,7 @@
       },
       "ai-context/glossary.md#Background work": {
         "covers": [
-          "artifacts/api-server/src/lib/budgetGate.ts"
+          "artifacts/api-server/src/lib/memberCosts.ts"
         ]
       },
       "ai-context/glossary.md#Community and engagement": {
@@ -2896,7 +2897,7 @@
       "ai-context/membership-entitlements.md": {
         "covers": [
           "artifacts/api-server/src/lib/adminIdentity.ts",
-          "artifacts/api-server/src/lib/budgetGate.ts",
+          "artifacts/api-server/src/lib/memberCosts.ts",
           "artifacts/api-server/src/lib/createMemeRecord.ts",
           "artifacts/api-server/src/lib/credits/historyFill.ts",
           "artifacts/api-server/src/lib/credits/lineFacts.ts",
@@ -3085,7 +3086,7 @@
           "artifacts/api-server/src/lib/aiClients.ts",
           "artifacts/api-server/src/lib/auth.ts",
           "artifacts/api-server/src/lib/bootChecks.ts",
-          "artifacts/api-server/src/lib/budgetGate.ts",
+          "artifacts/api-server/src/lib/memberCosts.ts",
           "artifacts/api-server/src/lib/cacheHeaders.ts",
           "artifacts/api-server/src/lib/clientAddress.ts",
           "artifacts/api-server/src/lib/costLedger/bills.ts",

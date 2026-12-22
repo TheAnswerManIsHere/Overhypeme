@@ -4,14 +4,14 @@
   "digests": [
     "1f12006e77fa7407162108b30a7da069d367a955d348bea0c6855f12db324b09"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/aiSpendKit.ts"
   ],
   "items": {
     "PI-1": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
@@ -51,7 +51,7 @@
     },
     "PI-5": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
@@ -61,7 +61,7 @@
     },
     "PI-6": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
@@ -71,7 +71,7 @@
     },
     "PI-7": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
@@ -81,7 +81,7 @@
     },
     "PI-8": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
@@ -91,7 +91,7 @@
     },
     "PI-9": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
@@ -131,7 +131,7 @@
     },
     "MNC-3": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
@@ -205,7 +205,7 @@
     },
     "MNC-10": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
