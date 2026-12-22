@@ -260,7 +260,10 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
   const x = memeEnlargementsTable;
   const [meme] = await db.select({ id: memesTable.id, slug: memesTable.permalinkSlug, factId: memesTable.factId, watermark: memesTable.watermark, createdById: memesTable.createdById })
     .from(memesTable).where(eq(memesTable.id, row.memeId)).limit(1);
-  const [run] = await db.select({ id: pictureEnlargementsTable.id, enlargedPath: pictureEnlargementsTable.enlargedPath })
+  const [run] = await db.select({
+    id: pictureEnlargementsTable.id, enlargedPath: pictureEnlargementsTable.enlargedPath,
+    intendedWidth: pictureEnlargementsTable.intendedWidth, intendedHeight: pictureEnlargementsTable.intendedHeight,
+  })
     .from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.id, row.enlargementId)).limit(1);
   if (!meme || !run?.enlargedPath || meme.watermark == null || !(await stillEligible(db, row.memeId, row.enlargementId))) {
     return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.gone, "The meme or the picture it was made from is no longer available.");
@@ -330,7 +333,9 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
         bake.captionRuns,
         watermarkId,
         { watermark: meme.watermark !== false, madeWithAi: isAiDrawnSource(bake.imageSource) },
-        { maxPixels: ENLARGEMENT_MAX_PIXELS },
+        // Placed at the planned size, the source's own ratio: SeedVR2 stretches the picture to sides it
+        // rounds up (`returnedSize`), and drawn at that ratio the meme's framing would move (Issue #2073).
+        { maxPixels: ENLARGEMENT_MAX_PIXELS, ...(run.intendedWidth && run.intendedHeight ? { pictureSize: { width: run.intendedWidth, height: run.intendedHeight } } : {}) },
       ),
     );
     bytes = finished.bytes;
