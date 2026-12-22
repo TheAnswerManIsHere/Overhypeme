@@ -18,7 +18,23 @@ async function lockAccount(tx: Tx, userId: string): Promise<{ email: string | nu
 }
 
 /**
- * Saves the change and its link together, with the rest of the profile save.
+ * Ends every unused email-change link the account has, whichever address each
+ * went to. The caller holds the account's lock. The links are deleted, not
+ * marked used, since a used link answers "already verified". Sign-up links,
+ * which name no new address, are untouched.
+ */
+async function endUnusedChangeLinks(tx: Tx, userId: string): Promise<void> {
+  await tx.delete(emailVerificationTokensTable).where(and(
+    eq(emailVerificationTokensTable.userId, userId),
+    isNotNull(emailVerificationTokensTable.pendingEmail),
+    isNull(emailVerificationTokensTable.usedAt),
+  ));
+}
+
+/**
+ * Saves the change and its link together, with the rest of the profile save,
+ * and ends the links of every earlier request, so only the newest request can
+ * change the address (Issue #2089).
  * Answers the address the account has at that moment, or null when the
  * account is gone.
  */
@@ -30,6 +46,7 @@ export async function startEmailChange(
   return db.transaction(async (tx) => {
     const account = await lockAccount(tx, userId);
     if (!account) return null;
+    await endUnusedChangeLinks(tx, userId);
     await tx.insert(emailVerificationTokensTable).values({ userId, tokenHash: link.tokenHash, expiresAt: link.expiresAt, pendingEmail: link.newEmail });
     await tx.update(usersTable).set({ ...otherUpdates, pendingEmail: link.newEmail }).where(eq(usersTable.id, userId));
     return { currentEmail: account.email };
@@ -75,21 +92,14 @@ export async function confirmEmailChange(link: { id: number; userId: string }): 
 
 /**
  * Cancels the waiting change and ends every unused email-change link the
- * account has, whichever address each went to: an earlier request's link works
- * until it is used, so leaving one would leave the change possible. The links
- * are deleted, not marked used, since a used link answers "already verified".
- * Sign-up links, which name no new address, are untouched. Answers the
- * account's address afterwards, or null when the account is gone.
+ * account has, resent ones included. Answers the account's address afterwards,
+ * or null when the account is gone.
  */
 export async function cancelEmailChange(userId: string): Promise<{ cancelled: boolean; email: string | null } | null> {
   return db.transaction(async (tx) => {
     const account = await lockAccount(tx, userId);
     if (!account) return null;
-    await tx.delete(emailVerificationTokensTable).where(and(
-      eq(emailVerificationTokensTable.userId, userId),
-      isNotNull(emailVerificationTokensTable.pendingEmail),
-      isNull(emailVerificationTokensTable.usedAt),
-    ));
+    await endUnusedChangeLinks(tx, userId);
     if (account.pendingEmail === null) return { cancelled: false, email: account.email };
     await tx.update(usersTable).set({ pendingEmail: null }).where(eq(usersTable.id, userId));
     return { cancelled: true, email: account.email };

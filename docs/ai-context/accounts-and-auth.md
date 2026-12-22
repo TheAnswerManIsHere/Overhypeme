@@ -425,7 +425,7 @@ the server stays the judge.
 `POST /users/me/email-change/cancel`: no password, sign-in or second press,
 since it only keeps the address the account has. It clears `pendingEmail` and
 **deletes every unused email-change link the account has**, whichever address
-each went to, because an earlier request's link works until it is used.
+each went to, resent ones included.
 Deleted, not marked used: a used link answers "already verified", a missing
 one answers invalid or expired. Sign-up links (no `pendingEmail`) are
 untouched, no mail is sent, and the hourly request allowance is neither used
@@ -436,9 +436,15 @@ works too. **The ordering rule** (`artifacts/api-server/src/lib/emailChange.ts`)
 resending, confirming and cancelling each take the account's row lock first
 and the links after, and confirming re-reads its link under that lock and
 uses it up in the same transaction, so whichever comes first wins whole. A
-new path that makes or consumes a change link takes the same lock. A second
-request still leaves the first address's link working until the change is
-cancelled or that link is used.
+new path that makes or consumes a change link takes the same lock.
+
+**A new request ends the earlier ones** (Issue #2089; David, 2026-12-22).
+`startEmailChange` deletes the account's unused change links in the
+transaction that saves the new one, so only the newest request's link can
+change the address, the same address asked for again included. A resend is
+not a request: it adds a link and ends none. A request that is refused, or
+whose save fails, ends nothing; once saved, the earlier links stay dead even
+if its email never arrives, and Resend sends another.
 
 Part 2 of Issue #1717 (the
 register and sign-in answers that tell whether an address has an account)
