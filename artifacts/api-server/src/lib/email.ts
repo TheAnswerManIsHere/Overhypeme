@@ -316,9 +316,8 @@ async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject"
 }
 
 /**
- * What the development log shows of an email it did not send. An invite's
- * body is its link and the invitee's name (#1600), and a verification email's
- * is a link that signs its holder in (#2104): neither is ever logged.
+ * What the development log shows of an unsent email: never an invite's body (its link and
+ * the invitee's name, #1600) or a verification email's (its link signs in, #2104).
  */
 export function wouldHaveSentLogFields(payload: EmailPayload, from: unknown, replyTo: unknown): Record<string, unknown> {
   return {
