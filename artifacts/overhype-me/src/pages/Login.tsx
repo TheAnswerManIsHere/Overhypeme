@@ -19,7 +19,8 @@ import { track } from "@/lib/analytics";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { lastSignInMethod, type LastSignInMethod } from "@/lib/lastSignIn";
-import { ProviderIcon } from "@/components/auth/ProviderIcon";
+import { ProviderIcon, type SignInProvider } from "@/components/auth/ProviderIcon";
+import { ProviderButtonLabel, ProviderSignInNotice, useProviderSignIn } from "@/hooks/use-provider-sign-in";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { INVITE_REQUIRED_CODE } from "@/lib/inviteOnly";
 import { InviteRequired, useInviteRegistration } from "@/components/account/InviteGate";
@@ -287,29 +288,19 @@ export default function Login() {
     }
   };
 
-  const handleGoogleLogin = () => {
-    const returnTo = encodeURIComponent(getFromParam() ?? "/");
+  const providerSignIn = useProviderSignIn();
+  const handleProviderLogin = (provider: SignInProvider) => {
+    const url = `/api/login/${provider}?returnTo=${encodeURIComponent(getFromParam() ?? "/")}`;
     if (isMobileDevice()) {
-      window.location.href = `/api/login/google?returnTo=${returnTo}`;
+      providerSignIn.start(provider, () => { window.location.href = url; });
     } else {
-      window.open(
-        `/api/login/google?returnTo=${returnTo}&popup=1`,
-        "_blank",
-        "width=600,height=700,menubar=no,toolbar=no",
-      );
-    }
-  };
-
-  const handleAppleLogin = () => {
-    const returnTo = encodeURIComponent(getFromParam() ?? "/");
-    if (isMobileDevice()) {
-      window.location.href = `/api/login/apple?returnTo=${returnTo}`;
-    } else {
-      window.open(
-        `/api/login/apple?returnTo=${returnTo}&popup=1`,
-        "_blank",
-        "width=600,height=700,menubar=no,toolbar=no",
-      );
+      providerSignIn.start(provider, () => {
+        window.open(
+          `${url}&popup=1`,
+          "_blank",
+          "width=600,height=700,menubar=no,toolbar=no",
+        );
+      }, true);
     }
   };
 
@@ -495,23 +486,30 @@ export default function Login() {
               variant="outline"
               size="md"
               className="w-full gap-2"
-              onClick={handleGoogleLogin}
+              disabled={providerSignIn.opening !== null}
+              onClick={() => handleProviderLogin("google")}
             >
-              <ProviderIcon provider="google" />
-              CONTINUE WITH GOOGLE
-              <LastUsedBadge method="google" last={lastUsed} />
+              <ProviderButtonLabel provider="google" opening={providerSignIn.opening}>
+                <ProviderIcon provider="google" />
+                CONTINUE WITH GOOGLE
+                <LastUsedBadge method="google" last={lastUsed} />
+              </ProviderButtonLabel>
             </Button>
 
             <Button
               variant="outline"
               size="md"
               className="w-full gap-2"
-              onClick={handleAppleLogin}
+              disabled={providerSignIn.opening !== null}
+              onClick={() => handleProviderLogin("apple")}
             >
-              <ProviderIcon provider="apple" />
-              CONTINUE WITH APPLE
-              <LastUsedBadge method="apple" last={lastUsed} />
+              <ProviderButtonLabel provider="apple" opening={providerSignIn.opening}>
+                <ProviderIcon provider="apple" />
+                CONTINUE WITH APPLE
+                <LastUsedBadge method="apple" last={lastUsed} />
+              </ProviderButtonLabel>
             </Button>
+            <ProviderSignInNotice unfinished={providerSignIn.unfinished} />
           </div>
           </>)}
 
