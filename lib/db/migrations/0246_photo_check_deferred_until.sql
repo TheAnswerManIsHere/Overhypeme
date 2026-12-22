@@ -1,1 +1,11 @@
-ALTER TABLE "upload_image_metadata" ADD COLUMN "subject_check_deferred_until" timestamp with time zone;
+-- One account's daily AI stop, increment 2 (docs/plans/PLAN_AI_SPEND_ALERT.md,
+-- approved by David 2026-12-21; Issue #2071). EXPAND only: one nullable column
+-- the previous release never reads.
+--
+-- subject_check_deferred_until: when a photo's check, put back because its
+--   account's AI work is stopped, runs again. Null for every existing row.
+--
+-- Row-state matrix: no existing row changes. Re-run: IF NOT EXISTS, since
+-- Replit's publish may add the column before this runs.
+-- Rollback: a deferred check reads as failed there, and Check again works.
+ALTER TABLE "upload_image_metadata" ADD COLUMN IF NOT EXISTS "subject_check_deferred_until" timestamp with time zone;
