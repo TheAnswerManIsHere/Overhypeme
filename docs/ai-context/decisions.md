@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-22 · A finished sign-up lands on the home page (Issue #2104)
+
+- **Decision:** when set-up ends, a new member lands on the home page, not their profile. A sign-up that started from a page still returns to that page (Issue #1203, Q6). A confirmed change of email address goes back to the profile, where it was made.
+- **Why:** David: *"once their account is fully set up, they should land on the home page, not their profile page."*
+- **Accepted:** only the profile shows the "Email address verified successfully!" notice, so a sign-up no longer sees it.
+- **Reference:** `artifacts/overhype-me/src/lib/safe-return-to.ts`; [`accounts-and-auth.md`](./accounts-and-auth.md), *Email verification*.
+- **Revisit if:** new members need a first step other than the home page.
+
 ### 2026-12-22 · The "Verify your email" link signs you in, and only a password reset ends a sign-up's ways in (Issue #2104)
 
 - **Decision:** a sign-up's verification link verifies the address and signs its holder in, on any browser, with no password and no extra button. The sign-up's password and its Google or Apple sign-ins stay, there and at a first Google or Apple sign-in to an account never verified. A password reset ends all of them only while the address was never verified; after that it ends the password and every session, and connected sign-ins stay. "Check your email" has no "I've clicked the link" button and changes by itself.
