@@ -126,7 +126,9 @@
     "acceptance/newestEmailChangeLink.spec.ts": {
       "lane": "parallel",
       "reason": "Each test signs in as its own seeded account copy, which no other spec in the job uses, and finds its mail by its own addresses.",
-      "jobs": ["acceptance-auth"]
+      "jobs": [
+        "acceptance-auth"
+      ]
     },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
