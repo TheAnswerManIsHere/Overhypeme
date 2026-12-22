@@ -4,12 +4,12 @@
   "digests": [
     "122f5f49bc4f6dd57ca2229b440fa03dbae63c0ec2ab8669a1867cd9670816a6"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [],
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
@@ -19,7 +19,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",

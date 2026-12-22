@@ -1,7 +1,8 @@
 /**
- * Cancelling a pending email change (Issue #2083; plan PLAN_CANCEL_EMAIL_CHANGE.md).
+ * Cancelling a pending email change (Issue #2083; plan PLAN_CANCEL_EMAIL_CHANGE.md)
+ * and replacing one with a new request (Issue #2089; plan PLAN_NEWEST_EMAIL_CHANGE_LINK.md).
  *
- * @purpose Proves, through the real app stack and database, that after a cancellation no link created before it can change the address, whichever way it overlaps with a confirmation, a request, a member's resend or an admin's; that it touches no sign-up link and no other account, uses no request allowance and queues no mail; and who may cancel.
+ * @purpose Proves, through the real app stack and database, that after a cancellation no link created before it can change the address, whichever way it overlaps with a confirmation, a request, a member's resend or an admin's; that it touches no sign-up link and no other account, uses no request allowance and queues no mail; who may cancel; and that after a new request is saved, and only then, no earlier request's link can change the address, on the same overlaps.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
@@ -15,6 +16,7 @@ import { and, eq, like, sql } from "drizzle-orm";
 
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
+import { startEmailChange } from "../lib/emailChange.js";
 import { READ_ONLY_CONFIG_KEY, __resetReadOnlyForTests, setReadOnly } from "../lib/readOnlyMode.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { waitForLockWaiters } from "./helpers/lockWaiters.js";
@@ -50,6 +52,10 @@ async function link(userId: string, pendingEmail: string | null): Promise<string
   return raw;
 }
 
+async function markUsed(raw: string): Promise<void> {
+  await db.update(emailVerificationTokensTable).set({ usedAt: new Date() }).where(eq(emailVerificationTokensTable.tokenHash, createHash("sha256").update(raw).digest("hex")));
+}
+
 /** A change to `to` waiting on the account, with its link. */
 async function waiting(m: Member, to = address()): Promise<{ to: string; raw: string }> {
   await db.update(usersTable).set({ pendingEmail: to }).where(eq(usersTable.id, m.id));
@@ -60,6 +66,7 @@ const cancel = (m: Member, accountId = m.id) => request(app).post(CANCEL).set("a
 const open = (raw: string) => request(app).get("/api/auth/verify-email").query({ token: raw });
 const change = (m: Member, to: string) => request(app).patch("/api/users/me").set("authorization", m.auth).send({ email: to });
 const resend = (m: Member) => request(app).post("/api/auth/resend-verification").set("authorization", m.auth);
+const adminResend = (admin: Member, m: Member) => request(app).post(`/api/admin/users/${m.id}/send-verification`).set("authorization", admin.auth).send({});
 
 async function account(m: Member) {
   const [row] = await db.select({ email: usersTable.email, pendingEmail: usersTable.pendingEmail }).from(usersTable).where(eq(usersTable.id, m.id));
@@ -141,7 +148,7 @@ describe("POST /users/me/email-change/cancel", () => {
     const m = await member();
     const signUp = await link(m.id, null);
     const used = await link(m.id, address());
-    await db.update(emailVerificationTokensTable).set({ usedAt: new Date() }).where(eq(emailVerificationTokensTable.tokenHash, createHash("sha256").update(used).digest("hex")));
+    await markUsed(used);
     await waiting(m);
     const other = await member();
     const theirs = await waiting(other);
@@ -290,16 +297,121 @@ describe("a cancellation overlapping another step", () => {
 
   it("an admin's resend, on either side of a cancel, leaves no working link", async () => {
     const admin = await member({ isAdmin: true });
-    const send = (m: Member) => request(app).post(`/api/admin/users/${m.id}/send-verification`).set("authorization", admin.auth).send({});
     const a = await member();
     await waiting(a);
-    const [sent] = await inOrder(a, () => send(a), () => cancel(a));
+    const [sent] = await inOrder(a, () => adminResend(admin, a), () => cancel(a));
     assert.equal(sent.status, 200);
     assert.equal((await links(a)).length, 0);
     const b = await member();
     await waiting(b);
-    const [, refused] = await inOrder(b, () => cancel(b), () => send(b));
+    const [, refused] = await inOrder(b, () => cancel(b), () => adminResend(admin, b));
     assert.notEqual(refused.status, 200);
     assert.equal((await links(b)).length, 0);
+  });
+});
+
+describe("a new email-change request", () => {
+  const destinations = async (m: Member) => (await links(m)).map((l) => l.pendingEmail);
+
+  it("ends every unused link from earlier requests, and leaves sign-up, used and other accounts' links alone", async () => {
+    const m = await member();
+    const signUp = await link(m.id, null);
+    const used = await link(m.id, address());
+    await markUsed(used);
+    const older = await link(m.id, address());
+    const { to: first, raw } = await waiting(m);
+    const resent = await link(m.id, first);
+    const other = await member();
+    const theirs = await waiting(other);
+    const to = address();
+    assert.equal((await change(m, to)).status, 200);
+    for (const l of [older, raw, resent]) refusedAsDead(await open(l));
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: to });
+    assert.equal((await links(m)).length, 3, "the sign-up link, the used one and the new one");
+    assert.equal((await open(signUp)).status, 200);
+    assert.equal((await open(theirs.raw)).status, 200);
+    assert.equal((await account(other)).email, theirs.to);
+  });
+
+  it("for the same address ends the earlier link too", async () => {
+    const m = await member();
+    const { to, raw } = await waiting(m);
+    assert.equal((await change(m, to)).status, 200);
+    refusedAsDead(await open(raw));
+    assert.deepEqual(await destinations(m), [to]);
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: to });
+  });
+
+  it("ends nothing when it is refused", async () => {
+    const taken = await member();
+    const m = await member();
+    const { to, raw } = await waiting(m);
+    assert.equal((await change(m, taken.email)).status, 409);
+    const malformed = await request(app).patch("/api/users/me").set("authorization", m.auth).send({ email: "not an address" });
+    assert.equal(malformed.status, 400);
+    const sid = await createSession({ user: { id: m.id } as unknown as SessionData["user"], access_token: "t", signedInAt: Date.now() - 60 * 60 * 1000 } as SessionData, m.id);
+    assert.equal((await change({ ...m, auth: `Bearer ${sid}` }, address())).status, 401);
+    assert.equal((await account(m)).pendingEmail, to);
+    assert.equal((await open(raw)).status, 200);
+    assert.equal((await account(m)).email, to);
+  });
+
+  it("ends nothing when it cannot be saved", async () => {
+    const m = await member();
+    const { to, raw } = await waiting(m);
+    // The new link is refused by the database, after the earlier links were ended in the same transaction.
+    const unsaveable = { tokenHash: randomBytes(32).toString("hex"), expiresAt: null as unknown as Date, newEmail: address() };
+    await assert.rejects(startEmailChange(m.id, unsaveable, {}));
+    assert.equal((await account(m)).pendingEmail, to);
+    assert.equal((await open(raw)).status, 200);
+  });
+
+  it("then an earlier link's confirmation already in flight: the link changes nothing", async () => {
+    const m = await member();
+    const { raw } = await waiting(m);
+    const to = address();
+    const [requested, confirmed] = await inOrder(m, () => change(m, to), () => open(raw));
+    assert.equal(requested.status, 200);
+    refusedAsDead(confirmed);
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: to });
+  });
+
+  it("after an earlier link's confirmation: that address stands and the new change waits", async () => {
+    const m = await member();
+    const { to: first, raw } = await waiting(m);
+    const to = address();
+    const [confirmed, requested] = await inOrder(m, () => open(raw), () => change(m, to));
+    assert.equal(confirmed.status, 200);
+    assert.equal(requested.status, 200);
+    assert.deepEqual(await account(m), { email: first, pendingEmail: to });
+  });
+
+  it("and another at once: only the later one's link is left", async () => {
+    const m = await member();
+    const [a, b] = [address(), address()];
+    await inOrder(m, () => change(m, a), () => change(m, b));
+    assert.equal((await account(m)).pendingEmail, b);
+    assert.deepEqual(await destinations(m), [b]);
+  });
+
+  it("after a resend in flight, the member's or an admin's: the resent link goes too", async () => {
+    const admin = await member({ isAdmin: true });
+    for (const send of [resend, (m: Member) => adminResend(admin, m)]) {
+      const m = await member();
+      await waiting(m);
+      const to = address();
+      const [sent] = await inOrder(m, () => send(m), () => change(m, to));
+      assert.equal(sent.status, 200);
+      assert.deepEqual(await destinations(m), [to]);
+    }
+  });
+
+  it("then a resend already in flight: both links are for the new address", async () => {
+    const m = await member();
+    await waiting(m);
+    const to = address();
+    const [, resent] = await inOrder(m, () => change(m, to), () => resend(m));
+    assert.equal(resent.status, 200);
+    assert.deepEqual(await destinations(m), [to, to]);
   });
 });
