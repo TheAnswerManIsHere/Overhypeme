@@ -70,6 +70,12 @@ export interface DeliveryCheck {
   failureSource: (env: DeliveryEnvironment) => AlertSource | null;
   /** The alert raised by production's health evaluation when the check has stopped producing judgements. */
   stoppedSource: AlertSource;
+  /**
+   * Whose fault a failure is. "elsewhere" never makes this site's verdict
+   * unhealthy: the check raises its own alert, and the uptime check's "site
+   * down" is kept for this site. A check that has stopped is always this site's.
+   */
+  failureIsOf: "this_site" | "elsewhere";
 }
 
 export const DELIVERY_CHECKS: readonly DeliveryCheck[] = [
@@ -79,6 +85,7 @@ export const DELIVERY_CHECKS: readonly DeliveryCheck[] = [
     runsHere: () => !stripeIsTheDouble(),
     failureSource: (env) => (env === "production" ? "canary_production" : "canary_development"),
     stoppedSource: "canary_stopped_production",
+    failureIsOf: "this_site",
   },
   {
     id: "dev_webhook_probe",
@@ -87,6 +94,7 @@ export const DELIVERY_CHECKS: readonly DeliveryCheck[] = [
     // The probe's alerts depend on what it read; see probe.ts.
     failureSource: () => null,
     stoppedSource: "probe_stopped",
+    failureIsOf: "elsewhere",
   },
 ];
 

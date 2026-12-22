@@ -91,7 +91,9 @@ All of it is readable without a log. In order:
 2. **Nothing is silently failing**: `https://overhype.me/api/health/alerts` is
    200. This is the address the uptime check calls; a 503 means a job lane, a
    recurring task, a stuck job or the Stripe comparison is unhealthy, or could
-   not be judged, or a Stripe delivery check is failing or has stopped.
+   not be judged, or this site's own Stripe delivery check is failing, or a
+   delivery check has stopped. The development site being unreachable never
+   makes it 503; that rings its own alert.
 3. **The Operations page** (`/admin/operations`): every lane and recurring
    task healthy, the Stripe comparison healthy, read-only mode off, no new
    entry under recent incidents since the publish, and no unexplained entry

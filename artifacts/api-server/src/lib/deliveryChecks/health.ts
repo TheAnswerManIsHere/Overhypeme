@@ -3,8 +3,10 @@
  * @subsystem operations
  *
  * Operations watch, Phase 1 (plan `PLAN_OPS_CANARY.md`, "The canary part of
- * the health verdict"). Unhealthy when a check is failing (an unverified
- * destination inventory is a failure) or overdue. The live-mode refusal and a
+ * the health verdict"). Unhealthy when this site's own check is failing (an
+ * unverified destination inventory is a failure) or any check is overdue. A
+ * failing knock on the development site is development's fault, rings its own
+ * alert, and never makes production unhealthy. The live-mode refusal and a
  * development attempt interrupted by sleep are neither. **Waking is not
  * stalling**: a check has until `wakeAllowanceEnds` after this process started to
  * produce its first judgement, so time a development app spent asleep never
@@ -13,7 +15,7 @@
  */
 import { reportOperationalAlert, type AlertSource } from "../operationalAlerts";
 import { readCheckRecords, type DeliveryCheckResult } from "./record";
-import { DELIVERY_CHECKS, DELIVERY_THRESHOLD_MS, OVERDUE_AFTER_MS, WAKE_ALLOWANCE_MS, deliveryEnvironment, hourStart, type DeliveryCheckId, type DeliveryEnvironment } from "./table";
+import { DELIVERY_CHECKS, DELIVERY_THRESHOLD_MS, OVERDUE_AFTER_MS, WAKE_ALLOWANCE_MS, deliveryCheck, deliveryEnvironment, hourStart, type DeliveryCheckId, type DeliveryEnvironment } from "./table";
 
 export interface CanaryCheckHealth {
   id: DeliveryCheckId;
@@ -105,7 +107,11 @@ export async function canaryHealth(deps: Partial<CanaryHealthDeps> = {}): Promis
   };
 }
 
-export const canaryHealthy = (h: CanaryHealth): boolean => h.checks.every((c) => !c.failing && !c.overdue);
+/** Failing, and the fault is this site's: what the verdict, its public count and its recorded reason all read. */
+export const failsThisSite = (c: Pick<CanaryCheckHealth, "id" | "failing">): boolean =>
+  c.failing && deliveryCheck(c.id).failureIsOf === "this_site";
+
+export const canaryHealthy = (h: CanaryHealth): boolean => h.checks.every((c) => !failsThisSite(c) && !c.overdue);
 
 /** Checks this process has already named as stopped, so a stall rings once per episode (a restart may ring it again). */
 const stoppedNamed = new Set<DeliveryCheckId>();

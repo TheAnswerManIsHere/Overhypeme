@@ -131,6 +131,36 @@ describe("sentry.ts beforeSend filter", () => {
   });
 });
 
+describe("sentry.ts drops what an email link scanner's visit reports", () => {
+  // As recorded in all six production reports of 2026-12-19 to 2026-12-21 that carried it.
+  const SCANNER_LINE = { category: "console", level: "info", message: "antifingerprint not defined yet. will try and handle event after its ready..." };
+  const cutout = () => ({ message: "Face cut-out not drawn: image-failed", tags: { cutout_failure: "image-failed" } });
+  const rejection = () => ({ exception: { values: [{ type: "UnhandledRejection", value: "Non-Error promise rejection captured with value: Object Not Found Matching Id:6, MethodName:update, ParamCount:4" }] } });
+
+  it("sends nothing for the rest of the visit once the scanner's console line is seen", async () => {
+    const { hooks } = await loadSentry(false);
+    hooks.beforeBreadcrumb({ ...SCANNER_LINE });
+    for (let i = 0; i < 150; i++) hooks.beforeBreadcrumb({ category: "fetch", data: { url: "/api/config" } });
+    expect(hooks.beforeSend(cutout())).toBeNull();
+    expect(hooks.beforeSend(rejection())).toBeNull();
+  });
+
+  it("still sends the same reports from a visit without that line", async () => {
+    const { hooks } = await loadSentry(false);
+    hooks.beforeBreadcrumb({ category: "console", level: "info", message: "ready" });
+    hooks.beforeBreadcrumb({ category: "fetch", data: { url: "/api/config" } });
+    expect(hooks.beforeSend(cutout())).not.toBeNull();
+    expect(hooks.beforeSend(rejection())).not.toBeNull();
+  });
+
+  it("reads only the console: the same words anywhere else change nothing", async () => {
+    const { hooks } = await loadSentry(false);
+    hooks.beforeBreadcrumb({ ...SCANNER_LINE, category: "ui.click" });
+    hooks.beforeBreadcrumb({ category: "console", level: "info", message: `someone wrote: ${SCANNER_LINE.message}` });
+    expect(hooks.beforeSend(cutout())).not.toBeNull();
+  });
+});
+
 describe("sentry.ts beforeSendTransaction filter", () => {
   it("scrubs token from request.url in beforeSendTransaction", async () => {
     const { hooks } = await loadSentry(false);
