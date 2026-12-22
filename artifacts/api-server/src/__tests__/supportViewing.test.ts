@@ -300,6 +300,7 @@ describe("rule 2: only allow-listed reads", () => {
       ["POST", "/api/copyright/counter-notice", { token: "x" }],
       ["POST", "/api/users/me/search-history", { q: "x" }],
       ["POST", "/api/activity-feed/mark-read"],
+      ["POST", "/api/users/me/email-change/cancel", { accountId: member }],
       ["PATCH", "/API/Users/Me", { displayName: "Changed" }],
       ["GET", "/api/users/me/provider-picture-offer"],
     ];

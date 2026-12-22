@@ -4,12 +4,12 @@
   "digests": [
     "e75e42fe3e53b2c7157952164044388f2dad8e9e77764964d117c7c911bbf024"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [],
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
@@ -19,7 +19,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
@@ -29,7 +29,7 @@
     },
     "PI-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
@@ -79,7 +79,7 @@
     },
     "MNC-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
@@ -89,7 +89,7 @@
     },
     "MNC-6": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",

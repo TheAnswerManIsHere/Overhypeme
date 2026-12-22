@@ -1765,7 +1765,7 @@
     "help/signing-in.md#My verification or reset link didn't work": {
       "text": "934c5e0c2375afc8662d1973769f7dec79d24ae50c26ddc5bfe251fabc490c67",
       "sources": {
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification": "3bfd3d018ad8301bb5ca2e9289668bed7f2a17f965f4717939a06139d036153d",
+        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification": "3d55a38ac1f0c3e408798983d5ff86d38a30c295b618edecf3fdebc3543018c1",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/verify-email": "6f4f367ba40d29b9fe945d10205a314a8b63d7a255bf9e14d9f23a43fd348aa9",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx": "b1247d7268bbc34daacaa84bf84405536267854b78eea578c93eee66669651de",
@@ -1786,7 +1786,7 @@
       "text": "aba66a5e99ca25698750882e85a6753acae8d52cfd444ac55702ec7bd6fa0e85",
       "sources": {
         "artifacts/api-server/src/lib/verifiedAccount.ts": "a4c42f8285fcd01277199147830f94364929b3b971b2d1ec1591ba10d2763ceb",
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification": "3bfd3d018ad8301bb5ca2e9289668bed7f2a17f965f4717939a06139d036153d",
+        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification": "3d55a38ac1f0c3e408798983d5ff86d38a30c295b618edecf3fdebc3543018c1",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx": "b1247d7268bbc34daacaa84bf84405536267854b78eea578c93eee66669651de",
         "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "acd830a1aade383c93fead455dde0d90adbfb9b72036cd8d74aa77b9fdbf7f57"
       }
@@ -1856,10 +1856,10 @@
       }
     },
     "help/your-profile.md#How do I change my name, pronouns or email?": {
-      "text": "48b010f8ef3bf4e09caa27133e0df44f00e92034c3cc40dcf099ef08a309cf3b",
+      "text": "8a08b10c3289b3b0d867c25fe305483ecf762cc6da3e7a8fbf3a12b2f9cf4fff",
       "sources": {
-        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "40d25862f70de81ba782fc735138ede9e0629e4f80794fcbe121659a22d5318e",
-        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "cc10fbe8d4e805535e17544c42dd6fde691e2760ce4c12b8cf354e88927dc468",
+        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "c664abaf7b5c1ba8dc0cddcec6f960cfcde43d6c968cfc99c47bf6859a7fde58",
+        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "f8ff00f54cbd3fff119544bd470478ab03666a5b82a6ac891ebe69ccc76b62d6",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "bbb7ffc6b58467bf4a69ce7132243f9802ca50638fd8845b5d8945b3896937da",
         "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "d32116962207ed989d68f482251d14c83506726c277aeda21205a09388f849e3"
       }
@@ -1923,7 +1923,7 @@
     "help/your-profile.md#_intro": {
       "text": "0e9d33ccd2ea7b7150c45f8a2d002c2c8787c828fba7ee9ff0a711ac41f6883c",
       "sources": {
-        "artifacts/overhype-me/src/pages/Profile.tsx": "17a1f5c9c60ed5370366408ef4553b5f943c9755e3f6135a3210936528ff2add"
+        "artifacts/overhype-me/src/pages/Profile.tsx": "84332d63746c9f8f46b520b4025de29b693423e7496bf40b1d8a1d3c3bb5781c"
       }
     },
     "legal/copyright.md#Our designated agent": {
@@ -2310,7 +2310,7 @@
     "manual/1-personalization-and-grammar.md#How it works > For the reader": {
       "text": "8e2206e50c02a7f8bd1b7cef5096ebc262097970489f136e9178d9787f7e681f",
       "sources": {
-        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "40d25862f70de81ba782fc735138ede9e0629e4f80794fcbe121659a22d5318e",
+        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "c664abaf7b5c1ba8dc0cddcec6f960cfcde43d6c968cfc99c47bf6859a7fde58",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
         "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal": "f908675d1e8d61942968d7ca7a15581e07bcde33ed472efc845eab769bb5aa89",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "a9f56251714e35c564161733244846de6024b7638489b45c38a6d41f43a08e43",
@@ -2520,7 +2520,7 @@
         "artifacts/api-server/src/routes/auth.ts#POST /auth/toggle-admin-mode": "9613089a42218ea2e5adc52e185d76baec038abdea51b1192f5b70e95d12dc39",
         "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "0e52d87d0af0378dd801f70ca89a7ff0f73640dd3b45c9e63168a93f67d87e62",
         "artifacts/overhype-me/src/components/layout/AccountMenu.tsx": "56914b7e237516f7f9432a5439365c37f20c01837dc8be139120c8d727eab739",
-        "artifacts/overhype-me/src/pages/Profile.tsx": "17a1f5c9c60ed5370366408ef4553b5f943c9755e3f6135a3210936528ff2add"
+        "artifacts/overhype-me/src/pages/Profile.tsx": "84332d63746c9f8f46b520b4025de29b693423e7496bf40b1d8a1d3c3bb5781c"
       }
     },
     "manual/11-admin-console.md#How it works > Managing people": {
@@ -3485,7 +3485,7 @@
     "manual/9-accounts-and-auth.md#How it works > Signing in": {
       "text": "e388bb2576ffeb30a34b926e206b970d7612ae91ffd824f1e97cd5e903bc66ea",
       "sources": {
-        "artifacts/api-server/src/lib/accountEmails.ts": "fd2f8767e0d288d8541047b89fee6968eeb7f61c6863f8b2498bfb1a67c1e25f",
+        "artifacts/api-server/src/lib/accountEmails.ts": "65f02f2960a0dab27a3993de98657a1552c2102a60e61d2fcf2eb31c796a8a19",
         "artifacts/api-server/src/lib/safeReturnTo.ts": "db912dd195532f392e5537db2d69618f68572dd6ef410b8187872a8fa3f753a9",
         "artifacts/api-server/src/lib/seedInvites.ts#admitBySeedInvite": "5629e00c21fb2539850f9264e7e7f42cdc09782a1c17b61479624e566bc9e68e",
         "artifacts/api-server/src/lib/signInIdentities.ts#resolveProviderSignIn": "4f3c9cd66bc367467e28d3659fb423fb6afbbbd452c2cb78fe436b15800690ec",

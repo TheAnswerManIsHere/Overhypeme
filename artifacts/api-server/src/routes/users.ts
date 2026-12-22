@@ -21,15 +21,16 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import {
   factsTable, hashtagsTable, factHashtagsTable,
-  reactionsTable, searchHistoryTable, usersTable, emailVerificationTokensTable,
+  reactionsTable, searchHistoryTable, usersTable,
   userGenerationCostsTable, uploadImageMetadataTable,
 } from "@workspace/db/schema";
 import { getViewerReactions, holdsCounted, reactionFields, ownsItem } from "../lib/reactions";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
-import crypto from "crypto";
 import { sendEmail, buildEmailChangeVerificationEmail, buildEmailChangeRequestedEmail } from "../lib/email";
+import { VERIFY_TTL_MS, newLinkToken } from "../lib/accountEmails";
+import { cancelEmailChange, startEmailChange } from "../lib/emailChange";
 import bcrypt from "bcryptjs";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { hasConnectProof } from "../lib/signInIdentities";
@@ -355,9 +356,8 @@ router.patch("/users/me", async (req: Request, res: Response) => {
 
   // nsfwModeEnabled is withdrawn (launch Phase 5, S13): ignored if sent.
 
-  let emailVerificationPending = false;
-  /** The address the account had when a change was requested, told about it (Issue #1717). */
-  let oldAddress: string | null = null;
+  /** The address asked for, saved with the rest of the profile. */
+  let newEmail: string | null = null;
 
   if (email !== undefined) {
     if (typeof email !== "string" || !email.includes("@")) {
@@ -382,7 +382,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       return;
     }
     const [account] = await db
-      .select({ email: usersTable.email, passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
+      .select({ passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
       .from(usersTable)
       .where(eq(usersTable.id, userId))
       .limit(1);
@@ -414,45 +414,52 @@ router.patch("/users/me", async (req: Request, res: Response) => {
       res.status(409).json(memberRefusal("Email is already in use"));
       return;
     }
-    oldAddress = account.email && account.email !== emailNormalized ? account.email : null;
+    newEmail = emailNormalized;
+  }
 
-    // Store as pendingEmail and send verification
-    updates.pendingEmail = emailNormalized;
-
-    const rawToken = crypto.randomBytes(32).toString("hex");
-    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-    await db.insert(emailVerificationTokensTable).values({
-      userId,
-      tokenHash,
-      expiresAt,
-      pendingEmail: emailNormalized,
-    });
-
-    const verifyUrl = `${getSiteBaseUrl()}/verify-email?token=${rawToken}`;
-    const emailContent = buildEmailChangeVerificationEmail(emailNormalized, verifyUrl);
-    sendEmail({ to: emailNormalized, kind: "email_change_verification", ...emailContent }).catch((err) => {
+  if (newEmail) {
+    const link = newLinkToken();
+    const saved = await startEmailChange(userId, {
+      newEmail,
+      tokenHash: link.hash,
+      expiresAt: new Date(Date.now() + VERIFY_TTL_MS),
+    }, updates);
+    if (!saved) { res.status(401).json({ error: "Unauthorized" }); return; }
+    const verification = buildEmailChangeVerificationEmail(newEmail, `${getSiteBaseUrl()}/verify-email?token=${link.raw}`);
+    sendEmail({ to: newEmail, kind: "email_change_verification", ...verification }).catch((err) => {
       logger.error({ err }, "[users] Failed to send email change verification");
     });
-
-    emailVerificationPending = true;
-  }
-
-  if (emailVerificationPending && oldAddress) {
-    // The address the account has now is told, so an owner whose signed-in
-    // browser someone else is using hears of it before the link is opened.
-    const notice = buildEmailChangeRequestedEmail(updates.pendingEmail as string, `${getSiteBaseUrl()}/profile`);
-    sendEmail({ to: oldAddress, kind: "email_change_requested", ...notice }).catch((err) => {
-      logger.error({ err }, "[users] Failed to send the email change notice to the current address");
-    });
-  }
-
-  if (Object.keys(updates).length > 0) {
+    // The address the account has now is told (Issue #1717), so an owner whose
+    // signed-in browser someone else is using hears of it before the link is opened.
+    if (saved.currentEmail && saved.currentEmail !== newEmail) {
+      const notice = buildEmailChangeRequestedEmail(newEmail, `${getSiteBaseUrl()}/profile`);
+      sendEmail({ to: saved.currentEmail, kind: "email_change_requested", ...notice }).catch((err) => {
+        logger.error({ err }, "[users] Failed to send the email change notice to the current address");
+      });
+    }
+  } else if (Object.keys(updates).length > 0) {
     await db.update(usersTable).set(updates).where(eq(usersTable.id, userId));
   }
 
-  res.json({ success: true, emailVerificationPending });
+  res.json({ success: true, emailVerificationPending: newEmail !== null });
+});
+
+// POST /users/me/email-change/cancel — the member changed their mind (Issue
+// #2083). It asks for no fresh proof, since it only keeps the address the
+// account already has. `accountId` is the account whose notice was pressed: it
+// can refuse the cancellation, after a sign-in as someone else in another tab,
+// and never chooses the account.
+router.post("/users/me/email-change/cancel", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const parsed = z.strictObject({ accountId: z.string().min(1).max(128) }).safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "accountId is required" }); return; }
+  if (parsed.data.accountId !== req.user.id) {
+    res.status(409).json(memberRefusal("You're signed in to a different account now, so no email change was cancelled.", { code: "ACCOUNT_CHANGED" }));
+    return;
+  }
+  const outcome = await cancelEmailChange(req.user.id);
+  if (!outcome) { res.status(401).json({ error: "Unauthorized" }); return; }
+  res.json(outcome);
 });
 
 router.patch("/users/me/notifications", async (req: Request, res: Response) => {
