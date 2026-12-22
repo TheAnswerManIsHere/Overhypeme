@@ -110,3 +110,32 @@ describe("SignInConnect — no new account without a followed invite (#1816)", (
     });
   }
 });
+
+describe("SignInConnect — both password fields have an eye", () => {
+  function showsAndHides(field: HTMLInputElement) {
+    fireEvent.change(field, { target: { value: "hunter22" } });
+    expect(field.type).toBe("password");
+    const calls = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field.type).toBe("text");
+    expect(field.value).toBe("hunter22");
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(field.type).toBe("password");
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  }
+
+  it("signing in first", async () => {
+    pendingFor("google");
+    render(<SignInConnect />);
+    fireEvent.click(await screen.findByTestId("sign-in-connect-existing"));
+    showsAndHides((await screen.findByLabelText("Password")) as HTMLInputElement);
+  });
+
+  it("confirming on an account already signed in", async () => {
+    fetchMock.mockImplementation((url: string) => url === "/api/invite/held"
+      ? json({ held: true })
+      : json({ provider: "google", email: "alex@example.com", expiresAt: new Date(Date.now() + 600_000).toISOString(), signedIn: { email: "me@example.com", needsPassword: true } }));
+    render(<SignInConnect />);
+    showsAndHides((await screen.findByLabelText("Your Overhype.me password")) as HTMLInputElement);
+  });
+});

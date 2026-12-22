@@ -13,6 +13,13 @@
 
 ---
 
+### 2026-12-22 · Every password field has an eye that shows what is typed (Issue #2105)
+
+- **Decision:** wherever Overhype.me asks a person to type a password, for whatever reason, the field has an eye button on its right that shows the password as they type and hides it again. It starts hidden.
+- **Why:** David: *"Anytime we ask for a user to type a password into Overhype.me, for whatever reason, there should always be an eyeball icon on the right that allows them to show their password as they type."* Three of the eleven fields had none: *One Last Step* on the email link, and both fields of *Connect Google or Apple*.
+- **Reference:** `artifacts/overhype-me/src/components/ui/PasswordInput.tsx`; `src/__tests__/passwordEye.guard.test.ts` fails a field without one.
+- **Revisit if:** passwords are retired for passkeys.
+
 ### 2026-12-21 · The AI spending limit alerts David and never blocks a member, save one runaway account for a day (Issue #2071; Q2: 1)
 
 - **Decision:** the per-Hypium block (30 cents of recorded cost per credit ever granted) is gone, and no limit on what an account's Hypium costs replaces it. AI cost no purchase paid for is *uncovered* spending, counted per UTC day. **The site:** past $25 David's phone rings and AI keeps running; past $100 (settable on the Costs page) AI pauses for everyone and the public site goes into the existing read-only mode, with its maintenance banner, until AI is resumed. The stop by hand does the same. **One account:** at $5 the phone rings; at $10, or its member sheet's own figure, its new AI work stops until the next UTC day and the phone rings again. Hypium is never touched by any of it, administrators are exempt from the account figures, and a spending figure that cannot be worked out refuses nobody.

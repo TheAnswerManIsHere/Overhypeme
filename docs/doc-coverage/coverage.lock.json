@@ -1770,7 +1770,7 @@
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/verify-email": "6f4f367ba40d29b9fe945d10205a314a8b63d7a255bf9e14d9f23a43fd348aa9",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx": "b1247d7268bbc34daacaa84bf84405536267854b78eea578c93eee66669651de",
         "artifacts/overhype-me/src/pages/ResetPassword.tsx": "b6b2cefd70300accd112bfe6327e51f043acb406fce0d8048da17bdffef9a918",
-        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "acd830a1aade383c93fead455dde0d90adbfb9b72036cd8d74aa77b9fdbf7f57"
+        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "fd784a5585210d72393c52870e2bafe4c91652acfb3cb80d0e4c0ee2ec9a6123"
       }
     },
     "help/signing-in.md#Why am I asked \"Already have an account?\"": {
@@ -1779,7 +1779,7 @@
         "artifacts/api-server/src/routes/auth.ts#GET /auth/pending-identity": "3c86f274d7a762a932e68a5e08658373ecbba52d0f3bedd7d9b034fb6a6a5e3e",
         "artifacts/api-server/src/routes/auth.ts#POST /auth/pending-identity/connect": "ec1a1c14fe62ada94f5d18c795bd20937a8953a74812477b25802a3dbc141940",
         "artifacts/api-server/src/routes/auth.ts#POST /auth/pending-identity/create": "bde3755d3f1ff3e214c2287c727ea21f1c6cad9fd5796868a33a8198c2581d50",
-        "artifacts/overhype-me/src/pages/SignInConnect.tsx": "e37c248a0ff68b5242cdac79811d7578af935b5d5883e8c8395fbe6a99d9bba7"
+        "artifacts/overhype-me/src/pages/SignInConnect.tsx": "e5d761efc69241fac5926f3a8d89cc8e822e11351bd0ba6368cdb26d49f62e53"
       }
     },
     "help/signing-in.md#Why do I need to verify my email?": {
@@ -1788,7 +1788,7 @@
         "artifacts/api-server/src/lib/verifiedAccount.ts": "a4c42f8285fcd01277199147830f94364929b3b971b2d1ec1591ba10d2763ceb",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification": "3d55a38ac1f0c3e408798983d5ff86d38a30c295b618edecf3fdebc3543018c1",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx": "b1247d7268bbc34daacaa84bf84405536267854b78eea578c93eee66669651de",
-        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "acd830a1aade383c93fead455dde0d90adbfb9b72036cd8d74aa77b9fdbf7f57"
+        "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "fd784a5585210d72393c52870e2bafe4c91652acfb3cb80d0e4c0ee2ec9a6123"
       }
     },
     "help/signing-in.md#_intro": {
