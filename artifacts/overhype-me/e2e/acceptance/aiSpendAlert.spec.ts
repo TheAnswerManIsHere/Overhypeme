@@ -400,7 +400,9 @@ test("a refused picture takes no Hypium, and one being drawn when its account is
     await resumeAi(david);
 
     // Taken, then stopped while the engine draws: the finished picture cannot be checked, so it ends.
+    // This photo's own check runs first, at its usual price: the dear one is the next photo's.
     await chooseNewPhoto(page);
+    await expect(page.getByTestId("ai-picture-confirm")).toBeEnabled(SOON);
     setAi({ drawMs: 9_000, usd: { photoCheck: 10.5 } });
     await startDrawing(page);
     await expect.poll(() => hypium(page), SOON).toBe(0);
