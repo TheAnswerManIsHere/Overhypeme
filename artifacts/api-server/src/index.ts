@@ -455,7 +455,7 @@ function scheduleCostLedger() {
       {
         id: "ai_tripwire",
         run: async () => {
-          await (await import("./lib/costLedger/pause")).runTripwire();
+          await (await import("./lib/costLedger/pause")).runSpendCheck();
         },
         failureMessage: "[aiPause] the tripwire could not run",
       },

@@ -9,7 +9,7 @@ import { getFalApiKey } from "../falClient";
 import { logger } from "../logger";
 import { gateMemberCall } from "./spend";
 import { recordCost } from "../budgetGate";
-import { withCostKind, type CostKind } from "../costLedger/context";
+import { withCostContext, type CostKind } from "../costLedger/context";
 
 type OutputCheckOutcome =
   | { outcome: "pass" }
@@ -56,7 +56,9 @@ export async function checkMemberPictureOutput(args: {
     return { outcome: "pass" };
   }
   await gateMemberCall(args.userId, { endpointId: DEFAULT_NSFW_ENDPOINT, estimatedCostUsdPerCall: CLASSIFIER_CALL_USD });
-  const decision = await withCostKind(args.costKind ?? "member_picture", () => classify(args.imageUrl));
+  // Uncovered whoever paid for the picture (Issue #2071): a check is the site's
+  // own cost, counted against the account whose picture it is.
+  const decision = await withCostContext({ kind: args.costKind ?? "member_picture", funding: "unpaid", accountId: args.userId }, () => classify(args.imageUrl));
   // Refused before it was sent: nothing was paid, and nothing passes unchecked.
   if (decision.outcome === "paused") return { outcome: "paused" };
   if (decision.outcome !== "error") {

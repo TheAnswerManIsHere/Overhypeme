@@ -287,7 +287,7 @@ export default function AdminCosts() {
           <p className="text-xs text-muted-foreground">Recording began on {data.firstRecordedDay}; days before it have no AI figure.</p>
         )}
 
-        {/* The AI pause: the stop, the tripwire, its level (increment 4) */}
+        {/* The AI pause: the stop, the warning, the pause figure (increment 4) */}
         <AiPausePanel />
 
         {/* Headline */}
@@ -364,8 +364,8 @@ export default function AdminCosts() {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Nobody paid for {usd(data.ai.unpaidUsd)} of it (free Hypium, free accounts, visitors, the system's own jobs and admin work);
-            purchased Hypium paid for {usd(data.ai.paidUsd)}.
+            By how the work was funded when it was sent: no purchase funded {usd(data.ai.unpaidUsd)} (free Hypium, checks, Max its, the site's own jobs and admin work);
+            purchased Hypium funded {usd(data.ai.paidUsd)}. A failed picture whose Hypium was returned stays in the second figure here, and counts as uncovered against the pause above.
           </p>
         </section>
 

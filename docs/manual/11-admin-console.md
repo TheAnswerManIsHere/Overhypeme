@@ -90,8 +90,12 @@ bottom:
   recorded, and the heading says so.
 - **A Seed invites tile** — invites sent, joined, not yet opened, and joined
   and submitted a fact (see *Seed invites* below).
-- **Email counts and spending today** — today's AI spend, unpaid spend
-  against the pause's tripwire, and the month so far.
+- **Email counts and spending today** — today's AI spend, today's
+  *uncovered* spend (AI cost no purchase paid for) against the figure that
+  pauses AI, and the month so far. The Costs page has both figures: past $25
+  in a day David's phone rings and AI keeps running; past the pause figure
+  ($100 unless changed there) AI stops for everyone and the public site goes
+  read-only, with the maintenance banner, until AI is resumed on that page.
 
 The page re-reads itself while it is open and says when it last did. It
 shows counts, ages and links only — never the content of a child-safety
@@ -183,7 +187,8 @@ self-contained piece, so removing it after launch is a deletion.
 Separate screens cover the product's Stripe-facing side: billing
 configuration and plan pricing, the daily check against Stripe (what it
 repaired, what waits on an admin, **Check now** and **Repair from Stripe**),
-what AI work costs (and the pause that stops all paid AI at once), and a log
+what AI work costs (and the pause that stops all paid AI at once, which puts
+the public site in read-only mode until AI is resumed), and a log
 of refunds and disputes as they happen — covered in
 [`10-payments-and-membership.md`](./10-payments-and-membership.md#for-the-admin).
 The dashboard's disputes row reads open disputes from Stripe itself, with
@@ -231,7 +236,8 @@ engines themselves are settled ([decisions.md](../ai-context/decisions.md#2026-1
 A handful of screens exist purely to keep an eye on things running in
 the background: the health of the [job queues](../ai-context/glossary.md#async-job-queue) that do async work, the
 outbound email queue, and Operations — whether each alert source is
-healthy, the incidents still open, read-only mode, and a test alert to
+healthy, the incidents still open, read-only mode (its switch, and whether an
+AI pause is keeping the site read-only by itself), and a test alert to
 David's phone. Operations also shows the **Stripe delivery checks**: every
 hour each environment sends one harmless test event through Stripe and
 checks that Stripe's own signed delivery reached the site, and production

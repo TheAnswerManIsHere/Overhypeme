@@ -218,7 +218,7 @@ async function submitAndCollect(req: DrawRequest): Promise<DrawOutcome> {
   let vendorRequestId: string;
   try {
     // The cost record and this row's "already counted" mark commit together (launch Phase 11).
-    vendorRequestId = await withCostContext({ generationRequestId: rowId }, () => renderFal().submit(req.endpointId, req.input, jobAbortSignal()));
+    vendorRequestId = await withCostContext({ generationRequestId: rowId, ...(req.enlargementId == null ? { attemptId: req.attemptId } : {}) }, () => renderFal().submit(req.endpointId, req.input, jobAbortSignal()));
   } catch (err) {
     rethrowIfOwnershipLost(err);
     // fal answered with an error, so it did not accept the request: nothing to

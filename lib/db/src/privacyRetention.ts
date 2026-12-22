@@ -203,11 +203,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["search_history"],
   },
   {
-    information: "What your pictures cost us",
-    howLong: "13 months, and removed when your account is deleted",
+    information: "What your use of AI costs us, and any alert we get about it",
+    howLong: "13 months for each picture, and 35 days for everything else. Both are removed when your account is deleted",
     // The AI cost record's detail (launch Phase 11) is held to this promise
     // and shorter: 120 days, and its request id removed at the purge.
-    covers: ["user_generation_costs", "ai_cost_records"],
+    covers: ["user_generation_costs", "ai_cost_records", "ai_account_costs", "ai_spend_alerts"],
   },
   {
     information: "Payment records",

@@ -79,6 +79,7 @@ import {
 import type { EngineFallbackRecord } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import { deliverMemberPicture, isMemberPicture, isReturnedPicture, markReturnedPictureFailed, PictureReturnedError, RETURNED_MESSAGE, returnUndeliveredPicture } from "./memberPictures/settlement";
+import { withCostContext } from "./costLedger/context";
 import { gateMemberCall, MemberSpendRefusedError, recordEngineRequestCost } from "./memberPictures/spend";
 import { LATE_AFTER_RETURN_ERROR_CODE, OUTPUT_REFUSED_ERROR_CODE } from "./memberPictures/failures";
 import { AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE, isAiPaused } from "./costLedger/pause";
@@ -423,7 +424,8 @@ export const imageGenerationHandler: JobHandler = {
     const memberPicture = isMemberPicture(attempt) && attempt.userId != null;
     let drawn: Awaited<ReturnType<typeof drawOrCollect>>;
     try {
-    drawn = await drawOrCollect({
+    // Whose picture it is, whoever queued this run: a recovery has no request behind it.
+    drawn = await withCostContext(memberPicture ? { accountId: attempt.userId! } : {}, () => drawOrCollect({
       attemptId: p.attemptId,
       endpointId: engine.endpointId,
       input: falInput,
@@ -448,7 +450,7 @@ export const imageGenerationHandler: JobHandler = {
           memberPhoto: isMemberPicture(attempt),
         });
       },
-    });
+    }));
     } catch (err) {
       return endIfSpendRefused(p.attemptId, err);
     }

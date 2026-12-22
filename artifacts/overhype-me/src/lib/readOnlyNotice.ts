@@ -18,6 +18,8 @@ export const READ_ONLY_EXPLANATION =
 export const READ_ONLY_ADMIN_WARNING =
   "The site is paused for the public. Admin changes still save. If you're about to restore the database or run a repair, stop: changes made now can be lost or collide.";
 
+/** Added to the admin warning while paid AI work is paused, before the link to the Costs page (PLAN_AI_SPEND_ALERT.md, PI-10). */
+export const READ_ONLY_ADMIN_AI_PAUSED = "Paid AI work is paused, which keeps the site read-only until you";
 
 type Listener = (on: boolean) => void;
 
@@ -149,6 +151,26 @@ export async function fetchReadOnlyFlag(): Promise<boolean | null> {
     return typeof body.readOnlyMode === "boolean" ? body.readOnlyMode : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Read the switch and show what it says. A failed read keeps what is known; one
+ * contradicting this tab's own recent save is held off (Issue #1114, `applyReadOnlyRead`).
+ */
+export async function refreshReadOnlyNotice(): Promise<void> {
+  const flag = await fetchReadOnlyFlag();
+  if (flag !== null) applyReadOnlyRead(flag);
+}
+
+/** Whether paid AI work is paused, for an admin's screen; false when it cannot be read (or this admin may not). */
+export async function fetchAiPaused(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/admin/costs/pause", { credentials: "include" });
+    if (!res.ok) return false;
+    return ((await res.json()) as { state?: { paused?: unknown } }).state?.paused === true;
+  } catch {
+    return false;
   }
 }
 

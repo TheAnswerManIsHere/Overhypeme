@@ -30,7 +30,8 @@ import {
 import { codeVersion } from "../codeVersion";
 import { logger } from "../logger";
 import { WORKER_INSTANCE_ID } from "../workerHeartbeats";
-import { withCostContext, type CostKind } from "./context";
+import { fundingOfPicture } from "../credits/pictures";
+import { withCostContext, type CostContext, type CostKind } from "./context";
 import { intendedSize } from "../enlargements/recipe";
 import { falSubmissionCost } from "./pricing";
 import { ADVISORY_LOCK_KEYS } from "../advisoryLockKeys";
@@ -199,11 +200,6 @@ const ACTOR_INITIATOR: Record<string, AiCostInitiator> = {
 };
 
 /**
- * Give every image request that reached fal, or may have, a cost row when the
- * live write never landed. Funding cannot be read back here, so the repair
- * records unpaid: a fault errs towards the tripwire.
- */
-/**
  * A "Max it" request names a factor, not a size: the repair prices it at the size the run was making (M8,
  * D3): its planned output, or for a run from before the plan was stored, the original's size the run
  * recorded before it submitted times its factor. Undefined for any other request.
@@ -217,6 +213,27 @@ async function enlargementOutputSize(runId: number | null): Promise<{ width: num
   return intendedSize({ width: run.w, height: run.h }, Number(run.factor));
 }
 
+/**
+ * What a repaired request's cost is recorded under. A member picture's funding
+ * is read back from the lot it drew, by the rule its admission used, so a
+ * repair never counts a paying member's delivered picture as uncovered (Issue
+ * #2071); its return, if it failed, is read later like any other. Anything
+ * whose funding cannot be told stays unpaid: a fault errs towards the tripwire.
+ */
+async function repairedAttribution(row: { producer: string; actorUserId: string | null; attemptId: number | null }): Promise<Pick<CostContext, "funding" | "accountId" | "attemptId">> {
+  const picture = row.producer === "product_render" ? row.attemptId : null;
+  const members = row.producer === "product_render" || row.producer === "picture_enlargement";
+  return {
+    funding: picture != null ? await fundingOfPicture(picture, db) : "unpaid",
+    ...(members && row.actorUserId ? { accountId: row.actorUserId } : {}),
+    ...(picture != null ? { attemptId: picture } : {}),
+  };
+}
+
+/**
+ * Give every image request that reached fal, or may have, a cost row when the
+ * live write never landed.
+ */
 export async function repairRenderReceipts(now = new Date()): Promise<{ confirmed: number; possible: number; failed: number }> {
   const counts = { confirmed: 0, possible: 0, failed: 0 };
   const [firstStart] = await db.select({ at: serverStartsTable.startedAt }).from(serverStartsTable)
@@ -254,7 +271,7 @@ export async function repairRenderReceipts(now = new Date()): Promise<{ confirme
         {
           kind: PRODUCER_KIND[row.producer] ?? "unlabelled",
           initiator: ACTOR_INITIATOR[row.actorKind] ?? "system",
-          funding: "unpaid",
+          ...(await repairedAttribution(row)),
           generationRequestId: row.id,
         },
       );

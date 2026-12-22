@@ -8,7 +8,7 @@
  * returned one; the caller serialises the two on a lock of the attempt row.
  */
 import { and, eq, inArray, sql, type SQL, type AnyColumn } from "drizzle-orm";
-import { creditLedgerTable, usersTable } from "@workspace/db";
+import { creditLedgerTable, imagePromptAttemptsTable, usersTable } from "@workspace/db";
 import type { Executor } from "../visualConceptOwner";
 import { creditBalance, openLots } from "./ledger";
 import { readCreditMode } from "./mode";
@@ -135,6 +135,12 @@ export async function returnedPictures(attemptIds: number[], tx: Executor): Prom
 /** The kinds of lot a purchase created: a picture drawn on one is paid for (launch Phase 11, *What the tripwire counts*). */
 const PURCHASED_LOT_KINDS = new Set(["pack_grant", "membership_grant"]);
 
+/** What its account's deletion noted about a bought picture whose cost was still to come, or null. */
+export async function purgedSpendOf(attemptId: number, tx: Executor): Promise<"paid" | "returned" | null> {
+  const [row] = await tx.select({ noted: imagePromptAttemptsTable.purgedSpend }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId)).limit(1);
+  return row?.noted ?? null;
+}
+
 /**
  * Whether the lot a picture drew on was bought: "paid" for a pack's or a
  * membership's credits, "unpaid" for a free or an admin-granted one; a redo's,
@@ -146,4 +152,16 @@ export async function pictureFunding(lotId: number, tx: Executor): Promise<"paid
   // A redo lot's funding was fixed at its grant (migration 0236; Phase 17 plan 2, C4).
   if (lot.kind === "redo_grant") return lot.lotPaid ? "paid" : "unpaid";
   return PURCHASED_LOT_KINDS.has(lot.kind) ? "paid" : "unpaid";
+}
+
+/**
+ * The funding of the lot a picture's spend drew on; "unpaid" when it has none.
+ * An account's deletion takes the spend row, so what the deletion noted on the
+ * attempt answers then. Read in that order: the two change in one commit.
+ */
+export async function fundingOfPicture(attemptId: number, tx: Executor): Promise<"paid" | "unpaid"> {
+  const [spend] = await tx.select({ lotId: creditLedgerTable.lotId }).from(creditLedgerTable)
+    .where(and(eq(creditLedgerTable.kind, "picture_spend"), eq(creditLedgerTable.ref, pictureRef(attemptId)))).limit(1);
+  if (spend) return spend.lotId != null ? pictureFunding(spend.lotId, tx) : "unpaid";
+  return (await purgedSpendOf(attemptId, tx)) ? "paid" : "unpaid";
 }

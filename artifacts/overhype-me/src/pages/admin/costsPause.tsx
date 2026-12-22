@@ -1,18 +1,20 @@
 /**
- * @purpose The Costs page's AI pause: whether new paid AI work is running or paused and why, the stop, the resume, and the tripwire's level on unpaid spending
+ * @purpose The Costs page's AI pause: whether new paid AI work is running or paused and why, the stop, the resume, the $25 warning, and the day's uncovered spending past which AI pauses for everyone
  * @subsystem cost-ledger
  *
  * Launch Phase 11, increment 4 (plan docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md,
  * *The pause (stop and tripwire) is one state with a reason*; *Admin/User UX
- * Impact*: "paused (reason, since when, the resume button)"). The tripwire
- * counts only spending nobody paid for (free credits, free accounts,
- * visitors, the system's own jobs and admin work); spending on purchased
- * credits never counts. Its own load, so a failure here never hides the
+ * Impact*: "paused (reason, since when, the resume button)"). Only
+ * uncovered spending counts: AI cost no purchase paid for, a failed picture
+ * whose bought Hypium was returned included (PLAN_AI_SPEND_ALERT.md, which
+ * also puts the public site in read-only mode while AI is paused). Its own load, so a failure here never hides the
  * figures, and the figures' failure never hides the pause.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2, PauseCircle, PlayCircle } from "lucide-react";
+import { refreshReadOnlyNotice } from "@/lib/readOnlyNotice";
 import { usd } from "./costsFormat";
 
 export interface PauseStatus {
@@ -22,10 +24,12 @@ export interface PauseStatus {
     since: string | null;
     rearmDay: string | null;
     rearmUsd: number | null;
-    /** What the tripwire saw when it tripped (UTC day, unpaid total, the figure passed); absent on an older pause. */
+    /** What the tripwire saw when it tripped (UTC day, uncovered total, the figure passed); absent on an older pause. */
     trip?: { day: string; unpaidUsd: number; thresholdUsd: number } | null;
   };
   levelUsd: number;
+  /** The day's uncovered spending past which the phone rings while AI keeps running. */
+  warningUsd: number;
   day: string;
   unpaidTodayUsd: number;
   thresholdTodayUsd: number;
@@ -34,7 +38,7 @@ export interface PauseStatus {
 
 function isPauseStatus(v: unknown): v is PauseStatus {
   const s = v as Partial<PauseStatus> | null;
-  return !!s && typeof s === "object" && !!s.state && typeof s.state.paused === "boolean" && typeof s.levelUsd === "number";
+  return !!s && typeof s === "object" && !!s.state && typeof s.state.paused === "boolean" && typeof s.levelUsd === "number" && typeof s.warningUsd === "number";
 }
 
 /** One call to the pause's routes: the validated state, or the server's words as the error. */
@@ -46,7 +50,7 @@ async function pauseRequest(path: string, init?: RequestInit): Promise<PauseStat
   return body;
 }
 
-/** How often the panel re-reads the pause while open: a tripwire or another admin can change it meanwhile. */
+/** How often the panel re-reads the pause while open: the daily limit or another admin can change it meanwhile. */
 export const PAUSE_POLL_MS = 30_000;
 
 function when(iso: string | null): string {
@@ -60,11 +64,11 @@ export function pauseSentence(s: PauseStatus): string {
     // The figures the trip itself saw, never today's: after midnight UTC
     // today's are a different day's, and read "$0.00, past $25.00" (#1567).
     const trip = s.state.trip;
-    if (!trip) return `New paid AI work is paused by the tripwire, ${since}: that day's unpaid AI spending passed its figure.`;
+    if (!trip) return `New paid AI work is paused by the daily limit, ${since}: that day's uncovered AI spending passed its figure.`;
     const day = trip.day === s.day ? "today's" : `${trip.day}'s (UTC)`;
-    return `New paid AI work is paused by the tripwire, ${since}: ${day} unpaid AI spending reached ${usd(trip.unpaidUsd)}, past ${usd(trip.thresholdUsd)}.`;
+    return `New paid AI work is paused by the daily limit, ${since}: ${day} uncovered AI spending reached ${usd(trip.unpaidUsd)}, past ${usd(trip.thresholdUsd)}.`;
   }
-  return `New paid AI work is stopped, ${since}. Nothing on the site can make a picture, check an upload or write with AI until it is resumed.`;
+  return `New paid AI work is stopped, ${since}. Nothing on the site can use AI until it is resumed.`;
 }
 
 export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
@@ -127,7 +131,12 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
       const body = await pauseRequest(path, { headers: { "Content-Type": "application/json" }, ...init });
       show(body);
       setConfirmStop(false);
-      if (what === "level") setSaved(`The level is now ${usd(body.levelUsd)} of unpaid AI spending a day.`);
+      if (what === "level") setSaved(`AI now pauses past ${usd(body.levelUsd)} of uncovered AI spending a day.`);
+      if (what !== "level") {
+        // This tab's banner follows the pause at once: the public config of the
+        // server that saved it already says whether the site is read-only.
+        await refreshReadOnlyNotice();
+      }
       onChanged?.();
     } catch (e) {
       setError((e as Error).message);
@@ -166,7 +175,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
     >
       <h2 className="text-sm font-semibold flex items-center gap-2">
         {state.paused ? <PauseCircle className="w-4 h-4 text-destructive" /> : <PlayCircle className="w-4 h-4 text-emerald-600" />}
-        Paid AI work: {state.paused ? (state.reason === "tripwire" ? "paused by the tripwire" : "stopped") : "running"}
+        Paid AI work: {state.paused ? (state.reason === "tripwire" ? "paused by the daily limit" : "stopped") : "running"}
       </h2>
 
       {state.paused
@@ -174,11 +183,11 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
           <div className="flex flex-col gap-2" role="alert" data-testid="costs-pause-paused">
             <p className="text-sm">{pauseSentence(status)}</p>
             <p className="text-xs text-muted-foreground">
-              Members see: “AI pictures are paused for a moment. Nothing was taken from your Hypium. Please try again later.” Uploads that need a safety check are refused; background jobs wait and carry on after the resume.
+              The public site is read-only with the maintenance banner: people can browse, but not submit, upload, make anything, sign up or buy. Background jobs wait and carry on after the resume. Resuming ends it, unless read-only mode is also on under <Link href="/admin/operations#read-only" className="underline">Operations</Link>.
             </p>
             {nextLevel != null && (
               <p className="text-xs text-muted-foreground">
-                Resuming re-arms the tripwire for today at {usd(nextLevel)}: today's unpaid spending so far plus one level. Tomorrow (UTC) starts from the level again.
+                After a resume, AI pauses again today at {usd(nextLevel)}: today's uncovered spending so far plus one full figure. Tomorrow (UTC) starts from the figure again.
               </p>
             )}
             <Button size="sm" className="self-start" disabled={busy != null} onClick={() => void send("resume", "/api/admin/costs/pause/resume", { method: "POST" })}>
@@ -190,17 +199,18 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
         : (
           <div className="flex flex-col gap-2" data-testid="costs-pause-running">
             <p className="text-sm">
-              Unpaid AI spending today (UTC day {status.day}): <span className="font-mono">{usd(status.unpaidTodayUsd)}</span> of <span className="font-mono">{usd(status.thresholdTodayUsd)}</span>.
-              {" "}Past that, the tripwire pauses new paid AI work within about a minute and rings your phone.
+              Uncovered AI spending today (UTC day {status.day}): <span className="font-mono">{usd(status.unpaidTodayUsd)}</span>.
+              {" "}Past <span className="font-mono">{usd(status.warningUsd)}</span> your phone rings once and AI keeps running.
+              {" "}Past <span className="font-mono">{usd(status.thresholdTodayUsd)}</span> AI pauses for everyone within about a minute, the public site goes read-only, and your phone rings.
             </p>
             <p className="text-xs text-muted-foreground">
-              Unpaid means no purchase paid for it: free Hypium, free accounts, visitors, the site's own jobs and admin work, yours included. Pictures drawn on Hypium bought in a pack or with a membership never count.
-              {status.thresholdTodayUsd !== status.levelUsd && ` Today's figure is higher than the level because AI was resumed today.`}
+              Uncovered means no purchase paid for it: free Hypium, every safety check, Max its, the site's own jobs and admin work, yours included, and a failed picture whose Hypium was returned. A delivered picture drawn on bought Hypium never counts.
+              {status.thresholdTodayUsd !== status.levelUsd && ` Today's pause figure is higher than the one below because AI was resumed today.`}
             </p>
             {confirmStop
               ? (
                 <div className="flex flex-col gap-2 p-3 rounded border border-destructive/40" role="alertdialog" aria-label="Stop all paid AI work?">
-                  <p className="text-sm">Stop all paid AI work? This is for tearing the platform down: while stopped, no member can make a picture and uploads that need a safety check are refused.</p>
+                  <p className="text-sm">Stop all paid AI work? The public site goes read-only with the maintenance banner until you resume.</p>
                   <div className="flex gap-2">
                     <Button size="sm" variant="danger" disabled={busy != null} onClick={() => void send("stop", "/api/admin/costs/pause/stop", { method: "POST" })}>
                       {busy === "stop" && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
@@ -226,7 +236,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
         }}
       >
         <label className="flex flex-col">
-          Tripwire level, US dollars of unpaid AI spending a day
+          Pause AI for everyone past this much uncovered AI spending a day, in US dollars
           <input
             className="border rounded px-2 py-1 bg-background w-40 font-mono"
             inputMode="decimal"
@@ -237,7 +247,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
         </label>
         <Button size="sm" variant="outline" type="submit" disabled={busy != null || !levelValid || levelNumber === status.levelUsd}>
           {busy === "level" && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-          Save level
+          Save pause figure
         </Button>
         {!levelValid && <span className="text-destructive">From $0.01 to $100,000.</span>}
       </form>

@@ -304,8 +304,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   },
   user_generation_costs: {
     personal: "an account id against what its pictures cost",
-    // David, Q15, 2026-11-18. The spend limits read the current month or the
-    // last 30 days only.
+    // David, Q15, 2026-11-18.
     rules: [
       { kind: "job", job: "retention-windows", window: "13 months" },
       { kind: "account-deletion", effect: "deleted" },
@@ -351,6 +350,24 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "job", job: "ai-cost-record", window: "120 days, a whole day at a time once the day is final" },
       { kind: "account-deletion", effect: "anonymised" },
     ],
+  },
+  ai_account_costs: {
+    personal: "an account id against what each AI submission it caused cost",
+    rules: [
+      { kind: "job", job: "retention-windows", window: "35 days" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
+  ai_spend_alerts: {
+    personal: "an account id against the days its AI spending raised an alert",
+    rules: [
+      { kind: "job", job: "retention-windows", window: "35 days" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
+  ai_deleted_account_returns: {
+    personal: null,
+    rules: [{ kind: "job", job: "retention-windows", window: "35 days" }],
   },
   ai_cost_daily_totals: {
     personal: null,

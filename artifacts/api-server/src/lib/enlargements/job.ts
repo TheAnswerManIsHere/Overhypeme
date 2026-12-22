@@ -209,7 +209,7 @@ export const enlargementHandler: JobHandler = {
         const engine = { endpointId: endpoint, estimatedCostUsdPerCall: expectedSubmissionUsd(endpoint, outputSize) };
         let drawn: Awaited<ReturnType<typeof drawOrCollect>>;
         try {
-          drawn = await withCostContext({ outputSize, estimateUsd: engine.estimatedCostUsdPerCall }, () => drawOrCollect({
+          drawn = await withCostContext({ outputSize, estimateUsd: engine.estimatedCostUsdPerCall, accountId: run.userId }, () => drawOrCollect({
             attemptId: attemptId ?? 0,
             enlargementId: runId,
             endpointId: endpoint,

@@ -34,7 +34,9 @@ const SOURCES = {
   payment_webhook_failed: { title: "A Stripe webhook could not be processed", label: "Payment webhook", level: "error" },
   unrecorded_spend: { title: "Spend could not be recorded after a paid call", label: "Spend not recorded", level: "error" },
   cost_source_unread: { title: "A bill or revenue source has not been read for two days", label: "Bill not read", level: "error" },
-  ai_tripwire: { title: "Paid AI work paused: the day's unpaid AI spending passed its level", label: "AI paused (tripwire)", level: "error" },
+  ai_tripwire: { title: "AI paused for everyone, site read-only: the day's uncovered AI spending passed its figure", label: "AI paused (tripwire)", level: "error" },
+  // Issue #2071: the day's uncovered AI spending passed $25. AI keeps running.
+  ai_spend_site_warning: { title: "The site's uncovered AI spending passed $25 in a day", label: "AI spending (site)", level: "error" },
   photo_check_failing: { title: "The photo check that decides every upload keeps failing", label: "Photo check failing", level: "error" },
   audit_boundary: { title: "The safety ledger's database protection is not in place", label: "Audit boundary", level: "error" },
   // Launch Phase 9, increment 2: an intimate-image or involves-a-minor report
