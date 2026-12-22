@@ -829,7 +829,9 @@ outright (`docs/ai-context/decisions.md`).
   (the `enforced-csp` shard: the production build served by `serve.mjs`
   through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
   increment 3f), and the locked acceptance tests (the `acceptance` shard: the
-  permanent canary and every feature's acceptance specs, whose JSON reports
+  permanent canary and every feature's acceptance specs, on the dev stack or,
+  for a spec that follows a real emailed link, the production-mode stack
+  beside it (the `acceptance-auth` job), whose JSON reports
   are the `acceptance-results` artifact the review gate reads; the Shell,
   KITT #370, and `overlay-declarations.md`, *Acceptance lock*). They run as
   eight parallel shards (`E2E Smoke (<shard>)`, the

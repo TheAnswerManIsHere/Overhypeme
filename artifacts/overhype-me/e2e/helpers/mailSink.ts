@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect } from "@playwright/test";
 
-interface CapturedEmail {
+export interface CapturedEmail {
   to: string;
   subject: string;
   text: string;
@@ -33,6 +33,11 @@ function readAll(dir: string): CapturedEmail[] {
     .filter((name) => name.endsWith(".json"))
     .sort()
     .map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")) as CapturedEmail);
+}
+
+/** Every message captured so far for `to`, oldest first. */
+export function capturedEmails(to: string): CapturedEmail[] {
+  return readAll(mailSinkDir()).filter((m) => m.to.toLowerCase() === to.toLowerCase());
 }
 
 /**
