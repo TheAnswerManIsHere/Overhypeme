@@ -915,6 +915,24 @@ test.describe("The Facts page pinch-zoomed on a tablet (Issue #2079)", () => {
     listScrolls: (window as unknown as Zoomed).listScrolls, taken: (window as unknown as Zoomed).taken,
   }));
 
+  /**
+   * The place in the zoomed view nearest its middle that is on a card. The
+   * protocol measures a touch on a zoomed page from the zoomed view's corner,
+   * in page pixels, so a place read off the unzoomed screen lands off the page.
+   */
+  async function onCard(page: Page): Promise<[number, number]> {
+    const at = await page.evaluate(() => {
+      const v = visualViewport!;
+      const places: [number, number][] = [];
+      for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) places.push([(v.width * i) / 20, (v.height * j) / 20]);
+      const off = ([x, y]: [number, number]) => Math.hypot(x - v.width / 2, y - v.height / 2);
+      return places.sort((a, b) => off(a) - off(b))
+        .find(([x, y]) => document.elementFromPoint(v.offsetLeft + x, v.offsetTop + y)?.closest('[data-testid="hero-fact-list"]')) ?? null;
+    });
+    expect(at, "a card is in the zoomed view").not.toBeNull();
+    return at!;
+  }
+
   /** The list on its second card, counting from here the scrolls it makes and the finger moves it takes. */
   async function openOnSecondCard(page: Page, pictures: Promise<void>) {
     await seedIdentity(page, "Raena", "she/her");
@@ -945,12 +963,13 @@ test.describe("The Facts page pinch-zoomed on a tablet (Issue #2079)", () => {
     await page.waitForTimeout(500); // well past the idle snap
     expect(await view(page)).toMatchObject({ scale: zoomed.scale, x: zoomed.x, y: zoomed.y, listScrolls: 0, taken: 0 });
 
-    // Up, down and across, each held still before lifting: the view follows and
+    // Up, down, across and back, each held still before lifting: the view follows and
     // stays. Where the pinch lands varies, so across is toward the roomier side.
     const across = zoomed.x > (1180 - 1180 / zoomed.scale) / 2 ? 1 : -1;
-    for (const [dx, dy] of [[0, -160], [0, 100], [120 * across, 10], [-60 * across, 60]] as const) {
+    for (const [dx, dy] of [[0, -80], [0, 60], [80 * across, 5], [-60 * across, 5]] as const) {
       const before = await view(page);
-      await fingers(page, [[600, 420]], [[600 + dx, 420 + dy]], 120);
+      const [x, y] = await onCard(page);
+      await fingers(page, [[x, y]], [[x + dx, y + dy]], 120);
       const put = await view(page);
       if (Math.abs(dy) > 20) expect(Math.sign(put.y - before.y)).toBe(-Math.sign(dy));
       if (Math.abs(dx) > 20) expect(Math.sign(put.x - before.x)).toBe(-Math.sign(dx));
@@ -1010,9 +1029,10 @@ test.describe("The Facts page pinch-zoomed on a tablet (Issue #2079)", () => {
   test("zoomed back out, the list settles on a card once the fingers lift, and a swipe moves one card again", async ({ page }) => {
     await openOnSecondCard(page, Promise.resolve());
     await pinchIn(page);
-    await fingers(page, [[600, 420]], [[600, 300]], 120);
+    const [x, y] = await onCard(page);
+    await fingers(page, [[x, y]], [[x, y - 60]], 120);
     // Out again, the fingers left resting on the glass: nothing moves under them.
-    await fingers(page, [[300, 200], [880, 700]], [[570, 430], [610, 470]], 400, async () => {
+    await fingers(page, [[20, 20], [320, 220]], [[160, 110], [180, 130]], 400, async () => {
       const v = await view(page);
       expect(v.scale).toBeCloseTo(1, 1);
       expect(v.listScrolls).toBe(0);
