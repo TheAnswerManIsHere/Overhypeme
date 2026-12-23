@@ -180,6 +180,12 @@ in particular is the regression net for the crash/reload-loop bug class (see
 it asserts each heavy route actually renders, doesn't loop, and doesn't hit the
 Sentry error boundary.
 
+**A new browser test is seen to fail before it merges** (David, 2026-12-23): the
+behaviour it protects is broken on purpose, and the pull request says how. It
+stays only if nothing cheaper notices the same break and the break would matter
+to someone. The rule, and the evidence for the tests that were here already, is
+[`BROWSER_TEST_PROOF.md`](BROWSER_TEST_PROOF.md).
+
 Locally (both servers already running, e.g. via Replit's workflows):
 
 ```sh
@@ -188,12 +194,12 @@ pnpm --filter @workspace/overhype-me run e2e:surfaces
 ```
 
 Both, because CI runs both. `e2e:smoke` is the route-load suite plus the
-accessibility guard (`a11yGuard.spec.ts`: an axe scan of every route by
-construct, against a baseline that only shrinks; Issue #1596), the keyboard
-foundation (`a11yFoundation.spec.ts`), the keyboard walks (`a11yKeyboard.spec.ts`:
-Tab and Shift+Tab through every inventory entry not deferred to increment 2b in
-`e2e/a11y/keyboardScope.ts`, failing on a hidden or unringed stop, a pointer-only
-control, a tab or radio group without arrow keys, a window that drops focus) and
+page guard (`a11yGuard.spec.ts`: one visit to every page the router serves, by
+construct, holding each to an axe scan against a baseline that only shrinks,
+a Tab and Shift+Tab walk that fails on a hidden or unringed stop, a pointer-only
+control, a tab or radio group without arrow keys or a window that drops focus, and,
+on customer pages, every button's label staying inside it at phone width; Issue
+#1596), the keyboard foundation (`a11yFoundation.spec.ts`) and
 the admin keyboard journeys (`a11yAdminJourneys.spec.ts`: every form and
 multi-step flow on the admin screens rebuilt after increment 2a, completed with
 the keyboard alone and walked with its data in); `e2e:surfaces`

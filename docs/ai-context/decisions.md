@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-23 · Every test proves it works and deserves to exist, or it goes (Issue #1971; Q4: 2)
+
+- **Decision:** each browser test is checked by breaking what it protects. It stays if it notices, nothing cheaper notices the same break, and the break would matter to someone; otherwise it is fixed, moved to a cheaper test, merged or removed. David: *"I want proof that every test works and deserves to exist. If it doesn't work or doesn't provide real value, remove it."*
+- **Supersedes:** the approved cheaper-tests plan (Q3 of the same day) as the next step, with its promise that no test is removed. What is left of that plan is taken up on the tests that survive.
+- **On Claude's recommendation:** browser tests first, dearest first; the server's and frontend's unit tests after, by an automatic tool on a sample; a locked acceptance test still changes only with both assessors' agreement; and a new browser test is seen to fail before it merges.
+- **Why:** a replay of a week's pushes showed that choosing when tests run saves about 4%, and in a random sample 3 of 25 browser tests did not notice the break they were there for.
+- **Reference:** [`BROWSER_TEST_PROOF.md`](../tests/BROWSER_TEST_PROOF.md), the rule and each group's results.
+- **Revisit if:** removals let a fault through that the removed test would have caught.
+
 ### 2026-12-23 · A moment meant to delight comes in at least three versions, and five is better (Issue #2186)
 
 - **Decision:** a moment a member meets again and again and is meant to enjoy (the drawing screen's animations, a purchase celebration, the rotating messages) is built in several genuinely different versions that take turns, so nobody sees one again until they have seen them all. At least three; aim for five. An agent plans for this without asking which single version wins.
