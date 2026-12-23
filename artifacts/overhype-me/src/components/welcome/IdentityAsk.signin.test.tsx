@@ -14,12 +14,12 @@ let signedIn = false;
 vi.mock("@/components/facts/hero/heroPictures", () => ({ useHeroPictures: () => new Map() }));
 vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync: vi.fn() }), useListFacts: () => ({ data: undefined }), getListFactsQueryKey: () => ["facts"] }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: signedIn, refreshUser: vi.fn(), user: null }) }));
-vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ shouldAsk: true }), useIdentityRequest: () => null, clearIdentityRequest: () => {}, dismissIdentitySheet: () => {} }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useAskSurface: () => "dialog", dismissIdentitySheet: () => {} }));
 vi.mock("@/hooks/use-person-name", () => ({
   usePersonName: () => ({ name: "", pronouns: "", pronounsSupplied: false, setName: vi.fn(), setPronouns: vi.fn() }),
 }));
 
-import { WelcomeModal } from "./WelcomeModal";
+import { IdentityAsk } from "./IdentityAsk";
 
 beforeEach(() => {
   signedIn = false;
@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe("the welcome sheet's sign-in link", () => {
   it("is offered to a signed-out visitor and returns them to this page", async () => {
-    render(<WelcomeModal />);
+    render(<IdentityAsk />);
     const links = await screen.findAllByTestId("identity-sign-in", {}, { timeout: 2000 });
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
@@ -38,7 +38,7 @@ describe("the welcome sheet's sign-in link", () => {
 
   it("is not offered to a signed-in account", async () => {
     signedIn = true;
-    render(<WelcomeModal />);
+    render(<IdentityAsk />);
     await screen.findAllByTestId("identity-save", {}, { timeout: 2000 });
     expect(screen.queryAllByTestId("identity-sign-in")).toHaveLength(0);
   });
