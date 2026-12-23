@@ -2,8 +2,8 @@
  * Plan PLAN_PROFILE_PHOTO_CHECK.md: Profile's photo card while the Overhype
  * photo check decides whether a photo can be the profile photo — the busy
  * control says it is checking, a refusal shows the server's reason and keeps
- * the current picture, a refused upload appears in the picker (marked) without
- * a reload, and a photo the check already refused is marked in the picker.
+ * the current picture, a refused upload appears in the picker no more, and
+ * a photo that cannot be the profile photo is left out of the picker (walk item W13).
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -67,11 +67,14 @@ const pickGif = (container: HTMLElement) => {
   fireEvent.change(input, { target: { files: [new File([new Uint8Array([71, 73, 70])], "a.gif", { type: "image/gif" })] } });
 };
 
+/** The photos in the picker's row, by name. */
+const listed = () => [...document.querySelectorAll('img[src*="size=thumb"]')].map((i) => /uploads\/(\w+)\./.exec(i.getAttribute("src")!)![1]);
+
 describe("Profile's photo card applies the Overhype photo check", () => {
   const realFetch = globalThis.fetch;
   afterEach(() => { globalThis.fetch = realFetch; });
 
-  it("says it is checking while the check runs, then shows the refusal and the refused photo in the picker, marked", async () => {
+  it("says it is checking while the check runs, then shows the refusal, and the refused photo is not offered", async () => {
     let release!: (r: Response) => void;
     const served = serve({
       uploads: [{ objectPath: "/objects/uploads/current.jpg", isProfile: true }],
@@ -89,26 +92,52 @@ describe("Profile's photo card applies the Overhype photo check", () => {
 
     expect((await screen.findByTestId("profile-photo-error")).textContent).toBe(REFUSAL);
     expect((screen.getByTestId("profile-picture") as HTMLImageElement).getAttribute("src")).toBe("/api/storage/objects/uploads/current.jpg?size=avatar");
-    expect(await screen.findByTestId("profile-picker-unusable")).toBeTruthy();
+    await waitFor(() => expect(served.uploadReads).toBeGreaterThan(1));
+    expect(document.querySelector('img[src*="new.gif"]')).toBeNull();
   });
 
-  it("marks a photo the check already refused, and choosing it shows the refusal", async () => {
-    const older = "Sorry, we can't use this as your profile picture: no clear subject. Try a photo with one clear face, or a pet.";
+  it("leaves out a photo the check already refused and one under the minimum, keeps the current picture whatever it is, and says what a photo needs", async () => {
+    serve({
+      uploads: [
+        { objectPath: "/objects/uploads/current.jpg", isProfile: true, width: 200, height: 200, subjectCheck: UNUSABLE },
+        { objectPath: "/objects/uploads/landscape.jpg", isProfile: false, subjectCheck: UNUSABLE },
+        { objectPath: "/objects/uploads/tiny.jpg", isProfile: false, width: 511, height: 900 },
+        { objectPath: "/objects/uploads/dog.jpg", isProfile: false, subjectCheck: { state: "checked", subject: "pet" } },
+      ],
+      choose: async () => new Response("{}", { status: 200 }),
+    });
+    renderCard();
+    await screen.findByText("Pick from your uploads");
+    expect(listed()).toEqual(["current", "dog"]);
+    expect(screen.getByTestId("usable-photos-line").textContent).toContain("at least 512 pixels");
+  });
+
+  it("a photo refused when chosen says why and leaves the row, even when the list cannot be read again", async () => {
+    const why = "Sorry, we can't use this as your profile picture: no clear subject. Try a photo with one clear face, or a pet.";
     const served = serve({
       uploads: [
         { objectPath: "/objects/uploads/current.jpg", isProfile: true },
-        { objectPath: "/objects/uploads/landscape.jpg", isProfile: false, subjectCheck: UNUSABLE },
-        { objectPath: "/objects/uploads/dog.jpg", isProfile: false, subjectCheck: { state: "checked", subject: "pet" } },
+        { objectPath: "/objects/uploads/checking.jpg", isProfile: false, subjectCheck: { state: "pending" } },
+        { objectPath: "/objects/uploads/dog.jpg", isProfile: false },
       ],
-      choose: async () => new Response(JSON.stringify({ error: older, memberMessage: older, code: "photo_unusable" }), { status: 422 }),
+      choose: async () => new Response(JSON.stringify({ error: why, memberMessage: why, code: "photo_unusable" }), { status: 422 }),
     });
     renderCard();
-    const marks = await screen.findAllByTestId("profile-picker-unusable");
-    expect(marks).toHaveLength(1);
-    const button = marks[0]!.closest("button")!;
-    expect(button.getAttribute("title")).toContain("Can't be your profile picture.");
-    fireEvent.click(button);
-    expect((await screen.findByTestId("profile-photo-error")).textContent).toBe(older);
-    expect(served.chosen[0]).toEqual({ objectPath: "/objects/uploads/landscape.jpg" });
+    await screen.findByText("Pick from your uploads");
+    // The stub keeps answering "pending": what the page just learned still wins.
+    fireEvent.click(document.querySelector('img[src*="checking.jpg"]')!.closest("button")!);
+    expect((await screen.findByTestId("profile-photo-error")).textContent).toBe(why);
+    expect(served.chosen[0]).toEqual({ objectPath: "/objects/uploads/checking.jpg" });
+    expect(listed()).toEqual(["current", "dog"]);
+  });
+
+  it("with nothing to switch to the row goes; the line stays when photos were left out", async () => {
+    serve({
+      uploads: [{ objectPath: "/objects/uploads/current.jpg", isProfile: true }, { objectPath: "/objects/uploads/landscape.jpg", isProfile: false, subjectCheck: UNUSABLE }],
+      choose: async () => new Response("{}", { status: 200 }),
+    });
+    renderCard();
+    expect(await screen.findByTestId("usable-photos-line")).toBeTruthy();
+    expect(screen.queryByText("Pick from your uploads")).toBeNull();
   });
 });

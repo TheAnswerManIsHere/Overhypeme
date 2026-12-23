@@ -3,7 +3,8 @@
  * @subsystem accounts-auth
  */
 import { assertPhotoMeetsMinimum } from "@/lib/photo-size";
-import { PHOTO_TOO_SMALL_MESSAGE, isPhotoSizeKnown, meetsPhotoMinimum } from "@workspace/api-zod";
+import { useReadOn } from "@/hooks/use-read-on";
+import { USABLE_PHOTOS_LINE, isKnownUnusable, type StoredPhoto } from "@/lib/usablePhotos";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
@@ -55,24 +56,25 @@ export function ProfilePicture({ url, name, className }: { url: string | null | 
 /**
  * Task #507 — thumbnail picker.
  * Lists the user's raw library uploads (transform=raw) and lets them re-tag
- * any of them as their profile photo. Hidden when there is nothing to switch to.
+ * any of them as their profile photo. Only photos that can be one are listed
+ * (walk item W13; lib/usablePhotos.ts), the current one always; one line says
+ * what a photo needs. Hidden when there is nothing to switch to.
  */
 function ProfilePhotoThumbnailPicker({
   currentProfileImageUrl,
+  refused,
   busy,
   onPick,
 }: {
   currentProfileImageUrl: string | null;
+  /** Refused as the profile photo while this page was open: left out even if the list has not been read again. */
+  refused: ReadonlySet<string>;
   busy: boolean;
   onPick: (objectPath: string) => void | Promise<void>;
 }) {
-  interface UploadRow {
+  interface UploadRow extends StoredPhoto {
     objectPath: string;
     isProfile: boolean;
-    width?: number;
-    height?: number;
-    /** The photo's stored Overhype photo check; an unusable one cannot be the profile photo (plan PLAN_PROFILE_PHOTO_CHECK.md). */
-    subjectCheck?: { state: string; subject?: string; reason?: string };
   }
   interface UploadsResponse {
     uploads: UploadRow[];
@@ -94,24 +96,24 @@ function ProfilePhotoThumbnailPicker({
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const uploads = query.data ? query.data.pages.flatMap((p) => p.uploads) : [];
-  // One photo is enough to show when there is no picture: a member who removed
-  // their picture can choose it again (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md).
-  if (uploads.length < (currentProfileImageUrl ? 2 : 1)) return null;
+  const isCurrentPhoto = (u: UploadRow) => u.isProfile || (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
+  const shown = uploads.filter((u) => isCurrentPhoto(u) || !(isKnownUnusable(u) || refused.has(u.objectPath)));
+  const choices = shown.filter((u) => !isCurrentPhoto(u)).length;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  const { readingOn, showMore } = useReadOn({ listed: choices, hasMore: hasNextPage, loadingMore: isFetchingNextPage, moreFailed: isFetchNextPageError, loadMore: fetchNextPage });
+  const needs = <p className="mt-2 text-xs text-muted-foreground" data-testid="usable-photos-line">{USABLE_PHOTOS_LINE}</p>;
+  // Nothing to switch to: no row. One photo is enough when there is no picture:
+  // a member who removed theirs can choose it again (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md).
+  if (choices === 0 && (readingOn || !hasNextPage)) return shown.length < uploads.length ? <div className="mt-4">{needs}</div> : null;
   return (
     <div className="mt-4">
       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">
         Pick from your uploads
       </p>
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {uploads.map((u) => {
+        {shown.map((u) => {
           const url = `${BASE_URL}api/storage/objects${u.objectPath.replace(/^\/objects/, "")}`;
-          const isCurrent =
-            u.isProfile ||
-            (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
-          // Still choosable, so choosing it shows the full refusal; the mark says why up front.
-          const unusable = !isCurrent && u.subjectCheck?.state === "checked" && u.subjectCheck.subject === "unusable";
-          // Under the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md, Q3: 1): marked the same way, and refused if chosen.
-          const tooSmall = !isCurrent && isPhotoSizeKnown(u.width, u.height) && !meetsPhotoMinimum(u.width, u.height);
+          const isCurrent = isCurrentPhoto(u);
           return (
             <button
               key={u.objectPath}
@@ -123,20 +125,9 @@ function ProfilePhotoThumbnailPicker({
                   ? "border-primary ring-1 ring-primary/40"
                   : "border-border hover:border-primary/70"
               } ${busy ? "opacity-60" : ""}`}
-              title={isCurrent ? "Current profile photo" : tooSmall ? PHOTO_TOO_SMALL_MESSAGE : unusable ? `Can't be your profile picture. ${u.subjectCheck?.reason ?? ""}`.trim() : "Use as profile photo"}
-              data-unusable={unusable || tooSmall || undefined}
+              title={isCurrent ? "Current profile photo" : "Use as profile photo"}
             >
-              <img src={sizedPictureUrl(url, "thumb")} alt="" loading="lazy" className={`h-full w-full bg-black object-contain ${unusable || tooSmall ? "opacity-40 grayscale" : ""}`} />
-              {tooSmall && (
-                <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-too-small">
-                  Too small
-                </span>
-              )}
-              {unusable && !tooSmall && (
-                <span className="absolute inset-x-0 bottom-0 bg-destructive/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-destructive-foreground" data-testid="profile-picker-unusable">
-                  Can't use
-                </span>
-              )}
+              <img src={sizedPictureUrl(url, "thumb")} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
               {isCurrent && (
                 <span className="absolute inset-x-0 bottom-0 bg-primary/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-primary-foreground">
                   Profile
@@ -145,18 +136,19 @@ function ProfilePhotoThumbnailPicker({
             </button>
           );
         })}
-        {query.hasNextPage && (
+        {hasNextPage && (
           <button
             type="button"
             data-testid="profile-picker-load-more"
-            onClick={() => { void query.fetchNextPage(); }}
-            disabled={query.isFetchingNextPage}
+            onClick={showMore}
+            disabled={isFetchingNextPage}
             className="shrink-0 h-16 w-16 rounded-sm border-2 border-dashed border-border text-[9px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/70 disabled:opacity-50"
           >
-            {query.isFetchingNextPage ? <Loader2 aria-label="Loading" className="mx-auto h-4 w-4 animate-spin" /> : "More"}
+            {isFetchingNextPage ? <Loader2 aria-label="Loading" className="mx-auto h-4 w-4 animate-spin" /> : isFetchNextPageError ? "Try again" : "More"}
           </button>
         )}
       </div>
+      {needs}
     </div>
   );
 }
@@ -168,6 +160,8 @@ export interface ProfilePhoto {
   /** What a busy control says: uploading, then checking the photo. */
   busyLabel: string;
   error: string;
+  /** The photos refused as the profile photo while this page was open. */
+  refused: ReadonlySet<string>;
   /** The refused upload behind `error`, for the daily limit's Legendary offer (Phase 17, increment 5). */
   uploadFailure: unknown;
   /** The file input and the crop dialog; rendered once, wherever the page likes. */
@@ -194,6 +188,7 @@ export function useProfilePhoto(): ProfilePhoto {
   const [cropRefused, setCropRefused] = useState(false);
   // The last refused upload, for the daily limit's Legendary offer (Phase 17, increment 5); cleared on the next try.
   const [uploadFailure, setUploadFailure] = useState<unknown>(null);
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A photo today's limit refused, waiting with its framing (PLAN_UPGRADE_RETURN.md): back from its offer
   // the editor opens on it as it was; otherwise the card offers it.
@@ -247,6 +242,9 @@ export function useProfilePhoto(): ProfilePhoto {
     setChecking(true);
     try {
       await chooseProfilePhoto(objectPath, { justUploaded });
+    } catch (err: unknown) {
+      if (err instanceof ProfilePhotoRefusedError) setRefused((prev) => new Set(prev).add(objectPath));
+      throw err;
     } finally {
       setChecking(false);
     }
@@ -266,7 +264,7 @@ export function useProfilePhoto(): ProfilePhoto {
         await setProfileImageFromUpload(objectPath, true);
       } finally {
         // Refused or not, the upload is in the Library now: the picker and the
-        // Library show it (marked, when refused) without a reload.
+        // Library read it without a reload (the picker leaves a refused one out).
         await refreshPicture();
       }
     } finally {
@@ -384,7 +382,7 @@ export function useProfilePhoto(): ProfilePhoto {
       await refreshPicture();
     } catch (err: unknown) {
       setError(messageOf(err, "Your photo didn't save. Try again."));
-      // A refusal may carry a verdict the picker had not read yet: re-read it so the thumbnail is marked.
+      // A refusal may carry a verdict the picker had not read yet: re-read it.
       await refreshPicture().catch(() => undefined);
     } finally {
       setUploading(false);
@@ -453,7 +451,7 @@ export function useProfilePhoto(): ProfilePhoto {
   );
 
   const busyLabel = checking ? CHECKING_PHOTO_LABEL : "Saving…";
-  return { choose: () => fileInputRef.current?.click(), uploading, busyLabel, error, uploadFailure, inputs, pick, remove, waiting: cropFile || uploading ? null : held.waiting, reopen };
+  return { choose: () => fileInputRef.current?.click(), uploading, busyLabel, error, refused, uploadFailure, inputs, pick, remove, waiting: cropFile || uploading ? null : held.waiting, reopen };
 }
 
 /** The You group's picture card: the picture itself, change or remove it, and the uploads to pick from. */
@@ -545,6 +543,7 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
       <PausedWhenReadOnly className="w-full">
         <ProfilePhotoThumbnailPicker
           currentProfileImageUrl={imageUrl}
+          refused={photo.refused}
           busy={photo.uploading}
           onPick={photo.pick}
         />

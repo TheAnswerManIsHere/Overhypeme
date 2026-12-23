@@ -249,15 +249,12 @@ describe("the Overhype page", () => {
     expect(screen.queryAllByText("This photo cannot be used: no face."), "the old photo's verdict is gone at the tap").toHaveLength(0);
     expect(screen.getByTestId("ai-picture-photo-check").textContent).toBe("");
     expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("until you choose a photo");
-    // Back on My photos with nothing uploaded, nothing is re-picked (the default was the unusable photo); a tap chooses again.
+    // Back on My photos, the refused photo is not offered and the first that can be used is chosen (walk item W13).
     fireEvent.click(screen.getByText("My photos"));
-    await waitFor(() => tile("me.jpg"), S);
-    expect(screen.queryAllByText("This photo cannot be used: no face.")).toHaveLength(0);
-    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("until you choose a photo");
-    fireEvent.click(tile("pet.jpg"));
+    await waitFor(() => tile("pet.jpg"), S);
     await ready();
-    fireEvent.click(tile("me.jpg"));
-    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+    expect(document.querySelector('img[src*="me.jpg"]')).toBeNull();
+    expect(screen.queryAllByText("This photo cannot be used: no face.")).toHaveLength(0);
   });
 
   it("#1428: tapping Upload new under Someone Else clears a stored photo's unusable message before any file is chosen", async () => {
