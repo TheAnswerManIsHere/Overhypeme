@@ -151,66 +151,6 @@ async function expectShown(page: Page, slug: string): Promise<void> {
   await expect.poll(() => shown.evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: "the meme's picture loaded" }).toBeGreaterThan(0);
 }
 
-test("My Photos shows the member's photos and no AI Reference Backgrounds, even for a member with an old picture a meme keeps", async ({ page }) => {
-  const owner = await member(page);
-  memeOf(owner, oldPicture(owner, "reference"), "live");
-  photoOf(owner);
-  writeFiles();
-  await page.goto("/library?tab=photos");
-  await expect(page.getByAltText("Your photo"), "their own photo is there").toBeVisible();
-  await obligation("PI-4", async () => {
-    await expect(page.getByRole("main").getByText(/AI Reference Background/i)).toHaveCount(0);
-    await expect(page.getByAltText(/AI reference background/i)).toHaveCount(0);
-  });
-});
-
-test("an old AI picture no meme names is gone for good: not listed, not opened at any address, and its file is gone", async ({ page }) => {
-  const owner = await member(page);
-  const reference = oldPicture(owner, "reference");
-  const generic = oldPicture(owner, "generic");
-  writeFiles();
-  expect(await opens(page, reference), "the reference picture opens before the clean-up").toEqual({ asOwner: true, atItsAddress: true });
-  expect((await opens(page, generic)).atItsAddress, "the generic picture opens before the clean-up").toBe(true);
-  cleanUp();
-  await obligation("PI-5", async () => {
-    for (const picture of [reference, generic]) {
-      expect(await opens(page, picture), "the picture no longer opens").toEqual({ asOwner: false, atItsAddress: false });
-      expect(stored(picture), "its file is gone from storage").toBe(false);
-    }
-    for (const list of ["/api/users/me/ai-images", "/api/users/me/ai-images?imageType=reference", "/api/users/me/ai-images?imageType=generic", "/api/users/me/uploads?transform=all"]) {
-      expect(await (await page.request.get(list)).text(), `${list} no longer lists it`).not.toContain("ai-backgrounds");
-    }
-    await page.goto("/library?tab=photos");
-    await expect(page.getByTestId("library-photos-private")).toBeVisible();
-    await expect(page.getByAltText(/AI reference background/i)).toHaveCount(0);
-  });
-});
-
-test("an old AI picture a meme names is kept, and the meme still shows and can be drawn from it again", async ({ page }) => {
-  const owner = await member(page);
-  const pictures = { live: oldPicture(owner, "reference"), generic: oldPicture(owner, "generic"), deleted: oldPicture(owner, "reference") };
-  const live = memeOf(owner, pictures.live, "live");
-  const fromGeneric = memeOf(owner, pictures.generic, "live");
-  memeOf(owner, pictures.deleted, "deleted");
-  writeFiles();
-  finish([live, fromGeneric]);
-  await expectShown(page, live);
-  cleanUp();
-  await obligation("PI-6", async () => {
-    for (const [which, picture] of Object.entries(pictures)) {
-      expect(stored(picture), `the picture the ${which} meme names is still stored`).toBe(true);
-      expect(sql(`SELECT count(*) FROM user_ai_images WHERE storage_path = :'p';`, { p: picture }), `and so is its record (${which})`).toBe("1");
-    }
-    for (const slug of [live, fromGeneric]) {
-      await expectShown(page, slug);
-      loseFinishedFile(slug);
-      const again = await page.request.get(`/api/memes/${slug}/image`);
-      expect(again.status(), "the meme is drawn again from its picture").toBe(200);
-      expect(again.headers()["content-type"]).toMatch(/^image\//);
-    }
-  });
-});
-
 /** An ordinary uploaded photo of the member's own. */
 function photoOf(owner: Owner): string {
   const objectPath = `/objects/uploads/ff/${randomUUID()}.png`;
@@ -230,13 +170,93 @@ function overhypeOf(owner: Owner): string {
   return objectPath;
 }
 
+/** What one member can own at once, so a clean-up that judges by the member and not by the picture is caught. */
+interface Collection {
+  /** Old pictures no meme names. */
+  unneeded: { reference: string; generic: string };
+  /** Old pictures a live meme of theirs, or one they deleted, is made from. */
+  needed: { reference: string; generic: string; ofDeletedMeme: string };
+  /** The two live memes, one from each type of old picture. */
+  memes: string[];
+  photo: string;
+  overhype: string;
+}
+
+/** Prepares the whole collection for one member, files included. */
+function collectionOf(owner: Owner): Collection {
+  const unneeded = { reference: oldPicture(owner, "reference"), generic: oldPicture(owner, "generic") };
+  const needed = { reference: oldPicture(owner, "reference"), generic: oldPicture(owner, "generic"), ofDeletedMeme: oldPicture(owner, "reference") };
+  const memes = [memeOf(owner, needed.reference, "live"), memeOf(owner, needed.generic, "live")];
+  memeOf(owner, needed.ofDeletedMeme, "deleted");
+  const photo = photoOf(owner);
+  const overhype = overhypeOf(owner);
+  writeFiles();
+  return { unneeded, needed, memes, photo, overhype };
+}
+
+test("My Photos shows the member's photos and no AI Reference Backgrounds, even for a member with an old picture a meme keeps", async ({ page }) => {
+  const owner = await member(page);
+  memeOf(owner, oldPicture(owner, "reference"), "live");
+  photoOf(owner);
+  writeFiles();
+  await page.goto("/library?tab=photos");
+  await expect(page.getByAltText("Your photo"), "their own photo is there").toBeVisible();
+  await obligation("PI-4", async () => {
+    await expect(page.getByRole("main").getByText(/AI Reference Background/i)).toHaveCount(0);
+    await expect(page.getByAltText(/AI reference background/i)).toHaveCount(0);
+  });
+});
+
+test("an old AI picture no meme names is gone for good: not listed, not opened at any address, and its file is gone", async ({ page }) => {
+  const owner = await member(page);
+  const { unneeded } = collectionOf(owner);
+  const pictures = Object.values(unneeded);
+  // Only at its address: the owner's own route stops serving old pictures in the release that removes them.
+  for (const picture of pictures) expect((await opens(page, picture)).atItsAddress, "the picture opens before the clean-up").toBe(true);
+  cleanUp();
+  await obligation("PI-5", async () => {
+    for (const picture of pictures) {
+      expect(await opens(page, picture), "the picture no longer opens").toEqual({ asOwner: false, atItsAddress: false });
+      expect(stored(picture), "its file is gone from storage").toBe(false);
+    }
+    for (const list of ["/api/users/me/ai-images", "/api/users/me/ai-images?imageType=reference", "/api/users/me/ai-images?imageType=generic", "/api/users/me/uploads?transform=all"]) {
+      const listed = await (await page.request.get(list)).text();
+      for (const picture of pictures) expect(listed, `${list} no longer lists it`).not.toContain(picture);
+    }
+    await page.goto("/library?tab=photos");
+    await expect(page.getByAltText("Your photo"), "their own photo is still there").toBeVisible();
+    await expect(page.getByAltText(/AI reference background/i)).toHaveCount(0);
+  });
+});
+
+test("an old AI picture a meme names is kept, and the meme still shows and can be drawn from it again", async ({ page }) => {
+  const owner = await member(page);
+  const { needed, memes } = collectionOf(owner);
+  finish(memes);
+  await expectShown(page, memes[0]!);
+  cleanUp();
+  await obligation("PI-6", async () => {
+    for (const [which, picture] of Object.entries(needed)) {
+      expect(stored(picture), `the needed picture is still stored (${which})`).toBe(true);
+      expect(sql(`SELECT count(*) FROM user_ai_images WHERE storage_path = :'p';`, { p: picture }), `and so is its record (${which})`).toBe("1");
+    }
+    for (const slug of memes) {
+      await expectShown(page, slug);
+      loseFinishedFile(slug);
+      const again = await page.request.get(`/api/memes/${slug}/image`);
+      expect(again.status(), "the meme is drawn again from its picture").toBe(200);
+      expect(again.headers()["content-type"]).toMatch(/^image\//);
+    }
+  });
+});
+
 test("a member's photos and Overhypes stay listed, open, and can be deleted and restored", async ({ page }) => {
   const owner = await member(page);
+  const { photo, overhype } = collectionOf(owner);
   const items = [
-    { tab: "photos", noun: "photo", file: photoOf(owner), shown: page.getByAltText("Your photo") },
-    { tab: "overhypes", noun: "Overhype", file: overhypeOf(owner), shown: page.getByTestId("tile-picture") },
+    { tab: "photos", noun: "photo", file: photo, shown: page.getByAltText("Your photo") },
+    { tab: "overhypes", noun: "Overhype", file: overhype, shown: page.getByTestId("tile-picture") },
   ];
-  writeFiles();
   cleanUp();
   await obligation("MNC-4", async () => {
     for (const { tab, noun, file, shown } of items) {
