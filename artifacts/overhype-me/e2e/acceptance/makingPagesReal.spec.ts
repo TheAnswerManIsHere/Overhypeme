@@ -55,12 +55,15 @@ async function asLeft(page: Page): Promise<void> {
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
   await expect(id(page, "ai-picture-consent-box")).toBeChecked(SOON);
 }
+/** A meme of a friend with every choice made, ready to make. */
 async function aMeme(page: Page): Promise<void> {
   await page.goto(memePage);
   await choosePhoto(page, newPhoto("meme.jpg"));
   await id(page, "aspect-square").click();
   await id(page, "caption-who-someone").click();
   await id(page, "caption-someone-name").fill("Sam");
+  // Its photo has arrived: a meme left while one is still uploading is another matter.
+  await expect(makeMeme(page)).toBeEnabled(SOON);
 }
 async function memeAsLeft(page: Page): Promise<void> {
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true", SOON);
