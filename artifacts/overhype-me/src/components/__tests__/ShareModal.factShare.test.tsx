@@ -46,6 +46,18 @@ describe("ShareModal — a fact", () => {
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/facts/42/share")).toBe(true);
   });
 
+  // Walk item W19, Issue #1566: X made "Overhype.me" in the words a second link and showed the home page's card.
+  it.each([["a fact", "{NAME} never blinks."], ["no fact", undefined]])("%s: the words beside the link carry no web address of their own", async (_label, factTemplate) => {
+    render(<ShareModal open onClose={() => {}} path="/facts/42" factId={42} factTemplate={factTemplate} />);
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. David/), { target: { value: "Raena" } });
+    fireEvent.click(await screen.findByRole("button", { name: /next/i }));
+    fireEvent.click(screen.getByTestId("share-modal-twitter"));
+    const opened = new URL(String((window.open as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0]));
+    expect(opened.searchParams.get("text")).toMatch(/→$/);
+    expect(opened.searchParams.get("text")).not.toMatch(/\w\.\w/);
+    expect(opened.searchParams.get("url")).toContain("/facts/42?displayName=Raena");
+  });
+
   it("a signed-out visitor's share ticks the counter and writes no record (Q9)", async () => {
     signedIn = false;
     await toShareStep("Sam");

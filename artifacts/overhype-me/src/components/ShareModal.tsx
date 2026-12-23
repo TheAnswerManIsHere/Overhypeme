@@ -39,7 +39,7 @@ function buildShareUrl(name: string, pronouns: string, path: string = "/"): stri
 }
 
 const DEFAULT_SHARE_TEXT = (name: string) =>
-  `Someone thinks ${name || "you"}'re legendary. See your personalized facts on Overhype.me →`;
+  `Someone thinks ${name || "you"}'re legendary. See your personalized facts →`;
 
 // ── Component ────────────────────────────────────────────────────────────────
 
