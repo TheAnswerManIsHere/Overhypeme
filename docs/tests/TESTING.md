@@ -845,7 +845,7 @@ outright (`docs/ai-context/decisions.md`).
   `testing/acceptance/spendControls.ts`), whose JSON reports
   are the `acceptance-results` artifact the review gate reads; the Shell,
   KITT #370, and `overlay-declarations.md`, *Acceptance lock*). They run as
-  fifteen parallel shards (`E2E Smoke (<shard>)`, the
+  seventeen parallel shards (`E2E Smoke (<shard>)`, the
   `e2e-shard` job; the described screens are two of them, `screens-pages`
   and `screens-member`, since 2026-12-13, and the Facts page's real-time
   gesture checks a third, `facts-phone`, alone on its runner since CI Phase 2a;
@@ -853,7 +853,9 @@ outright (`docs/ai-context/decisions.md`).
   to `-3`, since 2026-12-23, because they draw every WebGL frame on the CPU, and the
   spending and purchase tests four more, `acceptance-spend-1` and `-2` and
   `acceptance-purchase-1` and `-2`, split test by test because one after
-  another they set every Build's length, Issue #1971),
+  another they set every Build's length, Issue #1971, and the purchase
+  celebration's two more, `acceptance-celebration-1` and `-2`, on the purchase
+  tests' server (#2186)),
   each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 

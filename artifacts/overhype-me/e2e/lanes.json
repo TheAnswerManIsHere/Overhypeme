@@ -69,6 +69,10 @@
       "runs": "build.yml, E2E Smoke (acceptance-purchase-1 and -2), split test by test: the acceptance launcher's serve mode with a fake Stripe account that takes payments and captured mail (5181/8091); its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
+    "acceptance-celebration": {
+      "runs": "build.yml, E2E Smoke (acceptance-celebration-1 and -2), split test by test: the purchase tests' server (5181/8091), two workers on each runner, because every frame is drawn on the CPU; its reports join the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "storage": {
       "runs": "build.yml, E2E Smoke (screens-pages): the acceptance launcher's serve mode (5180/8090), whose photos go to a local directory (docs/tests/TESTING.md, the storage double)",
       "ci": true
@@ -170,7 +174,7 @@
       "lane": "parallel",
       "reason": "Each test prepares its own accounts with unique addresses in the stack's own database and buys with its own sessions; nothing it writes is shared.",
       "jobs": [
-        "acceptance-purchase"
+        "acceptance-celebration"
       ]
     },
     "acceptance/submitPreviewWords.spec.ts": {
