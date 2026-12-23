@@ -7,8 +7,8 @@
  * through the app's own fetch (so it passes the origin and CSRF checks), and
  * the route returns the session token in its body for the Replit canvas
  * iframe, which drops the cookie. The second test stands in for that iframe by
- * removing the Set-Cookie from the response: the admin screens must still open
- * on the stored Bearer token alone.
+ * removing the session cookie from every response: the admin screens must still
+ * open on the stored Bearer token alone.
  *
  * Run: `pnpm --filter @workspace/overhype-me run e2e:surfaces`, with the dev
  * stack up (ENABLE_DEV_ADMIN_LOGIN=true, ALLOWED_ORIGINS naming the app's
@@ -57,16 +57,30 @@ test.describe("Admin entry: the wordmark triple-tap (Phase 15, increment 2)", ()
     const page = await context.newPage();
     await seedIdentity(page);
 
-    // Forward the browser's POST from a separate request context, so its
-    // Set-Cookie never reaches this browser (route.fetch() would share the
-    // context's cookie jar), and hand the page the response without it.
-    const outside = await playwright.request.newContext();
-    await page.route("**/api/auth/dev-admin-login", async (route) => {
+    // Answer every API call from a request context of its own, so no
+    // Set-Cookie reaches this browser (route.fetch() would share the
+    // context's cookie jar), and hand the page the response without the
+    // session cookie. Every call, not the sign-in alone: the pane drops the
+    // cookie each time, and an admin request sets it again (Issue #2117).
+    let dropped = 0;
+    await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
       const req = route.request();
-      const response = await outside.fetch(req.url(), { method: req.method(), headers: req.headers(), data: req.postDataBuffer() ?? undefined });
-      const headers = { ...response.headers() };
-      delete headers["set-cookie"];
-      await route.fulfill({ status: response.status(), headers, body: await response.body() });
+      const outside = await playwright.request.newContext();
+      try {
+        const response = await outside.fetch(req.url(), { method: req.method(), headers: await req.allHeaders(), data: req.postDataBuffer() ?? undefined });
+        const headers = { ...response.headers() };
+        const cookies = (headers["set-cookie"] ?? "").split("\n").filter(Boolean);
+        const kept = cookies.filter((c) => !c.startsWith("sid="));
+        dropped += cookies.length - kept.length;
+        delete headers["set-cookie"];
+        if (kept.length) headers["set-cookie"] = kept.join("\n");
+        await route.fulfill({ status: response.status(), headers, body: await response.body() });
+      } catch {
+        // The page moved on while this call was in flight.
+        await route.abort().catch(() => {});
+      } finally {
+        await outside.dispose();
+      }
     });
 
     await tripleTapWordmark(page);
@@ -74,7 +88,23 @@ test.describe("Admin entry: the wordmark triple-tap (Phase 15, increment 2)", ()
 
     const sid = (await context.cookies()).find((c) => c.name === "sid");
     expect(sid, "the test really dropped the session cookie").toBeUndefined();
-    await outside.dispose();
+    await expect.poll(() => dropped, "the sign-in and at least one admin request each had their cookie dropped").toBeGreaterThan(1);
+    await context.close();
+  });
+
+  test("a browser that lost the cookie but kept the token gets the same session's cookie back from an admin page (Issue #2117)", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: DESKTOP });
+    const page = await context.newPage();
+    await seedIdentity(page);
+    await tripleTapWordmark(page);
+    await expectAdminDashboard(page);
+    const token = await page.evaluate(() => localStorage.getItem("auth_token"));
+    expect(token).toBeTruthy();
+
+    await context.clearCookies({ name: "sid" });
+    await page.goto("/admin", { waitUntil: "domcontentloaded" });
+    await expectAdminDashboard(page);
+    await expect.poll(async () => (await context.cookies()).find((c) => c.name === "sid")?.value, "pictures send only the cookie, so it must be the token's session").toBe(token);
     await context.close();
   });
 });
