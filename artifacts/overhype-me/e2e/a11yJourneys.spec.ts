@@ -662,15 +662,15 @@ test.describe("keyboard journeys: submitting and answering", () => {
   });
 
   test("a feed card's comments stay open when Escape closes a window opened inside it, and close on Escape pressed in the card (PR #1648)", async ({ page }) => {
-    const home = INVENTORY.find((e) => e.id === "home")!;
-    await home.prepare!(page);
+    const feed = INVENTORY.find((e) => e.id === "top-facts")!;
+    await feed.prepare!(page);
     // After the shared stubs, so this one answers: the later route wins.
     await page.route(/\/api\/facts\/501\/comments/, (r) => r.fulfill({ json: {
       comments: [{ id: 77, text: "This one is legendary.", authorName: "Sam", authorHandle: null, authorImage: null, authorId: "someone-else", createdAt: "2026-12-01T10:00:00Z", reactionCounts: {}, viewerReactions: [] }],
       total: 1,
     } }));
-    await page.goto(home.url);
-    await home.ready(page);
+    await page.goto(feed.url);
+    await feed.ready(page);
     const toggle = page.locator('button[title="Comments"][aria-expanded]').first();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
