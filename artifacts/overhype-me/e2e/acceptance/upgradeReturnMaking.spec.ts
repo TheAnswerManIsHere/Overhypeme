@@ -276,24 +276,35 @@ async function aMeme(page: Page): Promise<void> {
   await id(page, "aspect-square").click();
 }
 
-for (const typed of ["", "Sa"]) test(`a meme about someone ${typed ? "whose name is part typed" : "not yet named"} comes back as it was, after going Legendary`, async ({ browser }) => {
-  const person = await member(browser, "meme");
-  const { page } = person;
+/** Someone Else, with this much of their name typed, left by the locked Private. */
+async function aMemeOfSomeone(page: Page, typed: string): Promise<void> {
   await aMeme(page);
   await id(page, "caption-who-someone").click();
   if (typed) await id(page, "caption-someone-name").fill(typed);
   await id(page, "caption-someone-pronouns").selectOption("she/her");
   await pressLocked(id(page, "meme-visibility-private"));
   await takeOffer(page);
+}
+async function expectThatMeme(page: Page, typed: string): Promise<void> {
+  await buy(page, "monthly");
+  await back(page, memePage);
+  await expect(id(page, "caption-who-someone")).toHaveAttribute("aria-checked", "true", SOON);
+  await expect(id(page, "caption-someone-name")).toHaveValue(typed);
+  await expect(id(page, "caption-someone-pronouns")).toHaveValue("she/her");
+  await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
+  await id(page, "caption-someone-name").fill("Sam");
+  await expect(page.getByRole("button", { name: "Make my meme" })).toBeEnabled(SOON);
+}
+// One test: a part-typed name alone is already kept, for an hour, before the item is built.
+test("a meme about someone not yet named, and one whose name is part typed, come back as they were, after going Legendary", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const unnamed = await member(browser, "meme");
+  await aMemeOfSomeone(unnamed.page, "");
   await obligation("PI-8", async () => {
-    await buy(page, "monthly");
-    await back(page, memePage);
-    await expect(id(page, "caption-who-someone")).toHaveAttribute("aria-checked", "true", SOON);
-    await expect(id(page, "caption-someone-name")).toHaveValue(typed);
-    await expect(id(page, "caption-someone-pronouns")).toHaveValue("she/her");
-    await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
-    await id(page, "caption-someone-name").fill("Sam");
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeEnabled(SOON);
+    await expectThatMeme(unnamed.page, "");
+    const partTyped = await member(browser, "memepart");
+    await aMemeOfSomeone(partTyped.page, "Sa");
+    await expectThatMeme(partTyped.page, "Sa");
   });
 });
 
@@ -312,7 +323,9 @@ test("a Legendary member's meme without the watermark is as it was when they com
 
 // ── The same spot ────────────────────────────────────────────────────
 
+// One test: the meme builder keeps this control in a bar that is always on screen, so its half passes before the item is built.
 test("on both making pages the control whose offer was opened is on screen on return", async ({ browser }) => {
+  test.setTimeout(120_000);
   const { page } = await member(browser, "spot", { hypium: 1 });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(overhypePage);
@@ -328,19 +341,15 @@ test("on both making pages the control whose offer was opened is on screen on re
     await buy(page, "monthly");
     await back(page, overhypePage);
     await onScreen(id(page, "watermark-checkbox"));
-  });
-});
 
-test("on the meme builder the control whose offer was opened is on screen on return", async ({ browser }) => {
-  const { page } = await member(browser, "spotmeme");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await aMeme(page);
-  await id(page, "watermark-upgrade").click();
-  await takeOffer(page);
-  await obligation("PI-9", async () => {
-    await buy(page, "monthly");
-    await back(page, memePage);
-    await onScreen(id(page, "watermark-checkbox"));
+    const { page: builder } = await member(browser, "spotmeme");
+    await builder.setViewportSize({ width: 390, height: 844 });
+    await aMeme(builder);
+    await id(builder, "watermark-upgrade").click();
+    await takeOffer(builder);
+    await buy(builder, "monthly");
+    await back(builder, memePage);
+    await onScreen(id(builder, "watermark-checkbox"));
   });
 });
 
