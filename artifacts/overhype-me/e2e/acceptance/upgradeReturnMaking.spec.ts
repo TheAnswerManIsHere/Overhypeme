@@ -21,6 +21,8 @@ test.beforeAll(() => {
 
 const overhypePage = `/facts/${FACT}/overhype`;
 const memePage = `/facts/${FACT}/meme`;
+/** A fact whose words change with the pronouns, so the builder asks for them: "{NAME} does not sleep. {Subj} {waits|wait}." */
+const pronounsPage = "/facts/48/meme";
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const tick = (page: Page) => id(page, "ai-picture-consent-box");
 const back = async (page: Page, at: string) => { await expect.poll(() => new URL(page.url()).pathname, SOON).toBe(at); };
@@ -269,8 +271,8 @@ for (const change of ["the wording is a new version", "the photo is now known to
 
 // ── A meme ───────────────────────────────────────────────────────────
 
-async function aMeme(page: Page): Promise<void> {
-  await page.goto(memePage);
+async function aMeme(page: Page, at = memePage): Promise<void> {
+  await page.goto(at);
   await uploadNew(page, "meme.jpg");
   await page.getByRole("button", { name: "My photos" }).click();
   await id(page, "aspect-square").click();
@@ -278,7 +280,7 @@ async function aMeme(page: Page): Promise<void> {
 
 /** Someone Else, with this much of their name typed, left by the locked Private. */
 async function aMemeOfSomeone(page: Page, typed: string): Promise<void> {
-  await aMeme(page);
+  await aMeme(page, pronounsPage);
   await id(page, "caption-who-someone").click();
   if (typed) await id(page, "caption-someone-name").fill(typed);
   await id(page, "caption-someone-pronouns").selectOption("she/her");
@@ -287,7 +289,7 @@ async function aMemeOfSomeone(page: Page, typed: string): Promise<void> {
 }
 async function expectThatMeme(page: Page, typed: string): Promise<void> {
   await buy(page, "monthly");
-  await back(page, memePage);
+  await back(page, pronounsPage);
   await expect(id(page, "caption-who-someone")).toHaveAttribute("aria-checked", "true", SOON);
   await expect(id(page, "caption-someone-name")).toHaveValue(typed);
   await expect(id(page, "caption-someone-pronouns")).toHaveValue("she/her");
