@@ -19,6 +19,10 @@ Open **Adjust the text** to choose where the fact splits between the top and bot
 
 **Layout** sets the meme's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview to choose what shows.
 
+## What if I leave before I save it?
+
+Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it.
+
 ## Who can see my meme?
 
 New memes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private memes are only for you: they stay out of the gallery and their link won't open for anyone else. Making memes private is a Legendary feature.

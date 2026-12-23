@@ -45,13 +45,26 @@
   the account's own name and pronouns (the default), or Someone Else, with a
   name and pronouns the member gives (`step2-image/CaptionWhoControl.tsx`),
   as the Overhype page does, with no photo and no permission tick. It opens
-  on whatever caption the draft or an Overhype's hand-off restored, keeps an
-  edit through the draft, and sends it with the save as the meme's `name`
+  as the unfinished meme left it, or on the caption an Overhype handed over, and
+  sends it with the save as the meme's `name`
   and `pronouns`; `createMemeRecord` bakes those and falls back to the
   profile only when they are absent. The member's profile and a picture's
   recorded subject are untouched. A signed-out builder shows no choice. The deleted remix builder's
   Legendary stylise toggle and "Try AI mode" upsell went with PuLID (see *AI
   image memes*).
+
+- **Unfinished work comes back** (`docs/plans/PLAN_UPGRADE_RETURN.md`): an
+  unfinished meme or Overhype is kept on the device for a day after its last
+  change, per account and fact, each piece of work as its own draft
+  (`artifacts/overhype-me/src/lib/makingDrafts.ts`), so two tabs never
+  overwrite each other. A page nobody has changed keeps nothing. An Overhype's
+  permission tick is kept with the photo, name, kind and wording it was given
+  for and holds only while all four match, and a request whose answer never came
+  is kept whole, so it can only be sent again as itself
+  (`components/ai-picture/overhypeDraft.ts`). Finishing a piece of work removes
+  its draft; signing out removes them all. Leaving for Pricing saves first, asks
+  before anything the browser refuses to keep is lost, and brings the member back
+  to the control they left by (`artifacts/overhype-me/src/lib/leavingWork.ts`).
 
 The legacy meme studio (`MemeStudio.tsx`, its legacy builder, video tab and
 pickers, and the `VITE_MBFO_WIZARD` flag that chose between it and the wizard)
