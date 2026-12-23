@@ -12,6 +12,8 @@ export type Level = QualityLevel | 3;
 const UNUSABLE_FPS = 20;
 /** Seconds of sustained low rate before stepping down. */
 const SUSTAIN_S = 2.5;
+/** The most one frame can count for, so a lone stall is never a verdict but a phone this slow all the time is. */
+const LONGEST_FRAME_S = 0.5;
 /** Seconds to ignore after a start or a step (shader compiles, first-frame hitches). */
 const SETTLE_S = 1.5;
 
@@ -29,8 +31,8 @@ export function createLadder(): Ladder {
   return {
     get level() { return level; },
     tick(dt) {
-      // Background tabs and long stalls are not the renderer's fault: ignore frames over 0.5 s.
-      if (!(dt > 0) || dt > 0.5) return null;
+      if (!(dt > 0)) return null;
+      dt = Math.min(dt, LONGEST_FRAME_S);
       avg = avg * 0.9 + dt * 0.1;
       if (settle > 0) { settle -= dt; return null; }
       if (level >= 3) return null;

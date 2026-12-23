@@ -160,7 +160,7 @@ export function mountShow(frame: HTMLElement, opts: HostOptions): ShowHost {
     const m = opts.moment(now);
     sound?.update(m.bar);
     const read = input.read(now / 1000);
-    if (!show) return;
+    if (!show) { sound?.zap(false); return; } // no star left to let go of its electricity
     began ??= { mono: now, at: m.elapsedMs / 1000 };
     const stepped = ladder.tick(dt);
     if (stepped === 3) { fallBack(); return; }
@@ -194,7 +194,8 @@ export function mountShow(frame: HTMLElement, opts: HostOptions): ShowHost {
   }
 
   const onTouch = () => sound?.unlock();
-  const onHidden = () => { sound?.setHidden(document.hidden); tell(); };
+  // Some browsers stop the frames altogether out of sight: time away is not a slow frame.
+  const onHidden = () => { last = null; sound?.setHidden(document.hidden); tell(); };
   let resizing = 0;
   const onResize = () => {
     // A running show is stretched, never re-laid: starting its ink again mid-wait would look like a restart.

@@ -30,9 +30,13 @@ describe("the quality ladder", () => {
   };
   it("keeps a steady 30 fps at full quality (iPhone Low Power Mode)", () => { expect(run(30, 60).level).toBe(0); });
   it("steps an unusable 10 fps down through every level to the still image", () => { expect(run(10, 60).steps).toEqual([1, 2, 3]); });
-  it("ignores stalls longer than half a second (a backgrounded tab)", () => {
+  it("takes a phone drawing slower than two frames a second to the still image too, within an ordinary wait", () => {
+    expect(run(1 / 0.6, 40).steps).toEqual([1, 2, 3]);
+    expect(run(1 / 2, 60).steps).toEqual([1, 2, 3]);
+  });
+  it("forgives a lone long stall, however long", () => {
     const l = createLadder();
-    for (let i = 0; i < 20; i++) l.tick(2);
+    for (let i = 0; i < 60 * 40; i++) l.tick(i > 0 && i % 600 === 0 ? 8 : 1 / 60);
     expect(l.level).toBe(0);
   });
 });
@@ -70,20 +74,35 @@ describe("the mute", () => {
   });
 });
 
+/** A browser's audio, reduced to what `startSound` touches. Gains remember where they were last sent. */
+function fakeAudio(state: "running" | "suspended") {
+  const calls: string[] = [];
+  const param = () => {
+    const p = { value: 0, target: 0, setTargetAtTime(v: number) { p.target = v; }, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} };
+    return p;
+  };
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: (to: unknown) => to });
+  const gains: ReturnType<typeof node>[] = [];
+  const audio = {
+    state: state as string, currentTime: 0, destination: node(), onstatechange: null as (() => void) | null,
+    createGain: () => { const g = node(); gains.push(g); return g; },
+    createBiquadFilter: node, createDynamicsCompressor: node,
+    createBuffer: () => ({}), createBufferSource: () => ({ ...node(), start() {} }),
+    decodeAudioData: () => Promise.resolve({}),
+    allowed: state === "running",
+    resume() { calls.push("resume"); if (audio.allowed) { audio.state = "running"; audio.onstatechange?.(); } return Promise.resolve(); },
+    suspend() { calls.push("suspend"); audio.state = "suspended"; return Promise.resolve(); },
+    close() { calls.push("close"); audio.state = "closed"; return Promise.resolve(); },
+  };
+  vi.stubGlobal("AudioContext", function () { return audio; });
+  return { audio, calls, gains };
+}
+
 describe("a picture that finishes while the page is hidden", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   it("ends the sound there and then, so coming back does not start it again", () => {
-    const calls: string[] = [];
-    const param = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
-    const node = () => ({ gain: param(), frequency: param(), Q: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: (to: unknown) => to });
     vi.stubGlobal("fetch", () => new Promise(() => {}));
-    vi.stubGlobal("AudioContext", class {
-      state = "running"; currentTime = 0; destination = node(); onstatechange = null;
-      createGain = node; createBiquadFilter = node; createDynamicsCompressor = node;
-      resume() { calls.push("resume"); this.state = "running"; return Promise.resolve(); }
-      suspend() { calls.push("suspend"); this.state = "suspended"; return Promise.resolve(); }
-      close() { calls.push("close"); this.state = "closed"; return Promise.resolve(); }
-    });
+    const { calls } = fakeAudio("running");
     const sound = startSound(RECORDINGS.vessel, () => 0, () => {})!;
     sound.setHidden(true);
     sound.finish();
@@ -91,6 +110,37 @@ describe("a picture that finishes while the page is hidden", () => {
     expect(calls).toEqual(["suspend", "close"]);
     expect(sound.port).toBeNull();
     expect(sound.needsTap).toBe(false);
+  });
+});
+
+describe("sound the browser holds until a tap", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const held = async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
+    const fake = fakeAudio("suspended");
+    const sound = startSound(RECORDINGS.star, () => 0, () => {})!;
+    await new Promise((r) => setTimeout(r, 0));
+    /** Where every level stands: the music's copy and the electric one trade places while it crackles. */
+    const levels = () => fake.gains.map((g) => g.gain.target);
+    return { ...fake, sound, levels, tap: () => { fake.audio.allowed = true; sound.unlock(); } };
+  };
+  it("gives the animation nothing to play into until then, so no effects pile up", async () => {
+    const { sound, tap } = await held();
+    expect(sound.port).toBeNull();
+    tap();
+    expect(sound.port).not.toBeNull();
+  });
+  it("forgets a touch that ended before the tap, and hears one still held", async () => {
+    const quiet = await held();
+    quiet.tap();
+    const music = quiet.levels();
+    const before = await held();
+    before.sound.zap(true);
+    before.sound.zap(false);
+    before.tap();
+    expect(before.levels()).toEqual(music);
+    before.sound.zap(true);
+    expect(before.levels()).not.toEqual(music);
   });
 });
 

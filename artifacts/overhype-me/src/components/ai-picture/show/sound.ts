@@ -42,7 +42,7 @@ function claimPlayback(on: boolean): void {
 }
 
 export interface ShowSound {
-  /** What a show plays its effects into; null once the sound is over. */
+  /** What a show plays its effects into; null while the browser holds the sound, and once it is over. */
   readonly port: SoundPort | null;
   /** Whether the browser is holding it until the member taps. */
   readonly needsTap: boolean;
@@ -152,7 +152,8 @@ export function startSound(recording: Recording, elapsed: () => number, onChange
   resume();
 
   return {
-    get port() { return port; },
+    // Nothing to play into while the browser holds the sound: its clock stands still, so everything queued would sound at once.
+    get port() { return a.state === "running" ? port : null; },
     get needsTap() { return !over && !hidden && grace === undefined && a.state !== "running"; },
     unlock() {
       if (over || hidden || a.state === "running") return;
@@ -171,8 +172,9 @@ export function startSound(recording: Recording, elapsed: () => number, onChange
     },
     zap(touching) {
       const now = a.currentTime;
-      if (touching && !over) lastTouch = now;
-      const on = !over && (touching || now - lastTouch < ZAP_SNAP_S);
+      const live = !over && a.state === "running";
+      if (touching && live) lastTouch = now;
+      const on = live && (touching || now - lastTouch < ZAP_SNAP_S);
       if (on === zapping) return;
       zapping = on;
       if (electricPlaying) blend(on, on ? 0.012 : 0.05);
