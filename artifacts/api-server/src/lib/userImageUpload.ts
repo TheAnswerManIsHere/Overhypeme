@@ -341,7 +341,6 @@ async function admitByDailyAllowance(req: Request, res: Response): Promise<boole
     userId: user.id,
     membershipTier: user.membershipTier ?? null,
     isAdmin: !!user.isRealAdmin,
-    ip: ipFromRequest(req),
   });
   if (rl.allowed) return true;
   const retryAfter = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
