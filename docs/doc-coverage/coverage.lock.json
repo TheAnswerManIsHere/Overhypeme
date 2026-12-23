@@ -1736,7 +1736,7 @@
       "sources": {
         "artifacts/api-server/src/lib/reports/actions.ts#close": "91fbe323fe6aaa6fede1d556ecd7b6d00303c4146206934c0c23896608450ffa",
         "artifacts/api-server/src/lib/reports/intake.ts#submitReport": "943da54458b806c74ec7b594e391de453267dc823cc40651e150283a345d7302",
-        "artifacts/api-server/src/lib/reports/mail.ts": "1368b85c10d72cadbbf997f325695f82bb8f48b2ded0e0c3cacd57af7ce2321a",
+        "artifacts/api-server/src/lib/reports/mail.ts": "8024308c765050ad970f583000c34ae6548b2b36834664da5bd2137de78c2ad8",
         "artifacts/api-server/src/routes/reports.ts": "a584cbb8b9e8db9e70d3de802ea8edb6f0dd353ed4d6b5128f706332d0e4ad31",
         "artifacts/overhype-me/src/pages/Report.tsx": "c74daf610f99ce037807a5964a36a81f64aee5152229cbd0ced3882a69ff9927"
       }
@@ -2002,7 +2002,7 @@
         "artifacts/api-server/src/lib/accountSuspension.ts#suspendAccount": "64dd1f9bcf704a2a7c988d9522c621027349801061b473aae2d66409633c0f95",
         "artifacts/api-server/src/lib/memberPictures/someoneElse.ts#isAccountRestricted": "cdd46f0ebd4832545fac8306e24a2625b04d13334fe798e83a395955a5b50ba6",
         "artifacts/api-server/src/lib/memberPictures/someoneElse.ts#isRefusedPhoto": "53d6b561465d616416298be9523f7d0af6cc620580736016f13b7bebc473aae9",
-        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
+        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "ec96afc2948f6a1fe7a92e11b06de4c80b2abd93376de7c99042b08e06e02154",
         "artifacts/api-server/src/lib/reports/someoneElse.ts#upholdSomeoneElse": "054398819b2db5467c814056c5bfdc3920b17608600b15eec4d17c4869b50265",
         "artifacts/api-server/src/routes/accountDeletion.ts#POST /admin/users/:id/deletion/purge-now": "19e4db49596aea38e070dfdf3f6487f0ca166c6782374725bafca37423e3ccc1",
         "artifacts/api-server/src/routes/reviews.ts#POST /facts/submit-review": "b2ee492a9e642598dd5702556b883c774233a3b1c5a514476a14acd8c8eba773"
@@ -2014,7 +2014,7 @@
         "artifacts/api-server/src/lib/imagePrompt/likenessRule.ts#LIKENESS_RULE": "f7d92859d1c31229ce6ca9cf225ddbc6620716cb671464f4dd7991f0bfcd9416",
         "artifacts/api-server/src/lib/moderation/ncmecSubmission.ts#enqueueSubmission": "5c7ae96380ef59e8586290edc0a624a4249a33a7dd10beebc3926f6e0e528b73",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#classifyAndDecide": "ceb792659f81597739f2ebe5047e4a2bf0ede1079a25b3404b0faeb2cd0e29d6",
-        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
+        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "ec96afc2948f6a1fe7a92e11b06de4c80b2abd93376de7c99042b08e06e02154",
         "artifacts/api-server/src/lib/photoConfirmationWording.ts#SOMEONE_TICK": "fe3b2d8cff302cc3bef41f05dfca9b04dbf646fda0d5616618bc158a145dd4f2",
         "artifacts/api-server/src/lib/photoSubjectCheck.ts#CHILD_PHOTO_REASON": "aa5633c716561e07c110a5bab6a39df6d929147c0132bbbd4c31b744acc955ed",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6"
@@ -2080,7 +2080,7 @@
         "artifacts/api-server/src/lib/memberPictures/friendPhoto.ts#FRIEND_PHOTO_OPEN_FOR": "ffb59659f8174ef6838fea1f331d53b517f34187bc622c0de4f2b65cdc0f112e",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#CLASSIFIER_UPLOAD_LIFECYCLE": "97367a528a9cad8c7d0840afeb30b18d0010af31fa720e4aff50957669b7ad29",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#NO_REQUEST_HISTORY_HEADERS": "7659b10a10c36c134b9e2eecd2f5c69308bd6b52b8104e329caf37c03d6ea069",
-        "artifacts/api-server/src/lib/reports/handlingCopies.ts": "592fd927ee1d6446a97e9cb1f8170819b08b5e20e3535a6e17534b1dfe126d53",
+        "artifacts/api-server/src/lib/reports/handlingCopies.ts": "db60d31bd7bd2f6c09c1e36b7f681c0c3cf7e0bb971affda560fe141308ba303",
         "artifacts/api-server/src/lib/seedInvites.ts#runSeedInviteRetention": "f4a16902e6cfa654fddb1357979d69a756acb6f299b2708b229bf441e18f500f",
         "artifacts/api-server/src/lib/vendorCleanup.ts#MEMBER_COPY_HOLD_MS": "85ccc8d8a3201f0a87a1501c94ab8fd9afdca818434a7a69e883e45930cd9a12",
         "lib/db/src/privacyRetention.ts": "a11db9345fa5d89fbf9a9efa83ed1fc79534723f1a537bc7d2cd3b272cda103b",
@@ -2093,7 +2093,7 @@
         "artifacts/api-server/src/lib/emailKinds.ts": "29571818ff72275f156e145073f86b4e058704ceba7a33aa984db855fcdb00d6",
         "artifacts/api-server/src/lib/imageEngineRouting.ts#IMAGE_ENGINE_IDS": "52813ee6f3f13d26125405219b4e8428843fee1a85aa2bd17baa1dc30d20de6e",
         "artifacts/api-server/src/lib/moderation/ncmecSubmission.ts#enqueueSubmission": "5c7ae96380ef59e8586290edc0a624a4249a33a7dd10beebc3926f6e0e528b73",
-        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
+        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "ec96afc2948f6a1fe7a92e11b06de4c80b2abd93376de7c99042b08e06e02154",
         "artifacts/api-server/src/lib/photoSubjectCheck.ts": "f2b85950f84730f657742f04a1bf15f8cd753df132d7491e55670d5831217f67",
         "artifacts/api-server/src/lib/sourceImageAnalysis/tier3AiVisionFallback.ts": "68c21841bbc24ec4369ec768c73ec1865637013528bbb7737c349c922f3f5e54"
       }
@@ -2256,7 +2256,7 @@
       "sources": {
         "artifacts/api-server/src/lib/geography.ts": "f6edbcc7ebc467e20156182359018670b8cfad9e6b6bf7d8c84d3e011901866f",
         "artifacts/api-server/src/lib/moderation/ncmecSubmission.ts#enqueueSubmission": "5c7ae96380ef59e8586290edc0a624a4249a33a7dd10beebc3926f6e0e528b73",
-        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
+        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "ec96afc2948f6a1fe7a92e11b06de4c80b2abd93376de7c99042b08e06e02154",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6"
       }
     },
@@ -2908,8 +2908,8 @@
       "text": "b14991b0da094d45bd7733d8da4f341dc346d0d06d15e574fb4fc32e8ac12c38",
       "sources": {
         "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "9e1e26f6ff2adeed975dfbe497122aa97bc5967b300687a1d05083e2ec706d91",
-        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
-        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "6de7505918a5ed6840ee1ae674e3874ab3f9b7792dd22657303e8205e89eeebc",
+        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "ec96afc2948f6a1fe7a92e11b06de4c80b2abd93376de7c99042b08e06e02154",
+        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "d1553b0b1b6478568df06f0cd145397d55f7c3053df4bcd68156439fe1b66cb9",
         "artifacts/api-server/src/lib/userImageUpload.ts": "24d76e5658ac932d76599dacc014c1575cbb9cdd7747d5ca1d03e4a57dbc7305",
         "artifacts/api-server/src/routes/adminSafety.ts": "df98ed2ba588b029e198e447dfbd9833a203f9bdcc84edf51ae964d6f35e6b61"
       }
@@ -2931,12 +2931,12 @@
       "sources": {
         "artifacts/api-server/src/lib/moderation/ncmecConfig.ts": "63542d78f1eef87bd7a4809682d3b85ad23a7acb181046a4ea65b6a23ec73a55",
         "artifacts/api-server/src/lib/moderation/ncmecSubmission.ts": "2a9074d831d24b9eb2954a0020bb674a9c391a5504355df42be7f95cad3640d7",
-        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
-        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "6de7505918a5ed6840ee1ae674e3874ab3f9b7792dd22657303e8205e89eeebc",
-        "artifacts/api-server/src/lib/moderation/safetyFiling.ts": "98e7f3fb0b4082175b0b5b2fd2c56a48b23cae506e1703e3892ad3f9f90de11b",
+        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "ec96afc2948f6a1fe7a92e11b06de4c80b2abd93376de7c99042b08e06e02154",
+        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "d1553b0b1b6478568df06f0cd145397d55f7c3053df4bcd68156439fe1b66cb9",
+        "artifacts/api-server/src/lib/moderation/safetyFiling.ts": "d02c2c20647c2711e5a52d5cdc7fbdca792fd04419abad96860881da1d319ae5",
         "artifacts/api-server/src/routes/admin.ts#PATCH /admin/config/:key": "625896d8710f5f36b6383aad0ced4cf373b64957d48d21d11dfa2089e2559073",
         "artifacts/api-server/src/routes/adminSafety.ts": "df98ed2ba588b029e198e447dfbd9833a203f9bdcc84edf51ae964d6f35e6b61",
-        "artifacts/overhype-me/src/pages/admin/safety.tsx": "6b45ea01a1697b976d5eb3fb8acc548097fa56e7945248f23b25767cefc11229"
+        "artifacts/overhype-me/src/pages/admin/safety.tsx": "ed5e7190ad611f998a7687f0d97e0db07fc273735d067d42e615f9f9c8705199"
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > Why it's separate from the review queue": {
@@ -2949,14 +2949,14 @@
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > Why the evidence is kept, and kept away from deletion": {
-      "text": "0c79b31c1261d0c53202c804a91c21713f5047beb90adc47897ffbe145bb2ce4",
+      "text": "24be7c8ee89a21f656cdb4d4ce85659836cfc4dd349c1e5ab1db78f36a0d4975",
       "sources": {
-        "artifacts/api-server/src/lib/moderation/ncmec.ts": "0708a0f398d61033c8c2cc18147bdb5209c829d853bf678b2bba5d9ec3d123fb",
-        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "6de7505918a5ed6840ee1ae674e3874ab3f9b7792dd22657303e8205e89eeebc",
+        "artifacts/api-server/src/lib/moderation/ncmec.ts": "bed00ec4b3858cb2c19d6592e4cab269163b35ce5d56b29b9e50cb616ec292fa",
+        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "d1553b0b1b6478568df06f0cd145397d55f7c3053df4bcd68156439fe1b66cb9",
         "artifacts/api-server/src/lib/objectStorage.ts#ObjectStorageService": "7de19782cd54fa67c75cf84c6c7dc9062e92e6c605b0c894d1f8d3d0b97de9a4",
         "lib/db/src/schema/moderation.ts#ncmecReportsTable": "cfc15a927ca1bffe818dc18186990439e0aef210190445055b2bfa847c8a8233",
-        "lib/db/src/schema/moderation.ts#ncmecSafetyAuditLogTable": "c649c913981edd65ccbead9826d2ed2cb944b6615cd798f1724663c782cfd2aa",
-        "lib/db/src/schema/moderation.ts#quarantinedMemesTable": "7b14b40a6508782c7148c937eef836d2984ea267c6533e969601a41514760932"
+        "lib/db/src/schema/moderation.ts#ncmecSafetyAuditLogTable": "ba36fd5b26db3dc4d89e91693a63e5211cc64ec2db933ac2c65f0de12e040677",
+        "lib/db/src/schema/moderation.ts#quarantinedMemesTable": "4112827b43a54bc25a6295e856bb5dd2adaf3fbd736e825d0068d6b1f90efdb0"
       }
     },
     "manual/3-moderation.md#What it does": {
@@ -2980,7 +2980,7 @@
         "artifacts/api-server/src/lib/gags/prefill.ts": "6b7f0911210fac4fdba075ec104600851f6805ce686ef793b4f99a447802f5da",
         "artifacts/api-server/src/lib/memberRefusal.ts#memberRefusal": "8cfa1016e5c9517c35a3dda150a9908fdb0dfc17083bf5a190736c52d6e9408b",
         "artifacts/api-server/src/lib/moderation/ncmecConfig.ts": "63542d78f1eef87bd7a4809682d3b85ad23a7acb181046a4ea65b6a23ec73a55",
-        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
+        "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "ec96afc2948f6a1fe7a92e11b06de4c80b2abd93376de7c99042b08e06e02154",
         "artifacts/api-server/src/lib/moderation/safetyFiling.ts#setFilingSwitches": "ea0e90fb16ff6f720c77bfda2062e523dcdcfa5f99b0c2c15bb6ca9168bb0be4",
         "artifacts/api-server/src/lib/moderation/types.ts#GENERIC_REJECT_MESSAGE": "b0b9b363b9dc67e9eed9b07a1b58f814beb9537d5b07504538f75b5aad0663ea",
         "artifacts/api-server/src/lib/moderationStaging.ts#resolveSavedCoreSceneForReview": "e3ee969c92997adda8143c020171f56332d5afdf2a980170c3a2b375f29d96fc",
