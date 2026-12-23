@@ -26,7 +26,7 @@ import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { __resetVerificationStateForTests } from "../lib/stripeAccountGuard.js";
 import { STRIPE_UNVERIFIED_CODE } from "../lib/stripeVerificationErrors.js";
-import { invalidateStripeSync } from "../lib/stripeClient.js";
+import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import {
   clearStripeEnv,
   describeStripeEnvRestored,
@@ -92,9 +92,9 @@ after(async () => {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   __resetVerificationStateForTests();
-  invalidateStripeSync();
+  await __endCachedSyncForTests();
   // Credentials present and declared, but Stripe cannot be reached — the
   // degraded boot this guard's availability posture creates.
   // Snapshot and clear every STRIPE_* variable first, so the afterEach puts
@@ -114,10 +114,10 @@ beforeEach(() => {
   restores.push(stubAccountRetriever(() => { outageReads++; throw new Error("ECONNREFUSED stripe.com"); }));
 });
 
-afterEach(() => {
+afterEach(async () => {
   while (restores.length > 0) restores.pop()!();
   __resetVerificationStateForTests();
-  invalidateStripeSync();
+  await __endCachedSyncForTests();
 });
 
 const CASES: Array<{ name: string; send: (app: Express) => request.Test; asCustomer?: boolean }> = [
