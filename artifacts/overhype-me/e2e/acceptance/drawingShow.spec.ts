@@ -571,9 +571,6 @@ for (const ordinal of FIVE) {
     const runs = copies(d, 3);
     const s = await Screen.prepare(page, [...runs, d], { noAudio: true });
     await s.open(d);
-    const early = await s.shot();
-    await s.run(700);
-    expect(changed(early, await s.shot()), "live").toBeGreaterThan(0.02);
     await s.finish(d);
     await s.pass(3_000, 200);
     expect(showsQuadrants(await s.shot())).toBe(true);
@@ -581,6 +578,9 @@ for (const ordinal of FIVE) {
     await obligation("PI-10", async () => {
       await s.open(runs[0]!);
       await isOneOfTheFive(s);
+      const early = await s.shot();
+      await s.run(700);
+      expect(changed(early, await s.shot()), "live").toBeGreaterThan(0.02);
       const quiet = await played(s, runs[1]!, nothing);
       expect(mostChanged(quiet, await played(s, runs[2]!, GESTURES[1]![1]))).toBeGreaterThan(ANSWERED);
     });
