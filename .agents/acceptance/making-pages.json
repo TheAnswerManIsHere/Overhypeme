@@ -143,7 +143,7 @@
     },
     "MNC-1": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",

@@ -127,8 +127,8 @@ test("a swipe that starts on a card's own scrolling words still moves the Facts 
     const top = async (i: number) => (await boxOf(page.locator(`[data-testid="hero-fact-card"][data-fact-id="${7600 + i}"]`))).y;
     await swipe(page, words(1), 260, { y: 0.15 });
     await expect.poll(async () => Math.abs((await top(2)) - (await top(1))) > 0 && (await top(1)) < 0, "the first card has gone").toBe(true);
-    let rest = await top(2);
-    await expect.poll(async () => { const was = rest; rest = await top(2); return Math.abs(rest - was); }, { message: "the second card comes to rest", intervals: [400] }).toBeLessThan(1);
+    let rest = NaN;
+    await expect.poll(async () => { const was = rest; rest = await top(2); return Math.abs(rest - was) < 1 && rest >= 0 && rest < 400; }, { message: "the second card comes to rest at the top", intervals: [400] }).toBe(true);
     expect(rest).toBeGreaterThanOrEqual(0);
     expect(await top(3), "one card, not two").toBeGreaterThan(rest + 100);
     await words(2).tap({ position: { x: 20, y: 12 } });
