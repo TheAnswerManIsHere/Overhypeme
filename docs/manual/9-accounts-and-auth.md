@@ -155,7 +155,7 @@ signs out every device but the one you're using. A password change is often a
 response to an account being compromised somewhere, so whoever else is
 signed in as you shouldn't stay signed in.
 
-A reset also cancels a change of email address that is still waiting: its link
+Either one also cancels a change of email address that is still waiting: its link
 stops working, so nobody who knew the old password can use one to take the
 account. If the change was yours, ask for it again.
 
