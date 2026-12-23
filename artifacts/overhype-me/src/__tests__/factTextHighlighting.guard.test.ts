@@ -92,7 +92,7 @@ function referencesFlatRenderFact(src: string): boolean {
 
       // `import * as X from ".../render-fact"` — only an offense if the
       // flat export is actually read off the namespace, so a namespace
-      // import used solely for renderFactSegments/tokenizeFact/hasPronouns
+      // import used solely for renderFactSegments/tokenizeFact/wordsChangeWithPronouns
       // doesn't false-positive. Covers direct member access
       // (`X.renderFact(`) and destructuring off the namespace, with or
       // without a type annotation between the binding and the initializer
