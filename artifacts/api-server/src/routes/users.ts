@@ -519,18 +519,15 @@ router.get("/users/me/uploads", async (req: Request, res: Response) => {
 
   const displayLimit = CODE_SETTINGS.bgDisplayLimitUpload;
 
-  // Filters: transform = 'raw' (raw uploads only — the default) or 'all' (no
-  // filter). With 'all' the caller may also pass factId to scope to one fact.
-  // The AI-styling filters went with PuLID (launch Phase 4, removal 3); its
-  // historical rows stay and are reachable only through 'all'. One page of
+  // The member's own photos only, optionally one fact's (factId): a retired
+  // styling's record is never listed (plan PLAN_WALK_REMOVALS.md). One page of
   // `displayLimit` at a time; `cursor` is the previous page's `nextCursor`
   // (plan S18). Only live photos are listed (plan S2).
-  const transform = req.query.transform === "all" ? "all" : "raw";
   const factIdParam = typeof req.query.factId === "string" ? parseInt(req.query.factId, 10) : NaN;
   const factId = Number.isFinite(factIdParam) ? factIdParam : null;
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
 
-  const page = await listUploadsPage(req.user.id, { transform, factId, cursor, limit: displayLimit });
+  const page = await listUploadsPage(req.user.id, { factId, cursor, limit: displayLimit });
   const maxUploads = CODE_SETTINGS.userMaxImages;
 
   // Each photo says whether it carries the member's confirmation, so a picker
@@ -682,9 +679,9 @@ router.get("/users/me/liked", async (req: Request, res: Response) => {
   res.json({ facts: await buildFactSummaries(page.items, req.user.id), nextCursor: page.nextCursor, matches: page.matches });
 });
 
-// GET /users/me/ai-images — one page of the current user's own live generated
-// images, newest first. Query params: factId (optional), imageType (optional,
-// default 'reference'), cursor (the previous page's `nextCursor`).
+// GET /users/me/ai-images — one page of the current user's own live Overhypes,
+// newest first. Query params: imageType (member_picture, the only type served),
+// factId (optional), cursor (the previous page's `nextCursor`).
 const MY_AI_IMAGES_PAGE = 48;
 router.get("/users/me/ai-images", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
@@ -697,14 +694,15 @@ router.get("/users/me/ai-images", async (req: Request, res: Response) => {
 
   const filter = parseFilterParam(req.query.q);
   if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
-  const imageType = String(req.query["imageType"] ?? "reference");
+  // Named by every caller, so a page left open from before the older AI pictures went asks for nothing it can't have.
+  if (req.query["imageType"] !== "member_picture") { res.status(400).json({ error: "Invalid imageType" }); return; }
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
   // The monthly redo (Phase 17 plan 2, C7): while this membership month's is still to use, when that month
   // began, so a tile made since offers "Return for 1 Hy". The Overhype's page holds the one rule and its answer.
   // List-wide, so the first page alone carries it.
   const [page, redo] = await Promise.all([
-    listAiImagesPage(req.user.id, { imageType, factId, cursor, limit: MY_AI_IMAGES_PAGE, q: filter.q }),
-    imageType === "member_picture" && !cursor ? redoAllowance(req.user.id) : null,
+    listAiImagesPage(req.user.id, { factId, cursor, limit: MY_AI_IMAGES_PAGE, q: filter.q }),
+    !cursor ? redoAllowance(req.user.id) : null,
   ]);
   const redoSince = redo?.available && redo.monthStart ? redo.monthStart.toISOString() : null;
   // The member's own: their tiles show counts only (F53; Phase 17, increment 4).
