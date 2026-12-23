@@ -26,6 +26,7 @@ import shareIntentsRouter from "../routes/shareIntents.js";
 import { createMemeRecord, type CreateMemeError, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
 import { userOwnsUpload } from "../lib/uploadOwnership.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
+import { ownedAiImageServedPath } from "../lib/objectAccess.js";
 import { listAiImagesPage, listMemesPage, listUploadsPage } from "../lib/myContent.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { memeKey } from "../lib/storageKeys.js";
@@ -144,7 +145,7 @@ describe("content visibility (T4)", () => {
     const seen: string[] = [];
     let cursor: string | undefined;
     for (let i = 0; i < 5; i++) {
-      const page = await listUploadsPage(pager, { transform: "raw", factId: null, cursor, limit: 1 });
+      const page = await listUploadsPage(pager, { factId: null, cursor, limit: 1 });
       seen.push(...page.items.map((u) => u.objectPath));
       assert.equal(page.total, 3, "the count is of live photos");
       if (!page.nextCursor) break;
@@ -162,7 +163,7 @@ describe("content visibility (T4)", () => {
     const second = await listMemesPage(pager, { limit: 2, cursor: first.nextCursor! });
     assert.deepEqual([...first.items, ...second.items].map((m) => m.permalinkSlug), [...slugs].reverse(), "newest first, each once");
     assert.equal(second.nextCursor, null, "the last page says so");
-    assert.equal((await listAiImagesPage(pager, { imageType: "reference", factId: null, limit: 2 })).nextCursor, null);
+    assert.equal((await listAiImagesPage(pager, { factId: null, limit: 2 })).nextCursor, null);
   });
 
   it("the profile photo cannot be deleted while it is the profile photo", async () => {
@@ -223,10 +224,10 @@ describe("content visibility (T4)", () => {
     const shared = await storeObject(`ai-images/t_p5vis_shared_${randomUUID()}.jpg`);
     const galleryFact = await createFact({ neutral: [shared] });
     const [ownRow, sharedRow] = await db.insert(userAiImagesTable).values([
-      { userId: owner, factId: galleryFact, gender: "neutral", storagePath: own, imageType: "reference" },
-      { userId: owner, factId: galleryFact, gender: "neutral", storagePath: shared, imageType: "reference" },
+      { userId: owner, factId: galleryFact, gender: "neutral", storagePath: own, imageType: "member_picture" },
+      { userId: owner, factId: galleryFact, gender: "neutral", storagePath: shared, imageType: "member_picture" },
     ]).returning();
-    const listed = async () => ((await request(app(owner)).get("/api/users/me/ai-images")).body.images as Array<{ id: number }>).map((i) => i.id);
+    const listed = async () => ((await request(app(owner)).get("/api/users/me/ai-images?imageType=member_picture")).body.images as Array<{ id: number }>).map((i) => i.id);
     const ids = await listed();
     assert.ok(ids.includes(ownRow!.id), "the member's own image is listed");
     assert.ok(!ids.includes(sharedRow!.id), "the fact's background is not theirs to list");
@@ -239,6 +240,32 @@ describe("content visibility (T4)", () => {
     assert.ok(deleted.some((i) => i.kind === "generated" && i.key === String(ownRow!.id)));
     assert.equal((await request(app(owner)).post(`/api/users/me/ai-images/${ownRow!.id}/restore`)).status, 200);
     assert.ok((await listed()).includes(ownRow!.id));
+  });
+
+  it("an older AI picture kept for a meme is nobody's to list, open, delete, restore or purge by its old id", async () => {
+    const kept = await storeObject(`ai-backgrounds/t_p5vis_kept_${randomUUID()}.jpg`);
+    const [live, gone] = await db.insert(userAiImagesTable).values([
+      { userId: owner, factId, gender: "neutral", storagePath: kept, imageType: "reference" },
+      { userId: owner, factId, gender: "neutral", storagePath: kept, imageType: "generic", deletedAt: past(), purgeAfter: new Date(Date.now() + 86_400_000) },
+    ]).returning();
+    await db.insert(uploadImageMetadataTable).values({ objectPath: kept, width: 1, height: 1, fileSizeBytes: 1, userId: owner, transform: "pulid", factId } as never);
+    const me = request(app(owner));
+    for (const query of ["", "?imageType=reference", "?imageType=generic"]) {
+      assert.equal((await me.get(`/api/users/me/ai-images${query}`)).status, 400, `the list refuses "${query}"`);
+    }
+    assert.ok(!JSON.stringify((await me.get("/api/users/me/ai-images?imageType=member_picture")).body).includes(kept));
+    for (const query of ["", "?transform=raw", "?transform=all"]) {
+      assert.ok(!JSON.stringify((await me.get(`/api/users/me/uploads${query}`)).body).includes(kept), `its upload record is not listed by "${query}"`);
+    }
+    assert.ok(!JSON.stringify((await me.get("/api/users/me/recently-deleted")).body).includes(kept));
+    assert.equal(await ownedAiImageServedPath(owner, kept), null, "the owner's route does not serve it");
+    assert.equal((await me.delete(`/api/users/me/ai-images/${live!.id}`)).status, 404);
+    assert.equal((await me.post(`/api/users/me/ai-images/${gone!.id}/restore`)).status, 404);
+    assert.equal((await me.post("/api/users/me/recently-deleted/purge").send({ kind: "generated", key: String(gone!.id) })).status, 404);
+    const rows = await db.select().from(userAiImagesTable).where(inArray(userAiImagesTable.id, [live!.id, gone!.id]));
+    assert.deepEqual(rows.map((r) => r.deletedAt === null).sort(), [false, true], "neither row changed");
+    await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, [live!.id, gone!.id]));
+    await db.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, kept));
   });
 
   it("restore is refused after the window; a pre-window tombstone is neither listed nor purged", async () => {
@@ -332,9 +359,9 @@ describe("content visibility (T4)", () => {
     const own = await storeObject(`ai-images/t_p5vis_mine_${randomUUID()}.jpg`);
     const galleryFact = await createFact({ male: [shared] });
     const [sharedRow, ownRow, restoredRow] = await db.insert(userAiImagesTable).values([
-      { userId: owner, factId: galleryFact, gender: "male", storagePath: shared, imageType: "reference", deletedAt: past(), purgeAfter: past() },
-      { userId: owner, factId: galleryFact, gender: "male", storagePath: own, imageType: "reference", deletedAt: past(), purgeAfter: past() },
-      { userId: owner, factId: galleryFact, gender: "male", storagePath: own, imageType: "reference" },
+      { userId: owner, factId: galleryFact, gender: "male", storagePath: shared, imageType: "member_picture", deletedAt: past(), purgeAfter: past() },
+      { userId: owner, factId: galleryFact, gender: "male", storagePath: own, imageType: "member_picture", deletedAt: past(), purgeAfter: past() },
+      { userId: owner, factId: galleryFact, gender: "male", storagePath: own, imageType: "member_picture" },
     ]).returning();
 
     const result = await runContentPurger({ generatedIds: [sharedRow!.id, ownRow!.id, restoredRow!.id] });

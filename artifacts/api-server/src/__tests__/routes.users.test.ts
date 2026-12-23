@@ -997,7 +997,7 @@ describe("GET /users/me/ai-images", () => {
     assert.deepEqual(res.body, { error: "Invalid factId" });
   });
 
-  it("returns the user's AI images filtered by imageType (default 'reference')", async () => {
+  it("lists the user's Overhypes and refuses any other image type, named or not", async () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
 
@@ -1007,16 +1007,20 @@ describe("GET /users/me/ai-images", () => {
     }).returning();
 
     await db.insert(userAiImagesTable).values([
-      { userId, factId: fact.id, gender: "male",   storagePath: "p/a.png", imageType: "reference" },
+      { userId, factId: fact.id, gender: "male",   storagePath: "p/a.png", imageType: "member_picture" },
       { userId, factId: fact.id, gender: "female", storagePath: "p/b.png", imageType: "generic" },
     ]);
 
     const res = await request(makeApp())
-      .get("/users/me/ai-images")
+      .get("/users/me/ai-images?imageType=member_picture")
       .set("authorization", `Bearer ${sid}`);
     assert.equal(res.status, 200);
     assert.equal(res.body.images.length, 1);
-    assert.equal(res.body.images[0].imageType, "reference");
+    assert.equal(res.body.images[0].imageType, "member_picture");
+    for (const query of ["", "?imageType=generic", "?imageType=reference"]) {
+      const refused = await request(makeApp()).get(`/users/me/ai-images${query}`).set("authorization", `Bearer ${sid}`);
+      assert.equal(refused.status, 400, `"${query}" is refused`);
+    }
   });
 });
 
