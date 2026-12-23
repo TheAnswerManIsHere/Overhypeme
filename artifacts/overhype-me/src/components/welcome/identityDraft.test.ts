@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { FALLBACK_NAME as renderFallbackName, isSharedItemPath, isWelcomePath, welcomeScreenState } from "@/lib/identity";
-import { pronounsReady, resolveDraft, suggestPronouns, suppliedIdentity } from "./identityDraft";
+import { FALLBACK_NAME as renderFallbackName, isSharedItemPath, isWelcomePath, suppliedIdentity, welcomeScreenState } from "@/lib/identity";
+import { pronounsReady } from "@/lib/pronouns";
+import { resolveDraft, suggestPronouns } from "./identityDraft";
 
 describe("who meets the welcome screen (Issue #1731)", () => {
   const base = { auth: "signedOut" as const, hasName: false, dismissed: false, location: "/" };

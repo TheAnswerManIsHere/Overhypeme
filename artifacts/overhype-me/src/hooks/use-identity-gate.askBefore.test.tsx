@@ -32,7 +32,7 @@ vi.mock("wouter", async () => {
 });
 
 import { PersonNameProvider, usePersonName } from "./use-person-name";
-import { PendingActionRunner, resetIdentityGateForTest, useAskBefore, useAskDecision } from "./use-identity-gate";
+import { PendingActionRunner, resetIdentityGateForTest, useAskBefore, useAskSurface } from "./use-identity-gate";
 
 function go(path: string) {
   location = path;
@@ -46,7 +46,7 @@ function setup() {
       {children}
     </PersonNameProvider>
   );
-  return renderHook(() => ({ askBefore: useAskBefore(), asks: useAskDecision(false).decision === "dialog", person: usePersonName() }), { wrapper });
+  return renderHook(() => ({ askBefore: useAskBefore(), asks: useAskSurface(false) === "dialog", person: usePersonName() }), { wrapper });
 }
 
 beforeEach(() => {

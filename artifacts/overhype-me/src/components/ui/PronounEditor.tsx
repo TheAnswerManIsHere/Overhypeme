@@ -2,7 +2,7 @@
  * @purpose The one pronoun picker: the three presets, or a custom set of five forms and a verb form. It says which choice is made to assistive technology as well as in colour, names every box, and always shows the set it was given.
  * @subsystem token-rendering
  */
-import { useState, useEffect, useId, useRef } from "react";
+import { useId, useState } from "react";
 import {
   PRONOUN_PRESETS,
   isCustomPronouns,
@@ -29,52 +29,25 @@ const PRESET_LABELS: Record<string, string> = {
   "they/them": "they/them",
 };
 
-export function PronounEditor({ value, onChange: publish, className = "", narrow = false }: PronounEditorProps) {
-  const isCustom = isCustomPronouns(value);
-  const [mode, setMode] = useState<"preset" | "custom">(isCustom ? "custom" : "preset");
-
-  const [custom, setCustom] = useState<CustomPronounSet>(() => {
-    if (isCustom) return parseCustom(value) ?? { ...EMPTY_CUSTOM };
-    return { ...EMPTY_CUSTOM };
-  });
-
-  // What this picker last published, so its own edits, half-filled ones
-  // included, are never read back as a value from outside.
-  const published = useRef(value);
-  function onChange(next: string) {
-    published.current = next;
-    publish(next);
+export function PronounEditor({ value, onChange, className = "", narrow = false }: PronounEditorProps) {
+  // Which choice is made follows from the value alone; only the custom boxes'
+  // raw text is kept here, so a half-filled set stays exactly as typed.
+  const mode = isCustomPronouns(value) ? "custom" : "preset";
+  const [custom, setCustom] = useState<CustomPronounSet>(() => parseCustom(value) ?? { ...EMPTY_CUSTOM });
+  // A set from outside (an account's answer, another tab's save) replaces the
+  // boxes, so what is on screen is what would be saved; this picker's own edits
+  // come back as they were published and change nothing.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (mode === "custom" && value !== serializeCustom(custom)) setCustom(parseCustom(value) ?? { ...EMPTY_CUSTOM });
   }
-
-  // A value from outside (a suggestion, an account's answer, another tab's
-  // save) is shown as it is, a custom set included, so what is on screen is
-  // what would be saved.
-  useEffect(() => {
-    if (isCustomPronouns(value)) {
-      if (value === published.current) return;
-      const set = parseCustom(value);
-      if (!set) return;
-      published.current = value;
-      setCustom(set);
-      setMode("custom");
-    } else if ((PRONOUN_PRESETS as readonly string[]).includes(value)) {
-      setMode("preset");
-    }
-  }, [value]);
 
   const id = useId();
   const chip = `py-1 rounded-sm border text-sm font-medium transition-colors ${narrow ? "px-1" : "px-3"}`;
 
-  function selectPreset(preset: string) {
-    setMode("preset");
-    onChange(preset);
-  }
-
   function openCustom() {
-    setMode("custom");
-    if (!isCustomPronouns(value)) {
-      onChange(serializeCustom(custom));
-    }
+    if (mode !== "custom") onChange(serializeCustom(custom));
   }
 
   function updateCustomField(field: keyof CustomPronounSet, val: string | boolean) {
@@ -91,10 +64,10 @@ export function PronounEditor({ value, onChange: publish, className = "", narrow
           <button
             key={p}
             type="button"
-            onClick={() => selectPreset(p)}
-            aria-pressed={mode === "preset" && value === p}
+            onClick={() => onChange(p)}
+            aria-pressed={value === p}
             className={`${chip} ${
-              mode === "preset" && value === p
+              value === p
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:border-primary/40"
             }`}

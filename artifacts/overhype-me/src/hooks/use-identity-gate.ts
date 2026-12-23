@@ -1,12 +1,12 @@
 /**
- * @purpose The identity module's decisions as consumers read them (#719): which ask is due now (`useAskDecision`), whether a builder may start from the identity, whether a page may render personalized content yet (Phase 4), and the one operation an in-page action calls to ask first and then run (`askBefore`, Phase 3); assembles the auth state, completeness and location once so no consumer rebuilds the policy's inputs.
+ * @purpose The identity module's decisions as consumers read them (#719): which ask is due now (`useAskSurface`), whether a builder may start from the identity, whether a page may render personalized content yet (Phase 4), and the one operation an in-page action calls to ask first and then run (`askBefore`, Phase 3); assembles the auth state, completeness and location once so no consumer rebuilds the policy's inputs.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useLocation } from "wouter";
 import { LANDING_LOCATION, usePersonName } from "@/hooks/use-person-name";
-import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, welcomeScreenState, type IdentityAuthState, type IdentityDecisionInput, type WelcomeScreenState } from "@/lib/identity";
+import { askSurface, canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, suppliedIdentity, welcomeScreenState, type AskSurface, type IdentityAuthState, type IdentityDecisionInput, type WelcomeScreenState } from "@/lib/identity";
 import { DEFAULT_PRONOUNS } from "@/lib/pronouns";
 
 export interface IdentityGate {
@@ -215,33 +215,17 @@ function useGateState(): GateState {
   };
 }
 
-/** The ordinary ask's question or the front door's, put to the one policy. */
-function askFor(state: GateState, auth: IdentityAuthState, actionPending: boolean): "page" | "dialog" | null {
-  const { completeness, dismissed: isDismissed } = state.decision;
-  if (welcomeScreenState({ auth, hasName: completeness.hasName, dismissed: isDismissed, location: state.location }) === "show") return "page";
-  return shouldAskForIdentity({ ...state.decision, auth, actionPending }) ? "dialog" : null;
-}
-
 /**
- * Which ask is due now, for the one component that draws them (IdentityAsk):
- * the front door's welcome screen ("page"), the ordinary ask over a page
- * ("dialog"), or none; and whether the front door is waiting for the sign-in
- * check. While an ask is `open` and that check is being retried, the answer is
- * the one the visitor was already given, signed out, so a retry never takes
- * the screen and what is typed in it away; the check's own answer then decides.
+ * Which ask is due now, for the one component that draws them (IdentityAsk).
+ * While an ask is `open` and the sign-in check is being retried, the answer is
+ * the one the visitor was already given, signed out, so a retry never takes the
+ * screen and what is typed in it away; the check's own answer then decides.
  */
-export function useAskDecision(open: boolean): { decision: "page" | "dialog" | null; waiting: boolean } {
-  const state = useGateState();
+export function useAskSurface(open: boolean): AskSurface | null {
+  const { decision } = useGateState();
   const pending = useSyncExternalStore(subscribePending, getPending, getPending);
-  const held = open && state.auth === "loading";
-  const decision = askFor(state, held ? "signedOut" : state.auth, pending !== null);
-  const waiting = decision === null && welcomeScreenState({
-    auth: state.auth,
-    hasName: state.decision.completeness.hasName,
-    dismissed: state.decision.dismissed,
-    location: state.location,
-  }) === "wait";
-  return { decision, waiting };
+  const auth = open && decision.auth === "loading" ? "signedOut" : decision.auth;
+  return askSurface({ ...decision, auth, actionPending: pending !== null });
 }
 
 export function useIdentityGate(): IdentityGate {
@@ -376,8 +360,7 @@ export function renderIdentityFor(
     return { name: browser.name, pronouns: browser.pronouns, isFallback: false };
   }
   const signedIn = auth === "signedIn";
-  const name = (signedIn ? account?.displayName?.trim() : "") || browser.name.trim();
-  const pronouns = (signedIn ? account?.pronouns?.trim() : "") || (browser.pronounsSupplied ? browser.pronouns.trim() : "");
+  const { name, pronouns } = suppliedIdentity(signedIn ? account : null, browser);
   return {
     name: name || FALLBACK_NAME,
     pronouns: pronouns || DEFAULT_PRONOUNS,

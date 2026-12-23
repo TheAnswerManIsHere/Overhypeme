@@ -278,3 +278,28 @@ export function canStartBuilder(
   if (auth === "signedIn") return accountComplete;
   return isIdentityComplete(completeness);
 }
+
+/** A name and pronouns, each null where nobody has given it. */
+export interface IdentityHalves {
+  name: string | null;
+  pronouns: string | null;
+}
+
+/** What is already known of the visitor: signed in, each half the account holds wins over this browser's copy, which fills only a half the account lacks (identity-flow Phase 2, "the account wins"). */
+export function suppliedIdentity(
+  account: { displayName?: string | null; pronouns?: string | null } | null,
+  browser: { name: string; pronouns: string; pronounsSupplied: boolean },
+): IdentityHalves {
+  return {
+    name: account?.displayName?.trim() || browser.name.trim() || null,
+    pronouns: account?.pronouns?.trim() || (browser.pronounsSupplied ? browser.pronouns.trim() : "") || null,
+  };
+}
+
+/** Which ask is due: the front door's welcome screen, its wait for the sign-in check, or the ordinary ask over a page. */
+export type AskSurface = "page" | "wait" | "dialog";
+export function askSurface(input: IdentityDecisionInput): AskSurface | null {
+  const screen = welcomeScreenState({ auth: input.auth, hasName: input.completeness.hasName, dismissed: input.dismissed, location: input.location });
+  if (screen !== "hide") return screen === "show" ? "page" : "wait";
+  return shouldAskForIdentity(input) ? "dialog" : null;
+}

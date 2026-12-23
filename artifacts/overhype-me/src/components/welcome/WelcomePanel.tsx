@@ -15,15 +15,17 @@ import { LegalLinks } from "@/components/legal/LegalLinks";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { RotateMessage } from "@/components/facts/RotateMessage";
 import { uprightScreen, useHoldTopWhile, useShowSidewaysAnyway, useSidewaysPhone } from "@/hooks/use-sideways-phone";
-import { pronounsReady, type IdentityDraft } from "./identityDraft";
+import { pronounsReady } from "@/lib/pronouns";
+import { sizedPictureUrl } from "@/lib/pictureSize";
+import type { IdentityDraft } from "./identityDraft";
 
 /** David's two lines (Q26: 1 and 3), one picked per visit. */
-export const WELCOME_LINES = [
+const WELCOME_LINES = [
   "Absurd facts, starring you. Type your name and watch.",
   "A database of impossible facts. All of them are about you. Go on, type your name.",
 ] as const;
 
-export const TOP_FACTS_QUERY = { sort: "top", limit: 3 } as const;
+const TOP_FACTS_QUERY = { sort: "top", limit: 3 } as const;
 
 export interface WelcomePanelIds {
   root: string;
@@ -72,7 +74,7 @@ export function WelcomePanel(props: {
   const [loaded, setLoaded] = useState<{ url: string; ratio: number } | null>(null);
   const url = picture?.imageUrl && picture.imageUrl !== failedUrl ? picture.imageUrl : null;
   const ratio = loaded && loaded.url === url ? loaded.ratio : (picture?.shape ? SHAPE_RATIO[picture.shape] : undefined) ?? 9 / 16;
-  const arrangement: Arrangement = !url ? "none" : ratio > 1.05 ? "wide" : "beside";
+  const arrangement = !url ? "none" : ratio > 1.05 ? "wide" : "beside";
   const compact = arrangement === "beside";
 
   const nameField = useNameField(draft.name, draft.setName);
@@ -120,7 +122,7 @@ export function WelcomePanel(props: {
           every arrangement; only the grid around them changes. Beside a tall or
           square picture the form sits under the fact, in its column (David,
           2026-12-10, Q3: 1); otherwise all three run the full width. */}
-      <section className="mt-5 grid items-start" style={ARRANGEMENTS[arrangement](ratio, pictureMaxH)} aria-label="The number one fact" data-testid="welcome-hero" data-arrangement={arrangement}>
+      <section className="mt-5 grid items-start" style={compact ? besideGrid(ratio, pictureMaxH) : STACKED} aria-label="The number one fact" data-testid="welcome-hero" data-arrangement={arrangement}>
         <div style={{ gridArea: "picture" }}>
           {url
             ? <HeroPictureFrame key={url} url={url} ratio={ratio} example={picture?.source === "example"} faceMask={picture?.faceMask} onLoaded={(r) => setLoaded({ url, ratio: r })} onFailed={() => setFailedUrl(url)} />
@@ -205,26 +207,20 @@ export function WelcomePanel(props: {
 /** The shape's ratio (width over height) until the picture itself has loaded and given its own. */
 const SHAPE_RATIO: Record<string, number> = { landscape: 16 / 9, square: 1, portrait: 9 / 16 };
 
-/** No picture, a wide one above the fact, or a tall or square one beside it. */
-type Arrangement = "none" | "wide" | "beside";
-
+/** No picture, or a wide one: the picture, the fact and the form, one above the other. */
 const STACKED: CSSProperties = { gridTemplateColumns: "minmax(0, 1fr)", gridTemplateAreas: '"picture" "fact" "form"' };
 /**
- * The picture is always whole (David, 2026-12-09: "I don't want any part of the
+ * A tall or square picture beside the fact and the form. The picture is always whole (David, 2026-12-09: "I don't want any part of the
  * image cut off"): its frame takes the picture's own ratio, so nothing is
  * cropped and no bars are drawn. Beside the fact it takes at most 45% of the
  * width and half the screen's height, as the phone fact cards do.
  */
-const ARRANGEMENTS: Record<Arrangement, (ratio: number, maxHeight: string) => CSSProperties> = {
-  none: () => STACKED,
-  wide: () => STACKED,
-  beside: (ratio, maxHeight) => ({
-    gridTemplateColumns: `minmax(0, 1fr) min(45%, calc(${maxHeight} * ${ratio}))`,
-    gridTemplateRows: "auto 1fr",
-    gridTemplateAreas: '"fact picture" "form picture"',
-    columnGap: "1rem",
-  }),
-};
+const besideGrid = (ratio: number, maxHeight: string): CSSProperties => ({
+  gridTemplateColumns: `minmax(0, 1fr) min(45%, calc(${maxHeight} * ${ratio}))`,
+  gridTemplateRows: "auto 1fr",
+  gridTemplateAreas: '"fact picture" "form picture"',
+  columnGap: "1rem",
+});
 
 /** The picture in a frame of its own ratio. A gag example carries the name label over the face. */
 function HeroPictureFrame({ url, ratio, example, faceMask, onLoaded, onFailed }: {
@@ -244,7 +240,7 @@ function HeroPictureFrame({ url, ratio, example, faceMask, onLoaded, onFailed }:
     <div className="w-full" style={{ aspectRatio: String(ratio) }} data-testid="welcome-hero-picture">
       {example
         ? <MaskedExampleImage src={url} faceMask={faceMask} alt="" onLoad={onLoad} onError={onFailed} className="h-full w-full object-contain" wrapperClassName={frameClass} fit="contain" />
-        : <div className={frameClass}><img src={url} alt="" onLoad={onLoad} onError={onFailed} className="h-full w-full object-contain" /></div>}
+        : <div className={frameClass}><img src={sizedPictureUrl(url, "screen")} alt="" onLoad={onLoad} onError={onFailed} className="h-full w-full object-contain" /></div>}
     </div>
   );
 }

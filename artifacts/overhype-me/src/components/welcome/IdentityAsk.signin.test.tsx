@@ -14,7 +14,7 @@ let signedIn = false;
 vi.mock("@/components/facts/hero/heroPictures", () => ({ useHeroPictures: () => new Map() }));
 vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync: vi.fn() }), useListFacts: () => ({ data: undefined }), getListFactsQueryKey: () => ["facts"] }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: signedIn, refreshUser: vi.fn(), user: null }) }));
-vi.mock("@/hooks/use-identity-gate", () => ({ useAskDecision: () => ({ decision: "dialog", waiting: false }), dismissIdentitySheet: () => {} }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useAskSurface: () => "dialog", dismissIdentitySheet: () => {} }));
 vi.mock("@/hooks/use-person-name", () => ({
   usePersonName: () => ({ name: "", pronouns: "", pronounsSupplied: false, setName: vi.fn(), setPronouns: vi.fn() }),
 }));

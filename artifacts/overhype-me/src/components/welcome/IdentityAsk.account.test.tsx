@@ -21,7 +21,7 @@ vi.mock("@/components/facts/hero/heroPictures", () => ({ useHeroPictures: () => 
 vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync }), useListFacts: () => ({ data: undefined }), getListFactsQueryKey: () => ["facts"] }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: signedIn, refreshUser, user: accountUser }) }));
 const dismissIdentitySheet = vi.fn();
-vi.mock("@/hooks/use-identity-gate", () => ({ useAskDecision: () => ({ decision: "dialog", waiting: false }), dismissIdentitySheet: () => dismissIdentitySheet() }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useAskSurface: () => "dialog", dismissIdentitySheet: () => dismissIdentitySheet() }));
 vi.mock("@/hooks/use-person-name", () => ({
   usePersonName: () => ({ ...browser, setName, setPronouns }),
 }));

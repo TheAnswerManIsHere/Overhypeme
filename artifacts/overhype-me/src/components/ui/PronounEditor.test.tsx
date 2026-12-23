@@ -48,5 +48,8 @@ describe("PronounEditor", () => {
     act(() => give("she/her"));
     expect(chosen()).toEqual(["she/her"]);
     expect(screen.queryByRole("textbox")).toBeNull();
+    // The same set again is shown again.
+    act(() => give("ey|em|eir|eirs|emself|p"));
+    expect(box(/^subject/i).value).toBe("ey");
   });
 });

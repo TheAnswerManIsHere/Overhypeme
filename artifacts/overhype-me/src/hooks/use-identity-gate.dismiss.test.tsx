@@ -38,7 +38,7 @@ import {
   resetIdentityGateForTest,
   ShareLinkResolver,
   useAskBefore,
-  useAskDecision,
+  useAskSurface,
   useIdentityGate,
   useRenderIdentity,
 } from "./use-identity-gate";
@@ -57,7 +57,7 @@ function setup() {
     </PersonNameProvider>
   );
   return renderHook(
-    () => ({ askBefore: useAskBefore(), gate: useIdentityGate(), asks: useAskDecision(false).decision === "dialog", person: usePersonName(), shown: useRenderIdentity() }),
+    () => ({ askBefore: useAskBefore(), gate: useIdentityGate(), asks: useAskSurface(false) === "dialog", person: usePersonName(), shown: useRenderIdentity() }),
     { wrapper },
   );
 }
@@ -160,7 +160,7 @@ describe("closing the sheet", () => {
 
 describe("a retried sign-in check while an ask is open (Issue #1731)", () => {
   it("keeps the ask it was, and only the check's own answer changes it", () => {
-    const { result, rerender } = renderHook(({ open }) => useAskDecision(open), {
+    const { result, rerender } = renderHook(({ open }) => useAskSurface(open), {
       initialProps: { open: false },
       wrapper: ({ children }: { children: ReactNode }) => <PersonNameProvider>{children}</PersonNameProvider>,
     });
@@ -173,12 +173,12 @@ describe("a retried sign-in check while an ask is open (Issue #1731)", () => {
     go("/goat");
     try {
       // A first check: nothing is asked yet, and the front door waits.
-      expect(check("loading", false)).toEqual({ decision: null, waiting: true });
-      expect(check("failed", false)).toEqual({ decision: "page", waiting: false });
-      expect(check("loading", true)).toEqual({ decision: "page", waiting: false });
+      expect(check("loading", false)).toBe("wait");
+      expect(check("failed", false)).toBe("page");
+      expect(check("loading", true)).toBe("page");
       auth.isAuthenticated = true;
       auth.user = { displayName: "Casey", pronouns: "they/them", eligibility: "eligible" };
-      expect(check("resolved", true)).toEqual({ decision: null, waiting: false });
+      expect(check("resolved", true)).toBe(null);
     } finally {
       Object.assign(auth, { user: null, isAuthenticated: false, isLoading: false, status: "resolved" });
       go("/search");

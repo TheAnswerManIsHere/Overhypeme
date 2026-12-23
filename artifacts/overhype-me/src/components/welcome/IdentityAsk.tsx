@@ -7,47 +7,48 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useUpdateMyProfile } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 import { usePersonName } from "@/hooks/use-person-name";
-import { dismissIdentitySheet, useAskDecision } from "@/hooks/use-identity-gate";
-import { creationRouteFactPath } from "@/lib/identity";
+import { dismissIdentitySheet, useAskSurface } from "@/hooks/use-identity-gate";
+import { creationRouteFactPath, suppliedIdentity, type AskSurface } from "@/lib/identity";
+import { loginHrefHere } from "@/lib/safe-return-to";
 import { trackPersonaliseOnce } from "@/lib/analytics";
 import { containTab, returnFocus } from "@/lib/dialogFocus";
 import { failureCopy } from "@/lib/failure-copy";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { ASK_IDS, FRONT_DOOR_IDS, WelcomePanel } from "./WelcomePanel";
-import { pronounsReady, suppliedIdentity, useIdentityDraft } from "./identityDraft";
+import { useIdentityDraft } from "./identityDraft";
 
 /** The ordinary ask opens this long after it is due, so a decision that settles at once never flashes it. */
 const ASK_DELAY_MS = 600;
 /** A sign-in check quicker than this shows nothing, so an ordinary visit never flashes the loading screen. */
 const LOADING_DELAY_MS = 500;
 
-type Kind = "page" | "dialog";
+type Kind = Exclude<AskSurface, "wait">;
 
 export function IdentityAsk() {
   const [opened, setOpened] = useState(false);
   // Answered or closed here, until the decision itself turns false.
   const [done, setDone] = useState(false);
-  const { decision, waiting } = useAskDecision(opened && !done);
+  const due = useAskSurface(opened && !done);
 
   // The ordinary ask opens after a moment, unless an ask is open already: the
   // front door's screen becomes it at once when only pronouns are left to give.
   useEffect(() => {
-    if (decision === null) {
+    if (due === null || due === "wait") {
       setOpened(false);
       setDone(false);
       return;
     }
-    if (decision === "page") {
+    if (due === "page") {
       setOpened(true);
       return;
     }
     const t = setTimeout(() => setOpened(true), ASK_DELAY_MS);
     return () => clearTimeout(t);
-  }, [decision]);
+  }, [due]);
 
-  const kind: Kind | null = done ? null : decision === "page" ? "page" : decision === "dialog" && opened ? "dialog" : null;
-  if (kind) return <OpenAsk kind={kind} onDone={() => setDone(true)} />;
-  return waiting ? <LoadingScreen /> : null;
+  if (due === "wait") return <LoadingScreen />;
+  if (due === null || done || (due === "dialog" && !opened)) return null;
+  return <OpenAsk kind={due} onDone={() => setDone(true)} />;
 }
 
 /** The logo and "Loading…", once a sign-in check has taken more than a moment. */
@@ -165,8 +166,8 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
   }
 
   async function save() {
+    // The panel offers it only once the name and pronouns can be saved.
     const name = draft.name.trim();
-    if (!name || !pronounsReady(draft.pronouns) || saving) return;
     if (!isAuthenticated) {
       person.setName(name);
       person.setPronouns(draft.pronouns);
@@ -214,7 +215,7 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
         saving={saving}
         error={saveError}
         onSkip={dismiss}
-        signInHref={isAuthenticated ? null : `/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+        signInHref={isAuthenticated ? null : loginHrefHere()}
         ownPage={!dialog}
       />
     </div>
