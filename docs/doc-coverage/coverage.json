@@ -841,6 +841,7 @@
     "help/submitting-facts.md#What does Preview check?": {
       "covers": [
         "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+        "artifacts/overhype-me/src/components/facts/PreviewExamples.tsx",
         "artifacts/overhype-me/src/hooks/use-duplicate-preview.ts",
         "artifacts/api-server/src/routes/ai.ts#POST /ai/check-duplicate",
         "artifacts/api-server/src/routes/reviews.ts#POST /facts/submit-review"
@@ -1678,6 +1679,7 @@
     "manual/2-content-lifecycle.md#How it works > For the submitter (writing a fact)": {
       "covers": [
         "artifacts/overhype-me/src/pages/SubmitFact.tsx#SubmitFact",
+        "artifacts/overhype-me/src/components/facts/PreviewExamples.tsx",
         "artifacts/overhype-me/src/hooks/use-duplicate-preview.ts#useDuplicatePreview",
         "artifacts/api-server/src/routes/reviews.ts#POST /facts/submit-review",
         "artifacts/api-server/src/routes/ai.ts#POST /ai/tokenize-fact",
