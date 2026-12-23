@@ -1760,6 +1760,16 @@
     },
     {
       "doc": "help/submitting-facts.md",
+      "section": "What does Preview check?",
+      "text": "Edit",
+      "kind": "name",
+      "screen": "/submit",
+      "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/submitting-facts.md",
       "section": "What is the Advanced template option?",
       "text": "Advanced — view & edit template",
       "kind": "name",
