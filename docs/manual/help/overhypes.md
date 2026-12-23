@@ -44,6 +44,10 @@ Prices are on the [pricing page](https://overhype.me/pricing).
 
 Every Overhype carries a small **Made with AI** mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature.
 
+## What if I leave before I make it?
+
+Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it, the permission tick included. Signing out removes them.
+
 ## What happens while it's drawing?
 
 You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the Hypium it used is returned to you.

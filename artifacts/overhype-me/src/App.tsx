@@ -21,12 +21,13 @@ import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
 import { AnalyticsNoticeHost } from "@/components/welcome/AnalyticsNoticeHost";
 import { PendingActionRunner, ShareLinkResolver, useIdentityGate } from "@/hooks/use-identity-gate";
-import { claimWizardStates, clearAllWizardStates } from "@/components/meme-builder/wizard/state/wizardStorage";
+import { claimPictureHandoffs, clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
 import { InviteOnlyNotice } from "@/components/account/InviteOnlyNotice";
 import SentryFallback from "@/components/SentryFallback";
+import { CantSaveDialog } from "@/components/upgrade/CantSaveDialog";
 import { HypiumArrivalWatcher } from "@/components/checkout/HypiumArrivalWatcher";
 import { PurchaseNotice } from "@/components/checkout/useAfterPurchase";
 import { isCreditsArrival } from "@/lib/creditsLanding";
@@ -138,22 +139,20 @@ function AuthProfileSync() {
     // simply expires, which is not a sign-out, so the visitor's identity is
     // kept; the sign-out operation (useSignOut) is what clears it (#723).
     if (prev === true && !isAuthenticated) {
-      // Drop every in-flight meme-builder draft so a draft started by the
-      // previous viewer can't leak into the next session.
-      clearAllWizardStates();
+      // Drop an Overhype on its way to the meme builder. Unfinished work is kept
+      // under its account, and waits for it to sign in again.
+      clearPictureHandoffs();
       return;
     }
 
     // Transition: unauthenticated → authenticated (or first load as
     // authenticated, or another account now signed in). Claiming is safe to
-    // repeat: it keeps the stored drafts only for the account that owns them.
+    // repeat: it keeps the hand-off only for the account that owns it.
     if (isAuthenticated) {
-      // Same reasoning as logout — wipe any draft from a prior guest or
-      // other-user session so the freshly-authenticated viewer always starts
-      // the wizard with their own identity from `usePersonName`. A page load
-      // by the member who owns the stored drafts keeps them: a reload is not
-      // a sign-in (Phase 7 amendment; Codex, PR #1340).
-      claimWizardStates(user?.id);
+      // Same reasoning as logout, for a prior guest or another member. A page
+      // load by the member who owns it keeps it: a reload is not a sign-in
+      // (Phase 7 amendment; Codex, PR #1340).
+      claimPictureHandoffs(user?.id);
       // The account's name and pronouns reach the browser through
       // AccountIdentityMirror alone (identity-flow Phase 2), from the account
       // the auth provider published — never from a separate fetch here, which
@@ -318,6 +317,7 @@ function Router() {
       <ShareLinkResolver />
       <PendingActionRunner />
       <PurchaseNotice />
+      <CantSaveDialog />
       <HypiumArrivalWatcher />
       <BehindFrontDoor>
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>

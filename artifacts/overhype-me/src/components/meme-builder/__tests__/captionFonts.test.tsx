@@ -17,7 +17,6 @@ import { LivePreview } from "../parts/LivePreview";
 import { CaptionFontPicker } from "../parts/CaptionFontPicker";
 import { resetCaptionFontsForTest } from "@/lib/captionFontLoader";
 import { buildSaveMemePayload } from "../wizard/util/saveMemePayload";
-import { captureWizardState, restoreWizardState } from "../wizard/state/wizardStorage";
 import { withCaptionFont } from "../captionFont";
 import { MemeBuilderWizard } from "../wizard/MemeBuilderWizard";
 import type { WizardRuntimeState } from "../wizard/state/useWizardState";
@@ -95,12 +94,10 @@ describe("caption fonts in the browser", () => {
   });
 
   it("a restored draft from the old picker previews and saves in the nearest face", () => {
-    window.sessionStorage.clear();
     const base = { source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/x" } }, name: "Zoë", pronouns: "she/her", aspectRatio: "square" };
     for (const [old, id, family] of [["'JetBrains Mono', monospace", "terminal", "OH Terminal"], ["'DM Sans', system-ui, sans-serif", "sans", "OH Sans"], ["'Bebas Neue', Impact, sans-serif", "block", "OH Block"]] as const) {
-      captureWizardState({ schemaVersion: 3, capturedAt: Date.now(), factId: "f1", entryFlow: "fact-detail", textOptions: { fontFamily: old } });
-      const restored = restoreWizardState("f1")!;
-      const { unmount } = render(preview(restored.textOptions!.fontFamily));
+      const restored = { textOptions: { fontFamily: old } };
+      const { unmount } = render(preview(restored.textOptions.fontFamily));
       expect(canvas().getAttribute("data-caption-font")).toBe(family);
       unmount();
       const payload = buildSaveMemePayload({ state: { ...base, textOptions: restored.textOptions } as unknown as WizardRuntimeState, factId: 1 });

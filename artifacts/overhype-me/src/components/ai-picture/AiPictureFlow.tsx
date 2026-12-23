@@ -25,6 +25,14 @@ import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
+import { useAuth } from "@workspace/replit-auth-web";
+import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
+import { useReturnSpot } from "@/hooks/use-return-spot";
+import { useStillThere } from "@/hooks/use-still-there";
+import { registerWork } from "@/lib/leavingWork";
+import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
+import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
+import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest, choicesOf, finishRequest } from "./overhypeDraft";
 import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
@@ -92,6 +100,7 @@ const POLL_MS = 2500;
 const PHOTO_POLL_MS = 3000;
 /** A photo whose check waits because its account's AI work is stopped (Issue #2071). */
 const PHOTO_WAITS = "We'll check this photo when AI work resumes for your account.";
+const UNSURE = "We couldn't tell whether this Overhype started. Try again; you won't be charged twice.";
 const PET_LINE = "Pet detected! So cute - Now tell us their name so we can Overhype them.";
 
 function newRequestId(): string {
@@ -161,39 +170,78 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
 
 function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
+  const userId = useAuth().user?.id ?? null;
+
+  // Unfinished work comes back as it was left (PLAN_UPGRADE_RETURN.md). An address naming one Overhype
+  // to follow opens on that instead, and leaves the work where it is.
+  const [begun] = useState(() => {
+    const kept = userId && initialAttemptId === null ? openDraft<OverhypeDraft>("overhype", userId, factId) : null;
+    const start = openingOf(kept?.data ?? null, { gagId: initialGagId, who: initialWho });
+    const linked = kept !== null && choicesOf(start) !== choicesOf(kept.data);
+    // Another tab's work, which the address has changed, is another Overhype already.
+    if (kept && !kept.own && linked) return { id: null, restored: true, asKept: false, borrowed: false, start: { ...start, consent: null, request: null } };
+    return {
+      id: kept?.id ?? null, restored: kept !== null,
+      // Exactly as kept, with nothing laid over it by the address.
+      asKept: kept !== null && !linked,
+      // Another tab's work, which may be waiting there for the same request's answer.
+      borrowed: kept !== null && !kept.own,
+      start,
+    };
+  });
+  const start = begun.start;
+  const draftId = useRef<string | null>(begun.id);
+  // What the address named is used once: a reload, or coming back, keeps what the member has chosen since.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const before = params.toString();
+    for (const used of ["gag", "who", "attempt"]) params.delete(used);
+    const rest = params.toString();
+    if (rest !== before) window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+  }, []);
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
-  const [whoChosen, setWho] = useState<"me" | "someone">(initialWho);
-  const [photo, setPhoto] = useState<MyImageSource | null>(null);
-  const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(null);
+  const [whoChosen, setWho] = useState<"me" | "someone">(start.who);
+  // The photo, and whether the member chose it or the picker did: only a choice makes the form unfinished work.
+  const [photo, setPhotoShown] = useState<MyImageSource | null>(start.photo);
+  const [photoChosen, setPhotoChosen] = useState(start.photoPicked);
+  const setPhoto = (next: MyImageSource | null, chosen = true) => { setPhotoShown(next); setPhotoChosen(chosen && next !== null); };
+  // The photo they chose has gone: the page asks, and picks none for them, until they choose or change who.
+  const photoGone = photoChosen && photo === null;
+  const letPhotoGo = () => { if (!photoGone) setPhoto(null); };
+  const [photoTab, setPhotoTab] = useState(start.photoTab);
+  const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(start.friendPhoto);
   // Someone Else from one of the member's stored photos (plan PLAN_OVERHYPE_WHO_2.md, Q37): it stays theirs.
-  const [someoneStored, setSomeoneStored] = useState<MyImageSource | null>(null);
-  // "Include Overhype.me watermark" (Q41): ticked every time, never remembered.
-  const [includeWatermark, setIncludeWatermark] = useState(true);
-  const [friendName, setFriendName] = useState("");
-  const [friendPronouns, setFriendPronouns] = useState(FRIEND_PRONOUNS_DEFAULT);
-  const [consent, setConsent] = useState(false);
+  const [someoneStored, setSomeoneStored] = useState<MyImageSource | null>(start.someoneStored);
+  // "Include Overhype.me watermark" (Q41): ticked for every new Overhype; this one's choice comes back with it.
+  const [includeWatermark, setIncludeWatermark] = useState(start.watermark);
+  const [friendName, setFriendName] = useState(start.friendName);
+  const [friendPronouns, setFriendPronouns] = useState(start.friendPronouns);
+  // The permission tick, as what it was given for: it shows as ticked only while all of that is still so.
+  const [consentFor, setConsentFor] = useState<ConsentFor | null>(start.consent);
   // Why Someone Else was just refused while the page was open (Issue #1533): the refusal's own sentence.
   const [someoneRefused, setSomeoneRefused] = useState<string | null>(null);
-  const [petName, setPetName] = useState("");
-  const [petPronouns, setPetPronouns] = useState(FRIEND_PRONOUNS_DEFAULT);
-  const [gagId, setGagId] = useState<number | null>(initialGagId);
-  const [lookStyleId, setLookStyleId] = useState<string | null>(null);
-  const [shape, setShape] = useState<AspectRatio>("portrait");
-  const [isPublic, setIsPublic] = useState(true);
+  const [petName, setPetName] = useState(start.petName);
+  const [petPronouns, setPetPronouns] = useState(start.petPronouns);
+  const [gagId, setGagId] = useState<number | null>(start.gagId);
+  // The gag the member (or the address) named, as distinct from the first one shown by default.
+  const [gagChosen, setGagChosen] = useState<number | null>(start.gagId);
+  const [lookStyleId, setLookStyleId] = useState<string | null>(start.lookStyleId);
+  const [shape, setShape] = useState<AspectRatio>(start.shape);
+  const [isPublic, setIsPublic] = useState(start.isPublic);
   // The Legendary offer open, and for which locked control (Phase 17, increment 5): null when closed.
   // With its headline when it names something, a members-only look (Phase 17 plan 3, L5).
   const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string } | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(start.request ? UNSURE : null);
   // One request per confirmation, id and parameters together: a retried
   // request is the same Overhype, never a second credit, until the server answers.
-  const pending = useRef<{ requestId: string; body: Record<string, unknown> } | null>(null);
+  const pending = useRef<OverhypeRequest | null>(start.request);
   // A request was sent and its answer never came: it is resent exactly as it
   // was, whatever has changed since (the balance included), until the server
   // answers. The server decides credit, and returns the earlier Overhype.
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(start.request !== null);
 
   // ── The photo's stored check: read when it is chosen and while it is still
   // checking (docs/ai-context/async-ui-status.md). Reading never starts a
@@ -210,14 +258,18 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // keeps no copy of its own, so it can never show one version and send another.
   const tick = someoneElse?.tick;
   const who: "me" | "someone" = whoChosen === "someone" && someoneOffered ? "someone" : "me";
+  // Chosen, and the server has not said yet whether it is offered: Me's photos are not shown meanwhile, nor one of them picked.
+  const awaitingWho = whoChosen === "someone" && !options.data;
   const uploadKey = (who === "me" ? photo?.objectPath : (someoneStored?.objectPath ?? friendPhoto?.objectPath)) ?? null;
   const chooseWho = (next: "me" | "someone") => {
-    if (next === who) return;
+    if (next === who && !awaitingWho) return;
     setSomeoneRefused(null);
     // Switching clears the chosen photo (and, below, the confirmation).
     setPhoto(null);
+    setPhotoTab("library");
     setSomeoneStored(null);
     setFriendPhoto(null);
+    setConsentFor(null);
     setWho(next);
   };
   // A confirmation is for one person, one photo and one Overhype: changing who,
@@ -225,7 +277,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // round 1). A lost-response retry resends the frozen request, tick included.
   // A new wording version clears it too: a tick is for the words the member read
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5; Codex review, PR #1546).
-  useEffect(() => { setConsent(false); }, [who, uploadKey, friendName, tick?.version]);
+  // Judged against what the member has chosen, not what has loaded: a restored tick waits for the
+  // options and the photo's check to say whether it still holds.
+  const chosenFriendPhoto = someoneStored?.objectPath ?? friendPhoto?.objectPath ?? null;
+  useEffect(() => {
+    if (consentFor && (whoChosen !== "someone" || consentFor.photo !== chosenFriendPhoto || consentFor.name !== friendName || (tick && consentFor.version !== tick.version))) setConsentFor(null);
+  }, [consentFor, whoChosen, chosenFriendPhoto, friendName, tick]);
   // A minimum-photo-size refusal from Check again or Make it, shown against
   // the photo it is about, never folded into the retry prompt (plan
   // PLAN_MIN_PHOTO_SIZE.md); a different photo clears it.
@@ -283,6 +340,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const checkingAgain = checkAgainMutation.isPending;
   const checkAgain = () => { if (uploadKey) checkAgainMutation.mutate(uploadKey); };
   const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
+  // A tick for a person is not one for a pet, nor the other way round: judged by its own photo, never another on screen.
+  useEffect(() => { if (consentFor && consentFor.photo === uploadKey && subject && consentFor.kind !== subject) setConsentFor(null); }, [consentFor, uploadKey, subject]);
+  // The tick is a change to another tab's work too, unless that is waiting on a request, which is only ever sent again as it is.
+  const partFromBorrowed = useRef(() => {});
+  const consent = consentFor !== null && who === "someone" && consentFor.photo === uploadKey && consentFor.name === friendName && consentFor.kind === subject && consentFor.version === tick?.version;
+  const setConsent = (ticked: boolean) => {
+    partFromBorrowed.current();
+    setConsentFor(ticked && uploadKey && subject && tick ? { photo: uploadKey, name: friendName, kind: subject, version: tick.version } : null);
+  };
   const photoUnusable = check?.state === "checked" && check.subject === "unusable" ? check.reason : null;
   const couldNotCheck = photoCheck.isError || check?.state === "failed" || check?.state === "unchecked";
   // The check reached this photo and could not open it: a retry will not help, another photo may (#1204).
@@ -321,7 +387,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   }, [drawingKey]);
   const otherRows = ofThisFact.filter((p) => seenIds.includes(p.attemptId) && p.attemptId !== activeId);
   const firstDrawing = drawingIds[0] ?? null;
-  const adopted = useRef(false);
+  // Work brought back is not replaced by one still drawing, which stays listed above it.
+  const adopted = useRef(begun.restored);
   useEffect(() => {
     if (adopted.current || firstDrawing === null) return;
     adopted.current = true;
@@ -365,6 +432,94 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     opened.current = finishedSlug;
     onFinished(finishedSlug);
   }, [finishedSlug, onFinished]);
+
+  // ── Keeping it as it stands (PLAN_UPGRADE_RETURN.md): on every change while the form is showing, and
+  // again as the member leaves for Pricing, which asks first if this browser refused.
+  const work: OverhypeDraft = {
+    who: whoChosen, photo, photoPicked: photoChosen, photoTab, friendPhoto, someoneStored, friendName, friendPronouns, petName, petPronouns,
+    gagId: gagChosen, lookStyleId, shape, isPublic, watermark: includeWatermark, consent: consentFor, request: pending.current,
+  };
+  const latest = useRef(work);
+  latest.current = work;
+  const showingForm = activeId === null;
+  // Brought back and not yet changed: left as it is, since another tab may be on it too.
+  const untouched = useRef(begun.asKept);
+  const borrowed = useRef(begun.borrowed);
+  const keep = useCallback((leaving = false): boolean => {
+    if (!userId || !showingForm) return true;
+    if (borrowed.current) {
+      // Another tab's, with nothing changed here: never written to, and kept here only if that tab has finished it.
+      if (!leaving || readDraft("overhype", userId, factId, draftId.current!)) return true;
+      borrowed.current = false;
+      draftId.current = null;
+      untouched.current = false;
+      latest.current = { ...latest.current, consent: null };
+      setConsentFor(null);
+    }
+    if (untouched.current) return true;
+    if (!isWork(latest.current)) { finishDraft("overhype", userId, factId, draftId.current); draftId.current = null; return true; }
+    const id = saveDraft("overhype", userId, factId, draftId.current, { ...latest.current, request: pending.current });
+    if (id === null) return false;
+    draftId.current = id;
+    return true;
+  }, [userId, factId, showingForm]);
+  partFromBorrowed.current = () => {
+    if (!borrowed.current || pending.current) return;
+    borrowed.current = false;
+    draftId.current = null;
+  };
+  const asKept = JSON.stringify(work);
+  const choices = choicesOf(work);
+  const [opening] = useState({ asKept, choices });
+  useEffect(() => {
+    if (asKept !== opening.asKept) untouched.current = false;
+    if (borrowed.current && choices !== opening.choices) {
+      // Changed here, so it is another Overhype: the one opened, and its request, stay the other tab's.
+      borrowed.current = false;
+      draftId.current = null;
+      pending.current = null;
+      setUnconfirmed(false);
+      setSubmitError(null);
+      // The tick it was opened with was for the other one; one given here stays.
+      setConsentFor((c) => (c === begun.start.consent ? null : c));
+    }
+    keep();
+  }, [asKept, choices, opening, keep, begun]);
+  useEffect(() => registerWork(() => keep(true)), [keep]);
+  /**
+   * A request was answered with an Overhype. What was sent is finished with, wherever it is kept, and nothing brings it
+   * back. The page follows it only if it is still on that request: work that has parted from it stays on screen.
+   */
+  const madeIt = useCallback((request: OverhypeRequest, attemptId: number) => {
+    if (userId) finishRequest(userId, factId, request);
+    if (pending.current?.requestId !== request.requestId) {
+      void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+      void queryClient.invalidateQueries({ queryKey: pictureKeys.list });
+      return;
+    }
+    pending.current = null;
+    // Changed while it was being sent: the changes are kept, for an Overhype of their own. Another tab's stay with it.
+    if (borrowed.current || !userId || !draftId.current || !readDraft("overhype", userId, factId, draftId.current)) draftId.current = null;
+    borrowed.current = false;
+    setUnconfirmed(false);
+    setSubmitError(null);
+    setActiveId(attemptId);
+  }, [userId, factId, queryClient]);
+  // The answer to a request sent before this page was left and came back to.
+  const waitingFor = begun.start.request;
+  useEffect(() => (waitingFor ? onAdmitted(waitingFor.requestId, (attemptId) => madeIt(waitingFor, attemptId)) : undefined), [waitingFor, madeIt]);
+  // A friend's new photo is held for a day, and a stored one can be deleted: a photo brought back that is
+  // no longer there is asked for again, everything else kept. Looking starts no check of its own.
+  const broughtBack = start.photo?.objectPath ?? start.someoneStored?.objectPath ?? start.friendPhoto?.objectPath ?? null;
+  useStillThere(broughtBack ? toStorageUrl(broughtBack) : null, () => {
+    // A request without its answer is sent again all the same: the server answers a repeat even then.
+    if (pending.current) return;
+    if (photo?.objectPath === broughtBack) setPhotoShown(null);
+    if (someoneStored?.objectPath === broughtBack) setSomeoneStored(null);
+    if (friendPhoto?.objectPath === broughtBack) setFriendPhoto(null);
+  });
+  // Back at the control they left by.
+  useReturnSpot(!options.isPending && !looks.isPending);
 
   // ── Who it is drawn as. Someone Else is the name and pronouns the member
   // gives; the member's own pet is named; the member is themselves. The picker
@@ -431,7 +586,17 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!pending.current && (blocker || !uploadKey || !subject)) return;
     setSubmitting(true);
     setSubmitError(null);
+    // Whether it was sent before, so that a refusal now says nothing about the first time.
+    const again = pending.current !== null;
+    // Sent from another tab's work: it is this tab's own from here, and finishes the one it was made from.
+    let from: string | undefined;
+    if (borrowed.current && !pending.current) {
+      from = draftId.current ?? undefined;
+      partFromBorrowed.current();
+    }
     pending.current ??= {
+      sent: choices,
+      ...(from ? { from } : {}),
       requestId: newRequestId(),
       body: {
         gagId: options.data?.choice ? gagId : null,
@@ -445,15 +610,21 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         ...(includeWatermark || !canRemoveWatermark ? {} : { watermark: false }),
       },
     };
-    const unsure = "We couldn't tell whether this Overhype started. Try again; you won't be charged twice.";
+    // Kept as it is sent, not when it fails: leaving now, or closing the tab, still finds the same request.
+    const request = pending.current;
+    // Whether the work on screen is still what this request was for: an answer to another is not said against it.
+    const onScreen = () => pending.current?.requestId === request.requestId;
+    untouched.current = false;
+    keep();
     try {
       const res = await fetch(`/api/facts/${encodeURIComponent(factId)}/member-pictures`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: pending.current.requestId, ...pending.current.body }),
+        body: JSON.stringify({ requestId: request.requestId, ...request.body }),
       });
       const body = await res.json().catch(() => null);
+      if (!body?.picture && !onScreen()) return;
       // Paid AI work is paused (launch Phase 11, increment 4), or this account's is stopped (Issue #2071): refused before
       // admission, so no credit was spent and nothing started. Final, like a 4xx.
       const failure = failureOf(res.status, body);
@@ -480,22 +651,28 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         }
         return;
       }
+      // Refused before it was looked at, because the site is in maintenance, which says so by itself: nothing started.
+      if (!again && isReadOnlyRefusal(res, body)) {
+        pending.current = null;
+        setUnconfirmed(false);
+        return;
+      }
       if (!res.ok || !body?.picture) {
         // A server error or an unreadable answer may still have started it: keep the request.
-        setSubmitError(unsure);
+        setSubmitError(UNSURE);
         setUnconfirmed(true);
         return;
       }
-      pending.current = null;
-      setUnconfirmed(false);
       const started = body.picture as MemberPictureState;
       queryClient.setQueryData(pictureKeys.one(started.attemptId), { picture: started, credits: body.credits as number });
       // The spend shows on the header chip and the Credits card now (#1502).
       void queryClient.invalidateQueries({ queryKey: MY_CREDITS_QUERY_KEY });
-      setActiveId(started.attemptId);
+      madeIt(request, started.attemptId);
+      admitted(request.requestId, started.attemptId);
     } catch {
+      if (!onScreen()) return;
       // A lost response keeps the same request: trying again cannot spend twice.
-      setSubmitError(unsure);
+      setSubmitError(UNSURE);
       setUnconfirmed(true);
     } finally {
       setSubmitting(false);
@@ -509,7 +686,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     pending.current = null;
     setUnconfirmed(false);
     // A new Overhype needs its own confirmation (plan PLAN_OVERHYPE_WHO.md, intent 3).
-    setConsent(false);
+    setConsentFor(null);
     // The watermark choice is not remembered (decisions.md 2026-11-25).
     setIncludeWatermark(true);
     void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
@@ -584,9 +761,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   key={w}
                   type="button"
                   role="radio"
-                  aria-checked={who === w}
+                  aria-checked={who === w && !awaitingWho}
                   onClick={() => chooseWho(w)}
-                  className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
+                  className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w && !awaitingWho ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
                   data-testid={`ai-picture-who-${w}`}
                 >
                   {w === "me" ? "Me" : "Someone Else"}
@@ -624,7 +801,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   </div>
                 </div>
                 <MyImagePicker
+                  key="someone"
                   forAi
+                  initialTab={photoTab}
+                  onTabChange={setPhotoTab}
                   selected={someoneStored}
                   onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
                   // Opening Upload new drops a stored photo and its check; their uploaded photo stays, shown in that tab (#1428).
@@ -641,8 +821,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   }}
                 />
               </>
+            ) : awaitingWho ? (
+              !options.isError && <p role="status" className="text-sm text-muted-foreground"><BusyLabel>Loading…</BusyLabel></p>
             ) : (
-              <MyImagePicker forAi selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
+              <MyImagePicker key="me" forAi initialTab={photoTab} onTabChange={setPhotoTab} selected={photo} onSelect={(p) => setPhoto(p)} onAutoSelect={photoGone ? null : (p) => setPhoto(p, false)} onUploadStart={letPhotoGo} onUploadTabOpen={letPhotoGo} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && waitingForTomorrow && <p className="text-sm text-muted-foreground" data-testid="ai-picture-photo-waiting">{PHOTO_WAITS}</p>}
@@ -698,16 +880,16 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           {options.isPending && <p className="text-sm text-muted-foreground"><BusyLabel>Loading this fact's Overhypes…</BusyLabel></p>}
 
           {gagChoice && (
-            <GagOptions step={step("gag")} who={whoWords} gags={gagChoice} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
+            <GagOptions step={step("gag")} who={whoWords} gags={gagChoice} selectedGagId={gagId} onSelect={(id) => { setGagId(id); setGagChosen(id); }} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
           )}
 
           {looks.data && (
-            <StylePicker
+            <div data-spot="look"><StylePicker
               step={step("style")} who={whoWords} looks={looks.data} value={lookStyleId} onChange={setLookStyleId}
               locked={lockedLooks}
               freePictureOpensLooks={options.data?.looks?.freePictureOpensLooks === true}
               onLockedLook={(look) => setUpgrade({ context: "look-overhype", headline: lookOfferHeadline(look.label) })}
-            />
+            /></div>
           )}
 
           <section className="space-y-2">
@@ -720,18 +902,18 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
           <section className="space-y-2">
             <StepHeading step={step("sharing")} line="Choose who can see it, and whether it carries the Overhype.me watermark.">Sharing</StepHeading>
-            <VisibilityToggle
+            <div data-spot="visibility"><VisibilityToggle
               isPublic={isPublic}
               onChange={setIsPublic}
               canSetPrivate={canSetPrivate}
               onRequestUpgrade={() => setUpgrade({ context: "private-overhype" })}
               copy={OVERHYPE_VISIBILITY_COPY}
-            />
-            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgrade({ context: "watermark-overhype" })} />
+            /></div>
+            <div data-spot="watermark"><WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgrade({ context: "watermark-overhype" })} /></div>
             <p className="text-xs text-muted-foreground">Every Overhype carries a small "Made with AI" mark.</p>
           </section>
 
-          <section className="space-y-2">
+          <section className="space-y-2" data-spot="make">
             <StepHeading step={step("make")} line="Check the cost, then tap Make it. Drawing starts straight away.">Make it</StepHeading>
             <p className="text-sm" data-testid="ai-picture-cost">
               {options.data ? (

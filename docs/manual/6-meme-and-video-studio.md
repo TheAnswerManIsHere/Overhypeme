@@ -65,6 +65,10 @@ draws it and marked like it; a download and the full-screen view give the
 file itself, or its larger version once the meme is maxed.
 Like any meme, it's public unless you turn the privacy option on yourself.
 
+Leave before saving, to look at Pricing or for any other reason, and the
+unfinished meme is kept for a day in the same browser, for your account only.
+An unfinished Overhype is kept the same way, with its permission tick.
+
 ### Where your media lives
 
 A photo you uploaded is a real file, stored the same way any other user

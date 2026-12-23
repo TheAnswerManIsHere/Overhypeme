@@ -1,74 +1,69 @@
 /**
- * sessionStorage-backed capture/restore for the MBFO wizard's in-progress state.
+ * The meme builder's unfinished work, and the one-time hand-off that opens it
+ * on an Overhype.
  *
- * Sibling to `meme-builder/state/pendingBuilderState.ts` (schemaVersion 1, used
- * by the meme page's remix builder), under a separate key prefix so the two
- * never collide. schemaVersion 3 dropped the artifact-type step with video
- * (launch Phase 4); a version-2 draft is discarded on restore.
- *
- * 1-hour TTL, factId-scoped. Leaving for the picture flow also keeps a return
- * snapshot (a day), and the flow hands a finished picture back through a
- * one-time hand-off (plan PLAN_PHASE7_AI_PICTURE_FLOW.md, *The builder*). Generation status is intentionally NOT persisted
- * — it is reconstructed from the server on remount.
+ * An unfinished meme is kept for a day on this device, per account and fact,
+ * each as its own draft (`lib/makingDrafts.ts`), with every choice on it, the
+ * watermark and Someone Else included (docs/plans/PLAN_UPGRADE_RETURN.md). A
+ * builder nobody has touched keeps nothing. The hand-off stays in this tab, for
+ * the account that wrote it.
  */
 
-import type {
-  AspectRatio,
-  EntryFlow,
-  MemeTextOptions,
-  Mode,
-  MyImageSource,
-} from "../../types";
+import type { AspectRatio, MemeTextOptions, MyImageSource } from "../../types";
+import type { CaptionWho } from "../step2-image/CaptionWhoControl";
 
 export interface FramingOffset {
   x: number;
   y: number;
 }
 
-export interface WizardAdvancedOptions {
-  /** Image engine id. Populated in later phases. */
-  imageEngineId?: string;
-}
+export type MemeSource =
+  | { kind: "self-upload"; image: MyImageSource }
+  /** One of the member's own AI pictures of this fact (launch Phase 7, increment 2). */
+  | { kind: "ai-picture"; aiImageId: number; imageUrl: string };
 
-export interface PendingWizardState {
-  schemaVersion: 3;
-  capturedAt: number;
-  factId: string;
-  entryFlow: EntryFlow;
-  mode?: Mode;
-  source?:
-    | { kind: "self-upload"; image: MyImageSource }
-    /** One of the member's own AI pictures of this fact (launch Phase 7, increment 2). */
-    | { kind: "ai-picture"; aiImageId: number; imageUrl: string };
+/** An unfinished meme. A field left out has not been chosen, and reads as the builder's default. */
+export interface MemeDraft {
+  source?: MemeSource;
+  /** The background was the picker's own first pick, not a choice. */
+  sourceIsDefault?: boolean;
+  /** The background they chose has gone: only they may choose another. */
+  sourceGone?: boolean;
   aspectRatio?: AspectRatio;
   framingOffset?: FramingOffset;
-  name?: string;
-  pronouns?: string;
+  /** Whose name the caption carries, as chosen: a friend not yet named is still Someone Else. */
+  captionWho?: CaptionWho;
+  /** As typed so far. */
+  friendName?: string;
+  friendPronouns?: string;
   textOptions?: MemeTextOptions;
-  advancedOptions?: WizardAdvancedOptions;
   /**
-   * Gallery visibility for the meme this draft will save (Legendary-level by
-   * default, or any tier an operator has granted `meme_private_visibility`
-   * via Admin → Features; a caller with neither requesting `false` gets a
-   * 403 from the save, not a silent downgrade). Absent on drafts captured
-   * before this field existed — consumers default to `true`, matching both
-   * the server default and the pre-restore state of the control.
+   * Gallery visibility for the meme this draft will save. A member without the
+   * entitlement saves public whatever is kept here, as the control shows.
    */
   isPublic?: boolean;
+  includeWatermark?: boolean;
   /** Where the caption splits into top and bottom text (word index). Absent means the fact's default. */
   splitIndex?: number;
-  /**
-   * True once the member has chosen the caption's name or pronouns themselves
-   * (plan PLAN_PHASE7_AI_PICTURE_FLOW.md, *Name on the meme*). A chosen
-   * identity is never replaced by the picture flow's default.
-   */
-  captionChosen?: boolean;
+  /** Which picker was open: the member's photos or their Overhypes, and within photos, My photos or Upload new. */
+  pickerTab?: "photos" | "overhypes";
+  photoTab?: "library" | "upload";
+}
+
+/** Whether a member has made any choice on it. */
+export function isMemeWork(d: MemeDraft): boolean {
+  return (!!d.source && !d.sourceIsDefault) || !!d.sourceGone
+    || (d.aspectRatio ?? "landscape") !== "landscape"
+    || !!d.framingOffset && (d.framingOffset.x !== 0 || d.framingOffset.y !== 0)
+    || d.captionWho === "someone" || !!d.friendName
+    || JSON.stringify(d.textOptions ?? {}) !== "{}"
+    || d.isPublic === false || d.includeWatermark === false || d.splitIndex !== undefined
+    || (d.pickerTab ?? "photos") !== "photos" || (d.photoTab ?? "library") !== "library";
 }
 
 /**
- * A finished AI picture handed from the picture flow to the builder. The
- * builder applies its background, shape and caption over the restored draft
- * once, and nothing else.
+ * An Overhype handed to the builder by "Turn this into a meme": the background,
+ * shape and caption a fresh builder opens on, once.
  */
 export interface PictureHandoff {
   factId: string;
@@ -77,20 +72,15 @@ export interface PictureHandoff {
   imageUrl: string;
   aspectRatio: AspectRatio;
   /** Null for a picture made before its caption was recorded: the builder's caption stays as it is. */
-  caption: { name: string; pronouns: string | null; chosen: boolean } | null;
+  caption: { name: string; pronouns: string | null } | null;
 }
 
+// Where drafts were kept before they moved to `lib/makingDrafts.ts`, and the
+// one left for PR #1340's picture flow. Only swept away now.
 const KEY_PREFIX = "pending_meme_wizard_v2::";
-const TTL_MS = 60 * 60 * 1000;
-// The draft a member left for PR #1340's picture flow, a path since removed
-// (plan PLAN_PHASE7_OVERHYPES.md §8). Only swept away at sign-out now.
 const RETURN_PREFIX = "pending_meme_wizard_return::";
 const HANDOFF_PREFIX = "pending_meme_wizard_handoff::";
 const HANDOFF_TTL_MS = 60 * 60 * 1000;
-
-function key(factId: string): string {
-  return `${KEY_PREFIX}${factId}`;
-}
 
 function isStorageAvailable(): boolean {
   try {
@@ -98,11 +88,6 @@ function isStorageAvailable(): boolean {
   } catch {
     return false;
   }
-}
-
-export function captureWizardState(state: PendingWizardState): void {
-  // Quota / private mode — silently skipped; the user loses their draft.
-  writeItem(key(state.factId), state);
 }
 
 function readItem(storageKey: string): unknown {
@@ -134,21 +119,6 @@ function writeItem(storageKey: string, value: unknown): void {
   }
 }
 
-/** A stored draft, if it is one, of this fact and younger than `ttlMs`; anything else is removed. */
-function readDraft(storageKey: string, factId: string, ttlMs: number): PendingWizardState | null {
-  const parsed = readItem(storageKey);
-  if (parsed == null) return null;
-  if (!isPendingWizardState(parsed) || parsed.factId !== factId || Date.now() - parsed.capturedAt > ttlMs) {
-    removeItem(storageKey);
-    return null;
-  }
-  return migrateDraft(parsed);
-}
-
-export function restoreWizardState(factId: string): PendingWizardState | null {
-  return readDraft(key(factId), factId, TTL_MS);
-}
-
 export function writePictureHandoff(handoff: Omit<PictureHandoff, "writtenAt">): void {
   writeItem(`${HANDOFF_PREFIX}${handoff.factId}`, { ...handoff, writtenAt: Date.now() });
 }
@@ -172,49 +142,17 @@ export function clearPictureHandoff(factId: string): void {
   removeItem(`${HANDOFF_PREFIX}${factId}`);
 }
 
-function migrateDraft(parsed: PendingWizardState): PendingWizardState {
-  let draft: PendingWizardState = parsed;
-
-  // Launch Phase 4, removal 6: stock photos went with Pexels. A draft that had
-  // the stock source selected loses that pick (the user lands back on the
-  // picker) and keeps everything else; a retired "stock" mode reads as the
-  // only mode left.
-  if ((draft.source as { kind?: string } | undefined)?.kind === "stock") {
-    draft = { ...draft, source: undefined };
-  }
-  if (draft.mode !== undefined && (draft.mode as string) !== "self-upload") {
-    draft = { ...draft, mode: "self-upload" };
-  }
-
-  // Launch Phase 4, removal 3: AI styling went with PuLID. A draft that picked
-  // an AI styling loses that pick (the user lands back on the picker); a draft
-  // on an ordinary photo keeps it, without its stale stylize flag.
-  if (draft.source?.kind === "self-upload") {
-    const legacy = draft.source as { image: { kind: string } };
-    if (legacy.image.kind === "ai-styling") {
-      return { ...draft, source: undefined };
-    }
-    return { ...draft, source: { kind: "self-upload", image: draft.source.image } };
-  }
-
-  return draft;
-}
-
-export function clearWizardState(factId: string): void {
-  removeItem(key(factId));
-}
-
-// The account the stored builder state belongs to, kept beside it in the same
+// The account the stored hand-off belongs to, kept beside it in the same
 // tab storage so the two cannot outlive each other.
 const OWNER_KEY = "pending_meme_wizard_owner";
 
 /**
- * On a page load that finds a member signed in, keep the builder's stored
- * state when it is theirs and clear it otherwise: a guest's state, another
- * member's, or state whose owner is unknown. A reload is not a sign-in, so
- * a half-made meme survives it (Phase 7 amendment; Codex, PR #1340).
+ * On a page load that finds a member signed in, keep the hand-off waiting in
+ * this tab when it is theirs and clear it otherwise: a guest's, another
+ * member's, or one whose owner is unknown (Codex, PR #1340). Drafts need no
+ * such claim: each is kept under its account.
  */
-export function claimWizardStates(userId: string | null | undefined): void {
+export function claimPictureHandoffs(userId: string | null | undefined): void {
   if (!isStorageAvailable()) return;
   let owner: string | null = null;
   try {
@@ -222,7 +160,7 @@ export function claimWizardStates(userId: string | null | undefined): void {
   } catch {
     owner = null;
   }
-  if (!userId || owner !== userId) clearAllWizardStates();
+  if (!userId || owner !== userId) clearPictureHandoffs();
   if (userId) {
     try {
       window.sessionStorage.setItem(OWNER_KEY, userId);
@@ -233,11 +171,12 @@ export function claimWizardStates(userId: string | null | undefined): void {
 }
 
 /**
- * Clear every persisted wizard draft, return snapshot and picture hand-off, regardless of factId. Call this on
- * auth transitions (login/logout) so an in-progress draft created by one
- * viewer can never leak into another viewer's session.
+ * Clear every picture hand-off in this tab, and what older versions kept
+ * there, on auth transitions, so one viewer's never reaches another's session.
+ * Drafts are cleared by signing out (`clearMakingDrafts`), not by a session
+ * that merely lapsed: they wait for their own account.
  */
-export function clearAllWizardStates(): void {
+export function clearPictureHandoffs(): void {
   if (!isStorageAvailable()) return;
   try {
     const keysToRemove: string[] = [];
@@ -251,14 +190,4 @@ export function clearAllWizardStates(): void {
   } catch {
     // Ignore.
   }
-}
-
-function isPendingWizardState(v: unknown): v is PendingWizardState {
-  if (!v || typeof v !== "object") return false;
-  const o = v as Record<string, unknown>;
-  if (o.schemaVersion !== 3) return false;
-  if (typeof o.capturedAt !== "number") return false;
-  if (typeof o.factId !== "string") return false;
-  if (typeof o.entryFlow !== "string") return false;
-  return true;
 }

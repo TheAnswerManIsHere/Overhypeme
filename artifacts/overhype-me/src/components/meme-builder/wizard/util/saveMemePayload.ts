@@ -41,7 +41,7 @@ export interface SaveMemePayload {
 export interface BuildPayloadArgs {
   state: WizardRuntimeState;
   factId: number;
-  /** The watermark choice; not part of the draft, since it is not remembered between memes. */
+  /** What is drawn: always marked for an account that may not remove it. */
   watermark?: boolean;
 }
 
