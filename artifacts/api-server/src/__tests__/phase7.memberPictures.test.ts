@@ -1106,7 +1106,7 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const key = await friendPhoto(userId);
-    const listed = await listUploadsPage(userId, { transform: "raw", factId: null, limit: 50 });
+    const listed = await listUploadsPage(userId, { factId: null, limit: 50 });
     assert.equal(listed.items.some((u) => u.objectPath === key), false, "never listed with the member's photos");
     await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key })),
       (e: unknown) => e instanceof MemberPictureError && e.code === "upload_not_owned");
