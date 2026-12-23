@@ -16,6 +16,8 @@
  *    have sent to David's phone, one per line, in order.
  *  - `database-url` (written here): the fresh marked database, for a spec that
  *    sets up what already exists today (an old cost, a pack of Hypium).
+ *  - `storage-dir` (written here): the stack's storage double, for a spec that
+ *    needs a stored file to exist, or to be gone.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -134,6 +136,7 @@ export async function installSpendControls(controlDir: string, minuteCheckMs: nu
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "alerts.jsonl"), "");
   fs.writeFileSync(path.join(dir, "database-url"), process.env.DATABASE_URL ?? "", { mode: 0o600 });
+  fs.writeFileSync(path.join(dir, "storage-dir"), process.env.STORAGE_DOUBLE_DIR ?? "");
 
   await makeGagsDrawable();
 
