@@ -243,7 +243,8 @@ async function main(): Promise<void> {
       if (anon.status !== 401) failures.push(`private object: no one got ${anon.status}, not 401`);
     }
 
-    const evidence = (await db.query<{ p: string }>("SELECT evidence_object_path AS p FROM quarantined_memes WHERE evidence_object_path IS NOT NULL")).rows.map((r) => r.p);
+    const evidence = (await db.query<{ p: string }>(`SELECT evidence_object_path AS p FROM quarantined_memes
+      UNION SELECT v->>'path' FROM quarantined_memes, jsonb_array_elements(evidence_versions) AS v WHERE v->>'path' IS NOT NULL`)).rows.map((r) => r.p);
     let evidenceRestored = 0;
     let evidenceServed = 0;
     for (const p of evidence) {

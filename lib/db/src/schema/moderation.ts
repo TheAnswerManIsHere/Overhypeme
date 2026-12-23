@@ -19,6 +19,27 @@ import { isNull, sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 import { memesTable } from "./memes";
 
+/** Which version of the reported picture a file is; `record`: nothing says which (a case from before versions were recorded). */
+export type EvidenceVersionKind = "maxed" | "page" | "record";
+
+/**
+ * One file of a child-safety case (0248, Issue #2029). Entries are appended or
+ * marked, never removed or reordered: a file's number on the Safety screen is
+ * its place in the list. Neither path ever leaves the server.
+ */
+export interface EvidenceVersion {
+  version: EvidenceVersionKind;
+  /** The recorded picture it is a copy of: what decides whether a case already has a version. Null when unknown. */
+  source: string | null;
+  /** Its restricted file; null while that version is gone. */
+  path: string | null;
+  /** The report whose confirmation found it gone for good; kept if it is filled in later. */
+  goneReportId?: number;
+  /** When it joined a case that already existed, by which report, and whether that case was already filed then. */
+  added?: { at: string; reportId: number; afterFiling: boolean };
+  deletedAt?: string;
+}
+
 /**
  * Quarantine ledger. Separated from `memes` so we can record holds that
  * happen *before* a meme row exists (failed Arachnid scan on upload, fal
@@ -62,6 +83,14 @@ export const quarantinedMemesTable = pgTable("quarantined_memes", {
   reporterSnapshot: jsonb("reporter_snapshot"),
   /** Request context captured at quarantine time, so a report can be rebuilt from this row alone. */
   requestMetadata: jsonb("request_metadata"),
+  /**
+   * Every file of a case made from a member's report, when its picture had
+   * recorded versions (0248). Null means the case is the one file
+   * `evidenceObjectPath` names; read either through `caseFiles`. The CHECK
+   * keeps a list off every other source, so automatic filing, which never
+   * takes `human_report`, never meets a case with more than one file.
+   */
+  evidenceVersions: jsonb("evidence_versions").$type<EvidenceVersion[]>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   /** Soft-delete tombstone. Live rows have NULL. */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -74,6 +103,11 @@ export const quarantinedMemesTable = pgTable("quarantined_memes", {
   check(
     "quarantined_memes_content_origin_check",
     sql`${t.contentOrigin} IS NULL OR ${t.contentOrigin} IN ('generated','user_upload','stock','template','identity')`,
+  ),
+  // Mirrors 0248's.
+  check(
+    "quarantined_memes_evidence_versions_check",
+    sql`${t.evidenceVersions} IS NULL OR (${t.source} = 'human_report' AND jsonb_typeof(${t.evidenceVersions}) = 'array' AND ${t.evidenceVersions} <> '[]'::jsonb)`,
   ),
 ]);
 
@@ -382,6 +416,8 @@ export const NCMEC_AUDIT_ACTIONS = [
   "submission_failed",
   // 0191
   "mark_not_reportable",
+  // 0248
+  "evidence_added",
 ] as const;
 export type NcmecAuditAction = typeof NCMEC_AUDIT_ACTIONS[number];
 
@@ -443,10 +479,10 @@ export const ncmecSafetyAuditLogTable = pgTable("ncmec_safety_audit_log", {
   // `drizzle-kit push --force` reconciles the live database against THIS definition, so a
   // constraint that exists only in the migration is a data-loss statement a forced push will
   // auto-approve — dropped, and never recreated once 0097's hash is already recorded.
-  // Keep the value list in lockstep with NCMEC_AUDIT_ACTIONS above and with 0189 (which rebuilt 0185's, which rebuilt 0097's).
+  // Keep the value list in lockstep with NCMEC_AUDIT_ACTIONS above and with the newest migration that rebuilds it (0248).
   check(
     "ncmec_safety_audit_log_action_check",
-    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transfer_started','evidence_transferred','take_manual_handling','resume_automatic','acknowledge_test_filing','resolve_automated_id','resolve_test_attempt','submission_finished','submission_failed')`,
+    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transfer_started','evidence_transferred','take_manual_handling','resume_automatic','acknowledge_test_filing','resolve_automated_id','resolve_test_attempt','submission_finished','submission_failed','mark_not_reportable','evidence_added')`,
   ),
 ]);
 

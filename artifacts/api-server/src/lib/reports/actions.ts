@@ -17,14 +17,13 @@ import {
   factsTable,
   handlingCopiesTable,
   memesTable,
-  quarantinedMemesTable,
   usersTable,
   type ContentReport,
-  type ReportTargetKind,
 } from "@workspace/db/schema";
 import { setCommentRestriction } from "../comments/lifecycle";
 import { ObjectStorageService } from "../objectStorage";
-import { quarantineImage } from "../moderation/quarantine";
+import { announceCase } from "../moderation/ncmec";
+import { addToCase, existingCase, HandoffFiles, heldFiles, makeCase, type HandoffStorage } from "./handoff";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, placeRestriction, settleLifted, type RestrictionInput } from "./restrictions";
@@ -32,7 +31,7 @@ import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { readVersion, recordedVersions } from "./representation";
 import { renderStoredMeme } from "../memeBake";
-import { notifyOwner, notifyReporter, referenceFor } from "./mail";
+import { notifyOwner, notifyReporter } from "./mail";
 import { positiveInt, reportActivityData } from "./targets";
 import { recordActivity } from "../activity";
 import { ReportActionError, auditFactId, insertReportAudit, record, type Tx } from "./common";
@@ -372,20 +371,6 @@ export async function assessMinorReport(reportId: number, adminId: string): Prom
   return material;
 }
 
-/**
- * The child-safety case already made for this item, which a repeated confirm
- * links to: read from the case records themselves, so a hand-off whose report
- * update did not commit is still found and never made twice.
- */
-async function existingCase(kind: ReportTargetKind, key: string): Promise<number | null> {
-  const [q] = await db.select({ id: quarantinedMemesTable.id }).from(quarantinedMemesTable).where(and(
-    eq(quarantinedMemesTable.source, "human_report"),
-    sql`${quarantinedMemesTable.requestMetadata}->>'targetKind' = ${kind}`,
-    sql`${quarantinedMemesTable.requestMetadata}->>'targetKey' = ${key}`,
-  )).orderBy(quarantinedMemesTable.id).limit(1);
-  return q?.id ?? null;
-}
-
 /** The owner as a live account, or null: a preserved id may name an account since deleted. */
 async function liveOwner(ownerId: string | null): Promise<string | null> {
   if (!ownerId) return null;
@@ -394,51 +379,47 @@ async function liveOwner(ownerId: string | null): Promise<string | null> {
 }
 
 /**
- * Confirm: a picture's stored media goes to the quarantine entry point with
- * the human-confirmed source, preserved as a case in manual handling, filed
- * by hand; a fact's or comment's text is hidden and the report records that
- * David files by hand. A failed hand-off leaves the report restricted,
- * claimed and "awaiting hand-off", and the upkeep job re-alerts.
+ * Confirm: a picture's recorded versions become the item's one child-safety
+ * case, in manual handling, filed by hand, or join it (`handoff.ts`); a fact's
+ * or comment's text is hidden and the report records that David files by hand.
+ * A failed hand-off leaves the report restricted, claimed and "awaiting
+ * hand-off", and the upkeep job re-alerts.
  *
- * The case is made outside the decision's transaction (storage cannot roll
- * back), under the report's lock, and found again by `existingCase` on a
- * retry, so it is made once whatever fails after it.
+ * The case and the decision commit together, under the item's lock, so an item
+ * has one case however many of its reports are confirmed and whenever. What a
+ * failed attempt stored is settled afterwards (`HandoffFiles.settle`).
  */
-export async function confirmChildSafety(reportId: number, adminId: string, note: string | null): Promise<{ quarantineId: number | null; linked: boolean }> {
+export async function confirmChildSafety(reportId: number, adminId: string, note: string | null, storage?: HandoffStorage): Promise<{ quarantineId: number | null; linked: boolean }> {
   const textual = (r: ContentReport) => r.targetKind === "fact" || r.targetKind === "comment";
+  const actor = { userId: adminId, label: `admin:${adminId}` };
   let failed = false;
+  let files: HandoffFiles | null = null;
   try {
     const { report, out } = await decide(reportId, async (tx, report) => {
       if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor is handed to child safety.");
       // Nothing by that name existed: there is nothing to hand over, and its key names no item (Codex, PR #1517 round 9).
       if (report.targetSnapshot.existed === false) throw new ReportActionError(409, "Nothing by that name existed when this was reported, so there is nothing to hand to child safety. Use \"Not a child-safety matter\".");
       let quarantineId: number | null = null;
+      let caseId: number | null = null;
       let linked = false;
       if (!textual(report)) {
-        quarantineId = await existingCase(report.targetKind, report.targetKey);
-        linked = quarantineId !== null;
-        if (!linked) {
-          const m = await materialOf(report);
-          const stored = await pictureOf(report, m.paths);
-          if (!stored || stored === "missing") { failed = true; throw new Error("the reported picture's files could not be read"); }
-          const owner = await liveOwner(m.ownerId);
-          const memeId = report.targetKind === "meme" ? Number(report.targetKey) : null;
-          const [meme] = memeId ? await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, memeId)).limit(1) : [];
-          const q = await quarantineImage({
-            source: "human_report",
-            bytes: stored.bytes,
-            mimeType: stored.contentType,
-            userId: owner,
-            memeId: meme?.id ?? null,
-            evidence: { source: "human_report", classification: "human_confirmed" },
-            reportToNcmec: true,
-            // The former owner is kept here when their account is gone; the
-            // case's live account link is then empty.
-            ncmecMetadata: { contentReportId: report.id, targetKind: report.targetKind, targetKey: report.targetKey, formerOwnerId: owner ? null : m.ownerId },
-            manualHandling: { actor: { userId: adminId, label: `admin:${adminId}` }, reason: `Confirmed from report ${referenceFor(report.id)}; filed by hand (Q12: 1).` },
-          }).catch((err) => { failed = true; throw err; });
-          quarantineId = q.quarantineId;
-        }
+        await lockReportTarget(tx, report.targetKind, report.targetKey);
+        files = new HandoffFiles(report, storage);
+        try {
+          quarantineId = await existingCase(tx, report.targetKind, report.targetKey);
+          linked = quarantineId !== null;
+          if (quarantineId !== null) {
+            await addToCase(tx, quarantineId, report, actor, files);
+          } else {
+            const m = await materialOf(report);
+            const owner = await liveOwner(m.ownerId);
+            const memeId = report.targetKind === "meme" ? Number(report.targetKey) : null;
+            const [meme] = memeId ? await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, memeId)).limit(1) : [];
+            ({ quarantineId, caseId } = await makeCase(tx, {
+              report, single: () => pictureOf(report, m.paths), ownerId: owner, formerOwnerId: owner ? null : m.ownerId, memeId: meme?.id ?? null, actor,
+            }, files));
+          }
+        } catch (err) { failed = true; throw err; }
       }
       await restrictIn(tx, { kind: report.targetKind, key: report.targetKey, cause: "child_safety", reportId, placedBy: adminId });
       if (quarantineId !== null) {
@@ -446,12 +427,14 @@ export async function confirmChildSafety(reportId: number, adminId: string, note
           .where(and(eq(handlingCopiesTable.targetKind, report.targetKind), eq(handlingCopiesTable.targetKey, report.targetKey)));
       }
       await close(tx, report, adminId, "child_safety", note ?? (textual(report) ? "Text removed; David files by hand." : null), { quarantineId });
-      await record(tx, adminId, "report_child_safety", report, { quarantineId, linked, textual: textual(report) });
-      return { quarantineId, linked };
+      await record(tx, adminId, "report_child_safety", report, { quarantineId, linked, textual: textual(report), ...(quarantineId === null ? {} : { files: await heldFiles(tx, quarantineId) }) });
+      return { quarantineId, linked, caseId };
     });
+    if (out.caseId !== null) await announceCase(out.caseId, "human_report");
     await notifyReporter(report, true);
-    return out;
+    return { quarantineId: out.quarantineId, linked: out.linked };
   } catch (err) {
+    await (files as HandoffFiles | null)?.settle();
     if (err instanceof ReportActionError || !failed) throw err;
     logger.error({ err, reportId }, "[reports] child-safety hand-off failed; the report waits");
     await db.update(contentReportsTable).set({ status: "awaiting_handoff" }).where(and(eq(contentReportsTable.id, reportId), ne(contentReportsTable.status, "closed")));

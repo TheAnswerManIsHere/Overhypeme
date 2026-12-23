@@ -10,7 +10,7 @@ import { readStoredOrMissing } from "./handlingCopies";
 import type { ObjectStorageService } from "../objectStorage";
 
 /** `original`: an Overhype's own picture without the mark, the one file that may stand in for its page version. */
-export interface RecordedVersion { label: string; path: string; original?: string }
+export interface RecordedVersion { version: "maxed" | "page"; label: string; path: string; original?: string }
 
 /**
  * The pictures an Overhype or a meme served at intake: when it had been maxed, the larger full-screen and
@@ -26,8 +26,8 @@ export function recordedVersions(report: Pick<ContentReport, "targetKind" | "tar
   // file alone, so a larger file still being made, or published later, never stands in for it. A report
   // recorded before served versions were (no `served`) is read as before.
   const versions: RecordedVersion[] = [];
-  if (served?.full) versions.push({ label: "Maxed version (full screen and download)", path: served.full });
-  if (served?.screen) versions.push({ label: "Page version", path: served.screen, ...(original && original !== served.screen ? { original } : {}) });
+  if (served?.full) versions.push({ version: "maxed", label: "Maxed version (full screen and download)", path: served.full });
+  if (served?.screen) versions.push({ version: "page", label: "Page version", path: served.screen, ...(original && original !== served.screen ? { original } : {}) });
   return versions.length > 0 ? versions : null;
 }
 

@@ -395,9 +395,11 @@ export async function prepareReset(opts: ResetPrepareOptions): Promise<ResetPrep
     }
     report.childSafetyCounts = Object.fromEntries(Object.entries(rows).map(([t, rs]) => [t, rs.length]));
     report.referencedCounts = Object.fromEntries(Object.entries(referenced).map(([t, rs]) => [t, rs.length]));
-    const paths = Object.entries(CHILD_SAFETY_TABLES).flatMap(([table, cols]) =>
-      rows[table].flatMap((r) => cols.map((col) => r.row[col]).filter((v): v is string => typeof v === "string" && v !== "")),
-    );
+    // Every file a case names: its list of versions, where it has one, as well as its first path (Issue #2029).
+    const paths = [...new Set(Object.entries(CHILD_SAFETY_TABLES).flatMap(([table, cols]) =>
+      rows[table].flatMap((r) => [...cols.map((col) => r.row[col]), ...((r.row["evidence_versions"] as Array<{ path?: unknown }> | null | undefined) ?? []).map((v) => v.path)]
+        .filter((v): v is string => typeof v === "string" && v !== "")),
+    ))];
     report.evidence = await evidenceManifest(paths);
     const missing = report.evidence.filter((e) => !e.present);
     if (missing.length > 0) report.reasons.push(`${missing.length} evidence object(s) missing: ${missing.map((e) => e.path).join(", ")}`);
