@@ -352,8 +352,27 @@ jobs:
       # confirmed by name with docs:confirm. Agent-facing docs (Phase 3) are
       # listed here as a worklist for the weekly doc-currency pass and fail
       # nothing; a mistake in their declarations still fails.
+      #
+      # On a pull request the checkout is its merge into `main`, whose two
+      # parents are `main` and the branch. The confirmations are compared on the
+      # branch's own commits, from where it left `main`, so another pull
+      # request's change to the same code never asks this one again (#1971). A
+      # push to `main` checks the declarations only: its pull request confirmed
+      # the rest.
       - name: Check help and legal sections are confirmed against the code they describe
-        run: pnpm --filter @workspace/overhype-me run check:doc-coverage
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            pnpm --filter @workspace/overhype-me run check:doc-coverage --declarations-only
+            exit 0
+          fi
+          read -r main head < <(git cat-file -p HEAD | sed -n 's/^parent //p' | paste -sd' ')
+          [ -n "$head" ] || { echo "::error::the checkout is not a pull request merged into main"; exit 1; }
+          base=$(gh api "repos/$GITHUB_REPOSITORY/compare/$main...$head" --jq .merge_base_commit.sha)
+          git fetch -q --no-tags --depth=1 origin "$base" "$head"
+          DOC_COVERAGE_BASE="$base" DOC_COVERAGE_HEAD="$head" pnpm --filter @workspace/overhype-me run check:doc-coverage
 
       - name: Check admin help content is in sync with docs/manual/
         run: pnpm --filter @workspace/overhype-me run check:help-content

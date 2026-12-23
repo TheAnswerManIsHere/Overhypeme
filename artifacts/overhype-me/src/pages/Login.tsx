@@ -28,6 +28,7 @@ import { PERSONAL_NAME_MAX_GRAPHEMES, countGraphemes, truncateGraphemes } from "
 import { signupReasonFor } from "@/lib/makeSignup";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 import { checkoutDestination, pricingInsteadOf } from "@/lib/pricingRoute";
+import { noteSignInLeadsTo } from "@/lib/writing";
 import { forgotPasswordHref, keepSignIn, noteTabSignIn, tabSignIn } from "@/lib/purchaseMemory";
 
 /** Marks the method this device last signed in with (Issue #846; device-only, David 2026-11-01). */
@@ -150,6 +151,8 @@ export default function Login() {
   const [location, setLocation] = useLocation();
   const { refreshUser } = useAuth();
   const backDest = getBackDestination();
+  // Something written signed out follows its writer only through a sign-in that leads back to it.
+  useEffect(() => { noteSignInLeadsTo(getFromParam()); }, []);
   // The side follows the address (Issue #1541): one mounted page across both
   // routes, so a switch keeps what was typed and the header's Sign in, Back
   // and Forward all move the side through the same route.
