@@ -1,0 +1,46 @@
+{
+  "sections": {
+    "help/finding-facts.md#What do the Submissions statuses mean?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/library/SubmissionsPanel.tsx": "31d6968bbfc4d5c9968ffa2656204c170d27abd10c1ae5da9121263f33e721d3"
+      }
+    },
+    "help/finding-facts.md#What's in my Library?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Library.tsx#Library": "4a9da61c3542515356784dda5568445db020e4dc1895174e14d2bc38bca6cb06"
+      }
+    },
+    "help/submitting-facts.md#What happens after I submit?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/library/SubmissionsPanel.tsx": "31d6968bbfc4d5c9968ffa2656204c170d27abd10c1ae5da9121263f33e721d3"
+      }
+    },
+    "help/your-profile.md#What is my handle and public page?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/CreatorPage.tsx": "b42f7092c4d36b683a0cb15631ee33e7a6f602b040015cdb52d6b5deb6931006"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/CreatorPage.tsx": "b42f7092c4d36b683a0cb15631ee33e7a6f602b040015cdb52d6b5deb6931006",
+        "artifacts/overhype-me/src/pages/Search.tsx": "ab00ec8f44bed0988f25042e8b63d4d248f7d14a1afb61eaec5e2e7d9d8929a7"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Search": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/hero/FactCardList.tsx": "19580a7bf3ad892ffd48de4d9b43b62d58ed383b7bb1d926e0e19f9c8e19cf1f",
+        "artifacts/overhype-me/src/pages/Search.tsx": "ab00ec8f44bed0988f25042e8b63d4d248f7d14a1afb61eaec5e2e7d9d8929a7"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Your library, and your public creator page": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/CreatorPage.tsx": "b42f7092c4d36b683a0cb15631ee33e7a6f602b040015cdb52d6b5deb6931006"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Search.tsx": "ab00ec8f44bed0988f25042e8b63d4d248f7d14a1afb61eaec5e2e7d9d8929a7"
+      }
+    }
+  }
+}

@@ -57,6 +57,8 @@ LEGEND is framed as **identity acquisition**, not feature unlock. Visual treatme
 
 - **Build every member surface as if it were already an installed phone app** (David, 2026-12-10: after launch the site becomes an app on the phone, where "multiple browser tabs doesn't translate well"). A member stays inside the product: a picture, a detail or a choice opens in a modal or a sheet over the page, closed by a large, easy-to-find X or Close, never in a new browser tab; a step that must leave (an outside payment page, a link out to another site) is the exception and says so. `decisions.md`, 2026-12-10.
 
+- **A moment meant to delight comes in several versions that take turns** (David, 2026-12-23): at least three, aim for five, dealt with `dealShow` (`ai-picture/show/deal.ts`) so none repeats until all are seen. Give people time to take it in, and a large Close for the impatient. `decisions.md`, 2026-12-23.
+
 ## Anti-patterns to avoid
 
 - **Generic AI-tech aesthetic**: gradient blobs, glassmorphism, "neural" iconography, purple-to-blue gradients. None of these fit the brand.

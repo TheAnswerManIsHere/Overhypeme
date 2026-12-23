@@ -51,7 +51,10 @@ ending in `s` (`James` → `James's`) — so the rule is
 unambiguous and viewer-independent (product decision). In the segmented
 renderer (`renderFactSegments`) `{NAME}` and `{NAME_POSSESSIVE}` use **two
 distinct placeholder sentinels** so each becomes the right text (name vs.
-possessive), both still flagged `isName: true`. The renderer also fixes
+possessive), both still flagged `isName: true`. Asked with
+`markSwapped`, it also returns each other swapped word as its own `isSwapped`
+segment (Submit's preview; a contraction such as `{does|do}n't` whole), with the
+text unchanged. The renderer also fixes
 **indefinite-article agreement at render time** (`a {NAME}` → "an Alex")
 because it depends on the viewer's actual name and can't be tokenized ahead of
 time. Rare phonetic exceptions ("a Uma"/"an Hugo") are not special-cased.
