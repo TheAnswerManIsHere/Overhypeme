@@ -194,6 +194,28 @@ test.describe("Public described screens", () => {
     await expect(card.getByText(/makes onions cry/i)).not.toHaveCSS("color", orange);
   });
 
+  // Walk item W2, Issue #1566: Community leaves out your own memes, so it said there were none right after you made one.
+  test("a fact whose only meme is yours says so on Community, and never that it has none", async ({ page }) => {
+    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    await stubPublicFacts(page, { facts: [factDetail({ id: 551, text: "{NAME} out-ran the weekend." })], images: ["/api/memes/e2e-only-mine/image"] });
+    let answerMine = () => {};
+    const mineAsked = new Promise<void>((resolve) => { answerMine = resolve; });
+    await page.route(/\/api\/facts\/551\/memes\?/, async (route) => {
+      const v = new URL(route.request().url()).searchParams.get("visibility");
+      if (v !== "community") await mineAsked;
+      return route.fulfill({ json: { memes: v === "my-public" ? [{ ...memeItem({ id: 5511, factId: 551, permalinkSlug: "e2e-only-mine" }), viewerOwns: true }] : [] } });
+    });
+    await page.goto("/facts/551");
+    const empty = page.getByTestId("fact-gallery-empty");
+    // Your own lists haven't answered: nothing is claimed yet.
+    await expect(empty).toHaveText("Loading memes…");
+    answerMine();
+    await expect(empty).toHaveText("No memes from anyone else yet. What you made is under Mine.");
+    await expect(page.getByText("1 total")).toBeVisible();
+    await page.getByRole("button", { name: /^mine/i }).click();
+    await expect(page.getByTestId("owner-tile-meme")).toHaveCount(1);
+  });
+
   // PR256 R2 — the public feed and a fact's detail page, every section present.
   test("the public feed and a fact's detail page show every section", async ({ page }) => {
     const root = factDetail({
@@ -298,9 +320,9 @@ test.describe("Public described screens", () => {
   });
 
   // "Max it" for memes (PLAN_PHASE17_MEME_MAXIT.md D9; Testing Plan "Who sees what"): a visitor sees the
-  // control greyed with the page's one Legendary offer, on a phone and a desktop; a maxed meme carries
+  // control greyed, and a tap opens the Legendary offer, on a phone and a desktop (W12, Issue #1566); a maxed meme carries
   // "Maxed", and its full-screen view opens the larger file while the page keeps its own.
-  test("a meme page shows Max it greyed with one offer to a visitor, and a maxed meme's full-screen view opens the larger file", async ({ page }) => {
+  test("a meme page shows Max it greyed to a visitor, a tap opening its offer, and a maxed meme's full-screen view opens the larger file", async ({ page }) => {
     const notMine = { mine: false, state: null, sourceKind: null, failure: null, available: false, reason: null, canOverride: false, entitled: false, allowance: null };
     await stubPublicFacts(page, {
       facts: [factDetail({ id: 561, text: "{NAME} benches the moon." })],
@@ -315,14 +337,18 @@ test.describe("Public described screens", () => {
       await page.goto("/m/e2e-maxable");
       await expect(page.getByTestId("meme-max-it-locked")).toBeVisible();
       await expect(page.getByTestId("meme-max-it-locked")).toBeDisabled();
-      await expect(page.getByTestId("meme-legendary-offer")).toHaveCount(1);
-      await expect(page.getByTestId("meme-legendary-offer")).toContainText("Members can max only their own memes.");
+      // No box repeats the offer below the button, as on the Overhype page.
+      await expect(page.getByTestId("meme-max-it")).not.toContainText("comes with Legendary.");
+      await page.getByTestId("meme-max-it-locked").click({ force: true });
+      await expect(page.getByRole("dialog")).toContainText("Go Legendary to max your memes.");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.getByTestId("maxed-label")).toHaveCount(0);
     }
     await page.setViewportSize(DESKTOP);
     await page.goto("/m/e2e-maxed");
     await expect(page.getByTestId("maxed-label")).toBeVisible();
-    await expect(page.getByTestId("meme-legendary-offer")).toHaveCount(0);
+    await expect(page.getByTestId("meme-max-it-locked")).toHaveCount(0);
     await expect(page.getByTestId("meme-image")).toHaveAttribute("src", /\/api\/memes\/e2e-maxed\/image\?size=screen$/);
     await page.getByTestId("meme-image-open").click();
     await expect(page.getByTestId("meme-full-view").locator("img")).toHaveAttribute("src", /\/api\/memes\/e2e-maxed\/full$/);

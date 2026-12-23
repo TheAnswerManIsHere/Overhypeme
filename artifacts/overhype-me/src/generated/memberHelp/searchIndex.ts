@@ -116,7 +116,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "whats-in-my-library",
     "sectionTitle": "What's in my Library?",
-    "text": "What's in my Library? Your Library holds everything you've made, liked and saved, with one tab for each kind of thing. Open your Library from the main menu. The tabs are: My Overhypes : pictures of you, a friend or your pet drawn into a fact. My Memes : memes you've made. A lock marks a private one. My Photos : photos you've uploaded, ready to reuse. The one marked Profile is your profile picture. Liked Facts , Submissions , Search History and Recently Deleted . You need to be signed in to see your Library. It also links to your public page, and has a Submit a Fact button."
+    "text": "What's in my Library? Your Library holds everything you've made, liked and saved, with one tab for each kind of thing. Open your Library from the main menu. The tabs are: My Overhypes : pictures of you, a friend or your pet drawn into a fact. My Memes : memes you've made. A Private label marks a private one. My Photos : photos you've uploaded, ready to reuse. The one marked Profile is your profile picture. Liked Facts , Submissions , Search History and Recently Deleted . You need to be signed in to see your Library. It also links to your public page, and has a Submit a Fact button."
   },
   {
     "doc": "finding-facts",
@@ -176,7 +176,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "what-are-the-community-and-mine-tabs",
     "sectionTitle": "What are the Community and Mine tabs?",
-    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made; a lock marks a private one. Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
+    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made; a Private label marks a private one. Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
   },
   {
     "doc": "making-memes",
@@ -326,7 +326,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "submitting-facts",
     "section": "what-does-preview-check",
     "sectionTitle": "What does Preview check?",
-    "text": "What does Preview check? Preview shows your fact written about several example people, each with different pronouns. Read each one and make sure it sounds right. If one reads wrong, choose Edit to go back and change your wording. While you preview, we also check whether a very similar fact already exists. You can go back and change yours, or submit anyway. A fact with exactly the same wording as an existing one can't be submitted."
+    "text": "What does Preview check? Preview shows your fact about somebody else, so you can check the right name was swapped. If its words change with a person's pronouns, it shows three people, each with different ones. Make sure each one sounds right. If one reads wrong, choose Edit to go back and change your wording. While you preview, we also check whether a very similar fact already exists. You can go back and change yours, or submit anyway. A fact with exactly the same wording as an existing one can't be submitted."
   },
   {
     "doc": "submitting-facts",
@@ -356,7 +356,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "how-do-i-change-my-name-pronouns-or-email",
     "sectionTitle": "How do I change my name, pronouns or email?",
-    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose Cancel change on the same card before you click the link: your email stays as it is, and the link stops working. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident."
+    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose Cancel change on the same card before you click the link: your email stays as it is, and the link stops working. Resetting or changing your password cancels a waiting change too, so ask for it again afterwards. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident."
   },
   {
     "doc": "your-profile",

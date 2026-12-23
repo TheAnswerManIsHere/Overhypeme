@@ -1,5 +1,5 @@
 /**
- * @purpose The owner's tile for one of their memes or Overhypes (Phase 17, increment 4; Issue #875; Q37: 1, Q38: 1, Q39): the one thumbnail with its owner's controls wired — a visible Share, the lock when private, and the menu's Share, Download, make private or public (Legendary's offer for a member who may not), Details (when it was made, its fact, who can see it) and Delete through the one confirmation. The Library's My Memes and My Overhypes and a fact page's Mine use it, so the three behave alike.
+ * @purpose The owner's tile for one of their memes or Overhypes (Phase 17, increment 4; Issue #875; Q37: 1, Q38: 1, Q39): the one thumbnail with its owner's controls wired — a visible Share, the "Private" label when private, and the menu's Share, Download, make private or public (Legendary's offer for a member who may not), Details (when it was made, its fact, who can see it) and Delete through the one confirmation. The Library's My Memes and My Overhypes and a fact page's Mine use it, so the three behave alike.
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -48,12 +48,14 @@ export interface OwnerItemTileProps {
   factId: number;
   /**
    * Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1, B): then it is its owner's alone.
-   * The tile shows the lock and "Only you can see this now", and offers nothing that would put it in front of
+   * The tile shows the "Private" label and "Only you can see this now", and offers nothing that would put it in front of
    * anyone else (no Share, no visibility switch, no link to the fact).
    */
   factOff?: FactOff | null;
   createdAt: string;
   madeWithAi: boolean;
+  /** False where the surface itself says every picture on it is made with AI (My Overhypes, W23): the tile's label goes, Details keeps the line. */
+  aiLabel?: boolean;
   /** An Overhype the monthly redo can return now (Phase 17 plan 2, C7): its menu offers "Return for 1 Hy". */
   redoable?: boolean;
   /** An Overhype "Max it" made a larger version of (Phase 17 plan 3, M7): the tile shows "Maxed". */
@@ -67,7 +69,7 @@ export interface OwnerItemTileProps {
 }
 
 export function OwnerItemTile({
-  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, redoable = false, maxed = false, onDelete, onChanged, askBefore, footer,
+  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, aiLabel = true, redoable = false, maxed = false, onDelete, onChanged, askBefore, footer,
 }: OwnerItemTileProps) {
   const [, setLocation] = useLocation();
   const { entitlements } = useAuth();
@@ -120,7 +122,7 @@ export function OwnerItemTile({
         isAuthProtected={isAuthProtected}
         href={href}
         noun={noun}
-        madeWithAi={madeWithAi}
+        madeWithAi={madeWithAi && aiLabel}
         badges={maxed ? <MaxedLabel size="sm" /> : undefined}
         isPrivate={!isPublic || retained}
         onShare={retained ? undefined : () => setShareOpen(true)}

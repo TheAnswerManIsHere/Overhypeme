@@ -2,6 +2,7 @@
  * @purpose Real-browser checks of profile-photo zoom and crop (#1215, PLAN_PHOTO_CROP.md) on onboarding's photo step and Profile's "Change photo": what the round frame shows after dragging, slider and pinch zoom is exactly what is uploaded (read off the screen and off the outgoing JPEG, independently of the crop code), for a plain photo, an EXIF-rotated phone JPEG, a transparent PNG and an animated GIF; confirming untouched saves today's centre crop; cancel and a replaced selection upload nothing; a GIF on Profile skips the editor and uploads its original bytes; a pause during framing refuses the upload; a failed upload or profile-image save leaves the editor open with its error; a photo the check refuses turns the main button into "Upload a different photo", back to choosing a file (#1836).
  * @subsystem studio
  */
+import fs from "node:fs";
 import { passingTurnstile } from "./helpers/turnstile";
 import { confirmPhoto } from "./helpers/photoConfirmation";
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
@@ -233,12 +234,12 @@ async function pickOnboarding(page: Page, name: string, mimeType: string, buffer
 
 async function openProfile(page: Page): Promise<void> {
   await page.goto("/profile");
-  await expect(page.locator('input[type="file"][accept="image/jpeg,image/png,image/webp,image/gif"]')).toBeAttached();
+  await expect(page.getByTestId("profile-photo-input")).toBeAttached();
 }
 
 async function pickProfile(page: Page, name: string, mimeType: string, buffer: Buffer): Promise<void> {
   await page
-    .locator('input[type="file"][accept="image/jpeg,image/png,image/webp,image/gif"]')
+    .getByTestId("profile-photo-input")
     .setInputFiles({ name, mimeType, buffer });
 }
 
@@ -553,7 +554,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await Promise.all([page.waitForEvent("load"), page.getByTestId("photo-confirmation-load-reload").click()]);
     await expect(fallback).toHaveCount(0);
     expect(captured.uploads).toHaveLength(0);
-    await expect(page.locator('input[type="file"][accept="image/jpeg,image/png,image/webp,image/gif"]')).toBeAttached();
+    await expect(page.getByTestId("profile-photo-input")).toBeAttached();
     await pickProfile(page, "photo.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg"));
     await page.getByTestId("photo-crop-confirm").click();
     await confirmPhoto(page);
@@ -571,6 +572,54 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await expect(dialog.getByText("Your photo didn't upload. Try again, or choose a different photo.")).toBeVisible();
     expect(captured.uploads).toHaveLength(1);
     await expect(page.locator('img[src*="e2e-crop-test"]')).toHaveCount(0);
+  });
+
+  // W3 (Issue #1566): an iPhone saves HEIC. Chromium can't open one to frame it, so it goes up whole, by the
+  // same route and with the same type as a meme photo, and the server converts it.
+  const HEIC = fs.readFileSync(new URL("../../api-server/src/__tests__/fixtures/phone-photo.heic", import.meta.url));
+  for (const [label, name, mimeType] of [["", "IMG_0001.HEIC", "image/heic"], [" that comes with no type (Windows)", "IMG_0002.heic", ""]] as const) {
+    test(`Profile and onboarding: an iPhone's HEIC${label} becomes the profile photo`, async ({ page }) => {
+      const sent: { type: string; bytes: number }[] = [];
+      await page.route("**/api/storage/upload-meme", async (route) => {
+        const req = route.request();
+        sent.push({ type: req.headers()["content-type"] ?? "", bytes: req.postDataBuffer()?.length ?? 0 });
+        await route.fulfill({ json: { objectPath: "/objects/uploads/e2e-heic", width: 1200, height: 900, isLowRes: false, fileSizeBytes: 1 } });
+      });
+      await openProfile(page);
+      const captured = await stubPhotoSave(page);
+      // Set from the page, so a file with no type keeps none (Playwright fills one in).
+      const pick = (selector: string) => page.evaluate(({ selector, b64, name, mimeType }) => {
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const files = new DataTransfer();
+        files.items.add(new File([bytes], name, { type: mimeType }));
+        const input = document.querySelector<HTMLInputElement>(selector)!;
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, { selector, b64: HEIC.toString("base64"), name, mimeType });
+      await pick('[data-testid="profile-photo-input"]');
+      await confirmPhoto(page);
+      await expect.poll(() => captured.profileSets).toBe(1);
+      await expect(page.getByTestId("profile-photo-crop-dialog")).toHaveCount(0);
+      await expect(page.getByTestId("profile-photo-error")).toHaveCount(0);
+
+      await openOnboardingPhotoStep(page);
+      await pick('input[type="file"]:not([capture])');
+      await confirmPhoto(page);
+      await expect.poll(() => captured.profileSets).toBe(2);
+      await expect(page).toHaveURL((u) => u.pathname !== "/onboard");
+      expect(sent).toEqual([1, 2].map(() => ({ type: "image/heic", bytes: HEIC.length })));
+      expect(captured.uploads, "nothing went up as a framed square").toHaveLength(0);
+    });
+  }
+
+  test("Profile: a photo over 5 MB is framed like any other; a file that isn't a photo is refused", async ({ page }) => {
+    await openProfile(page);
+    const captured = await stubPhotoSave(page);
+    const large = Buffer.concat([await gradientFixture(page, "image/jpeg"), Buffer.alloc(6 * 1024 * 1024)]);
+    await pickProfile(page, "large.jpg", "image/jpeg", large);
+    await confirmAndCapture(page, captured);
+    await pickProfile(page, "notes.pdf", "application/pdf", Buffer.from("%PDF"));
+    await expect(page.getByTestId("profile-photo-error")).toHaveText("Use a JPEG, PNG, WebP, HEIC or GIF image.");
   });
 
   // #1836: a refused photo is never offered again; the main button goes back to choosing a file.

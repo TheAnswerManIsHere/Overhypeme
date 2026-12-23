@@ -61,7 +61,6 @@ export const SUPPORT_ALLOW_LIST: readonly RouteKey[] = [
   "GET /facts/:factId/comments",
   "GET /facts/:factId/memes",
   "GET /facts/:factId/related",
-  "GET /hashtags",
   "GET /look-styles",
   "GET /memes/:slug",
   "GET /overhypes/:slug",

@@ -401,7 +401,7 @@ A link does not record its address, so it must never outlive it.
 for the account's own unverified address (else it answers `changed` or
 `verified`), and an admin's change of address or a confirmed email change ends
 the outstanding ones. **Any new code that changes an account's address calls
-`endSignupLinks`.** The email's body is never logged
+`endSignupLinks` and `endWaitingEmailChange`.** The email's body is never logged
 (`wouldHaveSentLogFields`). An email-change link is unchanged.
 
 **"Check your email" watches the server** (`use-verified-elsewhere.ts`): it asks
@@ -469,6 +469,17 @@ resending, confirming and cancelling each take the account's row lock first
 and the links after, and confirming re-reads its link under that lock and
 uses it up in the same transaction, so whichever comes first wins whole. A
 new path that makes or consumes a change link takes the same lock.
+
+**A password reset, a password change in Profile and an admin's change of
+address end a waiting change** (Issues #2088 and #2121; David, 2026-12-22), each in its own transaction and under the
+same lock, through `endWaitingEmailChange`: the change may have been asked for
+with the password being replaced, and its link signs its holder in. An admin
+edit that leaves the address as it was ends nothing. A request let in before a
+reset and saved after it is refused: `startEmailChange` reads the asking
+session again under the lock, and the reset has ended it. Someone who really
+was changing their address asks again. Setting a first password counts as a
+change. The password change re-reads the hash it compared under the lock, so one
+let in before a reset cannot replace the reset's password.
 
 **A new request ends the earlier ones** (Issue #2089; David, 2026-12-22).
 `startEmailChange` deletes the account's unused change links in the

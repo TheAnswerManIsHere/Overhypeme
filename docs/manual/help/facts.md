@@ -37,6 +37,6 @@ You can delete your own comment at any time. Deleting removes it for everyone an
 
 ## What are the Community and Mine tabs?
 
-**Community** shows memes other people made from this fact. **Mine** shows the memes you made; a lock marks a private one. Sort either list by **Top** or **Newest**.
+**Community** shows memes other people made from this fact. **Mine** shows the memes you made; a **Private** label marks a private one. Sort either list by **Top** or **Newest**.
 
 Your memes are public unless you make them private. Making a meme private is part of [Legendary](hypium-and-membership.md#what-does-legendary-give-me).

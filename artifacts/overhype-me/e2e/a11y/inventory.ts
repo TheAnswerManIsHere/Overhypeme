@@ -135,12 +135,12 @@ const adminReady = (name: RegExp) => async (page: Page) => {
   await expect(page.getByText(/access denied/i)).toHaveCount(0);
 };
 
-/** Submitting a form with nothing filled in, and the error it shows. */
-const emptySubmit = (button: RegExp, error: RegExp): OpenState => ({
+/** Submitting a form with a required field empty: the browser refuses it and moves to that field (its own message is not in the page). */
+const emptySubmit = (button: RegExp): OpenState => ({
   name: "validation-error",
   open: async (page) => {
     await page.getByRole("button", { name: button }).and(page.locator('[type="submit"]')).first().click();
-    await expect(page.getByText(error).first()).toBeVisible();
+    await expect(page.locator("input:invalid:focus")).toHaveCount(1);
   },
 });
 
@@ -267,7 +267,7 @@ const customer: ScanEntry[] = [
         await stubInviteHeld(page);
         await page.reload();
         await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
-        await emptySubmit(/create account/i, /required|enter|please/i).open(page);
+        await emptySubmit(/create account/i).open(page);
       },
     }],
   },

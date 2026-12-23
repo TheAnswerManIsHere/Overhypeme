@@ -12,15 +12,22 @@ import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { uploadUserImage } from "@/lib/image-upload";
+import { CLIENT_MAX_UPLOAD_BYTES, CLIENT_MAX_UPLOAD_MB, uploadUserImage } from "@/lib/image-upload";
+import { PROFILE_PICKER_ACCEPT, imageTypeOf, isProfilePhotoType } from "@/lib/image-types";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
-import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
+import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, canSendUnframed, chooseProfilePhoto, uploadUnframed } from "@/lib/profilePhotoChoice";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { PHOTO_UPLOAD_FAILED, failureCopy, throwFailure } from "@/lib/failure-copy";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
+
+/** A GIF is sent as it is, and the profile-photo route takes at most this much; any other photo is framed down first. */
+const MAX_GIF_MB = 5;
+
+/** The upload of a file already in its final form: the framed square, or a GIF. */
+const uploadReady = async (file: File) => (await uploadUserImage(file, { kind: "avatar", preprocess: "none" })).objectPath;
 
 /** Worded by the failure-copy table, a refusal's reason by its member-facing text; never the server's own error (Phase 17, increment 1). */
 const messageOf = (err: unknown, fallback: string) => failureCopy(err, { fallback });
@@ -212,10 +219,10 @@ export function useProfilePhoto(): ProfilePhoto {
    * Upload a ready file (the crop editor's square JPEG, or a GIF verbatim) as the
    * member's profile photo. Throws on failure, leaving the current photo in place.
    */
-  async function uploadAndSetPhoto(file: File): Promise<void> {
+  async function uploadAndSetPhoto(file: File, upload: (f: File) => Promise<string> = uploadReady): Promise<void> {
     setUploading(true);
     try {
-      const { objectPath } = await uploadUserImage(file, { kind: "avatar", preprocess: "none" });
+      const objectPath = await upload(file);
       try {
         await setProfileImageFromUpload(objectPath, true);
       } finally {
@@ -236,13 +243,13 @@ export function useProfilePhoto(): ProfilePhoto {
     // A picker opened before the pause would otherwise upload once a file is chosen (#1109).
     if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
 
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowedTypes.includes(file.type)) {
-      setError("Please select a JPEG, PNG, WebP, or GIF image.");
+    const type = imageTypeOf(file);
+    if (!isProfilePhotoType(type)) {
+      setError("Use a JPEG, PNG, WebP, HEIC or GIF image.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image must be under 5 MB.");
+    if (type === "image/gif" ? file.size > MAX_GIF_MB * 1024 * 1024 : file.size > CLIENT_MAX_UPLOAD_BYTES) {
+      setError(type === "image/gif" ? `A GIF can be up to ${MAX_GIF_MB} MB.` : `Your photo can be up to ${CLIENT_MAX_UPLOAD_MB} MB.`);
       return;
     }
 
@@ -259,7 +266,7 @@ export function useProfilePhoto(): ProfilePhoto {
     if (latestAction.current !== mine) return;
     // A GIF is sent verbatim so its animation is preserved; any other photo is
     // framed by the member in the crop editor first.
-    if (file.type === "image/gif") {
+    if (type === "image/gif") {
       try {
         await uploadAndSetPhoto(file);
       } catch (err: unknown) {
@@ -285,6 +292,24 @@ export function useProfilePhoto(): ProfilePhoto {
       setCropError(messageOf(err, PHOTO_UPLOAD_FAILED));
       setCropRefused(err instanceof ProfilePhotoRefusedError);
       setUploadFailure(err);
+    }
+  }
+
+  /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
+  async function handleUndecodable(file: File) {
+    if (!canSendUnframed(file)) {
+      setCropFile(null);
+      setError("Could not process that image. Try another one.");
+      return;
+    }
+    if (isReadOnlyNow()) { setCropFile(null); noteReadOnlyRefusal(); return; }
+    try {
+      await uploadAndSetPhoto(file, uploadUnframed);
+    } catch (err: unknown) {
+      setError(messageOf(err, PHOTO_UPLOAD_FAILED));
+      setUploadFailure(err);
+    } finally {
+      setCropFile(null);
     }
   }
 
@@ -345,7 +370,8 @@ export function useProfilePhoto(): ProfilePhoto {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif"
+        accept={PROFILE_PICKER_ACCEPT}
+        data-testid="profile-photo-input"
         className="hidden"
         onChange={handlePhotoChange}
       />
@@ -360,7 +386,7 @@ export function useProfilePhoto(): ProfilePhoto {
               file={cropFile}
               onConfirm={handleCropConfirm}
               onCancel={() => setCropFile(null)}
-              onDecodeError={() => { setCropFile(null); setError("Could not process that image. Try another one."); }}
+              onDecodeError={() => void handleUndecodable(cropFile)}
               busy={uploading}
               busyLabel={checking ? CHECKING_PHOTO_LABEL : undefined}
               error={cropError}
@@ -433,7 +459,7 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
               </PausedWhenReadOnly>
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-2">JPEG, PNG, WebP or GIF, up to 5 MB. It saves as soon as you've framed it.</p>
+          <p className="text-xs text-muted-foreground mt-2">JPEG, PNG, WebP or HEIC up to {CLIENT_MAX_UPLOAD_MB} MB, or a GIF up to {MAX_GIF_MB} MB. It saves as soon as you've framed it.</p>
           {imageUrl && confirmRemove && (
             <div className="mt-3 border-2 border-destructive/40 rounded-sm p-3 bg-card" data-testid="remove-picture-confirm">
               <p className="text-sm text-foreground font-medium">Remove your picture?</p>

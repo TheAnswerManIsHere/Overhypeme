@@ -132,7 +132,7 @@ for (const { name, viewport } of WIDTHS) {
       expect(l.x >= t.x && l.x + l.width <= t.x + t.width, "the label sits whole inside its tile").toBe(true);
       expect(parseFloat(await label.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(10);
       saveShot(`tiles-memes-${name}`, await page.screenshot({ fullPage: true }), {
-        doc: DOC, step: "capture", shows: `My Memes at ${name} width: three shapes drawn whole (orange edges uncut), Share on each, the lock on the private one, counts on the one with reactions, Made with AI on the one built on an Overhype`,
+        doc: DOC, step: "capture", shows: `My Memes at ${name} width: three shapes drawn whole (orange edges uncut), Share on each, Private on the private one, counts on the one with reactions, Made with AI on the one built on an Overhype`,
       });
 
       await tile.first().getByTestId("tile-menu").click();
@@ -157,11 +157,18 @@ for (const { name, viewport } of WIDTHS) {
       await page.goto("/library", { waitUntil: "networkidle" });
       await expectWhole(page, "My Overhypes");
       await expect(page.getByTestId("owner-tile-overhype")).toHaveCount(3);
-      await expect(page.getByTestId("made-with-ai")).toHaveCount(3);
+      // Every one is made with AI, so the tab says it once and no tile repeats it (W23, Issue #1566).
+      await expect(page.getByTestId("my-ai-pictures")).toContainText("drawn into a fact by AI");
+      await expect(page.getByTestId("made-with-ai")).toHaveCount(0);
+      // Private is words, clear of the tile's menu button (W22).
+      const hidden = page.getByTestId("tile-private");
+      await expect(hidden).toHaveText("Private");
+      const [mark, menuButton] = [await boxOf(hidden), await boxOf(page.getByTestId("owner-tile-overhype").filter({ has: hidden }).getByTestId("tile-menu"))];
+      expect(mark.x + mark.width, "the label ends before the menu button").toBeLessThanOrEqual(menuButton.x);
       await expect(page.getByTestId("my-ai-picture-drawing")).toHaveAttribute("href", `/facts/${factId}/overhype?attempt=8801`);
       await expect(page.getByTestId("my-ai-picture-failed")).toHaveAttribute("href", `/facts/${factId}/overhype?attempt=8802`);
       saveShot(`tiles-overhypes-${name}`, await page.screenshot({ fullPage: true }), {
-        doc: DOC, step: "capture", shows: `My Overhypes at ${name} width: one drawing and one failed tile, each opening its progress; three shapes drawn whole, Made with AI on each, the lock on the private one, counts on the one with reactions`,
+        doc: DOC, step: "capture", shows: `My Overhypes at ${name} width: one drawing and one failed tile, each opening its progress; three shapes drawn whole, no Made with AI on any, Private on the private one, counts on the one with reactions`,
       });
       await page.getByTestId("owner-tile-overhype").first().getByTestId("tile-menu").click();
       await page.getByRole("menuitem", { name: /Delete/ }).click();
@@ -212,7 +219,7 @@ for (const { name, viewport } of WIDTHS) {
       await expect(page.getByTestId("owner-tile-meme")).toHaveCount(3);
       await expect(page.getByText(/^public$/i)).toHaveCount(0);
       await expect(page.getByTestId("tile-private")).toHaveCount(1);
-      saveShot(`tiles-fact-mine-${name}`, await page.screenshot({ fullPage: true }), { doc: DOC, step: "capture", shows: `a fact's Mine at ${name} width: the owner's tiles with Share and the menu, the lock only on the private one, no PUBLIC badge over the menu` });
+      saveShot(`tiles-fact-mine-${name}`, await page.screenshot({ fullPage: true }), { doc: DOC, step: "capture", shows: `a fact's Mine at ${name} width: the owner's tiles with Share and the menu, Private only on the private one, no PUBLIC badge over the menu` });
     });
   });
 }

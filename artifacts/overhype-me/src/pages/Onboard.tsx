@@ -18,7 +18,8 @@ import { PronounEditor } from "@/components/ui/PronounEditor";
 import { uploadUserImage } from "@/lib/image-upload";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
-import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
+import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, canSendUnframed, chooseProfilePhoto, uploadUnframed } from "@/lib/profilePhotoChoice";
+import { imageTypeOf } from "@/lib/image-types";
 import { returnToFromSearch } from "@/lib/safe-return-to";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { usePersonName } from "@/hooks/use-person-name";
@@ -26,6 +27,7 @@ import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { track, trackPersonaliseOnce } from "@/lib/analytics";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
+import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { emailListCopy } from "@/lib/emailLists";
@@ -373,7 +375,7 @@ export default function Onboard() {
     if (!file) return;
     const mine = ++latestPick.current;
     setPhotoError("");
-    if (!file.type.startsWith("image/")) {
+    if (!imageTypeOf(file).startsWith("image/")) {
       setPhotoError("Please choose an image file.");
       return;
     }
@@ -407,23 +409,29 @@ export default function Onboard() {
     setPhotoRefused(false);
   }
 
-  function handlePhotoUndecodable() {
+  /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
+  async function handlePhotoUndecodable(file: File) {
+    if (canSendUnframed(file)) {
+      if (!isReadOnlyNow()) await savePhoto(() => uploadUnframed(file));
+      else noteReadOnlyRefusal();
+    } else {
+      setPhotoError("Could not process that image. Try another one.");
+    }
+    // Nothing is framed, so the editor has nothing to go back to: a refusal's reason shows on the photo step.
     setPhotoSource(null);
-    setPhotoError("Could not process that image. Try another one.");
+    setPhotoRefused(false);
   }
 
-  async function handleUsePhoto(cropped: File) {
+  // The crop editor already produced the framed square JPEG: sent as it is.
+  const handleUsePhoto = (cropped: File) => savePhoto(async () => (await uploadUserImage(cropped, { kind: "avatar", preprocess: "none" })).objectPath);
+
+  async function savePhoto(upload: () => Promise<string>) {
     setPhotoError("");
     setPhotoFailure(null);
     setPhotoRefused(false);
     setPhotoUploading(true);
     try {
-      // The crop editor already produced the framed square JPEG — send it
-      // through the unified upload helper as-is.
-      const { objectPath } = await uploadUserImage(cropped, {
-        kind: "avatar",
-        preprocess: "none",
-      });
+      const objectPath = await upload();
 
       // Task #507: re-tag the new upload as the profile photo, once the
       // Overhype photo check has passed it (plan PLAN_PROFILE_PHOTO_CHECK.md).
@@ -502,7 +510,7 @@ export default function Onboard() {
               file={photoSource}
               onConfirm={handleUsePhoto}
               onCancel={clearPhoto}
-              onDecodeError={handlePhotoUndecodable}
+              onDecodeError={() => void handlePhotoUndecodable(photoSource)}
               busy={photoUploading}
               busyLabel={photoChecking ? CHECKING_PHOTO_LABEL : undefined}
               error={photoError}

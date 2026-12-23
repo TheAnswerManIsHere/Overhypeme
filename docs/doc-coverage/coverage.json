@@ -1232,7 +1232,7 @@
       "covers": [
         "artifacts/overhype-me/src/lib/render-fact.ts#renderFact",
         "artifacts/overhype-me/src/lib/render-fact.ts#indefiniteArticle",
-        "artifacts/overhype-me/src/lib/render-fact.ts#hasPronouns",
+        "artifacts/overhype-me/src/lib/render-fact.ts#wordsChangeWithPronouns",
         "artifacts/api-server/src/lib/normalizeFactTemplateForStorage.ts#hasFactPronounMarkersForStorage"
       ]
     },
