@@ -47,17 +47,17 @@
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > What happens to refused content": {
       "sources": {
-        "artifacts/api-server/src/lib/userImageUpload.ts": "97665cf863ba5f8e4a11bfeb5eff9ecd827cbbddf228f7b10296d1790ca2a670"
+        "artifacts/api-server/src/lib/userImageUpload.ts": "524a475cc1381df109b6d362a5c3014e0582c518b64e50d3656c8ccc43643b0e"
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > What it does": {
       "sources": {
-        "artifacts/api-server/src/lib/userImageUpload.ts": "97665cf863ba5f8e4a11bfeb5eff9ecd827cbbddf228f7b10296d1790ca2a670"
+        "artifacts/api-server/src/lib/userImageUpload.ts": "524a475cc1381df109b6d362a5c3014e0582c518b64e50d3656c8ccc43643b0e"
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > Why it's separate from the review queue": {
       "sources": {
-        "artifacts/api-server/src/lib/userImageUpload.ts": "97665cf863ba5f8e4a11bfeb5eff9ecd827cbbddf228f7b10296d1790ca2a670"
+        "artifacts/api-server/src/lib/userImageUpload.ts": "524a475cc1381df109b6d362a5c3014e0582c518b64e50d3656c8ccc43643b0e"
       }
     },
     "manual/6-meme-and-video-studio.md#How it works > Building a background": {
@@ -72,7 +72,7 @@
     },
     "manual/9-accounts-and-auth.md#How it works > Rate limits": {
       "sources": {
-        "artifacts/api-server/src/app.ts#createApp": "ddf67b59a3712c924319db8e78ed4b56d9c189f060fcf01c8946a76ba068c0b9"
+        "artifacts/api-server/src/app.ts#createApp": "a97745ff0de9dd8c70c7ad39cd6d321ddcadeb6c156ae4e9944611776d2beb29"
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Verify, then onboard, then act": {
