@@ -7,7 +7,6 @@
  * one after the other. The item's originals stay under their preservation hold
  * throughout: an attempt that fails loses nothing.
  */
-import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
@@ -20,9 +19,10 @@ import {
 } from "@workspace/db/schema";
 import { logger } from "../logger";
 import { insertNcmecReport } from "../moderation/ncmec";
-import { captureReporterSnapshot, pickExt } from "../moderation/quarantine";
+import { captureReporterSnapshot, quarantineSubPath } from "../moderation/quarantine";
 import { audit, readCaseEvidence, recoverMissingCaseRows, type SafetyActor } from "../moderation/safetyCases";
-import { caseFiles, VERSION_LABEL } from "../moderation/caseFiles";
+import { VERSION_LABEL } from "../moderation/caseFiles";
+import { isFiled } from "../moderation/ncmecJobs";
 import { ObjectStorageService } from "../objectStorage";
 import { reportOperationalAlert } from "../operationalAlerts";
 import type { Tx } from "./common";
@@ -50,8 +50,7 @@ export class HandoffFiles {
 
   /** Store one file. Its name carries the report's id, so a leftover is found by hand. */
   async store(file: Stored): Promise<string> {
-    const now = new Date();
-    const subPath = `restricted/quarantine/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/report-${this.report.id}-${randomUUID()}.${pickExt(file.contentType)}`;
+    const subPath = quarantineSubPath(file.contentType, `report-${this.report.id}-`);
     const path = `/objects/${subPath}`;
     this.named.push(path);
     try {
@@ -104,9 +103,19 @@ async function namedByCases(tx: Tx, paths: string[]): Promise<Set<string>> {
 
 /** One version as it can be read now, or `VersionUnreadable`. */
 async function read(files: HandoffFiles, reportId: number, version: RecordedVersion): Promise<Stored | "missing"> {
-  const got = await readVersion(files.storage as ObjectStorageService, reportId, version);
+  const got = await readVersion(files.storage, reportId, version);
   if (got === null) throw new VersionUnreadable(`the reported picture's ${VERSION_LABEL[version.version].toLowerCase()} could not be read`);
   return got;
+}
+
+/** Reads a report's versions, each at most once. */
+type VersionReader = (version: RecordedVersion) => Promise<Stored | "missing">;
+function readerOf(files: HandoffFiles, reportId: number): VersionReader {
+  const reads = new Map<string, Promise<Stored | "missing">>();
+  return (v) => {
+    if (!reads.has(v.path)) reads.set(v.path, read(files, reportId, v));
+    return reads.get(v.path)!;
+  };
 }
 
 export interface NewCase {
@@ -132,10 +141,10 @@ export async function makeCase(tx: Tx, input: NewCase, files: HandoffFiles): Pro
   let primary: string;
   if (recorded) {
     // Every version is read before any is stored.
-    const reads: Array<{ v: RecordedVersion; got: Stored | "missing" }> = [];
-    for (const v of recorded) reads.push({ v, got: await read(files, report.id, v) });
+    const reads = await Promise.all(recorded.map(async (v) => ({ v, got: await read(files, report.id, v) })));
     if (reads.every((r) => r.got === "missing")) throw new Error("the reported picture's files are gone");
     versions = [];
+    // Stored one at a time, so none is still in flight when a failure is settled.
     for (const { v, got } of reads) {
       versions.push(got === "missing"
         ? { version: v.version, source: v.path, path: null, goneReportId: report.id }
@@ -205,18 +214,15 @@ export async function addToCase(tx: Tx, quarantineId: number, report: ContentRep
   if (row.evidenceDeletedAt) return;
 
   const evidence = await readCaseEvidence(tx, row);
-  const before = evidence.versions ?? [await identifyOnlyFile(tx, evidence.primaryPath, madeBy, report, recorded, files)];
+  const readOnce = readerOf(files, report.id);
+  const before = evidence.versions ?? [await identifyOnlyFile(tx, evidence.primaryPath, madeBy, recorded, readOnce, files)];
   const after = [...before];
-  const filed = row.manuallyFiledAt !== null || row.submissionStatus === "submitted" || row.submissionStatus === "filed_manually";
+  const filed = isFiled(row);
   const added = { at: new Date().toISOString(), reportId: report.id, afterFiling: filed };
   const stored: Array<{ file: number; version: string }> = [];
   // As for a new case, every version is read before any is stored.
-  const reads: Array<{ v: RecordedVersion; at: number; got: Stored | "missing" }> = [];
-  for (const v of recorded) {
-    const at = before.findIndex((e) => e.source === v.path);
-    if (at >= 0 && before[at]!.path) continue;
-    reads.push({ v, at, got: await read(files, report.id, v) });
-  }
+  const lacking = recorded.map((v) => ({ v, at: before.findIndex((e) => e.source === v.path) })).filter(({ at }) => at < 0 || !before[at]!.path);
+  const reads = await Promise.all(lacking.map(async ({ v, at }) => ({ v, at, got: await readOnce(v) })));
   for (const { v, at, got } of reads) {
     if (got === "missing") {
       if (at < 0) after.push({ version: v.version, source: v.path, path: null, goneReportId: report.id });
@@ -241,23 +247,17 @@ export async function addToCase(tx: Tx, quarantineId: number, report: ContentRep
  * report recorded none, the bytes are compared with this report's versions, so
  * a picture the case already holds is never added a second time.
  */
-async function identifyOnlyFile(tx: Tx, path: string, madeBy: number | null, report: ContentReport, recorded: RecordedVersion[], files: HandoffFiles): Promise<EvidenceVersion> {
+async function identifyOnlyFile(tx: Tx, path: string, madeBy: number | null, recorded: RecordedVersion[], readOnce: VersionReader, files: HandoffFiles): Promise<EvidenceVersion> {
   const [origin] = madeBy === null ? [] : await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, madeBy));
   const first = origin ? recordedVersions(origin)?.[0] : undefined;
   if (first) return { version: first.version, source: first.path, path };
-  const held = await readStoredOrMissing(files.storage as ObjectStorageService, path);
+  const held = await readStoredOrMissing(files.storage, path);
   if (held === null) throw new VersionUnreadable("the case's own file could not be read to compare it");
   if (held !== "missing") {
     for (const v of recorded) {
-      const got = await read(files, report.id, v);
+      const got = await readOnce(v);
       if (got !== "missing" && got.bytes.equals(held.bytes)) return { version: v.version, source: v.path, path };
     }
   }
   return { version: "record", source: null, path };
-}
-
-/** How many files a case holds now, for its report's audit entry. */
-export async function heldFiles(tx: Tx, quarantineId: number): Promise<number> {
-  const [q] = await tx.select({ versions: quarantinedMemesTable.evidenceVersions, path: quarantinedMemesTable.evidenceObjectPath }).from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, quarantineId));
-  return q ? caseFiles({ versions: q.versions, primaryPath: q.path, deletedAt: null }).filter((f) => f.path).length : 0;
 }

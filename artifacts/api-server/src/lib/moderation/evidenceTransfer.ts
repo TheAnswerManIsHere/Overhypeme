@@ -151,12 +151,10 @@ const fileName = (f: CaseFile) => `file ${f.number} (${VERSION_LABEL[f.version].
 
 /** Held files this recipient has not been sent. A transfer from before files were numbered was the case's first. */
 async function undeliveredFiles(caseId: number, recipient: string): Promise<string[]> {
-  return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, caseId));
-    const delivered = await tx.select({ after: ncmecSafetyAuditLogTable.afterState }).from(ncmecSafetyAuditLogTable)
-      .where(and(eq(ncmecSafetyAuditLogTable.reportId, caseId), eq(ncmecSafetyAuditLogTable.action, "evidence_transferred")));
-    const done = new Set(delivered.map((d) => d.after as { recipient?: string; outcome?: string; file?: number })
-      .filter((d) => d.outcome === "delivered" && d.recipient === recipient).map((d) => d.file ?? 1));
-    return caseFiles(await readCaseEvidence(tx, row!)).filter((f) => f.path && !done.has(f.number)).map(fileName);
-  });
+  const [row] = await db.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, caseId));
+  const delivered = await db.select({ after: ncmecSafetyAuditLogTable.afterState }).from(ncmecSafetyAuditLogTable)
+    .where(and(eq(ncmecSafetyAuditLogTable.reportId, caseId), eq(ncmecSafetyAuditLogTable.action, "evidence_transferred")));
+  const done = new Set(delivered.map((d) => d.after as { recipient?: string; outcome?: string; file?: number })
+    .filter((d) => d.outcome === "delivered" && d.recipient === recipient).map((d) => d.file ?? 1));
+  return caseFiles(await readCaseEvidence(db, row!)).filter((f) => f.path && !done.has(f.number)).map(fileName);
 }

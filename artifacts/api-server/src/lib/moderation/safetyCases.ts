@@ -25,7 +25,7 @@ import { escapeHtml } from "../htmlEscape";
 import { lastMaintenanceRuns } from "../maintenanceRuns";
 import { logger } from "../logger";
 import { getSiteBaseUrl } from "../siteUrl";
-import { hasLiveSubmitJobSql, isFiledSql, isUnfiledSql as unfiledSql, readSubmissionConfig } from "./ncmecJobs";
+import { hasLiveSubmitJobSql, isFiled, isFiledSql, isUnfiledSql as unfiledSql, readSubmissionConfig } from "./ncmecJobs";
 import { classifyWaitingState, NCMEC_WAITING_ON_A_PERSON, type NcmecWaitingState } from "./ncmecWorker";
 import { CODE_SETTINGS } from "../codeSettings";
 import { caseFiles, shownFiles, type CaseEvidence, type ShownFile } from "./caseFiles";
@@ -222,8 +222,8 @@ export interface PurgeResult {
  * row, which everything that changes the list holds: a read that began before
  * the lock was granted could miss a file added meanwhile.
  */
-export async function readCaseEvidence(tx: Tx, row: Pick<CaseRow, "quarantineId" | "evidenceUri" | "evidenceDeletedAt">): Promise<CaseEvidence> {
-  const [q] = row.quarantineId == null ? [] : await tx.select({ versions: quarantinedMemesTable.evidenceVersions })
+export async function readCaseEvidence(ex: Executor, row: Pick<CaseRow, "quarantineId" | "evidenceUri" | "evidenceDeletedAt">): Promise<CaseEvidence> {
+  const [q] = row.quarantineId == null ? [] : await ex.select({ versions: quarantinedMemesTable.evidenceVersions })
     .from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, row.quarantineId));
   return { versions: q?.versions ?? null, primaryPath: row.evidenceUri, deletedAt: row.evidenceDeletedAt };
 }
@@ -374,7 +374,7 @@ function toSafetyCase(r: CaseRow & { quarantineSnapshot: unknown; quarantineMeta
   // Mirrors `isUnfiledSql` (A12): unfiled is "needs_filing".
   const filingStatus: FilingStatus = r.submissionStatus === "not_reportable"
     ? "not_reportable"
-    : r.manuallyFiledAt || r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" ? "filed" : "needs_filing";
+    : isFiled(r) ? "filed" : "needs_filing";
   // Filed by hand wins over an automated id (a typed id is the operator's statement).
   const automated = !r.manuallyFiledAt && r.submissionStatus === "submitted";
   const onHold = isOnHold(r);

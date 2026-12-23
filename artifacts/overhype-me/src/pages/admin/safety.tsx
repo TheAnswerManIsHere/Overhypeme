@@ -8,7 +8,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, CheckCircle2, Clock, Hand, Loader2, Lock, RefreshCw, Send, Trash2 } from "lucide-react";
 
-export /** One file of a case, in words: never where it is stored. */
+/** One file of a case, in words: never where it is stored. */
 interface CaseFile {
   number: number;
   label: string;
@@ -19,7 +19,7 @@ interface CaseFile {
   addedAfterFiling: boolean;
 }
 
-interface SafetyCase {
+export interface SafetyCase {
   id: number;
   createdAt: string;
   filingStatus: "needs_filing" | "filed" | "not_reportable";
@@ -408,7 +408,7 @@ function AutomationPanel({ c, filing, onSaved }: { c: SafetyCase; filing: Filing
 }
 
 /** A file's line: which version it is, and what became of it. */
-export function fileLine(f: CaseFile): string {
+function fileLine(f: CaseFile): string {
   const notes = [
     f.state === "gone" ? `gone for good when report ${f.goneInReport ?? "—"} was confirmed` : null,
     f.addedAt ? `added ${day(f.addedAt)}${f.addedAfterFiling ? ", after the case was filed" : ""}` : null,

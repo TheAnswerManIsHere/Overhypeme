@@ -47,7 +47,8 @@ import {
   type Mail,
   type RestoredState,
 } from "./copyrightMail";
-import { ownerEmailOf, referenceFor } from "./mail";
+import { ownerEmailOf } from "./mail";
+import { referenceFor } from "./reference";
 import { childSafetyHoldsTargetSql } from "./preservation";
 import { isRestricted, liftRestrictions } from "./restrictions";
 import { positiveInt } from "./targets";

@@ -2,12 +2,12 @@
  * @purpose The two report mails (launch Phase 9, increment 2): the owner's notice that their item is hidden while a report is reviewed, and its outcome; and a legal reporter's outcome (Q10: 1). Both go through the durable email queue; the owner's is delivered to a suspended account too (`SUSPENSION_PERMITTED_KINDS`). Each send is recorded on the report.
  * @subsystem community
  */
-import { referenceFor } from "./reference";
 import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { contentReportsTable, usersTable, type ContentReport, type ReportTargetKind } from "@workspace/db/schema";
 import { sendEmail } from "../email";
 import { logger } from "../logger";
+import { referenceFor } from "./reference";
 
 export const NOUN: Record<ReportTargetKind, string> = {
   meme: "meme", overhype: "Overhype", photo: "photo", fact: "fact", comment: "comment",
@@ -81,7 +81,6 @@ export function reporterOutcomeEmail(reference: string, upheld: boolean): { subj
   };
 }
 
-export { referenceFor };
 
 /** Tell a legal reporter who left an address the outcome (Q10: 1); recorded on the report. Never throws. */
 export async function notifyReporter(report: ContentReport, upheld: boolean): Promise<void> {

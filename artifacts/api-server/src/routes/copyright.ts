@@ -15,7 +15,7 @@ import { REPORT_TARGET_KINDS, type ContentReport } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { ipFromRequest } from "../lib/transientRenderLog";
-import { referenceFor } from "../lib/reports/mail";
+import { referenceFor } from "../lib/reports/reference";
 import { ReportActionError, insertReportAudit } from "../lib/reports/common";
 import { resolveTarget } from "../lib/reports/targets";
 import { bounded, text, idParams } from "../lib/adminInputBounds";

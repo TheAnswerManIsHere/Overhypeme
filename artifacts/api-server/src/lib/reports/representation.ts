@@ -6,8 +6,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { handlingCopiesTable } from "@workspace/db/schema";
 import type { ContentReport } from "@workspace/db/schema";
-import { readStoredOrMissing } from "./handlingCopies";
-import type { ObjectStorageService } from "../objectStorage";
+import { readStoredOrMissing, type ReadableStorage } from "./handlingCopies";
 
 /** `original`: an Overhype's own picture without the mark, the one file that may stand in for its page version. */
 export interface RecordedVersion { version: "maxed" | "page"; label: string; path: string; original?: string }
@@ -39,7 +38,7 @@ export const versionPaths = (version: RecordedVersion): string[] => [version.pat
  * the picture's original when that is gone (`versionPaths`). Never another version's file. "missing" when it
  * is verifiably gone, null when unreadable now.
  */
-export async function readVersion(storage: ObjectStorageService, reportId: number, version: RecordedVersion): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
+export async function readVersion(storage: ReadableStorage, reportId: number, version: RecordedVersion): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   for (const path of versionPaths(version)) {
     const read = await readRecordedFile(storage, reportId, path);
     if (read !== "missing") return read;
@@ -47,7 +46,7 @@ export async function readVersion(storage: ObjectStorageService, reportId: numbe
   return "missing";
 }
 
-async function readRecordedFile(storage: ObjectStorageService, reportId: number, path: string): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
+async function readRecordedFile(storage: ReadableStorage, reportId: number, path: string): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   const copies = await db.select({ p: handlingCopiesTable.objectPath }).from(handlingCopiesTable)
     .where(and(eq(handlingCopiesTable.reportId, reportId), eq(handlingCopiesTable.sourcePath, path), isNull(handlingCopiesTable.destroyedAt)));
   for (const c of copies) {

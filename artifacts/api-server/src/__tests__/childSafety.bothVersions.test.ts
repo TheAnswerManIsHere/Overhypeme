@@ -16,6 +16,7 @@ import {
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { submitReport } from "../lib/reports/intake.js";
@@ -192,7 +193,7 @@ describe("making a case", () => {
     await held;
     let settled = false;
     const settling = files.settle().then(() => { settled = true; });
-    await new Promise((r) => setTimeout(r, 300));
+    await waitForLockWaiters(1);
     assert.equal(settled, false, "it waits for the writer");
     commit();
     await Promise.all([writer, settling]);
@@ -331,12 +332,29 @@ describe("deletion", () => {
     await purgeChildSafetyEvidence(async () => {});
     assert.equal((await caseOf(pic)).row.evidenceDeletedAt, null);
     await setHold(id, false, "over", { userId: admin, label: "t" });
-    // A hold placed while the first of two is being deleted: covered with a fresh case below.
     await purgeChildSafetyEvidence(async () => {});
     c = await caseOf(pic);
     assert.ok(c.row.evidenceDeletedAt);
     assert.equal((await auditOf(id, "evidence_deleted")).length, 1, "one entry for the case");
     assert.equal((await disposeChildSafetyMaterial({ only })).destroyed, 1, "now the item goes");
+  });
+
+  it("a hold asked for while the first of two files is being deleted keeps the second", async () => {
+    const pic = await overhype();
+    await confirmChildSafety(await report(pic), admin, null);
+    const id = await due(pic);
+    const { versions } = await caseOf(pic);
+    let holding: Promise<void> | null = null;
+    await purgeChildSafetyEvidence(async (p) => {
+      if (p !== versions[0]!.path) return;
+      holding = setHold(id, true, "asked to", { userId: admin, label: "t" });
+      await waitForLockWaiters(1);
+    });
+    await holding;
+    const c = await caseOf(pic);
+    // The hold was first in line for the case, so it is placed before the second file's turn.
+    assert.deepEqual(c.versions.map((v) => Boolean(v.deletedAt)), [true, false]);
+    assert.equal(c.row.evidenceDeletedAt, null);
   });
 
   it("a file added while the deletion waits for the case is seen, and a deletion under way finishes before an addition looks", async () => {
@@ -355,7 +373,7 @@ describe("deletion", () => {
     await storing;
     const deleted: string[] = [];
     const purging = purgeChildSafetyEvidence(async (p) => { deleted.push(p); });
-    await new Promise((r) => setTimeout(r, 300));
+    await waitForLockWaiters(1);
     assert.equal(deleted.length, 0, "the deletion waits");
     resume();
     await Promise.all([adding, purging]);
@@ -378,7 +396,7 @@ describe("deletion", () => {
     const purge = purgeChildSafetyEvidence(async () => { inside(); await gate; });
     await deleting;
     const linking = confirmChildSafety(b, admin, null);
-    await new Promise((r) => setTimeout(r, 300));
+    await waitForLockWaiters(1);
     go();
     await purge;
     assert.equal((await linking).linked, true);

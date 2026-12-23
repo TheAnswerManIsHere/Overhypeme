@@ -41,16 +41,17 @@ const EXT_BY_MIME: Record<string, string> = {
   "image/gif": "gif",
 };
 
-export function pickExt(mimeType: string): string {
+function pickExt(mimeType: string): string {
   const normalized = mimeType.split(";")[0]?.trim().toLowerCase() ?? "image/jpeg";
   return EXT_BY_MIME[normalized] ?? "bin";
 }
 
-function quarantineSubPath(ext: string): string {
+/** A new name under the quarantine prefix; `prefix` starts the file's own part. */
+export function quarantineSubPath(mimeType: string, prefix = ""): string {
   const now = new Date();
   const yyyy = now.getUTCFullYear().toString();
   const mm = (now.getUTCMonth() + 1).toString().padStart(2, "0");
-  return `restricted/quarantine/${yyyy}/${mm}/${randomUUID()}.${ext}`;
+  return `restricted/quarantine/${yyyy}/${mm}/${prefix}${randomUUID()}.${pickExt(mimeType)}`;
 }
 
 export interface QuarantineImageInput {
@@ -85,8 +86,7 @@ export interface QuarantineImageResult {
  * caller can fail-closed and refuse the upload.
  */
 export async function quarantineImage(input: QuarantineImageInput): Promise<QuarantineImageResult> {
-  const ext = pickExt(input.mimeType);
-  const subPath = quarantineSubPath(ext);
+  const subPath = quarantineSubPath(input.mimeType);
 
   await objectStorageService.uploadRestrictedObjectBuffer({
     subPath,

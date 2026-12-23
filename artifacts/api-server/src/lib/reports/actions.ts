@@ -23,7 +23,7 @@ import {
 import { setCommentRestriction } from "../comments/lifecycle";
 import { ObjectStorageService } from "../objectStorage";
 import { announceCase } from "../moderation/ncmec";
-import { addToCase, existingCase, HandoffFiles, heldFiles, makeCase, type HandoffStorage } from "./handoff";
+import { addToCase, existingCase, HandoffFiles, makeCase, type HandoffStorage } from "./handoff";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, placeRestriction, settleLifted, type RestrictionInput } from "./restrictions";
@@ -302,14 +302,12 @@ async function materialOf(report: ContentReport): Promise<{ text?: string; paths
 }
 
 /**
- * A reported picture's bytes: its first readable file, or for a recipe meme
+ * The bytes of a reported picture whose report recorded no versions
+ * (`recordedVersions` is null): its first readable file, or for a recipe meme
  * never baked, its render (as `makeHandlingCopy` does). `"missing"` when it is
  * verifiably gone, null when it could not be read now.
  */
 async function pictureOf(report: ContentReport, paths: string[]): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
-  // The version recorded at intake, never another one in its place (M6, #2032): the larger one if it was maxed.
-  const versions = recordedVersions(report);
-  if (versions) return readVersion(new ObjectStorageService(), report.id, versions[0]!);
   const stored = await firstReadable(paths);
   // A report about nothing that existed has a submitted slug for its key, never an id (Codex, PR #1517 round 9).
   if (stored !== "missing" || report.targetKind !== "meme" || report.targetSnapshot.existed === false) return stored;
@@ -427,7 +425,7 @@ export async function confirmChildSafety(reportId: number, adminId: string, note
           .where(and(eq(handlingCopiesTable.targetKind, report.targetKind), eq(handlingCopiesTable.targetKey, report.targetKey)));
       }
       await close(tx, report, adminId, "child_safety", note ?? (textual(report) ? "Text removed; David files by hand." : null), { quarantineId });
-      await record(tx, adminId, "report_child_safety", report, { quarantineId, linked, textual: textual(report), ...(quarantineId === null ? {} : { files: await heldFiles(tx, quarantineId) }) });
+      await record(tx, adminId, "report_child_safety", report, { quarantineId, linked, textual: textual(report) });
       return { quarantineId, linked, caseId };
     });
     if (out.caseId !== null) await announceCase(out.caseId, "human_report");
