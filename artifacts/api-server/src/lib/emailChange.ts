@@ -1,5 +1,5 @@
 /**
- * @purpose A member's pending change of email address: starting one, sending its link again, confirming it from the link, and ending it: by the member's cancel (Issue #2083), a password reset or an admin's change of address (Issue #2088). Every step takes the account's row lock first and its links after, so two steps on one account happen one after the other and a cancelled change can never be confirmed by a link that was already out.
+ * @purpose A member's pending change of email address: starting one, sending its link again, confirming it from the link, and ending it: by the member's cancel (Issue #2083), a password reset or an admin's change of address (Issue #2088), or a password change (Issue #2121). Every step takes the account's row lock first and its links after, so two steps on one account happen one after the other and a cancelled change can never be confirmed by a link that was already out.
  * @subsystem accounts-auth
  */
 import { db, emailVerificationTokensTable, sessionsTable, usersTable } from "@workspace/db";
@@ -35,7 +35,8 @@ async function endUnusedChangeLinks(tx: Tx, userId: string): Promise<void> {
 /**
  * Ends the waiting change, in the caller's transaction: no link made before it
  * can move the account. The caller holds the account's lock. What a password
- * reset and an admin's change of address owe the account (Issue #2088).
+ * reset, a password change and an admin's change of address owe the account
+ * (Issues #2088 and #2121).
  */
 export async function endWaitingEmailChange(tx: Tx, userId: string): Promise<void> {
   await endUnusedChangeLinks(tx, userId);
