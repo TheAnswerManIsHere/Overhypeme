@@ -1066,7 +1066,7 @@
       "sources": {
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/routes/memes.ts#GET /facts/:factId/memes": "fd4a48139dd837731bc03461c29c24e7eb8372cb5ba21bfbe044505a30fa59d3",
-        "artifacts/overhype-me/src/pages/FactDetail.tsx": "f3000c2c6bb66e0f054f0c625a8cf056546a381466a6e74309c5fe7d02d7d094"
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "cc55985f73b5d74a41699c2fe3eae7a86c57e4d72ebe9f58e599b39d41511f5b"
       }
     },
     "help/facts.md#What's the difference between Overhype me and Make a meme?": {
@@ -1074,14 +1074,14 @@
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx#AiPictureFlow": "661d47260543e2f0a559276d67ebb97565be0b646705f36022c3bd852bf25eb1",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx#Step2Image": "31a0871d4e689ec510d7a26cad29903f0dab9e52ff95aa6b79fbfef206ff936e",
-        "artifacts/overhype-me/src/pages/FactDetail.tsx": "f3000c2c6bb66e0f054f0c625a8cf056546a381466a6e74309c5fe7d02d7d094"
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "cc55985f73b5d74a41699c2fe3eae7a86c57e4d72ebe9f58e599b39d41511f5b"
       }
     },
     "help/facts.md#_intro": {
       "text": "2e81bc5392dd228612e7063b9815e9d8c51ba4de1f913d744b9996ebb1de590d",
       "sources": {
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "fabf6d999e6d79e6b3d916dafd2cc2dd9e980173ac2c5b01e57fea1e1717b978",
-        "artifacts/overhype-me/src/pages/FactDetail.tsx": "f3000c2c6bb66e0f054f0c625a8cf056546a381466a6e74309c5fe7d02d7d094"
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "cc55985f73b5d74a41699c2fe3eae7a86c57e4d72ebe9f58e599b39d41511f5b"
       }
     },
     "help/finding-facts.md#How do I search?": {
@@ -3180,7 +3180,7 @@
         "artifacts/overhype-me/src/lib/image-upload.ts#preProcessImageFile": "2d624c60da9e3b156a39b912a38c5704cf556b0f9bb12b18c69c102dce39421b",
         "artifacts/overhype-me/src/lib/image-upload.ts#uploadUserImage": "2aaa17de672349623f9528acf4a4fb329bc09a45127c0138e8f7404898ecdada",
         "artifacts/overhype-me/src/lib/loop-journey.ts": "d05f0ba29bdd35c0188a87c5146f8618f69e1758dbc5f69b1222ac4ade1b50cc",
-        "artifacts/overhype-me/src/pages/FactDetail.tsx": "f3000c2c6bb66e0f054f0c625a8cf056546a381466a6e74309c5fe7d02d7d094"
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "cc55985f73b5d74a41699c2fe3eae7a86c57e4d72ebe9f58e599b39d41511f5b"
       }
     },
     "manual/6-meme-and-video-studio.md#How it works > What actually gets saved": {
