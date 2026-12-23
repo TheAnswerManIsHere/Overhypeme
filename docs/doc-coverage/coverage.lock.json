@@ -1026,8 +1026,8 @@
     "help/facts.md#How do I make a fact about someone else?": {
       "text": "f4bf063d9f52a37c333b765034b04a849dcdacb94be8aa839c1cfbca9aa762b9",
       "sources": {
-        "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
-        "artifacts/overhype-me/src/components/ShareModal.tsx#ShareModal": "b6434976822f5ac0096f3c001ebc7e27b0e265b92f6e0d4ba2b6d5f4caaf3d4d",
+        "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "fd4174bfd5464894b47b282d0a49a2676a4af165cad8923612a9ef02f2210b17",
+        "artifacts/overhype-me/src/components/ShareModal.tsx#ShareModal": "f08c9070965cfa988321f1308e64c7415a257ed241a8ed833c451eea493b33a9",
         "artifacts/overhype-me/src/hooks/use-person-name.ts": "7f6f05f33773fae2196c6ab51f0c4ffdfcef6d7972818cd0ba24fc568fe0115b",
         "artifacts/overhype-me/src/lib/render-fact.ts": "6ad4c48b3effdb0bd4b2632c3318870a5a4e4ee280dff67c701d734212a25ae0"
       }
@@ -1036,7 +1036,7 @@
       "text": "f881ac960ef55c7c9168ca28c891fe87811ca04e4535ed45121348fdf81b8200",
       "sources": {
         "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
-        "artifacts/overhype-me/src/components/ShareModal.tsx#ShareModal": "b6434976822f5ac0096f3c001ebc7e27b0e265b92f6e0d4ba2b6d5f4caaf3d4d",
+        "artifacts/overhype-me/src/components/ShareModal.tsx#ShareModal": "f08c9070965cfa988321f1308e64c7415a257ed241a8ed833c451eea493b33a9",
         "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "ffd7c8396f2acf2a777e2b6d4a7e307e5110fb8b60d0b54f569ccaf7a6bedd7b"
       }
     },
@@ -1179,7 +1179,7 @@
       "text": "dbfc5e28a44ba30197f8dba9a838909238bc88b8b79037afbf450994b7a11920",
       "sources": {
         "artifacts/api-server/src/routes/onboarding.ts#POST /users/me/onboarding": "96b6cbca8c33670650dd224f4c3b2b77f4c54c870d39d64ef8334d929ddb48a4",
-        "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "bb13cfc1cd4c6cc7ef89c7ef8054ef449c782b7ca3e275963922047bf4d6a595",
+        "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "678b08ffce7fc6998f213c9726042acbd2a6ef1c1cf1cbdea9cf0c38fd514c3e",
         "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "8d6985a41674f16bae59b32b9c99aa5beaac9756ec2d25ffd150e9cefc70b103"
       }
     },
@@ -1280,9 +1280,9 @@
     "help/home.md#Why does every fact have a name in it?": {
       "text": "42effc74e28cd9165dc836e5e7316b4c07e8f6d8f2c3c380aca73b56b1988ae8",
       "sources": {
-        "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
+        "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "fd4174bfd5464894b47b282d0a49a2676a4af165cad8923612a9ef02f2210b17",
         "artifacts/overhype-me/src/components/layout/Navbar.tsx#Navbar": "ced3664165073653846ed9171d580772c7a7d55c2b60e4fc42c9e09af074d593",
-        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk": "bbef452837253f08e19b6c7357600d0cad39f379b0f0a4077f39d064c3fddaf8",
+        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk": "c56beb5e5858ea81572b1c06e11e3be96547b768d40683baebf6645629244cf1",
         "artifacts/overhype-me/src/hooks/use-person-name.ts": "7f6f05f33773fae2196c6ab51f0c4ffdfcef6d7972818cd0ba24fc568fe0115b",
         "artifacts/overhype-me/src/lib/identity.ts#FALLBACK_NAME": "57bda04c6cabd9cf57ed7290c3b4076a9dfce9dcb264e7392336e414c9ee11be",
         "artifacts/overhype-me/src/lib/identity.ts#isIdentityComplete": "9deef4c0176e4288b7b93ad6f6822c87a185b513709ca07386d011905cc1f3ff",
@@ -2311,12 +2311,12 @@
       "text": "8e2206e50c02a7f8bd1b7cef5096ebc262097970489f136e9178d9787f7e681f",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "383ca8b695fe89b866064e1b08d3a6bc4a0376b1f81151b27cac9ea2ea5ece61",
-        "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
+        "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "fd4174bfd5464894b47b282d0a49a2676a4af165cad8923612a9ef02f2210b17",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "a9f56251714e35c564161733244846de6024b7638489b45c38a6d41f43a08e43",
-        "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "bb13cfc1cd4c6cc7ef89c7ef8054ef449c782b7ca3e275963922047bf4d6a595",
-        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk": "bbef452837253f08e19b6c7357600d0cad39f379b0f0a4077f39d064c3fddaf8",
-        "artifacts/overhype-me/src/components/welcome/identityDraft.ts": "ec8a296d9d0f126d5c1e03fd2ef825c69d5ba77a94d1b6a0aabd0c2585d411e4",
-        "artifacts/overhype-me/src/hooks/use-identity-gate.ts#renderIdentityFor": "6b7de0a0a68f4254c1ae9798a56ad43913140a3e7deb82cb11bd4c6a2cd91e97",
+        "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "678b08ffce7fc6998f213c9726042acbd2a6ef1c1cf1cbdea9cf0c38fd514c3e",
+        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk": "c56beb5e5858ea81572b1c06e11e3be96547b768d40683baebf6645629244cf1",
+        "artifacts/overhype-me/src/components/welcome/identityDraft.ts": "95094e6a6cee9518fc5f352a9699c187d70046ca46d0400de86e470d51b2fd4d",
+        "artifacts/overhype-me/src/hooks/use-identity-gate.ts#renderIdentityFor": "d7b1a45e03bee38584cef8d0f90cb0b3cc3ee7b8bcf9707701120b04caa0afb6",
         "artifacts/overhype-me/src/lib/infer-pronouns.ts": "03472b0664a4f740763779cb24d8fbcfaa2cd725cbb100242025597eec4410be",
         "artifacts/overhype-me/src/lib/pronouns.ts#PRONOUN_PRESETS": "0b85f865fef4ef134efa1d19d60418672b09db9e713c421d11361aa218349b6e",
         "artifacts/overhype-me/src/lib/render-fact.ts#renderFact": "3223fbf1ad2d49761d436d2354bef671c92040e9681875d112bcae03eadef0a5"
@@ -3263,7 +3263,7 @@
         "artifacts/api-server/src/lib/factTabs.ts": "3e9cd4759e2260ca8b007572dabf1a87d7113cc9454628662a2e968a7b4973e3",
         "artifacts/api-server/src/routes/facts.ts#GET /facts": "c79a57105ee68d5ec97f2431ea8124d74ba049a33fe818795d24eda87edeae80",
         "artifacts/api-server/src/routes/facts.ts#GET /facts/opening-tab": "89f4cb98ffe6cd7c21b4899435e901f2f969feb49e94b3f3eafb1fad0d408981",
-        "artifacts/overhype-me/src/hooks/use-identity-gate.ts": "8897d284009abcec810bc53cd96d66a55f7eb1ff4c59c8fcb4a2b0f1b7186730",
+        "artifacts/overhype-me/src/hooks/use-identity-gate.ts": "b9fc8600b300f6e47f8c35f8f38ee51e6d8c7ff26478b8756457d031f8da4d6d",
         "artifacts/overhype-me/src/pages/Home.tsx#FACT_TABS": "59a921c1684dcf358e3e511bd8b7d31f05b366795c253ae0420cf14d86511a3f",
         "artifacts/overhype-me/src/pages/Home.tsx#Home": "f3d6dbe83e213c44a03e67310f61db0ed6bbf63cc193299e4b2688869d31d3cd"
       }
