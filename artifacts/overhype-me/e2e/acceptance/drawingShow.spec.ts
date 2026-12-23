@@ -13,7 +13,8 @@ import {
   type Drawing, type Frame, type Shape,
 } from "./drawingShowKit";
 
-test.describe.configure({ mode: "parallel" });
+// A browser draws these without a graphics card here, and slower still on a busy runner.
+test.describe.configure({ mode: "parallel", timeout: 240_000 });
 
 /** Five pictures in a row: PI-2 holds them to five different animations. */
 const FIVE = [0, 1, 2, 3, 4];
@@ -78,7 +79,7 @@ test("every picture shows one of the five approved animations, live and differen
       expect(RETIRED as readonly string[]).not.toContain(name);
       expect(changed(early, late), `${name} moves`).toBeGreaterThan(0.02);
     }
-    for (const a of seen) for (const b of seen) if (a !== b) { console.log('PROBE', a.name, b.name, changed(a.late, b.late, 30).toFixed(3)); expect(changed(a.late, b.late, 30), `${a.name} and ${b.name} are different animations`).toBeGreaterThan(0.15); }
+    for (const a of seen) for (const b of seen) if (a !== b) expect(changed(a.late, b.late, 30), `${a.name} and ${b.name} are different animations`).toBeGreaterThan(0.15);
   });
 });
 
@@ -415,8 +416,9 @@ test("a pet's picture never shows a human figure, a friend's pet included", asyn
   const s = await Screen.prepare(page, all);
   const look = async (d: Drawing) => { 
     await s.open(d);
-    const moments: Frame[] = [];
-    for (let i = 0; i < 6; i++) { await s.run(800); moments.push(await s.shot()); }
+    const moments = [await s.shot()];
+    // Only the ink show draws a figure; its light is read over several seconds, which leaves the shape and loses the ink passing by.
+    if ((await s.name()) === "hero") for (let i = 0; i < 6; i++) { await s.run(800); moments.push(await s.shot()); }
     return { name: await s.name(), frame: lasting(moments), png: await s.canvas.screenshot() };
   };
   const seen: Array<Awaited<ReturnType<typeof look>>[]> = [];
@@ -425,7 +427,12 @@ test("a pet's picture never shows a human figure, a friend's pet included", asyn
     let figures = 0;
     for (const [human, pet, friends] of seen as Array<[typeof seen[0][0], typeof seen[0][0], typeof seen[0][0]]>) {
       expect(APPROVED as readonly string[]).toContain(human.name);
-      if (human.name !== "hero") continue; // The only animation that draws a figure at all.
+      if (human.name !== "hero") {
+        // The others draw no figure, so they show the same thing whoever the picture is of.
+        expect(changed(human.frame, pet.frame), human.name).toBeLessThan(0.02);
+        expect(changed(human.frame, friends.frame), human.name).toBeLessThan(0.02);
+        continue;
+      }
       figures++;
       for (const [who, l] of [["human", human], ["pet", pet], ["a friend's pet", friends]] as const) await info.attach(who, { body: l.png, contentType: "image/png" });
       expect(stance(human.frame), "a person stands").toBeGreaterThan(1.25);
