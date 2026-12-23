@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ProfilePhotoCard, useProfilePhoto } from "./ProfilePhotoCard";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+
 vi.mock("@/lib/readOnlyNotice", () => ({ isReadOnlyNow: () => false, noteReadOnlyRefusal: vi.fn() }));
 vi.mock("@/components/PausedWhenReadOnly", () => ({
   PausedWhenReadOnly: ({ children }: { children: React.ReactNode }) => <>{children}</>,

@@ -24,6 +24,8 @@ vi.mock("@/components/PhotoCropEditor", () => ({
 import { ProfilePhotoCard, useProfilePhoto } from "./ProfilePhotoCard";
 import { photoTooSmallFailure } from "@/lib/photo-size";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+
 function Card() {
   const photo = useProfilePhoto();
   return <ProfilePhotoCard photo={photo} imageUrl="/api/storage/objects/uploads/current.jpg" name="Alex" />;

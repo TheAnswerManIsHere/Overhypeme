@@ -2,6 +2,8 @@
  * @purpose Unfinished work on the two making pages (docs/plans/PLAN_UPGRADE_RETURN.md): kept on this device for a day, per account and fact, each piece of work as its own draft, so two tabs on one fact never overwrite each other. A tab remembers which draft is its own; a tab with none of its own opens the newest, which stays another tab's until this one keeps some of its own. Finishing one removes only that one, for good. Signing out removes them all.
  * @subsystem studio
  */
+import { keepingStopped } from "@/lib/keeping";
+
 export type MakingKind = "overhype" | "meme";
 
 /** How long unfinished work is kept after its last change: the time the server holds a friend's new photo. */
@@ -69,6 +71,7 @@ function ours(kind: MakingKind, userId: string, factId: string): { id: string; o
 }
 
 function write(key: string, data: unknown, savedAt = Date.now()): boolean {
+  if (keepingStopped()) return true;
   const mark = newId();
   try {
     local().setItem(key, JSON.stringify({ version: VERSION, savedAt, mark, data } satisfies Stored));
@@ -124,6 +127,7 @@ export function saveDraft(kind: MakingKind, userId: string, factId: string, id: 
     if (there && there.mark !== seen.get(key)) use = newId();
   }
   if (!write(draftKey(kind, userId, factId, use), data)) return null;
+  if (keepingStopped()) return use;
   setOurs(kind, userId, factId, use, true);
   return use;
 }
@@ -163,6 +167,11 @@ export function adoptDrafts(drafts: unknown): void {
     if (!key.startsWith(OURS) || typeof id !== "string") continue;
     try { if (tab().getItem(key)?.startsWith(BORROWED) ?? true) tab().setItem(key, id); } catch { /* the newest is opened instead */ }
   }
+}
+
+/** Part of forgetting this browser: which work this tab was on. */
+export function forgetWhoseDrafts(): void {
+  for (const key of keysOf(tab, OURS)) drop(tab, key);
 }
 
 /** Part of forgetting this browser. */
