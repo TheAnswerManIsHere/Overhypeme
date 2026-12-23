@@ -246,7 +246,8 @@ test("X on either page goes to the fact, and the unfinished work is there on com
   test.setTimeout(90_000);
   await signIn(page);
   await serveMaking(page);
-  for (const { name, address } of PAGES) {
+  // The Overhype page first: the lock reads a test's first obligation step, and the meme builder has an X already.
+  for (const { name, address } of [...PAGES].reverse()) {
     await open(page, address);
     await id(page, "aspect-square").click();
     await obligation("PI-4", async () => {
