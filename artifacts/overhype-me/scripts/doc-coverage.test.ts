@@ -416,6 +416,21 @@ describe("confirming on a branch", () => {
     expect(blocked()).toEqual([PAYMENTS]);
   });
 
+  it("lets a new confirmation replace an older one made in the lock, and still counts the lock's others", () => {
+    checkout("{ ok: false }");
+    const { lock } = confirmSections({ repoRoot: root, docs: docs(), coverage: COVERAGE, lock: { sections: {} }, keys: [BUYING, PAYMENTS] });
+    write("docs/doc-coverage/coverage.lock.json", JSON.stringify(lock));
+    expect(blocked()).toEqual([]);
+    // The code put back: asked for, and cleared by confirming, once.
+    checkout("{ ok: true }");
+    expect(blocked()).toEqual([BUYING, PAYMENTS]);
+    confirm(BUYING);
+    expect(blocked()).toEqual([PAYMENTS]);
+    // The first change made again is not what was last confirmed for the one section, and is for the other.
+    checkout("{ ok: false }");
+    expect(blocked()).toEqual([BUYING]);
+  });
+
   it("writes only its own file: a legal confirmation leaves the legal body, its generated module and versions.lock.json byte-identical", () => {
     confirm(PAYMENTS, "legal/terms.md#_intro");
     expect(git("status", "--porcelain", "-uall")).toBe(`?? docs/doc-coverage/confirmed/${files()[0]}`);

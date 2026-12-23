@@ -164,16 +164,18 @@ function sectionsAt(root: string, base: PastTree): Record<string, LockEntry> {
  * request confirmed in place of its own.
  *
  * A pull request opened before #1971 confirmed help in `coverage.lock.json`.
- * The parts it changed there still count, so it need not confirm again.
+ * The parts it changed there still count, so it need not confirm again, until
+ * its own file names the section: that confirmation is the later one, and whole.
  */
 function confirmedState(root: string, base: PastTree, tree: Tree, coverage: Coverage, sectionKeys: Set<string>): Lock {
   const sections = sectionsAt(root, base);
+  const own = confirmedIn(tree, ownConfirmations(base, tree));
   const lock = parseLock(tree.read(LOCK_PATH)).sections;
   const baseLock = parseLock(base.read(LOCK_PATH)).sections;
   for (const [key, entry] of Object.entries(lock)) {
-    if (!isAgentKey(key) && JSON.stringify(entry) !== JSON.stringify(baseLock[key])) sections[key] = withParts(sections[key], changedParts(baseLock[key], entry));
+    if (!isAgentKey(key) && !(key in own) && JSON.stringify(entry) !== JSON.stringify(baseLock[key])) sections[key] = withParts(sections[key], changedParts(baseLock[key], entry));
   }
-  for (const [key, parts] of Object.entries(confirmedIn(tree, ownConfirmations(base, tree)))) sections[key] = withParts(sections[key], parts);
+  for (const [key, parts] of Object.entries(own)) sections[key] = withParts(sections[key], parts);
   // A section this pull request removed leaves nothing to confirm.
   for (const key of Object.keys(sections)) if (!sectionKeys.has(key) && !(key in coverage.sections)) delete sections[key];
   return { sections };
