@@ -52,6 +52,7 @@ describe("MemeBuilderWizard", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     window.localStorage.clear();
+    Element.prototype.scrollIntoView = () => undefined; // jsdom does not scroll.
   });
 
   // Video was cut in launch Phase 4, and with it the Step 1 choice between an
@@ -80,6 +81,30 @@ describe("MemeBuilderWizard", () => {
     expect(screen.getByTestId("aspect-landscape").getAttribute("aria-checked")).toBe("true");
     expect(storedDraft("fact-B")).toEqual({});
     expect(storedDraft("fact-A").source).toEqual(PHOTO);
+  });
+
+  it("another tab's meme is left as it is, opened, opened again and changed; the change is a meme of this tab's own", async () => {
+    const id = keepDraft({ source: PHOTO, aspectRatio: "square" });
+    const key = Object.keys(localStorage).find((k) => k.endsWith(id!))!;
+    const first = localStorage.getItem(key);
+    sessionStorage.clear(); // A tab that was never on it.
+    for (const time of ["opened", "opened again"]) {
+      const { unmount } = renderWizard();
+      await waitFor(() => expect(screen.getByTestId("aspect-square").getAttribute("aria-checked"), time).toBe("true"), S2);
+      expect(localStorage.getItem(key), time).toBe(first);
+      unmount();
+    }
+    renderWizard();
+    fireEvent.click(await screen.findByTestId("aspect-portrait", {}, S2));
+    await waitFor(() => expect(storedDraft()).toMatchObject({ aspectRatio: "portrait", source: PHOTO }), S2);
+    expect(localStorage.getItem(key)).toBe(first);
+  });
+
+  it("a photo just uploaded is shown in Upload new when the builder comes back, with Replace", async () => {
+    keepDraft({ source: { kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/new.jpg" } }, photoTab: "upload" });
+    renderWizard();
+    expect((await screen.findByTestId("upload-zone-photo", {}, S2)).getAttribute("src")).toContain("new.jpg");
+    expect(screen.getByRole("button", { name: "Replace" })).toBeTruthy();
   });
 
   it("comes back with every choice: shape, a friend not yet named, no watermark, Private and the open picker tab", async () => {

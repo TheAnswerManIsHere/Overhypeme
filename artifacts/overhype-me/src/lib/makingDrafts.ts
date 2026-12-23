@@ -1,5 +1,5 @@
 /**
- * @purpose Unfinished work on the two making pages (docs/plans/PLAN_UPGRADE_RETURN.md): kept on this device for a day, per account and fact, each piece of work as its own draft, so two tabs on one fact never overwrite each other. A tab remembers which draft is its own; a tab with none of its own opens the newest. Finishing one removes only that one, for good. Signing out removes them all.
+ * @purpose Unfinished work on the two making pages (docs/plans/PLAN_UPGRADE_RETURN.md): kept on this device for a day, per account and fact, each piece of work as its own draft, so two tabs on one fact never overwrite each other. A tab remembers which draft is its own; a tab with none of its own opens the newest, which stays another tab's until this one keeps some of its own. Finishing one removes only that one, for good. Signing out removes them all.
  * @subsystem studio
  */
 export type MakingKind = "overhype" | "meme";
@@ -13,7 +13,7 @@ const DRAFTS = "overhype.making.draft.";
 const OURS = "overhype.making.ours.";
 
 interface Stored { version: number; savedAt: number; writer: string; data: unknown }
-/** `own`: this tab was already on it, or came back from a purchase made from it; otherwise it is the newest, and may still be open elsewhere. */
+/** `own`: this tab wrote it, or came back from a purchase made from it; otherwise it is the newest, and may still be open elsewhere, however often this tab has opened it. */
 export interface OpenDraft<T> { id: string; data: T; own: boolean }
 
 /** This page's own mark: how a page notices another tab writing to the draft it opened. */
@@ -56,29 +56,49 @@ function drop(store: () => Storage, key: string): void {
 const local = () => window.localStorage;
 const tab = () => window.sessionStorage;
 
-function setOurs(kind: MakingKind, userId: string, factId: string, id: string): void {
-  try { tab().setItem(oursKey(kind, userId, factId), id); } catch { /* the newest is opened instead */ }
+/** Before the id of work this tab opened and has not made its own. */
+const BORROWED = "~";
+/** The draft this tab is on, and whether it is its own. */
+function ours(kind: MakingKind, userId: string, factId: string): { id: string; own: boolean } | null {
+  try {
+    const mark = tab().getItem(oursKey(kind, userId, factId));
+    if (!mark) return null;
+    return mark.startsWith(BORROWED) ? { id: mark.slice(BORROWED.length), own: false } : { id: mark, own: true };
+  } catch {
+    return null;
+  }
+}
+
+function setOurs(kind: MakingKind, userId: string, factId: string, id: string, own: boolean): void {
+  try { tab().setItem(oursKey(kind, userId, factId), own ? id : BORROWED + id); } catch { /* the newest is opened instead */ }
 }
 
 /** The work to open: this tab's own, else the newest of this account's on this fact. Null when there is none. */
 export function openDraft<T>(kind: MakingKind, userId: string, factId: string): OpenDraft<T> | null {
   // What has lapsed goes, whoever's it was.
   for (const key of keysOf(local, DRAFTS)) if (!readStored(key)) drop(local, key);
-  let ours: string | null = null;
-  try { ours = tab().getItem(oursKey(kind, userId, factId)); } catch { /* none */ }
+  const mark = ours(kind, userId, factId);
   const prefix = DRAFTS + place(kind, userId, factId);
   const all = keysOf(local, prefix).map((key) => ({ key, id: key.slice(prefix.length), stored: readStored(key)! })).filter((d) => d.stored);
-  const found = all.find((d) => d.id === ours) ?? all.sort((a, b) => b.stored.savedAt - a.stored.savedAt)[0];
+  const found = all.find((d) => d.id === mark?.id) ?? all.sort((a, b) => b.stored.savedAt - a.stored.savedAt)[0];
   if (!found) return null;
   seen.set(found.key, found.stored.writer);
-  setOurs(kind, userId, factId, found.id);
-  return { id: found.id, data: found.stored.data as T, own: found.id === ours };
+  const own = mark !== null && mark.own && mark.id === found.id;
+  setOurs(kind, userId, factId, found.id, own);
+  return { id: found.id, data: found.stored.data as T, own };
+}
+
+/** Whether a draft is still there: its own tab may have finished it. */
+export function isKept(kind: MakingKind, userId: string, factId: string, id: string): boolean {
+  return readStored(draftKey(kind, userId, factId, id)) !== null;
 }
 
 /**
  * Keep the work as it stands. Answers the draft's id, which is a new one when
  * another tab has since written to the one given; null when the browser
- * refused to keep it. A finished draft is not brought back.
+ * refused to keep it. A finished draft is not brought back. Borrowed work saved
+ * under its own id, unchanged, stays borrowed; to make it this tab's, save it
+ * under none.
  */
 export function saveDraft(kind: MakingKind, userId: string, factId: string, id: string | null, data: unknown): string | null {
   if (id && finished.has(id)) return id;
@@ -95,7 +115,8 @@ export function saveDraft(kind: MakingKind, userId: string, factId: string, id: 
     return null;
   }
   seen.set(key, writer);
-  setOurs(kind, userId, factId, use);
+  const mark = ours(kind, userId, factId);
+  setOurs(kind, userId, factId, use, !(mark && !mark.own && mark.id === use));
   return use;
 }
 
@@ -107,7 +128,7 @@ export function finishDraft(kind: MakingKind, userId: string, factId: string, id
   // Changed in another tab since this one last had it: that work is the other tab's, and stays.
   const there = readStored(key);
   if (!there || there.writer === writer || there.writer === seen.get(key)) drop(local, key);
-  try { if (tab().getItem(oursKey(kind, userId, factId)) === id) tab().removeItem(oursKey(kind, userId, factId)); } catch { /* none */ }
+  if (ours(kind, userId, factId)?.id === id) drop(tab, oursKey(kind, userId, factId));
 }
 
 /** Which draft is whose in this tab, for a purchase that may finish in another one. */
@@ -124,7 +145,7 @@ export function adoptDrafts(drafts: unknown): void {
   if (!drafts || typeof drafts !== "object") return;
   for (const [key, id] of Object.entries(drafts)) {
     if (!key.startsWith(OURS) || typeof id !== "string") continue;
-    try { if (tab().getItem(key) === null) tab().setItem(key, id); } catch { /* the newest is opened instead */ }
+    try { if (tab().getItem(key)?.startsWith(BORROWED) ?? true) tab().setItem(key, id); } catch { /* the newest is opened instead */ }
   }
 }
 

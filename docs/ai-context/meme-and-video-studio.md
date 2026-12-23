@@ -57,7 +57,11 @@
   unfinished meme or Overhype is kept on the device for a day after its last
   change, per account and fact, each piece of work as its own draft
   (`artifacts/overhype-me/src/lib/makingDrafts.ts`), so two tabs never
-  overwrite each other. A page nobody has changed keeps nothing. An Overhype's
+  overwrite each other. A tab with none of its own opens the newest, which stays
+  the other tab's, reopened or not: the first change here starts a draft of its
+  own, and an Overhype begun that way needs its own permission tick (MNC-4). A
+  page nobody has changed keeps nothing, and what the page picks by itself is
+  never a change. An Overhype's
   permission tick is kept with the photo, name, kind and wording it was given
   for and holds only while all four match, and a request whose answer never came
   is kept whole, so it can only be sent again as itself

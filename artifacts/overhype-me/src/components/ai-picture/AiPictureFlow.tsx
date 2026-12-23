@@ -30,7 +30,7 @@ import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds"
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
 import { registerWork } from "@/lib/leavingWork";
-import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
+import { finishDraft, isKept, openDraft, saveDraft } from "@/lib/makingDrafts";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest } from "./overhypeDraft";
 import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
@@ -250,9 +250,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // keeps no copy of its own, so it can never show one version and send another.
   const tick = someoneElse?.tick;
   const who: "me" | "someone" = whoChosen === "someone" && someoneOffered ? "someone" : "me";
+  // Chosen, and the server has not said yet whether it is offered: Me's photos are not shown meanwhile, nor one of them picked.
+  const awaitingWho = whoChosen === "someone" && !options.data;
   const uploadKey = (who === "me" ? photo?.objectPath : (someoneStored?.objectPath ?? friendPhoto?.objectPath)) ?? null;
   const chooseWho = (next: "me" | "someone") => {
-    if (next === who) return;
+    if (next === who && !awaitingWho) return;
     setSomeoneRefused(null);
     // Switching clears the chosen photo (and, below, the confirmation).
     setPhoto(null);
@@ -330,10 +332,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const checkingAgain = checkAgainMutation.isPending;
   const checkAgain = () => { if (uploadKey) checkAgainMutation.mutate(uploadKey); };
   const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
-  // A tick for a person is not one for a pet, nor the other way round.
-  useEffect(() => { if (consentFor && subject && consentFor.kind !== subject) setConsentFor(null); }, [consentFor, subject]);
+  // A tick for a person is not one for a pet, nor the other way round: judged by its own photo, never another on screen.
+  useEffect(() => { if (consentFor && consentFor.photo === uploadKey && subject && consentFor.kind !== subject) setConsentFor(null); }, [consentFor, uploadKey, subject]);
+  // The tick is a change to another tab's work too, unless that is waiting on a request, which is only ever sent again as it is.
+  const partFromBorrowed = useRef(() => {});
   const consent = consentFor !== null && who === "someone" && consentFor.photo === uploadKey && consentFor.name === friendName && consentFor.kind === subject && consentFor.version === tick?.version;
-  const setConsent = (ticked: boolean) => setConsentFor(ticked && uploadKey && subject && tick ? { photo: uploadKey, name: friendName, kind: subject, version: tick.version } : null);
+  const setConsent = (ticked: boolean) => {
+    partFromBorrowed.current();
+    setConsentFor(ticked && uploadKey && subject && tick ? { photo: uploadKey, name: friendName, kind: subject, version: tick.version } : null);
+  };
   const photoUnusable = check?.state === "checked" && check.subject === "unusable" ? check.reason : null;
   const couldNotCheck = photoCheck.isError || check?.state === "failed" || check?.state === "unchecked";
   // The check reached this photo and could not open it: a retry will not help, another photo may (#1204).
@@ -430,17 +437,25 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // Brought back and not yet changed: left as it is, since another tab may be on it too.
   const untouched = useRef(begun.asKept);
   const borrowed = useRef(begun.borrowed);
-  const keep = useCallback((): boolean => {
-    if (!userId || !showingForm || untouched.current) return true;
+  const keep = useCallback((leaving = false): boolean => {
+    if (!userId || !showingForm) return true;
+    // Another tab's, with nothing chosen or sent here: not written to, and kept here only if that tab has finished it.
+    const theirs = borrowed.current && pending.current === begun.start.request;
+    if (theirs ? !leaving || isKept("overhype", userId, factId, draftId.current!) : untouched.current) return true;
     if (!isWork(latest.current)) { finishDraft("overhype", userId, factId, draftId.current); draftId.current = null; return true; }
     const id = saveDraft("overhype", userId, factId, draftId.current, { ...latest.current, request: pending.current });
     if (id === null) return false;
     draftId.current = id;
     return true;
-  }, [userId, factId, showingForm]);
+  }, [userId, factId, showingForm, begun]);
+  partFromBorrowed.current = () => {
+    if (!borrowed.current || pending.current) return;
+    borrowed.current = false;
+    draftId.current = null;
+  };
   const asKept = JSON.stringify(work);
-  // What the member chose, apart from what the page itself clears.
-  const choices = JSON.stringify({ ...work, consent: null, request: null });
+  // What the member chose, apart from what the page itself picks or clears.
+  const choices = JSON.stringify({ ...work, photo: photoChosen ? photo : null, consent: null, request: null });
   const [opening] = useState({ asKept, choices });
   useEffect(() => {
     if (asKept !== opening.asKept) untouched.current = false;
@@ -451,10 +466,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       pending.current = null;
       setUnconfirmed(false);
       setSubmitError(null);
+      // The tick it was opened with was for the other one; one given here stays.
+      setConsentFor((c) => (c === begun.start.consent ? null : c));
     }
     keep();
-  }, [asKept, choices, opening, keep]);
-  useEffect(() => registerWork(keep), [keep]);
+  }, [asKept, choices, opening, keep, begun]);
+  useEffect(() => registerWork(() => keep(true)), [keep]);
   /** Made: this work is finished with, and nothing brings it back. */
   const madeIt = useCallback((attemptId: number) => {
     if (userId) finishDraft("overhype", userId, factId, draftId.current);
@@ -700,9 +717,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   key={w}
                   type="button"
                   role="radio"
-                  aria-checked={who === w}
+                  aria-checked={who === w && !awaitingWho}
                   onClick={() => chooseWho(w)}
-                  className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
+                  className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w && !awaitingWho ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
                   data-testid={`ai-picture-who-${w}`}
                 >
                   {w === "me" ? "Me" : "Someone Else"}
@@ -760,6 +777,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   }}
                 />
               </>
+            ) : awaitingWho ? (
+              !options.isError && <p role="status" className="text-sm text-muted-foreground"><BusyLabel>Loading…</BusyLabel></p>
             ) : (
               <MyImagePicker key="me" forAi initialTab={photoTab} onTabChange={setPhotoTab} selected={photo} onSelect={(p) => setPhoto(p)} onAutoSelect={(p) => setPhoto(p, false)} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}

@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { registerWork } from "@/lib/leavingWork";
-import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
+import { finishDraft, isKept, openDraft, saveDraft } from "@/lib/makingDrafts";
 import { clearPictureHandoff, isMemeWork, readPictureHandoff, type MemeDraft, type PictureHandoff } from "./wizardStorage";
 
 export interface WizardRuntimeState extends MemeDraft {
@@ -48,6 +48,15 @@ function draftOf(state: WizardRuntimeState): MemeDraft {
   return draft;
 }
 
+/** What the member has chosen, with the builder's defaults filled in, so that opening a meme and changing it can be told apart. */
+function choicesOf(d: MemeDraft): string {
+  return JSON.stringify([
+    d.sourceIsDefault ? null : d.source ?? null, d.aspectRatio ?? "landscape", d.framingOffset ?? { x: 0, y: 0 }, d.captionWho ?? "me",
+    d.friendName ?? "", d.friendPronouns ?? null, d.textOptions ?? {}, d.isPublic ?? true, d.includeWatermark ?? true, d.splitIndex ?? null,
+    d.pickerTab ?? "photos", d.photoTab ?? "library",
+  ]);
+}
+
 export interface UseWizardStateArgs {
   factId: string;
   /** The account the draft is kept for; signed out, nothing is kept. */
@@ -72,18 +81,29 @@ export function useWizardState({ factId, userId, initialName, initialPronouns }:
     const base: WizardRuntimeState = { ...(initialName ? { name: initialName } : {}), ...(initialPronouns ? { pronouns: initialPronouns } : {}) };
     // A meme started from an Overhype is work of its own; another left unfinished on this fact stays as it was.
     const handoff = readPictureHandoff(factId);
-    if (handoff) return { id: null, state: applyPictureHandoff(base, handoff), restored: false };
+    if (handoff) return { id: null, borrowed: null, state: applyPictureHandoff(base, handoff), restored: false };
     const kept = userId ? openDraft<MemeDraft>("meme", userId, factId) : null;
-    return { id: kept?.id ?? null, state: { ...base, ...kept?.data }, restored: kept !== null };
+    return { id: kept?.id ?? null, borrowed: kept && !kept.own ? choicesOf(kept.data) : null, state: { ...base, ...kept?.data }, restored: kept !== null };
   });
   const [state, dispatch] = useReducer(reducer, begun.state);
   const draftId = useRef<string | null>(begun.id);
+  // Another tab's meme, as it was opened, until something on it is changed here.
+  const borrowed = useRef<string | null>(begun.borrowed);
 
   const latest = useRef(state);
   latest.current = state;
-  const keep = useCallback((): boolean => {
+  const keep = useCallback((leaving = false): boolean => {
     if (!userId) return true;
     const draft = draftOf(latest.current);
+    if (borrowed.current !== null) {
+      if (choicesOf(draft) !== borrowed.current) {
+        // Changed here, so it is another meme: the one opened stays the other tab's.
+        borrowed.current = null;
+        draftId.current = null;
+      } else if (!leaving || (draftId.current && isKept("meme", userId, factId, draftId.current))) {
+        return true;
+      }
+    }
     if (!isMemeWork(draft)) { finishDraft("meme", userId, factId, draftId.current); draftId.current = null; return true; }
     const id = saveDraft("meme", userId, factId, draftId.current, draft);
     if (id === null) return false;
@@ -93,7 +113,7 @@ export function useWizardState({ factId, userId, initialName, initialPronouns }:
   const asKept = JSON.stringify(draftOf(state));
   useEffect(() => { keep(); }, [asKept, keep]);
   // Saved again as the member leaves for Pricing, which asks first if this browser refused.
-  useEffect(() => registerWork(keep), [keep]);
+  useEffect(() => registerWork(() => keep(true)), [keep]);
 
   // The hand-off is used once: the draft kept above now holds what it carried,
   // so a reload restores it as it stands.

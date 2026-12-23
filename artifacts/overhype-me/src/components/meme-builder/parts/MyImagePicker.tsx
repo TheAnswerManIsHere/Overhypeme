@@ -145,6 +145,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
       {tab === "upload" && forSomeoneElse && forSomeoneElse.uploadSlot}
       {tab === "upload" && !forSomeoneElse && (
         <SelfUploadZone
+          storedUrl={selected?.kind === "fresh" ? storageUrlFor(selected.objectPath) : null}
           onUploadStart={onUploadStart}
           onUploaded={(objectPath) => {
             onSelect({ kind: "fresh", objectPath });
