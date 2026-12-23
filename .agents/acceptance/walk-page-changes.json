@@ -4,7 +4,7 @@
   "digests": [
     "290d4e9243706e10c469145a56736173735757740609c2a11322eb66f294fe95"
   ],
-  "builtThrough": 2,
+  "builtThrough": 3,
   "helpers": [],
   "items": {
     "PI-1": {
@@ -39,7 +39,7 @@
     },
     "PI-4": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
@@ -57,7 +57,7 @@
     },
     "PI-5": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
@@ -71,7 +71,7 @@
     },
     "PI-6": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
@@ -81,7 +81,7 @@
     },
     "PI-7": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",

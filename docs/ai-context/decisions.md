@@ -27,6 +27,15 @@
 - **Reference:** `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; `artifacts/overhype-me/src/components/ai-picture/show/`.
 - **Revisit if:** any of these terms changes, a rights holder objects, or a track is replaced (David hears the new one first).
 
+### 2026-12-22 · A photo that can't be used isn't shown; one line says what a photo needs (walk item W13, Issue #1566)
+
+- **Decision:** where a member picks one of their stored photos for an Overhype, or as their profile picture, photos under 512 px on the shorter side and photos the check found unusable are left out. They are not greyed out and not marked. One quiet line under the photos says what a photo needs. A photo still being checked, or whose check failed, stays. A photo refused while the page is open says why once, then leaves the list. The current profile picture always stays in Profile's picker. The meme builder shows every photo.
+- **Why:** David, on his walk: *"if a photo isn't eligible to be used for an overhype, it simply shouldn't be shown rather than having an error"*, and of Profile's picker: *"we're showing photos that can't be used rather than just hiding them and saying you can only use photos that meet whatever the criteria are."*
+- **On Claude's recommendation:** a photo whose size can't be read is left out for an Overhype, because it can't be chosen there until it is measured, and stays in Profile's picker, where choosing it measures it. A current profile picture that is too small is not offered for an Overhype.
+- **Supersedes:** the greyed-out tiles of [`PLAN_MIN_PHOTO_SIZE.md`](../plans/PLAN_MIN_PHOTO_SIZE.md) and the "Can't use" mark in Profile's picker. The 512 px minimum and every refusal on the server stand (2026-12-17, below).
+- **Reference:** `artifacts/overhype-me/src/lib/usablePhotos.ts`, the one rule both pickers read; plan [`PLAN_WALK_PAGE_CHANGES.md`](../plans/PLAN_WALK_PAGE_CHANGES.md).
+- **Revisit if:** members ask where a photo went.
+
 ### 2026-12-22 · The Facts page has no list of hashtags (Issue #1566, walk item W8)
 
 - **Decision:** the "# Tags" button and the row of hashtags go, on phones and computers. The filter box finds hashtags as well as words. A hashtag tapped on a card, or named in a link, still filters the page and shows under the filter box with a way to clear it.
