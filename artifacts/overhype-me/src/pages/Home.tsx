@@ -6,14 +6,10 @@ import { VoiceLine } from "@/components/VoiceLine";
 import { VOICE } from "@/lib/voiceLines";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-<<<<<<< HEAD
+import { X } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { leftCard } from "@/contexts/leftCard";
-import { useGetFact, getGetFactQueryKey, useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
-=======
-import { X } from "lucide-react";
-import { useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
->>>>>>> claude/upgrade-return-making
+import { useGetFact, getGetFactQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { HeroFactList } from "@/components/facts/hero/HeroFactList";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
 import { useShortScreen } from "@/hooks/use-mobile";
