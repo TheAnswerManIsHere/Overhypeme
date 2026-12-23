@@ -9,7 +9,7 @@
  * each challenged route refuses a failing token and admits a passing one. The
  * live Cloudflare behaviour is a Post-merge verification step of the PR.
  *
- * @purpose Proves the Turnstile verifier's request shape, answer mapping and dev/production secret policy, and that tokenize, comment, share-by-email and onboarding each refuse a failing token and admit a passing one.
+ * @purpose Proves the Turnstile verifier's request shape, answer mapping and dev/production secret policy, and that tokenize, share-by-email and onboarding each refuse a failing token and admit a passing one, while a signed-in member's comment meets no challenge.
  * @subsystem security
  */
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
@@ -25,7 +25,7 @@ import { and, eq, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
-import { verifyCaptcha, TURNSTILE_SITEVERIFY_URL } from "../lib/captcha.js";
+import { passedPersonCheck, verifyCaptcha, TURNSTILE_SITEVERIFY_URL } from "../lib/captcha.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import usersRouter from "../routes/users.js";
@@ -267,19 +267,30 @@ describe("Turnstile at every challenged route (a secret configured)", () => {
     assert.ok(row.v instanceof Date);
   });
 
-  it("a comment from a registered user without the bypass: refused on a failing token, posted on a passing one", async () => {
+  // David, 2026-12-22 (walk item W32, Issue #1566): "drop the captcha for everyone signed in."
+  it("a member's comment is posted with no token, and Cloudflare is never asked", async () => {
     const userId = await createUser();
     const sid = await bearerFor(userId);
-    const app = makeApp();
     answer = "fail";
-    const bad = await request(app).post(`/facts/${factId}/comments`).set("authorization", `Bearer ${sid}`).send({ text: "Nice one", captchaToken: "bad" });
-    assert.equal(bad.status, 400);
-    assert.equal(bad.body.error, "CAPTCHA verification failed");
-    answer = "pass";
-    const good = await request(app).post(`/facts/${factId}/comments`).set("authorization", `Bearer ${sid}`).send({ text: "Nice one", captchaToken: "good" });
-    assert.ok(good.status === 200 || good.status === 201, `${good.status} ${JSON.stringify(good.body)}`);
+    const posted = await request(makeApp()).post(`/facts/${factId}/comments`).set("authorization", `Bearer ${sid}`).send({ text: "Nice one" });
+    assert.equal(posted.status, 201, JSON.stringify(posted.body));
+    assert.equal(calls.length, 0, "no challenge is checked");
     const rows = await db.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.authorId, userId));
     assert.equal(rows.length, 1);
+  });
+
+  it("the person check: a finished account passes with no token; anyone else needs one that Cloudflare accepts", async () => {
+    answer = "pass";
+    assert.equal(await passedPersonCheck({ onboardingCompleted: true }, undefined), true);
+    assert.equal(calls.length, 0, "a finished account is never checked");
+    assert.equal(await passedPersonCheck({ onboardingCompleted: false }, undefined), false, "part-way through sign-up, no token");
+    assert.equal(await passedPersonCheck(undefined, ""), false, "signed out, no token");
+    assert.equal(await passedPersonCheck(undefined, { not: "a string" }), false);
+    assert.equal(calls.length, 0, "nothing to check without a token");
+    assert.equal(await passedPersonCheck(undefined, "good"), true);
+    answer = "fail";
+    assert.equal(await passedPersonCheck({ onboardingCompleted: false }, "bad"), false);
+    assert.equal(calls.length, 2);
   });
 
   it("fact tokenizing from a signed-out visitor: a missing or failing token is refused before any model call", async () => {

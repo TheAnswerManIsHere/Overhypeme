@@ -65,9 +65,11 @@ import { logger } from "./logger";
  * deleted the capability itself — the picker with the legacy studio (removal
  * 1), the last route it gated with PuLID (removal 3) — so migration 0104
  * retired it beside `meme_pulid_stylize`.
+ *
+ * `comment_captcha_bypass` went when the comment challenge did (David,
+ * 2026-12-22): nobody signed in meets one, so there was nothing to bypass.
  */
 export const FEATURE_KEYS = [
-  "comment_captcha_bypass",
   "meme_private_visibility",
   "meme_rate_limit_high",
   "fact_submit_captcha_bypass",

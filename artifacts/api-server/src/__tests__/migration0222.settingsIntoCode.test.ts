@@ -99,6 +99,17 @@ const PRODUCTION_GRID = ["unregistered", "registered", "legendary", "admin"].fla
   FEATURES.map((f) => ({ tier, f, enabled: (tier === "legendary" || tier === "admin") && f !== "beta_overlay" })),
 );
 
+/** That grid stored, with the label row each cell points at: a feature retired since (comment_captcha_bypass) has none of its own. */
+export async function stageProductionGrid(c: PoolClient): Promise<void> {
+  await c.query("DELETE FROM tier_feature_permissions");
+  for (const f of FEATURES) {
+    await c.query("INSERT INTO feature_flags (key, display_name) VALUES ($1, $1) ON CONFLICT (key) DO NOTHING", [f]);
+  }
+  for (const { tier, f, enabled } of PRODUCTION_GRID) {
+    await c.query("INSERT INTO tier_feature_permissions (tier, feature_key, enabled) VALUES ($1, $2, $3)", [tier, f, enabled]);
+  }
+}
+
 /** The archive table as Replit's publish would create it from the schema (lib/db/src/schema/adminConfig.ts). */
 const REPLIT_SCHEMA_DDL = `
   CREATE TABLE "retired_settings_capture" (
@@ -128,10 +139,7 @@ async function stageProduction(c: PoolClient, upgradePath: Path, overrides: Reco
   for (const [key, value] of Object.entries({ ...PRODUCTION_CONFIG, ...overrides })) {
     await c.query("INSERT INTO admin_config (key, value, label) VALUES ($1, $2, $1)", [key, value]);
   }
-  await c.query("DELETE FROM tier_feature_permissions");
-  for (const { tier, f, enabled } of PRODUCTION_GRID) {
-    await c.query("INSERT INTO tier_feature_permissions (tier, feature_key, enabled) VALUES ($1, $2, $3)", [tier, f, enabled]);
-  }
+  await stageProductionGrid(c);
   await c.query(`INSERT INTO tier_feature_permission_audit (actor_id, tier, feature_key, enabled_before, enabled_after)
     VALUES (NULL, 'legendary', 'ads_free', false, true), (NULL, 'legendary', 'remove_watermark', NULL, true)`);
 }
