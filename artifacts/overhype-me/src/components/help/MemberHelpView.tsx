@@ -10,6 +10,7 @@ import { loadMemberHelpContent } from "@/generated/memberHelp/content";
 import { MEMBER_HELP_SEARCH_INDEX } from "@/generated/memberHelp/searchIndex";
 import { searchHelp } from "@/components/admin/helpSearch";
 import { Button } from "@/components/ui/Button";
+import { PRICING_PATH, pricingHrefHere } from "@/lib/pricingRoute";
 
 /** A help page's title, in its text or pinned above it in the panel. */
 const TITLE = "font-display text-2xl font-bold uppercase tracking-wide text-foreground";
@@ -140,7 +141,8 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
       // Through the router, so its base path applies and the app is not reloaded.
       e.preventDefault();
       onLeave?.();
-      setLocation(appPath);
+      // Help is generated text, so its plain Pricing link is sent the way every other one goes: carrying this page.
+      setLocation(appPath === PRICING_PATH ? pricingHrefHere() : appPath);
     }
   }, [onHelpNavigate, onLeave, setLocation]);
 

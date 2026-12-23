@@ -49,7 +49,7 @@ import {
   checkoutReturnUrl,
   kindOfSession,
   ledgerSessionId,
-  readAttemptSession,
+  membershipHypium, readAttemptSession,
   stateOfSession,
   summaryOf,
   type AttemptState,
@@ -678,7 +678,9 @@ router.get("/stripe/checkout/attempt", async (req: Request, res: Response) => {
         res.json({ state: "unknown" });
         return;
       }
-      res.json(answerOf(await readAttemptSession(stripe, sessionId), sessionId));
+      const read = await readAttemptSession(stripe, sessionId);
+      const hypium = await membershipHypium(req.user.id, read.session);
+      res.json({ ...answerOf(read, sessionId), ...(hypium ? { hypium } : {}) });
       return;
     }
 

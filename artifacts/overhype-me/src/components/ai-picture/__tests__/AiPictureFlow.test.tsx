@@ -8,9 +8,12 @@
 // Overhype has a visibility; a lost response is retried as the same request;
 // a finished Overhype opens its own page.
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { hypiumArrived, hypiumArriving } from "@/lib/hypiumArrival";
+import { pictureKeys } from "../pictureApi";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "u1", membershipTier: "registered" }, isAuthenticated: true, isLoading: false }) }));
 // jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
 vi.mock("@/lib/photo-size", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/photo-size")>()),
@@ -868,6 +871,27 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     renderFlow();
     await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toContain("your free Overhype"), S);
     expect(screen.getByTestId("ai-picture-cost").textContent).toContain("your free Overhype");
+  });
+
+  it("out of Hypium with a new membership's still on its way: says so, sells nothing more, and is ready once it lands (PLAN_UPGRADE_RETURN.md)", async () => {
+    let credits = 0;
+    stub((url) => (url === "/api/facts/3/picture-options" ? options({ credits }) : undefined));
+    act(() => hypiumArriving({ userId: "u1", priceId: "price_y", attemptId: "a-1" }));
+    const { client } = renderFlow();
+    expect((await screen.findByTestId("hypium-arriving")).textContent).toBe("Your Hypium is on its way. This updates by itself.");
+    await waitFor(() => expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("until your Hypium arrives"), S);
+    expect(screen.queryByTestId("out-of-credits-offer")).toBeNull();
+    credits = 20;
+    await act(async () => { await client.invalidateQueries({ queryKey: pictureKeys.everyOptions }); hypiumArrived(); });
+    expect(screen.queryByTestId("hypium-arriving")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("ai-picture-cost").textContent).toContain("19 Hy left after"), S);
+  });
+
+  it("out of Hypium with nothing on its way still offers more", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? options({ credits: 0 }) : undefined));
+    renderFlow();
+    expect(await screen.findByTestId("out-of-credits-offer", undefined, S)).toBeTruthy();
+    expect(screen.queryByTestId("hypium-arriving")).toBeNull();
   });
 
   it("says how long it usually takes only when the chosen look's engine is measured, and never carries one look's time to another", async () => {

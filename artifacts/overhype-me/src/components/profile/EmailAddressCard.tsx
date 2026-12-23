@@ -9,6 +9,7 @@ import { AlertTriangle, Mail, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SignInAgainDialog, reSignInWithProvider } from "@/components/account/SignInAgainDialog";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
+import { useProviderSignIn } from "@/hooks/use-provider-sign-in";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { resendVerification } from "@/lib/resendVerification";
@@ -181,6 +182,7 @@ export function EmailAddressCard({ profile, onAccountChanged }: { profile: UserP
   /** Shown when this session's sign-in no longer confirms a change: how to confirm it. */
   const [confirm, setConfirm] = useState<{ providers: Provider[]; hasPassword: boolean } | null>(null);
   const { allowLeave } = useUnsavedChanges();
+  const providerSignIn = useProviderSignIn({ signedIn: true });
   const [status, setStatus] = useSaveStatus(8000);
   const [resendStatus, setResendStatus] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -279,9 +281,11 @@ export function EmailAddressCard({ profile, onAccountChanged }: { profile: UserP
   }
 
   function confirmWithProvider(provider: Provider) {
-    rememberPending({ accountId: profile.id, email: draft.trim() });
-    allowLeave();
-    reSignInWithProvider(provider, reauthReturnTo());
+    providerSignIn.start(provider, () => {
+      rememberPending({ accountId: profile.id, email: draft.trim() });
+      allowLeave();
+      reSignInWithProvider(provider, reauthReturnTo());
+    }, true);
   }
 
   function confirmWithPassword() {
@@ -381,6 +385,7 @@ export function EmailAddressCard({ profile, onAccountChanged }: { profile: UserP
           description={<>To change your email to <strong className="break-all text-foreground">{draft.trim()}</strong>, confirm it's you.</>}
           providers={confirm?.providers ?? []}
           onProvider={confirmWithProvider}
+          providerSignIn={providerSignIn}
           password={confirm?.hasPassword ? { value: password, onChange: setPassword, submitLabel: "Sign in and send the link", onSubmit: confirmWithPassword } : null}
           busy={saving}
           error={status.kind === "failed" ? status.message : undefined}

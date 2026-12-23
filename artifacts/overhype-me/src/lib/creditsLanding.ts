@@ -3,16 +3,13 @@
  * @subsystem frontend-shell
  */
 import { useEffect } from "react";
+import { CREDITS_TARGET_ID, PRICING_PATH } from "@/lib/pricingRoute";
 
-/** The element id the pricing page gives the credit-pack offer. */
-export const CREDITS_TARGET_ID = "credits";
-
-/** Where every "get more credits" action leads: the credit pack on the pricing page. */
-export const CREDITS_HREF = `/pricing#${CREDITS_TARGET_ID}`;
+export { CREDITS_TARGET_ID };
 
 /** True when the URL is the credits destination; the app's top reset yields for it. */
 export function isCreditsArrival(pathname: string, hash: string): boolean {
-  return pathname === "/pricing" && hash === `#${CREDITS_TARGET_ID}`;
+  return pathname === PRICING_PATH && hash === `#${CREDITS_TARGET_ID}`;
 }
 
 // Wouter announces its own navigations as window events of these names
