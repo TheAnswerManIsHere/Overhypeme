@@ -13,6 +13,16 @@
 
 ---
 
+### 2026-12-22 · Nobody signed in meets a CAPTCHA (Issue #1566, walk item W32)
+
+- **Decision:** the challenge is asked once, at sign-up. A finished account never meets one again: not on a comment, the contact form or a legal report. Signed-out visitors still meet it on those two forms and when sharing by email. "No CAPTCHAs when you comment" leaves Legendary's perks, and the `comment_captcha_bypass` feature goes.
+- **Why:** David, Q4: 1: *"drop the captcha for everyone signed in."* A paid perk that removes an annoyance is an annoyance for everyone else.
+- **What protects comments instead:** a verified email and a finished account, review of a new member's first comments, the automatic screen, and 5 comments in 10 minutes and 30 a day. The contact form and legal reports keep their hourly limits.
+- **Taken on the agent's recommendation:** "signed in" means sign-up is finished. An account part-way through sign-up hasn't passed the challenge yet, so it still meets one on the contact form.
+- **Supersedes:** the CAPTCHA half of Q2: 1 on Issue #1447 (2026-12-02).
+- **Reference:** `artifacts/api-server/src/lib/captcha.ts` (`passedPersonCheck`); [`accounts-and-auth.md`](./accounts-and-auth.md).
+- **Revisit if:** finished accounts are used to post spam at a rate the limits and the review don't hold.
+
 ### 2026-12-22 · A finished sign-up lands on the home page (Issue #2104)
 
 - **Decision:** when set-up ends, a new member lands on the home page, not their profile. A sign-up that started from a page still returns to that page (Issue #1203, Q6). A confirmed change of email address goes back to the profile, where it was made.

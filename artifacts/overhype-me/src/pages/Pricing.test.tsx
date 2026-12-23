@@ -335,7 +335,7 @@ describe("Pricing — the copy", () => {
     expect(screen.getByTestId("pricing-free-line").textContent).toMatch(/first one is free/);
     const text = document.body.textContent!;
     for (const retired of [/higher limits/i, /avatar/i, /AI picture/i]) expect(text).not.toMatch(retired);
-    expect(text).toContain("No CAPTCHAs when you comment");
+    expect(text, "nobody signed in meets one, so it is no perk").not.toContain("CAPTCHA");
     // Advertised again since Q46 (Phase 17, increment 5): no ads, and the daily meme limit, stated from the enforced one.
     expect(text).toContain("No ads");
     expect(text).toContain("Save up to 200 memes a day");

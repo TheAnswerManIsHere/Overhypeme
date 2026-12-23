@@ -1157,9 +1157,9 @@ having skipped [onboarding](#onboarding).
 
 The paid tier: Hypium (every month on Monthly, up front on Annual) and the
 perks Pricing lists from `LEGENDARY_PERKS`: no Overhype.me watermark on memes
-and Overhypes, private memes and Overhypes, a monthly [redo](#redo), a higher daily meme save limit, no
-ads, and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
-email is free for everyone). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
+and Overhypes, private memes and Overhypes, a monthly [redo](#redo), a higher daily meme save limit, and no
+ads (David, Q2: 1 on #1447; the Fact of the Day
+email is free for everyone, and nobody signed in meets a CAPTCHA since 2026-12-22). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in
 launch Phase 4; Phase 7 brings AI pictures back on Hypium (then called credits), which anyone can
 buy and membership adds with every payment: [product strategy](./product-strategy.md#what-is-paid).)

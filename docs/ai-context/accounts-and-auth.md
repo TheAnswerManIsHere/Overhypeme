@@ -237,14 +237,14 @@ the server enforces it:
   which the shell would do anyway (`setupRedirectFor`, state `unonboarded`).
 - **The challenge is Cloudflare Turnstile** (launch Phase 5, increment 1,
   replacing hCaptcha): `artifacts/api-server/src/lib/captcha.ts` verifies the token server-side for
-  every challenge-gated route — onboarding, a comment, tokenizing a fact
-  for submission (an onboarded account skips that one, below), a share by
-  email (only a request with no valid session is challenged,
-  `routes/share.ts:239-241`), the contact form (`routes/support.ts:101`) and
-  a legal report (`routes/reports.ts:139`) —
-  with a 10-second siteverify timeout that fails closed. With no
+  every challenge-gated route. **Nobody signed in meets one** once set-up is
+  finished (David, 2026-12-22, [`decisions.md`](./decisions.md)): it is asked
+  at onboarding, and of anyone without a finished account when they tokenize a
+  fact, use the contact form or send a legal report (`passedPersonCheck`), and
+  of a request with no valid session when it shares by email
+  (`routes/share.ts`). It runs with a 10-second siteverify timeout that fails closed. With no
   secret configured it fails closed in production and skips with a warning
-  elsewhere. The comment challenge mounts only once someone starts writing.
+  elsewhere.
   The live site needs `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY`;
   without them no account can finish onboarding.
 - **`captcha_verified` is no longer read or written** (plan S23): the

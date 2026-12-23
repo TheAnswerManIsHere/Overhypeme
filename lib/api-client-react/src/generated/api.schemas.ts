@@ -563,7 +563,6 @@ export interface AddCommentRequest {
    * @maxLength 2000
    */
   text: string;
-  captchaToken: string;
 }
 
 /**

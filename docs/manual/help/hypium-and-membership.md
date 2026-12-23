@@ -41,7 +41,6 @@ It also gives you:
 - Max it: a sharper version of your Overhypes and memes, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
 - Save up to 200 memes a day <!-- tuning-ok -->
 - No ads
-- No CAPTCHAs when you comment
 <!-- /derived -->
 
 ## How do I cancel or change my membership?

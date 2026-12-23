@@ -11,6 +11,9 @@
  * (Cloudflare, "Validate the token"), so a caller verifies at the moment of the
  * action it protects and never caches the answer.
  *
+ * Nobody signed in meets a challenge (David, 2026-12-22, decisions.md): an
+ * account that finished set-up passed one there. `passedPersonCheck` is that rule.
+ *
  * @purpose Server-side Cloudflare Turnstile verification shared by every captcha-gated route; with no secret configured it fails closed when NODE_ENV is production and skips with a warning otherwise, a narrower test than isProductionEnv (#700).
  * @subsystem security
  */
@@ -58,4 +61,14 @@ export async function verifyCaptcha(token: string, remoteIp?: string): Promise<b
     logger.warn({ err }, "[captcha] Turnstile siteverify unreachable");
     return false;
   }
+}
+
+/**
+ * Whether a person is behind this request: a signed-in account that finished
+ * set-up passed the challenge there and is never asked again; anyone else needs
+ * a fresh token. An account part-way through sign-up has not passed it yet.
+ */
+export async function passedPersonCheck(user: { onboardingCompleted?: boolean | null } | null | undefined, token: unknown, remoteIp?: string): Promise<boolean> {
+  if (user?.onboardingCompleted) return true;
+  return typeof token === "string" && token !== "" && (await verifyCaptcha(token, remoteIp));
 }
