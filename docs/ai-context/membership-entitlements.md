@@ -935,7 +935,9 @@ no `from`, and ends as it always did: a membership on Profile, a pack on Pricing
   sign-in that leads back to the same page, until they leave that page. There they open in place of an unfinished one the
   account already had, which comes back once the newer is sent, within its own day. A second tab that a purchase finishes in is told which tab holds the
   writing, never what it says, and "Check your email" asks for the first tab to be kept open. No password or
-  challenge is kept. A counter-notice's one-use token is held on its own, in the tab only (`use-held-link-token.ts`).
+  challenge is kept. A counter-notice's one-use token is held on its own, in the
+  tab only, while the member is on the way through Pricing, a checkout or a sign-in; on any other page it is gone
+  (`use-held-link-token.ts`).
 - **Each fact has one unsent comment,** whether it is opened from a card or on the fact's page, and the page draws one box
   for it. The fact page is built afresh for each fact, so going straight between two carries nothing across.
 - **A comment opened from a card** opens again on that card; on the Facts page its fact comes first when the list no longer

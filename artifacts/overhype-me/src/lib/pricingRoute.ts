@@ -82,6 +82,14 @@ export function checkoutDestination(value: unknown): string | null {
   return safe && new URL(safe, "http://localhost").pathname === CHECKOUT_PATH ? safe : null;
 }
 
+/** The page behind a Pricing or checkout address; null for any other, or when it carries none. */
+export function behindPurchase(value: unknown): string | null {
+  const safe = getSafeReturnTo(value);
+  if (!safe) return null;
+  const { pathname, search } = new URL(safe, "http://localhost");
+  return pathname === PRICING_PATH || pathname === CHECKOUT_PATH ? returnFromSearch(search) : null;
+}
+
 /**
  * Backing out of a purchase's sign-in: Pricing, still leading back to the page
  * the buyer came from. The checkout itself would only ask them to sign in again.

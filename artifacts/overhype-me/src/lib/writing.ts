@@ -4,7 +4,7 @@
  */
 import { keepingStopped } from "@/lib/keeping";
 import { stableSerialize, type LoadedDraft, type StorageAdapter } from "@/lib/form-draft-storage";
-import { checkoutDestination, placeToReturn, returnFromSearch } from "@/lib/pricingRoute";
+import { behindPurchase, placeToReturn } from "@/lib/pricingRoute";
 
 const PREFIX = "overhype.writing.";
 const DRAFT = `${PREFIX}draft.`;
@@ -22,7 +22,7 @@ const KEEP_MS = 24 * 60 * 60 * 1000;
 const GUEST = "guest";
 
 export type WritingStore = "tab" | "browser";
-interface Kept { savedAt: number; page: string; value: unknown }
+interface Kept { savedAt: number; page: string; value: unknown; passing?: true }
 
 const storeOf = (s: WritingStore): Storage => (s === "tab" ? window.sessionStorage : window.localStorage);
 const here = () => window.location.pathname;
@@ -47,14 +47,16 @@ export interface WritingPlace {
   /** Null when signed out. Never read or written before this is known. */
   userId: string | null;
   store: WritingStore;
-  /** Words written signed out take the place of the account's own: whether those come back once the newer are sent. */
-  keepReplaced?: boolean;
+  /** Good for this journey only, as an emailed link's token is: gone on any page that is neither its own nor on the way, and never brought back once replaced. */
+  passing?: boolean;
 }
 
 /** A `useFormDraft` store, one for each time the form is opened. Saving throws when the browser refuses, so the member can be asked before leaving. */
-export function writingAdapter<T>({ form, userId, store: which, keepReplaced = true }: WritingPlace): StorageAdapter<T> {
+export function writingAdapter<T>({ form, userId, store: which, passing = false }: WritingPlace): StorageAdapter<T> {
   const keyFor = (owner: string) => `${DRAFT}${owner}.${form}`;
   const key = keyFor(userId ?? GUEST);
+  /** Taken now: by the last save the member may be on another page already. */
+  const page = here();
   const mine = which === "browser" && userId ? `${MINE}${userId}.${form}` : null;
   /** The account's own words that others, written signed out, took the place of. */
   const replaced = `${key}~replaced`;
@@ -83,7 +85,7 @@ export function writingAdapter<T>({ form, userId, store: which, keepReplaced = t
         const guest = userId ? read(store, keyFor(GUEST)) : null;
         if (guest && guest.page === signInLeadsTo()) {
           quietly(() => {
-            if (own && keepReplaced && stableSerialize(own.value) !== stableSerialize(guest.value)) store.setItem(replaced, JSON.stringify(own));
+            if (own && !passing && stableSerialize(own.value) !== stableSerialize(guest.value)) store.setItem(replaced, JSON.stringify(own));
             try { take(store, guest); } catch (refused) { store.removeItem(replaced); throw refused; }
             store.removeItem(keyFor(GUEST));
           }, undefined);
@@ -102,27 +104,26 @@ export function writingAdapter<T>({ form, userId, store: which, keepReplaced = t
     save(value: T): number {
       const savedAt = Date.now();
       if (keepingStopped()) return savedAt;
-      const kept = stableSerialize({ savedAt, page: here(), value } satisfies Kept);
+      const kept = stableSerialize({ savedAt, page, value, ...(passing && { passing }) } satisfies Kept);
       storeOf(which).setItem(key, kept);
       if (mine) window.sessionStorage.setItem(mine, kept);
       last = stableSerialize(value);
-      if (which === "tab") sayWhere(savedAt);
+      if (which === "tab") sayWhere(page, savedAt);
       return savedAt;
     },
     clear(): void {
       quietly(() => { remove(storeOf(which), key); }, undefined);
       if (mine) quietly(() => { remove(window.sessionStorage, mine); }, undefined);
-      if (which === "tab") quietly(() => { if (whereIsIt()?.tab === thisTab() && !draftKeys(window.sessionStorage).some((k) => read(window.sessionStorage, k)?.page === here())) window.localStorage.removeItem(WHERE); }, undefined);
+      if (which === "tab") quietly(() => { const where = whereIsIt(); if (where?.tab === thisTab() && where.page === page && !draftKeys(window.sessionStorage).some((k) => read(window.sessionStorage, k)?.page === page)) window.localStorage.removeItem(WHERE); }, undefined);
     },
   };
 }
 
 // ── Through a sign-in ────────────────────────────────────────────────
 
-/** The sign-in page says where it leads: `from`, or the page behind the checkout it is part of. */
+/** The sign-in page says where it leads: `from`, or the page behind the Pricing or checkout it came from. */
 export function noteSignInLeadsTo(from: string | null): void {
-  const checkout = checkoutDestination(from);
-  const place = checkout ? returnFromSearch(new URL(checkout, "http://localhost").search) : placeToReturn(from);
+  const place = behindPurchase(from) ?? placeToReturn(from);
   quietly(() => {
     if (place) window.sessionStorage.setItem(LEADS_TO, new URL(place, "http://localhost").pathname);
     else window.sessionStorage.removeItem(LEADS_TO);
@@ -132,7 +133,19 @@ export function noteSignInLeadsTo(from: string | null): void {
 /** Where a sign-in goes through. On any other page it leads nowhere any more: given up, still signed out, or over, once signed in and gone from the page it led to. */
 const ON_THE_WAY = /^\/(login|signup|sign-in|check-email|verify-email|forgot-password|reset-password|onboard|account|invite|pricing|checkout)(\/|$)/;
 export function noteSignInOver(path: string, signedIn: boolean): void {
-  if (!ON_THE_WAY.test(path) && !(signedIn && path === signInLeadsTo())) quietly(() => window.sessionStorage.removeItem(LEADS_TO), undefined);
+  if (!isOnTheWay(path) && !(signedIn && path === signInLeadsTo())) quietly(() => window.sessionStorage.removeItem(LEADS_TO), undefined);
+}
+
+/** Whether `path` is on the way through Pricing, a checkout or a sign-in. */
+export const isOnTheWay = (path: string): boolean => ON_THE_WAY.test(path);
+
+/** The member is on `path`: whatever was good for one journey only has ended, unless this is its page or on the way. */
+export function endPassing(path: string): void {
+  if (isOnTheWay(path)) return;
+  quietly(() => {
+    const store = window.sessionStorage;
+    for (const key of draftKeys(store)) { const k = read(store, key); if (k?.passing && k.page !== path) store.removeItem(key); }
+  }, undefined);
 }
 
 const signInLeadsTo = (): string | null => quietly(() => window.sessionStorage.getItem(LEADS_TO), null);
@@ -170,8 +183,8 @@ function whereIsIt(): Where | null {
   const w = JSON.parse(window.localStorage.getItem(WHERE) ?? "null") as Partial<Where> | null;
   return w && typeof w.page === "string" && typeof w.tab === "string" && typeof w.at === "number" && Date.now() - w.at < KEEP_MS ? (w as Where) : null;
 }
-function sayWhere(at: number): void {
-  quietly(() => window.localStorage.setItem(WHERE, JSON.stringify({ page: here(), tab: thisTab(), at } satisfies Where)), undefined);
+function sayWhere(page: string, at: number): void {
+  quietly(() => window.localStorage.setItem(WHERE, JSON.stringify({ page, tab: thisTab(), at } satisfies Where)), undefined);
 }
 
 /** A purchase brought this tab to `address`. */

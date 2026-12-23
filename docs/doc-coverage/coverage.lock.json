@@ -1369,9 +1369,9 @@
       "sources": {
         "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser": "9fe70d628128c1e4df903075f78c196d8959596d4cf4e4e77372b85bf4897d0e",
         "artifacts/overhype-me/src/lib/makingDrafts.ts": "4e711bb3a9cb73afc372682b45c0ed2b78ee04e9b7d046cd8f7ae9b2d74d3473",
-        "artifacts/overhype-me/src/lib/pricingRoute.ts": "b095a91b7bf3bf2284b6d63babeee154fc9658369ca248acc1ce30935453591f",
+        "artifacts/overhype-me/src/lib/pricingRoute.ts": "6873efd7d2445d8f0f5b6fa40a0efeb7b1ce5fb70ffd6a9c4aac2b9bfc5b91a9",
         "artifacts/overhype-me/src/lib/refusedPhotos.ts": "e7062004d41255ed7eecf15eac8e5cd84490a6c46469ac8df47744098312d500",
-        "artifacts/overhype-me/src/lib/writing.ts": "ac995a2e82ce1acf26638417bdcddd9d5e6fd236856dbb09fcfdf57af126554a"
+        "artifacts/overhype-me/src/lib/writing.ts": "d9ec423b234234d39722e661f7588f0ecb32ccf7e80c343097be538f778a2921"
       }
     },
     "help/hypium-and-membership.md#What is Hypium?": {

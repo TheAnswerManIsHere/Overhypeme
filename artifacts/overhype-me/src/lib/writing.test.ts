@@ -29,6 +29,7 @@ describe("words being written", () => {
   it.each([
     ["the checkout of a purchase begun there", "/checkout?price=p&attempt=a&from=%2Fsupport%3Flink%3Dx"],
     ["the page itself", "/support"],
+    ["Pricing opened from it", "/pricing?from=%2Fsupport"],
   ])("written signed out, follow a sign-in that leads back through %s", (_, from) => {
     void support(null).save("a guest's");
     noteSignInLeadsTo(from);
@@ -39,7 +40,7 @@ describe("words being written", () => {
     expect(load("b")).toBeNull();
   });
 
-  it.each([null, "/library", "/checkout?price=p&attempt=a&from=%2Freport"])("written signed out, are gone after a sign-in that leads to %s", (from) => {
+  it.each([null, "/library", "/pricing", "/pricing?from=%2Freport", "/checkout?price=p&attempt=a&from=%2Freport"])("written signed out, are gone after a sign-in that leads to %s", (from) => {
     for (const store of ["tab", "browser"] as const) {
       void support(null, store).save("a guest's");
       noteSignInLeadsTo("/support");
@@ -97,6 +98,28 @@ describe("words being written", () => {
     expect(Object.values({ ...sessionStorage }).join()).toContain("about meme 1");
     moved("/m/abc"); moved("/report");
     expect(writingAdapter<string>({ form: "report.meme.1", userId: "a", store: "tab" }).load()).toBeNull();
+  });
+
+  it("the last save is the page's they were written on, though the member is already on the next one", () => {
+    const open = support(null);
+    void open.save("a long messag");
+    at("/login");
+    void open.save("a long message");
+    noteSignInLeadsTo("/support");
+    settleGuestWriting();
+    expect(load("a")).toBe("a long message");
+    at("/support");
+    const signedIn = support("a");
+    void signedIn.load();
+    at("/pricing");
+    void signedIn.save("a longer message");
+    inAnotherTab(() => { at("/support"); noteCameBackTo("/support"); expect(writingIsElsewhere()).toBe(true); });
+    at("/report");
+    void writingAdapter<string>({ form: "report.x", userId: "a", store: "tab" }).clear();
+    inAnotherTab(() => { at("/support"); noteCameBackTo("/support"); expect(writingIsElsewhere(), "an empty form elsewhere leaves the note").toBe(true); });
+    at("/pricing");
+    void signedIn.clear();
+    inAnotherTab(() => { at("/support"); noteCameBackTo("/support"); expect(writingIsElsewhere(), "sent").toBe(false); });
   });
 
   it("private writing never leaves its tab, and only a tab a purchase brought to its page is told where it is", () => {

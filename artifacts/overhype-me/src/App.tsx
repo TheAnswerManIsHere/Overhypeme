@@ -20,7 +20,7 @@ import { MemberHelpHost } from "@/components/help/MemberHelpContext";
 import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
 import { useSignedOutElsewhere } from "@/hooks/use-sign-out";
-import { noteSignInOver, settleGuestWriting } from "@/lib/writing";
+import { endPassing, noteSignInOver, settleGuestWriting } from "@/lib/writing";
 import { AnalyticsNoticeHost } from "@/components/welcome/AnalyticsNoticeHost";
 import { PendingActionRunner, ShareLinkResolver, useIdentityGate } from "@/hooks/use-identity-gate";
 import { claimPictureHandoffs, clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
@@ -121,6 +121,7 @@ function AuthProfileSync() {
   const prevAuthRef = useRef<boolean | null>(null);
   useSignedOutElsewhere();
   const [location] = useLocation();
+  useEffect(() => { endPassing(location); }, [location]);
   // Away from a sign-in's way: one given up, or done with, leads nowhere any more, and what it covered goes (lib/writing.ts).
   useEffect(() => {
     if (status !== "resolved") return;
