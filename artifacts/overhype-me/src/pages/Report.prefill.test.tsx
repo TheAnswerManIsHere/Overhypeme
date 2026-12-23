@@ -5,7 +5,7 @@
  * @subsystem community
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import Report from "./Report";
 
 let search = "";
@@ -43,6 +43,26 @@ describe("Report prefill", () => {
     expect(screen.getByDisplayValue("member@example.test")).toBeTruthy();
     const signature = screen.getByText(/Signature: type your full name/).parentElement!.querySelector("input")!;
     expect(signature.value).toBe("");
+  });
+
+  it("a name or email changed on its own comes back, signed in or out; what the page filled in is nothing kept", async () => {
+    const settled = () => act(async () => { await Promise.resolve(); });
+    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "copyright" }).toString();
+    const field = (kind: "name" | "email") => document.querySelector<HTMLInputElement>(`input[autocomplete="${kind}"]`)!;
+    for (const who of [{ id: "u1", firstName: "David", lastName: "Franklin", displayName: "Dave", email: "member@example.test" }, null]) {
+      for (const kind of ["name", "email"] as const) {
+        authUser = who; sessionStorage.clear();
+        const untouched = render(<Report />); await settled(); untouched.unmount();
+        expect(Object.keys(sessionStorage).some((k) => k.includes(".draft."))).toBe(false);
+        const first = render(<Report />); await settled();
+        fireEvent.change(field(kind), { target: { value: "typed" } });
+        first.unmount();
+        const second = render(<Report />); await settled();
+        expect(field(kind).value, `${kind}, ${who ? "in" : "out"}`).toBe("typed");
+        second.unmount();
+      }
+    }
+    sessionStorage.clear();
   });
 
   it("falls back to the display name, and leaves a signed-out visitor's fields empty", () => {

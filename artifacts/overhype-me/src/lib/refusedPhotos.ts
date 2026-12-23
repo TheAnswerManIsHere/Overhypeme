@@ -2,6 +2,7 @@
  * @purpose A photo the daily upload limit refused, kept on this device for a day with its framing (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), so it can be tried again after the upgrade without being chosen again: per account and per form it was for. Never sent anywhere by being kept. Signing out removes every one.
  * @subsystem studio
  */
+import { keepingStopped } from "@/lib/keeping";
 import type { CropView } from "@/lib/photo-crop";
 
 const DB = "overhype-photos";
@@ -38,7 +39,7 @@ export async function keepRefusedPhoto(userId: string, form: string, photo: Refu
   try {
     const { file, framing } = photo;
     const kept: Kept = { key: keyOf(userId, form), at: Date.now(), blob: file, name: file.name, type: file.type, framing };
-    await within("readwrite", (s) => asked(s.put(kept)));
+    await within("readwrite", async (s) => { if (!keepingStopped()) await asked(s.put(kept)); });
     return true;
   } catch {
     return false;

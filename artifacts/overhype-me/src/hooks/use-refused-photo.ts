@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useWriter } from "@/hooks/use-writer";
 import { readFailure } from "@/lib/failure-copy";
 import { registerWork } from "@/lib/leavingWork";
 import type { CropView } from "@/lib/photo-crop";
@@ -21,8 +22,8 @@ export interface RefusedPhotoHold {
 }
 
 export function useRefusedPhoto(form: string): RefusedPhotoHold {
-  const { user, isLoading } = useAuth();
-  const userId = user?.id ?? null;
+  const { isLoading } = useAuth();
+  const userId = useWriter();
   const [waiting, setWaiting] = useState<RefusedPhoto | null>(null);
   const [known, setKnown] = useState(false);
   const touched = useRef(false);

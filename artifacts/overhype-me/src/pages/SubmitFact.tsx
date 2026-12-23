@@ -151,6 +151,8 @@ export default function SubmitFact() {
     : null;
   const identicalShown: DuplicateMatch | null = (identical && identical.forTemplate === template ? identical : null) ?? exactPreview;
 
+  /** The preview being made; none once it is discarded, whose answer then changes nothing. */
+  const converting = useRef<AbortController | null>(null);
   async function handleTokenize() {
     if (rawText.length < 10) return;
     if (!captchaToken && !isCaptchaVerified) return;
@@ -159,6 +161,8 @@ export default function SubmitFact() {
     clearDuplicate();
     const sanitizedText = rawText.replace(/[{}]/g, "");
     const controller = new AbortController();
+    converting.current = controller;
+    const discarded = () => converting.current !== controller;
     const abortTimer = setTimeout(() => controller.abort(), 35_000);
     try {
       const tokenizeBody: Record<string, unknown> = { text: sanitizedText };
@@ -171,6 +175,7 @@ export default function SubmitFact() {
         signal: controller.signal,
       });
       const data = (await r.json().catch(() => ({}))) as { template?: string };
+      if (discarded()) return;
       if (!r.ok || !data.template) {
         setTokenizeError(failureCopy(failureOf(r.status, data), TOKENIZE_FAILED));
         return;
@@ -181,6 +186,7 @@ export default function SubmitFact() {
       window.scrollTo({ top: 0, behavior: scrollBehavior() });
       void fetchHashtagSuggestions(data.template);
     } catch (err) {
+      if (discarded()) return;
       if (err instanceof Error && err.name === "AbortError") {
         setTokenizeError("That took too long. Try again.");
       } else {
@@ -188,7 +194,7 @@ export default function SubmitFact() {
       }
     } finally {
       clearTimeout(abortTimer);
-      setTokenizing(false);
+      if (!discarded()) setTokenizing(false);
     }
   }
 
@@ -280,6 +286,9 @@ export default function SubmitFact() {
   };
 
   const handleStartOver = () => {
+    converting.current?.abort();
+    converting.current = null;
+    setTokenizing(false);
     draft.clear();
     setRawText("");
     setTemplate("");

@@ -19,7 +19,8 @@ import { IdentityAsk } from "@/components/welcome/IdentityAsk";
 import { MemberHelpHost } from "@/components/help/MemberHelpContext";
 import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
-import { settleGuestWriting } from "@/lib/writing";
+import { useSignedOutElsewhere } from "@/hooks/use-sign-out";
+import { noteSignInGivenUp, settleGuestWriting } from "@/lib/writing";
 import { AnalyticsNoticeHost } from "@/components/welcome/AnalyticsNoticeHost";
 import { PendingActionRunner, ShareLinkResolver, useIdentityGate } from "@/hooks/use-identity-gate";
 import { claimPictureHandoffs, clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
@@ -116,8 +117,12 @@ function AuthProfileSync() {
   // A page loaded from a shared link counts one open (launch Phase 13, increment 1).
   useEffect(() => { reportShareOpen(); }, []);
 
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, status, user } = useAuth();
   const prevAuthRef = useRef<boolean | null>(null);
+  useSignedOutElsewhere();
+  const [location] = useLocation();
+  // Signed out, for certain, and not on a sign-in's way: one begun earlier leads nowhere any more (lib/writing.ts).
+  useEffect(() => { if (status === "resolved" && !isAuthenticated) noteSignInGivenUp(location); }, [status, isAuthenticated, location]);
 
   // Keep Sentry's user scope in sync with the auth state: the account id only
   // (launch Phase 14, increment 2; the Privacy page describes it).

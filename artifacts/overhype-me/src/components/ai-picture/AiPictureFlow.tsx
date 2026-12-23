@@ -25,7 +25,7 @@ import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useWriter } from "@/hooks/use-writer";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
@@ -170,7 +170,7 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
 
 function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
-  const userId = useAuth().user?.id ?? null;
+  const userId = useWriter();
 
   // Unfinished work comes back as it was left (PLAN_UPGRADE_RETURN.md). An address naming one Overhype
   // to follow opens on that instead, and leaves the work where it is.

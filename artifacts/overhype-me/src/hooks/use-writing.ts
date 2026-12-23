@@ -4,6 +4,7 @@
  */
 import { useMemo } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useWriter } from "@/hooks/use-writer";
 import { useFormDraft, type UseFormDraftResult } from "@/hooks/use-form-draft";
 import { writingAdapter, type WritingStore } from "@/lib/writing";
 
@@ -22,8 +23,8 @@ export interface UseWritingOptions<T> {
 }
 
 export function useWriting<T>({ form, value, isEmpty, onRestore, enabled, ready = true, store = "tab" }: UseWritingOptions<T>): UseFormDraftResult {
-  const { user, isLoading } = useAuth();
-  const userId = user?.id ?? null;
+  const { isLoading } = useAuth();
+  const userId = useWriter();
   const adapter = useMemo(() => writingAdapter<T>({ form, userId, store }), [form, userId, store]);
   return useFormDraft<T>({ value, adapter, isEmpty, onRestore, enabled, ready: ready && !isLoading, keepOnLeave: true });
 }

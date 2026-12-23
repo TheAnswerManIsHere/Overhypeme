@@ -210,6 +210,37 @@ export function useFormDraft<T>(opts: UseFormDraftOptions<T>): UseFormDraftResul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  const restoredRef = useRef(restored);
+  restoredRef.current = restored;
+  /** Save now if there is anything not saved yet; false when the store refused it. */
+  const keepNow = useCallback((): boolean | Promise<boolean> => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = null;
+    const { adapter, isEmpty, enabled: on = true } = optsRef.current;
+    const v = valueRef.current;
+    const snap = serializeRef.current(v);
+    if (!restoredRef.current || !on || snap === lastPersistedSnapshotRef.current) return true;
+    lastScheduledSnapshotRef.current = null;
+    if (isEmpty?.(v)) { void adapter.clear(); return true; }
+    try {
+      const saved = adapter.save(v);
+      if (typeof saved === "number") { lastPersistedSnapshotRef.current = snap; return true; }
+      return saved.then(() => { lastPersistedSnapshotRef.current = snap; return true; }, () => false);
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // The store changed under an open form: someone signed in where nobody was. Its words are theirs, and kept nowhere yet.
+  const keptIn = useRef(opts.adapter);
+  useEffect(() => {
+    if (!keepOnLeave || keptIn.current === opts.adapter) return;
+    keptIn.current = opts.adapter;
+    if (!restoredRef.current) return;
+    lastPersistedSnapshotRef.current = null;
+    if (!optsRef.current.isEmpty?.(valueRef.current)) void keepNow();
+  }, [opts.adapter, keepOnLeave, keepNow]);
+
   // Debounced autosave on content change.
   useEffect(() => {
     if (!restored || !enabled || manualDirty === false) {
@@ -232,27 +263,6 @@ export function useFormDraft<T>(opts: UseFormDraftOptions<T>): UseFormDraftResul
       void flush();
     }, debounceMs);
   }, [snapshot, enabled, manualDirty, restored, debounceMs, flush]);
-
-  const restoredRef = useRef(restored);
-  restoredRef.current = restored;
-  /** Save now if there is anything not saved yet; false when the store refused it. */
-  const keepNow = useCallback((): boolean | Promise<boolean> => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = null;
-    const { adapter, isEmpty, enabled: on = true } = optsRef.current;
-    const v = valueRef.current;
-    const snap = serializeRef.current(v);
-    if (!restoredRef.current || !on || snap === lastPersistedSnapshotRef.current) return true;
-    lastScheduledSnapshotRef.current = null;
-    if (isEmpty?.(v)) { void adapter.clear(); return true; }
-    try {
-      const saved = adapter.save(v);
-      if (typeof saved === "number") { lastPersistedSnapshotRef.current = snap; return true; }
-      return saved.then(() => { lastPersistedSnapshotRef.current = snap; return true; }, () => false);
-    } catch {
-      return false;
-    }
-  }, []);
 
   // Leaving: a form that keeps its work saves it; any other drops a save still waiting.
   useEffect(() => {

@@ -222,10 +222,13 @@ export default function Onboard() {
   const [framing, setFraming] = useState<CropView | null>(null);
   const framed = useRef<CropView | null>(null);
   const [completedWithPhoto, setCompletedWithPhoto] = useState(false);
+  /** The photo whose editor the page opened, not they: if it cannot be shown, it waits for them. */
+  const byItself = useRef<File | null>(null);
   useEffect(() => {
     if (!completedWithPhoto || !held.known) return;
     setCompletedWithPhoto(false);
     if (!held.waiting) { finish(); return; }
+    byItself.current = held.waiting.file;
     setFraming(held.waiting.framing);
     setPhotoSource(held.waiting.file);
     setStep("photo");
@@ -435,6 +438,7 @@ export default function Onboard() {
 
   /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
   async function handlePhotoUndecodable(file: File) {
+    if (byItself.current === file) { byItself.current = null; setPhotoSource(null); return; }
     if (canSendUnframed(file)) {
       if (!isReadOnlyNow()) await savePhoto(() => uploadUnframed(file));
       else noteReadOnlyRefusal();
@@ -533,7 +537,10 @@ export default function Onboard() {
             onChange={handlePhotoPicked}
           />
 
-          {photoSource && photoError && <LimitOffer failure={photoFailure} className="justify-center" />}
+          {photoError && <LimitOffer failure={photoFailure} className="justify-center" />}
+          {!photoSource && !photoUploading && (
+            <RefusedPhotoRetry photo={held.waiting} className="justify-center" onRetry={(p) => { byItself.current = null; setPhotoError(""); setFraming(p.framing); setPhotoSource(p.file); }} />
+          )}
           {photoSource ? (
             <PhotoCropEditor
               file={photoSource}

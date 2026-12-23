@@ -74,8 +74,11 @@ export default function Support() {
 
   // A signed-in member's address is the default; they can change it.
   const userEmail = (user as { email?: string | null } | null)?.email ?? "";
+  const filledEmail = useRef("");
   useEffect(() => {
-    if (userEmail) setEmail((current) => current || userEmail);
+    if (!userEmail) return;
+    filledEmail.current = userEmail;
+    setEmail((current) => current || userEmail);
   }, [userEmail]);
 
   // Kept in this tab while they are on Pricing or signing in. A link that opened the form with words of its own is its own message.
@@ -83,7 +86,7 @@ export default function Support() {
   const writing = useWriting({
     form: opened.link ? `support.${opened.link}` : "support",
     value: { email, category, message },
-    isEmpty: (v) => v.message === opened.link && v.category === categoryFrom(search),
+    isEmpty: (v) => v.message === opened.link && v.email === filledEmail.current && v.category === categoryFrom(search),
     enabled: outcome?.kind !== "sent",
     onRestore: (v) => { setEmail(v.email); setCategory(v.category); setMessage(v.message); },
   });

@@ -942,7 +942,14 @@ no `from`, and ends as it always did: a membership on Profile, a pack on Pricing
   out. It is never tried by itself. Set-up's photo step comes back through `photo=waiting` in its address.
 - **Leaving for Pricing** (`src/lib/leavingWork.ts`) saves everything open first and asks before anything the device
   refuses to keep is lost. Profile's own question then covers only a typed password.
-- **Signing out** removes all of it, for every account in the browser (`useForgetThisBrowser`).
+- **An open page belongs to the last account known on it.** Another account found signed in, from another tab, is never
+  published there: the auth provider loads the page afresh, and each form saves its last words as the first account's as it
+  goes. A session that lapses changes nothing: the words stay, and are kept as that account's (`use-writer.ts`). Where
+  nobody was signed in, words on an open page become whoever signs in's.
+- **What is sent or thrown away takes only itself.** Two tabs on one comment or fact each get their own words back.
+- **Signing out** removes all of it, for every account in the browser (`useForgetThisBrowser`). Keeping stops first, for
+  good, so nothing waiting puts any of it back, and the browser's other tabs are told to do the same
+  (`src/lib/keeping.ts`).
 
 ## A second membership is refused at checkout
 

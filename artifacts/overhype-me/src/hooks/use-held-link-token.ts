@@ -4,13 +4,14 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useWriter } from "@/hooks/use-writer";
 import { registerWork } from "@/lib/leavingWork";
 import { writingAdapter } from "@/lib/writing";
 
 /** The link's own token, else the held one; undefined until the account is known, null when there is none. */
 export function useHeldLinkToken(what: string, fromLink: string | null): string | null | undefined {
-  const { user, isLoading } = useAuth();
-  const userId = user?.id ?? null;
+  const { isLoading } = useAuth();
+  const userId = useWriter();
   const [token, setToken] = useState<string | null | undefined>(fromLink || undefined);
   const adapter = useMemo(() => writingAdapter<string>({ form: `link.${what}`, userId, store: "tab" }), [what, userId]);
   useEffect(() => {
@@ -28,7 +29,8 @@ export function useHeldLinkToken(what: string, fromLink: string | null): string 
       void latest.current.adapter.save(latest.current.token);
       return true;
     });
-    return () => { close(); if (!leavingForPricing.current) void latest.current.adapter.clear(); };
+    // Read first, so that one held since an earlier journey goes too.
+    return () => { close(); if (!leavingForPricing.current) { void latest.current.adapter.load(); void latest.current.adapter.clear(); } };
   }, []);
   return token;
 }

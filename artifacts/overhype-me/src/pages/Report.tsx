@@ -62,12 +62,12 @@ export default function Report() {
   // editable (David, UAT of PR #1648, step T6). Only an empty field is filled, so
   // nothing typed is overwritten when the account arrives after the page. The
   // signature is never filled: it is typed, as the statement it signs.
-  useEffect(() => {
-    if (!user) return;
-    const accountName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.displayName?.trim() || "";
-    setName((n) => n || accountName);
-    setEmail((e) => e || user.email?.trim() || "");
-  }, [user]);
+  // Filled once for each: a field they then clear stays cleared.
+  const accountName = user ? [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.displayName?.trim() || "" : "";
+  const accountEmail = user?.email?.trim() ?? "";
+  const filled = useRef({ name: "", email: "" });
+  useEffect(() => { if (accountName) { filled.current.name = accountName; setName((n) => n || accountName); } }, [accountName]);
+  useEffect(() => { if (accountEmail) { filled.current.email = accountEmail; setEmail((e) => e || accountEmail); } }, [accountEmail]);
   const [onBehalfOf, setOnBehalfOf] = useState("");
   const [work, setWork] = useState("");
   const [address, setAddress] = useState("");
@@ -89,8 +89,8 @@ export default function Report() {
   const writing = useWriting({
     form: opened.link ? `report.${opened.link}` : "report",
     value: { link, category, details, intimate, name, email, onBehalfOf, work, address, phone, signature, goodFaith, accurate },
-    // The name and email start from the account, so they alone are nothing written.
-    isEmpty: (v) => v.link === opened.link && v.category === opened.category && !v.intimate && !v.goodFaith && !v.accurate
+    // The name and email as the page filled them in are nothing written.
+    isEmpty: (v) => v.name === filled.current.name && v.email === filled.current.email && v.link === opened.link && v.category === opened.category && !v.intimate && !v.goodFaith && !v.accurate
       && [v.details, v.onBehalfOf, v.work, v.address, v.phone, v.signature].every((t) => !t),
     enabled: done === null,
     onRestore: (v) => {

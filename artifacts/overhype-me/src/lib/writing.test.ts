@@ -1,6 +1,6 @@
 // Where words being written are kept (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3): whose they are, through which sign-in they follow their writer, which tab they stay in, and what is told to another.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearWriting, noteCameBackTo, noteSignInLeadsTo, settleGuestWriting, writingAdapter, writingIsElsewhere, writingWaitsHere, type WritingStore } from "./writing";
+import { clearWriting, noteCameBackTo, noteSignInGivenUp, noteSignInLeadsTo, settleGuestWriting, writingAdapter, writingIsElsewhere, writingWaitsHere, type WritingStore } from "./writing";
 
 const at = (path: string) => window.history.pushState({}, "", path);
 const support = (userId: string | null, store: WritingStore = "tab") => writingAdapter<string>({ form: "support", userId, store });
@@ -100,6 +100,16 @@ describe("words being written", () => {
       void since.clear();
       expect(load("a", store), store).toBeNull();
     }
+  });
+
+  it("a sign-in given up leads nowhere: what was written signed out is no later account's", () => {
+    void support(null).save("a guest's");
+    noteSignInLeadsTo("/support");
+    for (const on of ["/login", "/signup", "/check-email", "/pricing", "/checkout"]) noteSignInGivenUp(on);
+    settleGuestWriting();
+    noteSignInGivenUp("/support");
+    settleGuestWriting();
+    expect(load("b")).toBeNull();
   });
 
   it("the tab is worth keeping open only while its sign-in leads back to what is written in it", () => {

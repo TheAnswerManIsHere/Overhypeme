@@ -204,15 +204,18 @@ export function useProfilePhoto(): ProfilePhoto {
   // In an effect: a first render React discards would spend it.
   useEffect(() => { if (takeSpot() === "photo") setCameBack(true); }, []);
   const reopened = useRef(false);
+  /** The photo whose editor the page opened, not they: if it cannot be shown, it waits for them again. */
+  const byItself = useRef<File | null>(null);
   useEffect(() => {
     if (!cameBack || !held.waiting || reopened.current) return;
     reopened.current = true;
-    if (imageTypeOf(held.waiting.file) !== "image/gif") reopen(held.waiting);
+    if (imageTypeOf(held.waiting.file) !== "image/gif") { reopen(held.waiting); byItself.current = held.waiting.file; }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it has been read
   }, [cameBack, held.waiting]);
   /** Its editor again, framed as it was; an animated one has no framing, so it is sent as it is. */
   function reopen(photo: RefusedPhoto): void {
     reopened.current = true;
+    byItself.current = null;
     if (imageTypeOf(photo.file) === "image/gif") { void sendGif(photo.file); return; }
     setError("");
     setCropError("");
@@ -341,6 +344,7 @@ export function useProfilePhoto(): ProfilePhoto {
 
   /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
   async function handleUndecodable(file: File) {
+    if (byItself.current === file) { byItself.current = null; setCropFile(null); return; }
     if (!canSendUnframed(file)) {
       setCropFile(null);
       setError("Could not process that image. Try another one.");

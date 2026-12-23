@@ -64,6 +64,23 @@ describe("Support", () => {
     expect(screen.getByText(/sent a confirmation to sam@example.com/)).toBeTruthy();
   });
 
+  it("keeps an address changed or cleared on its own, and nothing when only what the page filled in is there", async () => {
+    const address = () => screen.getByLabelText(/Your email/i) as HTMLInputElement;
+    for (const typed of ["sam@example.com", "other@example.com", ""]) {
+      sessionStorage.clear();
+      const first = render(<Support />);
+      await act(async () => { await Promise.resolve(); });
+      fireEvent.change(address(), { target: { value: typed } });
+      first.unmount();
+      expect(Object.keys(sessionStorage).some((k) => k.includes(".draft.")), typed).toBe(typed !== "sam@example.com");
+      const second = render(<Support />);
+      await act(async () => { await Promise.resolve(); });
+      expect(address().value).toBe(typed);
+      second.unmount();
+    }
+    sessionStorage.clear();
+  });
+
   it("says the message arrived when only the confirmation failed", async () => {
     fetchMock.mockReturnValue(answer(200, { ok: true, acknowledged: false }));
     render(<Support />);

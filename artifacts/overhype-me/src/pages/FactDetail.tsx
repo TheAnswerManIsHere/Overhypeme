@@ -14,6 +14,7 @@ import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useWriter } from "@/hooks/use-writer";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { AdSlot } from "@/components/AdSlot";
@@ -95,6 +96,7 @@ export default function FactDetail() {
   const shareOnArrival = search.get("share") === "1";
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
+  const writer = useWriter();
   // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
   const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
 
@@ -318,7 +320,7 @@ export default function FactDetail() {
               viewerContext={{
                 tier: roleToIdentity(role),
                 entitlements,
-                userId: user?.id,
+                userId: writer ?? undefined,
                 name: user?.displayName ?? undefined,
                 pronouns: (user as { pronouns?: string } | undefined)?.pronouns ?? pronouns ?? undefined,
                 hasLibraryImages: role !== "anonymous" && role !== "unregistered",

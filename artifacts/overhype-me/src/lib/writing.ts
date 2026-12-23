@@ -2,6 +2,7 @@
  * @purpose Where words being written are kept while a member goes to Pricing or signs in (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), for a day, each under the account writing them. Private writing (support, reports, counter-notices, Profile) stays in the tab it was written in (Q1: 1), and a second tab that a purchase finishes in is told where it is, never what it says; facts and comments are kept in the browser, and in their own tab besides, so that two tabs writing the same one each get their own back. What is sent takes away only itself. Written signed out, it follows the writer only through a sign-in that leads back to its own page. Signing out removes all of it. No password, challenge or emailed link's token is ever part of it.
  * @subsystem accounts-auth
  */
+import { keepingStopped } from "@/lib/keeping";
 import { stableSerialize, type LoadedDraft, type StorageAdapter } from "@/lib/form-draft-storage";
 import { checkoutDestination, placeToReturn, returnFromSearch } from "@/lib/pricingRoute";
 
@@ -79,6 +80,7 @@ export function writingAdapter<T>({ form, userId, store: which }: WritingPlace):
     },
     save(value: T): number {
       const savedAt = Date.now();
+      if (keepingStopped()) return savedAt;
       const kept = stableSerialize({ savedAt, page: here(), value } satisfies Kept);
       storeOf(which).setItem(key, kept);
       if (mine) window.sessionStorage.setItem(mine, kept);
@@ -89,7 +91,7 @@ export function writingAdapter<T>({ form, userId, store: which }: WritingPlace):
     clear(): void {
       quietly(() => { remove(storeOf(which), key); }, undefined);
       if (mine) quietly(() => { remove(window.sessionStorage, mine); }, undefined);
-      if (which === "tab") quietly(() => { if (whereIsIt()?.tab === thisTab() && !read(window.sessionStorage, key)) window.localStorage.removeItem(WHERE); }, undefined);
+      if (which === "tab") quietly(() => { if (whereIsIt()?.tab === thisTab() && !draftKeys(window.sessionStorage).some((k) => read(window.sessionStorage, k)?.page === here())) window.localStorage.removeItem(WHERE); }, undefined);
     },
   };
 }
@@ -104,6 +106,12 @@ export function noteSignInLeadsTo(from: string | null): void {
     if (place) window.sessionStorage.setItem(LEADS_TO, new URL(place, "http://localhost").pathname);
     else window.sessionStorage.removeItem(LEADS_TO);
   }, undefined);
+}
+
+/** Where a sign-in goes through. On any other page, still signed out, it has been given up, and leads nowhere. */
+const ON_THE_WAY = /^\/(login|signup|sign-in|check-email|verify-email|forgot-password|reset-password|onboard|account|invite|pricing|checkout)(\/|$)/;
+export function noteSignInGivenUp(path: string): void {
+  if (!ON_THE_WAY.test(path)) quietly(() => window.sessionStorage.removeItem(LEADS_TO), undefined);
 }
 
 const signInLeadsTo = (): string | null => quietly(() => window.sessionStorage.getItem(LEADS_TO), null);
@@ -158,9 +166,9 @@ export function writingIsElsewhere(): boolean {
   }, false);
 }
 
-/** Part of forgetting this browser: every account's writing, in both stores. */
-export function clearWriting(): void {
-  for (const which of ["tab", "browser"] as const) quietly(() => {
+/** Part of forgetting this browser: every account's writing, in both stores, or only what this tab holds. */
+export function clearWriting(stores: readonly WritingStore[] = ["tab", "browser"]): void {
+  for (const which of stores) quietly(() => {
     const store = storeOf(which);
     // The others are where facts and comments were kept before they moved here.
     for (const key of Object.keys(store)) if (key.startsWith(PREFIX) || key === "submit_fact_draft" || key.startsWith("comment_draft::")) store.removeItem(key);
