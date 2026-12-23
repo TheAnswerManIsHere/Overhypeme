@@ -621,6 +621,11 @@ address. With no key set, the shortcut is refused through the preview.
 Direct local requests (`curl localhost:8080`, the Repl agent's checks) are
 never gated, and the published deployment never is.
 
+Because the address is public, each dev server hands out only the files its
+app loads (`server.fs` in the two `vite.config.ts` files), never the rest of
+the workspace. A new workspace library the web app imports is added to that
+list. `artifacts/overhype-me/build/devServerFiles.test.ts` holds it.
+
 ## Secrets: what is only this Repl's
 
 The four secrets traps measured here on 2026-11-24, during Issue #1220 (the

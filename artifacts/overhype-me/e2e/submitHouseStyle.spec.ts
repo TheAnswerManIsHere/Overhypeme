@@ -23,16 +23,20 @@ test.describe("Submit · the house style in the preview", () => {
     await page.getByPlaceholder(/When David does pushups/).fill("Alex out-stared a lighthouse");
     await page.getByRole("button", { name: /Preview/ }).click();
 
-    const theyPreview = page.getByText("Alex Franklin out-stared a lighthouse", { exact: false }).first();
-    await expect(theyPreview, "the tokenizer's unpunctuated wording is previewed with a period").toContainText("out-stared a lighthouse.");
-    // The product's example people preview each pronoun set (Issue #983).
-    await expect(page.getByText("David Franklin out-stared a lighthouse.", { exact: false }).first()).toBeVisible();
-    await expect(page.getByText("Raena Franklin out-stared a lighthouse.", { exact: false }).first()).toBeVisible();
+    // No word here depends on the pronouns, so there is one example, with a
+    // name the member didn't type (walk item W30, Issue #1566).
+    const examples = page.getByTestId("submit-preview-example");
+    await expect(examples, "one example for a fact whose words don't change").toHaveCount(1);
+    await expect(examples, "the tokenizer's unpunctuated wording is previewed with a period").toContainText("David Franklin out-stared a lighthouse.");
 
     await page.getByRole("button", { name: /Advanced — view & edit template/ }).click();
     const editor = page.locator("textarea");
     await editor.fill("{SUBJ} out-ran a train,");
     await expect(editor, "the editor is not rewritten as it is typed").toHaveValue("{SUBJ} out-ran a train,");
-    await expect(page.getByText("They out-ran a train.", { exact: false }).first(), "an advanced edit previews capitalized, with the trailing comma replaced").toBeVisible();
+    // The edit brings in a pronoun, so the product's example people preview each pronoun set (Issue #983).
+    for (const [i, words] of ["He out-ran a train.", "She out-ran a train.", "They out-ran a train."].entries()) {
+      await expect(examples.nth(i), "an advanced edit previews capitalized, with the trailing comma replaced").toContainText(words);
+    }
+    await expect(examples).toHaveCount(3);
   });
 });

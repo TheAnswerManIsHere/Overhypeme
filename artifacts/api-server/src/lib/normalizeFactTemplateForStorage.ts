@@ -26,8 +26,8 @@ import { computeSplitTokenIndex } from "./splitTokenIndex";
  * already used before this helper existed (facts.ts, the backfill scripts):
  * it must NOT treat `{NAME}` or `{NAME_POSSESSIVE}` alone as pronoun-bearing,
  * since a name substitution carries no pronoun/verb-agreement information.
- * Deliberately separate from the frontend's `hasPronouns()` in
- * `render-fact.ts` (that one is client-oriented; do not import it here).
+ * Deliberately separate from the frontend's `wordsChangeWithPronouns()` in
+ * `render-fact.ts` (that one compares rendered words; do not import it here).
  */
 const HAS_PRONOUN_RE =
   /\{(SUBJ|OBJ|POSS|POSS_PRO|REFL|Subj|Obj|Poss|Poss_Pro|Refl|he|him|his|himself|He|Him|His|Himself|he's|He's|[^|{}]+\|[^|{}]+)\}/;
