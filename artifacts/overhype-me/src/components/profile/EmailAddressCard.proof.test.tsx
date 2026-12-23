@@ -23,6 +23,8 @@ vi.mock("@/lib/navigation", () => ({ pageNavigation: { go: (url: string) => go(u
 
 import { EmailAddressCard } from "./EmailAddressCard";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+
 function renderCard(profile: Partial<UserProfile> = {}) {
   const client = new QueryClient();
   render(

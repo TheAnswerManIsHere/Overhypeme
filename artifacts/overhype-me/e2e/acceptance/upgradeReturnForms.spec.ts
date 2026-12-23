@@ -367,7 +367,7 @@ test("returning to a fact opens the gallery on Mine, where the offer was", async
   const person = await member(browser, "mine");
   const { page } = person;
   const slug = randomUUID().slice(0, 8) + "mine";
-  sql(`INSERT INTO memes SELECT (jsonb_populate_record(m, jsonb_build_object('id', (SELECT max(id) + 1000 + floor(random() * 100000)::int FROM memes), 'fact_id', :fact, 'permalink_slug', :'slug', 'image_url', '/api/memes/' || :'slug' || '/image',
+  sql(`INSERT INTO memes SELECT (jsonb_populate_record(m, jsonb_build_object('id', (SELECT max(id) + 1000 + floor(random() * 100000)::int FROM memes), 'fact_id', :fact, 'permalink_slug', :'slug',
          'is_public', false, 'created_by_id', (SELECT id FROM users WHERE email = :'email')))).* FROM memes m WHERE deleted_at IS NULL LIMIT 1;`, { email: person.email, fact: String(FACT), slug });
   await page.goto(`/facts/${FACT}`);
   await page.getByRole("button", { name: /^mine/i }).click();
@@ -383,7 +383,7 @@ test("returning to a fact opens the gallery on Mine, where the offer was", async
     await takeOffer(page);
     await buy(page, "monthly");
     await back(page, `/facts/${FACT}`);
-    await expect(page.locator(`img[src*="${slug}"]`).first()).toBeVisible(SOON);
+    await expect(page.locator(`a[href="/m/${slug}"]`).first()).toBeVisible(SOON);
   });
 });
 

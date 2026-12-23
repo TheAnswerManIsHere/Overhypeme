@@ -6,6 +6,8 @@ import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
 import type { MemeDraft } from "../state/wizardStorage";
 import type { ViewerContext } from "../../types";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+
 // Under CI load the image builder's first render can land past
 // testing-library's 1 s default. 5 s gives plenty of headroom without being
 // a real blocker if something is genuinely broken.

@@ -1,0 +1,93 @@
+// Where words being written are kept (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3): whose they are, through which sign-in they follow their writer, which tab they stay in, and what is told to another.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearWriting, noteCameBackTo, noteSignInLeadsTo, settleGuestWriting, writingAdapter, writingIsElsewhere, writingWaitsHere, type WritingStore } from "./writing";
+
+const at = (path: string) => window.history.pushState({}, "", path);
+const support = (userId: string | null, store: WritingStore = "tab") => writingAdapter<string>({ form: "support", userId, store });
+const load = (userId: string | null, store: WritingStore = "tab") => (support(userId, store).load() as { value: string } | null)?.value ?? null;
+/** As another tab of this browser: its own sessionStorage. */
+function inAnotherTab<T>(run: () => T): T {
+  const own = { ...sessionStorage } as Record<string, string>;
+  sessionStorage.clear();
+  try { return run(); } finally { sessionStorage.clear(); for (const [k, v] of Object.entries(own)) sessionStorage.setItem(k, v); }
+}
+
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); at("/support"); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+describe("words being written", () => {
+  it("are their own account's, for a day", () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    void support("a").save("mine");
+    expect(load("a")).toBe("mine");
+    expect(load("b")).toBeNull();
+    expect(load(null)).toBeNull();
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    expect(load("a")).toBeNull();
+  });
+
+  it.each([
+    ["the checkout of a purchase begun there", "/checkout?price=p&attempt=a&from=%2Fsupport%3Flink%3Dx"],
+    ["the page itself", "/support"],
+  ])("written signed out, follow a sign-in that leads back through %s", (_, from) => {
+    void support(null).save("a guest's");
+    noteSignInLeadsTo(from);
+    settleGuestWriting();
+    expect(load("a")).toBe("a guest's");
+    expect(load("a"), "and are that account's from then on").toBe("a guest's");
+    expect(load(null)).toBeNull();
+    expect(load("b")).toBeNull();
+  });
+
+  it.each([null, "/library", "/checkout?price=p&attempt=a&from=%2Freport"])("written signed out, are gone after a sign-in that leads to %s", (from) => {
+    for (const store of ["tab", "browser"] as const) {
+      void support(null, store).save("a guest's");
+      noteSignInLeadsTo("/support");
+      noteSignInLeadsTo(from);
+      settleGuestWriting();
+      expect(load("a", store)).toBeNull();
+      expect(load(null, store)).toBeNull();
+    }
+  });
+
+  it("private writing never leaves its tab, and only a tab a purchase brought to its page is told where it is", () => {
+    void support("a").save("private words");
+    expect(JSON.stringify({ ...localStorage })).not.toContain("private words");
+    inAnotherTab(() => {
+      expect(load("a")).toBeNull();
+      expect(writingIsElsewhere(), "opened by hand").toBe(false);
+      noteCameBackTo("/support");
+      expect(writingIsElsewhere()).toBe(true);
+      at("/report");
+      expect(writingIsElsewhere()).toBe(false);
+      at("/support");
+    });
+    noteCameBackTo("/support");
+    expect(writingIsElsewhere(), "its own tab").toBe(false);
+    void support("a").clear();
+    inAnotherTab(() => { noteCameBackTo("/support"); expect(writingIsElsewhere(), "sent").toBe(false); });
+  });
+
+  it("the tab is worth keeping open only while its sign-in leads back to what is written in it", () => {
+    expect(writingWaitsHere()).toBe(false);
+    noteSignInLeadsTo("/support");
+    expect(writingWaitsHere()).toBe(false);
+    void support(null).save("a guest's");
+    expect(writingWaitsHere()).toBe(true);
+    noteSignInLeadsTo("/library");
+    expect(writingWaitsHere()).toBe(false);
+  });
+
+  it("say when the browser refuses", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    expect(() => support("a").save("x")).toThrow();
+  });
+
+  it("all go with the browser's sign-out, the older drafts included", () => {
+    void support("a").save("x"); void support("b", "browser").save("y"); void support(null).save("z");
+    localStorage.setItem("submit_fact_draft", "{}"); localStorage.setItem("comment_draft::a::1", "{}"); localStorage.setItem("theme", "dark");
+    clearWriting();
+    expect(Object.keys(localStorage)).toEqual(["theme"]);
+    expect(sessionStorage.length).toBe(0);
+  });
+});

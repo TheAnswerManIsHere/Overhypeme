@@ -368,7 +368,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "how-do-i-change-my-name-pronouns-or-email",
     "sectionTitle": "How do I change my name, pronouns or email?",
-    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose Cancel change on the same card before you click the link: your email stays as it is, and the link stops working. Resetting or changing your password cancels a waiting change too, so ask for it again afterwards. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident."
+    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose Cancel change on the same card before you click the link: your email stays as it is, and the link stops working. Resetting or changing your password cancels a waiting change too, so ask for it again afterwards. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident. Going to the pricing page keeps what you typed; only a typed password isn't kept, so we ask first."
   },
   {
     "doc": "your-profile",
@@ -435,6 +435,12 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
     "text": "What does Legendary give me? Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Max it: a sharper version of your Overhypes and memes, up to three times as wide and tall, for full screen and downloads (20 a month) Save up to 200 memes a day No ads No CAPTCHAs when you comment"
+  },
+  {
+    "doc": "hypium-and-membership",
+    "section": "what-happens-to-what-i-was-doing-when-i-upgrade",
+    "sectionTitle": "What happens to what I was doing when I upgrade?",
+    "text": "What happens to what I was doing when I upgrade? You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished Overhype or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose Upload it now . It's kept for a day, on this device and for your account only. Support messages, reports and profile changes stay in the browser tab you started them in, so finish them there. Signing out removes everything we kept."
   },
   {
     "doc": "hypium-and-membership",

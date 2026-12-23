@@ -407,6 +407,15 @@
         "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES"
       ]
     },
+    "help/hypium-and-membership.md#What happens to what I was doing when I upgrade?": {
+      "covers": [
+        "artifacts/overhype-me/src/lib/makingDrafts.ts",
+        "artifacts/overhype-me/src/lib/writing.ts",
+        "artifacts/overhype-me/src/lib/refusedPhotos.ts",
+        "artifacts/overhype-me/src/lib/pricingRoute.ts",
+        "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
+      ]
+    },
     "help/hypium-and-membership.md#What happens to my Hypium if I delete my account?": {
       "covers": [
         "artifacts/overhype-me/src/components/pricing/purchaseCopy.ts",

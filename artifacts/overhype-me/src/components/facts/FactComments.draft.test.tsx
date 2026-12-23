@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { FactSummary } from "@workspace/api-client-react";
 import { FactComments } from "./FactComments";
-import { stableSerialize } from "@/lib/form-draft-storage";
+import { writingAdapter } from "@/lib/writing";
 
 // Minimal mocks — we only exercise the feed composer's draft persistence.
 vi.mock("@workspace/replit-auth-web", () => ({
@@ -34,10 +34,7 @@ vi.mock("wouter", () => ({
 const fact = { id: 123, commentCount: 0 } as unknown as FactSummary;
 
 function seedDraft(text: string) {
-  window.localStorage.setItem(
-    "comment_draft::u1::123",
-    stableSerialize({ schemaVersion: 1, savedAt: Date.now(), value: { text } }),
-  );
+  void writingAdapter({ form: "comment.123", userId: "u1", store: "browser" }).save({ text });
 }
 
 describe("FactComments draft persistence", () => {
