@@ -482,10 +482,10 @@ export const TIMER_SITES: readonly TimerSite[] = [
   },
   {
     file: "lib/stripeInit.ts",
-    calls: 2,
+    calls: 3,
     kind: "not-recurring",
     note:
-      "A boot verification timeout, and a retry armed only until Stripe setup completes (its state is on the Billing page); neither is steady recurring work.",
+      "A boot verification timeout, the limit on one status read's wait for running Stripe migrations, and a retry armed only until Stripe setup completes (its state is on the Billing page); none is steady recurring work.",
   },
   {
     file: "lib/globalRateLimitStore.ts",
