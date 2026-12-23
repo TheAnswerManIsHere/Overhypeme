@@ -49,7 +49,9 @@ Moving from Write to Preview is a different kind of step — a **required,
 blocking** one. Clicking Preview sends the draft through a [grammar pass](../ai-context/glossary.md#grammar-pass) that
 resolves the fact's `{NAME}` and pronoun [placeholders](../ai-context/glossary.md#personalization-tokens) into a preview across
 example names and [pronoun sets](../ai-context/glossary.md#pronoun-set), so the submitter can catch an awkward
-conjugation before sending it in. A failed pass leaves the submitter on
+conjugation before sending it in. A fact whose words don't change with the pronouns, verbs
+included, shows one example with somebody else's name instead, and nothing about grammar.
+A failed pass leaves the submitter on
 Write with an error rather than letting them continue; only a successful one
 reaches Preview.
 

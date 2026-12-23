@@ -872,10 +872,23 @@ router.post("/auth/set-password", async (req: Request, res: Response) => {
   // their own session.
   const userId = req.user.id;
   const currentSid = req.authSessionId;
-  await db.transaction(async (tx) => {
+  // It ends a waiting email change too, as a reset does: changing the password
+  // is what the "your email is being changed" email tells a worried owner to do
+  // (Issue #2121). The hash compared above was read with no lock: under the
+  // lock it must still be the account's, or a reset landed in between and this
+  // write would replace the reset's password.
+  const changed = await db.transaction(async (tx) => {
+    const [current] = await tx.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+    if (!current || current.passwordHash !== user.passwordHash) return false;
     await tx.update(usersTable).set({ passwordHash: newHash }).where(eq(usersTable.id, userId));
     await revokeUserSessions(tx, userId, currentSid);
+    await endWaitingEmailChange(tx, userId);
+    return true;
   });
+  if (!changed) {
+    res.status(401).json(memberRefusal("Current password is incorrect"));
+    return;
+  }
 
   res.status(200).json({ message: "Password updated successfully." });
 });
