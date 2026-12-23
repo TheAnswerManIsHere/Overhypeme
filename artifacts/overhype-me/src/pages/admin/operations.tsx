@@ -192,36 +192,73 @@ function HealthRecordPanel({ reading }: { reading: HealthRecordReading | undefin
 type SomeoneElseReading = { status: "ok"; state: { on: boolean; savedAt: string | null; savedBy: string | null } } | { status: "unavailable" };
 
 /**
+ * Saving one of this page's switches, and what a failed save means (Issue
+ * #1534). The server refusing (any 4xx, or its 503) says nothing changed. With
+ * no answer from it, a dropped reply or a gateway's error, the change may have
+ * taken effect: the state shown is unconfirmed until a newer reading replaces
+ * it, and `reread` asks for one at once.
+ */
+function useSwitchSave<T>(path: string, reading: unknown, reread: () => void) {
+  const [saving, setSaving] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [doubted, setDoubted] = useState<unknown>(null);
+  // The reading on screen when the save fails, not when it was pressed: a
+  // routine read landing in between may predate the change.
+  const shown = useRef(reading);
+  useEffect(() => { shown.current = reading; }, [reading]);
+  const put = async (on: boolean, onSaved: (body: T) => void): Promise<void> => {
+    setSaving(true);
+    setRefused(null);
+    setDoubted(null);
+    try {
+      const res = await fetch(path, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ on }),
+      });
+      if (res.status === 503 || (res.status >= 400 && res.status < 500)) {
+        setRefused(`The switch could not be saved (HTTP ${res.status}). Nothing changed.`);
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onSaved((await res.json()) as T);
+    } catch {
+      setDoubted(shown.current);
+      reread();
+    } finally {
+      setSaving(false);
+    }
+  };
+  return { saving, refused, unconfirmed: doubted !== null && doubted === reading, put };
+}
+
+function SwitchSaveResult({ refused, unconfirmed, testId }: { refused: string | null; unconfirmed: boolean; testId: string }) {
+  if (unconfirmed) {
+    return (
+      <p role="alert" className="text-amber-600" data-testid={`${testId}-unconfirmed`}>
+        No answer came back, so the change may have taken effect. The state shown here is unconfirmed until this page reads it again.
+      </p>
+    );
+  }
+  return refused ? <p role="alert" className="text-destructive">{refused}</p> : null;
+}
+
+/**
  * The Someone Else switch (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1):
  * whether members can make an Overhype from a friend's photo. Off by default;
  * when on, the United States only. The next request on every server follows a
  * change; a picture already started finishes.
  */
-function SomeoneElsePanel({ reading, onChanged }: { reading: SomeoneElseReading | undefined; onChanged: (r: SomeoneElseReading) => void }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function SomeoneElsePanel({ reading, onChanged, reread }: { reading: SomeoneElseReading | undefined; onChanged: (r: SomeoneElseReading) => void; reread: () => void }) {
+  const { saving, refused, unconfirmed, put } = useSwitchSave<{ someoneElse: SomeoneElseReading }>("/api/admin/operations/someone-else", reading, reread);
   if (!reading || reading.status === "unavailable") {
     return <p className="text-sm text-destructive" data-testid="someone-else-unavailable">The Someone Else switch could not be read. Members are refused while it cannot be read.</p>;
   }
   const { on, savedAt, savedBy } = reading.state;
   const save = async (next: boolean): Promise<void> => {
     if (next && !window.confirm("Turn Someone Else on? Members in the United States will be able to make an Overhype from a friend's photo.")) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/operations/someone-else", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ on: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      onChanged(((await res.json()) as { someoneElse: SomeoneElseReading }).someoneElse);
-    } catch (err) {
-      setError(`The switch could not be saved (${err instanceof Error ? err.message : String(err)}). Nothing changed.`);
-    } finally {
-      setSaving(false);
-    }
+    await put(next, (body) => onChanged(body.someoneElse));
   };
   return (
     <div className="space-y-2 text-sm" data-testid="someone-else-panel">
@@ -234,7 +271,7 @@ function SomeoneElsePanel({ reading, onChanged }: { reading: SomeoneElseReading 
           {on ? "Turn Someone Else off" : "Turn Someone Else on"}
         </Button>
       </div>
-      {error && <p className="text-destructive">{error}</p>}
+      <SwitchSaveResult refused={refused} unconfirmed={unconfirmed} testId="someone-else" />
       <p className="text-xs text-muted-foreground" data-testid="someone-else-last-change">
         {savedAt ? `Last changed ${formatTime(savedAt)}${savedBy ? ` by ${savedBy}` : ""}.` : "Never changed: off by default."}
         {" "}Every new request follows the switch at once; an Overhype already started finishes. Me is never affected.
@@ -260,37 +297,22 @@ interface ReadOnlyState {
  * server keeps its own copy and picks a change up within its refresh
  * interval, so the panel shows what the server that answered is enforcing.
  */
-function ReadOnlyPanel({ state, onChanged }: { state: ReadOnlyState | undefined; onChanged: (s: ReadOnlyState) => void }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function ReadOnlyPanel({ state, onChanged, reread }: { state: ReadOnlyState | undefined; onChanged: (s: ReadOnlyState) => void; reread: () => void }) {
+  const { saving, refused, unconfirmed, put } = useSwitchSave<{ readOnly: ReadOnlyState }>("/api/admin/operations/read-only", state, reread);
   if (!state) {
     return <p className="text-sm text-destructive" data-testid="read-only-unavailable">The read-only switch could not be read.</p>;
   }
   const on = state.enforcing === "on";
   const save = async (next: boolean): Promise<void> => {
     if (next && !window.confirm("Turn read-only mode on? Visitors and members will not be able to change anything until you turn it off.")) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/operations/read-only", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ on: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const body = (await res.json()) as { readOnly: ReadOnlyState };
+    await put(next, (body) => {
       onChanged(body.readOnly);
       // The banner in this tab follows the switch at once rather than on its
       // next minute's read (Issue #1111), and a read from a server that has
       // not picked the save up yet does not undo it (Issue #1114); other tabs
       // keep the minute's pickup.
       noteReadOnlySaved(next || body.readOnly.aiPaused);
-    } catch (err) {
-      setError(`The switch could not be saved (${err instanceof Error ? err.message : String(err)}). Nothing changed.`);
-    } finally {
-      setSaving(false);
-    }
+    });
   };
   return (
     <div className="space-y-2 text-sm" data-testid="read-only-panel">
@@ -320,7 +342,7 @@ function ReadOnlyPanel({ state, onChanged }: { state: ReadOnlyState | undefined;
           Unavailable: this server has never been able to read the switch, so it is refusing changes.
         </p>
       )}
-      {error && <p className="text-destructive">{error}</p>}
+      <SwitchSaveResult refused={refused} unconfirmed={unconfirmed} testId="read-only" />
       <p className="text-xs text-muted-foreground">
         While on, these carry on: browsing, personalising, saving a name and pronouns, signing in to an existing account,
         password recovery, cancelling an account deletion or a subscription, Stripe's billing page, confirming a checkout
@@ -662,12 +684,12 @@ export default function AdminOperations() {
           <>
             <section id="read-only" className="scroll-mt-4">
               <h2 className="mb-2 text-lg font-semibold">Read-only mode</h2>
-              <ReadOnlyPanel state={data.readOnly} onChanged={(readOnly) => setData((d) => (d ? { ...d, readOnly } : d))} />
+              <ReadOnlyPanel state={data.readOnly} onChanged={(readOnly) => setData((d) => (d ? { ...d, readOnly } : d))} reread={() => void load()} />
             </section>
 
             <section>
               <h2 className="mb-2 text-lg font-semibold">Someone Else</h2>
-              <SomeoneElsePanel reading={data.someoneElse} onChanged={(someoneElse) => setData((d) => (d ? { ...d, someoneElse } : d))} />
+              <SomeoneElsePanel reading={data.someoneElse} onChanged={(someoneElse) => setData((d) => (d ? { ...d, someoneElse } : d))} reread={() => void load()} />
             </section>
 
             <section id="background-work" className="scroll-mt-4">
