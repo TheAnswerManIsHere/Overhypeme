@@ -1,10 +1,8 @@
 /**
- * @purpose Make one of the member's photos their profile photo (POST /api/users/me/profile-image), the one call Profile's photo card and onboarding's photo step share. The server applies the Overhype photo check first (plan PLAN_PROFILE_PHOTO_CHECK.md), which can take a few seconds, so callers show CHECKING_PHOTO_LABEL while it runs, and a refusal throws a ProfilePhotoRefusedError carrying the check's member-facing reason (the declared memberMessage; Phase 17, increment 1), so a caller can offer a different photo instead of the same one again (#1836). Both steps also send a photo the browser cannot open to frame, an iPhone's HEIC in Chrome or Firefox, whole, and the server converts it (W3, Issue #1566).
+ * @purpose Make one of the member's photos their profile photo (POST /api/users/me/profile-image), the one call Profile's photo card and onboarding's photo step share. The server applies the Overhype photo check first (plan PLAN_PROFILE_PHOTO_CHECK.md), which can take a few seconds, so callers show CHECKING_PHOTO_LABEL while it runs, and a refusal throws a ProfilePhotoRefusedError carrying the check's member-facing reason (the declared memberMessage; Phase 17, increment 1), so a caller can offer a different photo instead of the same one again (#1836).
  * @subsystem accounts-auth
  */
 
-import { uploadUserImage } from "@/lib/image-upload";
-import { browserShows, imageTypeOf } from "@/lib/image-types";
 import { FailedRequest, failureFromResponse, type Failure } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
@@ -44,18 +42,4 @@ export async function chooseProfilePhoto(objectPath: string, opts: { justUploade
     if (res.status === 422 && failure.code === "photo_unusable") throw new ProfilePhotoRefusedError(failure);
     throw new FailedRequest(failure);
   }
-}
-
-/** Whether a photo the crop editor could not open is one the server converts: a HEIC, which only Safari opens. */
-export function canSendUnframed(file: File): boolean {
-  return !browserShows(imageTypeOf(file));
-}
-
-/**
- * Upload such a photo whole. It is stored as a JPEG in the member's photos and
- * shown centred, since there was nothing to frame it with; choose it with
- * `chooseProfilePhoto` as any stored photo.
- */
-export async function uploadUnframed(file: File): Promise<string> {
-  return (await uploadUserImage(file, { kind: "meme" })).objectPath;
 }
