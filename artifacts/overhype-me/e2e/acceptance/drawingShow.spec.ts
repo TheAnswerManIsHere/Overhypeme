@@ -24,9 +24,11 @@ const SILENT = 0.0002;
 const MID_PHRASE = 22_000;
 /** Two runs with the same input may differ by this share of the frame; a gesture must beat it clearly. */
 const ANSWERED = 0.04;
+/** A page loaded afresh repeats itself less exactly, by up to 5%; a lean moves a quarter of the frame or more. */
+const LEANED = 0.12;
 
 const near = (a: number[], b: number[], within: number) => a.every((v, i) => Math.abs(v - b[i]!) <= within);
-const QUARTERS = { tl: [0.1, 0.1, 0.4, 0.4], tr: [0.6, 0.1, 0.9, 0.4], bl: [0.1, 0.6, 0.4, 0.9], br: [0.6, 0.6, 0.9, 0.9] } as const;
+const QUARTERS: Record<keyof typeof QUADRANT_COLOURS, [number, number, number, number]> = { tl: [0.1, 0.1, 0.4, 0.4], tr: [0.6, 0.1, 0.9, 0.4], bl: [0.1, 0.6, 0.4, 0.9], br: [0.6, 0.6, 0.9, 0.9] };
 /** Whether the frame is filled by the four-colour picture, each colour in its own corner. */
 const showsQuadrants = (f: Frame) => (Object.keys(QUARTERS) as Array<keyof typeof QUARTERS>).every((k) => near(colourAt(f, ...QUARTERS[k]), QUADRANT_COLOURS[k], 45));
 
@@ -372,7 +374,7 @@ for (const [waiting, browser] of [
         const run = (gesture: Gesture) => { const next = runs.shift()!; return played(s, next, gesture, () => open(next)); };
         const level = await run(nothing);
         const again = mostChanged(level, await run(nothing));
-        expect(mostChanged(level, await run(lean)), `tilt, on ${which}`).toBeGreaterThan(Math.max(ANSWERED, again * 1.5));
+        expect(mostChanged(level, await run(lean)), `tilt, on ${which}`).toBeGreaterThan(Math.max(LEANED, again * 1.5));
       }
     });
   });

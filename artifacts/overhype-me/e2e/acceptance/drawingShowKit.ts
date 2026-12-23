@@ -16,7 +16,7 @@
  * short real while.
  */
 import zlib from "node:zlib";
-import type { Page, Request } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
 import { FACT_ID, FACT_TEXT, SLUG, json, overhypePage, stubOverhypes } from "../helpers/overhypeStubs";
@@ -237,6 +237,9 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
 
 const breathe = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** This worker's signed-in session. One real sign-in serves all its tests: an account may sign in only 30 times in 15 minutes. */
+let session: Awaited<ReturnType<BrowserContext["cookies"]>> | null = null;
+
 export class Screen {
   /** Every audio recording the page asked for, by address. */
   readonly recordings: string[] = [];
@@ -257,7 +260,11 @@ export class Screen {
     for (const over of ["requestfinished", "requestfailed"] as const) page.on(over as "requestfinished", (r) => s.busy.delete(r));
     page.on("framenavigated", (f) => { if (f === page.mainFrame()) s.busy.clear(); });
     await page.setViewportSize({ width: 340, height: 800 });
-    await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    if (session) await page.context().addCookies(session);
+    else {
+      await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+      session = await page.context().cookies();
+    }
     await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
     await stubOverhypes(page);
     await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: drawings.map((d) => s.state(d)), credits: 2 }));
