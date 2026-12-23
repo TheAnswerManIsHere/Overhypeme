@@ -1,0 +1,359 @@
+{
+  "feature": "drawing-show-live",
+  "plan": "docs/plans/PLAN_DRAWING_SHOW_LIVE.md",
+  "digests": [
+    "08013fb0e7fb53465ef27f2c837d062ef3b0ba0d2c4a8932e1825ce5dc9d42cf"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/drawingShowKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "every picture shows one of the five approved animations, live and different from the others, and none of the old eight"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "any five pictures in a row show five different animations, wherever in the member's history the row starts"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 1 of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 2 of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 3 of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 4 of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 5 of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 1 of five in a row: its own music plays from the start, and every tap adds its sound"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 2 of five in a row: its own music plays from the start, and every tap adds its sound"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 3 of five in a row: its own music plays from the start, and every tap adds its sound"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 4 of five in a row: its own music plays from the start, and every tap adds its sound"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 5 of five in a row: its own music plays from the start, and every tap adds its sound"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "lightning crackles only while a finger is on the star"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "everything falls silent once the picture is ready, and stays silent"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "music that arrives after the picture is ready never starts"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "leaving the screen stops all of it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "music that arrives after leaving the screen never starts"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "mute silences it, and is remembered for the next picture and after a reload"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a show that starts muted leaves the phone's audio alone, and sounds once unmuted without starting again"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "when the phone holds sound and tilt for a tap, one button starts it and goes away"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "when the phone holds sound for a tap, one button starts it and goes away"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "when the phone holds tilt for a tap, one button starts it and goes away"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a refused tilt prompt takes the button away for good and leaves touch working; nothing waiting means no button"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a phone that holds nothing back shows no button"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "every animation opens into the member's own picture, filling a landscape frame"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "every animation opens into the member's own picture, filling a square frame"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "every animation opens into the member's own picture, filling a portrait frame"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a picture that loads late still appears, and one that never loads holds nobody up"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a finished picture that loads after the member has switched never shows in the other picture's animation"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a pet's picture never shows a human figure, a friend's pet included"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a phone that cannot keep up gets a lighter version, then a lighter one, then a still image that still ends in the picture; thirty frames a second stays live"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a browser with no WebGL gets the still image at once, with its phrases, bar and finished picture"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "five pictures in a row play five different recordings, all from our own site"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 1 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 2 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 3 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 4 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 5 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "music that cannot be loaded changes nothing else"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "music that arrives late joins where it would have been"
+        }
+      ]
+    },
+    "PI-11": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "touching the show vibrates the phone"
+        }
+      ]
+    },
+    "PI-12": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 1 of five in a row: a long press and a shake each bring a surprise beside the phrase, never a score"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 2 of five in a row: a long press and a shake each bring a surprise beside the phrase, never a score"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 3 of five in a row: a long press and a shake each bring a surprise beside the phrase, never a score"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 4 of five in a row: a long press and a shake each bring a surprise beside the phrase, never a score"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 5 of five in a row: a long press and a shake each bring a surprise beside the phrase, never a score"
+        }
+      ]
+    },
+    "PI-13": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 1 of five in a row: playing never makes the picture look nearer"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 2 of five in a row: playing never makes the picture look nearer"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 3 of five in a row: playing never makes the picture look nearer"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 4 of five in a row: playing never makes the picture look nearer"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 5 of five in a row: playing never makes the picture look nearer"
+        }
+      ]
+    },
+    "PI-14": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "with reduced motion: a still image, the phrases, the bar, and the finished picture"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "only the server's word finishes it: however long the wait, the bar stays short of the end and Continue stays away"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "the words around the show are today's"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a wait past the usual says so"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "Continue appears once the picture has opened, and moves on by itself after ten seconds"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "leaving, returning and switching show each picture's own animation at its true point, and never another picture"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "each picture is dealt the phrases it is dealt today"
+        }
+      ]
+    }
+  }
+}
