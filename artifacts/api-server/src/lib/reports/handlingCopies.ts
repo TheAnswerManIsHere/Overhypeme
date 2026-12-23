@@ -26,6 +26,9 @@ function handlingSubPath(ext: string): string {
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
 
+/** What reading a stored file needs of the storage service. */
+export type ReadableStorage = Pick<ObjectStorageService, "getObjectEntityFile" | "downloadObject">;
+
 /** A stored file's bytes and type, or null when it cannot be read. */
 export async function readStored(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | null> {
   const r = await readStoredOrMissing(storage, path);
@@ -36,7 +39,7 @@ export async function readStored(storage: ObjectStorageService, path: string): P
  * A stored file's bytes and type; `"missing"` when storage says it does not
  * exist (destroyed), or null for any other failure (which may pass).
  */
-export async function readStoredOrMissing(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
+export async function readStoredOrMissing(storage: ReadableStorage, path: string): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   try {
     const file = await storage.getObjectEntityFile(path);
     const res = await storage.downloadObject(file, 0);

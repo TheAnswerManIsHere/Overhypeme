@@ -190,6 +190,12 @@ explicit override, and the records deliberately survive even a full
 account deletion — deleting a user detaches their name from the record
 but never removes the record or the evidence.
 
+When you confirm a report that a picture involves a minor, the case keeps
+every version people could see. A maxed Overhype is kept as both its maxed
+picture and its page picture, because enlarging can change a face. The
+Safety screen lists the files by number and name, and the case counts as
+deleted only when all of them are.
+
 The audit trail is protected in the opposite direction, too: a record
 that has been acted on can't be deleted at all, and the log of *who* acted
 on it deliberately isn't tied to their account — so removing an admin

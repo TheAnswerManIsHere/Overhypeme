@@ -15,6 +15,7 @@ import {
   ncmecReportsTable,
   ncmecSafetyAuditLogTable,
   quarantinedMemesTable,
+  type EvidenceVersion,
   type NcmecAuditAction,
 } from "@workspace/db/schema";
 import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -24,9 +25,10 @@ import { escapeHtml } from "../htmlEscape";
 import { lastMaintenanceRuns } from "../maintenanceRuns";
 import { logger } from "../logger";
 import { getSiteBaseUrl } from "../siteUrl";
-import { hasLiveSubmitJobSql, isFiledSql, isUnfiledSql as unfiledSql, readSubmissionConfig } from "./ncmecJobs";
+import { hasLiveSubmitJobSql, isFiled, isFiledSql, isUnfiledSql as unfiledSql, readSubmissionConfig } from "./ncmecJobs";
 import { classifyWaitingState, NCMEC_WAITING_ON_A_PERSON, type NcmecWaitingState } from "./ncmecWorker";
 import { CODE_SETTINGS } from "../codeSettings";
+import { caseFiles, shownFiles, type CaseEvidence, type ShownFile } from "./caseFiles";
 
 /** The retention period after filing, as a Postgres interval (Q8: one year and 30 days). */
 export const EVIDENCE_RETENTION_AFTER_FILING = "1 year 30 days";
@@ -179,10 +181,11 @@ export async function recoverChildSafetyCases(): Promise<RecoveryResult> {
 /**
  * Creates any missing report row from its preserved case. Idempotent: the
  * unique index on `quarantine_id` makes a second run, or two at once, create
- * nothing more. Returns how many it created. The reconciler runs it too.
+ * nothing more. Returns how many it created. The reconciler runs it too, and
+ * a report joining an existing case for that one case, in its transaction.
  */
-export async function recoverMissingCaseRows(): Promise<number> {
-  const inserted = await db.execute(sql`
+export async function recoverMissingCaseRows(ex: Executor = db, quarantineId?: number): Promise<number> {
+  const inserted = await ex.execute(sql`
     INSERT INTO ncmec_reports (match_source, evidence_uri, user_id, request_metadata, reporter_snapshot, content_origin, quarantine_id, submission_status, created_at, manual_handling_since)
     -- A human-confirmed case keeps its source and is recovered into manual
     -- handling, so recovery never makes it one automated filing would try
@@ -195,7 +198,7 @@ export async function recoverMissingCaseRows(): Promise<number> {
            quarantined_memes.created_at,
            CASE WHEN quarantined_memes.source = 'human_report' THEN quarantined_memes.created_at END
       FROM quarantined_memes
-     WHERE ${isReportOwedSql()}
+     WHERE ${isReportOwedSql()} ${quarantineId === undefined ? sql`` : sql`AND quarantined_memes.id = ${quarantineId}`}
        AND NOT EXISTS (SELECT 1 FROM ncmec_reports r WHERE r.quarantine_id = quarantined_memes.id)
     ON CONFLICT (quarantine_id) WHERE quarantine_id IS NOT NULL DO NOTHING
     RETURNING id`);
@@ -212,6 +215,17 @@ export interface PurgeResult {
   /** Re-checked at the moment of deletion and no longer due (a hold or correction won). */
   skipped: number;
   failed: number;
+}
+
+/**
+ * A case's files as they are now. Read it after taking the lock on its report
+ * row, which everything that changes the list holds: a read that began before
+ * the lock was granted could miss a file added meanwhile.
+ */
+export async function readCaseEvidence(ex: Executor, row: Pick<CaseRow, "quarantineId" | "evidenceUri" | "evidenceDeletedAt">): Promise<CaseEvidence> {
+  const [q] = row.quarantineId == null ? [] : await ex.select({ versions: quarantinedMemesTable.evidenceVersions })
+    .from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, row.quarantineId));
+  return { versions: q?.versions ?? null, primaryPath: row.evidenceUri, deletedAt: row.evidenceDeletedAt };
 }
 
 /** Deletes one object from storage. Replaced in tests. */
@@ -231,35 +245,21 @@ const isPurgeDueSql = sql`(${isFiledSql()}
   AND NOT ${isOnHoldSql})`;
 
 /**
- * Deletes the preserved evidence of every case that is due, one at a time.
- * Each case is locked and re-checked inside its own transaction before the
- * bytes are deleted, so a hold or a filing correction placed after selection
- * wins. The outcome is recorded on the case and in the audit log.
+ * Deletes the preserved evidence of every case that is due, one case and one
+ * file at a time. Each file has its own transaction: the case is locked and
+ * re-checked, its list is read under that lock, the bytes are deleted, and the
+ * file is marked. So a hold, a filing correction or a file added after
+ * selection wins, between two files of one case too. The case is marked
+ * deleted, with its audit entry, only with its last file: disposal of the
+ * item's original and copies rests on that mark (`childSafetyDisposal.ts`).
  */
 export async function purgeChildSafetyEvidence(deleter: EvidenceDeleter = defaultDeleter): Promise<PurgeResult> {
   const candidates = await db.select({ id: ncmecReportsTable.id }).from(ncmecReportsTable).where(isPurgeDueSql).orderBy(ncmecReportsTable.id);
   const out: PurgeResult = { selected: candidates.length, deleted: 0, skipped: 0, failed: 0 };
   for (const { id } of candidates) {
     try {
-      const outcome = await db.transaction(async (tx) => {
-        const [row] = await tx
-          .select({ id: ncmecReportsTable.id, evidenceUri: ncmecReportsTable.evidenceUri, evidenceRetentionUntil: ncmecReportsTable.evidenceRetentionUntil })
-          .from(ncmecReportsTable)
-          .where(and(eq(ncmecReportsTable.id, id), isPurgeDueSql))
-          .for("update");
-        if (!row) return "skipped" as const;
-        await deleter(row.evidenceUri);
-        await tx.update(ncmecReportsTable).set({ evidenceDeletedAt: new Date(), evidenceDeletionError: null }).where(eq(ncmecReportsTable.id, id));
-        await tx.insert(ncmecSafetyAuditLogTable).values({
-          reportId: id,
-          actorUserId: null,
-          actorLabel: "system:evidence-purge",
-          action: "evidence_deleted",
-          reason: "retention period after filing has passed, no hold",
-          afterState: { evidenceRetentionUntil: row.evidenceRetentionUntil?.toISOString() ?? null },
-        });
-        return "deleted" as const;
-      });
+      let outcome: "more" | "deleted" | "skipped";
+      do outcome = await purgeNextFile(id, deleter); while (outcome === "more");
       out[outcome] += 1;
     } catch (err) {
       out.failed += 1;
@@ -269,6 +269,37 @@ export async function purgeChildSafetyEvidence(deleter: EvidenceDeleter = defaul
     }
   }
   return out;
+}
+
+/** Deletes one file of a due case: `more` when others are still held, `deleted` with the last. */
+async function purgeNextFile(id: number, deleter: EvidenceDeleter): Promise<"more" | "deleted" | "skipped"> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(ncmecReportsTable).where(and(eq(ncmecReportsTable.id, id), isPurgeDueSql)).for("update");
+    if (!row) return "skipped";
+    const evidence = await readCaseEvidence(tx, row);
+    const held = caseFiles(evidence).filter((f) => f.path);
+    const next = held[0];
+    const now = new Date();
+    if (next) {
+      await deleter(next.path!);
+      if (evidence.versions) {
+        await tx.update(quarantinedMemesTable)
+          .set({ evidenceVersions: evidence.versions.map((v) => (v === next.entry ? { ...v, deletedAt: now.toISOString() } : v)) })
+          .where(eq(quarantinedMemesTable.id, row.quarantineId!));
+      }
+    }
+    if (held.length > 1) return "more";
+    await tx.update(ncmecReportsTable).set({ evidenceDeletedAt: now, evidenceDeletionError: null }).where(eq(ncmecReportsTable.id, id));
+    await tx.insert(ncmecSafetyAuditLogTable).values({
+      reportId: id,
+      actorUserId: null,
+      actorLabel: "system:evidence-purge",
+      action: "evidence_deleted",
+      reason: "retention period after filing has passed, no hold",
+      afterState: { evidenceRetentionUntil: row.evidenceRetentionUntil?.toISOString() ?? null, files: evidence.versions?.length ?? 1 },
+    });
+    return "deleted";
+  });
 }
 
 // ─── The Safety screen's reads ──────────────────────────────────────────────
@@ -288,7 +319,10 @@ export interface SafetyCase {
   holdReason: string | null;
   evidenceRetentionUntil: string | null;
   evidenceDeletedAt: string | null;
-  evidenceDeletionError: string | null;
+  /** The last attempt to delete a file failed. The storage error itself can name a path, so it stays in the log and the row. */
+  evidenceDeletionFailed: boolean;
+  /** Each file the case holds, held, or never could: numbered, in words. */
+  files: ShownFile[];
   lastAlertedAt: string | null;
   /** What David types into NCMEC's form. */
   report: {
@@ -325,21 +359,22 @@ export async function readSafetyCases(ex: Executor = db): Promise<{ cases: Safet
       row: ncmecReportsTable,
       quarantineSnapshot: quarantinedMemesTable.reporterSnapshot,
       quarantineMetadata: quarantinedMemesTable.requestMetadata,
+      evidenceVersions: quarantinedMemesTable.evidenceVersions,
     })
     .from(ncmecReportsTable)
     .leftJoin(quarantinedMemesTable, eq(quarantinedMemesTable.id, ncmecReportsTable.quarantineId))
     .orderBy(desc(ncmecReportsTable.createdAt));
-  const rows = read.map((x) => ({ ...x.row, quarantineSnapshot: x.quarantineSnapshot, quarantineMetadata: x.quarantineMetadata }));
+  const rows = read.map((x) => ({ ...x.row, quarantineSnapshot: x.quarantineSnapshot, quarantineMetadata: x.quarantineMetadata, evidenceVersions: x.evidenceVersions }));
   return { cases: rows.map(toSafetyCase), rows: read.map((x) => x.row) };
 }
 
-function toSafetyCase(r: CaseRow & { quarantineSnapshot: unknown; quarantineMetadata: unknown }): SafetyCase {
+function toSafetyCase(r: CaseRow & { quarantineSnapshot: unknown; quarantineMetadata: unknown; evidenceVersions: EvidenceVersion[] | null }): SafetyCase {
   const snap = (r.reporterSnapshot ?? r.quarantineSnapshot ?? {}) as Record<string, unknown>;
   const meta = (r.requestMetadata ?? r.quarantineMetadata ?? {}) as Record<string, unknown>;
   // Mirrors `isUnfiledSql` (A12): unfiled is "needs_filing".
   const filingStatus: FilingStatus = r.submissionStatus === "not_reportable"
     ? "not_reportable"
-    : r.manuallyFiledAt || r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" ? "filed" : "needs_filing";
+    : isFiled(r) ? "filed" : "needs_filing";
   // Filed by hand wins over an automated id (a typed id is the operator's statement).
   const automated = !r.manuallyFiledAt && r.submissionStatus === "submitted";
   const onHold = isOnHold(r);
@@ -355,7 +390,8 @@ function toSafetyCase(r: CaseRow & { quarantineSnapshot: unknown; quarantineMeta
     holdReason: onHold ? r.holdReason : null,
     evidenceRetentionUntil: iso(r.evidenceRetentionUntil),
     evidenceDeletedAt: iso(r.evidenceDeletedAt),
-    evidenceDeletionError: r.evidenceDeletionError,
+    evidenceDeletionFailed: r.evidenceDeletionError != null,
+    files: shownFiles({ versions: r.evidenceVersions, primaryPath: r.evidenceUri, deletedAt: r.evidenceDeletedAt }),
     lastAlertedAt: iso(r.lastAlertedAt),
     report: {
       incidentAt: r.createdAt.toISOString(),
