@@ -39,6 +39,11 @@
  *                      `--spend-controls <dir>`, members' AI calls are scripted
  *                      and priced from that directory and alerts are written to
  *                      it (`src/testing/acceptance/spendControls.ts`).
+ *                      With `--purchase-controls <dir>`, the server the purchase
+ *                      acceptance tests run on: Stripe on the fake driver with an
+ *                      account that takes payments, on a database created for it,
+ *                      and email captured to that directory
+ *                      (`src/testing/acceptance/purchaseControls.ts`).
  *   --mode probe       The detector's feasibility check alone.
  *
  *   --variant fresh|fixture|both   (default: both for acceptance and live, fresh otherwise)
@@ -99,7 +104,7 @@ type Control = (typeof CONTROLS)[number];
 const mode = arg("mode") as RunMode | undefined;
 if (!mode || !MODES.includes(mode)) {
   console.error(`usage: acceptance-run.ts --mode ${MODES.join("|")} [--variant fresh|fixture|both] [--control ${CONTROLS.join("|")}] [--report-dir <dir>]
-       record: --allowance <usd> --out <dir> [--resume];  live: [--allowance <usd>];  serve: [--port <n>] [--origin http://localhost:<port>] [--spend-controls <dir>]
+       record: --allowance <usd> --out <dir> [--resume];  live: [--allowance <usd>];  serve: [--port <n>] [--origin http://localhost:<port>] [--spend-controls <dir>] [--purchase-controls <dir>]
        capture: --doc <UAT doc stem> --allowance <usd> --out <empty dir>`);
   process.exit(2);
 }
@@ -126,6 +131,7 @@ if (sourceDump && !fs.existsSync(sourceDump)) refusals.push(`--source-dump ${sou
 const serveOrigin = arg("origin") ?? "http://localhost:5173";
 if (mode === "serve" && !/^http:\/\/localhost:\d{2,5}$/.test(serveOrigin)) refusals.push(`--origin must be http://localhost:<port>, got ${serveOrigin}`);
 if (mode !== "serve" && arg("spend-controls") !== undefined) refusals.push("--spend-controls applies to --mode serve only");
+if (mode !== "serve" && arg("purchase-controls") !== undefined) refusals.push("--purchase-controls applies to --mode serve only");
 if (mode !== "serve" && arg("origin") !== undefined) refusals.push("--origin applies to --mode serve only");
 const CREDENTIAL = /^(FAL_|OPENAI_|STRIPE_|RESEND_|ARACHNID_|NCMEC_|TURNSTILE_|SENTRY_DSN)/;
 if (mode === "acceptance" || mode === "replay" || mode === "serve" || mode === "probe") {
@@ -215,9 +221,15 @@ for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]
 
 function freshDatabase(variant: string): URL {
   const name = `overhype_acceptance_${variant}_${Date.now()}`;
-  psql(controlDb, `CREATE DATABASE "${name}"`);
-  created.push(name);
-  psql(controlDb, markTestDatabaseSql(`"${name}"`));
+  if (arg("purchase-controls") !== undefined) {
+    // The fake Stripe runs only on a database its own provisioner created, empty.
+    created.push(name);
+    pnpm(["--filter", "@workspace/db", "run", "create-stripe-fake-db", name], { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: source.href, NODE_ENV: "development" });
+  } else {
+    psql(controlDb, `CREATE DATABASE "${name}"`);
+    created.push(name);
+    psql(controlDb, markTestDatabaseSql(`"${name}"`));
+  }
   const url = new URL(source.href);
   url.pathname = `/${name}`;
   // Built from the schema baseline by the migration runner — the path a fresh
@@ -415,7 +427,7 @@ async function runVariantUnguarded(variant: Variant, liveRecordings: string, liv
       control === "render-failure" ? `fal.subscribe:${RENDER_FAILURE_ENDPOINT}`
       : control === "upload-failure" ? `fal.storage.upload:storage@${photoSha}`
       : undefined,
-    ...(mode === "serve" ? { serve: { port: Number(arg("port") ?? 8080), origin: serveOrigin, ...(arg("spend-controls") ? { spendControlDir: path.resolve(arg("spend-controls")!) } : {}) } } : {}),
+    ...(mode === "serve" ? { serve: { port: Number(arg("port") ?? 8080), origin: serveOrigin, ...(arg("spend-controls") ? { spendControlDir: path.resolve(arg("spend-controls")!) } : {}), ...(arg("purchase-controls") ? { purchaseControlDir: path.resolve(arg("purchase-controls")!) } : {}) } } : {}),
     ...(mode === "capture" ? { capture: { doc: arg("doc") as CaptureDoc, out, commit: headCommit() } } : {}),
   };
   const cfgPath = path.join(work, "inner-config.json");

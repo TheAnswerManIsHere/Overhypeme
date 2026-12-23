@@ -83,6 +83,7 @@ function uninstallSiteverifyStub(): void {
 
 const savedSecret = process.env.TURNSTILE_SECRET_KEY;
 const savedNodeEnv = process.env.NODE_ENV;
+const savedDeployment = process.env.REPLIT_DEPLOYMENT;
 
 function restoreEnv(): void {
   // process.env coerces assigned values to strings, so an unset variable is
@@ -91,6 +92,8 @@ function restoreEnv(): void {
   else process.env.TURNSTILE_SECRET_KEY = savedSecret;
   if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = savedNodeEnv;
+  if (savedDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+  else process.env.REPLIT_DEPLOYMENT = savedDeployment;
 }
 
 // ── The verifier ────────────────────────────────────────────────────────────
@@ -141,12 +144,29 @@ describe("verifyCaptcha — Turnstile siteverify", () => {
     assert.equal(calls.length, 0);
   });
 
-  it("skips verification outside production when no secret is configured", async () => {
-    delete process.env.TURNSTILE_SECRET_KEY;
-    process.env.NODE_ENV = "test";
-    assert.equal(await verifyCaptcha("tok"), true);
-    assert.equal(calls.length, 0);
-  });
+  // #700: a published deployment is production whatever NODE_ENV says.
+  for (const nodeEnv of ["development", "test", undefined]) {
+    it(`fails closed in a published deployment with no secret when NODE_ENV is ${nodeEnv ?? "unset"}`, async () => {
+      delete process.env.TURNSTILE_SECRET_KEY;
+      process.env.REPLIT_DEPLOYMENT = "1";
+      if (nodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = nodeEnv;
+      assert.equal(await verifyCaptcha("tok"), false);
+      assert.equal(calls.length, 0);
+    });
+  }
+
+  // A Replit preview sets REPLIT_DEPLOYMENT to "0", which is not production.
+  for (const deployment of ["0", undefined]) {
+    it(`skips verification outside production when no secret is configured (REPLIT_DEPLOYMENT ${deployment ?? "unset"})`, async () => {
+      delete process.env.TURNSTILE_SECRET_KEY;
+      process.env.NODE_ENV = "test";
+      if (deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+      else process.env.REPLIT_DEPLOYMENT = deployment;
+      assert.equal(await verifyCaptcha("tok"), true);
+      assert.equal(calls.length, 0);
+    });
+  }
 });
 
 // ── The challenged routes ───────────────────────────────────────────────────
