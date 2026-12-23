@@ -19,7 +19,7 @@ vi.mock("@workspace/replit-auth-web", () => ({
     isAuthenticated: true,
     role: "registered",
     entitlements: {},
-    can: () => true, // comment_captcha_bypass: no challenge in the way
+    can: () => true,
     user: { id: "u2", displayName: "Reg", firstName: "Reg" },
   }),
 }));
