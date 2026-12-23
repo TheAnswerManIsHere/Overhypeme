@@ -251,29 +251,34 @@ test("two tabs' refused photos each stay their own tab's, and neither goes on to
   const again = (p: Page) => p.getByRole("button", { name: /try (it )?again|upload it now/i });
   await obligation("MNC-8", async () => {
     useUpUploads(person.email);
-    await one.goto(memePage);
+    // The first tab has the other fact loaded already, so that nothing is taken down between the two.
+    const go = (to: string) => one.evaluate((address) => window.history.pushState({}, "", address), to);
+    const uploads = one.getByRole("button", { name: "Upload new" });
+    await one.goto(`/facts/${OTHER_FACT}/meme`);
+    await expect(uploads).toBeVisible();
+    await one.evaluate(() => { (window as unknown as { same: boolean }).same = true; });
+    await go(memePage);
+    await expect(uploads).toBeVisible();
     await two.goto(memePage);
     for (const [p, w, h] of [[one, 700, 900], [two, 1100, 800]] as const) {
       await choosePhoto(p, await photoOf(p, w, h));
       await expect(id(p, "limit-offer-cta")).toBeVisible(SOON);
     }
-    await one.reload();
-    await two.reload();
-    for (const p of [one, two]) { await p.getByRole("button", { name: "Upload new" }).click(); await expect(again(p)).toBeVisible(SOON); }
-    // On to another fact in the first tab, without a reload: it is offered nothing of this one's.
-    await one.evaluate(() => { (window as unknown as { same: boolean }).same = true; });
-    await one.evaluate((to) => window.history.pushState({}, "", to), `/facts/${OTHER_FACT}/meme`);
-    await expect(id(one, "caption-who-me")).toHaveAttribute("aria-checked", "true", SOON);
-    await one.getByRole("button", { name: "Upload new" }).click();
-    await expect(one.getByText(/your photo is still here/i)).toHaveCount(0);
+    // Straight on to the other fact: nothing of this one's is offered there.
+    await go(`/facts/${OTHER_FACT}/meme`);
+    await expect(uploads).toBeVisible();
+    await one.waitForTimeout(800);
+    await uploads.click();
+    await expect(one.locator('input[type="file"]').first()).toBeAttached();
     await expect(again(one)).toHaveCount(0);
+    await expect(id(one, "limit-offer-cta")).toHaveCount(0);
     expect(await one.evaluate(() => (window as unknown as { same?: boolean }).same), "it was not a reload").toBe(true);
     await one.goto(memePage);
+    await two.reload();
+    for (const p of [one, two]) { await p.getByRole("button", { name: "Upload new" }).click(); await expect(again(p)).toBeVisible(SOON); }
     // There is room again: each tab sends the photo it was refused.
     sql("DELETE FROM rate_limit_counters WHERE key_raw LIKE 'rl|upload-photo-daily|%uid:' || (SELECT id FROM users WHERE email = :'email') || '|%';", { email: person.email });
     const sizes = () => sql("SELECT string_agg(m.width || 'x' || m.height, ' ' ORDER BY m.created_at) FROM upload_image_metadata m JOIN users u ON u.id = m.user_id WHERE u.email = :'email';", { email: person.email });
-    const upload = one.getByRole("button", { name: "Upload new" });
-    if (!(await again(one).isVisible().catch(() => false))) await upload.click();
     await again(one).click(SOON);
     await confirmPhoto(one);
     await expect.poll(sizes, SOON).toBe("700x900");

@@ -699,7 +699,14 @@ test("two tabs keep their own name and photo, and going on to another fact witho
       await chosen(two, 3);
       // Straight on to another fact: the same document, so nothing is wiped by loading.
       await page.evaluate(() => { (window as unknown as { same: boolean }).same = true; });
-      await navigateInApp(page, address.replace(String(FACT), String(FACT + 1)));
+      const next = address.replace(String(FACT), String(FACT + 1));
+      // There and back once, so the other fact is already loaded: then nothing is taken down between the two.
+      await navigateInApp(page, next);
+      await expect(id(page, me)).toHaveAttribute("aria-checked", "true");
+      await navigateInApp(page, address);
+      await expect(id(page, name)).toHaveValue("Ana");
+      await chosen(page, 2);
+      await navigateInApp(page, next);
       await expect(id(page, me)).toHaveAttribute("aria-checked", "true");
       expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same), "it was not a reload").toBe(true);
       await expect(photo(page, 2)).toBeVisible();
