@@ -43,6 +43,12 @@ It also gives you:
 - No ads
 <!-- /derived -->
 
+## What happens to what I was doing when I upgrade?
+
+You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished Overhype or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose **Upload it now**.
+
+It's kept for a day, on this device and for your account only. Support messages, reports and profile changes stay in the browser tab you started them in, so finish them there. Signing out removes everything we kept.
+
 ## How do I cancel or change my membership?
 
 Go to **Membership** on your profile. **Cancel Subscription** stops renewal, and you keep Legendary until the end of the period you've paid for. You can reactivate any time before then.
