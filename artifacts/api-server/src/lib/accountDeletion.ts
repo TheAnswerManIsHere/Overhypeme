@@ -743,12 +743,6 @@ async function purgeAccount(userId: string): Promise<void> {
     // Facts persist forever, credited to a former member (plan S3).
     await tx.update(factsTable).set({ submittedById: null, submitterDeletedAt: new Date() }).where(eq(factsTable.submittedById, userId));
 
-    // The admin path's explicit deletes: rows whose foreign key would block the user row.
-    await tx.delete(stripeCheckoutRequestLedgerTable).where(eq(stripeCheckoutRequestLedgerTable.userId, userId));
-    await tx.update(membershipHistoryTable).set({ performedByAdminId: null }).where(eq(membershipHistoryTable.performedByAdminId, userId));
-    await tx.delete(membershipHistoryTable).where(eq(membershipHistoryTable.userId, userId));
-    await tx.delete(activityFeedTable).where(eq(activityFeedTable.userId, userId));
-
     for (const t of targets) {
       if ((t.type === "meme" && memeIds.includes(t.id)) || (t.type === "comment" && commentIds.includes(t.id))) continue;
       await refreshTargetCounts(tx, t.type, t.id);
@@ -797,6 +791,16 @@ async function purgeAccount(userId: string): Promise<void> {
     // stays in the day's figure, naming nobody (Issue #2071). Its account cost
     // and alert rows go with the user row.
     await keepReturnedSpendAtPurge(tx, userId);
+
+    // Rows whose foreign key would block the user row, and which the server
+    // writes for a member on its own: the Activity pass, a Stripe event. They
+    // go under the user row's lock and never before it: a row written by then
+    // is deleted here, and a later one waits and finds no account. Deleted
+    // earlier, one committed in between failed the whole purge (Issue #2172).
+    await tx.delete(stripeCheckoutRequestLedgerTable).where(eq(stripeCheckoutRequestLedgerTable.userId, userId));
+    await tx.update(membershipHistoryTable).set({ performedByAdminId: null }).where(eq(membershipHistoryTable.performedByAdminId, userId));
+    await tx.delete(membershipHistoryTable).where(eq(membershipHistoryTable.userId, userId));
+    await tx.delete(activityFeedTable).where(eq(activityFeedTable.userId, userId));
 
     // The handle (launch Phase 6, increment 5): held 30 days naming no one, so
     // nobody can take a departed member's address straight away and it
