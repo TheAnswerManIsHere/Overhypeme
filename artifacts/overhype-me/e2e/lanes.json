@@ -137,6 +137,20 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/walkNoCaptcha.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test prepares its own account and fact in the stack's database, counts only its own account's limits, and sends no more support messages and legal reports than an hour allows.",
+      "jobs": [
+        "acceptance-auth"
+      ]
+    },
+    "acceptance/walkOldPictures.spec.ts": {
+      "lane": "serial",
+      "reason": "Runs this plan's migration and the stored-file sweep over the whole database, so it runs alone and in order.",
+      "jobs": [
+        "acceptance-spend"
+      ]
+    },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
       "reason": "Runs the one global Stripe sync (a single flight, its status and stamps, and a failed sync it leaves recorded), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
