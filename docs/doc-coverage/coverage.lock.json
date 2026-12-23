@@ -960,7 +960,7 @@
         "artifacts/api-server/src/lib/accountDeletion.ts#acceptAccountDeletion": "c7b34e4e1d0c336498d4bbb39ad1d8d986774522998f2a9b6ce9ea8be11b2aa8",
         "artifacts/api-server/src/lib/accountDeletion.ts#advanceAccountDeletion": "4121e58b24b2bdbf5829670441a1d3344f13eb724d3e0d38399b62405e18b137",
         "artifacts/api-server/src/lib/accountDeletion.ts#cancelAccountDeletion": "ca0c73506c804943e94629611300b745a2fd76bf7affbcf47c78a1e6d08b00ff",
-        "artifacts/api-server/src/lib/accountDeletion.ts#purgeAccount": "73ef4bb6cd1eb2639daf10e7bdb0d959a0d08e17c375b9602405294347097943",
+        "artifacts/api-server/src/lib/accountDeletion.ts#purgeAccount": "32d4f5226f546d0aabc38fe075a6d400dc04d89cf65b90fadedd62da90c6cf79",
         "artifacts/api-server/src/routes/accountDeletion.ts#POST /users/me/deletion": "03ee943ecef6029d186a058e034fa9582bd16cea39950613e7c6ca381304463c",
         "artifacts/api-server/src/routes/accountDeletion.ts#POST /users/me/deletion/cancel": "4b57853825389d7b0f70ff5c4b930959646f179f609b26b67d9bdda098703c7a",
         "artifacts/overhype-me/src/pages/AccountDeletion.tsx": "8fec094c5604686ce7e0733a818a02ae3ed14e921d67be231de02e74835f1163"
@@ -1118,7 +1118,7 @@
       "text": "119596e3429353d05d11a396331384d8707bbeac99540541c4f18c55ddd4ffc9",
       "sources": {
         "artifacts/api-server/src/lib/activity.ts#RETIRED_ACTIVITY_KINDS": "a8c41bffe5555e3c8f88a5a1636a13d91d6c22995254db895eae947ef562eeca",
-        "artifacts/api-server/src/lib/activity.ts#recordReaction": "396b27323acc1d0a54060e56630ed4be0ed49e57e446511fdca93ec89ba554c0",
+        "artifacts/api-server/src/lib/activity.ts#recordReaction": "1bac871d17d8a86065b4469ed5eee70712723213a48d58d7c2feb5d4dd7357d8",
         "artifacts/api-server/src/lib/activityFormat.ts": "a1dfa267546a0a28cbff2c3e38635666dbaf7a4e4bd131d2983571fa5507ee3e",
         "artifacts/api-server/src/routes/activity.ts#GET /activity-feed": "dc4d350186452754e1a9a2a809873b305538fe6d5967a8f1d8bd592e7f655989",
         "artifacts/api-server/src/routes/activity.ts#POST /activity-feed/mark-read": "8764c710bb37c0097fce4b02e4ba61ccf588d150fdfd67a405a7605e5a847ba0",
@@ -1253,7 +1253,7 @@
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "3a10d0e5ed6e974f1076e3fc92b67d091febd8eb40738b878c00c9551fac2551",
         "artifacts/overhype-me/src/components/facts/FactComments.tsx#FactComments": "5f6c1d2a668a97ee25a874acee3f16f3ecfc3c0f3f2a31cc049cf6b01368f7b3",
         "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "bd35523cc7faf6cca0a193e4f85d2a81cf5ad0af06eac83fbb3783563a65bc5f",
-        "artifacts/overhype-me/src/components/facts/hero/HeroFactList.tsx#HeroFactList": "d8fa7d74f87439c3c291c157e65c5fe242a737cb597a4c241a71674680e3c99b",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactList.tsx#HeroFactList": "a37cbdc4cdaa994c2cd2e77f762eed9e8a0433c9fe1fbe2839ba2f6d8c381fb0",
         "artifacts/overhype-me/src/pages/Home.tsx#Home": "03ae1845442e28f04174aea4408e488332f7e94f738a20d1cdc03e9c2438d16a"
       }
     },
@@ -2422,7 +2422,7 @@
     "manual/10-payments-and-membership.md#How it works > For the admin": {
       "text": "13d6a0c5e525a345c20948f60f76f21b5390aeaa182fc674256a8625cf490b11",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "db54d22b6fd9e36b1956d566985b8c84c19ac40fd4daa67fa69966d4b232839f",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "be9f8d82498a6f39e5d28f46393f28f34a4ea0add19f62372ea483a087d0c8aa",
         "artifacts/api-server/src/lib/adminDashboard.ts": "d9ee5bf962d99c402eeabb63a6ca2af43c335cc11a0e7b07ceeb241adb568a67",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminGrant": "4295b3f8f10714ec6b9674c20612a4a9a97dbec1ca398c846a0d95f67c611f1b",
         "artifacts/api-server/src/lib/membershipSources.ts#writeAdminRevocation": "b464148e93d5b36efd62e2a6e405f11683f7ea52ad1baf2835ef7ad7a2edd120",
@@ -3378,7 +3378,7 @@
     "manual/8-community-and-engagement.md#Boundaries & known limitations": {
       "text": "35ce62f6651d6f1300972fdfeb528798be98b9d0daca762e73fbc4593b73a7e4",
       "sources": {
-        "artifacts/api-server/src/lib/activity.ts#recordReaction": "396b27323acc1d0a54060e56630ed4be0ed49e57e446511fdca93ec89ba554c0",
+        "artifacts/api-server/src/lib/activity.ts#recordReaction": "1bac871d17d8a86065b4469ed5eee70712723213a48d58d7c2feb5d4dd7357d8",
         "artifacts/api-server/src/lib/activityFormat.ts#formatActivity": "8423fb2ef7c9407ad940aef1c0fd2d68883fc89e6f9b13302c12ae254a7bdb81",
         "artifacts/api-server/src/lib/comments/lifecycle.ts": "12d9bdeafd190a9d7ca0ad0b316b494c238fc57ff8f48ba07047fc41a58768f2",
         "artifacts/api-server/src/routes/facts.ts#DELETE /comments/:id": "74e66e13db24e4954a004ae0c4fa328adb0fa2f828584d8eb4757e1b165d8d2f"
@@ -3428,9 +3428,9 @@
     "manual/8-community-and-engagement.md#How it works > Your activity feed": {
       "text": "bc831e4e01fd35e264cfb2dc8809c7332c76e027cf096591bc76f3b5d32f1681",
       "sources": {
-        "artifacts/api-server/src/lib/activity.ts": "b17bf260bc2c08fe2c650ef187e1feb8394b82adc1836eba572a39c233b3597e",
+        "artifacts/api-server/src/lib/activity.ts": "a766e09470a789180fc04d2e4d1c165f7f9d18ff1ab2441e02844c5ae23b88e7",
         "artifacts/api-server/src/lib/activityFormat.ts#formatActivity": "8423fb2ef7c9407ad940aef1c0fd2d68883fc89e6f9b13302c12ae254a7bdb81",
-        "artifacts/api-server/src/lib/activityRecord.ts#recordActivity": "88d213d2526ab4d7c4dc14e127465ed64919b024db7032499fe9898de8e95ecd",
+        "artifacts/api-server/src/lib/activityRecord.ts#recordActivity": "4d191e4ad6a7e28a3ce39a695f55b2050e6d0bc0bc7f215c7584c878b27416f4",
         "artifacts/api-server/src/routes/activity.ts#GET /activity-feed": "dc4d350186452754e1a9a2a809873b305538fe6d5967a8f1d8bd592e7f655989",
         "artifacts/overhype-me/src/pages/ActivityFeed.tsx": "290b574d1ecc8f2da1604b42f18ef804bf93273533e193fd0d6d03837584aadc"
       }
@@ -3529,7 +3529,7 @@
     "manual/9-accounts-and-auth.md#How it works > Staying signed in": {
       "text": "63f3d268b350841f332acecb6d83dcd62a9f0831f2e6c335319ca185a9074103",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "db54d22b6fd9e36b1956d566985b8c84c19ac40fd4daa67fa69966d4b232839f",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "be9f8d82498a6f39e5d28f46393f28f34a4ea0add19f62372ea483a087d0c8aa",
         "artifacts/api-server/src/lib/accountSuspension.ts": "871451562a26ac06b457524b014a37854ab116106f3d67a52cc753dc831170eb",
         "artifacts/api-server/src/lib/auth.ts#SESSION_TTL": "1018e037fa9b8d1da4bd5030b1d9fe3c38535faab4dc8136415b3fac75aba769",
         "artifacts/api-server/src/lib/auth.ts#createSignInSession": "e9e418aa7714ff1b1f87f676fa1e96be4e766b68c613615ddc65bf8468d12838",
@@ -3561,7 +3561,7 @@
     "manual/9-accounts-and-auth.md#How it works > When an account is deleted": {
       "text": "6f7ca92c05efb1ef9190c2b801d8be3b56d9aa3f33543e5caa85a965b31336f8",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "db54d22b6fd9e36b1956d566985b8c84c19ac40fd4daa67fa69966d4b232839f",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "be9f8d82498a6f39e5d28f46393f28f34a4ea0add19f62372ea483a087d0c8aa",
         "artifacts/api-server/src/lib/adminLockoutGuard.ts": "28b7e90dcc4da864c6896b5991ae3f98dfc893e13289823528767f33f00d0063",
         "artifacts/api-server/src/lib/openDispute.ts": "12ac06f20459fabd1b1cf234c3f927feb25a485894378a9a5c7e842915d6cce4",
         "artifacts/api-server/src/routes/accountDeletion.ts": "1df02fa48d91c243bf96c194274fc8f151b768f197468ac7da67dd1c8fd23882",
@@ -3615,7 +3615,7 @@
     "manual/9-accounts-and-auth.md#Why it works this way": {
       "text": "4e1badaf183d3d647bf29272fb50d40dbea7ff11a645a9328568a0445e38fb22",
       "sources": {
-        "artifacts/api-server/src/lib/accountDeletion.ts": "db54d22b6fd9e36b1956d566985b8c84c19ac40fd4daa67fa69966d4b232839f",
+        "artifacts/api-server/src/lib/accountDeletion.ts": "be9f8d82498a6f39e5d28f46393f28f34a4ea0add19f62372ea483a087d0c8aa",
         "artifacts/api-server/src/lib/accountSuspension.ts": "871451562a26ac06b457524b014a37854ab116106f3d67a52cc753dc831170eb",
         "artifacts/api-server/src/lib/auth.ts#revokeUserSessions": "e8a640d1074604393874b6eac854dba503858c6f50a62588d1dd0e82973a28b4",
         "artifacts/api-server/src/lib/authUser.ts#requestUserOf": "d5ac7d7b00449ee63cf4cbfb6c3abb957fe895e4991d8289d7336e830ba1aea5",
