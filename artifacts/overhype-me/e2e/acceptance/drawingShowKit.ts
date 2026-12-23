@@ -144,9 +144,9 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
   };
 
   // Frames: every waiting callback runs together, `frameMs` after the last frame, then the copy is taken.
-  let waiting = new Map<number, FrameRequestCallback>(), ids = 0, armed = false;
+  let waiting = new Map<number, FrameRequestCallback>(), ids = 0, armed: ReturnType<typeof setTimeout> | undefined;
   const run = () => {
-    armed = false;
+    armed = undefined;
     const now = waiting;
     waiting = new Map();
     restart(++kit.frame);
@@ -155,14 +155,20 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
   };
   window.requestAnimationFrame = (f) => {
     waiting.set(++ids, f);
-    if (!armed) { armed = true; setTimeout(run, kit.frameMs); }
+    armed ??= setTimeout(run, kit.frameMs);
     return ids;
   };
   window.cancelAnimationFrame = (id) => { waiting.delete(id); };
 
+  // A scene's first frame comes one whole interval after it is made, whatever was being drawn before it.
+  const fresh = () => {
+    restart(kit.frame = 0);
+    if (armed !== undefined) { clearTimeout(armed); armed = setTimeout(run, kit.frameMs); }
+  };
+
   const context = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...rest: unknown[]) => unknown;
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-    if (/webgl/.test(type)) { if (o.noWebgl) return null; restart(0); }
+    if (/webgl/.test(type)) { if (o.noWebgl) return null; fresh(); }
     return context.call(this, type, ...rest);
   } as typeof HTMLCanvasElement.prototype.getContext;
 
@@ -261,7 +267,10 @@ export class Screen {
       if (s.audioAnswer === "hold") { s.busy.delete(r.request()); await new Promise<void>((go) => s.heldAudio.push(go)); }
       return r.continue();
     });
-    await page.clock.install();
+    // Paused: installed alone, the page's clock would also run on by itself.
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 1_000);
     await page.addInitScript(install, {
       frameMs: browser.frameMs ?? 40, soundNeedsTap: browser.soundNeedsTap ?? false, tiltPrompt: browser.tiltPrompt ?? null,
       noWebgl: browser.noWebgl ?? false, noAudio: browser.noAudio ?? false,
@@ -432,6 +441,8 @@ export function distance(a: Frame, b: Frame): number {
 }
 /** How much a series of moments differs from the same moments of another, at its most. */
 export function mostChanged(a: Frame[], b: Frame[]): number { return Math.max(...a.map((f, i) => changed(f, b[i]!))); }
+/** What stays lit through all of these moments: a drawn shape holds its place while the ink around it moves on. */
+export const lasting = (frames: Frame[]): Frame => ({ ...frames[0]!, px: frames[0]!.px.map((_, i) => Math.min(...frames.map((f) => f.px[i]!))) });
 /** How far a frame's light spreads down against across: above 1 stands, below 1 lies. Weighted by brightness, on the frame's own proportions. */
 export function stance(f: Frame): number {
   let n = 0, mx = 0, my = 0, xx = 0, yy = 0;

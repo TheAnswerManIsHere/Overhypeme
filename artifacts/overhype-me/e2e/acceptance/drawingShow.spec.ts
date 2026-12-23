@@ -9,7 +9,7 @@
  */
 import { expect, obligation, test } from "./fixture";
 import {
-  APPROVED, MAGENTA, QUADRANTS, QUADRANT_COLOURS, RETIRED, Screen, changed, colourAt, copies, distance, drawing, mostChanged, stance,
+  APPROVED, MAGENTA, QUADRANTS, QUADRANT_COLOURS, RETIRED, Screen, changed, colourAt, copies, distance, drawing, lasting, mostChanged, stance,
   type Drawing, type Frame, type Shape,
 } from "./drawingShowKit";
 
@@ -46,8 +46,8 @@ async function played(s: Screen, d: Drawing, gesture: Gesture): Promise<Frame[]>
 const nothing: Gesture = (s) => s.run(720);
 const GESTURES: Array<[string, Gesture]> = [
   ["a drag", async (s) => {
-    await s.down(0.2, 0.7);
-    for (let i = 1; i <= 6; i++) { await s.move(0.2 + i * 0.1, 0.7); await s.run(120); }
+    await s.down(0.2, 0.85);
+    for (let i = 1; i <= 6; i++) { await s.move(0.2 + i * 0.1, 0.85 - i * 0.1); await s.run(120); }
     await s.up();
   }],
   ["a tap", async (s) => { await s.run(600); await s.tap(0.5, 0.8); }],
@@ -93,8 +93,9 @@ test("any five pictures in a row show five different animations, wherever in the
 
 for (const ordinal of FIVE) {
   test(`picture ${ordinal + 1} of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off`, async ({ page }) => {
-    const runs = copies(drawing({ ordinal }), 2 * (2 + GESTURES.length));
-    const s = await Screen.prepare(page, [drawing({ ordinal }), ...runs]);
+    const d = drawing({ ordinal, elapsedMs: 40_000 }); // Well into the wait, with plenty on screen to play with.
+    const runs = copies(d, 2 * (2 + GESTURES.length));
+    const s = await Screen.prepare(page, [d, ...runs]);
     await s.open();
     await obligation("PI-3", async () => {
       for (const sound of ["on", "off"]) {
@@ -399,7 +400,12 @@ test("a pet's picture never shows a human figure, a friend's pet included", asyn
     drawing({ attemptId: 300 + ordinal, ordinal, figure: "pet", kind: "someone", ...at }),
   ]);
   const s = await Screen.prepare(page, all);
-  const look = async (d: Drawing) => { await s.open(d); await s.run(1_500); return { name: await s.name(), frame: await s.shot(), png: await s.canvas.screenshot() }; };
+  const look = async (d: Drawing) => { 
+    await s.open(d);
+    const moments: Frame[] = [];
+    for (let i = 0; i < 6; i++) { await s.run(800); moments.push(await s.shot()); }
+    return { name: await s.name(), frame: lasting(moments), png: await s.canvas.screenshot() };
+  };
   const seen: Array<Awaited<ReturnType<typeof look>>[]> = [];
   for (let i = 0; i < all.length; i += 3) seen.push([await look(all[i]!), await look(all[i + 1]!), await look(all[i + 2]!)]);
   await obligation("PI-8", async () => {
