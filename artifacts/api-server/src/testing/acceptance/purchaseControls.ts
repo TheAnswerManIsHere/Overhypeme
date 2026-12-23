@@ -16,6 +16,9 @@
  *  - `POST /pay {sessionId}`: the buyer pays an open session. Its events are held.
  *  - `POST /deliver {sessionId}`: the held events reach the real webhook, signed.
  *  - `POST /expire {sessionId}`: an open session times out.
+ *  - `POST /quantity {sessionId, quantity}`: the buyer chooses how many packs.
+ *  - `POST /processing {sessionId}`: the buyer submitted a payment the bank has not settled.
+ *  - `POST /cancel {sessionId}`: the membership this session bought ends now, and the webhook hears of it.
  *  - `GET /session?id=`: what the session was created with (its return address).
  * The fake Google and Apple (`../fakeOAuthIssuer.ts`) answer at PORT + 2000.
  * Mail is captured to `<dir>/mail`, one file a message, as the production-mode
@@ -74,7 +77,21 @@ export function installPurchaseControls(dir: string, apiPort: number): void {
     return statuses;
   }
 
-  async function answer(method: string, url: URL, sessionId: string): Promise<unknown> {
+  async function send(events: Stripe.Event[]): Promise<void> {
+    const key = `sent-${events[0]?.id ?? ""}`;
+    held.set(key, events);
+    await deliver(key);
+  }
+
+  async function answer(method: string, url: URL, sessionId: string, quantity?: number): Promise<unknown> {
+    if (method === "POST" && url.pathname === "/quantity") { account.setSessionQuantity(sessionId, quantity ?? 1); return { quantity }; }
+    if (method === "POST" && url.pathname === "/processing") return { status: account.processSession(sessionId).status };
+    if (method === "POST" && url.pathname === "/cancel") {
+      const sub = account.sessions.get(sessionId)?.subscription;
+      if (!sub) throw new Error(`${sessionId} bought no membership`);
+      await send(account.cancel(typeof sub === "string" ? sub : sub.id));
+      return { cancelled: true };
+    }
     if (method === "POST" && url.pathname === "/pay") {
       const { events } = account.paySession(sessionId);
       held.set(sessionId, events);
@@ -93,8 +110,8 @@ export function installPurchaseControls(dir: string, apiPort: number): void {
       void (async () => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
         try {
-          const body = chunks.length ? (JSON.parse(Buffer.concat(chunks).toString("utf8")) as { sessionId?: string }) : {};
-          const out = await answer(req.method ?? "GET", url, body.sessionId ?? url.searchParams.get("id") ?? "");
+          const body = chunks.length ? (JSON.parse(Buffer.concat(chunks).toString("utf8")) as { sessionId?: string; quantity?: number }) : {};
+          const out = await answer(req.method ?? "GET", url, body.sessionId ?? url.searchParams.get("id") ?? "", body.quantity);
           res.writeHead(out === undefined ? 404 : 200, { "Content-Type": "application/json" }).end(JSON.stringify(out ?? {}));
         } catch (err) {
           res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ error: String(err) }));

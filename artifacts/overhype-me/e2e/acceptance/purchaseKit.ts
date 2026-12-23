@@ -64,6 +64,15 @@ async function control(method: "GET" | "POST", route: string, sessionId: string)
 export const deliver = (sessionId: string) => control("POST", "/deliver", sessionId);
 /** An unpaid checkout times out. */
 export const expire = (sessionId: string) => control("POST", "/expire", sessionId);
+/** The buyer chose this many packs in Stripe's form. */
+export const choosePacks = async (sessionId: string, quantity: number): Promise<void> => {
+  const res = await fetch(`${CONTROL}/quantity`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, quantity }) });
+  expect(res.ok, `quantity ${quantity} for ${sessionId}`).toBe(true);
+};
+/** The buyer submitted a payment their bank has not settled. */
+export const leaveUnsettled = (sessionId: string) => control("POST", "/processing", sessionId);
+/** The membership this checkout bought ends now, and the server hears of it. */
+export const endMembership = (sessionId: string) => control("POST", "/cancel", sessionId);
 /** The buyer pays, without this browser's checkout page hearing of it (a bank's own page took over). */
 export const payAtTheBank = async (sessionId: string): Promise<void> => {
   await control("POST", "/pay", sessionId);
@@ -110,10 +119,20 @@ export class Person {
   async tab(): Promise<Page> {
     const page = await this.context.newPage();
     page.setDefaultTimeout(SOON.timeout);
+    await closeCelebrations(page);
     await passingTurnstile(page);
     return page;
   }
 }
+
+/** The celebration a purchase may end in, over the page the buyer returned to (docs/plans/PLAN_PURCHASE_CELEBRATION.md). */
+export const celebration = (page: Page): Locator => page.getByRole("dialog", { name: "Purchase complete" });
+/** As a person would, close a celebration that is in the way of what they do next. With none up, this does nothing. */
+export async function closeCelebrations(page: Page): Promise<void> {
+  await page.addLocatorHandler(celebration(page), async (dialog) => { await dialog.getByRole("button", { name: "Close" }).click(); });
+}
+/** For a test about the celebration itself: leave it up. */
+export const keepCelebrations = (page: Page): Promise<void> => page.removeLocatorHandler(celebration(page));
 
 /** A browser nobody has used. */
 export async function newBrowser(browser: Browser, email = ""): Promise<Person> {
@@ -125,6 +144,7 @@ export async function newBrowser(browser: Browser, email = ""): Promise<Person> 
   const context = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [{ origin: new URL(BASE).origin, localStorage }] } });
   const page = await context.newPage();
   page.setDefaultTimeout(SOON.timeout);
+  await closeCelebrations(page);
   await passingTurnstile(page);
   const person = new Person(context, page, email);
   await person.wire();
