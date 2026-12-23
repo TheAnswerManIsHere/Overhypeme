@@ -21,7 +21,9 @@ export type IdentityAuthState = "loading" | "signedOut" | "signedIn";
  */
 const SUPPRESSED_ROOTS: readonly string[] = ["login", "signup", "sign-in", "onboard", "forgot-password", "reset-password", "verify-email", "invite", "admin", "account", "support", "report", "help",
   // A payment in progress is never interrupted to ask a name (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2).
-  "checkout", ...LEGAL_SLUGS];
+  "checkout",
+  // Nothing on Pricing is read with a name, so its offers show first (W27, Issue #1566).
+  "pricing", ...LEGAL_SLUGS];
 
 function segments(path: string): string[] {
   const clean = path.split(/[?#]/)[0] ?? "";
@@ -63,6 +65,17 @@ export function isSharedItemPath(path: string): boolean {
 export function isLandingExceptionPath(path: string): boolean {
   const s = segments(path);
   return s.length === 2 && (s[0] === "m" || s[0] === "o" || s[0] === "facts");
+}
+
+/**
+ * A creator's page, `/@handle`: a link its owner shares, so it shows first and
+ * asks only when the visitor acts there (W27, Issue #1566). Unlike the landing
+ * exception above it never lapses: an old handle moves to the current one,
+ * which leaves the landing address before anything has been seen.
+ */
+export function isCreatorPath(path: string): boolean {
+  const s = segments(path);
+  return s.length === 1 && s[0]!.length > 1 && s[0]!.startsWith("@");
 }
 
 /**
@@ -195,6 +208,7 @@ export function shouldAskForIdentity(input: IdentityDecisionInput): boolean {
   if (auth === "signedOut" && isCreationRoute(location)) return false;
   // A dead end says what happened and offers a way back, never a name ask first.
   if (input.deadEnd && !input.actionPending) return false;
+  if (isCreatorPath(location) && !input.actionPending) return false;
   // A signed-out visitor on a members-only page meets the sign-in wall, never the name ask first (F58).
   if (auth === "signedOut" && isMembersOnlyPath(location)) return false;
   // The welcome screen is the ask on its own paths (Issue #1731).
