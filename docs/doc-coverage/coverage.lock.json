@@ -3466,7 +3466,7 @@
     "manual/9-accounts-and-auth.md#How it works > Rate limits": {
       "text": "9240e5bebde03a54ca65bdefd146cf401c5c98986e4d93f93a523d80621b448b",
       "sources": {
-        "artifacts/api-server/src/app.ts#createApp": "3c020a2e55aba26c83ded9a28fe8439170370f63e4ff59c0cb77ccd03c6db42e",
+        "artifacts/api-server/src/app.ts#createApp": "63e1195bd311bdb6a115622acf7ed3999abdeca2045ded3779e3a221d5640c9a",
         "artifacts/api-server/src/lib/rateLimit.ts": "dc256358ad67d87d4c292764c2aeb57026778b5843006ed49638b3e5347a2f87",
         "artifacts/api-server/src/lib/sharedRateLimiter.ts": "4ce9ccd4acdda49b6e5d4b0a4c09c3530c967438490c206ed40e97aca309a4a8",
         "artifacts/api-server/src/lib/signInThrottle.ts": "4308d597e42dfe7daf333cced85f552499328ef78f8721216d5235586c32ac2d",
