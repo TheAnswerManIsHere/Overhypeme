@@ -1,0 +1,353 @@
+{
+  "feature": "upgrade-return",
+  "plan": "docs/plans/PLAN_UPGRADE_RETURN.md",
+  "digests": [
+    "07789223a7d72508418d009f9650b2930dcc92cfd385cae0595f8d0a3c445f50"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "monthly bought from an offer on the Overhype page ends on that page, saying what was bought"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "pack bought from the balance in the header, over a Library tab ends on that page, saying what was bought"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "annual bought from the footer, under a search with punctuation ends on that page, saying what was bought"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "buying from a help answer ends on that answer, and from Profile's membership section on that section"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "a payment a bank finishes in another tab ends on the page they left, and Stripe is told nothing about that page"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "a checkout that timed out, started again, still ends on the page they left"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "on return the locked feature works without a reload, nothing is chosen, and nothing was made"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "Hypium that arrives after the member is back: the page says so, sells nothing more, and is ready when it lands"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "Hypium that had already arrived: the page never says it is on its way"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "Hypium that takes more than a minute still arrives by itself, and another grant meanwhile is not taken for it"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "signed out, Annual goes through signing in to Annual's checkout, and back to the page they were on"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "signed out, a Hypium pack goes through signing in to the pack's checkout"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "signed out with the password forgotten: after resetting it from the email, in another tab, the chosen checkout is next"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "signed out with no account, Annual goes through creating one to Annual's checkout, and back to the page they were on"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "Pricing leads back without buying, and still does after looking at checkout"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "backing out of signing in leads to Pricing, which still leads back"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "signing in through a new Google account and choosing Not now on connecting it leads to Pricing, which still leads back"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "an Overhype of a friend is as it was left when the member goes Legendary"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "an Overhype of a friend is as it was left when the member looks at Pricing and goes back"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a Legendary member's own Overhype keeps the photo, look, layout, Private and no watermark through buying Hypium"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "two tabs on one fact: each purchase brings back its own Overhype"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "an Overhype of the member's pet keeps the pet's name and pronouns"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a request nobody answered is sent again as the same request, and only its own tab has it"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "the permission tick is still ticked, and the Overhype can be made without ticking again"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a meme about someone not yet named comes back as it was, after going Legendary"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a Legendary member's meme without the watermark is as it was when they come back to it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a meme about someone whose name is part typed comes back as it was, after going Legendary"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "on both making pages the control whose offer was opened is on screen on return"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "on the meme builder the control whose offer was opened is on screen on return"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a fact being written is as typed, bought or not, leaving straight after the last key"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a comment on a fact's page is as typed, bought or not, leaving straight after the last key"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "Profile's name, pronouns, handle and email is as typed, bought or not, leaving straight after the last key"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a support message is as typed, bought or not, leaving straight after the last key"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a report is as typed, bought or not, leaving straight after the last key"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a counter-notice is as typed after buying, and another notice's link does not inherit it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a comment being written on a card far down the Facts page comes back with its card"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a fact taken back from the preview to change its words comes back on the new words, not the old preview"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "when the browser will not keep their work, the member is asked before leaving"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a report begun signed out, whose sign-up and payment finish in another tab, is waiting in the first"
+        }
+      ]
+    },
+    "PI-11": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a friend's photo the daily limit refused uploads after the upgrade without being chosen again"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "photos refused in the meme builder and the Library are waiting after the upgrade"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a profile photo the daily limit refused is waiting with its framing"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "a set-up photo the daily limit refused reopens on that step, and finishing goes where they were headed"
+        }
+      ]
+    },
+    "PI-12": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "returning to a fact opens the gallery on Mine, where the offer was"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "Pricing opened on its own ends as before: a membership on Profile, a pack on Pricing, whatever was left unfinished earlier in the tab"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "prices, who may buy, and one payment for one purchase are unchanged"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "an Overhype whose answer was lost is made and charged once, after leaving, returning and trying again"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "returning to an unfinished meme or Overhype makes nothing by itself"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a tick never carries to another person, another photo, or the next Overhype"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a tick is not carried back when the wording is a new version"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a tick is not carried back when the photo is now known to show a pet"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "another account in the same browser sees nothing of the first one's Overhype or meme, and signing out removes both"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a link that names a gag or Someone Else opens on what it names, over an unfinished Overhype"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 3,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "no password and no emailed link's token is kept in a draft or put in an address, and Profile still asks before a typed password is lost"
+        }
+      ]
+    },
+    "MNC-8": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
+          "title": "another account, or a later sign-in that has nothing to do with it, sees none of it, and signing out removes it"
+        }
+      ]
+    }
+  }
+}

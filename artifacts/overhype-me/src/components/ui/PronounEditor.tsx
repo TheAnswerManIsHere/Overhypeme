@@ -1,4 +1,8 @@
-import { useState, useEffect } from "react";
+/**
+ * @purpose The one pronoun picker: the three presets, or a custom set of five forms and a verb form. It says which choice is made to assistive technology as well as in colour, names every box, and always shows the set it was given.
+ * @subsystem token-rendering
+ */
+import { useId, useState } from "react";
 import {
   PRONOUN_PRESETS,
   isCustomPronouns,
@@ -12,6 +16,8 @@ interface PronounEditorProps {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  /** A narrow column: the four choices sit two by two. */
+  narrow?: boolean;
 }
 
 const INPUT_CLASS =
@@ -23,33 +29,25 @@ const PRESET_LABELS: Record<string, string> = {
   "they/them": "they/them",
 };
 
-export function PronounEditor({ value, onChange, className = "" }: PronounEditorProps) {
-  const isCustom = isCustomPronouns(value);
-  const [mode, setMode] = useState<"preset" | "custom">(isCustom ? "custom" : "preset");
-
-  const [custom, setCustom] = useState<CustomPronounSet>(() => {
-    if (isCustom) return parseCustom(value) ?? { ...EMPTY_CUSTOM };
-    return { ...EMPTY_CUSTOM };
-  });
-
-  // Sync mode when value is changed externally (e.g. AI suggestion)
-  useEffect(() => {
-    const ext = value as string;
-    if (!isCustomPronouns(ext) && PRONOUN_PRESETS.includes(ext as typeof PRONOUN_PRESETS[number])) {
-      setMode("preset");
-    }
-  }, [value]);
-
-  function selectPreset(preset: string) {
-    setMode("preset");
-    onChange(preset);
+export function PronounEditor({ value, onChange, className = "", narrow = false }: PronounEditorProps) {
+  // Which choice is made follows from the value alone; only the custom boxes'
+  // raw text is kept here, so a half-filled set stays exactly as typed.
+  const mode = isCustomPronouns(value) ? "custom" : "preset";
+  const [custom, setCustom] = useState<CustomPronounSet>(() => parseCustom(value) ?? { ...EMPTY_CUSTOM });
+  // A set from outside (an account's answer, another tab's save) replaces the
+  // boxes, so what is on screen is what would be saved; this picker's own edits
+  // come back as they were published and change nothing.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (mode === "custom" && value !== serializeCustom(custom)) setCustom(parseCustom(value) ?? { ...EMPTY_CUSTOM });
   }
 
+  const id = useId();
+  const chip = `py-1 rounded-sm border text-sm font-medium transition-colors ${narrow ? "px-1" : "px-3"}`;
+
   function openCustom() {
-    setMode("custom");
-    if (!isCustomPronouns(value)) {
-      onChange(serializeCustom(custom));
-    }
+    if (mode !== "custom") onChange(serializeCustom(custom));
   }
 
   function updateCustomField(field: keyof CustomPronounSet, val: string | boolean) {
@@ -61,14 +59,15 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
   return (
     <div className={className}>
       {/* Preset chips + custom button */}
-      <div className="flex flex-wrap gap-2 mb-2">
+      <div role="group" aria-label="Pronouns" className={narrow ? "grid grid-cols-2 gap-2 mb-2" : "flex flex-wrap gap-2 mb-2"}>
         {PRONOUN_PRESETS.map((p) => (
           <button
             key={p}
             type="button"
-            onClick={() => selectPreset(p)}
-            className={`px-3 py-1 rounded-sm border text-sm font-medium transition-colors ${
-              mode === "preset" && value === p
+            onClick={() => onChange(p)}
+            aria-pressed={value === p}
+            className={`${chip} ${
+              value === p
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:border-primary/40"
             }`}
@@ -79,7 +78,8 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
         <button
           type="button"
           onClick={openCustom}
-          className={`px-3 py-1 rounded-sm border text-sm font-medium transition-colors ${
+          aria-pressed={mode === "custom"}
+          className={`${chip} ${
             mode === "custom"
               ? "border-primary bg-primary/10 text-primary"
               : "border-border text-muted-foreground hover:border-primary/40"
@@ -94,10 +94,11 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
         <div className="p-3 border border-border rounded-sm bg-secondary/40 space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+              <label htmlFor={`${id}-subj`} className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
                 Subject
               </label>
               <input
+                id={`${id}-subj`}
                 type="text"
                 value={custom.subj}
                 onChange={(e) => updateCustomField("subj", e.target.value)}
@@ -107,10 +108,11 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+              <label htmlFor={`${id}-obj`} className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
                 Object
               </label>
               <input
+                id={`${id}-obj`}
                 type="text"
                 value={custom.obj}
                 onChange={(e) => updateCustomField("obj", e.target.value)}
@@ -120,10 +122,11 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+              <label htmlFor={`${id}-poss`} className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
                 Possessive adj.
               </label>
               <input
+                id={`${id}-poss`}
                 type="text"
                 value={custom.poss}
                 onChange={(e) => updateCustomField("poss", e.target.value)}
@@ -134,10 +137,11 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
               <p className="text-[10px] text-muted-foreground mt-0.5">"xyr book"</p>
             </div>
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+              <label htmlFor={`${id}-possPro`} className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
                 Possessive pro.
               </label>
               <input
+                id={`${id}-possPro`}
                 type="text"
                 value={custom.possPro}
                 onChange={(e) => updateCustomField("possPro", e.target.value)}
@@ -149,10 +153,11 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+            <label htmlFor={`${id}-refl`} className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
               Reflexive
             </label>
             <input
+            id={`${id}-refl`}
               type="text"
               value={custom.refl}
               onChange={(e) => updateCustomField("refl", e.target.value)}
@@ -162,13 +167,14 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+            <p id={`${id}-verb`} className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
               Verb form
-            </label>
-            <div className="flex gap-2">
+            </p>
+            <div role="group" aria-labelledby={`${id}-verb`} className="flex gap-2">
               <button
                 type="button"
                 onClick={() => updateCustomField("plural", false)}
+                aria-pressed={!custom.plural}
                 className={`flex-1 py-1.5 rounded-sm border text-xs font-medium transition-colors ${
                   !custom.plural
                     ? "border-primary bg-primary/10 text-primary"
@@ -180,6 +186,7 @@ export function PronounEditor({ value, onChange, className = "" }: PronounEditor
               <button
                 type="button"
                 onClick={() => updateCustomField("plural", true)}
+                aria-pressed={custom.plural}
                 className={`flex-1 py-1.5 rounded-sm border text-xs font-medium transition-colors ${
                   custom.plural
                     ? "border-primary bg-primary/10 text-primary"
