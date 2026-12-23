@@ -97,6 +97,33 @@ let initializationNotApplicable = false;
  */
 const initializationInFlight = new Map<"live" | "test", Promise<boolean>>();
 
+/** The `stripe` schema migrations now running in this process, one per mode being set up. */
+const migrationsRunning = new Set<Promise<unknown>>();
+
+/** The longest a reader waits for running migrations. They take about a second on a new database. */
+const MIGRATIONS_WAIT_MS = 10_000;
+
+/**
+ * Resolves once no `stripe` schema migration is running here, at once when none
+ * is, and after `MIGRATIONS_WAIT_MS` at the latest. Never rejects: a failed
+ * migration is setup's to report and retry.
+ *
+ * The verified account is handed out before the migrations run, so a read of
+ * the mirror can arrive while its tables are half-prepared (Issue #2166).
+ */
+export async function stripeMigrationsSettled(): Promise<void> {
+  if (migrationsRunning.size === 0) return;
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    Promise.allSettled([...migrationsRunning]),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, MIGRATIONS_WAIT_MS);
+      timer.unref?.();
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 /** The setup steps after verification, named so a failure can say which one. */
 type SetupStep = "migrations" | "sync" | "webhook";
 
@@ -202,6 +229,7 @@ export function __resetStripeInitForTests(): void {
   completedModes.clear();
   initializationNotApplicable = false;
   initializationInFlight.clear();
+  migrationsRunning.clear();
   setupFailures.clear();
   stopStripeVerificationRetry();
   deterministicallyRefusedModes.clear();
@@ -287,7 +315,13 @@ export async function resumeStripeInitialization(): Promise<boolean> {
         getSiteBaseUrl: (await import("./siteUrl")).getSiteBaseUrl,
       };
 
-      await active.runSyncMigrations({ databaseUrl });
+      const migrations = active.runSyncMigrations({ databaseUrl });
+      migrationsRunning.add(migrations);
+      try {
+        await migrations;
+      } finally {
+        migrationsRunning.delete(migrations);
+      }
       logger.info("Stripe schema ready");
 
       step = "sync";

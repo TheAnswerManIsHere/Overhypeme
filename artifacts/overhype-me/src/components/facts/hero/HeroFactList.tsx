@@ -239,7 +239,9 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     const step = (now: number) => {
       const fresh = restOf(factId);
       if (fresh != null && Math.abs(fresh - to!) > 0.5) { to = fresh; x0 = window.scrollY - to; v0 = v; start = now; }
-      const t = now - start;
+      // Never before the release: a frame's time is when the frame began, which can be a
+      // little before the finger lifted, and the spring run back in time steps backwards (Issue #2173).
+      const t = Math.max(0, now - start);
       const e = Math.exp(-w * t);
       const x = (x0 + (v0 + w * x0) * t) * e;
       v = (v0 - w * (x0 + (v0 + w * x0) * t)) * e;
