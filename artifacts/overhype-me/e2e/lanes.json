@@ -54,7 +54,7 @@
       "ci": true
     },
     "acceptance-drawing-show": {
-      "runs": "build.yml, E2E Smoke (acceptance-drawing-show-1 and -2): the dev stack, two workers on each of two runners, because every frame is drawn on the CPU; their reports join the acceptance job's in the acceptance-results artifact",
+      "runs": "build.yml, E2E Smoke (acceptance-drawing-show-1 to -3): the dev stack, two workers on each of three runners, because every frame is drawn on the CPU; their reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
     "acceptance-auth": {

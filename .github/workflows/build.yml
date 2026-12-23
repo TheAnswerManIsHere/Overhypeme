@@ -649,7 +649,7 @@ jobs:
   # unit tests nor a production build exercise. Outside Replit there is no
   # platform path-router splitting /api from the SPA, so the Vite config's
   # env-gated E2E_API_PROXY_TARGET proxy plays that role here.
-  # The browser suites run as fourteen parallel shards, each on its own runner
+  # The browser suites run as fifteen parallel shards, each on its own runner
   # with its own stack and database (#730, David 2026-10-21: "bring the time
   # down as much as possible"). The suites are independent of one another, so
   # sharding changes wall-clock only, never what is tested. Shards are
@@ -738,11 +738,13 @@ jobs:
           # The drawing show's locked tests (PR #2176) draw every WebGL frame
           # on the CPU: beside the rest they took the acceptance shard past its
           # 45 minutes and themselves past their own limit. So they run apart,
-          # split over two runners, two at a time (`e2e:acceptance-drawing-show`).
+          # split over three runners, two at a time (`e2e:acceptance-drawing-show`).
           - shard: acceptance-drawing-show-1
-            drawingshow: 1/2
+            drawingshow: 1/3
           - shard: acceptance-drawing-show-2
-            drawingshow: 2/2
+            drawingshow: 2/3
+          - shard: acceptance-drawing-show-3
+            drawingshow: 3/3
 
     permissions:
       contents: read
@@ -1013,11 +1015,15 @@ jobs:
             pnpm --filter @workspace/overhype-me run e2e:acceptance
 
       # Two workers, half a runner's CPUs: a browser drawing WebGL without a
-      # graphics card uses more than one.
+      # graphics card uses more than one. The weights are each shard's share of
+      # the tests: the slowest come first, so an even split took 15 and 7 minutes
+      # (Issue #1971). Playwright cuts one ordered list by them, so every test
+      # runs in exactly one shard whatever they are, provided every shard is
+      # given the same ones; a stale weight costs balance, never a test.
       - name: Run the drawing show's acceptance tests
         if: matrix.drawingshow
         run: |
-          E2E_BASE_URL=http://localhost:5173 E2E_WORKERS=2 E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+          PWTEST_SHARD_WEIGHTS=11:12:35 E2E_BASE_URL=http://localhost:5173 E2E_WORKERS=2 E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-drawing-show --shard=${{ matrix.drawingshow }}
 
       # The acceptance specs that follow a real emailed link: the same fixture
@@ -1051,11 +1057,12 @@ jobs:
             || { echo "::error::its Vite never became healthy"; tail -50 /tmp/vite-capture.log; exit 1; }
 
       # `--fully-parallel` lets the shard argument divide the one long spec by
-      # test instead of by file. The serial lane still has one worker.
+      # test instead of by file. The serial lane still has one worker. The
+      # weights even out the halves, as for the drawing show.
       - name: Run the AI spending acceptance tests
         if: matrix.spend
         run: |
-          E2E_BASE_URL=http://localhost:5180 E2E_SPEND_CONTROL_DIR=/tmp/spend-controls \
+          PWTEST_SHARD_WEIGHTS=10:15 E2E_BASE_URL=http://localhost:5180 E2E_SPEND_CONTROL_DIR=/tmp/spend-controls \
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-spend --fully-parallel --shard=${{ matrix.spend }}
 
