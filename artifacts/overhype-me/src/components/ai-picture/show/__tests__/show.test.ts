@@ -2,7 +2,7 @@
 // the "usually takes" words, the deal and the phrases, as pure functions.
 import { describe, it, expect } from "vitest";
 import { barAt, BAR_CEILING, isLongWait, typicalWords, elapsedSince } from "../pacing";
-import { cycleOrder, dealCard } from "../deal";
+import { cycleOrder, dealCard, dealShow } from "../deal";
 import { PHRASE_SETS, PHRASE_CUTS, phraseAt, DONE_PHRASE, QUEUED_PHRASE } from "../phrases";
 
 describe("the bar", () => {
@@ -48,23 +48,43 @@ describe("the typical time in words", () => {
 
 describe("the deal", () => {
   it("from a member's first picture, every card is seen once before any twice, cycle after cycle, and no card repeats across a boundary", () => {
-    for (const n of [8, 12]) {
-      for (let seed = 0; seed < 300; seed++) {
-        const cards = Array.from({ length: n * 5 }, (_, i) => dealCard(seed * 2654435761, "animation", n, i));
-        for (let c = 0; c < 5; c++) expect(new Set(cards.slice(c * n, c * n + n)).size).toBe(n);
-        for (let i = 1; i < cards.length; i++) expect(cards[i]).not.toBe(cards[i - 1]);
-      }
+    const n = 12;
+    for (let seed = 0; seed < 300; seed++) {
+      const cards = Array.from({ length: n * 5 }, (_, i) => dealCard(seed * 2654435761, "phrases", n, i));
+      for (let c = 0; c < 5; c++) expect(new Set(cards.slice(c * n, c * n + n)).size).toBe(n);
+      for (let i = 1; i < cards.length; i++) expect(cards[i]).not.toBe(cards[i - 1]);
     }
   });
 
   it("is the same on every call, and different members shuffle differently", () => {
     expect(cycleOrder(42, "phrases", 12, 3)).toEqual(cycleOrder(42, "phrases", 12, 3));
-    const orders = new Set(Array.from({ length: 50 }, (_, s) => cycleOrder(s, "animation", 8, 0).join(",")));
+    const orders = new Set(Array.from({ length: 50 }, (_, s) => cycleOrder(s, "phrases", 12, 0).join(",")));
     expect(orders.size).toBeGreaterThan(30);
   });
 
   it("an older picture takes the first cycle's last card", () => {
-    for (let seed = 0; seed < 50; seed++) expect(dealCard(seed, "animation", 8, null)).toBe(cycleOrder(seed, "animation", 8, 0)[7]);
+    for (let seed = 0; seed < 50; seed++) expect(dealCard(seed, "phrases", 12, null)).toBe(cycleOrder(seed, "phrases", 12, 0)[11]);
+  });
+});
+
+describe("the animation's deal", () => {
+  it("any five pictures in a row are five different animations, from any starting point", () => {
+    for (let seed = 0; seed < 300; seed++) for (let from = 0; from < 12; from++) {
+      expect(new Set([0, 1, 2, 3, 4].map((i) => dealShow(seed * 2654435761, 5, from + i))).size).toBe(5);
+    }
+  });
+
+  it("an older picture takes the last card, as every deck does", () => {
+    for (let seed = 0; seed < 50; seed++) expect(dealShow(seed, 5, null)).toBe(dealShow(seed, 5, 4));
+  });
+});
+
+describe("the phrases' deal", () => {
+  it("is what it was before the animations changed", () => {
+    // Recorded from main at aa7a0f0.
+    for (const [seed, ordinal, set] of [[7, 0, 4], [7, 1, 1], [7, 2, 11], [7, 3, 7], [0, 5, 10], [0, 11, 3], [41, 24, 9], [123456, 60, 8]] as const) {
+      expect(dealCard(seed, "phrases", PHRASE_SETS.length, ordinal)).toBe(set);
+    }
   });
 });
 
