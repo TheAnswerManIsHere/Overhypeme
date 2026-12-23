@@ -93,6 +93,9 @@ describe("DeleteAccountSection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
     // Back at the Delete account section, not the top of the page (same class as UAT T1 of PR #1770).
     expect(go).toHaveBeenCalledWith("/api/login/google?returnTo=%2Fprofile%3Fdelete%3Dconfirm%23delete-account");
+    fireEvent.click(screen.getByRole("button", { name: /Google/ }));
+    expect(go, "a second press starts no second sign-in (#2116)").toHaveBeenCalledTimes(1);
+    expect((screen.getByRole("button", { name: /Opening Google/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("says how many paid Hy deleting loses, and that they are not refunded; says nothing when there are none (Phase 7, Q8: 1)", async () => {

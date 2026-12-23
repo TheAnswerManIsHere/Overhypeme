@@ -2,7 +2,7 @@
  * @purpose The admin Reports page's API (launch Phase 9, increment 2): the queue with each report's category, age, deadline, target preview and history; its count for the admin nav; a picture preview through admin handling; and the actions in lib/reports/actions.ts. Every route is requireAdmin; nothing here destroys content, and no report about a minor is previewed: its one view is the audited "view to assess".
  * @subsystem community
  */
-import { recordedVersions } from "../lib/reports/representation";
+import { recordedVersions, versionPaths } from "../lib/reports/representation";
 import { Router, type Request, type Response } from "express";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
@@ -257,11 +257,11 @@ router.get("/admin/reports/:id/image", requireAdmin, bounded({ params: idParams 
   // A member's ordinary report has no claim and no copy: its preview is the
   // original's files, read through this admin path (Codex, PR #1517 round 1).
   const originals = claim ? [] : await originalPaths(r.targetKind, r.targetKey);
-  // A maxed Overhype's preview is the larger version recorded at intake, its own copy first, never another
-  // version standing in for it (Phase 17 plan 3, M6).
+  // An Overhype's or a meme's preview is the version recorded at intake, the larger one if it was maxed, its
+  // own copy first, never another version standing in for it (Phase 17 plan 3, M6; #2032).
   const recorded = recordedVersions(r)?.[0];
   const candidates = recorded
-    ? [...copies.filter((c) => c.source === recorded.path).map((c) => c.p).filter((p): p is string => !!p), recorded.path]
+    ? versionPaths(recorded).flatMap((path) => [...copies.filter((c) => c.source === path).map((c) => c.p).filter((p): p is string => !!p), path])
     : [...copies.map((c) => c.p).filter((p): p is string => !!p), ...(claim?.material.objectPaths ?? []), ...originals];
   res.setHeader("Cache-Control", "private, no-store");
   for (const path of candidates) {

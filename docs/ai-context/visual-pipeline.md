@@ -106,13 +106,8 @@ beside the eval run rather than inside it (plan
   every pending item of its kind: no per-run allowance, no week figure, no
   reading of fal's bills, no first-edit gate. Each call is still priced at its
   worst case, as a record (`artifacts/api-server/src/lib/comparison/admission.ts`):
-  a panel's preparation at two planner calls, each at the completion ceiling
-  its request would send — taken from the planner call's own resolution
-  (`resolveImagePromptLLMSettings`) and request-shaping rule
-  (`chatModelTuningParams`) — plus 12,000 input tokens ($0.768 a panel on the
-  shipped gpt-5.5 at 2,800 tokens); a cell at its engine's `perCallBoundUsd`.
-  A planner fallback still refuses preparation, since it would be a different
-  experiment.
+  a cell at its engine's `perCallBoundUsd`. A panel's preparation makes no paid
+  call, so it is priced at nothing.
 - **Planning writes nothing**: `POST /api/admin/comparison/sets/:id/plan`
   returns the next run's items and their worst case, or "nothing left to do".
 - **Starting a run is the one action that spends**
@@ -128,12 +123,11 @@ beside the eval run rather than inside it (plan
 - **Preparation** goes through the Runtime Compiled Prompt preview's own
   path (`resolveRenderReviewInput` → `assembleImagePromptForPreview`) with
   the scenario's default reference resized to 1024 pixels on the long edge
-  (`resolveDefaultReferenceUrl(type, { maxEdgePx })`), and freezes the plan,
-  the compiled prompt, the reference and the style on the panel. Its planner
-  calls run inside `withoutLlmRetries` (`artifacts/api-server/src/lib/utilityLLM.ts`),
-  so each permitted call, the corrective one included, is one submission. A
-  planner that fell back to another model fails the panel: it is a different
-  experiment. A failed panel can be prepared again; the next preparation run
+  (`resolveDefaultReferenceUrl(type, { maxEdgePx })`), and freezes the gag,
+  the compiled prompt, the reference and the style on the panel. The gag is
+  compiled directly, with no model call (the render planner was removed; plan
+  `PLAN_GAG_DIRECT_RENDER.md`, D); a gag that cannot be drawn as it stands
+  skips the panel, any other compile failure fails it. A failed panel can be prepared again; the next preparation run
   admits it.
 - **A cell submits once** (`artifacts/api-server/src/lib/comparison/transport.ts`):
   one POST to fal's queue of our own — the SDK retries submission — with the
@@ -144,7 +138,7 @@ beside the eval run rather than inside it (plan
   (`artifacts/api-server/src/lib/imageEngineRequest.ts`), so it measures what
   production sends.
 - **The record of each call**: a call that never reached a vendor is
-  released. A completed call, planner or fal, is settled at its bound — no
+  released. A completed call is settled at its bound — no
   bill is read; fal's dashboard has what was actually billed. A call that
   failed after submission stays reserved, since it may have been billed. Each
   reservation records the fal request it was for, written with the cell's at

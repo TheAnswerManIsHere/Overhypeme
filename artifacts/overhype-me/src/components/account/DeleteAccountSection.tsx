@@ -13,6 +13,7 @@ import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { PROFILE_SECTIONS } from "@/lib/profileLanding";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
+import { ProviderButtonLabel, ProviderSignInNotice, useProviderSignIn } from "@/hooks/use-provider-sign-in";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -102,6 +103,7 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
   // Deletion keeps its own confirmation as the only one (plan PLAN_PROFILE_REDESIGN.md):
   // its success has revoked the session, so no stay-or-leave can be offered after it.
   const { allowLeave } = useUnsavedChanges();
+  const providerSignIn = useProviderSignIn({ signedIn: true });
   const unspentPaidCredits = useUnspentPaidCredits();
 
   async function submit() {
@@ -211,11 +213,18 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
           </p>
           <div className="flex flex-wrap gap-2">
             {reauthProviders.map((p) => (
-              <Button key={p} variant="outline" size="sm" onClick={() => { allowLeave(); pageNavigation.go(providerReauthUrl(p)); }}>
-                Sign in with {PROVIDER_LABEL[p]}
+              <Button
+                key={p}
+                variant="outline"
+                size="sm"
+                disabled={providerSignIn.opening !== null}
+                onClick={() => providerSignIn.start(p, () => { allowLeave(); pageNavigation.go(providerReauthUrl(p)); })}
+              >
+                <ProviderButtonLabel provider={p} opening={providerSignIn.opening}>Sign in with {PROVIDER_LABEL[p]}</ProviderButtonLabel>
               </Button>
             ))}
           </div>
+          <ProviderSignInNotice unfinished={providerSignIn.unfinished} signedIn />
         </div>
       )}
 
