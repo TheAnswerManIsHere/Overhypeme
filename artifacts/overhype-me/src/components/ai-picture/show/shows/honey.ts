@@ -1,8 +1,8 @@
 /**
- * @purpose Tilt a finite pool of luminous honey and tap low, soft drops out of it (movement itself is silent).
+ * @purpose The honey pool: a finite pool of glowing honey rises with the wait; tilt banks it, taps and drags throw waves and light, and it turns transparent over the picture (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
-import { entry, type Beat } from "./common";
+import { stageShow, type Beat } from "./inkStage";
 
 // A shallow wave tank with reflecting walls. Integrate displacements only.
 // The encoded mean is always zero, including the tilt and ambient ripples.
@@ -112,8 +112,7 @@ function tank() {
   return { data, update };
 }
 
-export default entry({
-  story: "vessel",
+export const create = () => stageShow({
   tiltGain: 1.35,
   tapForce: 1.5,
   wink: "The moon blames you for the tides.",
