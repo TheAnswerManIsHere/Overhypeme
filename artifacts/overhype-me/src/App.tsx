@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { reportShareOpen } from "@/lib/shareMarker";
 import { AuthFailedBanner } from "@/components/auth/AuthFailedBanner";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
@@ -291,13 +291,13 @@ function RouteFocus() {
 }
 
 /**
- * The Facts addresses. While the front door shows the welcome screen or waits
- * for the sign-in check (IdentityAsk draws both), the page is not mounted: its
- * file, whose failed load ends in a reload, is not needed yet, and nothing of
- * it runs behind the screen (Issue #1731).
+ * While the front door shows the welcome screen or waits for the sign-in check
+ * (IdentityAsk draws both, on the Facts addresses alone), no page is mounted:
+ * the Facts page's file, whose failed load ends in a reload, is not needed yet,
+ * and nothing of it runs behind the screen (Issue #1731).
  */
-function FactsRoute() {
-  return useIdentityGate().welcomeScreen === "hide" ? <Home /> : null;
+function BehindFrontDoor({ children }: { children: ReactNode }) {
+  return useIdentityGate().welcomeScreen === "hide" ? children : null;
 }
 
 function Router() {
@@ -315,11 +315,12 @@ function Router() {
       <InviteOnlyNotice />
       <ShareLinkResolver />
       <PendingActionRunner />
+      <BehindFrontDoor>
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <Switch>
-        <Route path="/" component={FactsRoute} />
+        <Route path="/" component={Home} />
         {/* The Facts page's four tabs (Issue #1616): the same page as "/", so the filter stays as the visitor moves between them. */}
-        <Route path={/^\/(?:hot|goat|fresh|discover)\/?$/} component={FactsRoute} />
+        <Route path={/^\/(?:hot|goat|fresh|discover)\/?$/} component={Home} />
         <Route path="/search" component={Search} />
         <Route path="/facts/:id/:sub?" component={FactDetail} />
         <Route path="/submit" component={SubmitFact} />
@@ -383,6 +384,7 @@ function Router() {
         <Route component={NotFound} />
       </Switch>
       </Suspense>
+      </BehindFrontDoor>
       <IdentityAsk />
       <AnalyticsNoticeHost />
       <MemberHelpControl />

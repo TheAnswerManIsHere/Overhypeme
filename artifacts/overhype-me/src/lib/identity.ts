@@ -52,7 +52,7 @@ export function isMembersOnlyPath(path: string): boolean {
  * asking. `isSharedItemPath`: `/m/:slug` and `/o/:slug` — a meme's image
  * already carries its creator's name, and an Overhype's picture is drawn as
  * someone already (an Overhype since launch Phase 6, Q14). `isLandingExceptionPath`
- * adds `/facts/:id` (welcome-screen prototype, Issue #1731, David's Q24: 1 of
+ * adds `/facts/:id` (Issue #1731, David's Q24: 1 of
  * 2026-12-08, reversing identity-flow Phase 4's rule of 2026-11-04 that a fact
  * page asks on arrival): a shared fact shows first, read with "Your Name" or
  * the name its link carries.
@@ -80,7 +80,7 @@ export function isCreatorPath(path: string): boolean {
 
 /**
  * The Facts addresses a first-time visitor meets the welcome screen on
- * (welcome-screen prototype, Issue #1731): the bare address and the four tabs,
+ * (Issue #1731): the bare address and the four tabs,
  * with or without a trailing slash.
  */
 export function isWelcomePath(path: string): boolean {
@@ -160,7 +160,7 @@ export interface IdentityDecisionInput {
   deadEnd?: boolean;
 }
 
-/** The name a nameless visitor's facts render with (#983, #1557; "Your Name" since the welcome-screen prototype, Issue #1731). Never stored, never a builder's seed. */
+/** The name a nameless visitor's facts render with (#983, #1557; "Your Name" since Issue #1731). Never stored, never a builder's seed. */
 export const FALLBACK_NAME = "Your Name";
 
 /**
