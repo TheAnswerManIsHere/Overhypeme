@@ -127,6 +127,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/drawingShow.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing. Its tests are independent and run across workers.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
     "acceptance/newestEmailChangeLink.spec.ts": {
       "lane": "parallel",
       "reason": "Each test signs in as its own seeded account copy, which no other spec in the job uses, and finds its mail by its own addresses.",
