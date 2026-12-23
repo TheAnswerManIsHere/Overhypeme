@@ -2893,7 +2893,7 @@
         "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "9e1e26f6ff2adeed975dfbe497122aa97bc5967b300687a1d05083e2ec706d91",
         "artifacts/api-server/src/lib/moderation/quarantine.ts#quarantineImage": "8435559941fdd6931601d0b3f7b1eefc862cae0e66170b96cbd0edf6ff4f9a7a",
         "artifacts/api-server/src/lib/moderation/safetyCases.ts": "6de7505918a5ed6840ee1ae674e3874ab3f9b7792dd22657303e8205e89eeebc",
-        "artifacts/api-server/src/lib/userImageUpload.ts": "ed0f35b888f5eaf1647241e633359d9d4727fb70c0c98d7cbfa753c60506310e",
+        "artifacts/api-server/src/lib/userImageUpload.ts": "24d76e5658ac932d76599dacc014c1575cbb9cdd7747d5ca1d03e4a57dbc7305",
         "artifacts/api-server/src/routes/adminSafety.ts": "df98ed2ba588b029e198e447dfbd9833a203f9bdcc84edf51ae964d6f35e6b61"
       }
     },
@@ -2906,7 +2906,7 @@
         "artifacts/api-server/src/lib/moderation/falSafety.ts": "4758ec3a888f05290cbd101af454572db3b150d09ea1e8c82ec9de959215027b",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts": "ca687857d1c74ea75528b60cfbe8598108f70b7571411b495e30f739c258018d",
         "artifacts/api-server/src/lib/moderation/types.ts#GENERIC_REJECT_MESSAGE": "b0b9b363b9dc67e9eed9b07a1b58f814beb9537d5b07504538f75b5aad0663ea",
-        "artifacts/api-server/src/lib/userImageUpload.ts": "ed0f35b888f5eaf1647241e633359d9d4727fb70c0c98d7cbfa753c60506310e"
+        "artifacts/api-server/src/lib/userImageUpload.ts": "24d76e5658ac932d76599dacc014c1575cbb9cdd7747d5ca1d03e4a57dbc7305"
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > What's built, and what honestly isn't": {
@@ -2928,7 +2928,7 @@
         "artifacts/api-server/src/lib/memberPictures/outputCheck.ts": "9e1e26f6ff2adeed975dfbe497122aa97bc5967b300687a1d05083e2ec706d91",
         "artifacts/api-server/src/lib/moderation/arachnid.ts": "f542bdc55cb42f0fd7a2a1fe72f2459b4c5650b6741b0b96e4eeb5d75473f7d0",
         "artifacts/api-server/src/lib/moderation/nsfwClassifier.ts#classifyAndDecide": "ceb792659f81597739f2ebe5047e4a2bf0ede1079a25b3404b0faeb2cd0e29d6",
-        "artifacts/api-server/src/lib/userImageUpload.ts": "ed0f35b888f5eaf1647241e633359d9d4727fb70c0c98d7cbfa753c60506310e"
+        "artifacts/api-server/src/lib/userImageUpload.ts": "24d76e5658ac932d76599dacc014c1575cbb9cdd7747d5ca1d03e4a57dbc7305"
       }
     },
     "manual/3-moderation.md#The other moderation system: legal and safety > Why the evidence is kept, and kept away from deletion": {
