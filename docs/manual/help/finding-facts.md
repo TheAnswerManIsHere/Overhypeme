@@ -22,7 +22,7 @@ Your Library holds everything you've made, liked and saved, with one tab for eac
 Open your [Library](https://overhype.me/library) from the main menu. The tabs are:
 
 - **My Overhypes**: pictures of you, a friend or your pet drawn into a fact.
-- **My Memes**: memes you've made. A lock marks a private one.
+- **My Memes**: memes you've made. A **Private** label marks a private one.
 - **My Photos**: photos you've uploaded, ready to reuse. The one marked Profile is your profile picture.
 - **Liked Facts**, **Submissions**, **Search History** and **Recently Deleted**.
 

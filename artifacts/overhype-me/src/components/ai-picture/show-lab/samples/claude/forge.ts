@@ -1,5 +1,5 @@
 /**
- * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt side to side to pour the streams, tip front-back to spin them faster or reverse them, stir them, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). Its sounds are a low roar and unpitched thuds under the music, to an impact as the core bursts open into the picture. PROTOTYPE.
+ * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt the phone and the core rolls inside the ring towards the lowered side, trailing fire and lighting the rim where it lands; stir the streams, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). Its sounds are a low roar and unpitched thuds under the music, to an impact as the core bursts open into the picture. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
@@ -8,7 +8,10 @@ import { Bloom, Fluid, firePalette } from "./fluid";
 import { Synth } from "./synth";
 import { LEVELS, coverScale, createTapCounter, pointerForce, smooth } from "./shared";
 
-const CORE: [number, number] = [0.5, 0.56];
+/** The ring's centre, and where the core rests when the phone is level. */
+const RING: readonly [number, number] = [0.5, 0.56];
+/** How far the core can roll from the centre, in screen heights: far enough to lean on the ring (radius 0.25). */
+const ROLL = 0.15;
 
 const FORCE = `#version 300 es
 precision highp float;
@@ -33,7 +36,7 @@ const DISPLAY = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uDye, uBloom, uPicture;
-uniform vec2 uCore, uCover;
+uniform vec2 uCore, uRing, uCover;
 uniform float uAspect, uHeat, uReveal, uTime, uFlash, uAccent, uStrike, uProgress, uThrob;
 uniform vec3 uTint;
 vec3 ramp(float h){
@@ -67,13 +70,16 @@ void main(){
   c += vec3(1.0) * uFlash * exp(-r * 2.0);
   // The gauge: a ring of light around the core that fills clockwise from the top with progress,
   // quarter ticks on its track and a blazing head where it has reached.
+  // It stays put while the core rolls inside it, and glows where the core leans on it.
   float gR = 0.25, gw = 0.007;
-  float frac = fract(atan(d.x, d.y) / 6.2831853 + 1.0);
-  float band = exp(-pow((r - gR) / gw, 2.0));
+  vec2 q = vUv - uRing; q.x *= uAspect;
+  float frac = fract(atan(q.x, q.y) / 6.2831853 + 1.0);
+  float band = exp(-pow((length(q) - gR) / gw, 2.0));
+  float lean = band * exp(-pow(r / 0.14, 2.0)) * smoothstep(0.05, 0.14, distance(uCore * vec2(uAspect, 1.0), uRing * vec2(uAspect, 1.0)));
   float lit = smoothstep(uProgress + 0.004, uProgress - 0.004, frac);
   float head = exp(-pow((frac - uProgress) * 60.0, 2.0)) * band;
   float ticks = band * step(0.97, fract(frac * 4.0 + 0.015)) ;
-  vec3 gauge = vec3(0.25, 0.12, 0.06) * band * 0.6 + vec3(1.0, 0.62, 0.2) * band * lit * (1.1 + 0.6 * uThrob) + vec3(1.0, 0.95, 0.8) * head * 2.2 + vec3(0.6, 0.55, 0.5) * ticks;
+  vec3 gauge = vec3(0.25, 0.12, 0.06) * band * 0.6 + vec3(1.0, 0.62, 0.2) * band * lit * (1.1 + 0.6 * uThrob) + vec3(1.0, 0.95, 0.8) * head * 2.2 + vec3(0.6, 0.55, 0.5) * ticks + vec3(1.0, 0.5, 0.15) * lean * 2.5;
   c += gauge * (1.0 - uReveal);
   c = mix(c, c * uTint * 1.5, uReveal * 0.5);
   c = 1.0 - exp(-c * 1.5);
@@ -106,6 +112,10 @@ class Forge implements Sample {
   private throb = 0;
   private hammer = 0;
   private spin = 1;
+  /** Where the core is, and how fast it is rolling (screen fractions, y up). */
+  private core: [number, number] = [RING[0], RING[1]];
+  private roll: [number, number] = [0, 0];
+  private onRim = false;
   private prevTilt = { x: 0, y: 0 };
   private revealed = false;
   private phase = 0;
@@ -156,7 +166,7 @@ class Forge implements Sample {
   }
 
   private nearCore(x: number, y: number): boolean {
-    const dx = (x - CORE[0]) * this.aspect, dy = (1 - y) - CORE[1];
+    const dx = (x - this.core[0]) * this.aspect, dy = (1 - y) - this.core[1];
     return Math.hypot(dx, dy) < 0.12;
   }
 
@@ -233,7 +243,7 @@ class Forge implements Sample {
     }
     if (this.charge && !inp.pointers.some((q) => q.id === this.charge!.id)) {
       const ch = this.charge;
-      const dx = CORE[0] - ch.x, dy = CORE[1] - (1 - ch.y), L = Math.hypot(dx, dy) + 1e-3;
+      const dx = this.core[0] - ch.x, dy = this.core[1] - (1 - ch.y), L = Math.hypot(dx, dy) + 1e-3;
       const f = simShort * (20 + 30 * ch.amount);
       for (let i = 0; i < 6; i++) fluid.splat(ch.x, 1 - ch.y, (dx / L) * f, (dy / L) * f, [0.1, 0.5 * ch.amount + 0.2, 1.0], 0.0012);
       this.accent = 0.6 + 0.4 * ch.amount;
@@ -245,18 +255,38 @@ class Forge implements Sample {
     }
     // Shake: a shower of sparks from the core.
     if (inp.shake > 0.45 && Math.random() < inp.shake) {
-      this.sparks(CORE[0], CORE[1], 4, 16, 0.6);
+      this.sparks(this.core[0], this.core[1], 4, 16, 0.6);
       if (Math.random() < 0.3) this.clang(0.4);
       if (inp.shake > 0.85) this.wink("shake", "Shaking the forge won't make it faster. Ask the picture.");
     }
 
-    // Tilt: side to side pours the streams across the frame; tipping the top back spins them
-    // faster, tipping it forward slows and reverses them. Fast tilts throw sparks.
+    // Tilt: the core is a heavy ball in a bowl. Lower a side and it rolls there, slowly enough to
+    // follow, trailing fire, until it leans on the ring; level the phone and it rolls home.
     const tiltSpeed = Math.hypot(inp.tilt.x - this.prevTilt.x, inp.tilt.y - this.prevTilt.y) / dt;
     this.prevTilt = { ...inp.tilt };
+    const push = Math.hypot(inp.tilt.x, inp.tilt.y), far = ROLL * Math.tanh(push * 1.6) / Math.max(1e-3, push);
+    const goal = R > 0 ? this.core : [RING[0] + (inp.tilt.x * far) / this.aspect, RING[1] - inp.tilt.y * far];
+    for (const i of [0, 1] as const) {
+      this.roll[i] += ((goal[i]! - this.core[i]) * 22 - this.roll[i] * 7.5) * dt;
+      this.core[i] += this.roll[i] * dt;
+    }
+    const out = Math.hypot((this.core[0] - RING[0]) * this.aspect, this.core[1] - RING[1]);
+    const rolling = Math.hypot(this.roll[0] * this.aspect, this.roll[1]);
+    if (rolling > 0.04 && R === 0) {
+      const c = firePalette(0.45 + 0.3 * p), amt = Math.min(0.5, rolling * 1.6);
+      fluid.splat(this.core[0], this.core[1], -this.roll[0] * simShort * 8, -this.roll[1] * simShort * 8, [c[0] * amt, c[1] * amt, c[2] * amt], 0.0022);
+    }
+    if (!this.onRim && out > ROLL * 0.85 && R === 0) {
+      this.onRim = true;
+      const nx = (this.core[0] - RING[0]) / out, ny = (this.core[1] - RING[1]) / out;
+      this.sparks(RING[0] + nx * 0.25, RING[1] + ny * 0.25, 12, 9, 0.6);
+      s.burst({ gain: 0.6, decay: 0.3, freq: 170, sweepTo: 60, q: 0.7, type: "lowpass", send: 0.3 });
+      this.ctx.haptic(12);
+      this.wink("rim", "Careful. That end is hot.");
+    } else if (out < ROLL * 0.6) this.onRim = false;
     this.spin += ((1 + inp.tilt.y * 0.9) - this.spin) * (1 - Math.exp(-dt * 1.5));
     this.phase += dt * (st.longWait ? 0.24 : 0.13) * this.spin * 2.2;
-    if (tiltSpeed > 5 && R === 0) this.sparks(CORE[0], CORE[1], 1, 12, 0.6);
+    if (tiltSpeed > 5 && R === 0) this.sparks(this.core[0], this.core[1], 1, 12, 0.6);
     if (this.spin < -0.3) this.wink("reverse", "Reversing the forge. Bold. It still runs on picture time.");
     // Streams: three rivers of molten ink pour in from the rim, turning.
     if (R === 0) {
@@ -265,26 +295,26 @@ class Forge implements Sample {
         this.emit -= 1;
         const k = Math.floor(Math.random() * 3);
         const a = this.phase + (k * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.25;
-        const x = CORE[0] + Math.cos(a) * 0.48 / this.aspect * 0.55, y = CORE[1] + Math.sin(a) * 0.46;
-        const tx = CORE[0] - x, ty = CORE[1] - y, L = Math.hypot(tx, ty) + 1e-3;
+        const x = RING[0] + Math.cos(a) * 0.48 / this.aspect * 0.55, y = RING[1] + Math.sin(a) * 0.46;
+        const tx = this.core[0] - x, ty = this.core[1] - y, L = Math.hypot(tx, ty) + 1e-3;
         const f = simShort * (5 + 6 * p);
         const c = firePalette(0.2 + 0.55 * p + Math.random() * 0.2);
         const amt = 0.14 + 0.055 * p;
         fluid.splat(x, y, (tx / L) * f - (ty / L) * f * 0.6, (ty / L) * f + (tx / L) * f * 0.6, [c[0] * amt, c[1] * amt, c[2] * amt], 0.0014 + Math.random() * 0.0014);
       }
       // Late in the wait, cool-blue arcs leap from the core now and then.
-      if (p > 0.7 && Math.random() < dt * (0.5 + p)) { this.accent = Math.max(this.accent, 0.45); this.sparks(CORE[0], CORE[1], 3, 10, 0.9); }
+      if (p > 0.7 && Math.random() < dt * (0.5 + p)) { this.accent = Math.max(this.accent, 0.45); this.sparks(this.core[0], this.core[1], 3, 10, 0.9); }
       // Never stuck: past the typical wait the progress crawls, so the forge keeps working on its own
       // clock — hammer blows land on the core, harder and closer together on the long wait, and the gauge throbs.
-      const push = smooth((t - 35) / 60);
+      const late = smooth((t - 35) / 60);
       this.hammer -= dt;
-      if (push > 0.15 && this.hammer <= 0) {
-        this.hammer = st.longWait ? 1.6 : 3.2 - 1.2 * push;
-        this.strike = Math.max(this.strike, 0.6 + 0.4 * push);
+      if (late > 0.15 && this.hammer <= 0) {
+        this.hammer = st.longWait ? 1.6 : 3.2 - 1.2 * late;
+        this.strike = Math.max(this.strike, 0.6 + 0.4 * late);
         this.throb = 1;
-        this.flash = Math.max(this.flash, 0.2 + 0.15 * push);
-        this.sparks(CORE[0], CORE[1], 10 + Math.round(12 * push), 18, 0.75);
-        this.clang(0.45 + 0.35 * push);
+        this.flash = Math.max(this.flash, 0.2 + 0.15 * late);
+        this.sparks(this.core[0], this.core[1], 10 + Math.round(12 * late), 18, 0.75);
+        this.clang(0.45 + 0.35 * late);
       }
     }
 
@@ -292,11 +322,11 @@ class Forge implements Sample {
     if (R > 0 && !this.revealed) {
       this.revealed = true;
       this.flash = 1; this.burst = 1;
-      this.sparks(CORE[0], CORE[1], 40, 40, 0.75);
+      this.sparks(this.core[0], this.core[1], 40, 40, 0.75);
       const pal = this.ctx.picture.palette;
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2, f = simShort * 30, c = pal[i % pal.length]!;
-        fluid.splat(CORE[0], CORE[1], Math.cos(a) * f, Math.sin(a) * f, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], 0.002);
+        fluid.splat(this.core[0], this.core[1], Math.cos(a) * f, Math.sin(a) * f, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], 0.002);
       }
       const now = s.now;
       // Impact: sub drop and noise blast.
@@ -313,7 +343,7 @@ class Forge implements Sample {
     const pull = simShort * (18 + 30 * p) * (1 - R);
     const swirl = simShort * (10 + 22 * p) * (1 - R);
     fluid.pass(this.force, fluid.velocity, {}, (u) => {
-      gl.uniform2f(u.uCore!, CORE[0], CORE[1]);
+      gl.uniform2f(u.uCore!, this.core[0], this.core[1]);
       gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 11, -inp.tilt.y * simShort * 5);
       gl.uniform1f(u.uAspect!, this.aspect); gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
       gl.uniform1f(u.uAbsorb!, 6 * (1 - R)); gl.uniform1f(u.uDt!, dt); gl.uniform1f(u.uBurst!, this.burst * simShort * 3);
@@ -325,7 +355,7 @@ class Forge implements Sample {
     const d = this.display;
     const pal = this.ctx.picture.palette[0] ?? [1, 1, 1];
     g.use(d, { uDye: fluid.dye.read.tex, uBloom: this.bloom.out!.tex, uPicture: this.picTex });
-    gl.uniform2f(d.u.uCore!, CORE[0], CORE[1]); gl.uniform2f(d.u.uCover!, this.cover[0], this.cover[1]);
+    gl.uniform2f(d.u.uCore!, this.core[0], this.core[1]); gl.uniform2f(d.u.uRing!, RING[0], RING[1]); gl.uniform2f(d.u.uCover!, this.cover[0], this.cover[1]);
     gl.uniform1f(d.u.uAspect!, this.aspect); gl.uniform1f(d.u.uHeat!, R > 0 ? 1 : heat); gl.uniform1f(d.u.uReveal!, smooth(R));
     gl.uniform1f(d.u.uTime!, t); gl.uniform1f(d.u.uFlash!, this.flash); gl.uniform1f(d.u.uAccent!, this.accent); gl.uniform1f(d.u.uStrike!, this.strike);
     gl.uniform3f(d.u.uTint!, pal[0], pal[1], pal[2]);

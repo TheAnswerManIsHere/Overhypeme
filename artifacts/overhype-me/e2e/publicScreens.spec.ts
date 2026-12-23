@@ -169,6 +169,28 @@ test.describe("Public described screens", () => {
     await expect(card.getByText(/makes onions cry/i)).not.toHaveCSS("color", orange);
   });
 
+  // Walk item W2, Issue #1566: Community leaves out your own memes, so it said there were none right after you made one.
+  test("a fact whose only meme is yours says so on Community, and never that it has none", async ({ page }) => {
+    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    await stubPublicFacts(page, { facts: [factDetail({ id: 551, text: "{NAME} out-ran the weekend." })], images: ["/api/memes/e2e-only-mine/image"] });
+    let answerMine = () => {};
+    const mineAsked = new Promise<void>((resolve) => { answerMine = resolve; });
+    await page.route(/\/api\/facts\/551\/memes\?/, async (route) => {
+      const v = new URL(route.request().url()).searchParams.get("visibility");
+      if (v !== "community") await mineAsked;
+      return route.fulfill({ json: { memes: v === "my-public" ? [{ ...memeItem({ id: 5511, factId: 551, permalinkSlug: "e2e-only-mine" }), viewerOwns: true }] : [] } });
+    });
+    await page.goto("/facts/551");
+    const empty = page.getByTestId("fact-gallery-empty");
+    // Your own lists haven't answered: nothing is claimed yet.
+    await expect(empty).toHaveText("Loading memes…");
+    answerMine();
+    await expect(empty).toHaveText("No memes from anyone else yet. What you made is under Mine.");
+    await expect(page.getByText("1 total")).toBeVisible();
+    await page.getByRole("button", { name: /^mine/i }).click();
+    await expect(page.getByTestId("owner-tile-meme")).toHaveCount(1);
+  });
+
   // PR256 R2 — the public feed and a fact's detail page, every section present.
   test("the public feed and a fact's detail page show every section", async ({ page }) => {
     const root = factDetail({
