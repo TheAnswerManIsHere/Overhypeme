@@ -14,7 +14,7 @@ import { uploadKey } from "./storageKeys";
 import { ObjectStorageService } from "./objectStorage";
 import { isArachnidFailOpen, scanFaceSource } from "./moderation/arachnid";
 import { quarantineImage } from "./moderation/quarantine";
-import { checkHeicPrepareLimit, checkUploadRateLimit } from "./moderation/uploadRateLimit";
+import { checkHeicPrepareLimit, checkUploadRateLimit, type UploadRateLimitResult } from "./moderation/uploadRateLimit";
 import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from "./moderation/nsfwClassifier";
 import { aiPauseReasonOf, memberRefusalFor, type AiRefusalReason } from "./costLedger/pause";
 import { aiRefusal } from "./costLedger/accountStop";
@@ -261,6 +261,13 @@ async function convertToJpeg(
   }
 }
 
+/** A daily count is used up: say when it starts again, and which one it was. */
+function refuseOverLimit(res: Response, rl: UploadRateLimitResult, error: string, code: string): void {
+  const retryAfterSeconds = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
+  res.setHeader("Retry-After", String(retryAfterSeconds));
+  res.status(429).json({ error, code, limit: rl.limit, retryAfterSeconds });
+}
+
 /** One of the converter's slots, or null with the busy answer written. */
 function reserveOrRefuse(res: Response): HeicSlot | null {
   const slot = reserveHeicSlot();
@@ -352,15 +359,8 @@ async function admitByDailyAllowance(req: Request, res: Response): Promise<boole
     isAdmin: !!user.isRealAdmin,
   });
   if (rl.allowed) return true;
-  const retryAfter = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
-  res.setHeader("Retry-After", String(retryAfter));
-  res.status(429).json({
-    error: "Daily upload limit reached. Try again later.",
-    // The limit as a code and data; the client words it (Phase 17, increment 1; its offer is increment 5).
-    code: "upload_limit_reached",
-    limit: rl.limit,
-    retryAfterSeconds: retryAfter,
-  });
+  // The limit as a code and data; the client words it (Phase 17, increment 1; its offer is increment 5).
+  refuseOverLimit(res, rl, "Daily upload limit reached. Try again later.", "upload_limit_reached");
   return false;
 }
 
@@ -819,10 +819,8 @@ export async function heicForFraming(
   try {
     const rl = await checkHeicPrepareLimit({ userId: req.user.id, membershipTier: req.user.membershipTier ?? null, isAdmin: !!req.user.isRealAdmin });
     if (!rl.allowed) {
-      const retryAfter = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
-      res.setHeader("Retry-After", String(retryAfter));
       // Its own code: the upload limit's brings an upgrade offer and keeps the photo waiting.
-      res.status(429).json({ error: "Daily HEIC limit reached. Try again later.", code: "heic_prepare_limit_reached", limit: rl.limit, retryAfterSeconds: retryAfter });
+      refuseOverLimit(res, rl, "Daily HEIC limit reached. Try again later.", "heic_prepare_limit_reached");
       return null;
     }
     const converted = await convertToJpeg(req, res, body, screened.claimed, slot);
