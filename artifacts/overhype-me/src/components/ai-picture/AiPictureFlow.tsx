@@ -175,7 +175,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // to follow opens on that instead, and leaves the work where it is.
   const [begun] = useState(() => {
     const kept = userId && initialAttemptId === null ? openDraft<OverhypeDraft>("overhype", userId, factId) : null;
-    return { id: kept?.id ?? null, restored: kept !== null, start: openingOf(kept?.data ?? null, { gagId: initialGagId, who: initialWho }) };
+    return {
+      id: kept?.id ?? null, restored: kept !== null,
+      // Exactly as kept, with nothing laid over it by the address.
+      asKept: kept !== null && initialGagId === null && initialWho !== "someone",
+      // Another tab's work, which may be waiting there for the same request's answer.
+      borrowed: kept !== null && !kept.own,
+      start: openingOf(kept?.data ?? null, { gagId: initialGagId, who: initialWho }),
+    };
   });
   const start = begun.start;
   const draftId = useRef<string | null>(begun.id);
@@ -420,8 +427,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const latest = useRef(work);
   latest.current = work;
   const showingForm = activeId === null;
+  // Brought back and not yet changed: left as it is, since another tab may be on it too.
+  const untouched = useRef(begun.asKept);
+  const borrowed = useRef(begun.borrowed);
   const keep = useCallback((): boolean => {
-    if (!userId || !showingForm) return true;
+    if (!userId || !showingForm || untouched.current) return true;
     if (!isWork(latest.current)) { finishDraft("overhype", userId, factId, draftId.current); draftId.current = null; return true; }
     const id = saveDraft("overhype", userId, factId, draftId.current, { ...latest.current, request: pending.current });
     if (id === null) return false;
@@ -429,7 +439,21 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     return true;
   }, [userId, factId, showingForm]);
   const asKept = JSON.stringify(work);
-  useEffect(() => { keep(); }, [asKept, keep]);
+  // What the member chose, apart from what the page itself clears.
+  const choices = JSON.stringify({ ...work, consent: null, request: null });
+  const [opening] = useState({ asKept, choices });
+  useEffect(() => {
+    if (asKept !== opening.asKept) untouched.current = false;
+    if (borrowed.current && choices !== opening.choices) {
+      // Changed here, so it is another Overhype: the one opened, and its request, stay the other tab's.
+      borrowed.current = false;
+      draftId.current = null;
+      pending.current = null;
+      setUnconfirmed(false);
+      setSubmitError(null);
+    }
+    keep();
+  }, [asKept, choices, opening, keep]);
   useEffect(() => registerWork(keep), [keep]);
   /** Made: this work is finished with, and nothing brings it back. */
   const madeIt = useCallback((attemptId: number) => {
@@ -447,6 +471,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // no longer there is asked for again, everything else kept. Looking starts no check of its own.
   const broughtBack = start.photo?.objectPath ?? start.someoneStored?.objectPath ?? start.friendPhoto?.objectPath ?? null;
   useStillThere(broughtBack ? toStorageUrl(broughtBack) : null, () => {
+    // A request without its answer is sent again all the same: the server answers a repeat even then.
+    if (pending.current) return;
     if (photo?.objectPath === broughtBack) setPhoto(null);
     if (someoneStored?.objectPath === broughtBack) setSomeoneStored(null);
     if (friendPhoto?.objectPath === broughtBack) setFriendPhoto(null);
@@ -535,6 +561,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     };
     // Kept as it is sent, not when it fails: leaving now, or closing the tab, still finds the same request.
     const request = pending.current;
+    untouched.current = false;
     keep();
     try {
       const res = await fetch(`/api/facts/${encodeURIComponent(factId)}/member-pictures`, {

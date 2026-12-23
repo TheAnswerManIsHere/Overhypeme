@@ -13,7 +13,8 @@ const DRAFTS = "overhype.making.draft.";
 const OURS = "overhype.making.ours.";
 
 interface Stored { version: number; savedAt: number; writer: string; data: unknown }
-export interface OpenDraft<T> { id: string; data: T }
+/** `own`: this tab was already on it, or came back from a purchase made from it; otherwise it is the newest, and may still be open elsewhere. */
+export interface OpenDraft<T> { id: string; data: T; own: boolean }
 
 /** This page's own mark: how a page notices another tab writing to the draft it opened. */
 const writer = newId();
@@ -71,7 +72,7 @@ export function openDraft<T>(kind: MakingKind, userId: string, factId: string): 
   if (!found) return null;
   seen.set(found.key, found.stored.writer);
   setOurs(kind, userId, factId, found.id);
-  return { id: found.id, data: found.stored.data as T };
+  return { id: found.id, data: found.stored.data as T, own: found.id === ours };
 }
 
 /**

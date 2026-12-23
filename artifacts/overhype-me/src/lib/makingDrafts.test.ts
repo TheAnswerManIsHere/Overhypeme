@@ -40,7 +40,7 @@ describe("unfinished work", () => {
     two.save(null, "Bo");
     expect(one.open()?.data).toBe("Ana");
     expect(two.open()?.data).toBe("Bo");
-    expect((await openTab()).open()?.data).toBe("Bo");
+    expect((await openTab()).open()).toMatchObject({ data: "Bo", own: false });
   });
 
   it("two tabs that opened the same work part ways as soon as both change it", async () => {
@@ -72,7 +72,7 @@ describe("unfinished work", () => {
     const other = two.save(null, "not made")!;
     one.finish(id);
     one.save(id, "a late change");
-    expect(two.open()).toEqual({ id: other, data: "not made" });
+    expect(two.open()).toEqual({ id: other, data: "not made", own: true });
     expect(Object.keys(localStorage)).toHaveLength(1);
   });
 
