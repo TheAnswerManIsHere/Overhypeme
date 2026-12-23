@@ -4,10 +4,10 @@
  */
 /** The finale waits from `from` for a tap and comes anyway at `to`; `tail` is what follows it. Seconds. */
 export interface Shape { from: number; to: number; tail: number }
-export const LEGENDARY: Shape = { from: 3.9, to: 5, tail: 2.6 };
-export const PACK: Shape = { from: 0.8, to: 1, tail: 1.15 };
+export const LEGENDARY: Shape = { from: 5.2, to: 6.7, tail: 3.6 };
+export const PACK: Shape = { from: 1.9, to: 2.6, tail: 2.7 };
 /** How long it stays after the last touch, when that is later than its own end. */
-export const LINGER = 2;
+export const LINGER = 3;
 
 export interface Timeline {
   /** Seconds into the story. */

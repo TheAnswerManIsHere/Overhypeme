@@ -54,7 +54,7 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "title": "Why do I have to tick a permission box?"
   },
   "submitting-facts#what-does-preview-check": {
-    "text": "Preview shows your fact about somebody else, so you can check the right name was swapped. If its words change with a person's pronouns, it shows three people, each with different ones. Make sure each one sounds right. If one reads wrong, choose Edit to go back and change your wording.",
+    "text": "That we found the right name. Your fact should work for any name, so we find the one you wrote and swap it for a test name, David Franklin. If he's in the right spot, you're good. If not, choose Edit and change your wording.",
     "page": "submitting-facts",
     "section": "what-does-preview-check",
     "title": "What does Preview check?"

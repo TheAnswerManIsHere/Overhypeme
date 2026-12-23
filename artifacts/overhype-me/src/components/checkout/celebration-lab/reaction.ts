@@ -9,7 +9,7 @@ import { breakName, FACE, letter } from "./lettering";
 import { createMarquee, type Word } from "./marquee";
 import { passed, type Scene, type SceneContext } from "./scene";
 
-const PULL = 2.7;
+const PULL = 3.8;
 
 /** A six-sided prism: 18 numbers a triangle, place then normal. */
 function prism(): Float32Array {
@@ -63,9 +63,9 @@ void main(){ vec3 n=normalize(nn), l=normalize(vec3(uKey-w.xy,.8)); float d=max(
   return {
     frame(m) {
       const { t, dt, after, input } = m, half = c.half();
-      const fill = L ? 1.3 : 0.5;
+      const fill = L ? 2 : 1.7;
       pile.pour(Math.ceil(n * clamp((t + 0.02) / fill)), half);
-      const pull = L && after === null ? smooth((t - PULL) / 1.1) : 0;
+      const pull = L && after === null ? smooth((t - PULL) / 1.4) : 0;
       const hand = input.pointers.map((q) => ({ x: (q.x - 0.5) * 2 * half[0], y: (0.5 - q.y) * 2 * half[1], vx: q.vx * 2 * half[0], vy: -q.vy * 2 * half[1] }));
       const tilted = input.tiltLive ? Math.max(-1.3, Math.min(1.3, input.tilt.x)) : 0;
       const hit = pile.step(Math.min(dt, 0.034), half, [tilted * 15, -13 + (input.tiltLive ? Math.max(0, -input.tilt.y) * 14 : 0) + input.shake * 40], hand, pull);
@@ -74,8 +74,8 @@ void main(){ vec3 n=normalize(nn), l=normalize(vec3(uKey-w.xy,.8)); float d=max(
         sparks.burst(x, y, 24, 0.9); c.haptic(12);
         if (after === null || !L) for (const k of pile.coins) { const dx = k.x - x, dy = k.y - y, d = Math.hypot(dx, dy) + 0.02; if (d < 0.42) { const p = (1 - d / 0.42) * 4.2; k.vx += (dx / d) * p; k.vy += (dy / d) * p + p * 0.5; k.tipV += p * 5; } }
       }
-      if (L && passed(m, PULL + 0.3)) sound.rise(2);
-      if (!L) { c.title(`+${after === null ? Math.min(n - 1, Math.floor(n * smooth(t / 1))) : n}`, "count"); }
+      if (L && passed(m, PULL + 0.9)) sound.rise(2);
+      if (!L) { c.title(`+${after === null ? Math.min(n - 1, Math.floor((n * pile.poured) / n)) : n}`, "count"); }
       if (m.finale) {
         sound.boom(L ? 1.5 : 0.6); sound.brass(L); c.haptic(L ? [100, 40, 160] : 30); c.shake(L ? 1 : 0.3);
         if (L) { c.flash(0.85); pile.blast(3.6); sparks.burst(0, 0, 520, 3.4, { life: 1.6 }); } else sparks.burst(0, half[1] * 0.35, 110, 1.5);
@@ -88,10 +88,10 @@ void main(){ vec3 n=normalize(nn), l=normalize(vec3(uKey-w.xy,.8)); float d=max(
         lamp = [lamp[0] + (want[0] - lamp[0]) * k, lamp[1] + (want[1] - lamp[1]) * k];
         marquee.draw({ half, words, lamp, power: 1.25 + 1.9 * Math.exp(-after * 2), ring: after, bloom: 0.8 * Math.exp(-after * 3.5), t, light: c.light() });
       } else {
-        back.use(); gl.uniform2f(back.u("uHalf"), ...half); gl.uniform1f(back.u("uT"), t); gl.uniform1f(back.u("uCore"), L ? smooth((t - PULL - 0.2) / 1.6) : 0);
+        back.use(); gl.uniform2f(back.u("uHalf"), ...half); gl.uniform1f(back.u("uT"), t); gl.uniform1f(back.u("uCore"), L ? smooth((t - PULL - 0.3) / 2.2) : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
-      pile.coins.forEach((k, i) => inst.set([k.x, k.y, k.turn, k.tip, k.axis, 0.9 - (1.7 * i) / n, pull * pull * Math.exp(-6 * (k.x * k.x + k.y * k.y)), 1 - 0.82 * pull * smooth((m.t - PULL - 0.6) / 1.1)], i * 8));
+      pile.coins.forEach((k, i) => inst.set([k.x, k.y, k.turn, k.tip, k.axis, 0.9 - (1.7 * i) / n, pull * pull * Math.exp(-6 * (k.x * k.x + k.y * k.y)), 1 - 0.82 * pull * smooth((m.t - PULL - 0.9) / 1.6)], i * 8));
       pr.use(); gl.uniform2f(pr.u("uHalf"), ...half); gl.uniform1f(pr.u("uR"), pile.r); gl.uniform2f(pr.u("uKey"), -0.3 + input.tilt.x * 0.8, 0.8 - input.tilt.y * 0.8);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(pr.u("uHy"), 0);
       gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, pile.coins.length * 8);
