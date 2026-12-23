@@ -1046,6 +1046,14 @@ clear the browser's `localStorage` copy itself (no `Set-Cookie`-equivalent
 for that store), so the client keeps sending a token that will keep
 resolving to nothing.
 
+**The dev shortcut's cookie follows its token.** A picture tag or a link sends
+only the cookie, so when the cookie is missing or another account's, admin
+pages work by token while every protected picture on them is refused.
+`devAdminCookie` (`middlewares/devAdminCookie.ts`, mounted on `/api/admin`)
+sets the cookie back to the session the token named, for an administrator and
+only where the shortcut is enabled, never in production. A Replit embedded
+pane that drops the cookie is still not covered (Issue #1668).
+
 **`req.user` is rebuilt from the DB on every authenticated request** — role,
 admin, and membership are never trusted from the session blob
 (`authMiddleware.ts:121-132` calling `loadRequestUserRow`/`requestUserOf`, `artifacts/api-server/src/lib/authUser.ts`; also security-model.md invariant #3).

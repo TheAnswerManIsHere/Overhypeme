@@ -12,6 +12,7 @@ import { scrubObject, scrubUrl } from "@workspace/redact";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { authMiddleware } from "./middlewares/authMiddleware";
+import { devAdminCookie } from "./middlewares/devAdminCookie";
 import { requireEligibleActor } from "./middlewares/requireEligibleActor";
 import { readOnlyGate } from "./middlewares/readOnlyGate";
 import { isReadOnly } from "./lib/readOnlyMode";
@@ -350,6 +351,9 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     next();
   });
   app.use(authMiddleware);
+  // Development only: an admin page signed in by the dev shortcut's token gets
+  // the matching cookie back, so its pictures load too.
+  app.use("/api/admin", devAdminCookie);
   // A support credential the auth middleware refused (invalid, ended,
   // expired) is answered here, before any route (increment 5, rule 1).
   app.use(refuseSupportRequest);
