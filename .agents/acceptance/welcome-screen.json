@@ -13,7 +13,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
-          "title": "typing carries on through the picture's arrival, tall, square or wide"
+          "title": "typing carries on through the facts' and the picture's arrival, tall, square or wide"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
@@ -60,6 +60,18 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
           "title": "when there are no facts, the screen says so, offers another try, and still works"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "while the facts have failed, each way out of the screen still works"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "while the facts are none at all, each way out of the screen still works"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "facts already showing stay when a refresh fails; only facts that never came are missed"
         }
       ]
     },
@@ -69,7 +81,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
-          "title": "a picture that will not load leaves the no-picture form, with the same #1 fact"
+          "title": "a picture that is missing, cannot be looked up or will not load leaves the no-picture form, with the same #1 fact"
         }
       ]
     },
@@ -189,7 +201,11 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
-          "title": "a set-up account missing its name is asked once, and the answer is saved to the account"
+          "title": "a set-up account missing its name and pronouns is asked once, and the answer is saved to the account"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a set-up account missing only its pronouns is asked once, and the answer is saved to the account"
         }
       ]
     },

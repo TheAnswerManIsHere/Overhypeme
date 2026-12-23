@@ -66,6 +66,8 @@ interface Answers {
   pictureSays: Shape | "none" | "fail";
   /** The picture file itself, whatever shape was promised, or a file that will not load. */
   pictureIs: Shape | "broken";
+  /** Holds the welcome screen's own facts request until opened. */
+  factsAfter?: Promise<void>;
   /** Holds the picture lookup until opened. */
   pictureAfter?: Promise<void>;
   /** Holds the picture's file until opened. */
@@ -81,7 +83,8 @@ async function answer(page: Page, given: Partial<Answers> = {}): Promise<{ now: 
     if (u.pathname.startsWith("/api/")) asked.push(u.pathname + u.search);
   });
   await stubPublicFacts(page, { facts: FACTS.map((f) => factDetail(f)) });
-  await page.route(/\/api\/facts(\?.*)?$/, (route) => {
+  await page.route(/\/api\/facts(\?.*)?$/, async (route) => {
+    await now.factsAfter;
     if (now.facts === "fail") return json(route, { error: "stubbed failure" }, 500);
     if (now.facts === "none") return json(route, { facts: [], total: 0 });
     const q = new URL(route.request().url()).searchParams;
@@ -172,15 +175,18 @@ async function expectPictureDrawn(page: Page): Promise<void> {
 
 // ── PI-1 · nothing typed or picked is lost ───────────────────────────────────
 
-test("typing carries on through the picture's arrival, tall, square or wide", async ({ browser }) => {
+test("typing carries on through the facts' and the picture's arrival, tall, square or wide", async ({ browser }) => {
   for (const shape of ["portrait", "square", "landscape"] as const) {
     const page = await (await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true })).newPage();
+    const first = gate();
     const hold = gate();
-    await answer(page, { pictureSays: shape, pictureIs: shape, pictureAfter: hold.opened });
+    await answer(page, { factsAfter: first.opened, pictureSays: shape, pictureIs: shape, pictureAfter: hold.opened });
     await page.goto("/goat");
-    await expect(leadFact(page)).toContainText(/Your Name taught his shadow/i);
     await nameBox(page).click();
-    await page.keyboard.type("Andr");
+    await page.keyboard.type("An");
+    first.open();
+    await expect(leadFact(page)).toContainText(/An taught his shadow/i);
+    await page.keyboard.type("dr");
     hold.open();
     await expectPictureDrawn(page);
     await page.keyboard.type("ew");
@@ -373,11 +379,19 @@ for (const [how, facts] of [["the facts fail to load", "fail"], ["there are no f
       await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
       await page.keyboard.type("ew");
       await expect(nameBox(page)).toHaveValue("Andrew");
+      // Another try, answered while the visitor carries on typing.
+      const retried = gate();
       now.facts = "three";
+      now.factsAfter = retried.opened;
       await again.click();
-      await expect(leadFact(page)).toContainText(/Andrew taught his shadow/i);
+      await nameBox(page).fill("");
+      await page.keyboard.type("Andr");
+      retried.open();
+      await expect(leadFact(page)).toContainText(/Andr taught his shadow/i);
+      await page.keyboard.type("ew");
       await expect(page.getByText("The facts didn't load.")).toHaveCount(0);
       await expect(nameBox(page)).toHaveValue("Andrew");
+      await expect(nameBox(page)).toBeFocused();
       await hypeMe(page).click();
       await expect(factsPage(page)).toBeVisible();
       expect(await stored(page)).toEqual({ name: "Andrew", pronouns: "he/him" });
@@ -385,9 +399,81 @@ for (const [how, facts] of [["the facts fail to load", "fail"], ["there are no f
   });
 }
 
+for (const [how, facts] of [["have failed", "fail"], ["are none at all", "none"]] as const) {
+  test(`while the facts ${how}, each way out of the screen still works`, async ({ browser }) => {
+    const ways: [string, (page: Page) => Promise<void>][] = [
+      ["Hype me", async (page) => {
+        await nameBox(page).fill("Amanda");
+        await hypeMe(page).click();
+        await expect(factsPage(page)).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe("/fresh");
+        expect(await stored(page)).toEqual({ name: "Amanda", pronouns: "she/her" });
+      }],
+      ["Just look around", async (page) => {
+        await nameBox(page).fill("Amanda");
+        await lookAround(page).click();
+        await expect(factsPage(page)).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe("/fresh");
+        expect((await stored(page)).name).toBeNull();
+      }],
+      ["Sign in", async (page) => {
+        await page.getByRole("link", { name: "Sign in", exact: true }).click();
+        await page.waitForURL((u) => u.pathname === "/login" && u.searchParams.get("from") === "/fresh");
+        await expect(page.getByPlaceholder("Enter your password")).toBeVisible();
+      }],
+    ];
+    for (const [way, leave] of ways) {
+      const page = await (await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true })).newPage();
+      // The facts stay unavailable throughout.
+      await answer(page, { facts });
+      await page.goto("/fresh");
+      await expect(nameBox(page)).toBeVisible();
+      await obligation("PI-2", async () => {
+        await expect(page.getByText("The facts didn't load.", { exact: true }), way).toBeVisible(SOON);
+        await leave(page);
+      });
+      await page.context().close();
+    }
+  });
+}
+
+test("facts already showing stay when a refresh fails; only facts that never came are missed", async ({ context, page }) => {
+  await page.clock.install();
+  const { now } = await answer(page);
+  await page.goto("/goat");
+  await expect(leadFact(page)).toContainText(/Your Name taught his shadow/i);
+  // A phone that regains its signal after a minute asks again; this time, and on the automatic second try, it fails.
+  now.facts = "fail";
+  let failures = 0;
+  page.on("response", (r) => { if (r.url().includes("/api/facts?sort=top&limit=3") && r.status() === 500) failures += 1; });
+  await page.clock.fastForward(61_000);
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect.poll(() => failures, { message: "the refresh, and its second try, failed" }).toBeGreaterThanOrEqual(2);
+  await page.waitForTimeout(300);
+  await expect(leadFact(page)).toContainText(/Your Name taught his shadow/i);
+  await expect(page.getByText(/Your Name can hear sign language/)).toBeVisible();
+  await expect(page.getByText("The facts didn't load.")).toHaveCount(0);
+  await page.reload();
+  await obligation("PI-2", () => expect(page.getByText("The facts didn't load.", { exact: true })).toBeVisible(SOON));
+});
+
 // ── PI-3 · a missing or broken picture ───────────────────────────────────────
 
-test("a picture that will not load leaves the no-picture form, with the same #1 fact", async ({ page }) => {
+test("a picture that is missing, cannot be looked up or will not load leaves the no-picture form, with the same #1 fact", async ({ browser, page }) => {
+  for (const pictureSays of ["none", "fail"] as const) {
+    const other = await (await browser.newContext({ viewport: PHONE })).newPage();
+    const { asked } = await answer(other, { pictureSays });
+    await other.goto("/goat");
+    await expect.poll(() => asked.filter((a) => a.startsWith("/api/facts/hero-pictures")).length, { message: "the lookup, and a failed one's second try" })
+      .toBeGreaterThanOrEqual(pictureSays === "fail" ? 2 : 1);
+    await other.waitForTimeout(300);
+    await expect(leadFact(other), pictureSays).toContainText(/Your Name taught his shadow/i);
+    await expect(leadFact(other)).not.toContainText(/sign language/i);
+    await expect(leadPicture(other)).toHaveCount(0);
+    await expect(nameBox(other)).toBeInViewport({ ratio: 1 });
+    await other.context().close();
+  }
   await answer(page, { pictureIs: "broken" });
   const failed = page.waitForEvent("requestfailed", (r) => r.url().includes("acceptance-picture"));
   await page.goto("/goat");
@@ -426,9 +512,23 @@ async function expectLoadingScreen(page: Page): Promise<void> {
   expect(await page.evaluate(() => scrollY)).toBe(0);
 }
 
-test("a slow sign-in check shows the logo and that the site is loading, and a member never sees the welcome screen", async ({ page }) => {
+test("a slow sign-in check shows the logo and that the site is loading, and a member never sees the welcome screen", async ({ browser, page }) => {
+  const member = account({ displayName: "Casey", pronouns: "they/them" });
+  // Whatever is shown meanwhile, a member's slow check never shows them the welcome screen.
+  const other = await (await browser.newContext({ viewport: PHONE })).newPage();
+  await answer(other);
+  const held = await slowConnection(other, member);
+  held.file.open();
+  await other.goto("/goat");
+  await other.waitForTimeout(SETTLED_MS);
+  held.signIn.open();
+  await expect(factsPage(other)).toBeVisible();
+  await expectNoAsk(other);
+  expect(await held.welcomeSeen(), "the welcome screen was never drawn").toBe(false);
+  await other.context().close();
+
   await answer(page);
-  const slow = await slowConnection(page, account({ displayName: "Casey", pronouns: "they/them" }));
+  const slow = await slowConnection(page, member);
   await page.goto("/goat");
   await obligation("PI-4", async () => {
     await expectLoadingScreen(page);
@@ -504,11 +604,17 @@ const factsPageAsks = (asked: string[]) => asked.filter((a) =>
 
 test("the Facts page asks for nothing and opens no tab until the visitor leaves the welcome screen", async ({ page }) => {
   const { asked } = await answer(page);
+  const signIn = gate();
+  await page.route("**/api/auth/user", async (route) => { await signIn.opened; return signedInAs(route, null); });
   await page.goto("/");
-  await expectWelcome(page);
-  await expectPictureDrawn(page);
-  await page.waitForTimeout(SETTLED_MS);
+  await page.waitForTimeout(2 * SETTLED_MS);
   await obligation("PI-6", async () => {
+    expect(factsPageAsks(asked), "requests while the sign-in check runs").toEqual([]);
+    expect(new URL(page.url()).pathname, "no tab was opened while it runs").toBe("/");
+    signIn.open();
+    await expectWelcome(page);
+    await expectPictureDrawn(page);
+    await page.waitForTimeout(SETTLED_MS);
     expect(factsPageAsks(asked), "requests behind the welcome screen").toEqual([]);
     expect(new URL(page.url()).pathname, "no tab was opened behind it").toBe("/");
     await nameBox(page).fill("Andrew");
@@ -752,25 +858,33 @@ test("on an ordinary page the ask is the same panel in a dialog; it saves, and a
   await expect(ask(page), "answered in the other tab").toHaveCount(0);
 });
 
-test("a set-up account missing its name is asked once, and the answer is saved to the account", async ({ page }) => {
-  await answer(page);
-  let own: { displayName: string | null; pronouns: string | null } = { displayName: null, pronouns: null };
-  const sent: unknown[] = [];
-  await page.route("**/api/auth/user", (route) => signedInAs(route, account(own)));
-  await page.route("**/api/users/me", (route) => {
-    if (route.request().method() !== "PATCH") return json(route, own);
-    own = route.request().postDataJSON() as typeof own;
-    sent.push(own);
-    return json(route, own);
+for (const [missing, held] of [
+  ["its name and pronouns", { displayName: null, pronouns: null }],
+  ["only its pronouns", { displayName: "Amanda", pronouns: null }],
+] as const) {
+  test(`a set-up account missing ${missing} is asked once, and the answer is saved to the account`, async ({ page }) => {
+    await answer(page);
+    let own: { displayName: string | null; pronouns: string | null } = held;
+    const sent: unknown[] = [];
+    await page.route("**/api/auth/user", (route) => signedInAs(route, account(own)));
+    await page.route("**/api/users/me", (route) => {
+      if (route.request().method() !== "PATCH") return json(route, own);
+      own = route.request().postDataJSON() as typeof own;
+      sent.push(own);
+      return json(route, own);
+    });
+    await page.goto("/search");
+    await expect(ask(page)).toBeVisible();
+    await expect(ask(page).getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+    if (held.displayName) await expect(nameBox(page), "the account's own name is already there").toHaveValue(held.displayName);
+    else await nameBox(page).fill("Amanda");
+    await hypeMe(page).click();
+    await expect(ask(page)).toHaveCount(0);
+    expect(sent).toEqual([{ displayName: "Amanda", pronouns: "she/her" }]);
+    await page.reload();
+    await expectNoAsk(page);
   });
-  await page.goto("/search");
-  await expect(ask(page)).toBeVisible();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
-  await nameBox(page).fill("Amanda");
-  await hypeMe(page).click();
-  await expect(ask(page)).toHaveCount(0);
-  expect(sent).toEqual([{ displayName: "Amanda", pronouns: "she/her" }]);
-});
+}
 
 // ── MNC-6 · make buttons ─────────────────────────────────────────────────────
 
