@@ -225,11 +225,13 @@ How it runs here:
 - **Acceptance specs live in `artifacts/overhype-me/e2e/acceptance/`**, in
   `e2e/lanes.json` under the job `acceptance` (the dev stack),
   `acceptance-spend` (the acceptance launcher's server, whose AI answers and
-  prices a spec scripts and whose alerts it reads back) or
+  prices a spec scripts and whose alerts it reads back), `acceptance-purchase`
+  (the same launcher on a database made for the fake Stripe, with an account
+  that takes payments, webhooks a spec can hold back, and captured mail) or
   `acceptance-auth` (the production-mode stack, whose captured mail gives a
   spec the real emailed links, and whose database is `E2E_DATABASE_URL`, so a
   spec can make a real sign-in old), and import `test` and `obligation` from the
-  fixture. All three jobs run in the acceptance shard and report into the one
+  fixture. All four jobs run in the acceptance shard and report into the one
   artifact. The production-mode stack keeps its real limits: ten sign-ups
   an hour from one address, nine of them used by the email-change specs, so a
   later feature's specs there cannot each sign up a new member. They sign in as
