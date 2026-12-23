@@ -20,9 +20,11 @@ vi.mock("@/components/ui/Turnstile", async () => {
 });
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 let currentSearch = "";
+const went = vi.fn();
 vi.mock("wouter", () => ({
   Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
   useSearch: () => currentSearch,
+  useLocation: () => ["/support", went],
 }));
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false, user: { email: "sam@example.com", eligibility: "suspended" } }),
@@ -51,6 +53,16 @@ async function fillAndSend() {
 }
 
 describe("Support", () => {
+  it("a message about a picture stays about it when Help's own link changes only the category: Pricing brings them back to it", () => {
+    currentSearch = "link=%2Fo%2Fabc";
+    const page = render(<Support />);
+    expect(went).not.toHaveBeenCalled();
+    currentSearch = "category=billing";
+    page.rerender(<Support />);
+    expect(went).toHaveBeenCalledWith("/support?category=billing&link=%2Fo%2Fabc", { replace: true });
+    expect((screen.getByLabelText(/Message/i) as HTMLTextAreaElement).value).toContain("/o/abc");
+  });
+
   it("prefills the member's address and sends the form's fields once", async () => {
     fetchMock.mockReturnValue(answer(200, { ok: true, acknowledged: true }));
     render(<Support />);

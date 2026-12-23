@@ -13,7 +13,7 @@ export function useHeldLinkToken(what: string, fromLink: string | null): string 
   const { isLoading } = useAuth();
   const userId = useWriter();
   const [token, setToken] = useState<string | null | undefined>(fromLink || undefined);
-  const adapter = useMemo(() => writingAdapter<string>({ form: `link.${what}`, userId, store: "tab" }), [what, userId]);
+  const adapter = useMemo(() => writingAdapter<string>({ form: `link.${what}`, userId, store: "tab", keepReplaced: false }), [what, userId]);
   useEffect(() => {
     if (token !== undefined || isLoading) return;
     const held = adapter.load() as { value: string } | null;

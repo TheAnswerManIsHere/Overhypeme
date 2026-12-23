@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { scrollBehavior } from "@/lib/motion";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { SUPPORT_CATEGORIES, isSupportCategory } from "@/lib/supportCategories";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -52,6 +52,8 @@ export default function Support() {
   const { user } = useAuth();
   const [email, setEmail] = useState("");
   const search = useSearch();
+  const [, setLocation] = useLocation();
+  const [openedFor] = useState(() => (messageFrom(search) ? new URLSearchParams(search).get("link") : null));
   const [category, setCategory] = useState(() => categoryFrom(search));
   // A help page's "Still stuck? Contact us" can be followed from this page's
   // own help panel, which changes only the query: pick the new category up
@@ -59,7 +61,12 @@ export default function Support() {
   useEffect(() => {
     const next = categoryFrom(search);
     if (next) setCategory(next);
-  }, [search]);
+    // The message stays about the picture it was opened for, so the address does too: it is where Pricing brings them back.
+    if (!openedFor || messageFrom(search)) return;
+    const params = new URLSearchParams(search);
+    params.set("link", openedFor);
+    setLocation(`/support?${params}`, { replace: true });
+  }, [search, openedFor, setLocation]);
   const [message, setMessage] = useState(() => messageFrom(search));
   const [hpField, setHpField] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");

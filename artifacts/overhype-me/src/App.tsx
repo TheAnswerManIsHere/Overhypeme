@@ -20,7 +20,7 @@ import { MemberHelpHost } from "@/components/help/MemberHelpContext";
 import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
 import { useSignedOutElsewhere } from "@/hooks/use-sign-out";
-import { noteSignInGivenUp, settleGuestWriting } from "@/lib/writing";
+import { noteSignInOver, settleGuestWriting } from "@/lib/writing";
 import { AnalyticsNoticeHost } from "@/components/welcome/AnalyticsNoticeHost";
 import { PendingActionRunner, ShareLinkResolver, useIdentityGate } from "@/hooks/use-identity-gate";
 import { claimPictureHandoffs, clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
@@ -121,8 +121,12 @@ function AuthProfileSync() {
   const prevAuthRef = useRef<boolean | null>(null);
   useSignedOutElsewhere();
   const [location] = useLocation();
-  // Signed out, for certain, and not on a sign-in's way: one begun earlier leads nowhere any more (lib/writing.ts).
-  useEffect(() => { if (status === "resolved" && !isAuthenticated) noteSignInGivenUp(location); }, [status, isAuthenticated, location]);
+  // Away from a sign-in's way: one given up, or done with, leads nowhere any more, and what it covered goes (lib/writing.ts).
+  useEffect(() => {
+    if (status !== "resolved") return;
+    noteSignInOver(location, isAuthenticated);
+    if (isAuthenticated) settleGuestWriting();
+  }, [status, isAuthenticated, location]);
 
   // Keep Sentry's user scope in sync with the auth state: the account id only
   // (launch Phase 14, increment 2; the Privacy page describes it).
@@ -159,7 +163,6 @@ function AuthProfileSync() {
       // load by the member who owns it keeps it: a reload is not a sign-in
       // (Phase 7 amendment; Codex, PR #1340).
       claimPictureHandoffs(user?.id);
-      settleGuestWriting();
       // The account's name and pronouns reach the browser through
       // AccountIdentityMirror alone (identity-flow Phase 2), from the account
       // the auth provider published — never from a separate fetch here, which

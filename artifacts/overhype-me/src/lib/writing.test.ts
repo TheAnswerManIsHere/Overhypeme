@@ -1,6 +1,6 @@
 // Where words being written are kept (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3): whose they are, through which sign-in they follow their writer, which tab they stay in, and what is told to another.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearWriting, noteCameBackTo, noteSignInGivenUp, noteSignInLeadsTo, settleGuestWriting, writingAdapter, writingIsElsewhere, writingWaitsHere, type WritingStore } from "./writing";
+import { clearWriting, noteCameBackTo, noteSignInLeadsTo, noteSignInOver, settleGuestWriting, writingAdapter, writingIsElsewhere, writingWaitsHere, type WritingStore } from "./writing";
 
 const at = (path: string) => window.history.pushState({}, "", path);
 const support = (userId: string | null, store: WritingStore = "tab") => writingAdapter<string>({ form: "support", userId, store });
@@ -48,6 +48,55 @@ describe("words being written", () => {
       expect(load("a", store)).toBeNull();
       expect(load(null, store)).toBeNull();
     }
+  });
+
+  it.each(["tab", "browser"] as const)("written signed out, open in place of older ones of the account's, which come back once those are sent (%s)", (store) => {
+    void support("a", store).save("older");
+    void support(null, store).save("just written");
+    noteSignInLeadsTo("/support");
+    settleGuestWriting();
+    expect(load("a", store)).toBe("just written");
+    expect(load("a", store), "the next time too").toBe("just written");
+    const open = support("a", store);
+    void open.load();
+    void open.save("just written, and finished");
+    void open.clear();
+    expect(load("a", store)).toBe("older");
+    const again = support("a", store);
+    void again.load();
+    void again.clear();
+    expect(load("a", store)).toBeNull();
+  });
+
+  it("written signed out for a sign-in that leads elsewhere, never take the place of the account's own", () => {
+    void support("a").save("the account's");
+    void support(null).save("a guest's");
+    noteSignInLeadsTo("/library");
+    expect(load("a")).toBe("the account's");
+    expect(load(null)).toBeNull();
+  });
+
+  it("when the browser refuses to keep them as the account's, are shown all the same and still kept, and so are the older", () => {
+    void support("a").save("older");
+    void support(null).save("just written");
+    noteSignInLeadsTo("/support");
+    const put = Storage.prototype.setItem;
+    const refusing = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k: string, v: string) { if (k.includes(".a.") && !k.includes("~")) throw new Error("full"); put.call(this, k, v); });
+    expect(load("a")).toBe("just written");
+    refusing.mockRestore();
+    expect(load(null)).toBe("just written");
+    expect(JSON.stringify({ ...sessionStorage })).toContain("older");
+  });
+
+  it("once signed in and gone from the page it led to, a sign-in covers nothing written about something else there", () => {
+    at("/report");
+    void writingAdapter<string>({ form: "report.meme.1", userId: null, store: "tab" }).save("about meme 1");
+    noteSignInLeadsTo("/report?kind=meme&key=2");
+    const moved = (to: string) => { noteSignInOver(to, true); settleGuestWriting(); };
+    moved("/login"); moved("/report");
+    expect(Object.values({ ...sessionStorage }).join()).toContain("about meme 1");
+    moved("/m/abc"); moved("/report");
+    expect(writingAdapter<string>({ form: "report.meme.1", userId: "a", store: "tab" }).load()).toBeNull();
   });
 
   it("private writing never leaves its tab, and only a tab a purchase brought to its page is told where it is", () => {
@@ -105,9 +154,9 @@ describe("words being written", () => {
   it("a sign-in given up leads nowhere: what was written signed out is no later account's", () => {
     void support(null).save("a guest's");
     noteSignInLeadsTo("/support");
-    for (const on of ["/login", "/signup", "/check-email", "/pricing", "/checkout"]) noteSignInGivenUp(on);
+    for (const on of ["/login", "/signup", "/check-email", "/pricing", "/checkout"]) noteSignInOver(on, false);
     settleGuestWriting();
-    noteSignInGivenUp("/support");
+    noteSignInOver("/support", false);
     settleGuestWriting();
     expect(load("b")).toBeNull();
   });

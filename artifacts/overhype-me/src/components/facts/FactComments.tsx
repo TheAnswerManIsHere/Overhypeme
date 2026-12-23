@@ -81,8 +81,8 @@ interface Props {
       composer avatar and is forwarded to the success-state copy. */
   name?: string;
 
-  /** Feed variant only — draft text persisted by the parent (so the
-      draft survives card collapse/expand). */
+  /** The fact's one unsent comment, held by the parent: it survives a card's
+      collapse/expand, and the card and the fact's page show the same words. */
   draft?: string;
   onDraftChange?: (text: string) => void;
 
@@ -271,13 +271,14 @@ export function FactComments({
       return;
     }
 
-    // Detail variant: simpler — no optimistic insert, no draft persistence.
+    // Detail variant: simpler — no optimistic insert.
     setFormState("submitting");
     addComment.mutate(
       { factId: fact.id, data: { text: trimmedText, captchaToken } },
       {
         onSuccess: (data) => {
           setText("");
+          onDraftChange?.("");
           commentDraft.clear();
           setCaptchaToken("");
           setFormState("idle");
@@ -495,7 +496,7 @@ export function FactComments({
       <form onSubmit={handleSubmit} className="bg-secondary p-6 rounded-sm border-2 border-border space-y-4">
         <Textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); onDraftChange?.(e.target.value); }}
           placeholder="Smack some knowledge on us..."
           className="bg-background min-h-[100px]"
           disabled={formState === "submitting"}

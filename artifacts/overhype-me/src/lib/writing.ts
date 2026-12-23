@@ -1,5 +1,5 @@
 /**
- * @purpose Where words being written are kept while a member goes to Pricing or signs in (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), for a day, each under the account writing them. Private writing (support, reports, counter-notices, Profile) stays in the tab it was written in (Q1: 1), and a second tab that a purchase finishes in is told where it is, never what it says; facts and comments are kept in the browser, and in their own tab besides, so that two tabs writing the same one each get their own back. What is sent takes away only itself. Written signed out, it follows the writer only through a sign-in that leads back to its own page. Signing out removes all of it. No password, challenge or emailed link's token is ever part of it.
+ * @purpose Where words being written are kept while a member goes to Pricing or signs in (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), for a day, each under the account writing them. Private writing (support, reports, counter-notices, Profile) stays in the tab it was written in (Q1: 1), and a second tab that a purchase finishes in is told where it is, never what it says; facts and comments are kept in the browser, and in their own tab besides, so that two tabs writing the same one each get their own back. What is sent takes away only itself. Written signed out, it follows the writer only through a sign-in that leads back to its own page, where it is what opens; what the account already had there waits behind it. Signing out removes all of it. No password, challenge or emailed link's token is ever part of it.
  * @subsystem accounts-auth
  */
 import { keepingStopped } from "@/lib/keeping";
@@ -47,13 +47,17 @@ export interface WritingPlace {
   /** Null when signed out. Never read or written before this is known. */
   userId: string | null;
   store: WritingStore;
+  /** Words written signed out take the place of the account's own: whether those come back once the newer are sent. */
+  keepReplaced?: boolean;
 }
 
 /** A `useFormDraft` store, one for each time the form is opened. Saving throws when the browser refuses, so the member can be asked before leaving. */
-export function writingAdapter<T>({ form, userId, store: which }: WritingPlace): StorageAdapter<T> {
+export function writingAdapter<T>({ form, userId, store: which, keepReplaced = true }: WritingPlace): StorageAdapter<T> {
   const keyFor = (owner: string) => `${DRAFT}${owner}.${form}`;
   const key = keyFor(userId ?? GUEST);
   const mine = which === "browser" && userId ? `${MINE}${userId}.${form}` : null;
+  /** The account's own words that others, written signed out, took the place of. */
+  const replaced = `${key}~replaced`;
   /** The words this opening of the form last read or kept. */
   let last: string | null = null;
   const loaded = (k: Kept): LoadedDraft<T> => { last = stableSerialize(k.value); return { value: k.value as T, savedAt: k.savedAt }; };
@@ -62,20 +66,37 @@ export function writingAdapter<T>({ form, userId, store: which }: WritingPlace):
     const kept = read(store, at);
     if (!kept || stableSerialize(kept.value) === last) store.removeItem(at);
   };
+  /** This account's now, in the browser's place and this tab's own. Throws, with nothing changed, when the browser refuses. */
+  const take = (store: Storage, k: Kept) => {
+    store.setItem(key, JSON.stringify(k));
+    if (!mine) return;
+    // Read first, so never left holding what this replaces.
+    window.sessionStorage.removeItem(mine);
+    quietly(() => window.sessionStorage.setItem(mine, JSON.stringify(k)), undefined);
+  };
   return {
     load(): LoadedDraft<T> | null {
       return quietly(() => {
         const store = storeOf(which);
         const own = (mine && read(window.sessionStorage, mine)) || read(store, key);
+        // Written before signing in: this writer's only when the sign-in led back here, and then what they were just writing.
+        const guest = userId ? read(store, keyFor(GUEST)) : null;
+        if (guest && guest.page === signInLeadsTo()) {
+          quietly(() => {
+            if (own && keepReplaced && stableSerialize(own.value) !== stableSerialize(guest.value)) store.setItem(replaced, JSON.stringify(own));
+            try { take(store, guest); } catch (refused) { store.removeItem(replaced); throw refused; }
+            store.removeItem(keyFor(GUEST));
+          }, undefined);
+          return loaded(guest);
+        }
+        if (userId) store.removeItem(keyFor(GUEST));
         if (own) return loaded(own);
         store.removeItem(key);
-        if (!userId) return null;
-        // Written before signing in: it is this writer's only when the sign-in led back here.
-        const guest = read(store, keyFor(GUEST));
-        store.removeItem(keyFor(GUEST));
-        if (!guest || guest.page !== signInLeadsTo()) return null;
-        store.setItem(key, JSON.stringify(guest));
-        return loaded(guest);
+        const before = read(store, replaced);
+        if (!before) return null;
+        take(store, before);
+        store.removeItem(replaced);
+        return loaded(before);
       }, null);
     },
     save(value: T): number {
@@ -108,10 +129,10 @@ export function noteSignInLeadsTo(from: string | null): void {
   }, undefined);
 }
 
-/** Where a sign-in goes through. On any other page, still signed out, it has been given up, and leads nowhere. */
+/** Where a sign-in goes through. On any other page it leads nowhere any more: given up, still signed out, or over, once signed in and gone from the page it led to. */
 const ON_THE_WAY = /^\/(login|signup|sign-in|check-email|verify-email|forgot-password|reset-password|onboard|account|invite|pricing|checkout)(\/|$)/;
-export function noteSignInGivenUp(path: string): void {
-  if (!ON_THE_WAY.test(path)) quietly(() => window.sessionStorage.removeItem(LEADS_TO), undefined);
+export function noteSignInOver(path: string, signedIn: boolean): void {
+  if (!ON_THE_WAY.test(path) && !(signedIn && path === signInLeadsTo())) quietly(() => window.sessionStorage.removeItem(LEADS_TO), undefined);
 }
 
 const signInLeadsTo = (): string | null => quietly(() => window.sessionStorage.getItem(LEADS_TO), null);
@@ -136,7 +157,7 @@ export function writingWaitsHere(): boolean {
 
 // ── A purchase that finished in another tab ──────────────────────────
 
-function thisTab(): string {
+export function thisTab(): string {
   const kept = window.sessionStorage.getItem(TAB);
   if (kept) return kept;
   const id = Math.random().toString(36).slice(2) + Date.now().toString(36);

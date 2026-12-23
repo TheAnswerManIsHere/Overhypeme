@@ -53,7 +53,8 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   const textRef = useRef<HTMLHeadingElement>(null);
   useRecordDisplay(textRef, fact.id);
   const expansion = useFactExpansion();
-  const expanded = expansion.isExpanded(fact.id);
+  // Where the page has its own comments, the card never opens a second composer for the same comment.
+  const expanded = !onCommentClick && expansion.isExpanded(fact.id);
   const cardRef = useRef<HTMLDivElement>(null);
   useReopenLeftCard(fact.id, cardRef);
   const rank = showRank ? fact.rank : null;

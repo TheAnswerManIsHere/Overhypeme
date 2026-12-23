@@ -15,6 +15,7 @@ import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useWriter } from "@/hooks/use-writer";
+import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { AdSlot } from "@/components/AdSlot";
@@ -75,7 +76,13 @@ async function fetchMemes(factId: number, visibility: "community" | "my-public" 
   return res.json() as Promise<{ memes: MemeItem[] }>;
 }
 
+/** Each fact opens afresh: going straight from one to another never carries a comment, a half-made picture or a photo across. */
 export default function FactDetail() {
+  const [, params] = useRoute("/facts/:id/:sub?");
+  return <FactPage key={params?.id} />;
+}
+
+function FactPage() {
   const [, params] = useRoute("/facts/:id/:sub?");
   // An address that is not a whole number is malformed, never fetched (Phase 17, increment 2).
   const addressOk = /^[1-9]\d{0,15}$/.test(params?.id ?? "");
@@ -97,6 +104,7 @@ export default function FactDetail() {
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
   const writer = useWriter();
+  const comments = useFactExpansion();
   // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
   const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
 
@@ -571,7 +579,7 @@ export default function FactDetail() {
         </div>
 
         {/* Comments — list first, composer at bottom (variant="detail") */}
-        <FactComments fact={fact} variant="detail" />
+        <FactComments fact={fact} variant="detail" draft={comments.getDraft(factId)} onDraftChange={(t) => comments.setDraft(factId, t)} />
 
         {/* Related facts — convert share-arrival traffic into session traffic */}
         {relatedFactsData?.facts && relatedFactsData.facts.length > 0 && (
