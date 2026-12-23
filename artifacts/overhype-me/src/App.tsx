@@ -15,12 +15,12 @@ import { PhotoConfirmationProvider } from "@/components/PhotoConfirmationProvide
 import { ProviderPictureOffer } from "@/components/ProviderPictureOffer";
 import { page, trackRouteVisit, getTopRoutes, identify, resetIdentity } from "@/lib/analytics";
 import { PersonNameProvider } from "@/hooks/use-person-name";
-import { WelcomeModal } from "@/components/WelcomeModal";
+import { IdentityAsk } from "@/components/welcome/IdentityAsk";
 import { MemberHelpHost } from "@/components/help/MemberHelpContext";
 import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
-import { AnalyticsNoticeHost } from "@/components/welcome-prototype/AnalyticsNoticeHost";
-import { PendingActionRunner, ShareLinkResolver } from "@/hooks/use-identity-gate";
+import { AnalyticsNoticeHost } from "@/components/welcome/AnalyticsNoticeHost";
+import { PendingActionRunner, ShareLinkResolver, useIdentityGate } from "@/hooks/use-identity-gate";
 import { claimWizardStates, clearAllWizardStates } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
@@ -290,6 +290,16 @@ function RouteFocus() {
   return null;
 }
 
+/**
+ * The Facts addresses. While the front door shows the welcome screen or waits
+ * for the sign-in check (IdentityAsk draws both), the page is not mounted: its
+ * file, whose failed load ends in a reload, is not needed yet, and nothing of
+ * it runs behind the screen (Issue #1731).
+ */
+function FactsRoute() {
+  return useIdentityGate().welcomeScreen === "hide" ? <Home /> : null;
+}
+
 function Router() {
   return (
     <>
@@ -307,9 +317,9 @@ function Router() {
       <PendingActionRunner />
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <Switch>
-        <Route path="/" component={Home} />
+        <Route path="/" component={FactsRoute} />
         {/* The Facts page's four tabs (Issue #1616): the same page as "/", so the filter stays as the visitor moves between them. */}
-        <Route path={/^\/(?:hot|goat|fresh|discover)\/?$/} component={Home} />
+        <Route path={/^\/(?:hot|goat|fresh|discover)\/?$/} component={FactsRoute} />
         <Route path="/search" component={Search} />
         <Route path="/facts/:id/:sub?" component={FactDetail} />
         <Route path="/submit" component={SubmitFact} />
@@ -373,7 +383,7 @@ function Router() {
         <Route component={NotFound} />
       </Switch>
       </Suspense>
-      <WelcomeModal />
+      <IdentityAsk />
       <AnalyticsNoticeHost />
       <MemberHelpControl />
       <MemberHelpHost />

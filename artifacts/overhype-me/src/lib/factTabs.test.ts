@@ -14,7 +14,7 @@ const APP = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "..", 
 describe("the Facts page's tab addresses", () => {
   it("are exactly what the router's tab route answers", () => {
     const literal = /<Route path=\{(\/\^\\\/\(\?:[a-z|]+\)\\\/\?\$\/)\} component=\{Home\} \/>/.exec(APP)?.[1];
-    expect(literal, "App.tsx routes the tabs to Home with one pattern").toBeTruthy();
+    expect(literal, "App.tsx routes the tabs to the Facts page with one pattern").toBeTruthy();
     const route = new RegExp(literal!.slice(1, -1));
     for (const path of Object.values(FACT_TAB_PATHS)) expect(route.test(path), path).toBe(true);
     const named = /\(\?:([a-z|]+)\)/.exec(literal!)![1]!.split("|").map((t) => `/${t}`);
