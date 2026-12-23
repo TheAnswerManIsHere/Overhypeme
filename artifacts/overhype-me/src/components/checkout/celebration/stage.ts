@@ -178,7 +178,7 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
     const was = timeline.finaleAt;
     timeline.tick(step_, seen.pointers.length > 0, taps.length > 0);
     const at = timeline.finaleAt, finale = at !== null && was === null;
-    const text = timeline.ready && scene ? "Now!" : words();
+    const text = timeline.ready && scene ? "Tap anywhere now!" : words();
     if (invite.textContent !== text) invite.textContent = text;
     invite.classList.toggle("now", timeline.ready && !!scene);
     invite.hidden = !text || (!sound.held && (at !== null || (tapped && !timeline.ready)));

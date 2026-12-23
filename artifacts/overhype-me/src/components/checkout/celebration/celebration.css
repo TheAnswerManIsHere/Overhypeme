@@ -15,7 +15,9 @@
 .celebration .said small { display: block; font-size: 15px; font-weight: 500; opacity: 0.85; overflow-wrap: anywhere; }
 .celebration .said { position: absolute; left: 16px; right: 16px; bottom: max(22px, env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; margin: 0 auto; padding: 7px 16px; border-radius: 20px; background: rgba(8,6,5,0.8); text-align: center; font-size: 18px; font-weight: 600; pointer-events: none; }
 .celebration .invite { position: absolute; left: 0; right: 0; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 78px); width: max-content; max-width: 88vw; margin: 0 auto; padding: 8px 18px; border-radius: 22px; text-align: center; background: rgba(0,0,0,0.62); color: #ffd9b8; font-size: 16px; pointer-events: none; }
-.celebration .invite.now { background: var(--orange); color: #1a0803; font: 700 30px/1.1 Oswald, sans-serif; padding: 10px 30px; }
+/* Lettering, never a button: a tap anywhere does it, so there is nothing here to aim at. */
+.celebration .invite.now { background: none; color: #fff4e8; font: 700 34px/1.1 Oswald, sans-serif; text-shadow: 0 0 3px #000, 0 1px 6px #000, 0 0 18px #000, 0 0 30px #000; animation: beckon 0.6s ease-in-out infinite alternate; }
+@keyframes beckon { from { transform: scale(0.96); } to { transform: scale(1.06); } }
 .celebration button { position: absolute; top: max(12px, env(safe-area-inset-top)); min-height: 48px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.3); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; border-radius: 999px; z-index: 2; }
 .celebration .close { right: 12px; padding: 0 24px; font-size: 18px; } .celebration .mute { left: 12px; padding: 0 16px; font-size: 14px; }
 .celebration .still { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0.06em; font: 700 20px/1.08 Oswald, sans-serif; text-transform: uppercase; background: radial-gradient(circle at 50% 46%, #43190a, #0b0a0a 68%); animation: appear 0.5s ease-out; }

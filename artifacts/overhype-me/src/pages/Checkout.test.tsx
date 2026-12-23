@@ -26,6 +26,7 @@ vi.mock("@/components/checkout/StripeCheckoutForm", () => ({
 }));
 
 import Checkout, { RECHECK_MS } from "./Checkout";
+import { PurchaseCelebration } from "@/components/checkout/celebration/PurchaseCelebration";
 import { READ_ONLY_CODE, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyCopy";
 
 type Reply = { status?: number; body?: unknown };
@@ -42,10 +43,10 @@ const ATTEMPT = "11111111-2222-4333-8444-555555555555";
 const attemptUrl = (price: string, attempt = ATTEMPT) => `/api/stripe/checkout/attempt?price=${price}&attempt=${attempt}`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The page as the app mounts it, with a query client of its own. */
+/** The page as the app mounts it, beside what says a purchase is done, with a query client of its own. */
 function render(ui: ReactElement) {
   const client = new QueryClient();
-  return renderAlone(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  return renderAlone(<><PurchaseCelebration />{ui}</>, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 }
 
 function at(path: string) {
@@ -237,7 +238,7 @@ describe("the checkout page", () => {
       render(<Checkout />);
       await waitFor(() => expect(here()).toBe(from));
       expect(auth.value.refreshUser).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "You're Legendary." }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "You're Legendary." })));
       expect(window.localStorage.getItem("overhype.hypiumArriving")).toBeNull();
     });
 
@@ -264,7 +265,7 @@ describe("the checkout page", () => {
       routes["/api/stripe/checkout/confirm"] = { body: { result: "granted", added: 10, credits: 12 } };
       render(<Checkout />);
       await waitFor(() => expect(here()).toBe(from));
-      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "10 Hy added. You now have 12 Hy." }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "10 Hy added. You now have 12 Hy." })));
     });
 
     it("when the account can't be read again, the purchase stands and the page is loaded afresh, with the notice kept for it", async () => {
@@ -274,7 +275,7 @@ describe("the checkout page", () => {
       routes["/api/stripe/checkout/confirm"] = { body: { result: "granted", added: 10, credits: 12 } };
       render(<Checkout />);
       await waitFor(() => expect(replace).toHaveBeenCalledWith(from));
-      expect(window.sessionStorage.getItem("overhype.purchaseNotice")).toBe("10 Hy added. You now have 12 Hy.");
+      expect(JSON.parse(window.sessionStorage.getItem("overhype.purchaseNotice")!)).toMatchObject({ userId: "u1", path: "/search", words: "10 Hy added. You now have 12 Hy." });
       expect(toast).not.toHaveBeenCalled();
     });
 
