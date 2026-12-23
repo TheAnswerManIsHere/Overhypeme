@@ -6,11 +6,11 @@
  */
 import { type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
-import { waitForEmailLink } from "../helpers/mailSink";
+import { followSeededInvite } from "../helpers/seedInvite";
 import { TEST_ACCOUNT_PASSWORD, currentUser } from "../helpers/testAccounts";
 import {
-  FACT, SOON, address, backAt, backLink, buy, cardForm, choose, deliver, expire, footer, giveHypium, headerBalance, hypiumOf, member, newBrowser, overhypesOf, pay,
-  payAtTheBank, pressLocked, returnUrlOf, signInHere, signOut, takeOffer, account, type Person, type Purchase,
+  FACT, SOON, address, backAt, backLink, buy, cardForm, choose, confirmPhoto, createAccountHere, deliver, emailedAddress, expire, footer, giveHypium, headerBalance, hypiumOf,
+  mayBuy, member, newBrowser, newPhoto, overhypesOf, pay, payAtTheBank, pressLocked, returnUrlOf, setUp, signInHere, signOut, takeOffer, account, type Person, type Purchase,
 } from "./purchaseKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -121,9 +121,18 @@ const onItsWay = (page: Page) => page.getByText(/your hypium is on its way/i).fi
 const nothingToSpend = (page: Page) => page.getByTestId("out-of-credits-offer");
 const cost = (page: Page) => page.getByTestId("ai-picture-cost");
 
-/** Out of Hypium on the Overhype page, go Legendary from there. */
+/** Nothing but the Hypium was missing: with it, the Overhype can be made. */
+const canBeMade = (page: Page) => expect(page.getByTestId("ai-picture-confirm")).toBeEnabled(SOON);
+
+/** Out of Hypium on the Overhype page, with a photo that can be drawn, go Legendary from there. */
 async function legendaryForHypium(person: Person): Promise<void> {
   await person.page.goto(overhypePage);
+  await person.page.getByRole("button", { name: "Upload new" }).click();
+  await person.page.locator('input[type="file"]').first().setInputFiles(newPhoto());
+  await confirmPhoto(person.page);
+  await person.page.getByRole("button", { name: "My photos" }).click();
+  await expect(person.page.locator('[data-testid="ai-picture-flow"] button:has(img[src*="/objects/uploads/"])')).toHaveCount(1);
+  await expect(person.page.getByTestId("ai-picture-confirm")).toBeDisabled();
   await person.page.getByTestId("out-of-credits-legendary").click();
   await expect(person.page.getByTestId("pricing-page")).toBeVisible();
 }
@@ -142,6 +151,7 @@ test("Hypium that arrives after the member is back: the page says so, sells noth
     await deliver(person.session);
     await expect(cost(page)).toContainText("19 Hy left after", SOON);
     await expect(onItsWay(page)).toHaveCount(0);
+    await canBeMade(page);
   });
 });
 
@@ -154,6 +164,7 @@ test("Hypium that had already arrived: the page never says it is on its way", as
     await backAt(page, overhypePage, "monthly");
     await expect(cost(page)).toContainText("19 Hy left after", SOON);
     await expect(onItsWay(page)).toHaveCount(0);
+    await canBeMade(page);
     await expect(nothingToSpend(page)).toHaveCount(0);
   });
 });
@@ -174,6 +185,7 @@ test("Hypium that takes more than a minute still arrives by itself, and another 
     await deliver(person.session);
     await expect(onItsWay(page)).toHaveCount(0, { timeout: 45_000 });
     await expect(cost(page)).toContainText("20 Hy left after", SOON);
+    await canBeMade(page);
   });
 });
 
@@ -189,6 +201,28 @@ test("signed out, Annual goes through signing in to Annual's checkout, and back 
   await choose(page, "annual");
   await obligation("PI-4", async () => {
     await signInHere(page, person.email);
+    await expect(annualSummary(page)).toBeVisible(SOON);
+    await pay(page);
+    await backAt(page, "/search?q=forklift", "annual");
+  });
+});
+
+test("signed out with no account, Annual goes through creating one to Annual's checkout, and back to the page they were on", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { page } = await newBrowser(browser);
+  const email = address("newmember");
+  const since = new Date();
+  await followSeededInvite(page);
+  await page.goto("/search?q=forklift");
+  await footer(page);
+  await choose(page, "annual");
+  await createAccountHere(page, email);
+  const link = await emailedAddress(email, "/verify-email", since);
+  mayBuy(email);
+  await obligation("PI-4", async () => {
+    await page.goto(link);
+    await setUp(page);
+    await page.getByRole("button", { name: /skip/i }).click();
     await expect(annualSummary(page)).toBeVisible(SOON);
     await pay(page);
     await backAt(page, "/search?q=forklift", "annual");
@@ -218,7 +252,7 @@ test("signed out with the password forgotten: after resetting it from the email,
   await page.getByPlaceholder("your@email.com").fill(person.email);
   await page.getByRole("button", { name: /send reset link/i }).click();
   await expect(page.getByText(/check your inbox/i)).toBeVisible();
-  const link = await waitForEmailLink({ to: person.email, linkPath: "/reset-password", since, tokenless: true });
+  const link = await emailedAddress(person.email, "/reset-password", since);
   const password = "a-new-password-1";
   const other = await person.tab();
   await obligation("PI-4", async () => {
@@ -314,7 +348,7 @@ test("Pricing opened on its own ends as before: a membership on Profile, a pack 
     await page.goto("/pricing");
     await buy(page, "monthly");
     await page.waitForURL((u) => u.pathname === "/profile");
-    await expect(page.getByText(/legendary/i).first()).toBeVisible();
+    await expect(page.getByText("You're now Legendary! Your membership is active.")).toBeVisible(SOON);
   });
 });
 

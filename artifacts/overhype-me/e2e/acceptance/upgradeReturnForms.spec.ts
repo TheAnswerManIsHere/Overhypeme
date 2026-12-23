@@ -7,13 +7,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
-import { clickFinishSetUp } from "../helpers/finishSetUp";
-import { waitForEmailLink } from "../helpers/mailSink";
 import { followSeededInvite } from "../helpers/seedInvite";
-import { TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
 import {
-  FACT, SOON, account, address, buy, choose, confirmPhoto, footer, goBack, headerBalance, member, newBrowser, newPhoto, offerSomeoneElse, overhypesOf,
-  pay, signInHere, signOut, sql, takeOffer, useUpUploads,
+  FACT, SOON, account, address, buy, choose, confirmPhoto, createAccountHere, emailedAddress, footer, goBack, headerBalance, mayBuy, member, newBrowser, newPhoto,
+  offerSomeoneElse, overhypesOf, pay, setUp, signInHere, signOut, sql, takeOffer, useUpUploads,
 } from "./purchaseKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -57,15 +54,19 @@ const forms: Form[] = [
     expectTyped: async (p) => { await expect(p.getByPlaceholder(COMMENT)).toHaveValue("I was there. The train said thank you.", SOON); },
   },
   {
-    name: "Profile's name, email and pronouns", at: "/profile",
+    name: "Profile's name, pronouns, handle and email", at: "/profile",
     type: async (p) => {
       await p.locator("#profile-display-name").fill("Casey the Great");
       await p.locator("#profile-first-name").fill("Cassandra");
+      await p.getByRole("button", { name: "she/her", exact: true }).click();
+      await p.locator("#profile-handle-field").fill("casey_the_great");
       await p.locator("#profile-new-email").fill("casey.new@example.test");
     },
     expectTyped: async (p) => {
       await expect(p.locator("#profile-display-name")).toHaveValue("Casey the Great", SOON);
       await expect(p.locator("#profile-first-name")).toHaveValue("Cassandra");
+      await expect(p.getByRole("button", { name: "she/her", exact: true })).toHaveClass(/(^| )border-primary( |$)/);
+      await expect(p.locator("#profile-handle-field")).toHaveValue("casey_the_great");
       await expect(p.locator("#profile-new-email")).toHaveValue("casey.new@example.test");
     },
   },
@@ -210,16 +211,9 @@ test("a report begun signed out, whose sign-up and payment finish in another tab
   await page.getByLabel(/Anything we should know/).fill("Written before I had an account.");
   await footer(page);
   await choose(page, "pack");
-  await page.getByRole("tab", { name: /create account/i }).click();
-  await page.getByPlaceholder("First").fill("Casey");
-  await page.getByPlaceholder("Last").fill("Tester");
-  await page.getByPlaceholder(/How facts will address you/).fill("Casey Tester");
-  await page.getByPlaceholder("your@email.com").fill(email);
-  await page.locator('input[type="password"]').first().fill(TEST_ACCOUNT_PASSWORD);
-  await page.locator('[type="submit"]').click();
-  await expect(page.getByRole("heading", { name: /check your email/i })).toBeVisible(SOON);
-  const link = await waitForEmailLink({ to: email, linkPath: "/verify-email", since });
-  sql("UPDATE users SET may_test_purchase = true WHERE email = :'email';", { email });
+  await createAccountHere(page, email);
+  const link = await emailedAddress(email, "/verify-email", since);
+  mayBuy(email);
   await obligation("PI-10", async () => {
     await expect(page.getByText(/keep this tab open/i)).toBeVisible(SOON);
     const other = await person.tab();
@@ -229,26 +223,15 @@ test("a report begun signed out, whose sign-up and payment finish in another tab
     await pay(other);
     await back(other, "/report");
     await expect(other.getByText(/what you were writing is in the tab you started in/i)).toBeVisible(SOON);
+    // Private writing stays in the tab it was written in (Q1: 1): the second tab says so, and does not have it.
+    await expect(other.getByLabel(/Anything we should know/)).toHaveValue("");
+    expect(await other.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain("Written before");
     await expect(page.getByText(/keep this tab open/i)).toBeVisible(SOON);
     await page.getByRole("button", { name: /continue here/i }).click();
     if (new URL(page.url()).pathname !== "/report") await page.goto("/report");
     await expect(page.getByLabel(/Anything we should know/)).toHaveValue("Written before I had an account.", SOON);
   });
 });
-
-/** Fills set-up in and finishes it, which leads to the photo step. */
-async function setUp(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { name: /one quick set-up/i })).toBeVisible(SOON);
-  const name = page.getByRole("textbox", { name: "Your name" });
-  if (!(await name.inputValue())) await name.fill("Casey Tester");
-  await page.getByRole("button", { name: "they/them" }).click();
-  await page.getByLabel("Month", { exact: true }).fill("6");
-  await page.getByLabel("Day", { exact: true }).fill("15");
-  await page.getByLabel("Year", { exact: true }).fill("1990");
-  await id(page, "onboard-legal-agree").check();
-  await clickFinishSetUp(page);
-  await expect(page.getByRole("heading", { name: /add a real photo of you/i })).toBeVisible(SOON);
-}
 
 // ── A photo the daily limit refused ──────────────────────────────────
 
@@ -270,6 +253,7 @@ test("a friend's photo the daily limit refused uploads after the upgrade without
     await back(page, `/facts/${FACT}/overhype`);
     await expect(id(page, "ai-picture-someone-name")).toHaveValue("Sam", SOON);
     await page.getByRole("button", { name: /try (it )?again|upload it now/i }).click(SOON);
+    await confirmPhoto(page);
     await expect(id(page, "ai-picture-friend-preview")).toBeVisible(SOON);
     expect(overhypesOf(person.email)).toBe(0);
   });
@@ -289,6 +273,7 @@ test("photos refused in the meme builder and the Library are waiting after the u
     // Not bought: still there, and still refused.
     await goBack(page);
     await page.getByRole("button", { name: /try (it )?again|upload it now/i }).click(SOON);
+    await confirmPhoto(page);
     await expect(id(page, "limit-offer-cta")).toBeVisible(SOON);
     await page.goto("/library?tab=photos");
     await id(page, "library-add-photo-input").setInputFiles(newPhoto());
@@ -298,13 +283,26 @@ test("photos refused in the meme builder and the Library are waiting after the u
     await buy(page, "monthly");
     await back(page, "/library");
     await page.getByRole("button", { name: /try (it )?again|upload it now/i }).click(SOON);
+    await confirmPhoto(page);
     await expect(id(page, "library-add-photo-error")).toHaveCount(0, SOON);
     await expect(page.locator('main img[src*="/objects/uploads/"]')).toHaveCount(1, SOON);
   });
 });
 
-/** How the framed photo is drawn: what a different framing would change. */
-const framing = (page: Page) => id(page, "photo-crop-preview").evaluate((el) => `${(el as HTMLElement).style.cssText}`);
+/** The framed photo as it is drawn, reduced to a 24 by 24 grid of brightness. Empty until something is drawn. */
+const drawn = (page: Page): Promise<number[]> => id(page, "photo-crop-preview").evaluate((el) => {
+  const small = document.createElement("canvas");
+  small.width = small.height = 24;
+  const ctx = small.getContext("2d")!;
+  ctx.drawImage(el as HTMLCanvasElement, 0, 0, 24, 24);
+  const px = ctx.getImageData(0, 0, 24, 24).data;
+  const grid = Array.from({ length: 24 * 24 }, (_, i) => (px[4 * i]! + px[4 * i + 1]! + px[4 * i + 2]!) / 3);
+  return px.some((v, i) => i % 4 === 3 && v > 0) ? grid : [];
+});
+/** How far apart two drawings are, per cell, on a scale of 255. */
+const apart = (a: number[], b: number[]): number => (a.length && a.length === b.length ? a.reduce((sum, v, i) => sum + Math.abs(v - b[i]!), 0) / a.length : 255);
+/** The same framing: closer than any one press of the zoom or an arrow moves it. */
+const SAME = 1;
 
 test("a profile photo the daily limit refused is waiting with its framing", async ({ browser }) => {
   const person = await member(browser, "refused3");
@@ -313,8 +311,17 @@ test("a profile photo the daily limit refused is waiting with its framing", asyn
   await page.goto("/profile");
   await page.locator('input[type="file"]').first().setInputFiles(newPhoto());
   await expect(id(page, "photo-crop-editor")).toBeVisible();
+  await expect.poll(async () => (await drawn(page)).length).toBeGreaterThan(0);
+  const untouched = await drawn(page);
   for (let i = 0; i < 4; i += 1) await page.getByRole("button", { name: "Zoom in" }).click();
-  const framed = await framing(page);
+  await page.waitForTimeout(300);
+  const zoomed = await drawn(page);
+  await id(page, "photo-crop-stage").focus();
+  for (let i = 0; i < 6; i += 1) await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(300);
+  const framed = await drawn(page);
+  expect(apart(zoomed, untouched), "zooming changed the framing").toBeGreaterThan(3 * SAME);
+  expect(apart(framed, zoomed), "and so did moving it").toBeGreaterThan(3 * SAME);
   await id(page, "photo-crop-confirm").click();
   await confirmPhoto(page);
   await id(page, "limit-offer-cta").click();
@@ -323,8 +330,10 @@ test("a profile photo the daily limit refused is waiting with its framing", asyn
     await buy(page, "monthly");
     await back(page, "/profile");
     await expect(id(page, "photo-crop-editor")).toBeVisible(SOON);
-    expect(await framing(page)).toBe(framed);
+    // The editor shows before the photo has been read and drawn.
+    await expect.poll(async () => apart(await drawn(page), framed), { message: "framed as they left it", ...SOON }).toBeLessThan(SAME);
     await id(page, "photo-crop-confirm").click();
+    await confirmPhoto(page);
     await expect(id(page, "photo-crop-editor")).toHaveCount(0, SOON);
     await expect(id(page, "profile-picture").first()).toBeVisible();
   });
@@ -347,6 +356,7 @@ test("a set-up photo the daily limit refused reopens on that step, and finishing
     await buy(page, "monthly");
     await expect(id(page, "photo-crop-editor")).toBeVisible(SOON);
     await id(page, "photo-crop-confirm").click();
+    await confirmPhoto(page);
     await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }, SOON).toBe("/search?q=forklift");
   });
 });
@@ -424,8 +434,10 @@ test("another account, or a later sign-in that has nothing to do with it, sees n
   await page.goto("/library?tab=photos");
   await id(page, "library-add-photo-input").setInputFiles(newPhoto());
   await confirmPhoto(page);
-  await expect(id(page, "limit-offer-cta")).toBeVisible();
+  await id(page, "limit-offer-cta").click();
+  await takeOffer(page);
   await obligation("MNC-8", async () => {
+    expect(await filesKept(page), "the photo is kept, so there is something to protect").toBeGreaterThan(0);
     await page.context().clearCookies();
     // Signed out now, and somebody else signs in.
     await page.goto("/login");
