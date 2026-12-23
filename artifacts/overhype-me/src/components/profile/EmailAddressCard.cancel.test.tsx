@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import type { UserProfile } from "@workspace/api-client-react";
 
 const onAccountChanged = vi.fn();
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: true, refreshUser: vi.fn() }) }));
 vi.mock("@workspace/api-client-react", () => ({
   useUpdateMyProfile: () => ({ mutateAsync: vi.fn() }),
   getGetMyProfileQueryKey: () => ["/api/users/me"],
