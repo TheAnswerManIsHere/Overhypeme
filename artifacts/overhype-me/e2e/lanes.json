@@ -618,6 +618,13 @@
         "smoke"
       ]
     },
+    "scrollCues.spec.ts": {
+      "lane": "parallel",
+      "reason": "Opens each surface as a visitor, its worker's own accounts or the shared admin and writes nothing. The tests are independent and run across workers.",
+      "jobs": [
+        "surfaces"
+      ]
+    },
     "submitDuplicate.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",

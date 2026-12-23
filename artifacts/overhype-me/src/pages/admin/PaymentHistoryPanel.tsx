@@ -223,7 +223,6 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
           </p>
           <div className="relative">
           <Scroller axis="y" as="ul" frame={showAll ? "max-h-[24rem] border border-border rounded-md" : ""} className={`divide-y divide-border ${showAll ? "px-3 pb-6" : ""}`}
-           
             data-testid="payment-history-list"
             data-scrolls={showAll ? "true" : "false"}>
             {shown.map((e) => {

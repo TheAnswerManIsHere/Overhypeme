@@ -422,6 +422,12 @@ jobs:
       - name: Pricing route check
         run: node --test scripts/__tests__/check-pricing-route.test.mjs && pnpm run check:pricing-route
 
+      # Every area that scrolls is made by one component, which shows there is
+      # more (David, walk item W15; decisions.md 2026-12-23).
+      # See scripts/check-scroll-areas.mjs.
+      - name: Scrolling areas check
+        run: node --test scripts/__tests__/check-scroll-areas.test.mjs && pnpm run check:scroll-areas
+
       # A browser test measures an element only once it is laid out (Issue
       # #1862): no `(await x.boundingBox())!`; see e2e/helpers/box.ts.
       - name: Browser test box check

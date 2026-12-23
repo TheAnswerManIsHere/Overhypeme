@@ -33,9 +33,9 @@ describe("FieldInfo", () => {
     expect(el!.textContent).toContain(fieldLabel("vso.supportingTextPolicy"));
     expect(el!.textContent).toContain(SUPPORTING_TEXT_MODE_VALUES[0]);
     // Persistent + scrollable + layered above the z-50 review modal.
-    expect(el!.className).toContain("overflow-y-auto");
+    expect(el!.querySelector("[data-scroller='y']")).toBeTruthy();
     expect(el!.className).toContain("z-[70]");
-    expect(el!.className).toContain("max-h-[70vh]");
+    expect(el!.innerHTML + el!.className).toContain("max-h-[70vh]");
   });
 
   it("closes on Escape", () => {
