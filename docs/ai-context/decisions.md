@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-22 · The repository stays public until there is real revenue; going private is no longer required for Seed (Issue #2131, Q4: 1)
+- **Decision:** David: *"stay public until real revenue, and fix the dev site now"*. The repository stays public on GitHub's free plan, and readiness row 13's switch to private no longer holds back Seed or any later stage. The all-rights-reserved `LICENSE` stays. Real revenue is read as the trigger already set for counsel's review: the first calendar month in which Stripe shows $1,000 or more of net revenue ([No law firm before launch](#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)); that reading is Claude's recommendation, David's to change.
+- **Why:** private CI is billed and public CI is free. After the CI speed-ups, five measured days (2026-12-17 to 2026-12-22) came to about 77,300 billable minutes a month, forecast at **$660 to $800 a month** once private: $446 at today's speed, more because a private runner has 2 CPUs where a public one has 4 (Issue #1971, the 2026-12-22 estimate). The slowdown is an assumption of 1.6 to 2 times, backed by one local measurement. Private on the free plan is not workable: its $12 monthly allowance is less than one working day of CI, and rulesets do not apply there, so `main` would lose its required checks.
+- **Accepted cost:** anyone can go on reading the code, the product strategy, the prices and the moderation design, and could copy them. The 2026-12-16 entry's reason for going private still stands; it now waits for revenue to pay for it.
+- **What stays as it is:** CodeQL, the dependency review action and secret scanning with push protection keep running, free, because the repository is public. What follows them, and whether the admin Manual needs a server-side check, are decided when the switch is taken up again.
+- **When the trigger fires:** the ordered checklist, the rollback and the research are on Issue #2131 (Make the repository private once there is real revenue). Re-measure the CI bill first.
+- **Supersedes:** the "before Seed" timing in the 2026-12-16 entry below. The rest of that entry stands.
+- **Revisit if:** the trigger fires; private CI becomes affordable sooner; or someone is seen using the repository to build a competitor.
+
 ### 2026-12-22 · A finished sign-up lands on the home page (Issue #2104)
 
 - **Decision:** when set-up ends, a new member lands on the home page, not their profile. A sign-up that started from a page still returns to that page (Issue #1203, Q6). A confirmed change of email address goes back to the profile, where it was made.
@@ -86,6 +95,7 @@
   second run would expose.
 
 ### 2026-12-16 · The code is proprietary now, and the repository goes private before Seed (Q1: 2)
+- **Superseded in part (2026-12-22):** the switch to private waits for real revenue, not Seed ([the repository stays public](#2026-12-22--the-repository-stays-public-until-there-is-real-revenue-going-private-is-no-longer-required-for-seed-issue-2131-q4-1)). The `LICENSE` and the reasons stand.
 - **Decision:** The repository carries an all-rights-reserved `LICENSE` naming Availeron Consulting, Inc., the operator named in the Terms and the site's copyright line, and `package.json` says `"license": "UNLICENSED"` (npm's word for proprietary), replacing the `"MIT"` the workspace scaffold left there. David switches the repository to private before Seed, on a GitHub plan that keeps rulesets on private repositories (GitHub Pro for a personal account), so the `main` ruleset and the required `Review gate` survive the switch; it is readiness row 13 of `launch-definition.md`.
 - **Why:** David asked whether a public repository lets anyone take the app, rename it and launch a competitor. Two findings: `package.json` declared MIT, which reads as permission to do exactly that; and the repository's documents (the product strategy, the launch definition, prices, prompts, the moderation design, this log's legal analysis) are a competitor's playbook worth more than the code. A competitor needs no revenue on our side to act, so this reason does not wait for the 2026-10-12 entry's trigger. Copies already taken keep whatever terms they were taken under, and while the repository stays public its earlier revisions, `package.json`'s MIT line included, can still be fetched; what legal effect that line had is not settled here. Existing public forks survive the switch (GitHub's *Setting repository visibility*). Going private protects what comes after.
 - **Considered:** private now (Q1: 1), which protects the documents from today at the cost of Pro and Actions minutes during the build; no change until Full (US) (Q1: 3). David chose the licence now and the visibility switch before Seed.
@@ -1482,7 +1492,7 @@
   model, which David expects. Moderation's effort then moves with it.
 
 ### 2026-10-12 · Pre-launch, security details are not gated; no tokens are spent on leak prevention
-- **Superseded in part (2026-12-16):** the repository now goes private before Seed for competitive reasons (the 2026-12-16 entry), not at this entry's trigger; the disclosure check's own trigger is unchanged.
+- **Superseded in part (2026-12-16):** the repository goes private for competitive reasons (the 2026-12-16 entry), before Seed as first decided and once there is real revenue since 2026-12-22; the disclosure check's own trigger is unchanged.
 - **Decision:** Until the trigger below, the canonical disclosure check
   (`workstream-tracking.md`, *What must never happen*) and the private path
   built on it (KITT #204, #205, and the follow-up #206) are **not
