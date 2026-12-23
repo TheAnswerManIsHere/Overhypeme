@@ -4,7 +4,7 @@
  */
 import { VoiceLine } from "@/components/VoiceLine";
 import { VOICE } from "@/lib/voiceLines";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { X } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
