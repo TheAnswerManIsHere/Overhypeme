@@ -1328,7 +1328,7 @@
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout": "b8f06200eb7cc71142c5abddfbd5eb42e8050e70e672c9ef4c2a0bf992a0160f",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/credit-pack/checkout": "eee72d64ad459a9fc13d85d0ed382f3f809fc4a40e4cf90cd75603d4e166bdcc",
         "artifacts/overhype-me/src/pages/Checkout.tsx#PackQuantity": "f171de7d74521f97fe9dac0c64bd54961c433f87000d734486c6467fec7b2cd6",
-        "artifacts/overhype-me/src/pages/Pricing.tsx": "efe1a63bfdb14601694e59b822fa4f705a36b65742b9eae77aa280c6e9c490f2",
+        "artifacts/overhype-me/src/pages/Pricing.tsx": "d883e2bb83c978145d98bf90a82a6dbcad2dc5421af4f66d49e10ef0efd91dce",
         "artifacts/overhype-me/src/pages/pricingPlans.ts": "95f99e3d5e79984512140fefe0eefac32fda443a91d7436e9b1512db84b4b018",
         "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES": "34ccfed63ca03c9467db2ed01425ab384461a36017bc9dff47c1ea8bd927b3bb"
       }
@@ -1339,7 +1339,7 @@
         "artifacts/api-server/src/lib/credits/ledger.ts#nextPictureIsFree": "5f18d6a22818285bc3752fc48841bbf40ea3a783afde2f530bbc8cacac181614",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/routes/memes.ts#POST /memes": "fbe9d9277a56ca962aeacc8cb30c8b5ae4f5b5acd6800d0cd37788043d2f8065",
-        "artifacts/overhype-me/src/pages/Pricing.tsx": "efe1a63bfdb14601694e59b822fa4f705a36b65742b9eae77aa280c6e9c490f2"
+        "artifacts/overhype-me/src/pages/Pricing.tsx": "d883e2bb83c978145d98bf90a82a6dbcad2dc5421af4f66d49e10ef0efd91dce"
       }
     },
     "help/hypium-and-membership.md#What does Legendary give me?": {
@@ -1374,7 +1374,7 @@
         "artifacts/overhype-me/src/components/account/CreditsCard.tsx": "c0371fef4fd25d025a9bd6cc70761deabd326f64cf4891563ae266dd8366a56e",
         "artifacts/overhype-me/src/components/layout/CreditsChip.tsx": "0cc0e7537afd4e647428a96af4ef51993d9d3e193813bf026bedde29f856afa9",
         "artifacts/overhype-me/src/components/ui/HypiumCoin.tsx": "15662ae143b8f854040b094b64f6e607423c2eaf3b60842858fa17ea2bfce7c1",
-        "artifacts/overhype-me/src/pages/Pricing.tsx": "efe1a63bfdb14601694e59b822fa4f705a36b65742b9eae77aa280c6e9c490f2",
+        "artifacts/overhype-me/src/pages/Pricing.tsx": "d883e2bb83c978145d98bf90a82a6dbcad2dc5421af4f66d49e10ef0efd91dce",
         "lib/api-zod/src/creditLedger.ts#MEMBER_CREDIT_LINE_KINDS": "09fe7d85fa32361eef9ca1c7f4e8453249e95f6dd2b6bdc8fcc3f30f463792e2"
       }
     },
@@ -1382,7 +1382,7 @@
       "text": "0de0fbf79152ea2c53329a932ff564565d5e822648eb1686f88e5700dec7aa27",
       "sources": {
         "artifacts/overhype-me/src/components/pricing/useAccountSummary.ts": "f49ea9fc00d67c9a3f8cdec781ad6355d82a15882f21b5fbd313f13369d36bf2",
-        "artifacts/overhype-me/src/pages/Pricing.tsx": "efe1a63bfdb14601694e59b822fa4f705a36b65742b9eae77aa280c6e9c490f2",
+        "artifacts/overhype-me/src/pages/Pricing.tsx": "d883e2bb83c978145d98bf90a82a6dbcad2dc5421af4f66d49e10ef0efd91dce",
         "artifacts/overhype-me/src/pages/pricingPlans.ts": "95f99e3d5e79984512140fefe0eefac32fda443a91d7436e9b1512db84b4b018"
       }
     },

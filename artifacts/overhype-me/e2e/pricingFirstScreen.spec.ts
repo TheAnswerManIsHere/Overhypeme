@@ -5,7 +5,8 @@
  * the first screen is inside the viewport and uncovered by the site header or
  * the bottom navigation, without scrolling: the headline, the free-Overhype
  * line, the three offers with their prices, billing terms and buttons,
- * Monthly's Recommended mark and saving (Phase 17, Plan 2, B7), the
+ * Monthly's Recommended mark and saving (Phase 17, Plan 2, B7; a Legendary
+ * member's card says it is their plan instead, W28), the
  * Monthly/Annual switch, the credits note and, signed in, the account strip. It is checked
  * signed out and with the longest signed-in strip (Legendary, Annual). The
  * catalogue and the account reads are typed stubs; the session is real.
@@ -64,8 +65,15 @@ async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   // Phase 17, Plan 2, B7: billing terms in place of a cost per picture, and Legendary's Hy and saving in its card.
   await expectInViewUncovered(page, page.getByTestId("pricing-offer-pack-terms"), "the pack's billing terms");
   await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary-terms"), "Legendary's billing terms");
-  await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary").getByText("Recommended"), "Monthly's Recommended mark");
-  await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary").getByText(/Save 17% on included Hy versus packs/), "Monthly's saving");
+  const legendary = page.getByTestId("pricing-offer-legendary");
+  if (signedIn) {
+    // Already theirs: the card says so and sells nothing (W28, Issue #1566).
+    await expectInViewUncovered(page, legendary.getByText("Your current plan"), "the member's own plan mark");
+    await expect(legendary).not.toContainText(/Recommended|Save \d+%/);
+  } else {
+    await expectInViewUncovered(page, legendary.getByText("Recommended"), "Monthly's Recommended mark");
+    await expectInViewUncovered(page, legendary.getByText(/Save 17% on included Hy versus packs/), "Monthly's saving");
+  }
   await expectInViewUncovered(page, page.getByRole("radiogroup", { name: "Billing" }), "the Monthly/Annual switch");
   await expectInViewUncovered(page, page.getByTestId("credit-pack-buy"), "the pack's Buy button");
   await expectInViewUncovered(page, page.getByTestId("membership-credits-note"), "the credits note");
