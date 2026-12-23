@@ -24,6 +24,7 @@ describe("the Submit page's preview", () => {
   it.each([
     ["{NAME} says {SUBJ} {doesn't|don't} sleep, {SUBJ} {is|are} fine.", 'words like "he" and "doesn\'t"'],
     ["{NAME} lost {POSS} keys once.", 'the word "his"'],
+    ["Meet an {NAME} and {POSS} dog.", 'the word "his"'],
     ["{NAME} {doesn't|don't} sleep.", 'the word "doesn\'t"'],
   ])("other words too, %s: three people, and the step names this fact's own words", (template, named) => {
     show(template);

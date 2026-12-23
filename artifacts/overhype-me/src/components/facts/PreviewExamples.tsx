@@ -19,7 +19,8 @@ const segmentsFor = (template: string, person: typeof DAVID) =>
 /** What the preview has to explain: whether the fact holds the name, and the other words it swaps, as David's example shows them. */
 function swapsIn(template: string) {
   const segments = segmentsFor(template, DAVID);
-  const words = segments.filter((s) => s.isSwapped).map((s) => s.text.toLowerCase());
+  // An a/an that changed to suit the name is marked, but is no example to quote.
+  const words = segments.filter((s) => s.isSwapped).map((s) => s.text.toLowerCase()).filter((w) => !/^an?$/.test(w));
   return { named: segments.some((s) => s.isName), changes: wordsChangeWithPronouns(template), words: [...new Set(words)] };
 }
 
