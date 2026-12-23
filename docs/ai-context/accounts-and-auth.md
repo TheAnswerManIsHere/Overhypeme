@@ -1070,10 +1070,11 @@ for that store), so the client keeps sending a token that will keep
 resolving to nothing.
 
 **The dev shortcut's cookie follows its token.** A picture tag or a link sends
-only the cookie, so when the cookie is missing or another account's, admin
-pages work by token while every protected picture on them is refused.
-`devAdminCookie` (`middlewares/devAdminCookie.ts`, mounted on `/api/admin`)
-sets the cookie back to the session the token named, for an administrator and
+only the cookie, so when the cookie is missing or another account's, pages
+work by token while every private picture on them is refused.
+`devAdminCookie` (`middlewares/devAdminCookie.ts`, mounted on `/api/admin` and
+on the reads that hand out a member's own private pictures, listed there, never
+on one the sign-in or verify-email page makes) sets the cookie back to the session the token named, for an administrator and
 only where the shortcut is enabled, never in production. A Replit embedded
 pane that drops the cookie is still not covered (Issue #1668).
 

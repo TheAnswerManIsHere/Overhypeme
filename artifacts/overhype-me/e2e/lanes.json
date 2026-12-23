@@ -159,6 +159,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/submitPreviewWords.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as the dev admin and only previews; the conversion, the verdict and the submission are answered in the browser, so nothing is stored. Its tests are independent and run across workers.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
     "acceptance/upgradeReturnForms.spec.ts": {
       "lane": "parallel",
       "reason": "Each test prepares its own accounts with unique addresses in the stack's own database, buys with its own sessions, and reads only its own mail; the one shared setting it writes (Someone Else on, a second gag) is the same for every test.",
