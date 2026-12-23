@@ -218,9 +218,9 @@ export default function Checkout() {
   // One ending for one verified purchase, however often the account is read again meanwhile.
   const finished = useRef<CheckoutView | null>(null);
   useEffect(() => {
-    if (view.state === "done" && finished.current !== view && userId && priceId && attemptId) {
+    if (view.state === "done" && finished.current !== view && priceId && attemptId) {
       finished.current = view;
-      void afterPurchase(view.purchase, { userId, priceId, attemptId, from, otherwise: view.next });
+      void afterPurchase(view.purchase, { userId: userId ?? "", priceId, attemptId, from, otherwise: view.next });
     }
     if (view.state === "signed-out") setLocation(loginHrefHere(), { replace: true });
   }, [view, setLocation, afterPurchase, userId, priceId, attemptId, from]);

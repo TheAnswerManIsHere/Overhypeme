@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-22 · An upgrade never costs a member their place or their work (Issue #1566, W17; Q1: 1)
+
+- **Decision:** whenever a member meets a way to upgrade or to buy Hypium, buying or not buying ends back on the page they left, with what they were doing as it was. The feature they unlocked is ready to use and is not chosen for them. A permission tick they gave stays given for the same photo, person and wording. Overhypes, memes and photos come back in any tab of the same browser. Private writing (reports, counter-notices, support messages, Profile edits) stays in the tab it was written in, and a second tab says so.
+- **Why:** David: *"That should be a universal rule. Anytime I'm doing something and there's an Upgrade CTA, I should always be returned to exactly where I was prior to the upgrade with all my work saved so that I never lose anything."* And: *"Do not make me tick the permission box again. If I did it once, that's sufficient. Don't make the app annoying to use ever."*
+- **How it holds:** every link to Pricing or checkout is built in one module, which carries the page it was on; a build check fails one written anywhere else. The return address is never told to Stripe's server and never proves a purchase.
+- **Built in increments:** the way there and back first, then the two making pages' unfinished work, then every other form. `.agents/acceptance/upgrade-return.json` says which are built.
+- **Reference:** `docs/plans/PLAN_UPGRADE_RETURN.md`; `artifacts/overhype-me/src/lib/pricingRoute.ts`; `scripts/check-pricing-route.mjs`.
+- **Revisit if:** checkout moves inside the page being worked on, so nobody leaves it.
+
 ### 2026-12-22 · A finished sign-up lands on the home page (Issue #2104)
 
 - **Decision:** when set-up ends, a new member lands on the home page, not their profile. A sign-up that started from a page still returns to that page (Issue #1203, Q6). A confirmed change of email address goes back to the profile, where it was made.

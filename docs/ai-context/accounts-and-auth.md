@@ -509,6 +509,12 @@ controls the unverified claim; on a new account it is created unverified.
 `resolveProviderSignIn` also writes `lastSignInAt` for a connected identity
 (`:238`) before the session step.
 
+**Backing out of a purchase's sign-in** leads to Pricing, not to the checkout
+that would only ask for a sign-in again: the sign-in page's Go back, *Not now*
+on connecting Google or Apple, and a provider error the person can retry. The
+tab remembers which checkout a Google or Apple sign-in is for, and any other
+sign-in clears it.
+
 ## Password reset
 
 `POST /auth/forgot-password` (`localAuth.ts:379`) →
@@ -531,6 +537,12 @@ controls the unverified claim; on a new account it is created unverified.
   (`lib/db/src/schema/auth.ts:159`). The exact duration is already
   user-facing product copy on `ForgotPassword.tsx`, not just an internal
   config value.
+- **A reset that interrupts a purchase** carries `continue`, a random reference
+  the buyer's own browser keeps that checkout under
+  (`src/lib/purchaseMemory.ts` in the web app; PLAN_UPGRADE_RETURN.md). The
+  server accepts only the reference's shape and puts it on the emailed link
+  (`passwordResetLink`), so the page being bought from and the reset token
+  never sit in one address. In any other browser the reference finds nothing.
 - On successful reset: **atomically single-use** (launch Phase 5,
   increment 2). A cheap read refuses an unknown, used or expired token
   before any bcrypt work; then one transaction claims the token with a
