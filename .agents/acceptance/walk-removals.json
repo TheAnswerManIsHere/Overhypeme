@@ -1,0 +1,129 @@
+{
+  "feature": "walk-removals",
+  "plan": "docs/plans/PLAN_WALK_REMOVALS.md",
+  "digests": [
+    "844bfde6465c723d311869514372796b9e59acd0188f25730c3b796b5567d27a"
+  ],
+  "builtThrough": 1,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "a free member posts a comment with no CAPTCHA and no word about one"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "a legendary member posts a comment with no CAPTCHA and no word about one"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "a member sends Contact support a message with no CAPTCHA"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "a member files a legal report with no CAPTCHA"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "Pricing does not offer skipping a CAPTCHA as a perk"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkOldPictures.spec.ts",
+          "title": "My Photos shows the member's photos and no AI Reference Backgrounds, even for a member with an old picture a meme keeps"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkOldPictures.spec.ts",
+          "title": "an old AI picture no meme names is gone for good: not listed, not opened at any address, and its file is gone"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkOldPictures.spec.ts",
+          "title": "an old AI picture a meme names is kept, and the meme still shows and can be drawn from it again"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "finishing sign-up still asks for the CAPTCHA, and the server refuses it without one"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "a signed-out visitor still meets the CAPTCHA on Contact support and legal reports"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "an account that has not finished signing up still meets the CAPTCHA on Contact support and legal reports"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "a signed-out visitor still meets the CAPTCHA when sending a share by email"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkNoCaptcha.spec.ts",
+          "title": "comments still need a finished account, stay within 5 in 10 minutes and 30 a day, and a new member's first ones are reviewed"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkOldPictures.spec.ts",
+          "title": "a member's photos and Overhypes stay listed, open, and can be deleted and restored"
+        }
+      ]
+    }
+  }
+}

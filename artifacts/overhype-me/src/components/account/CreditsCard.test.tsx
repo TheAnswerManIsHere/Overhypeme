@@ -134,19 +134,19 @@ describe("CreditsCard", () => {
     const link = () => screen.getByTestId("profile-credits-get-more");
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     const loading = renderCard();
-    expect(link().getAttribute("href")).toBe("/pricing#credits");
+    expect(link().getAttribute("href")).toBe("/pricing?from=%2F#credits");
     loading.unmount();
 
     stub(() => ({ status: 500 }));
     const failed = renderCard();
     await screen.findByText("Couldn't load your Hypium.");
-    expect(link().getAttribute("href")).toBe("/pricing#credits");
+    expect(link().getAttribute("href")).toBe("/pricing?from=%2F#credits");
     failed.unmount();
 
     stub(() => ({ balance: 3, hasOlder: false, matches: null, lines: [] }));
     renderCard();
     await screen.findByTestId("profile-credits-balance");
-    expect(link().getAttribute("href")).toBe("/pricing#credits");
+    expect(link().getAttribute("href")).toBe("/pricing?from=%2F#credits");
     expect(link().textContent).toContain("Get more Hypium");
   });
 

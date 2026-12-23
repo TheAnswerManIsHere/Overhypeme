@@ -3,9 +3,8 @@
  * increment 1; it replaced hCaptcha, #795).
  *
  * Bypass rules (intentional, unchanged from the hCaptcha helper):
- * - NODE_ENV is not "production": if TURNSTILE_SECRET_KEY is not set, verification is skipped with a warning.
- * - NODE_ENV is "production": if TURNSTILE_SECRET_KEY is not set, all verifications fail (returns false).
- * This reads NODE_ENV alone, a narrower test than isProductionEnv in ./env (see #700).
+ * - Outside production: if TURNSTILE_SECRET_KEY is not set, verification is skipped with a warning.
+ * - In production (`isProductionEnv`): if TURNSTILE_SECRET_KEY is not set, all verifications fail (returns false).
  *
  * A token is single-use and expires five minutes after the widget issues it
  * (Cloudflare, "Validate the token"), so a caller verifies at the moment of the
@@ -14,9 +13,10 @@
  * Nobody signed in meets a challenge (David, 2026-12-22, decisions.md): an
  * account that finished set-up passed one there. `passedPersonCheck` is that rule.
  *
- * @purpose Server-side Cloudflare Turnstile verification shared by every captcha-gated route; with no secret configured it fails closed when NODE_ENV is production and skips with a warning otherwise, a narrower test than isProductionEnv (#700).
+ * @purpose Server-side Cloudflare Turnstile verification shared by every captcha-gated route; with no secret configured it fails closed in production (isProductionEnv) and skips with a warning elsewhere.
  * @subsystem security
  */
+import { isProductionEnv } from "./env";
 import { logger } from "./logger";
 
 export const TURNSTILE_SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -24,10 +24,9 @@ const SITEVERIFY_TIMEOUT_MS = 10_000;
 
 export async function verifyCaptcha(token: string, remoteIp?: string): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  const isProd = process.env.NODE_ENV === "production";
 
   if (!secret) {
-    if (isProd) {
+    if (isProductionEnv()) {
       return false;
     }
     // Dev bypass — intentional, keeps local dev frictionless.

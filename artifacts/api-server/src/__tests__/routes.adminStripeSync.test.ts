@@ -34,7 +34,7 @@ import {
 } from "../lib/stripeSyncRunner.js";
 import { __resetVerificationStateForTests } from "../lib/stripeAccountGuard.js";
 import { clearStripeEnv, describeStripeEnvRestored, snapshotStripeEnv, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
-import { invalidateStripeSync, __endCachedSyncForTests } from "../lib/stripeClient.js";
+import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import { __setStripeDriverForTests } from "../lib/stripeDriver.js";
 import { realStripeDriver } from "../lib/stripeRealDriver.js";
 
@@ -120,10 +120,10 @@ after(async () => {
   await cleanup();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   _resetSyncRunnerForTests();
   __resetVerificationStateForTests();
-  invalidateStripeSync();
+  await __endCachedSyncForTests();
 });
 
 describe("POST /admin/stripe/sync — auth", () => {

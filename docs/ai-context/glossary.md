@@ -1009,26 +1009,25 @@ Tags on a fact, AI-suggested at submission and editable by the submitter —
 the only place they are generated; moderation edits them by hand and
 generates none (David, 2026-11-24).
 Browsing them happens two ways — a [hashtag pill](#hashtag-pill) on a fact card
-runs a search, and the [Facts page](#facts-page)'s hashtag rail filters the open tab in place. There is **no
+filters the [Facts page](#facts-page) by that tag, and the page's filter box matches
+hashtags as well as words. There is no list of hashtags to pick from and **no
 dedicated hashtag directory page**; the unreachable one in the code was
 deleted in launch Phase 4, removal 7 (ledger [`docs/retired/README.md`](../retired/README.md)).
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md), [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Hashtag pill
 
-A tappable hashtag on a [fact card](#fact-card). Tapping one leaves the page
-for a search on that tag — unlike the Facts page's hashtag rail
-([Trending Topics](#trending-topics)), which filters in place.
+A tappable hashtag on a [fact card](#fact-card). Tapping one opens the
+[Facts page](#facts-page) filtered to that tag, which shows under the filter box
+until it is cleared.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Trending Topics
 
-The retired name of the [Facts page](#facts-page)'s separate hashtag strip;
-the strip is gone. The hashtag rail under the tabs (behind **# Tags** on a
-phone) now does its job: it filters whichever tab is open **in place**, without
-navigating away, its tags ordered by the summed [heat](#heat) of their live
-facts, fact count breaking ties. The other half of hashtag browsing, beside the
-[hashtag pill](#hashtag-pill)'s search.
+The retired name of the [Facts page](#facts-page)'s separate hashtag strip.
+The strip is gone, and so is the hashtag rail that followed it under the tabs
+(removed on David's word of 2026-12-22, walk item W8): the filter box finds
+hashtags, and a [hashtag pill](#hashtag-pill) filters by one.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Library
@@ -1094,8 +1093,7 @@ earns a fact credit once per item and kind. The [Facts page](#facts-page)'s
 Hot Now tab (`sort=trending`) lists only facts whose stored heat is above zero,
 by heat now, Wilson breaking ties — a fact credited once stays, sinking as it
 decays, and an unheated fact is not on it; ten such facts make Hot Now the tab
-the bare Facts address opens. The hashtag rail ([Trending Topics](#trending-topics)) follows it
-too, falling back to fact count where nothing has heat; [Wilson](#wilson-score)
+the bare Facts address opens. [Wilson](#wilson-score)
 stays the all-time ranking. The admin Facts list shows each fact's heat now and the
 credited reactions, shares and makes behind it, and can be ordered hottest
 first (Issue #1616). Launch Phase 6 (migration 0200; `artifacts/api-server/src/lib/heat.ts`).

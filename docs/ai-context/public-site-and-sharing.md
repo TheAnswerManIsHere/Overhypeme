@@ -53,12 +53,15 @@ at its own address, all reading `GET /facts` with a different `sort`:
   filter changes and tab switches. A missing or invalid seed (not an integer
   from 1 to 2³¹−1) is a 400, never an unseeded shuffle.
 - **Filters.** One filter (`components/ui/ListFilter.tsx`, debounced;
-  `search`, the shared matching rule below) and the hashtag rail
-  (`hashtag`, every picked tag) narrow whichever tab is open. The
+  `search`, the shared matching rule below, which covers hashtags too)
+  narrows whichever tab is open. A hashtag tapped on a card, or named in a
+  link, narrows it as well (`hashtag`) and shows as a chip under the filter
+  box that clears it when tapped; there is no list of hashtags to pick from
+  (David, 2026-12-22, [`decisions.md`](./decisions.md)). The
   words and tags live in the address with the tab (`?q=` and `?tags=`,
   `artifacts/overhype-me/src/lib/facts-view.ts`), so the tab links keep them, a filtered view can be
-  shared, and Back and reload restore it; picking a tag is a history entry,
-  typing replaces the entry. On a phone the rail opens from "# Tags".
+  shared, and Back and reload restore it; a tag tapped or cleared is a history
+  entry, typing replaces the entry.
 - **Load more** on every tab (`hooks/use-fact-pages.ts`): pages by offset and
   total, starting again from page one when the tab or filter changes.
 - **Empty states** say why: "Nothing's hot yet…" on an unfiltered Hot Now,
@@ -122,7 +125,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
   asking for the desktop site reads as an iPad and gets no message; Q7: 1).
   The message's way out ("I'm stubborn. I want to view it horizontally!")
   is remembered for the tab's life and shows upright-size cards that scroll
-  freely. The welcome screen prototype shows the same message.
+  freely. The welcome screen shows the same message.
 - **The phone top bar is one row.** The name row under it is gone on every
   screen (increment 3). Signed out with a name, `NameTag compact` in the top
   bar opens the same name-and-pronouns editor; signed in, the avatar opens
@@ -178,11 +181,20 @@ are fetched.** `usePersonName()` (`hooks/use-person-name.ts`) reads/writes
 sends a name or pronouns, and every visitor sees the same facts — Discover
 changes only the order, by a seed that carries nothing about them.
 
-**Cold vs. warm.** Cold = no name yet (`isCold = !name`) — the placeholder
-teaser with a demo name sits above the tabs. The page has no capture of its
-own: the identity sheet (`WelcomeModal`, mounted once at route level) asks
-for the name and pronouns on every ordinary page, and its decision of when to
-ask lives in `artifacts/overhype-me/src/lib/identity.ts`, read through
+**Cold vs. warm.** A signed-out visitor with no name meets the **welcome
+screen** on the bare address and the four tabs (Issue #1731; plan
+`docs/plans/PLAN_WELCOME_SCREEN_HARDENING.md`), and no page is mounted behind
+it: the Facts page loads, asks for its data and picks its tab only once the
+visitor leaves. On every ordinary page the same panel asks from a dialog. One
+component draws both, `IdentityAsk`
+(`artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx`), mounted once
+in the shell, so one form and one draft last the whole ask: the picture
+arriving or failing, another tab's save and a retried sign-in check lose
+nothing typed. It also shows the logo and "Loading…" when the sign-in check
+takes over half a second there. The draft's order is the visitor's own answer,
+then what the account or browser holds, then what the name suggests
+(`identityDraft.ts`). When to ask lives in
+`artifacts/overhype-me/src/lib/identity.ts`, read through
 `artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared meme
 (`/m/:slug`), a shared Overhype (`/o/:slug`, launch Phase 6, Q14) and a fact
 page (`/facts/:id`, Issue #1731) are the content-first landings: the first
@@ -290,12 +302,11 @@ submitter reviews them, and are edited by hand at moderation; enrichment
 makes none (David, 2026-11-24) — see the glossary's
 [Hashtags](./glossary.md#hashtags) entry.
 
-Two live browsing surfaces: `GET /hashtags` (`hashtags.ts:9-20`, ordered
-`desc(hashtagsTable.factCount)`, optional `?search=` via `ilike`) feeds
-the Facts page's hashtag rail (ordered by heat,
-`trendingHashtags` in `artifacts/api-server/src/lib/heat.ts`), and `GET /facts?hashtag=X` (exact
-match; several comma-separated tags must all be carried) feeds both those
-selections and every `FactCard` hashtag pill.
+One live browsing surface: `GET /facts?hashtag=X` (exact match; several
+comma-separated tags must all be carried) feeds every fact card's hashtag
+pill and a search made only of hashtags. The Facts page's hashtag rail, its
+"# Tags" button and the `GET /hashtags` listing behind them were removed on
+David's word of 2026-12-22 (walk item W8, Issue #1566).
 
 There is no standalone hashtag page. `pages/Hashtags.tsx`, a listing and
 per-tag view whose `/hashtags` route only redirected to Home, was deleted in

@@ -4,27 +4,13 @@
   "answeredIn": "session chat",
   "questions": [
     {
-      "id": "tracks",
-      "type": "text",
-      "text": "Each animation's own music: which, if any, needs replacing?"
-    },
-    {
-      "id": "effects",
+      "id": "forge-tilt",
       "type": "choice",
-      "text": "Touch sounds with the music now?",
-      "options": [
-        "right",
-        "still clash",
-        "too quiet"
-      ]
-    },
-    {
-      "id": "production",
-      "type": "choice",
-      "text": "Declare this feature production and build it into the real drawing screen?",
+      "text": "F: is it now obvious what tilting does?",
       "options": [
         "yes",
-        "one more lab version"
+        "not enough",
+        "too much"
       ]
     }
   ],
@@ -48,7 +34,7 @@
     "slow": "got old, or seemed stuck",
     "vs-today": "much better"
   },
-  "version": 5,
+  "version": 6,
   "version2Answers": {
     "answered": "2026-12-22, session chat",
     "scores": {
@@ -106,5 +92,11 @@
     "electricity": "too loud, sound is right",
     "touch": "right",
     "ready": "yes, all five"
+  },
+  "version5Answers": {
+    "answered": "2026-12-23, session chat",
+    "tracks": "all good",
+    "effects": "right",
+    "production": "yes, with one tweak: F does not respond to tilt enough, and it is not obvious what tilting does"
   }
 }

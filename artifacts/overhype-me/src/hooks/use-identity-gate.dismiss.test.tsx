@@ -38,6 +38,7 @@ import {
   resetIdentityGateForTest,
   ShareLinkResolver,
   useAskBefore,
+  useAskSurface,
   useIdentityGate,
   useRenderIdentity,
 } from "./use-identity-gate";
@@ -56,7 +57,7 @@ function setup() {
     </PersonNameProvider>
   );
   return renderHook(
-    () => ({ askBefore: useAskBefore(), gate: useIdentityGate(), person: usePersonName(), shown: useRenderIdentity() }),
+    () => ({ askBefore: useAskBefore(), gate: useIdentityGate(), asks: useAskSurface(false) === "dialog", person: usePersonName(), shown: useRenderIdentity() }),
     { wrapper },
   );
 }
@@ -102,9 +103,9 @@ describe("renderIdentityFor", () => {
 describe("closing the sheet", () => {
   it("renders with the fallback, writes nothing, and leaves the identity incomplete", () => {
     const { result } = setup();
-    expect(result.current.gate.shouldAsk).toBe(true);
+    expect(result.current.asks).toBe(true);
     act(() => dismissIdentitySheet());
-    expect(result.current.gate.shouldAsk).toBe(false);
+    expect(result.current.asks).toBe(false);
     expect(result.current.gate.contentReady).toBe(true);
     expect(result.current.gate.builderReady).toBe(false);
     expect(result.current.shown).toEqual({ name: "Your Name", pronouns: "he/him", isFallback: true });
@@ -130,9 +131,9 @@ describe("closing the sheet", () => {
     const { result } = setup();
     act(() => dismissIdentitySheet());
     go("/facts/7/meme");
-    expect(result.current.gate.shouldAsk).toBe(false);
+    expect(result.current.asks).toBe(false);
     go("/facts/7");
-    expect(result.current.gate.shouldAsk).toBe(false);
+    expect(result.current.asks).toBe(false);
   });
 
   it("gives way to a name saved afterwards, which lets a builder start", () => {
@@ -151,8 +152,36 @@ describe("closing the sheet", () => {
     act(() => dismissIdentitySheet());
     act(() => clearIdentityDismissal());
     expect(sessionStorage.getItem("identity_sheet_dismissed")).toBeNull();
-    expect(result.current.gate.shouldAsk).toBe(true);
+    expect(result.current.asks).toBe(true);
     // A nameless visitor still reads "Your Name" (Issue #1731); what the clear restores is the ask.
     expect(result.current.shown.name).toBe("Your Name");
+  });
+});
+
+describe("a retried sign-in check while an ask is open (Issue #1731)", () => {
+  it("keeps the ask it was, and only the check's own answer changes it", () => {
+    const { result, rerender } = renderHook(({ open }) => useAskSurface(open), {
+      initialProps: { open: false },
+      wrapper: ({ children }: { children: ReactNode }) => <PersonNameProvider>{children}</PersonNameProvider>,
+    });
+    const check = (status: string, open: boolean) => {
+      auth.status = status;
+      auth.isLoading = status === "loading";
+      rerender({ open });
+      return result.current;
+    };
+    go("/goat");
+    try {
+      // A first check: nothing is asked yet, and the front door waits.
+      expect(check("loading", false)).toBe("wait");
+      expect(check("failed", false)).toBe("page");
+      expect(check("loading", true)).toBe("page");
+      auth.isAuthenticated = true;
+      auth.user = { displayName: "Casey", pronouns: "they/them", eligibility: "eligible" };
+      expect(check("resolved", true)).toBe(null);
+    } finally {
+      Object.assign(auth, { user: null, isAuthenticated: false, isLoading: false, status: "resolved" });
+      go("/search");
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { reportShareOpen } from "@/lib/shareMarker";
 import { AuthFailedBanner } from "@/components/auth/AuthFailedBanner";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
@@ -15,18 +15,20 @@ import { PhotoConfirmationProvider } from "@/components/PhotoConfirmationProvide
 import { ProviderPictureOffer } from "@/components/ProviderPictureOffer";
 import { page, trackRouteVisit, getTopRoutes, identify, resetIdentity } from "@/lib/analytics";
 import { PersonNameProvider } from "@/hooks/use-person-name";
-import { WelcomeModal } from "@/components/WelcomeModal";
+import { IdentityAsk } from "@/components/welcome/IdentityAsk";
 import { MemberHelpHost } from "@/components/help/MemberHelpContext";
 import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
-import { AnalyticsNoticeHost } from "@/components/welcome-prototype/AnalyticsNoticeHost";
-import { PendingActionRunner, ShareLinkResolver } from "@/hooks/use-identity-gate";
+import { AnalyticsNoticeHost } from "@/components/welcome/AnalyticsNoticeHost";
+import { PendingActionRunner, ShareLinkResolver, useIdentityGate } from "@/hooks/use-identity-gate";
 import { claimWizardStates, clearAllWizardStates } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
 import { InviteOnlyNotice } from "@/components/account/InviteOnlyNotice";
 import SentryFallback from "@/components/SentryFallback";
+import { HypiumArrivalWatcher } from "@/components/checkout/HypiumArrivalWatcher";
+import { PurchaseNotice } from "@/components/checkout/useAfterPurchase";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
 import { useRouteFocus } from "@/lib/routeFocus";
@@ -290,6 +292,16 @@ function RouteFocus() {
   return null;
 }
 
+/**
+ * While the front door shows the welcome screen or waits for the sign-in check
+ * (IdentityAsk draws both, on the Facts addresses alone), no page is mounted:
+ * the Facts page's file, whose failed load ends in a reload, is not needed yet,
+ * and nothing of it runs behind the screen (Issue #1731).
+ */
+function BehindFrontDoor({ children }: { children: ReactNode }) {
+  return useIdentityGate().welcomeScreen === "hide" ? children : null;
+}
+
 function Router() {
   return (
     <>
@@ -305,6 +317,9 @@ function Router() {
       <InviteOnlyNotice />
       <ShareLinkResolver />
       <PendingActionRunner />
+      <PurchaseNotice />
+      <HypiumArrivalWatcher />
+      <BehindFrontDoor>
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <Switch>
         <Route path="/" component={Home} />
@@ -373,7 +388,8 @@ function Router() {
         <Route component={NotFound} />
       </Switch>
       </Suspense>
-      <WelcomeModal />
+      </BehindFrontDoor>
+      <IdentityAsk />
       <AnalyticsNoticeHost />
       <MemberHelpControl />
       <MemberHelpHost />

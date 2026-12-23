@@ -47,7 +47,7 @@ import {
 } from "../lib/stripeFakeAccount.js";
 import { __setPartitionReaderForTests } from "../lib/stripeDatabasePartition.js";
 import { __resetVerificationStateForTests, __setStrictModeReaderForTests } from "../lib/stripeAccountGuard.js";
-import { __endCachedSyncForTests, invalidateStripeSync } from "../lib/stripeClient.js";
+import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __resetReadOnlyForTests, __setReadOnlyReaderForTests } from "../lib/readOnlyMode.js";
 import { checkoutReturnUrl } from "../lib/checkoutAttempt.js";
@@ -99,7 +99,6 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
     restoreEnv?.();
     restoreEnv = null;
     await setStoredMode(storedMode === "true");
-    invalidateStripeSync();
     __resetVerificationStateForTests();
     __resetStripeInitForTests();
     await __endCachedSyncForTests();
@@ -329,7 +328,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       __resetReadOnlyForTests();
       const paused = await start(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, randomUUID());
       assert.equal(paused.status, 503, `a new purchase is paused: ${paused.status} ${JSON.stringify(paused.body)}`);
-      assert.deepEqual((await read(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, attempt)).body, { state: "completed", kind: "membership", sessionId });
+      assert.deepEqual((await read(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, attempt)).body, { state: "completed", kind: "membership", sessionId, hypium: "outstanding" });
       const confirmed = await confirm(b.sid, sessionId);
       assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
       assert.equal(await tier(b.userId), "legendary");
@@ -345,15 +344,19 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       const sessionsBefore = account.sessions.size;
 
       const reread = await read(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, attempt);
-      assert.deepEqual(reread.body, { state: "completed", kind: "membership", sessionId });
+      assert.deepEqual(reread.body, { state: "completed", kind: "membership", sessionId, hypium: "outstanding" }, "its Hypium comes with the invoice, still to arrive");
       const confirmed = await confirm(b.sid, sessionId);
       assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
       assert.equal(await tier(b.userId), "legendary", "granted on return, before the webhook");
+      // Another grant meanwhile moves the balance, and is not this purchase's.
+      await db.insert(creditLedgerTable).values({ userId: b.userId, kind: "pack_grant", credits: 5, ref: `hypium-meanwhile-${attempt}` });
+      assert.equal((await read(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, attempt)).body.hypium, "outstanding");
       assert.deepEqual((await start(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, attempt)).body, { state: "completed", kind: "membership", sessionId }, "a reload after paying is never a second form");
       assert.equal(account.sessions.size, sessionsBefore, "no second session");
       assert.equal(account.subscriptions.size, 1, "one subscription");
 
       assert.deepEqual(await deliver(...paid.events), paid.events.map(() => 200), "the delayed webhook lands");
+      assert.equal((await read(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, attempt)).body.hypium, "arrived");
       assert.deepEqual(await deliver(...paid.events), paid.events.map(() => 200), "and a duplicate delivery");
       const credits = await db.select().from(creditLedgerTable).where(eq(creditLedgerTable.userId, b.userId));
       assert.equal(credits.filter((c) => c.credits === FAKE_MONTHLY_CREDITS && c.credits > 0).length, 1, "the paid invoice's credits, once");

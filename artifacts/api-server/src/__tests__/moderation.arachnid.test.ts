@@ -11,7 +11,7 @@
  *
  * Network is never hit in this file — the fake fetch is the only seam.
  */
-import { describe, it } from "node:test";
+import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
@@ -96,6 +96,47 @@ describe("moderation/arachnid", () => {
       // integration test for the disabled branch. Here, just exercise that the
       // module exports the helper.
       assert.equal(typeof scanFaceSource, "function");
+    });
+
+    // Production refuses what it cannot scan; elsewhere the scan is skipped.
+    // A published deployment is production whatever NODE_ENV says (#700).
+    describe("when the scan cannot run", () => {
+      const KEYS = ["NODE_ENV", "REPLIT_DEPLOYMENT", "ARACHNID_SHIELD_USERNAME", "ARACHNID_SHIELD_PASSWORD"] as const;
+      const saved = new Map(KEYS.map((k) => [k, process.env[k]]));
+      const setEnv = (key: (typeof KEYS)[number], value: string | undefined) => {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      };
+      afterEach(() => { for (const k of KEYS) setEnv(k, saved.get(k)); });
+
+      const unreachable = makeFakeFetch(() => { throw new Error("ECONNREFUSED"); });
+      const scan = (credentials?: typeof FAKE_CREDS) => scanFaceSource({
+        bytes: Buffer.from([1]),
+        mimeType: "image/jpeg",
+        scannerOverrides: { fetchImpl: unreachable, ...(credentials ? { credentials } : {}) },
+      });
+
+      for (const [deployment, nodeEnv, expected] of [
+        ["1", undefined, "error"],
+        ["1", "development", "error"],
+        [undefined, "production", "error"],
+        ["0", "development", "disabled"],
+        [undefined, "test", "disabled"],
+      ] as const) {
+        const where = `REPLIT_DEPLOYMENT ${deployment ?? "unset"}, NODE_ENV ${nodeEnv ?? "unset"}`;
+        it(`is ${expected} with no credentials (${where})`, async () => {
+          setEnv("REPLIT_DEPLOYMENT", deployment);
+          setEnv("NODE_ENV", nodeEnv);
+          setEnv("ARACHNID_SHIELD_USERNAME", undefined);
+          setEnv("ARACHNID_SHIELD_PASSWORD", undefined);
+          assert.equal((await scan()).outcome, expected);
+        });
+        it(`is ${expected} when the service is unreachable (${where})`, async () => {
+          setEnv("REPLIT_DEPLOYMENT", deployment);
+          setEnv("NODE_ENV", nodeEnv);
+          assert.equal((await scan(FAKE_CREDS)).outcome, expected);
+        });
+      }
     });
   });
 });

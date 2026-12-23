@@ -54,7 +54,7 @@ routes, delete, git keeps it) · **your call**.
 | A4 | Share-link personalisation (`?displayName=&pronouns=`) | A shared link re-personalises for the recipient | doc | ship (core to the loop) |
 | A5 | Hero billboard + Next Random Fact | Weighted-random top-50 pick | doc | ship, verify. *Replaced 2026-12 by the four-tab Facts page (Issue #1616, increment 2; [`public-site-and-sharing.md`](./public-site-and-sharing.md#the-facts-page)).* |
 | A6 | Fact feed grid | 20 facts, newest/top, hashtag filter; no pagination | doc | ship; pagination is `next` (irrelevant at 44 facts). *Replaced 2026-12 by the four-tab Facts page (Issue #1616, increment 2; [`public-site-and-sharing.md`](./public-site-and-sharing.md#the-facts-page)).* |
-| A7 | Hashtag rail + Trending strip | Browse by tag | doc | ship, verify |
+| A7 | Hashtag rail + Trending strip | Browse by tag | doc | ship, verify. *Rail removed after the ten-journey walk (W8, 2026-12-22): the filter box finds hashtags* |
 | A8 | Standalone `/hashtags` page | Dead: redirects home; page file unreachable | code | cut (delete file). *Deleted 2026-10-23 with its redirect (Phase 4, removal 7; ledger [`docs/retired/README.md`](../retired/README.md))* |
 | A9 | Fact detail page (image/video tabs, Top/Newest meme sort) | The fact page | doc; UATs | ship; video tab follows the video decision. *Video tab, gallery and Images/Videos filter deleted 2026-10-22 with video (Phase 4, removal 2; ledger [`docs/retired/README.md`](../retired/README.md))* |
 | A10 | Related facts | Related facts on the detail page | indirect tests only | ship, verify |

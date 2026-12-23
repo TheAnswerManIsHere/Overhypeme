@@ -264,6 +264,13 @@ describe("Pricing — the signed-in account", () => {
       expect(screen.getByTestId("pricing-manage-membership").textContent).toBe("Manage");
       expect(screen.queryByTestId("pricing-join")).toBeNull();
       expect(screen.queryByTestId("pricing-free-current")).toBeNull();
+      // Their card says it is theirs, on either switch, and sells them nothing (W28, Issue #1566).
+      for (const interval of ["month", "year"]) {
+        fireEvent.click(screen.getByTestId(`pricing-interval-${interval}`));
+        const legendary = screen.getByTestId("pricing-offer-legendary");
+        expect(within(legendary).getByText("Your current plan")).toBeTruthy();
+        expect(legendary.textContent).not.toMatch(/recommended|save \d+%/i);
+      }
       expect(document.body.textContent).not.toMatch(/renew/i);
     });
   }

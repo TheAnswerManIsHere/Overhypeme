@@ -3,6 +3,7 @@
  * @subsystem public-site
  */
 import { LEGAL_SLUGS } from "@/generated/legal";
+import { CHECKOUT_PATH, PRICING_PATH } from "@/lib/pricingRoute";
 import { FACT_TAB_PATHS, isFactsPagePath } from "@/lib/factTabs";
 import type { PostHog, CaptureResult } from "posthog-js/dist/module.slim";
 
@@ -72,7 +73,7 @@ export function cleanProperties(props: FunnelProperties | undefined): Record<str
 const STATIC_ROUTES = new Set<string>([
   "/", ...Object.values(FACT_TAB_PATHS), "/search", "/submit", "/profile", "/onboard", "/check-email",
   "/account/deletion", "/account/suspended", "/account/adults-only", "/account/terms", "/top-facts", "/library",
-  "/hall-of-fame", "/activity", "/pricing", "/checkout", "/login", "/signup", "/sign-in/connect", "/forgot-password", "/support", "/report", "/copyright/counter-notice",
+  "/hall-of-fame", "/activity", PRICING_PATH, CHECKOUT_PATH, "/login", "/signup", "/sign-in/connect", "/forgot-password", "/support", "/report", "/copyright/counter-notice",
   "/reset-password", "/verify-email", "/invite", "/help", "/admin",
   ...LEGAL_SLUGS.map((slug) => `/${slug}`),
 ]);

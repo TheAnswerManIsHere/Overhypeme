@@ -88,7 +88,7 @@ describe("HighlightedFactText", () => {
   });
 
   /**
-   * WelcomeModal falls back to the second-person "You" while the name field is
+   * the name ask (IdentityAsk) falls back to the second-person "You" while the name field is
    * still empty — it is asking for *your* name, so the demo persona would be
    * confusing there — with its own second-person template, so the verb agrees
    * with "You" (#731). That fallback must still highlight.

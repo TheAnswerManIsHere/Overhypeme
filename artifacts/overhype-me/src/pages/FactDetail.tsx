@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
+import { CommunityGalleryEmpty, communityEmptyState } from "@/components/facts/GalleryEmpty";
 import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
@@ -183,27 +184,33 @@ export default function FactDetail() {
     query: { queryKey: getListRelatedFactsQueryKey(factId, { limit: 6 }), enabled: !!factId && belowFoldMounted }
   });
 
-  const { data: communityMemesData } = useQuery({
+  const communityQuery = useQuery({
     queryKey: ["listFactMemes", factId, "community", memeSort],
     queryFn: () => fetchMemes(factId, "community", memeSort),
     enabled: !!factId && belowFoldMounted,
   });
 
-  const { data: myPublicMemesData } = useQuery({
+  const myPublicQuery = useQuery({
     queryKey: ["listFactMemes", factId, "my-public", memeSort],
     queryFn: () => fetchMemes(factId, "my-public", memeSort),
     enabled: !!factId && isAuthenticated && belowFoldMounted,
   });
 
-  const { data: myPrivateMemesData } = useQuery({
+  const myPrivateQuery = useQuery({
     queryKey: ["listFactMemes", factId, "my-private", memeSort],
     queryFn: () => fetchMemes(factId, "my-private", memeSort),
     enabled: !!factId && isAuthenticated && belowFoldMounted,
   });
 
-  const communityMemes = communityMemesData?.memes ?? [];
-  const myPublicMemes = myPublicMemesData?.memes ?? [];
-  const myPrivateMemes = myPrivateMemesData?.memes ?? [];
+  const communityMemes = communityQuery.data?.memes ?? [];
+  const myPublicMemes = myPublicQuery.data?.memes ?? [];
+  const myPrivateMemes = myPrivateQuery.data?.memes ?? [];
+  const galleryList = (q: { data?: { memes: MemeItem[] }; isError: boolean }) => ({ count: q.data?.memes.length, failed: q.isError });
+  const communityEmpty = communityEmptyState(
+    galleryList(communityQuery),
+    // Until sign-in is known, whether the viewer has memes here isn't either.
+    authLoading ? [{ count: undefined, failed: false }] : isAuthenticated ? [galleryList(myPublicQuery), galleryList(myPrivateQuery)] : [],
+  );
 
   // What the fact renders with: the fallback in a tab that closed the sheet (#1557).
   const { name, pronouns } = useRenderIdentity();
@@ -535,11 +542,7 @@ export default function FactDetail() {
                 </PausedWhenReadOnly>
               </div>
             ) : (
-              <div className="py-12 text-center border-2 border-dashed border-border rounded-2xl mb-6">
-                <p className="text-muted-foreground">
-                  <VoiceLine k="factNoMemesAtAll" />
-                </p>
-              </div>
+              <CommunityGalleryEmpty state={communityEmpty} onRetry={() => void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] })} />
             );
           })()}
 
@@ -556,21 +559,6 @@ export default function FactDetail() {
               <UpgradeOfferButton context="private-meme" testId="fact-private-meme-upgrade" />
             </div>
           )}
-        </div>
-
-        {/* PRIMARY CTA — repeated after the meme grid so deep-scroll visitors keep the affordance */}
-        <div className="mb-12">
-          <PausedWhenReadOnly>
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => openMemeStudio()}
-            className="w-full h-14 gap-3 shadow-[0_8px_20px_rgba(255,101,0,0.22)] tracking-widest"
-          >
-            <Flame className="w-5 h-5" />
-            MAKE A MEME OF THIS
-          </Button>
-          </PausedWhenReadOnly>
         </div>
 
         {/* Comments — list first, composer at bottom (variant="detail") */}

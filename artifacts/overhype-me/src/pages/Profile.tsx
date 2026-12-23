@@ -8,6 +8,7 @@ import { HandleCard } from "@/components/creators/HandleCard";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout/Layout";
+import { useGoToPricing } from "@/components/pricing/PricingLink";
 import { Button } from "@/components/ui/Button";
 import { SubscriptionPanel } from "@/components/SubscriptionPanel";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
@@ -28,6 +29,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { UnsavedChangesGuard } from "@/lib/unsavedChanges";
 import { ProfileGroup } from "@/components/profile/ProfileGroup";
 import { ProfilePhotoCard, ProfilePicture, useProfilePhoto } from "@/components/profile/ProfilePhotoCard";
+import { IdentityPromptLine, identityPromptHeading } from "@/components/profile/identityPrompt";
 import { IdentityCard } from "@/components/profile/IdentityCard";
 import { EmailAddressCard } from "@/components/profile/EmailAddressCard";
 import { SignInCard } from "@/components/profile/SignInCard";
@@ -51,6 +53,7 @@ function ProfileSkeleton() {
 
 export default function Profile() {
   const [currentPath, setLocation] = useLocation();
+  const goToPricing = useGoToPricing();
   const { isAuthenticated, isLoading: authLoading, role, realRole, refreshUser } = useAuth();
   // `/profile#<section>` lands at that section once it exists (Issue #1531).
   useProfileSectionLanding();
@@ -307,7 +310,8 @@ export default function Profile() {
   // An uploaded photo is the only picture (#848); anything else still asks.
   const hasCustomPhoto = hasUploadedProfilePhoto(profile.profileImageUrl);
   const hasDisplayName = Boolean(profile.displayName && profile.displayName.trim().length > 0);
-  const identityIncomplete = !hasCustomPhoto || !hasDisplayName;
+  const missingIdentity = { photo: !hasCustomPhoto, name: !hasDisplayName };
+  const identityIncomplete = missingIdentity.photo || missingIdentity.name;
 
   return (
     <Layout>
@@ -394,7 +398,7 @@ export default function Profile() {
                 </Button>
               )}
               {!isLegendaryMember && (
-                <Button onClick={() => setLocation("/pricing")} className="gap-2" data-testid="profile-go-legendary">
+                <Button onClick={() => goToPricing()} className="gap-2" data-testid="profile-go-legendary">
                   <Crown className="w-4 h-4" /> Go Legendary
                 </Button>
               )}
@@ -425,14 +429,14 @@ export default function Profile() {
                   </div>
                   <div className="md:hidden flex-1 min-w-0">
                     <div className="text-[10px] font-display uppercase tracking-[0.18em] text-primary mb-0.5">Complete your identity</div>
-                    <p className="text-base font-display uppercase tracking-wide text-foreground leading-tight">Your face is the Overhype</p>
+                    <p className="text-base font-display uppercase tracking-wide text-foreground leading-tight">{identityPromptHeading(missingIdentity)}</p>
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="hidden md:block text-[11px] font-display uppercase tracking-[0.18em] text-primary mb-1">Complete your identity</div>
-                  <p className="hidden md:block text-xl font-display uppercase tracking-wide text-foreground mb-1">Your face is the Overhype</p>
+                  <p className="hidden md:block text-xl font-display uppercase tracking-wide text-foreground mb-1">{identityPromptHeading(missingIdentity)}</p>
                   <p className="text-xs md:text-sm text-muted-foreground leading-snug">
-                    Add your <strong className="text-foreground">name</strong> and a <strong className="text-foreground">photo of you</strong> — your photo becomes your picture and stars in your Overhypes and memes. Free for everyone.
+                    <IdentityPromptLine missing={missingIdentity} />
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {!hasCustomPhoto && (

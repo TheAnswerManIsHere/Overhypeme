@@ -1,8 +1,8 @@
 /**
- * @purpose A member's pending change of email address: starting one, sending its link again, confirming it from the link and cancelling it (Issue #2083). Every step takes the account's row lock first and its links after, so two steps on one account happen one after the other and a cancelled change can never be confirmed by a link that was already out.
+ * @purpose A member's pending change of email address: starting one, sending its link again, confirming it from the link, and ending it: by the member's cancel (Issue #2083), a password reset or an admin's change of address (Issue #2088), or a password change (Issue #2121). Every step takes the account's row lock first and its links after, so two steps on one account happen one after the other and a cancelled change can never be confirmed by a link that was already out.
  * @subsystem accounts-auth
  */
-import { db, emailVerificationTokensTable, usersTable } from "@workspace/db";
+import { db, emailVerificationTokensTable, sessionsTable, usersTable } from "@workspace/db";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { sendVerificationEmail } from "./accountEmails";
 import type { DbTransaction as Tx } from "./auth";
@@ -33,20 +33,36 @@ async function endUnusedChangeLinks(tx: Tx, userId: string): Promise<void> {
 }
 
 /**
+ * Ends the waiting change, in the caller's transaction: no link made before it
+ * can move the account. The caller holds the account's lock. What a password
+ * reset, a password change and an admin's change of address owe the account
+ * (Issues #2088 and #2121).
+ */
+export async function endWaitingEmailChange(tx: Tx, userId: string): Promise<void> {
+  await endUnusedChangeLinks(tx, userId);
+  await tx.update(usersTable).set({ pendingEmail: null }).where(and(eq(usersTable.id, userId), isNotNull(usersTable.pendingEmail)));
+}
+
+/**
  * Saves the change and its link together, with the rest of the profile save,
  * and ends the links of every earlier request, so only the newest request can
  * change the address (Issue #2089).
  * Answers the address the account has at that moment, or null when the
- * account is gone.
+ * account or the asking session is gone. The session is read again under the
+ * lock: a password reset ends it and the waiting change together, so a request
+ * let in before the reset cannot leave a new link after it (Issue #2088).
  */
 export async function startEmailChange(
   userId: string,
+  sid: string,
   link: { tokenHash: string; expiresAt: Date; newEmail: string },
   otherUpdates: Partial<typeof usersTable.$inferInsert>,
 ): Promise<{ currentEmail: string | null } | null> {
   return db.transaction(async (tx) => {
     const account = await lockAccount(tx, userId);
     if (!account) return null;
+    const [session] = await tx.select({ sid: sessionsTable.sid }).from(sessionsTable).where(eq(sessionsTable.sid, sid));
+    if (!session) return null;
     await endUnusedChangeLinks(tx, userId);
     await tx.insert(emailVerificationTokensTable).values({ userId, tokenHash: link.tokenHash, expiresAt: link.expiresAt, pendingEmail: link.newEmail });
     await tx.update(usersTable).set({ ...otherUpdates, pendingEmail: link.newEmail }).where(eq(usersTable.id, userId));
@@ -102,9 +118,7 @@ export async function cancelEmailChange(userId: string): Promise<{ cancelled: bo
   return db.transaction(async (tx) => {
     const account = await lockAccount(tx, userId);
     if (!account) return null;
-    await endUnusedChangeLinks(tx, userId);
-    if (account.pendingEmail === null) return { cancelled: false, email: account.email };
-    await tx.update(usersTable).set({ pendingEmail: null }).where(eq(usersTable.id, userId));
-    return { cancelled: true, email: account.email };
+    await endWaitingEmailChange(tx, userId);
+    return { cancelled: account.pendingEmail !== null, email: account.email };
   });
 }

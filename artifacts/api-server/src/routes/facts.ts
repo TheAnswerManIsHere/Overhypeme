@@ -25,14 +25,12 @@ import {
   ListCommentsParams, ListCommentsQueryParams, AddCommentParams, AddCommentBody,
   GetFactHeroPicturesQueryParams,
 } from "@workspace/api-zod";
+import { FACT_HASHTAG_LIMIT } from "../lib/factHashtags";
 import { factMatches } from "../lib/textMatch";
 import { heroPictures } from "../lib/heroPictures";
 import { loadFaceMasks } from "../lib/exampleFaceMasks";
 
 const router: IRouter = Router();
-
-/** Tags one fact list may require together: more than Home's filter offers. */
-const MAX_TAGS = 10;
 
 // GET /facts
 router.get("/facts", async (req: Request, res: Response) => {
@@ -62,8 +60,10 @@ router.get("/facts", async (req: Request, res: Response) => {
 
   // One tag, or several separated by commas: the facts carrying every one of
   // them, so a page and its total describe Home's whole tag filter (launch
-  // Phase 6, increment 6).
-  const tags = [...new Set((hashtag ?? "").split(",").map((t) => t.trim()).filter(Boolean))].slice(0, MAX_TAGS);
+  // Phase 6, increment 6). None is dropped: more than a fact can carry matches
+  // no fact (#1585).
+  const tags = [...new Set((hashtag ?? "").split(",").map((t) => t.trim()).filter(Boolean))];
+  if (tags.length > FACT_HASHTAG_LIMIT) { res.json({ facts: [], total: 0 }); return; }
   if (tags.length) {
     const found = await db.select({ id: hashtagsTable.id }).from(hashtagsTable).where(inArray(hashtagsTable.name, tags));
     if (found.length < tags.length) { res.json({ facts: [], total: 0 }); return; }

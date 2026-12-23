@@ -514,7 +514,7 @@ export default function Library() {
                   // An Overhype with no page of its own (made before pages) keeps the picture and its delete.
                   if (!img.permalinkSlug) {
                     return (
-                      <ImageCard key={img.id} src={imgUrl} alt="Your Overhype" isAuthProtected noun="Overhype" modalTitle="Your Overhype" madeWithAi
+                      <ImageCard key={img.id} src={imgUrl} alt="Your Overhype" isAuthProtected noun="Overhype" modalTitle="Your Overhype"
                         onDelete={() => deleteAiImage(img.id)} deleteKind="overhype" footer={admin} />
                     );
                   }
@@ -530,6 +530,7 @@ export default function Library() {
                       factOff={img.factOff ?? null}
                       createdAt={img.createdAt}
                       madeWithAi
+                      aiLabel={false}
                       redoable={!!redoSince && new Date(img.createdAt) >= new Date(redoSince)}
                       maxed={img.maxed === true}
                       onDelete={() => deleteAiImage(img.id)}
@@ -771,11 +772,15 @@ function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; mo
 const KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "Generated image", meme: "Meme" };
 
 /**
- * What a deleted item's picture view opens: a meme's full representation, the larger file once Max it
- * published one (PLAN_PHASE17_MEME_MAXIT.md D9); every other kind, the picture itself.
+ * What a deleted item's picture view opens: a meme's or a generated picture's full representation, the
+ * larger file once Max it published one (PLAN_PHASE17_MEME_MAXIT.md D9; Issue #2022); a photo, itself.
  */
 function deletedItemFullSrc(item: DeletedItem): string {
-  return item.kind === "meme" ? `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/full` : deletedItemSrc(item);
+  switch (item.kind) {
+    case "photo": return deletedItemSrc(item);
+    case "generated": return `${deletedItemSrc(item)}&full=1`;
+    case "meme": return `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/full`;
+  }
 }
 
 /** Where a deleted item's picture is read from; its owner may still see it until it is removed. */

@@ -63,7 +63,7 @@ export interface InnerConfig {
   allowanceUsd?: string;
   aiDoubleFail?: string;
   /** Keep the server running after the journeys until SIGTERM (serve mode). */
-  serve?: { port: number; origin: string; spendControlDir?: string };
+  serve?: { port: number; origin: string; spendControlDir?: string; purchaseControlDir?: string };
   /** Capture mode (increment 8, D7): run the capture journeys instead of the baseline, writing images to `out`. */
   capture?: { doc: CaptureDoc; out: string; commit: string };
 }
@@ -154,7 +154,8 @@ function controlSettings(cfg: InnerConfig): Record<string, unknown> | undefined 
   const failOpenPin = cfg.serve?.spendControlDir ? { nsfwFailOpen: false } : failOpen;
   const pins = { ...failOpenPin, ...(cfg.control === "render-failure" ? { maxAttempts: { image_generation: 1 } } : {}),
     // The minute check every two seconds, so a spec sees a crossing without waiting out a minute.
-    ...(cfg.serve?.spendControlDir ? { spendControls: { dir: cfg.serve.spendControlDir, minuteCheckMs: 2_000 } } : {}) };
+    ...(cfg.serve?.spendControlDir ? { spendControls: { dir: cfg.serve.spendControlDir, minuteCheckMs: 2_000 } } : {}),
+    ...(cfg.serve?.purchaseControlDir ? { purchaseControls: { dir: cfg.serve.purchaseControlDir } } : {}) };
   return Object.keys(pins).length > 0 ? pins : undefined;
 }
 
@@ -240,6 +241,7 @@ async function journeys(cfg: InnerConfig): Promise<Record<string, unknown>> {
       AI_DOUBLE_CALL_LOG: cfg.callRecord,
       AI_DOUBLE_FAIL: cfg.aiDoubleFail,
       ...(cfg.serve ? { ALLOWED_ORIGINS: cfg.serve.origin } : {}),
+      ...(cfg.serve?.purchaseControlDir ? { STRIPE_BACKEND: "fake-double", SITE_BASE_URL: cfg.serve.origin } : {}),
       ...(pins ? { ACCEPTANCE_TEST_SETTINGS: JSON.stringify(pins) } : {}),
     });
     env = constructEnvironment(ACCEPTANCE_ENV_ALLOWLIST, values);

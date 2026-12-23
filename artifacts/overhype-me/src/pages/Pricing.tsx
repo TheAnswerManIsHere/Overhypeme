@@ -5,8 +5,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { HypiumCoin } from "@/components/ui/HypiumCoin";
 import { HY, HYPIUM, HYPIUM_PACK, hy } from "@/lib/creditWord";
-import { Link } from "wouter";
-import { Check, Loader2, Lock } from "lucide-react";
+import { Link, useSearch } from "wouter";
+import { ArrowLeft, Check, Loader2, Lock } from "lucide-react";
 import { signupHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -18,6 +18,7 @@ import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
 import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS, LEGENDARY_REDO_SHORT } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
+import { returnFromSearch } from "@/lib/pricingRoute";
 import { formatDollars, packMultipleWords, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
@@ -119,6 +120,9 @@ function IntervalSwitch({ value, onChange }: { value: Interval; onChange: (v: In
 /** A link styled as the outline button, so no button sits inside a link. */
 const LINK_BUTTON = "flex h-9 w-full items-center justify-center whitespace-nowrap rounded-sm border-2 border-border bg-transparent px-3 font-display text-sm font-medium uppercase tracking-wide text-foreground transition-colors hover:border-primary hover:text-primary";
 
+/** What the card of the plan a member is on says. */
+const YOUR_PLAN = "Your current plan";
+
 const placeholder = <span className="text-muted-foreground" aria-label="Loading">—</span>;
 
 function Unavailable({ text, onRetry }: { text: string; onRetry?: () => void }) {
@@ -164,6 +168,10 @@ function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyP
 export default function Pricing() {
   const { isAuthenticated } = useAuth();
   useCreditsLanding();
+  // The page they came from inside the app; null when Pricing was opened on its own.
+  // Read from the address bar: the router's own copy is decoded, which would split a nested address.
+  useSearch();
+  const from = returnFromSearch(window.location.search);
   const { catalogue, retry } = useCatalogue();
   const pack = usePackCheckout();
   const account = useAccountSummary(pack.confirming.state === "done" ? pack.confirming.balance : undefined);
@@ -178,21 +186,25 @@ export default function Pricing() {
   const membershipOffer = shownInterval === "year" ? offers?.annual : shownInterval === "month" ? offers?.monthly : undefined;
   const packOffer = offers?.pack;
 
+  // A Legendary member already has it: their card says so, and drops what is there to sell it (W28, Issue #1566).
+  const hasLegendary = account?.isLegendary === true;
+
   const freeAction = !isAuthenticated
     ? <Link href={signupHrefHere()} className={LINK_BUTTON} data-testid="pricing-free-signup">Sign up</Link>
     : account && !account.isLegendary
-      ? <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-xs" data-testid="pricing-free-current">Your current plan</span>
+      ? <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-xs" data-testid="pricing-free-current">{YOUR_PLAN}</span>
       : null;
 
   // Legendary leads with the perks, then its Hy and the saving, every figure computed from the catalogue (B7).
   const credits = membershipOffer?.credits;
   const hyLine = !credits ? null
     : shownInterval === "year"
-      ? `${hy(credits)} up front. ${LEGENDARY_REDO_SHORT}${offers?.annualSavingsPct ? ` Save ${offers.annualSavingsPct}% versus 12 monthly payments.` : ""}`
-      : `${hy(credits)} every month${offers?.monthlyPacks ? ` — ${packMultipleWords(offers.monthlyPacks)}` : ""}. ${LEGENDARY_REDO_SHORT}${offers?.monthlySavingsPct ? ` Save ${offers.monthlySavingsPct}% on included ${HY} versus packs.` : ""}`;
+      ? `${hy(credits)} up front. ${LEGENDARY_REDO_SHORT}${!hasLegendary && offers?.annualSavingsPct ? ` Save ${offers.annualSavingsPct}% versus 12 monthly payments.` : ""}`
+      : `${hy(credits)} every month${offers?.monthlyPacks ? ` — ${packMultipleWords(offers.monthlyPacks)}` : ""}. ${LEGENDARY_REDO_SHORT}${!hasLegendary && offers?.monthlySavingsPct ? ` Save ${offers.monthlySavingsPct}% on included ${HY} versus packs.` : ""}`;
   const legendaryGist = membershipOffer && hyLine ? `${LEGENDARY_GIST_TAIL} ${hyLine} ${HY} never expire.` : LEGENDARY_GIST;
   const legendaryTerms = shownInterval === "year" ? "Billed yearly. Cancel any time." : shownInterval === "month" ? "Billed monthly. Cancel any time." : undefined;
-  const legendaryBadge = shownInterval === "month" ? "Recommended"
+  const legendaryBadge = hasLegendary ? YOUR_PLAN
+    : shownInterval === "month" ? "Recommended"
     : shownInterval === "year" && offers?.annualSavingsPct ? `Save ${offers.annualSavingsPct}%` : undefined;
 
   const anyPurchasable = !!packOffer || !!membershipOffer;
@@ -202,9 +214,16 @@ export default function Pricing() {
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 md:px-8 md:pt-10" data-testid="pricing-page">
         {/* ── Hero ─────────────────────────────────────────────────────── */}
         <header data-testid="pricing-hero">
-          <h1 className="font-display text-[36px] uppercase leading-[0.95] tracking-tight md:text-[64px]">
-            Keep <span className="text-primary">Overhyping.</span>
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h1 className="font-display text-[36px] uppercase leading-[0.95] tracking-tight md:text-[64px]">
+              Keep <span className="text-primary">Overhyping.</span>
+            </h1>
+            {from && (
+              <Link href={from} className="inline-flex items-center gap-1 py-1 text-[13px] font-semibold text-primary underline underline-offset-2 hover:text-foreground md:text-sm" data-testid="pricing-back">
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Back to what you were doing
+              </Link>
+            )}
+          </div>
           <p className="mt-2 max-w-2xl text-[13px] leading-snug text-muted-foreground md:text-base">
             An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. {hy(1)} makes one Overhype,{" "}
             <span className="font-semibold text-foreground" data-testid="pricing-free-line">and your first one is free.</span>
@@ -267,7 +286,7 @@ export default function Pricing() {
               ? <>{formatDollars(membershipOffer.unitAmount)}<span className="ml-0.5 font-sans text-[11px] text-muted-foreground md:text-sm">/{shownInterval === "year" ? "yr" : "mo"}</span></>
               : placeholder}
             terms={legendaryTerms}
-            action={account?.isLegendary
+            action={hasLegendary
               ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage</Link>
               : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
           />

@@ -45,9 +45,10 @@ Facts where every word you typed starts a word come first, then the
 better-rated ones; memes and Overhypes come back newest-first. A search of
 only hashtags (with a `#`) takes you to the Facts page filtered by those
 tags instead, and that filter is how hashtag browsing actually happens day
-to day: a hashtag pill on a [fact card](../ai-context/glossary.md#fact-card) and the hashtag rail on the
-Facts page both filter the Facts page by tag. There's no dedicated
-hashtag directory page.
+to day: a hashtag pill on a [fact card](../ai-context/glossary.md#fact-card) filters the Facts page by
+that tag, which then shows under the filter box until it is cleared. The
+filter box itself also matches hashtags. There's no list of hashtags to pick
+from, and no dedicated hashtag directory page.
 
 ### Top Facts (the leaderboard)
 

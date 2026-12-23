@@ -1,17 +1,20 @@
 /**
  * Cancelling a pending email change (Issue #2083; plan PLAN_CANCEL_EMAIL_CHANGE.md)
- * and replacing one with a new request (Issue #2089; plan PLAN_NEWEST_EMAIL_CHANGE_LINK.md).
+ * and replacing one with a new request (Issue #2089; plan PLAN_NEWEST_EMAIL_CHANGE_LINK.md),
+ * and ending one by a password reset or an admin's change of address (Issue #2088) or a password
+ * change in Profile (Issue #2121).
  *
- * @purpose Proves, through the real app stack and database, that after a cancellation no link created before it can change the address, whichever way it overlaps with a confirmation, a request, a member's resend or an admin's; that it touches no sign-up link and no other account, uses no request allowance and queues no mail; who may cancel; and that after a new request is saved, and only then, no earlier request's link can change the address, on the same overlaps.
+ * @purpose Proves, through the real app stack and database, that after a cancellation no link created before it can change the address, whichever way it overlaps with a confirmation, a request, a member's resend or an admin's; that it touches no sign-up link and no other account, uses no request allowance and queues no mail; who may cancel; and that after a new request is saved, and only then, no earlier request's link can change the address, on the same overlaps; and that a password reset, a password change and an admin's change of the address each end a waiting change the same way.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
+import bcrypt from "bcryptjs";
 import request, { type Response } from "supertest";
 import { db } from "@workspace/db";
-import { adminConfigTable, asyncJobsTable, emailVerificationTokensTable, rateLimitCountersTable, usersTable } from "@workspace/db/schema";
+import { adminConfigTable, asyncJobsTable, emailVerificationTokensTable, passwordResetTokensTable, rateLimitCountersTable, sessionsTable, usersTable } from "@workspace/db/schema";
 import { and, eq, like, sql } from "drizzle-orm";
 
 import { createApp } from "../app.js";
@@ -361,7 +364,7 @@ describe("a new email-change request", () => {
     const { to, raw } = await waiting(m);
     // The new link is refused by the database, after the earlier links were ended in the same transaction.
     const unsaveable = { tokenHash: randomBytes(32).toString("hex"), expiresAt: null as unknown as Date, newEmail: address() };
-    await assert.rejects(startEmailChange(m.id, unsaveable, {}));
+    await assert.rejects(startEmailChange(m.id, m.auth.replace("Bearer ", ""), unsaveable, {}));
     assert.equal((await account(m)).pendingEmail, to);
     assert.equal((await open(raw)).status, 200);
   });
@@ -413,5 +416,190 @@ describe("a new email-change request", () => {
     const [, resent] = await inOrder(m, () => change(m, to), () => resend(m));
     assert.equal(resent.status, 200);
     assert.deepEqual(await destinations(m), [to, to]);
+  });
+});
+
+/** A reset link for the account, as the product stores the emailed one. */
+async function resetLink(m: Member, opts: { used?: boolean } = {}): Promise<string> {
+  const raw = randomBytes(32).toString("hex");
+  await db.insert(passwordResetTokensTable).values({
+    userId: m.id, tokenHash: createHash("sha256").update(raw).digest("hex"), expiresAt: new Date(Date.now() + 60 * 60 * 1000), usedAt: opts.used ? new Date() : null,
+  });
+  return raw;
+}
+const reset = (token: string) => request(app).post("/api/auth/reset-password").send({ token, newPassword: "the-owners-new-password" });
+const adminEdit = (admin: Member, m: Member, fields: Record<string, unknown>) => request(app).patch(`/api/admin/users/${m.id}`).set("authorization", admin.auth).send(fields);
+const sessions = (m: Member) => db.select({ sid: sessionsTable.sid }).from(sessionsTable).where(eq(sessionsTable.userId, m.id));
+
+describe("a password reset", () => {
+  it("ends a waiting email change: its links, resent ones included, change nothing and sign nobody in", async () => {
+    const m = await member();
+    const signUp = await link(m.id, null);
+    const { to, raw } = await waiting(m);
+    const resent = await link(m.id, to);
+    const other = await member();
+    const theirs = await waiting(other);
+    assert.equal((await reset(await resetLink(m))).status, 200);
+    for (const l of [raw, resent]) refusedAsDead(await open(l));
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: null });
+    assert.equal((await sessions(m)).length, 0);
+    assert.equal((await open(signUp)).status, 200);
+    assert.equal((await account(other)).pendingEmail, theirs.to);
+  });
+
+  it("that is refused ends nothing", async () => {
+    const m = await member();
+    const { to, raw } = await waiting(m);
+    assert.equal((await reset(await resetLink(m, { used: true }))).status, 400);
+    assert.equal((await account(m)).pendingEmail, to);
+    assert.equal((await open(raw)).status, 200);
+  });
+
+  it("beats a confirmation already in flight behind it", async () => {
+    const m = await member();
+    const { raw } = await waiting(m);
+    const token = await resetLink(m);
+    const [done, confirmed] = await inOrder(m, () => reset(token), () => open(raw));
+    assert.equal(done.status, 200);
+    refusedAsDead(confirmed);
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: null });
+    assert.equal((await sessions(m)).length, 0);
+  });
+
+  it("behind a confirmation completes without a deadlock", async () => {
+    const m = await member();
+    const { to, raw } = await waiting(m);
+    const token = await resetLink(m);
+    const [confirmed, done] = await inOrder(m, () => open(raw), () => reset(token));
+    assert.equal(confirmed.status, 200);
+    assert.equal(done.status, 200);
+    assert.deepEqual(await account(m), { email: to, pendingEmail: null });
+  });
+
+  it("refuses a change request that was let in before it and saves after it", async () => {
+    const m = await member();
+    const token = await resetLink(m);
+    const to = address();
+    const [done, requested] = await inOrder(m, () => reset(token), () => change(m, to));
+    assert.equal(done.status, 200);
+    assert.equal(requested.status, 401);
+    assert.equal((await links(m)).length, 0);
+    assert.equal(await mailTo(to), 0);
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: null });
+  });
+
+  it("ends a change requested just before it", async () => {
+    const m = await member();
+    const token = await resetLink(m);
+    const [requested, done] = await inOrder(m, () => change(m, address()), () => reset(token));
+    assert.equal(requested.status, 200);
+    assert.equal(done.status, 200);
+    assert.equal((await links(m)).length, 0);
+    assert.equal((await account(m)).pendingEmail, null);
+  });
+});
+
+describe("an admin's edit of a member", () => {
+  it("that changes or clears the address ends a waiting email change", async () => {
+    const admin = await member({ isAdmin: true });
+    for (const email of [address(), null]) {
+      const m = await member();
+      const { to, raw } = await waiting(m);
+      const resent = await link(m.id, to);
+      assert.equal((await adminEdit(admin, m, { email })).status, 200);
+      for (const l of [raw, resent]) refusedAsDead(await open(l));
+      assert.deepEqual(await account(m), { email, pendingEmail: null });
+    }
+  });
+
+  it("that leaves the address as it was leaves a waiting change alone", async () => {
+    const admin = await member({ isAdmin: true });
+    for (const same of [false, true]) {
+      const m = await member();
+      const { to, raw } = await waiting(m);
+      assert.equal((await adminEdit(admin, m, same ? { email: m.email, displayName: "Same Address" } : { displayName: "No Address" })).status, 200);
+      assert.equal((await account(m)).pendingEmail, to);
+      assert.equal((await open(raw)).status, 200);
+      assert.equal((await account(m)).email, to);
+    }
+  });
+
+  it("beats a confirmation already in flight behind it", async () => {
+    const admin = await member({ isAdmin: true });
+    const m = await member();
+    const { raw } = await waiting(m);
+    const corrected = address();
+    const [edited, confirmed] = await inOrder(m, () => adminEdit(admin, m, { email: corrected }), () => open(raw));
+    assert.equal(edited.status, 200);
+    refusedAsDead(confirmed);
+    assert.deepEqual(await account(m), { email: corrected, pendingEmail: null });
+  });
+});
+
+describe("a password change in Profile", () => {
+  const OLD = "the-old-password";
+  const setPassword = (m: Member, body: Record<string, string>) => request(app).post("/api/auth/set-password").set("authorization", m.auth).send(body);
+  const changePassword = (m: Member, currentPassword = OLD) => setPassword(m, { currentPassword, newPassword: "the-owners-new-password" });
+  const passwordIs = async (m: Member, password: string) => {
+    const [row] = await db.select({ hash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, m.id));
+    return !!row?.hash && bcrypt.compare(password, row.hash);
+  };
+  async function withPassword(): Promise<Member> {
+    const m = await member();
+    await db.update(usersTable).set({ passwordHash: await bcrypt.hash(OLD, 4) }).where(eq(usersTable.id, m.id));
+    return m;
+  }
+
+  it("ends a waiting email change, and keeps the member signed in", async () => {
+    const m = await withPassword();
+    const { to, raw } = await waiting(m);
+    const resent = await link(m.id, to);
+    assert.equal((await changePassword(m)).status, 200);
+    for (const l of [raw, resent]) refusedAsDead(await open(l));
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: null });
+    assert.equal((await sessions(m)).length, 1);
+  });
+
+  it("does the same when it sets an account's first password", async () => {
+    const m = await member();
+    const { raw } = await waiting(m);
+    assert.equal((await setPassword(m, { newPassword: "a-first-password" })).status, 200);
+    refusedAsDead(await open(raw));
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: null });
+  });
+
+  it("that is refused ends nothing", async () => {
+    const m = await withPassword();
+    const { to, raw } = await waiting(m);
+    assert.equal((await changePassword(m, "not-the-password")).status, 401);
+    assert.equal((await account(m)).pendingEmail, to);
+    assert.equal((await open(raw)).status, 200);
+  });
+
+  it("beats a confirmation already in flight behind it, and completes behind one", async () => {
+    const m = await withPassword();
+    const { raw } = await waiting(m);
+    const [changed, confirmed] = await inOrder(m, () => changePassword(m), () => open(raw));
+    assert.equal(changed.status, 200);
+    refusedAsDead(confirmed);
+    assert.deepEqual(await account(m), { email: m.email, pendingEmail: null });
+
+    const n = await withPassword();
+    const theirs = await waiting(n);
+    const [first, second] = await inOrder(n, () => open(theirs.raw), () => changePassword(n));
+    assert.deepEqual([first.status, second.status], [200, 200]);
+    assert.deepEqual(await account(n), { email: theirs.to, pendingEmail: null });
+  });
+
+  it("let in before a reset and saved after it is refused: the reset's password stands", async () => {
+    for (const first of [false, true]) {
+      const m = first ? await member() : await withPassword();
+      const token = await resetLink(m);
+      const [done, changed] = await inOrder(m, () => reset(token), () =>
+        setPassword(m, { ...(first ? {} : { currentPassword: OLD }), newPassword: "the-thiefs-password" }));
+      assert.equal(done.status, 200);
+      assert.equal(changed.status, 401);
+      assert.equal(await passwordIs(m, "the-owners-new-password"), true);
+    }
   });
 });

@@ -32,7 +32,7 @@ vi.mock("wouter", async () => {
 });
 
 import { PersonNameProvider, usePersonName } from "./use-person-name";
-import { PendingActionRunner, resetIdentityGateForTest, useAskBefore, useIdentityGate } from "./use-identity-gate";
+import { PendingActionRunner, resetIdentityGateForTest, useAskBefore, useAskSurface } from "./use-identity-gate";
 
 function go(path: string) {
   location = path;
@@ -46,7 +46,7 @@ function setup() {
       {children}
     </PersonNameProvider>
   );
-  return renderHook(() => ({ askBefore: useAskBefore(), gate: useIdentityGate(), person: usePersonName() }), { wrapper });
+  return renderHook(() => ({ askBefore: useAskBefore(), asks: useAskSurface(false) === "dialog", person: usePersonName() }), { wrapper });
 }
 
 beforeEach(() => {
@@ -76,14 +76,14 @@ describe("askBefore — signed out", () => {
     const action = vi.fn();
     act(() => result.current.askBefore(action));
     expect(action).not.toHaveBeenCalled();
-    expect(result.current.gate.shouldAsk).toBe(true);
+    expect(result.current.asks).toBe(true);
     act(() => {
       result.current.person.setName("Raena");
       result.current.person.setPronouns("she/her");
     });
     rerender();
     expect(action).toHaveBeenCalledTimes(1);
-    expect(result.current.gate.shouldAsk).toBe(false);
+    expect(result.current.asks).toBe(false);
     rerender();
     expect(action).toHaveBeenCalledTimes(1);
   });
@@ -151,7 +151,7 @@ describe("askBefore — signed in", () => {
     const action = vi.fn();
     act(() => result.current.askBefore(action));
     expect(action).not.toHaveBeenCalled();
-    expect(result.current.gate.shouldAsk).toBe(true);
+    expect(result.current.asks).toBe(true);
     // The account save's canonical re-read lands.
     auth.user = { displayName: "Raena", pronouns: "she/her", eligibility: "eligible" };
     rerender();
@@ -165,7 +165,7 @@ describe("askBefore — signed in", () => {
     act(() => result.current.askBefore(action));
     rerender();
     expect(action).not.toHaveBeenCalled();
-    expect(result.current.gate.shouldAsk).toBe(true);
+    expect(result.current.asks).toBe(true);
   });
 
   it("an account not yet set up runs at once (onboarding is where it answers)", () => {
