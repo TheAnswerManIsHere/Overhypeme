@@ -58,6 +58,8 @@ export function WelcomePanel(props: {
   signInHref: string | null;
   /** Each name change, for callers that keep a draft of their own. */
   onDraft?: (name: string) => void;
+  /** The visitor's own pick of pronouns, for the same callers. */
+  onPickPronouns?: (pronouns: string) => void;
 }) {
   const { ids } = props;
   const [line] = useState(() => WELCOME_LINES[Math.floor(Math.random() * WELCOME_LINES.length)]!);
@@ -130,6 +132,7 @@ export function WelcomePanel(props: {
           onChange={(v) => {
             pickedRef.current = true;
             setDraftPronouns(v);
+            props.onPickPronouns?.(v);
           }}
         />
       </div>

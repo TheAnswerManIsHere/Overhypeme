@@ -52,8 +52,10 @@ export function WelcomeModal() {
   const [open, setOpen] = useState(false);
   const [draftName, setDraftName] = useState(name || "");
   const [draftPronouns, setDraftPronouns] = useState(pronouns);
+  // Pronouns are chosen: stored already, or picked here. Touched means picked here.
   const userChosenRef = useRef(false);
   const nameTouchedRef = useRef(false);
+  const pronounsTouchedRef = useRef(false);
   // The provider's latest values, so a sheet that opens after a delay, or is
   // already open, starts from what is stored now rather than from the render
   // that scheduled it (another tab can change either half meanwhile).
@@ -78,6 +80,7 @@ export function WelcomeModal() {
       setKnownName(!request && !!startName.trim());
       setDraftName(startName || "");
       nameTouchedRef.current = false;
+      pronounsTouchedRef.current = false;
       userChosenRef.current = pronounsSupplied && !!startName;
       setDraftPronouns(userChosenRef.current ? pronouns : (inferPronounsFromName(startName) ?? ""));
       setOpen(true);
@@ -86,8 +89,9 @@ export function WelcomeModal() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted]);
 
-  // While open, a half another tab stores fills any field the visitor has not
-  // touched here, so saving never writes this sheet's stale draft over it.
+  // While open, any field the visitor has not touched here follows another tab,
+  // a half it stores and a half it removes (#726) alike, so saving never writes
+  // this sheet's stale draft over either.
   // The panel takes its starting values when it mounts, so a change here remounts it.
   const [panelKey, setPanelKey] = useState(0);
   useEffect(() => {
@@ -98,6 +102,16 @@ export function WelcomeModal() {
       setKnownName(true);
       setDraftName(name);
       if (!userChosenRef.current) setDraftPronouns(inferPronounsFromName(name) ?? "");
+      changed = true;
+    }
+    if (!name.trim() && !nameTouchedRef.current && draftName) {
+      setKnownName(false);
+      setDraftName("");
+      changed = true;
+    }
+    if (!pronounsSupplied && userChosenRef.current && !pronounsTouchedRef.current) {
+      userChosenRef.current = false;
+      setDraftPronouns("");
       changed = true;
     }
     if (pronounsSupplied && !userChosenRef.current && name.trim() && pronouns !== draftPronouns) {
@@ -241,6 +255,11 @@ export function WelcomeModal() {
         onDraft={(v) => {
           nameTouchedRef.current = true;
           setDraftName(v);
+        }}
+        onPickPronouns={(v) => {
+          userChosenRef.current = true;
+          pronounsTouchedRef.current = true;
+          setDraftPronouns(v);
         }}
         onSave={handleSave}
         saving={saving}

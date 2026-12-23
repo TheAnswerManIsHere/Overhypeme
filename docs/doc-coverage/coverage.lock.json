@@ -2312,7 +2312,7 @@
       "sources": {
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "383ca8b695fe89b866064e1b08d3a6bc4a0376b1f81151b27cac9ea2ea5ece61",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
-        "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal": "f908675d1e8d61942968d7ca7a15581e07bcde33ed472efc845eab769bb5aa89",
+        "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal": "0cb92320de41841fd00b40db669c02a77296cbe0b115843515ec41b5eb2961ed",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "a9f56251714e35c564161733244846de6024b7638489b45c38a6d41f43a08e43",
         "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "f44eb0f391c1c65afd1fd842527db30b1d98c2422e16388525ae8d7fa6fae049",
         "artifacts/overhype-me/src/components/welcome-prototype/welcomeIdentity.ts": "78dc0644ccaf87f24f65ce2262caba14fc1f96607b438cb489d4f558104e632a",
