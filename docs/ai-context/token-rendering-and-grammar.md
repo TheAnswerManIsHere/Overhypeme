@@ -218,7 +218,9 @@ never drift.
 The authoritative server-side `hasPronouns` detector for storage is
 `hasFactPronounMarkersForStorage` (same module) — it must NOT treat `{NAME}` or
 `{NAME_POSSESSIVE}` alone as pronoun-bearing. Do not import the frontend
-`hasPronouns` from `render-fact.ts` (that one is client-oriented).
+`wordsChangeWithPronouns` from `render-fact.ts` (that one compares the
+rendered words, so `{can|can}` counts as no change; the frontend asks it
+whether a fact needs pronouns at all).
 
 Stored rows created under the old contract were repaired by one-off backfill
 scripts (name pairs, subject contractions, verb conjugation, identical branches,
