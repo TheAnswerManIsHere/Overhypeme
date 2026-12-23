@@ -525,6 +525,13 @@
         "csp-auth"
       ]
     },
+    "oneFactAtATime.spec.ts": {
+      "lane": "serial",
+      "reason": "Prototype checks (Issue #2202) of real wheel and touch timing, like factsPhone.spec.ts: other work on the CPU fails them.",
+      "jobs": [
+        "facts-phone"
+      ]
+    },
     "photoUpload.spec.ts": {
       "lane": "parallel",
       "reason": "Runs in the storage-double environment, never in these jobs (docs/tests/TESTING.md, the storage double); its tests change its worker's own free account's photos and run in order on one worker.",
