@@ -7,11 +7,13 @@
  */
 import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { VoiceLine } from "@/components/VoiceLine";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { AlertCircle, UserX } from "lucide-react";
+import { AlertCircle, ArrowLeft, UserX } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { useDeadEndScreen } from "@/hooks/use-identity-gate";
 import { Layout } from "@/components/layout/Layout";
 import { UserAvatar } from "@/components/UserAvatar";
 import { LegendaryMark } from "@/components/creators/LegendaryMark";
@@ -42,6 +44,12 @@ function memberSince(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
+/** The page when there is no creator to show: a dead end, so nothing asks for a name over it (W1, Issue #1566). */
+function CreatorDeadEnd({ testId, children }: { testId: string; children: ReactNode }) {
+  useDeadEndScreen();
+  return <Layout><div className="mx-auto mt-20 max-w-xl p-8 text-center" data-testid={testId}>{children}</div></Layout>;
+}
+
 export default function CreatorPage() {
   const params = useParams<{ handle: string }>();
   const handle = (params.handle ?? "").toLowerCase();
@@ -65,25 +73,23 @@ export default function CreatorPage() {
   }
   if (query.isError) {
     return (
-      <Layout>
-        <div className="mx-auto mt-20 max-w-xl p-8 text-center" data-testid="creator-error">
-          <AlertCircle className="mx-auto mb-4 h-12 w-12 text-destructive" />
-          <h1 className="font-display text-3xl uppercase">This page didn't load</h1>
-          <button type="button" className="mt-4 underline" onClick={() => void query.refetch()}>Try again</button>
-        </div>
-      </Layout>
+      <CreatorDeadEnd testId="creator-error">
+        <AlertCircle className="mx-auto mb-4 h-12 w-12 text-destructive" />
+        <h1 className="font-display text-3xl uppercase">This page didn't load</h1>
+        <button type="button" className="mt-4 underline" onClick={() => void query.refetch()}>Try again</button>
+      </CreatorDeadEnd>
     );
   }
   if (query.data?.kind !== "creator") {
     return (
-      <Layout>
-        <div className="mx-auto mt-20 max-w-xl p-8 text-center" data-testid="creator-not-found">
-          <UserX className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-          <h1 className="font-display text-3xl uppercase">Page not found</h1>
-          <p className="mt-2 text-sm text-muted-foreground"><VoiceLine k="creatorNotFound" values={{ handle }} /></p>
-          <Link href="/" className="mt-4 inline-block underline">Back to the facts</Link>
-        </div>
-      </Layout>
+      <CreatorDeadEnd testId="creator-not-found">
+        <UserX className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+        <h1 className="font-display text-3xl uppercase">Page not found</h1>
+        <p className="mt-2 text-sm text-muted-foreground"><VoiceLine k="creatorNotFound" values={{ handle }} /></p>
+        <Link href="/" className="mt-6 inline-block">
+          <Button variant="outline" className="gap-2"><ArrowLeft className="w-4 h-4" /> Back to the facts</Button>
+        </Link>
+      </CreatorDeadEnd>
     );
   }
   return <CreatorView creator={query.data.creator} />;
