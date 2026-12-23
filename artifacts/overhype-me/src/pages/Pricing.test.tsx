@@ -255,13 +255,13 @@ describe("Pricing — the signed-in account", () => {
     ["admin-granted", { appSubscription: null, subscription: null, isLifetime: false }, "Legendary"],
   ];
   for (const [name, body, label] of legendaryCases) {
-    it(`Legendary, ${name}: reads "${label}", offers Manage membership, and is not told Free is its plan`, async () => {
+    it(`Legendary, ${name}: reads "${label}", offers Manage, and is not told Free is its plan`, async () => {
       signIn("legendary");
       routes["/api/member-pictures"] = { body: { credits: 12 } };
       routes["/api/stripe/subscription"] = { body };
       render(<Pricing />);
       await waitFor(() => expect(screen.getByTestId("pricing-account-membership").textContent).toBe(`Membership: ${label}`));
-      expect(screen.getByTestId("pricing-manage-membership")).toBeTruthy();
+      expect(screen.getByTestId("pricing-manage-membership").textContent).toBe("Manage");
       expect(screen.queryByTestId("pricing-join")).toBeNull();
       expect(screen.queryByTestId("pricing-free-current")).toBeNull();
       expect(document.body.textContent).not.toMatch(/renew/i);

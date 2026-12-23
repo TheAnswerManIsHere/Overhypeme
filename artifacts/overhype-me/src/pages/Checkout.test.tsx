@@ -321,7 +321,8 @@ describe("the checkout page", () => {
     routes[attemptUrl("price_y")] = [{ status: 500, body: {} }, { body: { state: "none", kind: "membership" } }];
     routes["/api/stripe/checkout"] = { body: { state: "open", clientSecret: "cs_1_secret_a", sessionId: "cs_1", summary: MEMBERSHIP_SUMMARY } };
     render(<Checkout />);
-    await screen.findByTestId("checkout-failed");
+    // Walk item W29, Issue #1566: the sentence and the link never both say "Try again".
+    expect((await screen.findByTestId("checkout-failed")).textContent).toBe("Checkout couldn't load. Reload checkout");
     fireEvent.click(screen.getByTestId("checkout-retry"));
     expect(await screen.findByTestId("checkout-stripe-form")).toBeTruthy();
   });

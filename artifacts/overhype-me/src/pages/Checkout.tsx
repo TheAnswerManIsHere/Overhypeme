@@ -218,14 +218,14 @@ export default function Checkout() {
   // resumes the same purchase. A visitor is sent to sign in first (above), and gets theirs on return:
   // writing one now would replace that navigation.
   useEffect(() => { if (isAuthenticated && !attemptId) freshAttempt(); }, [isAuthenticated, attemptId, freshAttempt]);
-  // Try again re-runs whatever failed: the key request, the form, the attempt.
+  // Reload checkout re-runs whatever failed: the key request, the form, the attempt.
   const retry = (
     <button
       type="button"
       className="font-semibold underline underline-offset-2"
       onClick={() => { if (publishable.failed) publishable.retry(); setFormFailed(false); setView({ state: "loading" }); resolve(); }}
       data-testid="checkout-retry"
-    >Try again</button>
+    >Reload checkout</button>
   );
 
   let body: React.ReactNode;

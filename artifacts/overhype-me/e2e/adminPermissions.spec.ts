@@ -523,7 +523,7 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
       await page.getByPlaceholder(/When David does pushups/).fill("Free Tester out-lifted a crane with one hand.");
       await page.getByRole("button", { name: /Preview/ }).click();
       const submitted = page.waitForResponse((r) => r.url().endsWith("/api/facts/submit-review") && r.request().method() === "POST");
-      await page.getByRole("button", { name: /Looks Great — Submit/ }).click();
+      await page.getByTestId("submit-fact").click();
       const submitRes = await submitted;
       if (submitRes.ok()) reviewId = Number((await submitRes.json()).reviewId);
       await expect(page.getByRole("heading", { name: "You're Done!" }), "PR242 step 1: a normal submission shows the confirmation").toBeVisible();
