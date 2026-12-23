@@ -5,8 +5,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { HypiumCoin } from "@/components/ui/HypiumCoin";
 import { HY, HYPIUM, HYPIUM_PACK, hy } from "@/lib/creditWord";
-import { Link } from "wouter";
-import { Check, Loader2, Lock } from "lucide-react";
+import { Link, useSearch } from "wouter";
+import { ArrowLeft, Check, Loader2, Lock } from "lucide-react";
 import { signupHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -18,6 +18,7 @@ import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
 import { LEGENDARY_GIST, LEGENDARY_GIST_TAIL, LEGENDARY_PERKS, LEGENDARY_REDO_SHORT } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
+import { returnFromSearch } from "@/lib/pricingRoute";
 import { formatDollars, packMultipleWords, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
@@ -167,6 +168,10 @@ function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyP
 export default function Pricing() {
   const { isAuthenticated } = useAuth();
   useCreditsLanding();
+  // The page they came from inside the app; null when Pricing was opened on its own.
+  // Read from the address bar: the router's own copy is decoded, which would split a nested address.
+  useSearch();
+  const from = returnFromSearch(window.location.search);
   const { catalogue, retry } = useCatalogue();
   const pack = usePackCheckout();
   const account = useAccountSummary(pack.confirming.state === "done" ? pack.confirming.balance : undefined);
@@ -209,9 +214,16 @@ export default function Pricing() {
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 md:px-8 md:pt-10" data-testid="pricing-page">
         {/* ── Hero ─────────────────────────────────────────────────────── */}
         <header data-testid="pricing-hero">
-          <h1 className="font-display text-[36px] uppercase leading-[0.95] tracking-tight md:text-[64px]">
-            Keep <span className="text-primary">Overhyping.</span>
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h1 className="font-display text-[36px] uppercase leading-[0.95] tracking-tight md:text-[64px]">
+              Keep <span className="text-primary">Overhyping.</span>
+            </h1>
+            {from && (
+              <Link href={from} className="inline-flex items-center gap-1 py-1 text-[13px] font-semibold text-primary underline underline-offset-2 hover:text-foreground md:text-sm" data-testid="pricing-back">
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Back to what you were doing
+              </Link>
+            )}
+          </div>
           <p className="mt-2 max-w-2xl text-[13px] leading-snug text-muted-foreground md:text-base">
             An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. {hy(1)} makes one Overhype,{" "}
             <span className="font-semibold text-foreground" data-testid="pricing-free-line">and your first one is free.</span>

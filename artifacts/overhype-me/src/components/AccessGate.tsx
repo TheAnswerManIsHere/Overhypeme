@@ -7,6 +7,7 @@ import { Lock } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { accountHrefFrom, accountHrefHere } from "@/lib/account-entry";
 import { Button } from "@/components/ui/Button";
+import { pricingHrefHere } from "@/lib/pricingRoute";
 import { cn } from "@/lib/utils";
 
 export interface AccessGateProps {
@@ -68,7 +69,7 @@ export function AccessGate({
     const actionLabel =
       reason === "login" ? "Sign up or sign in" : "Go Legendary";
     const actionHref =
-      reason === "login" ? loginHref(returnTo) : "/pricing";
+      reason === "login" ? loginHref(returnTo) : pricingHrefHere();
 
     return (
       <div className={cn("max-w-2xl mx-auto px-4 py-24 text-center", className)}>
@@ -110,7 +111,7 @@ export function AccessGate({
       ? "Sign in to access this feature."
       : "This feature is exclusive to Legendary members.";
   const actionLabel = reason === "login" ? "Sign up or sign in" : "Go Legendary";
-  const actionHref = reason === "login" ? loginHref(returnTo) : "/pricing";
+  const actionHref = reason === "login" ? loginHref(returnTo) : pricingHrefHere();
 
   const innerBox = (
     <div

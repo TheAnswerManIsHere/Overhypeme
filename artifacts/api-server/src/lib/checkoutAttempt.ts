@@ -5,7 +5,7 @@
 import type Stripe from "stripe";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { stripeCheckoutRequestLedgerTable } from "@workspace/db/schema";
+import { creditPurchasesTable, stripeCheckoutRequestLedgerTable } from "@workspace/db/schema";
 import { isStripeResourceMissing, type StripeApi } from "./stripeApi.js";
 import { logger } from "./logger.js";
 import { creditPeriodOf, MEMBERSHIP_SNAPSHOT_KEYS, snapshotCredits } from "./credits/membership.js";
@@ -91,6 +91,29 @@ export function answerOf(read: Awaited<ReturnType<typeof readAttemptSession>>, s
     ...(read.session ? { kind: kindOfSession(read.session) } : {}),
     ...(state === "completed" ? { sessionId } : {}),
   };
+}
+
+/**
+ * Whether the Hypium a paid membership comes with has arrived, read from that
+ * purchase's own grant, which the paid-invoice webhook records under its
+ * invoice; never guessed from the balance, which other events move. Null when
+ * there is nothing to wait for (not a paid membership, or one sold with no
+ * Hypium) and when it cannot be read: an unread grant is not an outstanding one.
+ */
+export async function membershipHypium(userId: string, session: Stripe.Checkout.Session | null): Promise<"arrived" | "outstanding" | null> {
+  if (!session || kindOfSession(session) !== "membership" || stateOfSession(session) !== "completed") return null;
+  if (session.payment_status !== "paid" || !session.amount_total) return null;
+  const sold = Object.values(MEMBERSHIP_SNAPSHOT_KEYS).some((k) => (snapshotCredits(session.metadata?.[k.credits]) ?? 0) > 0);
+  const invoiceId = typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
+  if (!sold || !invoiceId) return null;
+  try {
+    const [grant] = await db.select({ id: creditPurchasesTable.id }).from(creditPurchasesTable)
+      .where(and(eq(creditPurchasesTable.userId, userId), eq(creditPurchasesTable.invoiceId, invoiceId))).limit(1);
+    return grant ? "arrived" : "outstanding";
+  } catch (err) {
+    logger.warn({ err, userId, invoiceId }, "checkout attempt: the membership's Hypium could not be read");
+    return null;
+  }
 }
 
 /** The order summary: what is being bought, as the server validated and froze it. The amount comes from Stripe's live session on the page. */

@@ -69,8 +69,12 @@ deep spec for the mechanics.)
 
 Buying Legendary, or a Hypium pack, happens on Overhype.me's own checkout
 page, with Stripe's card form embedded in it — pick a plan (monthly or
-annual), pay without leaving the site, land on the profile page as Legendary
-(a pack lands on Pricing with its Hypium).
+annual), pay without leaving the site, and end back on the page you came
+from, told what you bought and with the locked feature ready to use. Looking
+at Pricing and not buying leads back there too, by *Back to what you were
+doing*. Opened on its own, Pricing ends a membership on the profile page and a
+pack on Pricing. If a new membership's Hypium is still on its way, the
+Overhype page says so and updates by itself when it arrives.
 Legendary for Life is no longer sold; a lifetime purchase made before that,
 and a lifetime grant from an admin, keep counting exactly as before. From
 there:

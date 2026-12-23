@@ -2,12 +2,11 @@
  * @purpose The header's Hypium chip (#1502, plan PLAN_PRICING_ENTRY_POINTS.md): a signed-in visitor's Hypium balance beside the avatar, on phone and desktop, and the standing way to buy more — it opens the Hypium pack on the pricing page. It is a link in every state; while the balance is loading or unreadable it shows no number, so an unknown balance never reads as zero. It shares the Credits card's read, so a spend or a purchase refreshes both, and re-reads on the card's interval while on screen.
  * @subsystem membership
  */
-import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { HypiumCoin } from "@/components/ui/HypiumCoin";
 import { CREDITS_REFRESH_MS, creditStatementQuery } from "@/components/account/creditsQuery";
 import { HY, HYPIUM } from "@/lib/creditWord";
-import { CREDITS_HREF } from "@/lib/creditsLanding";
+import { PricingLink } from "@/components/pricing/PricingLink";
 
 /** A balance as the chip writes it: whole, with a true minus sign when below zero. */
 export function chipBalance(n: number): string {
@@ -24,8 +23,8 @@ export function CreditsChip() {
     : `Your ${HYPIUM}. Get more ${HYPIUM}`;
 
   return (
-    <Link
-      href={CREDITS_HREF}
+    <PricingLink
+      pack
       aria-label={label}
       title={label}
       data-testid="nav-credits-chip"
@@ -38,6 +37,6 @@ export function CreditsChip() {
       ) : q.isError ? null : (
         <span className="h-3 w-4 animate-pulse rounded-sm bg-muted" aria-hidden="true" />
       )}
-    </Link>
+    </PricingLink>
   );
 }

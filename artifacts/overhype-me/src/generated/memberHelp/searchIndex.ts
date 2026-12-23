@@ -416,7 +416,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "should-i-buy-a-hypium-pack-or-go-legendary",
     "sectionTitle": "Should I buy a Hypium pack or go Legendary?",
-    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. You can buy several packs in one payment: choose how many on the checkout page, beside the total. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Each Hypium pack gives 10 Hy. Prices and the Hypium in each offer are shown on the pricing page . Payments are handled securely by Stripe."
+    "text": "Should I buy a Hypium pack or go Legendary? A Hypium pack is bought once, with no subscription. You can buy several packs in one payment: choose how many on the checkout page, beside the total. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. When you've paid, you're back on the page you came from. Each Hypium pack gives 10 Hy. Prices and the Hypium in each offer are shown on the pricing page . Payments are handled securely by Stripe."
   },
   {
     "doc": "hypium-and-membership",

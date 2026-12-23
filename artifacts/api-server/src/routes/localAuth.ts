@@ -384,7 +384,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
 const GENERIC_RESET_MESSAGE = "If an account with that email exists and has a local password, you will receive a reset link shortly.";
 
 router.post("/auth/forgot-password", async (req: Request, res: Response) => {
-  const { email } = req.body as { email?: string };
+  const { email, continue: continuation } = req.body as { email?: string; continue?: unknown };
   const ip = ipFromRequest(req);
 
   const forgotLimit = await checkSharedRateLimit(
@@ -420,7 +420,7 @@ router.post("/auth/forgot-password", async (req: Request, res: Response) => {
     return;
   }
 
-  await db.transaction((tx) => queuePasswordResetEmail(tx, user.id, user.email!));
+  await db.transaction((tx) => queuePasswordResetEmail(tx, user.id, user.email!, continuation));
 
   res.status(200).json({ message: GENERIC_RESET_MESSAGE });
 });

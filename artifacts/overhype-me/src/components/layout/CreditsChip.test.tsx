@@ -26,7 +26,7 @@ describe("CreditsChip", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     renderChip();
     const chip = screen.getByTestId("nav-credits-chip");
-    expect(chip.getAttribute("href")).toBe("/pricing#credits");
+    expect(chip.getAttribute("href")).toBe("/pricing?from=%2F#credits");
     expect(chip.getAttribute("data-state")).toBe("loading");
     expect(chip.textContent).not.toMatch(/\d/);
     expect(screen.queryByTestId("nav-credits-balance")).toBeNull();
@@ -37,7 +37,7 @@ describe("CreditsChip", () => {
     renderChip();
     const chip = screen.getByTestId("nav-credits-chip");
     await waitFor(() => expect(chip.getAttribute("data-state")).toBe("failed"));
-    expect(chip.getAttribute("href")).toBe("/pricing#credits");
+    expect(chip.getAttribute("href")).toBe("/pricing?from=%2F#credits");
     expect(chip.textContent).not.toMatch(/\d/);
     expect(chip.getAttribute("aria-label")).toBe("Your Hypium. Get more Hypium");
   });
