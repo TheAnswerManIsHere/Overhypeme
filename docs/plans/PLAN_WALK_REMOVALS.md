@@ -2,16 +2,6 @@
 
 Acceptance lock: required
 
-## Amendment 1: the old pictures are archived, not deleted (David, 2026-12-23)
-
-Asked for the go-ahead to delete them, David said: *"I'd actually like to keep these for posterity. Please move them into an archive folder that we can easily offload from production to some other storage once we're ready."* This wins over the text below wherever it says the old pictures are deleted for good.
-
-- **First, the archive.** Every `reference` and `generic` picture, those a meme needs included, is copied byte for byte into the private folder `_archive/old-ai-pictures/`, with a manifest that says what each was. No route serves it.
-- **Then increment 2 as designed.** The same pictures leave their old places, by the same rule and the same migration. PI-5 stands for the site: the owner can no longer list or open one, and its file is gone from where it was. The only copy kept is the archive's.
-- **The migration does not run on a shared database** until the archive there is complete and checked: as many pictures archived as that database holds, none failed. This replaces the second go-ahead to delete, since nothing is lost.
-- **Production** holds none of these pictures today. Its count is still read before its next publish; if it holds one, it is archived first.
-- **Account deletion** does not reach the archive. The manifest names each picture's owner, so theirs can be removed by hand.
-
 ## Summary for David
 
 **Problem.** Members still meet a CAPTCHA when they comment, and skipping it is sold as a Legendary perk. Your Library still has an "AI Reference Backgrounds" section left over from a retired feature, with the old pictures behind it.

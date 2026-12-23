@@ -1,11 +1,10 @@
 -- The old AI pictures leave the site, except the ones a meme needs, and so does the
 -- retired CAPTCHA perk's settings row (W24 and W32 of David's walk; plan
--- docs/plans/PLAN_WALK_REMOVALS.md, approved by David 2026-12-22, amended
--- 2026-12-23; Issue #1566).
+-- docs/plans/PLAN_WALK_REMOVALS.md, approved by David 2026-12-22; Issue #1566).
 -- DATA ONLY, no DDL. DESTRUCTIVE ON PURPOSE. David is keeping these pictures: it
 -- runs on a shared database only once api-server
 -- scripts/archive-old-ai-pictures.ts has copied every one it holds into the
--- archive folder and checked it (the plan, amendment 1).
+-- archive folder and checked it (decisions.md, 2026-12-23).
 --
 -- An old AI picture is a user_ai_images row of image_type 'reference' or
 -- 'generic', made by styling that launch Phase 4 retired. Overhypes

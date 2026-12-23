@@ -2,8 +2,7 @@
   "feature": "walk-removals",
   "plan": "docs/plans/PLAN_WALK_REMOVALS.md",
   "digests": [
-    "844bfde6465c723d311869514372796b9e59acd0188f25730c3b796b5567d27a",
-    "382d5f1cce510647ec6d26419ded286fb3f5e0413878c3add53a4a0dd190fec1"
+    "844bfde6465c723d311869514372796b9e59acd0188f25730c3b796b5567d27a"
   ],
   "builtThrough": 2,
   "helpers": [

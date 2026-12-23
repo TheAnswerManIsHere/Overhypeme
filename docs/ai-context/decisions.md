@@ -20,7 +20,7 @@
 - **On Claude's recommendation:** those few are copied too, so the folder is the whole set; a manifest says what each file was.
 - **Accepted:** the rows cannot be brought back, though the manifest keeps what they said. Account deletion does not reach the archive; the manifest names each picture's owner, so it can be done by hand. The unread old fact gallery lists (`facts.ai_meme_images`), and files only they name, are left as they are.
 - **Also removed:** the settings row of the retired "no CAPTCHA when you comment" perk (W32).
-- **Reference:** [`PLAN_WALK_REMOVALS.md`](../plans/PLAN_WALK_REMOVALS.md), amendment 1; migration `0248_old_ai_pictures`; `artifacts/api-server/src/lib/pictureArchive.ts`; [`media-backup-and-restore.md`](../engineering/media-backup-and-restore.md), *The archive folder*.
+- **Reference:** [`PLAN_WALK_REMOVALS.md`](../plans/PLAN_WALK_REMOVALS.md), which this entry wins over where it says the pictures are deleted for good; migration `0248_old_ai_pictures`; `artifacts/api-server/src/lib/pictureArchive.ts`; [`media-backup-and-restore.md`](../engineering/media-backup-and-restore.md), *The archive folder*.
 - **Revisit if:** the archive moves to other storage, a member in it asks for their pictures to go, or the unread gallery column is dropped.
 
 ### 2026-12-22 · Nobody signed in meets a CAPTCHA (Issue #1566, walk item W32)
