@@ -190,7 +190,7 @@ to leave working. A release that knowingly broke that rule (pre-Seed
 latitude) says so on its workstream issue's *Publish order* line, and its way
 back is route 3, not this one.
 
-**One behaviour a revert cannot take back: list-email consent** (launch
+**Two behaviours a revert cannot take back. The first: list-email consent** (launch
 Phase 12, increment 1; plan `PLAN_PHASE12_EMAIL_AND_LIST.md`, *Rollback*).
 From that release on, members can unsubscribe, and a release older than it
 sends Fact of the Day whatever they chose. The migrations are additive, so a
@@ -207,6 +207,20 @@ the daily sender:
 2. **The old release's daily send is stopped**: its period mark for the day
    is written (or the deployment stays paused) until the forward fix is
    published, so its producer queues nothing new.
+
+**The other: a child-safety case with two files** (Issue #2029, migration
+0248). A release older than that one knows a case's first file only. Its daily
+run would delete that file, call the case deleted, and let the reported item's
+original be destroyed; a case filed long ago that has since gained a file can
+be due at once. So forward repair is the rule once any case holds two files.
+If an older release must run on production, first, before its daily run:
+
+1. **Any missing report row is recovered** (the daily run's
+   `child-safety-recovery`), since a hold lives on that row.
+2. **A hold is placed on every case the query in migration 0248's header
+   returns.** A hold already there, and its reason, is left alone.
+3. **No evidence is handed over** while the older release runs. The holds come
+   off once a compatible release is back and each case's files are checked.
 
 Replit's help pages describe redeploying an earlier publish from the history
 list. That control has not been seen on screen (the history row showed no
