@@ -14,8 +14,9 @@ import { expect as baseExpect, obligation, test } from "./fixture";
 import { factDetail, factSummary, json, memeDetail, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
 import { seedIdentity } from "../helpers/identity";
+import { navigateInApp, startSentryFeedback } from "../helpers/sentryFeedback";
 import {
-  COMPUTER, FACT, PAGES, PHONE, SIDEWAYS, SMALL_PHONE, SOON, closePage, expectCueAllAlong, expectCues, gag, makeIt, makeMeme, memePage, open, overhypePage, pageY,
+  COMPUTER, FACT, PAGES, PHONE, SIDEWAYS, SMALL_PHONE, SOON, closePage, expectCueAllAlong, expectCues, footCue, gag, makeIt, makeMeme, memePage, open, overhypePage, pageY,
   picture, preview, scrollerOf, serveMaking, signIn, swipe, swipeAt, tappableAcross, toFoot,
 } from "./makingPagesKit";
 
@@ -48,13 +49,13 @@ test("a member's row, panel, list and dialog show a fade and an arrow exactly wh
     // A row: the Library's tabs.
     await page.goto("/library");
     const tabs = page.getByRole("button", { name: /my overhypes/i }).first();
-    await expectCueAllAlong(await scrollerOf(tabs, "x"), "x", "the Library's tabs");
+    await expectCueAllAlong(page, await scrollerOf(tabs, "x"), "x", "the Library's tabs");
     // A panel: help, over a page.
     await page.goto("/support");
     await id(page, "member-help-control").click();
     const help = id(page, "member-help-scroll");
     await expect(help).toBeVisible();
-    await expectCueAllAlong(await scrollerOf(help.locator(":scope *").first(), "y"), "y", "the help panel");
+    await expectCueAllAlong(page, await scrollerOf(help.locator(":scope *").first(), "y"), "y", "the help panel");
     // A list that fills and empties while it is open.
     await page.goto("/search");
     const box = page.getByRole("main").getByRole("combobox");
@@ -62,21 +63,35 @@ test("a member's row, panel, list and dialog show a fade and an arrow exactly wh
     const rows = id(page, "suggestion-facts");
     await expect(rows).toHaveCount(1);
     await expect(page.locator("[data-scroll-cue]").filter({ visible: true }), "one suggestion: nothing more to show").toHaveCount(0);
+    // As short as a phone's screen is with its keyboard up.
+    await page.setViewportSize({ width: PHONE.width, height: 480 });
     await box.fill("many");
     await expect.poll(() => rows.count()).toBeGreaterThan(5);
     const list = await scrollerOf(rows.first(), "y");
-    await expectCues(list, ["bottom"], "the suggestions once there are many");
-    await expectCueAllAlong(list, "y", "the suggestions");
+    await expectCues(page, list, ["bottom"], "the suggestions once there are many");
+    await expectCueAllAlong(page, list, "y", "the suggestions");
     await box.fill("one");
     await expect(rows).toHaveCount(1);
-    await expectCues(list, [], "the suggestions back to one");
+    await expectCues(page, list, [], "the suggestions back to one");
     // A dialog taller than the screen.
     await page.setViewportSize(SIDEWAYS);
     await page.goto(`/facts/${FACT}`);
     await page.getByTitle("Share").first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expectCueAllAlong(await scrollerOf(dialog.getByRole("button").first(), "y"), "y", "the share dialog");
+    await expectCueAllAlong(page, await scrollerOf(dialog.getByRole("button").first(), "y"), "y", "the share dialog");
+  });
+});
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1280, height: 600 }, hasTouch: false, isMobile: false });
+  test("the help panel shows the same cue on a computer", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/support");
+    await id(page, "member-help-control").click();
+    const help = id(page, "member-help-scroll");
+    await expect(help).toBeVisible();
+    await obligation("PI-1", async () => expectCueAllAlong(page, await scrollerOf(help.locator(":scope *").first(), "y"), "y", "the help panel"));
   });
 });
 
@@ -89,7 +104,7 @@ test("an admin table wider than its screen shows the same cue", async ({ page })
   await expect(grid).toBeVisible();
   // Wider than the screen whatever the grid holds today.
   await page.addStyleTag({ content: '[aria-label="Feature permission grid"] table { min-width: 1400px !important; }' });
-  await obligation("PI-1", async () => expectCueAllAlong(await scrollerOf(grid.locator("table"), "x"), "x", "the permission grid"));
+  await obligation("PI-1", async () => expectCueAllAlong(page, await scrollerOf(grid.locator("table"), "x"), "x", "the permission grid"));
 });
 
 test("the My photos row in both making pages and Profile's photo row show the cue on a phone, and only when there are more", async ({ page }) => {
@@ -100,18 +115,18 @@ test("the My photos row in both making pages and Profile's photo row show the cu
     for (const { name, address } of PAGES) {
       stubs.set({ photos: FIVE_PHOTOS });
       await page.goto(address);
-      await expectCueAllAlong(await scrollerOf(photo(page), "x"), "x", `My photos in ${name}`);
+      await expectCueAllAlong(page, await scrollerOf(photo(page), "x"), "x", `My photos in ${name}`);
       stubs.set({ photos: [[800, 1200]] });
       await page.goto(address);
       await expect(photo(page)).toBeVisible();
       const row = await photo(page).evaluateHandle((el) => el.parentElement as HTMLElement);
-      await expectCues(row, [], `one photo in ${name}`);
+      await expectCues(page, row, [], `one photo in ${name}`);
     }
     stubs.set({ photos: [...FIVE_PHOTOS, ...FIVE_PHOTOS] });
     await page.goto("/profile");
     const uploads = page.getByRole("button", { name: /use as profile photo/i }).or(page.getByTitle("Use as profile photo"));
     await expect(uploads.first()).toBeVisible();
-    await expectCueAllAlong(await scrollerOf(uploads.first(), "x"), "x", "Profile's photo row");
+    await expectCueAllAlong(page, await scrollerOf(uploads.first(), "x"), "x", "Profile's photo row");
   });
 });
 
@@ -144,25 +159,41 @@ const innerScrollers = (page: Page) => page.evaluate(() => [...document.querySel
   return /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight - el.clientHeight > 1 && el.getClientRects().length > 0;
 }).map((el) => el.dataset["testid"] ?? el.className));
 
-const siteChrome = (page: Page) => page.locator('[data-phone-header], [data-bottom-nav], [data-testid="footer-pricing"], nav[aria-label="Primary"]').filter({ visible: true });
+/** The site's own furniture: its header (a phone's or a computer's), its tab bar or navigation row, and its footer. */
+const FURNITURE = [
+  ["the header", "[data-phone-header], nav[data-sticky-nav]"],
+  ["the tab bar or navigation row", "[data-bottom-nav], div[data-sticky-nav]"],
+  ["the footer", '[data-testid="footer-pricing"]'],
+] as const;
+async function furniture(page: Page, there: boolean, where: string): Promise<void> {
+  for (const [what, selector] of FURNITURE) await expect(page.locator(selector).filter({ visible: true }), `${where}: ${what} is ${there ? "there" : "not there"}`).toHaveCount(there ? 1 : 0);
+}
 
 test("each making page has one scroll, the page's own, with none of the fact page or the site's header, tab bar and footer", async ({ page }) => {
   test.setTimeout(150_000);
   await signIn(page);
   const stubs = await serveMaking(page, { photos: FIVE_PHOTOS });
-  await page.goto(`/facts/${FACT}`);
-  await expect(siteChrome(page).first(), "the fact page has the site's own furniture").toBeVisible();
+  for (const screen of [PHONE, COMPUTER]) {
+    await page.setViewportSize(screen);
+    await page.goto(`/facts/${FACT}`);
+    await furniture(page, true, `the fact page at ${screen.width}`);
+  }
   await obligation("PI-3", async () => {
     for (const { name, address } of PAGES) {
       for (const screen of [PHONE, COMPUTER]) {
         await page.setViewportSize(screen);
         stubs.asked.length = 0;
         await open(page, address);
-        await expect(siteChrome(page), `${name}: no site header, tab bar or footer`).toHaveCount(0);
+        await furniture(page, false, `${name} at ${screen.width}`);
         await page.waitForTimeout(1_500); // the fact page starts its own reads when idle
         expect(stubs.asked.filter((a) => /\/(memes|related|comments)\?/.test(a)), `${name}: nothing of the fact page runs`).toEqual([]);
         await expect(id(page, "hero-fact-card"), `${name}: no fact card behind it`).toHaveCount(0);
-        if (screen !== PHONE) continue;
+        if (screen === COMPUTER) {
+          await closePage(page).click();
+          await expect(page).toHaveURL(new RegExp(`/facts/${FACT}$`));
+          await furniture(page, true, `the fact page, from ${name}`);
+          continue;
+        }
         expect(await innerScrollers(page), `${name}: nothing else scrolls up and down`).toEqual([]);
         await toFoot(page);
         const foot = await pageY(page);
@@ -172,8 +203,6 @@ test("each making page has one scroll, the page's own, with none of the fact pag
       }
       await page.setViewportSize(PHONE);
     }
-    await page.goto(`/facts/${FACT}`);
-    await expect(siteChrome(page).first(), "and they are back on the fact page").toBeVisible();
   });
 });
 
@@ -195,6 +224,12 @@ test("in the meme builder a swipe up or down moves the page even when it starts 
     await swipe(page, track, -220, { x: at });
     await expect.poll(() => pageY(page), "a swipe on the slider scrolls the page").toBeLessThan(from - 100);
     await expect(slider, "and leaves the slider alone").toHaveAttribute("aria-valuenow", was!);
+    // And the other way.
+    await slider.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
+    const higher = await pageY(page);
+    await swipe(page, track, 160, { x: at });
+    await expect.poll(() => pageY(page), "up as well as down").toBeGreaterThan(higher + 60);
+    await expect(slider).toHaveAttribute("aria-valuenow", was!);
     // It is still a slider: a tap on its track moves it.
     await slider.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
     const t = await boxOf(track);
@@ -238,26 +273,22 @@ test("the top row, the preview and the make button stay put while everything els
       const visibility = await boxOf(id(page, "meme-visibility-public"));
       const watermark = await boxOf(id(page, "watermark-checkbox-input"));
       // More below: a fade and an arrow over the button.
-      const cue = page.locator('[data-scroll-cue="bottom"]').filter({ visible: true }).last();
-      await expect(cue, `${name}: there is more below`).toBeVisible();
-      const [c, b] = [await boxOf(cue), await boxOf(make(page))];
-      expect(c.y + c.height, "the arrow is over the button, not on it").toBeLessThanOrEqual(b.y + 1);
-      expect(b.y - (c.y + c.height), "and close to it").toBeLessThan(120);
+      await expect.poll(() => footCue(page, make(page)), `${name}: there is more below`).toEqual({ arrow: true, fade: true });
       await toFoot(page);
       const moved = await pageY(page);
       expect(moved).toBeGreaterThan(50);
       expect(await at(), `${name}: the locked parts have not moved`).toEqual(before);
       expect(Math.round((await boxOf(id(page, "meme-visibility-public"))).y), "Public or Private scrolls").toBeLessThan(Math.round(visibility.y));
       expect(Math.round((await boxOf(id(page, "watermark-checkbox-input"))).y), "the watermark scrolls").toBeLessThan(Math.round(watermark.y));
-      await expect.poll(async () => page.locator('[data-scroll-cue="bottom"]').evaluateAll((els, y) => els.filter((e) => e.checkVisibility({ opacityProperty: true }) && Math.abs(e.getBoundingClientRect().bottom - y) < 120).length, b.y), `${name}: no arrow at the end`).toBe(0);
+await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the end`).toEqual({ arrow: false, fade: false });
       // Every control, reached by Tab from the top, is between the locked parts, and has a name.
       if (meme) await adjustText(page).click();
       const roof = Math.max(...(await Promise.all(locked.filter((l) => l !== locked[1]).map((l) => boxOf(l)))).map((x) => x.y + x.height));
       const floor = (await boxOf(make(page))).y;
       await page.evaluate(() => { window.scrollTo(0, 0); (document.activeElement as HTMLElement | null)?.blur(); });
       const hidden: string[] = [];
-      let last = "";
-      for (let i = 0; i < 90; i += 1) {
+      const visited = new Set<string>();
+      for (let i = 0; i < 120; i += 1) {
         await page.keyboard.press("Tab");
         const f = await page.evaluate(() => {
           const el = document.activeElement as HTMLElement | null;
@@ -266,23 +297,25 @@ test("the top row, the preview and the make button stay put while everything els
           return { what: el.dataset["testid"] ?? el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40) ?? el.tagName, top: r.top, bottom: r.bottom, form: !!el.closest("main") };
         });
         if (!f) break;
-        last = f.what;
+        visited.add(f.what);
         const isLocked = await page.evaluate(() => { let n = document.activeElement; while (n && n !== document.body) { if (["fixed", "sticky"].includes(getComputedStyle(n).position)) return true; n = n.parentElement; } return false; });
         if (isLocked || !f.form) continue;
         if (f.top < roof - 1 || f.bottom > floor + 1) hidden.push(`${f.what} (${Math.round(f.top)} to ${Math.round(f.bottom)}, open space ${Math.round(roof)} to ${Math.round(floor)})`);
       }
-      expect(last, "Tab went somewhere").not.toBe("");
+      // Down the whole form, not a part of it.
+      for (const must of [meme ? "caption-who-me" : "ai-picture-who-me", "aspect-landscape", "meme-visibility-public", "watermark-checkbox-input"]) {
+        const there = [...visited].some((v) => v === must || (must === "aspect-landscape" && v.startsWith("aspect-")));
+        expect(there, `${name}: Tab reaches ${must} (it went: ${[...visited].join(", ")})`).toBe(true);
+      }
       expect(hidden, `${name}: controls under a locked part`).toEqual([]);
       if (meme) for (const label of [/split position/i, /font size/i, /top position/i, /bottom position/i]) {
-        const s = page.getByRole("slider", { name: label });
-        await expect(s, `the ${label.source} slider has its name`).toHaveCount(1);
-      }
-      if (meme) {
-        const size = page.getByRole("slider", { name: /font size/i });
-        const was = await size.getAttribute("aria-valuenow");
-        await size.focus();
-        await page.keyboard.press("ArrowLeft");
-        await expect(size, "and the keys still move it").not.toHaveAttribute("aria-valuenow", was!);
+        const slider = page.getByRole("slider", { name: label });
+        await expect(slider, `the ${label.source} slider has its name`).toHaveCount(1);
+        await slider.focus();
+        const was = Number(await slider.getAttribute("aria-valuenow"));
+        const down = was > Number(await slider.getAttribute("aria-valuemin"));
+        for (let k = 0; k < (label.source.startsWith("split") ? 600 : 3) && Math.round(Number(await slider.getAttribute("aria-valuenow"))) === Math.round(was); k += 1) await page.keyboard.press(label.source.startsWith("split") ? (down ? "PageDown" : "PageUp") : down ? "ArrowLeft" : "ArrowRight");
+        expect(Math.round(Number(await slider.getAttribute("aria-valuenow"))), `the keys move ${label.source}`).not.toBe(Math.round(was));
       }
     }
   });
@@ -355,20 +388,23 @@ test.describe("on a first visit", () => {
     await expect(id(page, "analytics-notice"), "the privacy notice is up").toBeVisible();
     await obligation("PI-8", async () => {
       for (const { name, address, make } of PAGES) {
-        await open(page, address);
+        // Monitoring is off here, and Report a Bug shows only with it: started, then into the page without a reload.
+        await page.goto(`/facts/${FACT}`);
+        await expect(id(page, "fact-make-meme")).toBeVisible();
+        await startSentryFeedback(page);
+        await navigateInApp(page, address);
+        await expect(make(page)).toBeEnabled();
         const row = await boxOf(closePage(page));
+        const bug = page.locator('button[aria-label="Report a Bug"]').filter({ visible: true });
         const chip = id(page, "nav-credits-chip").filter({ visible: true });
         const help = page.getByRole("button", { name: /^help/i }).filter({ visible: true });
-        for (const [what, control] of [["the balance", chip], ["Help", help]] as const) {
+        for (const [what, control] of [["the balance", chip], ["Help", help], ["Report a Bug", bug]] as const) {
           await expect(control, `${name}: ${what}`).toHaveCount(1);
           const b = await boxOf(control);
           expect(Math.abs(b.y + b.height / 2 - (row.y + row.height / 2)), `${name}: ${what} is level with X`).toBeLessThan(8);
           expect(b.x).toBeGreaterThanOrEqual(0);
           expect(b.x + b.width, `${name}: ${what} is left of X`).toBeLessThanOrEqual(row.x + 1);
         }
-        // Report a Bug is there whenever monitoring is on, which it is not here: its place is in the row.
-        const bug = page.locator('button[aria-label="Report a Bug"]');
-        await expect(bug).toHaveCount(1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), "nothing is wider than the phone").toBeLessThanOrEqual(SMALL_PHONE.width);
         expect(await tappableAcross(make(page)), `${name}: nothing covers the make button`).toBe(true);
         await help.click();
@@ -636,30 +672,40 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
 
 // ── MNC-8, MNC-10, MNC-11 ────────────────────────────────────────────
 
-test("two tabs keep their own meme and Overhype, and another fact starts clean", async ({ page }) => {
+test("two tabs keep their own name and photo, and going on to another fact without a reload carries neither", async ({ page }) => {
   test.setTimeout(90_000);
   const elsewhere = factDetail({ id: FACT + 1, text: "{NAME} parallel parked the moon.", canOverhype: true });
   await signIn(page);
-  await serveMaking(page, { facts: [elsewhere] });
+  await serveMaking(page, { facts: [elsewhere], photos: FIVE_PHOTOS });
   const two = await page.context().newPage();
-  await serveMaking(two, { facts: [elsewhere] });
+  await serveMaking(two, { facts: [elsewhere], photos: FIVE_PHOTOS });
+  const chosen = async (p: Page, n: number) => { await expect(photo(p, n), `photo ${n + 1} is the one chosen`).toHaveClass(/border-primary/); };
   await obligation("MNC-8", async () => {
     for (const { address } of PAGES) {
-      const [who, name] = address === memePage ? ["caption-who-someone", "caption-someone-name"] : ["ai-picture-who-someone", "ai-picture-someone-name"];
+      const [who, name, me] = address === memePage ? ["caption-who-someone", "caption-someone-name", "caption-who-me"] : ["ai-picture-who-someone", "ai-picture-someone-name", "ai-picture-who-me"];
       await page.goto(address);
       await two.goto(address);
-      await id(page, who).click();
-      await id(page, name).fill("Ana");
-      await id(two, who).click();
-      await id(two, name).fill("Bo");
+      for (const [p, words, n] of [[page, "Ana", 2], [two, "Bo", 3]] as const) {
+        await id(p, who).click();
+        await id(p, name).fill(words);
+        await photo(p, n).click();
+        await chosen(p, n);
+      }
       await page.waitForTimeout(600);
-      await page.reload();
-      await two.reload();
+      for (const p of [page, two]) await p.reload();
       await expect(id(page, name)).toHaveValue("Ana");
+      await chosen(page, 2);
       await expect(id(two, name)).toHaveValue("Bo");
-      await page.goto(address.replace(String(FACT), String(FACT + 1)));
-      await expect(id(page, address === memePage ? "caption-who-me" : "ai-picture-who-me")).toHaveAttribute("aria-checked", "true");
-      await expect(page.getByText("Ana", { exact: true })).toHaveCount(0);
+      await chosen(two, 3);
+      // Straight on to another fact: the same document, so nothing is wiped by loading.
+      await page.evaluate(() => { (window as unknown as { same: boolean }).same = true; });
+      await navigateInApp(page, address.replace(String(FACT), String(FACT + 1)));
+      await expect(id(page, me)).toHaveAttribute("aria-checked", "true");
+      expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same), "it was not a reload").toBe(true);
+      await expect(photo(page, 2)).toBeVisible();
+      await expect(photo(page, 2), "the other fact's photo is not chosen here").not.toHaveClass(/border-primary/);
+      await id(page, who).click();
+      await expect(id(page, name)).toHaveValue("");
     }
   });
 });
@@ -678,6 +724,7 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     }
     throw new Error(`Tab never reached ${what}`);
   };
+  const still = async (where: string) => expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && !(a.effect as KeyframeEffect | null)?.target?.closest?.(".animate-spin")).length), `${where}: nothing is moving`).toBe(0);
   await obligation("MNC-10", async () => {
     await open(page, memePage);
     const layouts = page.getByRole("radiogroup", { name: "Layout" });
@@ -689,12 +736,14 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await expect(page.getByRole("slider").first()).toBeVisible();
     await reach(id(page, "meme-visibility-public"), "Public or Private, after what is above it");
     await reach(makeMeme(page), "Make my meme, after everything else");
-    expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && !(a.effect as KeyframeEffect | null)?.target?.closest?.(".animate-spin")).length), "nothing is moving").toBe(0);
+    await still("the meme builder");
     await page.keyboard.press("Enter");
     await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
     await open(page, overhypePage);
     await reach(page.getByRole("radiogroup", { name: "Layout" }), "the layouts");
+    await reach(id(page, "meme-visibility-public"), "Public or Private, after the layouts");
     await reach(makeIt(page), "Make it");
+    await still("the Overhype page");
     await page.keyboard.press("Enter");
     await expect.poll(() => stubs.commands.length).toBe(1);
   });
@@ -719,11 +768,17 @@ test("while the site is read-only its notice stays in view on both pages however
   });
   await obligation("MNC-11", async () => {
     for (const { name, address, make } of PAGES) {
-      on = true;
+      on = false;
       await page.goto(address);
-      await expect(notice).toBeVisible();
       await expect(photo(page)).toBeVisible();
+      await expect(make(page)).toBeEnabled();
       await foot();
+      // Maintenance starts while they are at the foot of the page: the site reads its switch again as the tab returns.
+      const returning = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await expect(notice).toHaveCount(0);
+      on = true;
+      await returning();
+      await expect(notice).toBeVisible();
       await expect(notice, `${name}: the notice`).toBeInViewport({ ratio: 1 });
       const [n, x] = [await boxOf(notice), await boxOf(page.getByRole("button", { name: /^(close|back)/i }).filter({ visible: true }).first())];
       expect(x.y, `${name}: the top row is under the notice, not behind it`).toBeGreaterThanOrEqual(n.y + n.height - 1);
@@ -733,6 +788,13 @@ test("while the site is read-only its notice stays in view on both pages however
       await button.click({ force: true });
       await expect.poll(() => page.getByText(/undergoing maintenance/i).evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().width > 40).length), `${name}: pressing it says why`).toBeGreaterThan(1);
       await expect(page).toHaveURL(new RegExp(`${address}$`));
+      // And ends.
+      on = false;
+      await returning();
+      await expect(notice).toHaveCount(0);
+      await expect(make(page), `${name}: it can be made again`).toBeEnabled();
+      const top = await boxOf(page.getByRole("button", { name: /^(close|back)/i }).filter({ visible: true }).first());
+      expect(top.y, `${name}: the top row is back at the top, with no gap`).toBeLessThan(30);
     }
   });
 });
