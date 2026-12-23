@@ -14,6 +14,8 @@ export interface MyImageRow {
   transformParamsHash: string | null;
   /** True when this upload is the user's current profile photo. Task #507. */
   isProfile: boolean;
+  /** The photo's stored check, as the listing sends it (walk item W13). */
+  subjectCheck?: { state: string; subject?: string };
 }
 
 interface UploadsResponse {
@@ -33,6 +35,8 @@ interface FetchState {
   /** The server pages uploads; these fetch the rest (#875, R6). */
   nextCursor: string | null;
   loadingMore: boolean;
+  /** The last later page did not load; what was shown stays, and loadMore tries it again. */
+  moreFailed: boolean;
 }
 
 export interface MyImagesResult extends FetchState {
@@ -40,7 +44,7 @@ export interface MyImagesResult extends FetchState {
   loadMore: () => void;
 }
 
-const EMPTY: FetchState = { rows: [], uploadCount: 0, maxUploads: 0, isLoading: true, isError: false, nextCursor: null, loadingMore: false };
+const EMPTY: FetchState = { rows: [], uploadCount: 0, maxUploads: 0, isLoading: true, isError: false, nextCursor: null, loadingMore: false, moreFailed: false };
 const URL_BASE = "/api/users/me/uploads?transform=raw";
 
 /**
@@ -83,6 +87,7 @@ export function useMyImages(opts: {
           isError: false,
           nextCursor: data.nextCursor ?? null,
           loadingMore: false,
+          moreFailed: false,
         });
       })
       .catch(() => {
@@ -101,7 +106,7 @@ export function useMyImages(opts: {
     if (!cursor || state.loadingMore) return;
     const mine = generation.current;
     const current = () => generation.current === mine;
-    setState((prev) => ({ ...prev, loadingMore: true }));
+    setState((prev) => ({ ...prev, loadingMore: true, moreFailed: false }));
     fetch(`${URL_BASE}&cursor=${encodeURIComponent(cursor)}`, { credentials: "include" })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -114,7 +119,7 @@ export function useMyImages(opts: {
           loadingMore: false,
         }));
       })
-      .catch(() => { if (current()) setState((prev) => ({ ...prev, loadingMore: false })); });
+      .catch(() => { if (current()) setState((prev) => ({ ...prev, loadingMore: false, moreFailed: true })); });
   };
 
   return { ...state, hasMore: !!state.nextCursor, loadMore };
