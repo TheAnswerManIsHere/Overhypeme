@@ -1,4 +1,7 @@
 /**
+ * @purpose A fact's stored taxonomy and its run history, read-only, with "Re-run".
+ * @subsystem taxonomy-enrichment
+ *
  * A fact's stored AI taxonomy on the Facts editor: read-only, with "Re-run".
  *
  * The taxonomy is the classifier's own output, kept as stored data for AI and

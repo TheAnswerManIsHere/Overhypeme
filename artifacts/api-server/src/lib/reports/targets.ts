@@ -124,8 +124,9 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
         exists: true, kind, key: String(o.id), ownerId: o.ownerId,
         // Which marked picture each view was served at intake (Phase 17 plan 3, M6): an enlargement can change
         // a face, so the screen-size and the larger version can be different evidence. A report taken before
-        // the picture was maxed records no larger one and keeps referring to the version it saw.
-        snapshot: { slug: o.slug, ownerId: o.ownerId, factId: o.factId, isPublic: o.isPublic, served: { screen: o.markedPath ?? o.storagePath, full: o.fullPath ?? null } },
+        // the picture was maxed records no larger one and keeps referring to the version it saw. The picture without
+        // its mark is named too: the one file that may stand in for the page's when that is gone (#2032).
+        snapshot: { slug: o.slug, ownerId: o.ownerId, factId: o.factId, isPublic: o.isPublic, original: o.storagePath, served: { screen: o.markedPath ?? o.storagePath, full: o.fullPath ?? null } },
         material: { objectPaths: aiImageObjectPaths(o), ownerId: o.ownerId },
         viewableBy: (req) => itemAccess(overhypeItem(o), req) === "viewable",
       };

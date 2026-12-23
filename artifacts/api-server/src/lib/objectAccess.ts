@@ -14,7 +14,7 @@ import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
-import { enlargedFileOwnersSql, enlargedPhotoOwnersSql } from "./enlargements/files";
+import { enlargedFileOwnersSql, enlargedPhotoOwnersSql, publishedEnlargementSql } from "./enlargements/files";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
@@ -162,10 +162,13 @@ export async function userOwnsAiReferenceImage(userId: string, storagePath: stri
   return (await ownedAiImageServedPath(userId, storagePath)) !== null;
 }
 
-/** The file to serve the owner for one of their own AI pictures (`servedPathOf`), or null when it is not theirs: one query for both. */
-export async function ownedAiImageServedPath(userId: string, storagePath: string): Promise<string | null> {
+/**
+ * The file to serve the owner for one of their own AI pictures (`servedPathOf`), or null when it is not theirs: one
+ * query for both. `full` asks for the larger marked copy "Max it" published, where there is one (Phase 17 plan 3, M7).
+ */
+export async function ownedAiImageServedPath(userId: string, storagePath: string, { full = false }: { full?: boolean } = {}): Promise<string | null> {
   const rows = await db
-    .select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath })
+    .select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlarged: publishedEnlargementSql })
     .from(userAiImagesTable)
     .where(
       and(
@@ -181,5 +184,6 @@ export async function ownedAiImageServedPath(userId: string, storagePath: string
       ),
     )
     .limit(1);
-  return rows[0] ? servedPathOf(rows[0]) : null;
+  if (!rows[0]) return null;
+  return (full ? rows[0].enlarged : null) ?? servedPathOf(rows[0]);
 }
