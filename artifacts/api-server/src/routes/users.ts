@@ -419,7 +419,7 @@ router.patch("/users/me", async (req: Request, res: Response) => {
 
   if (newEmail) {
     const link = newLinkToken();
-    const saved = await startEmailChange(userId, {
+    const saved = await startEmailChange(userId, req.authSessionId ?? "", {
       newEmail,
       tokenHash: link.hash,
       expiresAt: new Date(Date.now() + VERIFY_TTL_MS),

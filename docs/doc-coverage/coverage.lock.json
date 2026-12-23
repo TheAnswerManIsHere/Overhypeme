@@ -1747,7 +1747,7 @@
       "text": "512a12a1b016dce25d1356206382ba5d1852c1ca6c796af55fe9b4f17ba82561",
       "sources": {
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/forgot-password": "355faa551cc3b011813d7f83468e69c39fc1352454e27acaafe750f6e1a2197d",
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
+        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "5879a641ac40e71acb8fc8d29890396c7ff657befbaa6c2236a342934881c250",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
         "artifacts/overhype-me/src/components/profile/SignInCard.tsx": "baaad77696bd45e2c90298f3fd2e830115a6bb201512282f8e74ae20e501f8f0",
         "artifacts/overhype-me/src/pages/ForgotPassword.tsx": "1297abef9c02ac9580b4d3c8e106633d310b9335ecb148f00ba8530a7213d1d9",
@@ -1767,7 +1767,7 @@
       "sources": {
         "artifacts/api-server/src/routes/localAuth.ts#GET /auth/verify-email": "0e7832ce0510c2948eb45ea6b8213b7a93b8d91b75304e7de8e7b5ed00cae6a8",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/resend-verification": "52c73dbc70191465bdfedc1843b9fbcfafcc6b2e84aa0b87cb4ec72cf9fb0f93",
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
+        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "5879a641ac40e71acb8fc8d29890396c7ff657befbaa6c2236a342934881c250",
         "artifacts/overhype-me/src/pages/CheckEmail.tsx": "b3845fd7f59edbcc4362b1748276944d203d2d62ee953df940f1ed1d83c2557a",
         "artifacts/overhype-me/src/pages/ResetPassword.tsx": "b6b2cefd70300accd112bfe6327e51f043acb406fce0d8048da17bdffef9a918",
         "artifacts/overhype-me/src/pages/VerifyEmail.tsx": "01a043b05404a5d29ac149abfcdc2b13abb60d461936c5dc3ba9425d02ffab03"
@@ -1856,9 +1856,9 @@
       }
     },
     "help/your-profile.md#How do I change my name, pronouns or email?": {
-      "text": "8a08b10c3289b3b0d867c25fe305483ecf762cc6da3e7a8fbf3a12b2f9cf4fff",
+      "text": "fa3427925b6d4de5e6d36b257cdcde4fe6ace60fc4b92f1a831094a382fbd43c",
       "sources": {
-        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "c664abaf7b5c1ba8dc0cddcec6f960cfcde43d6c968cfc99c47bf6859a7fde58",
+        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "383ca8b695fe89b866064e1b08d3a6bc4a0376b1f81151b27cac9ea2ea5ece61",
         "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "f8ff00f54cbd3fff119544bd470478ab03666a5b82a6ac891ebe69ccc76b62d6",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "bbb7ffc6b58467bf4a69ce7132243f9802ca50638fd8845b5d8945b3896937da",
         "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "d32116962207ed989d68f482251d14c83506726c277aeda21205a09388f849e3"
@@ -2310,7 +2310,7 @@
     "manual/1-personalization-and-grammar.md#How it works > For the reader": {
       "text": "8e2206e50c02a7f8bd1b7cef5096ebc262097970489f136e9178d9787f7e681f",
       "sources": {
-        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "c664abaf7b5c1ba8dc0cddcec6f960cfcde43d6c968cfc99c47bf6859a7fde58",
+        "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "383ca8b695fe89b866064e1b08d3a6bc4a0376b1f81151b27cac9ea2ea5ece61",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "68f9ad1d3f22a458a8ba0a4b57be5dda4bbcf4c03d83d97ea21dd48d286c15e0",
         "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal": "f908675d1e8d61942968d7ca7a15581e07bcde33ed472efc845eab769bb5aa89",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "a9f56251714e35c564161733244846de6024b7638489b45c38a6d41f43a08e43",
@@ -2377,7 +2377,7 @@
         "artifacts/api-server/src/lib/stripeCheck/compare.ts": "c86d921ab6bbfd63b2bc278c8eb98499075909f2665663f419c3cfdbeb763b6a",
         "artifacts/api-server/src/lib/stripeCheck/panel.ts": "76ce7e39caf550042e603d634463091a4b62472b52c5692c006090e44829cea5",
         "artifacts/api-server/src/lib/stripeCheck/run.ts": "61569d1f4911fc8bfa68c3ee1175c3c92ee751a1ea717998f1aeef71b7b14916",
-        "artifacts/api-server/src/routes/admin.ts#PATCH /admin/users/:id": "8f306b0535c2769ca82901377033b0d3bca4bdbdccdc36342e5d3e606889ca27",
+        "artifacts/api-server/src/routes/admin.ts#PATCH /admin/users/:id": "dd5ece99314da5095d2621f8879fe94b916af76341c381b3f7fab2b2224f22fd",
         "artifacts/api-server/src/routes/stripe.ts#GET /stripe/subscription/switch-preview": "16f6e216f0da07719065690ceeeaa810208250fcb7278b48470b1313250febe9",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/portal": "40049de84a7c646dce9fe1b96e38765c6a6baf46048ff6edde7f3af9239d079f",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/switch-plan": "4d4007d250cd0c04957b967b0b8166c2ed25e29258fbf141f5548cb3fbae2687",
@@ -2531,7 +2531,7 @@
         "artifacts/api-server/src/routes/accountDeletion.ts": "1df02fa48d91c243bf96c194274fc8f151b768f197468ac7da67dd1c8fd23882",
         "artifacts/api-server/src/routes/accountSuspension.ts": "c84602d400c60bd795a9ecd4d4262d6749d417bcbab20b6f724dec8abf5fd84c",
         "artifacts/api-server/src/routes/admin.ts#GET /admin/users": "4478862bbe8bbbff53886682624f21b8a689ec688e8afc2bb5ae709eb3fbef11",
-        "artifacts/api-server/src/routes/admin.ts#PATCH /admin/users/:id": "8f306b0535c2769ca82901377033b0d3bca4bdbdccdc36342e5d3e606889ca27",
+        "artifacts/api-server/src/routes/admin.ts#PATCH /admin/users/:id": "dd5ece99314da5095d2621f8879fe94b916af76341c381b3f7fab2b2224f22fd",
         "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/grant-lifetime": "a41050042f1790ecc16a9862d7fa340642b735ee5fbfab2588b8655e8e5b8691",
         "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/revoke-lifetime": "1a6320e2b6cbc7b07cf5e29c6b48ff392727c49cf16ab3001b5930c7f266ce81",
         "artifacts/api-server/src/routes/admin.ts#POST /admin/users/:id/verify-email": "f157cfb57d8e52a206537427d1df1f96f2afa0aafcf9a65b6334cc0b9bc44ff2",
@@ -3475,11 +3475,11 @@
       }
     },
     "manual/9-accounts-and-auth.md#How it works > Resetting or changing your password": {
-      "text": "d893d9fb137b726544035d93f732e081df8334a63b24473b4d3699adcc21c187",
+      "text": "928eb5aa92525add2197296e190ce1c679d8993d10ea780fe2831515d34154cd",
       "sources": {
         "artifacts/api-server/src/lib/auth.ts#revokeUserSessions": "e8a640d1074604393874b6eac854dba503858c6f50a62588d1dd0e82973a28b4",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/forgot-password": "355faa551cc3b011813d7f83468e69c39fc1352454e27acaafe750f6e1a2197d",
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
+        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "5879a641ac40e71acb8fc8d29890396c7ff657befbaa6c2236a342934881c250",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4"
       }
     },
@@ -3495,7 +3495,7 @@
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/forgot-password": "355faa551cc3b011813d7f83468e69c39fc1352454e27acaafe750f6e1a2197d",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/local-login": "fb4a30ba89981f059fc78fa7fa02b29b6ea72305b8eb76389dc65d8ace90f459",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/register": "0fa3d05d5fc89a2547da21c183d59af9a98232391a9287627aad038aa587cbe1",
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
+        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "5879a641ac40e71acb8fc8d29890396c7ff657befbaa6c2236a342934881c250",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4",
         "artifacts/overhype-me/src/lib/safe-return-to.ts": "d2fe8672eb57b137aa332d270594606cdb51e9686c2972e66a71577cd87c6808",
         "artifacts/overhype-me/src/pages/Login.tsx": "be98d372a38a83f78b2795c6448106744418a9dff62b0359f0cb8ab931da5bd6"
@@ -3509,7 +3509,7 @@
         "artifacts/api-server/src/lib/auth.ts#SESSION_TTL": "1018e037fa9b8d1da4bd5030b1d9fe3c38535faab4dc8136415b3fac75aba769",
         "artifacts/api-server/src/lib/auth.ts#createSignInSession": "e9e418aa7714ff1b1f87f676fa1e96be4e766b68c613615ddc65bf8468d12838",
         "artifacts/api-server/src/lib/auth.ts#revokeUserSessions": "e8a640d1074604393874b6eac854dba503858c6f50a62588d1dd0e82973a28b4",
-        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "219c4eb7cc494842b6f28e8aeebe39cd507085c15c5b37801cc3de4724c1ea71",
+        "artifacts/api-server/src/routes/localAuth.ts#POST /auth/reset-password": "5879a641ac40e71acb8fc8d29890396c7ff657befbaa6c2236a342934881c250",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "6fe40bca239ef50a559c17e0b25351450f9d04c5abd3adc1823c1d9f6acaddf4"
       }
     },
