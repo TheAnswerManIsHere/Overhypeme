@@ -115,7 +115,9 @@ describe("grid completeness", () => {
     const consulted = new Set<string>(FEATURE_KEYS);
     // `engine_experiments` is the Plan-3-owned exception; `beta_overlay` is
     // launch Phase 5's dormant row, read by nothing until a beta ships (0121).
-    const declaredExceptions = new Set(["engine_experiments", "beta_overlay"]);
+    // `comment_captcha_bypass` left the code with the comment challenge (W32, Issue #1566); its label row is
+    // retired by the walk's next migration (W24), which removes this exception with it.
+    const declaredExceptions = new Set(["engine_experiments", "beta_overlay", "comment_captcha_bypass"]);
 
     for (const feature of features) {
       if (declaredExceptions.has(feature.key)) continue;

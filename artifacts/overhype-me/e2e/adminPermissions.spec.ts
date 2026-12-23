@@ -22,11 +22,11 @@
  * Deliberately NOT asserted, so the names do not outrun the assertions:
  *   - Steps 1-3 named `custom_avatar`, which is retired with the avatar
  *     system (plan PLAN_PHOTO_IS_YOUR_PICTURE.md). This file proves the same
- *     MECHANISM on `comment_captcha_bypass`.
+ *     MECHANISM on `meme_private_visibility`.
  *   - Step 6 says "the site reloads as a registered user would see it". What is
  *     asserted is that the resolver's answer for this session becomes the
- *     non-admin answer AND that one gated product surface (the comment form's
- *     challenge) follows.
+ *     non-admin answer AND that one gated product surface (the meme builder's
+ *     Private option) follows.
  *     That is the substance of the step, but it is not every surface: the
  *     Legendary-feature half is steps 10/12, which need a fact and a photo.
  *   - Steps 22/23 (the video generation feature's grid row) went with video in
@@ -62,17 +62,14 @@ import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken, signInThroughForm } fro
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 
 /**
- * The feature this file uses to observe the resolver: the comment form's
- * challenge, which a signed-in account without the bypass meets as soon as it
- * starts typing (`FactComments.tsx`). Until launch Phase 5 this was the
- * submit page's challenge, but an account that can submit is now always
- * onboarded, and an onboarded account never sees that one, so it can no
- * longer show the entitlement (increment 3, #795).
+ * The feature this file uses to observe the resolver: the meme builder's
+ * Private option, which an account without it sees greyed. It was the comment
+ * form's challenge until nobody signed in met one (W32, Issue #1566).
  */
-const FEATURE = "comment_captcha_bypass";
+const FEATURE = "meme_private_visibility";
 
 /** Its `displayName` in the grid, which is what the cell's `title` is built from. */
-const FEATURE_LABEL = "CAPTCHA Bypass for Comments";
+const FEATURE_LABEL = "Private Meme Visibility";
 /**
  * The tier every previewing admin resolves as, whatever their stored tier —
  * `principalFromUser` hardcodes it (featureAccess.ts:161) so that a
@@ -232,9 +229,9 @@ test.describe("Admin · permissions core", () => {
 
     // ...and the product half, on a surface a user would actually meet.
     await expect(
-      await commentChallenge(page),
-      "a previewing admin should meet the same comment challenge a registered member meets",
-    ).toHaveCount(1);
+      await builderPrivateOption(page),
+      "a previewing admin should see Private greyed, as a registered member does",
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   // PR425 step 8 — and step 11, which asks the same question of the same
@@ -308,7 +305,7 @@ test.describe("Admin · permissions core", () => {
     ).toBe(true);
 
     // Step 1 — the capability is real on the gated surface.
-    await expect(await commentChallenge(page), "an entitled account should not be gated").toHaveCount(0);
+    await expect(await builderPrivateOption(page), "an entitled account should not be gated").not.toHaveAttribute("aria-disabled", "true");
 
     // Step 2 — the Features screen shows the same grid, and edits nothing:
     // who gets what changes only with a release (launch Phase 13, increment 6).
@@ -543,19 +540,16 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
 });
 
 /**
- * The comment form's challenge — mounted once a comment is being typed, and
- * only for an account without the bypass. The fact page is stubbed, so the
- * check needs no fact row.
+ * The meme builder's Private option, greyed for an account without the
+ * feature. The fact is stubbed, so the check needs no fact row.
  */
-async function commentChallenge(page: Page) {
+async function builderPrivateOption(page: Page) {
   await stubPublicFacts(page, { facts: [factDetail({ id: 551, text: "{NAME} makes onions cry." })] });
-  await page.goto("/facts/551", { waitUntil: "domcontentloaded" });
-  const box = page.getByPlaceholder("Smack some knowledge on us...");
-  // Gate on the form itself before counting, so an unrendered page cannot read
-  // as "no challenge".
-  await expect(box).toBeVisible({ timeout: 30_000 });
-  await box.fill("Legend.");
-  return page.getByTestId("turnstile-widget");
+  await page.goto("/facts/551/meme", { waitUntil: "domcontentloaded" });
+  const option = page.getByTestId("meme-visibility-private");
+  // Gate on the control itself, so an unrendered page cannot read as "not greyed".
+  await expect(option).toBeVisible({ timeout: 30_000 });
+  return option;
 }
 
 /** What the server currently believes about this session, read from the page. */

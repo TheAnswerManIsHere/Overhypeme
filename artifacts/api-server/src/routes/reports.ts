@@ -12,7 +12,7 @@ import { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 import { REPORT_TARGET_KINDS } from "@workspace/db/schema";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
-import { verifyCaptcha } from "../lib/captcha";
+import { passedPersonCheck } from "../lib/captcha";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { hashIp } from "../lib/ipSalt";
 import { submitReport } from "../lib/reports/intake";
@@ -135,8 +135,7 @@ router.post("/reports/legal", async (req: Request, res: Response) => {
     res.status(400).json(memberRefusal("Some of the form is missing or not filled in right.", { field: typeof field === "string" ? field : undefined }));
     return;
   }
-  const token = typeof req.body?.captchaToken === "string" ? req.body.captchaToken : "";
-  if (!token || !(await verifyCaptcha(token, ip === "unknown" ? undefined : ip))) {
+  if (!(await passedPersonCheck(req.user, req.body?.captchaToken, ip === "unknown" ? undefined : ip))) {
     res.status(400).json({ error: "The challenge didn't pass. Try it again.", code: "CAPTCHA_FAILED" });
     return;
   }
