@@ -291,6 +291,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The review gate and the acceptance lock decide what may merge, and run
+      # from `main` with nothing else testing them here.
+      - name: Check the review gate and the acceptance lock
+        run: node --test scripts/__tests__/review-gate.test.mjs scripts/__tests__/acceptance-lock.test.mjs
+
       # The client and server each keep their own copy of the redirect-target
       # validator (no shared workspace boundary between them) — PR #292 found
       # the same normalization defect in both at once. This is the mechanical
@@ -500,7 +505,7 @@ jobs:
     # suite whenever classification didn't positively succeed-and-say-skip.
     # `!cancelled()` rather than `always()` so the concurrency group's
     # cancel-in-progress still cancels superseded runs.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -634,7 +639,7 @@ jobs:
     # suite whenever classification didn't positively succeed-and-say-skip.
     # `!cancelled()` rather than `always()` so the concurrency group's
     # cancel-in-progress still cancels superseded runs.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -691,7 +696,7 @@ jobs:
     # suite whenever classification didn't positively succeed-and-say-skip.
     # `!cancelled()` rather than `always()` so the concurrency group's
     # cancel-in-progress still cancels superseded runs.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy != 'false') }}
     runs-on: ubuntu-24.04
     # Three times the slowest shard's usual time: a locked test for something
     # not built yet waits out its limit, so a shard can run long and still pass.
@@ -708,8 +713,11 @@ jobs:
           # finishing in 7 to 10. Split on measured per-spec times, about
           # 7 minutes each: the suite lists are `e2e:screens:pages` and
           # `e2e:screens:member` in artifacts/overhype-me/package.json.
+          # It also runs the photo-upload spec, on an acceptance server of its
+          # own: this shard is the shortest of the screen shards.
           - shard: screens-pages
             screenspages: true
+            photo: true
           - shard: screens-member
             screensmember: true
           # The Facts page's wheel and touch checks pace events in real time,
@@ -1087,7 +1095,7 @@ jobs:
       - name: Run the AI spending acceptance tests
         if: matrix.spend
         run: |
-          PWTEST_SHARD_WEIGHTS=10:15 E2E_BASE_URL=http://localhost:5180 E2E_SPEND_CONTROL_DIR=/tmp/spend-controls \
+          PWTEST_SHARD_WEIGHTS=14:26 E2E_BASE_URL=http://localhost:5180 E2E_SPEND_CONTROL_DIR=/tmp/spend-controls \
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-spend --fully-parallel --shard=${{ matrix.spend }}
 
@@ -1155,8 +1163,8 @@ jobs:
       # doubles, no vendor key) and its own Vite, beside the stacks above.
       # CI proves each shot can still be produced; the reading of a shot is
       # Claude's, at UAT time, never this step's exit status.
-      - name: Start the acceptance server for the capture set
-        if: matrix.capture
+      - name: Start the acceptance server for the capture set or the photo test
+        if: matrix.capture || matrix.photo
         run: |
           (cd artifacts/api-server && pnpm exec tsx scripts/acceptance-run.ts --mode serve --variant fixture \
             --port 8090 --origin http://localhost:5180 > /tmp/acceptance-serve.log 2>&1 &)
@@ -1172,6 +1180,13 @@ jobs:
         run: |
           E2E_BASE_URL=http://localhost:5180 UAT_CAPTURE_DIR="$RUNNER_TEMP/uat-captures" \
             pnpm --filter @workspace/overhype-me run e2e:capture
+
+      # An uploaded photo is its owner's alone: another member and a signed-out
+      # visitor are refused it. On the acceptance server, which stores photos in
+      # a local directory and answers the photo check from a recording.
+      - name: Run the photo-upload suite
+        if: matrix.photo
+        run: E2E_BASE_URL=http://localhost:5180 pnpm --filter @workspace/overhype-me run e2e:storage
 
       - name: Upload traces on failure
         if: failure()
@@ -1213,7 +1228,7 @@ jobs:
           SHARDS: ${{ needs.e2e-shard.result }}
         run: |
           echo "classifier: $CLASSIFY, run-heavy: $RUN_HEAVY, shards: $SHARDS"
-          if [ "$CLASSIFY" = "success" ] && [ "$RUN_HEAVY" != "true" ] && [ "$SHARDS" = "skipped" ]; then
+          if [ "$CLASSIFY" = "success" ] && [ "$RUN_HEAVY" = "false" ] && [ "$SHARDS" = "skipped" ]; then
             echo "Docs-only change: the browser suites were not needed."
             exit 0
           fi
