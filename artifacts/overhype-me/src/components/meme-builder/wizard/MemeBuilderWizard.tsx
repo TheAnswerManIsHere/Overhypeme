@@ -37,7 +37,7 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
     onComplete,
     onCancel,
   } = props;
-  const { state, dispatch, finish, restored } = useWizardState({
+  const { state, dispatch, sending, restored } = useWizardState({
     factId,
     userId: viewerContext.userId,
     initialName,
@@ -70,8 +70,8 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
               state={state}
               dispatch={dispatch}
               restored={restored}
+              onSending={sending}
               onSaved={(result) => {
-                finish();
                 onComplete({
                   kind: "saved",
                   // The wizard never resolves the memeId synchronously from

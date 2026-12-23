@@ -30,8 +30,8 @@ import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds"
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
 import { registerWork } from "@/lib/leavingWork";
-import { finishDraft, isKept, openDraft, saveDraft } from "@/lib/makingDrafts";
-import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest } from "./overhypeDraft";
+import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
+import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest, choicesOf, finishRequest } from "./overhypeDraft";
 import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
@@ -175,13 +175,17 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // to follow opens on that instead, and leaves the work where it is.
   const [begun] = useState(() => {
     const kept = userId && initialAttemptId === null ? openDraft<OverhypeDraft>("overhype", userId, factId) : null;
+    const start = openingOf(kept?.data ?? null, { gagId: initialGagId, who: initialWho });
+    const linked = kept !== null && choicesOf(start) !== choicesOf(kept.data);
+    // Another tab's work, which the address has changed, is another Overhype already.
+    if (kept && !kept.own && linked) return { id: null, restored: true, asKept: false, borrowed: false, start: { ...start, consent: null, request: null } };
     return {
       id: kept?.id ?? null, restored: kept !== null,
       // Exactly as kept, with nothing laid over it by the address.
-      asKept: kept !== null && initialGagId === null && initialWho !== "someone",
+      asKept: kept !== null && !linked,
       // Another tab's work, which may be waiting there for the same request's answer.
       borrowed: kept !== null && !kept.own,
-      start: openingOf(kept?.data ?? null, { gagId: initialGagId, who: initialWho }),
+      start,
     };
   });
   const start = begun.start;
@@ -201,6 +205,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [photo, setPhotoShown] = useState<MyImageSource | null>(start.photo);
   const [photoChosen, setPhotoChosen] = useState(start.photoPicked);
   const setPhoto = (next: MyImageSource | null, chosen = true) => { setPhotoShown(next); setPhotoChosen(chosen && next !== null); };
+  // The photo they chose has gone: the page asks, and picks none for them, until they choose or change who.
+  const photoGone = photoChosen && photo === null;
+  const letPhotoGo = () => { if (!photoGone) setPhoto(null); };
   const [photoTab, setPhotoTab] = useState(start.photoTab);
   const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(start.friendPhoto);
   // Someone Else from one of the member's stored photos (plan PLAN_OVERHYPE_WHO_2.md, Q37): it stays theirs.
@@ -439,23 +446,29 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const borrowed = useRef(begun.borrowed);
   const keep = useCallback((leaving = false): boolean => {
     if (!userId || !showingForm) return true;
-    // Another tab's, with nothing chosen or sent here: not written to, and kept here only if that tab has finished it.
-    const theirs = borrowed.current && pending.current === begun.start.request;
-    if (theirs ? !leaving || isKept("overhype", userId, factId, draftId.current!) : untouched.current) return true;
+    if (borrowed.current) {
+      // Another tab's, with nothing changed here: never written to, and kept here only if that tab has finished it.
+      if (!leaving || readDraft("overhype", userId, factId, draftId.current!)) return true;
+      borrowed.current = false;
+      draftId.current = null;
+      untouched.current = false;
+      latest.current = { ...latest.current, consent: null };
+      setConsentFor(null);
+    }
+    if (untouched.current) return true;
     if (!isWork(latest.current)) { finishDraft("overhype", userId, factId, draftId.current); draftId.current = null; return true; }
     const id = saveDraft("overhype", userId, factId, draftId.current, { ...latest.current, request: pending.current });
     if (id === null) return false;
     draftId.current = id;
     return true;
-  }, [userId, factId, showingForm, begun]);
+  }, [userId, factId, showingForm]);
   partFromBorrowed.current = () => {
     if (!borrowed.current || pending.current) return;
     borrowed.current = false;
     draftId.current = null;
   };
   const asKept = JSON.stringify(work);
-  // What the member chose, apart from what the page itself picks or clears.
-  const choices = JSON.stringify({ ...work, photo: photoChosen ? photo : null, consent: null, request: null });
+  const choices = choicesOf(work);
   const [opening] = useState({ asKept, choices });
   useEffect(() => {
     if (asKept !== opening.asKept) untouched.current = false;
@@ -472,25 +485,35 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     keep();
   }, [asKept, choices, opening, keep, begun]);
   useEffect(() => registerWork(() => keep(true)), [keep]);
-  /** Made: this work is finished with, and nothing brings it back. */
-  const madeIt = useCallback((attemptId: number) => {
-    if (userId) finishDraft("overhype", userId, factId, draftId.current);
-    draftId.current = null;
+  /**
+   * A request was answered with an Overhype. What was sent is finished with, wherever it is kept, and nothing brings it
+   * back. The page follows it only if it is still on that request: work that has parted from it stays on screen.
+   */
+  const madeIt = useCallback((request: OverhypeRequest, attemptId: number) => {
+    if (userId) finishRequest(userId, factId, request);
+    if (pending.current?.requestId !== request.requestId) {
+      void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+      void queryClient.invalidateQueries({ queryKey: pictureKeys.list });
+      return;
+    }
     pending.current = null;
+    // Changed while it was being sent: the changes are kept, for an Overhype of their own. Another tab's stay with it.
+    if (borrowed.current || !userId || !draftId.current || !readDraft("overhype", userId, factId, draftId.current)) draftId.current = null;
+    borrowed.current = false;
     setUnconfirmed(false);
     setSubmitError(null);
     setActiveId(attemptId);
-  }, [userId, factId]);
+  }, [userId, factId, queryClient]);
   // The answer to a request sent before this page was left and came back to.
-  const waitingFor = begun.start.request?.requestId ?? null;
-  useEffect(() => (waitingFor ? onAdmitted(waitingFor, madeIt) : undefined), [waitingFor, madeIt]);
+  const waitingFor = begun.start.request;
+  useEffect(() => (waitingFor ? onAdmitted(waitingFor.requestId, (attemptId) => madeIt(waitingFor, attemptId)) : undefined), [waitingFor, madeIt]);
   // A friend's new photo is held for a day, and a stored one can be deleted: a photo brought back that is
   // no longer there is asked for again, everything else kept. Looking starts no check of its own.
   const broughtBack = start.photo?.objectPath ?? start.someoneStored?.objectPath ?? start.friendPhoto?.objectPath ?? null;
   useStillThere(broughtBack ? toStorageUrl(broughtBack) : null, () => {
     // A request without its answer is sent again all the same: the server answers a repeat even then.
     if (pending.current) return;
-    if (photo?.objectPath === broughtBack) setPhoto(null);
+    if (photo?.objectPath === broughtBack) setPhotoShown(null);
     if (someoneStored?.objectPath === broughtBack) setSomeoneStored(null);
     if (friendPhoto?.objectPath === broughtBack) setFriendPhoto(null);
   });
@@ -562,7 +585,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!pending.current && (blocker || !uploadKey || !subject)) return;
     setSubmitting(true);
     setSubmitError(null);
+    // Sent from another tab's work: it is this tab's own from here, and finishes the one it was made from.
+    let from: string | undefined;
+    if (borrowed.current && !pending.current) {
+      from = draftId.current ?? undefined;
+      partFromBorrowed.current();
+    }
     pending.current ??= {
+      sent: choices,
+      ...(from ? { from } : {}),
       requestId: newRequestId(),
       body: {
         gagId: options.data?.choice ? gagId : null,
@@ -578,6 +609,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     };
     // Kept as it is sent, not when it fails: leaving now, or closing the tab, still finds the same request.
     const request = pending.current;
+    // Whether the work on screen is still what this request was for: an answer to another is not said against it.
+    const onScreen = () => pending.current?.requestId === request.requestId;
     untouched.current = false;
     keep();
     try {
@@ -585,9 +618,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: pending.current.requestId, ...pending.current.body }),
+        body: JSON.stringify({ requestId: request.requestId, ...request.body }),
       });
       const body = await res.json().catch(() => null);
+      if (!body?.picture && !onScreen()) return;
       // Paid AI work is paused (launch Phase 11, increment 4), or this account's is stopped (Issue #2071): refused before
       // admission, so no credit was spent and nothing started. Final, like a 4xx.
       const failure = failureOf(res.status, body);
@@ -624,9 +658,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       queryClient.setQueryData(pictureKeys.one(started.attemptId), { picture: started, credits: body.credits as number });
       // The spend shows on the header chip and the Credits card now (#1502).
       void queryClient.invalidateQueries({ queryKey: MY_CREDITS_QUERY_KEY });
-      madeIt(started.attemptId);
+      madeIt(request, started.attemptId);
       admitted(request.requestId, started.attemptId);
     } catch {
+      if (!onScreen()) return;
       // A lost response keeps the same request: trying again cannot spend twice.
       setSubmitError(UNSURE);
       setUnconfirmed(true);
@@ -780,7 +815,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             ) : awaitingWho ? (
               !options.isError && <p role="status" className="text-sm text-muted-foreground"><BusyLabel>Loading…</BusyLabel></p>
             ) : (
-              <MyImagePicker key="me" forAi initialTab={photoTab} onTabChange={setPhotoTab} selected={photo} onSelect={(p) => setPhoto(p)} onAutoSelect={(p) => setPhoto(p, false)} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
+              <MyImagePicker key="me" forAi initialTab={photoTab} onTabChange={setPhotoTab} selected={photo} onSelect={(p) => setPhoto(p)} onAutoSelect={photoGone ? null : (p) => setPhoto(p, false)} onUploadStart={letPhotoGo} onUploadTabOpen={letPhotoGo} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && waitingForTomorrow && <p className="text-sm text-muted-foreground" data-testid="ai-picture-photo-waiting">{PHOTO_WAITS}</p>}

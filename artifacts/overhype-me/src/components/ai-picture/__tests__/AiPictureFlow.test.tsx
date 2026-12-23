@@ -1184,6 +1184,116 @@ describe("an unfinished Overhype", () => {
     expect(screen.queryByText("Drop a photo of yourself")).toBeNull();
   });
 
+  /** The answer to the next request, held until it is given. */
+  const heldAnswer = () => {
+    const answers: Array<(r: Response | Error) => void> = [];
+    stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
+    const plain = fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method !== "POST" || url !== MAKE) return plain(url, init);
+      calls.push({ url, method: "POST", body: JSON.parse(String(init.body)) as Record<string, unknown> });
+      return new Promise((done, fail) => answers.push((r) => (r instanceof Error ? fail(r) : done(r))));
+    }));
+    const made = () => new Response(JSON.stringify({ picture: picture("drawing") }));
+    return { answer: (r: Response | Error = made()) => act(async () => { answers.shift()!(r); }) };
+  };
+  const make = async () => { await ready(); fireEvent.click(confirm()); await waitFor(() => expect(posts().length).toBeGreaterThan(0), S); };
+  const name = (value: string) => fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value } });
+  const stored = (id: string) => JSON.parse(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`) ?? "null")?.data as OverhypeDraft | undefined;
+
+  it("another tab's request answered after this one moved on: its own draft goes, the new work stays, and nothing is said against it", async () => {
+    const limit = () => new Response(JSON.stringify({ error: "x", code: "some_limit" }), { status: 409 });
+    for (const [what, reply] of [["made", undefined], ["lost", new Error("lost")], ["refused", limit()]] as const) {
+      localStorage.clear(); sessionStorage.clear();
+      const id = keepDraft({ ...ofSam, request: REQUEST })!;
+      sessionStorage.clear();
+      const { answer } = heldAnswer();
+      renderFlow();
+      fireEvent.click(await screen.findByRole("button", { name: "Try again" }, S));
+      await waitFor(() => expect(posts(), what).toHaveLength(1), S);
+      name("Bo");
+      await waitFor(() => expect(kept()?.friendName, what).toBe("Bo"), S);
+      await answer(reply as Response | Error | undefined);
+      await waitFor(() => expect(confirm().textContent, what).toMatch(/make it/i), S);
+      expect((screen.getByTestId("ai-picture-someone-name") as HTMLInputElement).value, what).toBe("Bo");
+      expect(screen.queryByText(/won't be charged twice/i), what).toBeNull();
+      expect(screen.queryByRole("alert"), what).toBeNull();
+      expect(kept(), what).toMatchObject({ friendName: "Bo", request: null });
+      if (what === "made") expect(stored(id)).toBeUndefined(); else expect(stored(id)?.request, what).toEqual(REQUEST);
+      cleanup();
+    }
+  });
+
+  it("a request sent from another tab's work is this tab's own: a change after a lost answer still sends it again as it was, and its success finishes both", async () => {
+    const id = keepDraft(ofSam)!;
+    sessionStorage.clear();
+    const { answer } = heldAnswer();
+    renderFlow();
+    await make();
+    await answer(new Error("lost"));
+    await screen.findByRole("button", { name: "Try again" }, S);
+    expect(stored(id)).toMatchObject({ friendName: "Sam", request: null });
+    cleanup();
+    renderFlow();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }, S));
+    await waitFor(() => expect(posts()).toHaveLength(2), S);
+    expect(posts()[1]!.body).toEqual(posts()[0]!.body);
+    await answer();
+    await waitFor(() => expect(Object.keys(localStorage).filter((k) => k.includes("draft"))).toEqual([]), S);
+  });
+
+  it("a lost answer, then a change: Try again sends the first request, and the change is kept once it is made", async () => {
+    keepDraft(ofSam);
+    sessionStorage.clear();
+    const { answer } = heldAnswer();
+    renderFlow();
+    await make();
+    await answer(new Error("lost"));
+    await screen.findByRole("button", { name: "Try again" }, S);
+    name("Bo");
+    await waitFor(() => expect(kept()?.friendName).toBe("Bo"), S);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(posts()).toHaveLength(2), S);
+    expect(posts()[1]!.body).toEqual(posts()[0]!.body);
+    await answer();
+    await waitFor(() => expect(kept()).toMatchObject({ friendName: "Bo", request: null, consent: null }), S);
+  });
+
+  it("what a link names over another tab's work is kept as its own, with no tick or request; one that names what is there changes nothing", async () => {
+    gags = [gag(0), gag(1)];
+    for (const [link, differs] of [[{ initialGagId: 11 }, true], [{ initialGagId: 10 }, false], [{ initialWho: "someone" as const }, false]] as const) {
+      localStorage.clear(); sessionStorage.clear();
+      const id = keepDraft({ ...ofSam, gagId: 10, request: REQUEST })!;
+      const first = localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`);
+      sessionStorage.clear();
+      stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
+      renderFlow(link);
+      await screen.findByTestId("ai-picture-consent-box", {}, S);
+      leaveWithWork(() => undefined);
+      cleanup();
+      if (differs) expect(kept()).toMatchObject({ gagId: 11, friendName: "Sam", request: null, consent: null });
+      else expect(kept()).toMatchObject({ gagId: 10, request: REQUEST, consent: ofSam.consent });
+      expect(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)).toBe(first);
+    }
+  });
+
+  it("a chosen photo that has gone is asked for, on every visit, and none is picked for the member", async () => {
+    keepDraft({ photo: { kind: "library", objectPath: "/objects/uploads/gone.jpg" }, photoPicked: true, shape: "square" });
+    stub((_u, _b, method) => (method === "HEAD" ? [404, {}] : undefined));
+    for (const visit of ["first", "second"]) {
+      renderFlow();
+      await waitFor(() => expect(tile("me.jpg")).toBeTruthy(), S);
+      await waitFor(() => expect(kept(), visit).toMatchObject({ photo: null, shape: "square" }), S);
+      await new Promise((done) => setTimeout(done, 100));
+      expect(confirm().hasAttribute("disabled"), visit).toBe(true);
+      expect(kept()?.photo, visit).toBeNull();
+      if (visit === "first") cleanup();
+    }
+    fireEvent.click(tile("me.jpg"));
+    await ready();
+    expect(kept()?.photo).toMatchObject({ objectPath: "/objects/uploads/me.jpg" });
+  });
+
   it("an Overhype admitted after the page was left finishes the work shown by the page opened since", async () => {
     let answer!: (r: unknown) => void;
     stub((url, _b, method) => (method === "HEAD" ? {} : undefined));
