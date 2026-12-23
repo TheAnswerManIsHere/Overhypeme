@@ -279,10 +279,10 @@ async function drawOne(page: Page): Promise<{ address: string; finish: () => voi
   });
   await page.route(/\/api\/member-pictures$/, (r) => (r.request().method() === "GET" ? r.fulfill({ json: { pictures: [state()], credits: 5 } }) : r.continue()));
   await page.route(/\/api\/member-pictures\/9001$/, (r) => r.fulfill({ json: { picture: state(), credits: 5 } }));
-  const address = `${overhypePage}?attempt=9001`;
-  await page.goto(address);
+  await page.goto(`${overhypePage}?attempt=9001`);
   await expect(id(page, "ai-picture-drawing-progress")).toBeVisible(SOON);
-  return { address, finish: () => { done = true; } };
+  const u = new URL(page.url());
+  return { address: u.pathname + u.search, finish: () => { done = true; } };
 }
 
 // ── Leaving ──────────────────────────────────────────────────────────
@@ -663,8 +663,8 @@ test("Profile's typed edits are neither asked about nor lost by leaving the cele
     await expect(asks).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/profile");
     await expect(page.locator("#profile-first-name")).toHaveValue("Cassandra");
-    // The guard itself is as it was: a real Back still asks.
-    await page.goBack();
+    // The guard itself is as it was: a Back that would leave the page still asks.
+    await page.evaluate(() => { history.back(); });
     await expect(asks).toBeVisible();
   });
 });

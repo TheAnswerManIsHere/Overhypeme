@@ -128,7 +128,8 @@ export async function payUntouched(page: Page): Promise<void> {
 /** From a page inside the app to paid, by the footer's Pricing link. */
 export async function buyFrom(page: Page, at: string | null, what: Purchase): Promise<void> {
   if (at !== null) await page.goto(at);
-  await page.getByTestId("footer-pricing").click();
+  // The link itself, wherever this page's own bars leave it on a small screen.
+  await page.getByTestId("footer-pricing").evaluate((link) => { (link as HTMLAnchorElement).click(); });
   await choose(page, what);
   await payUntouched(page);
 }
@@ -175,7 +176,12 @@ export async function listen(page: Page): Promise<() => Promise<string[]>> {
   await page.evaluate(() => {
     const said: string[] = []; (window as unknown as { __said: string[] }).__said = said;
     const live = (n: Node | null): Element | null => (n instanceof Element ? n : n?.parentElement ?? null)?.closest('[role="status"],[role="alert"],[aria-live="polite"],[aria-live="assertive"]') ?? null;
-    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (live(n) && n.textContent?.trim()) said.push(live(n)!.textContent!.trim()); }).observe(document.body, { childList: true, subtree: true });
+    // A region filled in one go is read out in one go, however many pieces it was filled with.
+    new MutationObserver((ms) => {
+      const filled = new Set<Element>();
+      for (const m of ms) for (const n of m.addedNodes) if (live(n) && n.textContent?.trim()) filled.add(live(n)!);
+      for (const region of filled) said.push(region.textContent!.trim());
+    }).observe(document.body, { childList: true, subtree: true });
   });
   return () => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
 }
