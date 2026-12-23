@@ -15,6 +15,7 @@ import type { UserProfile } from "@workspace/api-client-react";
 
 const mutateAsync = vi.fn();
 const go = vi.fn();
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: true, refreshUser: vi.fn() }) }));
 vi.mock("@workspace/api-client-react", () => ({
   useUpdateMyProfile: () => ({ mutateAsync }),
   getGetMyProfileQueryKey: () => ["/api/users/me"],
@@ -131,6 +132,9 @@ describe("changing the email (Issue #1717)", () => {
     expect(go).toHaveBeenCalledWith(expect.stringContaining("api/login/google?returnTo="));
     // Back at the Account section, where this card is, not the top of the page (UAT T1 of PR #1770).
     expect(decodeURIComponent(go.mock.calls[0]![0] as string)).toContain("/profile?emailChange=confirm#account");
+    fireEvent.click(screen.getByTestId("profile-email-confirm-google"));
+    expect(go, "a second press starts no second sign-in (#2116)").toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("profile-email-confirm-google").textContent).toMatch(/Opening Google/);
   });
 
   it("back from the sign-in, the waiting address is sent without being typed again, and the address is cleaned", async () => {

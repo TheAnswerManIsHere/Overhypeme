@@ -124,6 +124,11 @@ contradiction — they belong to different runners.
   gets its own isolated schema in the source DB, cloned and seeded independently.
   Same isolation guarantee, slower setup.
 - Shard count auto-selects `min(nproc, 4)`.
+- **The shards share one server's connection limit** (100 by default). Each
+  shard's app pool is capped at 15 (`DB_POOL_MAX`, set in `test-db.sh`), and a
+  suite closes a cached Stripe sync with `__endCachedSyncForTests()`, never
+  `invalidateStripeSync()` in a hook, which leaves its connection open for ten
+  seconds. `testConnectionBudget.test.ts` holds both (#2149).
 - **No single test may take longer than 60 seconds** (Issue #1971). After the
   shards finish, the runner lists the ten slowest tests and fails the run if any
   one went over (`scripts/lib/check-slow-tests.mjs`, fed by a second node:test

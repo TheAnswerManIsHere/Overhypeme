@@ -29,7 +29,7 @@ import { __setFakeLiveModeForTests, __setFakeStripeAccountForTests, fakeStripeDr
 import { FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_PACK_PRICE_ID, FakeStripeAccount } from "../lib/stripeFakeAccount.js";
 import { __setPartitionReaderForTests } from "../lib/stripeDatabasePartition.js";
 import { __resetVerificationStateForTests } from "../lib/stripeAccountGuard.js";
-import { __endCachedSyncForTests, invalidateStripeSync } from "../lib/stripeClient.js";
+import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "../lib/billableSubscriptions.js";
 import { clearStripeEnv, setStoredMode } from "./helpers/stripeGuardHarness.js";
@@ -113,7 +113,6 @@ describe("membership checkout refuses a second subscription (launch Phase 10, se
     restoreEnv?.();
     restoreEnv = null;
     await setStoredMode(storedRow === "true");
-    invalidateStripeSync();
     __resetVerificationStateForTests();
     __resetStripeInitForTests();
     await __endCachedSyncForTests();

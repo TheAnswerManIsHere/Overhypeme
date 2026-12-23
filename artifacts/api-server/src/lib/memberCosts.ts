@@ -72,10 +72,9 @@ export async function recordCost(params: RecordCostParams): Promise<void> {
     // been installed yet. Awaiting it can therefore still delay a response
     // whose provider has already completed and been paid.
     //
-    // Detaching is the right bound rather than a JS-side race on the whole
-    // call: abandoning a pending `pool.connect()` does not cancel it, so the
-    // client is still acquired and would have to be released by someone —
-    // racing it leaks a connection instead of freeing one.
+    // Detached rather than raced against a deadline because nothing here needs
+    // its result, so there is no wait to bound. (A race would be safe too: a
+    // transaction that loses one still finishes and releases its client.)
     //
     // Raising `connectionTimeoutMillis` on the pool would also fix this, and is
     // deliberately not done here: that pool serves every query in the process,

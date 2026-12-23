@@ -469,6 +469,18 @@ it (scoped: start the existing workflows, change nothing) to start them.
 then, not minutes later, and if either is still down, find out why before
 asking him to test.
 
+**A restart of the workflows can leave the web app refusing to start**
+(close-out of PR #2072, 2026-12-22; Issue #2082). The site answers `502`
+while the API is running, and the Web app workflow's log says `another
+supervisor for this label is already holding
+/tmp/dev-supervisor-overhype-me.lock`: the previous `dev-supervisor.sh` and
+its Vite child survived the restart and still hold the lock. So after a
+close-out sync that restarted the workflows, load a page and
+`/api/healthz` before handing David anything. What cleared it: asking the
+connector to find that orphaned supervisor and its Vite child, stop only
+those two, and restart the Web app workflow; the site answered `200` about
+two minutes later.
+
 ### It shuts itself down within minutes of idleness, so it misses webhooks
 
 **The dev app stops itself very aggressively** (David, 2026-12-02): unless

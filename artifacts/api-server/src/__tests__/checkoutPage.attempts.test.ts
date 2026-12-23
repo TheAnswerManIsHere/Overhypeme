@@ -47,7 +47,7 @@ import {
 } from "../lib/stripeFakeAccount.js";
 import { __setPartitionReaderForTests } from "../lib/stripeDatabasePartition.js";
 import { __resetVerificationStateForTests, __setStrictModeReaderForTests } from "../lib/stripeAccountGuard.js";
-import { __endCachedSyncForTests, invalidateStripeSync } from "../lib/stripeClient.js";
+import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __resetReadOnlyForTests, __setReadOnlyReaderForTests } from "../lib/readOnlyMode.js";
 import { checkoutReturnUrl } from "../lib/checkoutAttempt.js";
@@ -99,7 +99,6 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
     restoreEnv?.();
     restoreEnv = null;
     await setStoredMode(storedMode === "true");
-    invalidateStripeSync();
     __resetVerificationStateForTests();
     __resetStripeInitForTests();
     await __endCachedSyncForTests();
