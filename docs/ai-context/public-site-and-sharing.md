@@ -53,12 +53,15 @@ at its own address, all reading `GET /facts` with a different `sort`:
   filter changes and tab switches. A missing or invalid seed (not an integer
   from 1 to 2³¹−1) is a 400, never an unseeded shuffle.
 - **Filters.** One filter (`components/ui/ListFilter.tsx`, debounced;
-  `search`, the shared matching rule below) and the hashtag rail
-  (`hashtag`, every picked tag) narrow whichever tab is open. The
+  `search`, the shared matching rule below, which covers hashtags too)
+  narrows whichever tab is open. A hashtag tapped on a card, or named in a
+  link, narrows it as well (`hashtag`) and shows as a chip under the filter
+  box that clears it when tapped; there is no list of hashtags to pick from
+  (David, 2026-12-22, [`decisions.md`](./decisions.md)). The
   words and tags live in the address with the tab (`?q=` and `?tags=`,
   `artifacts/overhype-me/src/lib/facts-view.ts`), so the tab links keep them, a filtered view can be
-  shared, and Back and reload restore it; picking a tag is a history entry,
-  typing replaces the entry. On a phone the rail opens from "# Tags".
+  shared, and Back and reload restore it; a tag tapped or cleared is a history
+  entry, typing replaces the entry.
 - **Load more** on every tab (`hooks/use-fact-pages.ts`): pages by offset and
   total, starting again from page one when the tab or filter changes.
 - **Empty states** say why: "Nothing's hot yet…" on an unfiltered Hot Now,
@@ -299,12 +302,11 @@ submitter reviews them, and are edited by hand at moderation; enrichment
 makes none (David, 2026-11-24) — see the glossary's
 [Hashtags](./glossary.md#hashtags) entry.
 
-Two live browsing surfaces: `GET /hashtags` (`hashtags.ts:9-20`, ordered
-`desc(hashtagsTable.factCount)`, optional `?search=` via `ilike`) feeds
-the Facts page's hashtag rail (ordered by heat,
-`trendingHashtags` in `artifacts/api-server/src/lib/heat.ts`), and `GET /facts?hashtag=X` (exact
-match; several comma-separated tags must all be carried) feeds both those
-selections and every `FactCard` hashtag pill.
+One live browsing surface: `GET /facts?hashtag=X` (exact match; several
+comma-separated tags must all be carried) feeds every fact card's hashtag
+pill and a search made only of hashtags. The Facts page's hashtag rail, its
+"# Tags" button and the `GET /hashtags` listing behind them were removed on
+David's word of 2026-12-22 (walk item W8, Issue #1566).
 
 There is no standalone hashtag page. `pages/Hashtags.tsx`, a listing and
 per-tag view whose `/hashtags` route only redirected to Home, was deleted in
