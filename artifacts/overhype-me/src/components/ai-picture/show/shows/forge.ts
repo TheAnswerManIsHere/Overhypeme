@@ -1,12 +1,13 @@
 /**
- * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt the phone and the core rolls inside the ring towards the lowered side, trailing fire and lighting the rim where it lands; stir the streams, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). Its sounds are a low roar and unpitched thuds under the music, to an impact as the core bursts open into the picture. PROTOTYPE.
+ * @purpose The forge: streams of molten ink spiral into a core that heats with the wait, inside a gauge of light that fills around it; tilt rolls the core towards the lowered side, taps strike it like an anvil, and it bursts open into the picture (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
-import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
+import type { FrameState, QualityLevel, Show, ShowContext, ShowPicture } from "../types";
 import { GL, type Prog } from "./gl";
 import { Bloom, Fluid, firePalette } from "./fluid";
 import { Synth } from "./synth";
-import { LEVELS, coverScale, createTapCounter, pointerForce, smooth } from "./shared";
+import { LEVELS, blankPicture, coverScale, pictureAspect, createTapCounter, pointerForce } from "./shared";
+import { smooth } from "../math";
 
 /** The ring's centre, and where the core rests when the phone is level. */
 const RING: readonly [number, number] = [0.5, 0.56];
@@ -93,14 +94,15 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-class Forge implements Sample {
+class Forge implements Show {
   private g!: GL;
   private fluid!: Fluid;
   private bloom!: Bloom;
   private force!: Prog;
   private display!: Prog;
-  private picTex!: WebGLTexture;
-  private ctx!: LabContext;
+  private picTex: WebGLTexture | null = null;
+  private picture: ShowPicture | null = null;
+  private ctx!: ShowContext;
   private level: QualityLevel = 0;
   private aspect = 9 / 16;
   private cover: [number, number] = [1, 1];
@@ -124,10 +126,10 @@ class Forge implements Sample {
   private winked = new Set<string>();
   // Sound
   private s!: Synth;
-  private roar!: { f: BiquadFilterNode; g: GainNode };
-  private swell: { f: BiquadFilterNode; g: GainNode; n: AudioBufferSourceNode } | null = null;
+  private roar: { f: BiquadFilterNode; g: GainNode; key: unknown } | null = null;
+  private swell: { f: BiquadFilterNode; g: GainNode; n: AudioBufferSourceNode; key: unknown } | null = null;
 
-  init(ctx: LabContext): void {
+  init(ctx: ShowContext): void {
     this.ctx = ctx;
     this.g = new GL(ctx.canvas);
     const L = LEVELS[0];
@@ -135,22 +137,35 @@ class Forge implements Sample {
     this.bloom = new Bloom(this.g);
     this.force = this.g.program(FORCE);
     this.display = this.g.program(DISPLAY);
-    this.picTex = this.g.texture(ctx.picture.image);
-    const s = (this.s = new Synth(ctx.audio, ctx.out, 2.5));
-    // Roar: noise through a band-pass that climbs.
+    this.picTex = this.g.texture(blankPicture());
+    this.s = new Synth(() => ctx.sound(), 2.5);
+  }
+
+  /** The roar, noise through a band-pass that climbs: started whenever there is sound and none is running. */
+  private keepRoaring() {
+    const s = this.s;
+    if (!s.on) { this.roar = null; return; }
+    if (this.roar?.key === s.key) return;
     const rf = s.a.createBiquadFilter(); rf.type = "bandpass"; rf.frequency.value = 200; rf.Q.value = 1.2;
     const rg = s.out(0.4); rg.gain.value = 0.0;
     const n = s.noise(); n.connect(rf).connect(rg); n.start();
-    this.roar = { f: rf, g: rg };
+    this.roar = { f: rf, g: rg, key: s.key };
   }
 
   resize(w: number, h: number, scale: number): void {
     const c = this.ctx.canvas;
     c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
     this.aspect = w / Math.max(1, h);
-    this.cover = coverScale(540 / 960, this.aspect);
+    this.cover = coverScale(pictureAspect(this.picture), this.aspect);
     this.fluid.allocate(this.aspect);
     this.bloom.allocate(c.width, c.height, LEVELS[this.level].bloom);
+  }
+
+  setPicture(picture: ShowPicture): void {
+    this.picture = picture;
+    if (this.picTex) this.g.gl.deleteTexture(this.picTex);
+    this.picTex = this.g.texture(picture.image);
+    this.cover = coverScale(pictureAspect(picture), this.aspect);
   }
 
   setQuality(level: QualityLevel): void {
@@ -211,8 +226,9 @@ class Forge implements Sample {
         this.charge.x = ptr.x; this.charge.y = ptr.y;
         const c = firePalette(0.5);
         fluid.splat(ptr.x, 1 - ptr.y, 0, 0, [c[0] * 0.04 + 0.02, c[1] * 0.04 + 0.06 * this.charge.amount, 0.12 * this.charge.amount], 0.0006 + 0.0012 * this.charge.amount);
-        this.swell?.f.frequency.setTargetAtTime(130 + 420 * this.charge.amount, s.now, 0.08);
-        this.swell?.g.gain.setTargetAtTime(0.08 + 0.2 * this.charge.amount, s.now, 0.1);
+        const swell = s.on && this.swell?.key === s.key ? this.swell : null;
+        swell?.f.frequency.setTargetAtTime(130 + 420 * this.charge.amount, s.now, 0.08);
+        swell?.g.gain.setTargetAtTime(0.08 + 0.2 * this.charge.amount, s.now, 0.1);
       }
     }
     for (const d of inp.downs) {
@@ -234,10 +250,12 @@ class Forge implements Sample {
       const ptr = inp.pointers[0];
       if (ptr) {
         this.charge = { x: ptr.x, y: ptr.y, amount: 0, id: ptr.id };
-        const n = s.noise(), sf = s.a.createBiquadFilter(), sg = s.out(0.5);
-        sf.type = "bandpass"; sf.frequency.value = 130; sf.Q.value = 0.7; sg.gain.value = 0;
-        n.connect(sf).connect(sg); n.start();
-        this.swell = { f: sf, g: sg, n };
+        if (s.on) {
+          const n = s.noise(), sf = s.a.createBiquadFilter(), sg = s.out(0.5);
+          sf.type = "bandpass"; sf.frequency.value = 130; sf.Q.value = 0.7; sg.gain.value = 0;
+          n.connect(sf).connect(sg); n.start();
+          this.swell = { f: sf, g: sg, n, key: s.key };
+        }
         this.ctx.haptic(10);
       }
     }
@@ -247,7 +265,10 @@ class Forge implements Sample {
       const f = simShort * (20 + 30 * ch.amount);
       for (let i = 0; i < 6; i++) fluid.splat(ch.x, 1 - ch.y, (dx / L) * f, (dy / L) * f, [0.1, 0.5 * ch.amount + 0.2, 1.0], 0.0012);
       this.accent = 0.6 + 0.4 * ch.amount;
-      if (this.swell) { this.swell.g.gain.setTargetAtTime(0, s.now, 0.05); this.swell.n.stop(s.now + 0.3); this.swell = null; }
+      const swell = s.on && this.swell?.key === s.key ? this.swell : null;
+      swell?.g.gain.setTargetAtTime(0, s.now, 0.05);
+      swell?.n.stop(s.now + 0.3);
+      this.swell = null;
       s.burst({ gain: 0.2, decay: 0.7, freq: 140, sweepTo: 700, q: 1, send: 0.6 });
       this.ctx.haptic([10, 30, 25]);
       if (ch.amount > 0.6) this.wink("bolt", "Direct hit. The forge says thank you, sir.");
@@ -323,38 +344,42 @@ class Forge implements Sample {
       this.revealed = true;
       this.flash = 1; this.burst = 1;
       this.sparks(this.core[0], this.core[1], 40, 40, 0.75);
-      const pal = this.ctx.picture.palette;
+      const pal = this.picture!.palette;
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2, f = simShort * 30, c = pal[i % pal.length]!;
         fluid.splat(this.core[0], this.core[1], Math.cos(a) * f, Math.sin(a) * f, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], 0.002);
       }
-      const now = s.now;
-      // Impact: sub drop and noise blast.
-      const sub = s.track(s.a.createOscillator()), sg = s.out(0.2);
-      sub.frequency.setValueAtTime(90, now); sub.frequency.exponentialRampToValueAtTime(28, now + 1.2);
-      sg.gain.setValueAtTime(0.5, now); sg.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
-      sub.connect(sg); sub.start(now); sub.stop(now + 1.6);
+      if (s.on) {
+        // Impact: sub drop and noise blast.
+        const now = s.now, sub = s.track(s.a.createOscillator()), sg = s.out(0.2);
+        sub.frequency.setValueAtTime(90, now); sub.frequency.exponentialRampToValueAtTime(28, now + 1.2);
+        sg.gain.setValueAtTime(0.5, now); sg.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+        sub.connect(sg); sub.start(now); sub.stop(now + 1.6);
+        this.roar?.g.gain.setTargetAtTime(0, now, 0.3);
+      }
       s.burst({ gain: 0.45, decay: 1.8, freq: 1800, sweepTo: 200, q: 0.5, type: "lowpass", send: 0.9 });
-      this.roar.g.gain.setTargetAtTime(0, now, 0.3);
       this.ctx.haptic([40, 40, 80]);
     }
 
     // Forces and solver.
     const pull = simShort * (18 + 30 * p) * (1 - R);
     const swirl = simShort * (10 + 22 * p) * (1 - R);
-    fluid.pass(this.force, fluid.velocity, {}, (u) => {
-      gl.uniform2f(u.uCore!, this.core[0], this.core[1]);
-      gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 11, -inp.tilt.y * simShort * 5);
-      gl.uniform1f(u.uAspect!, this.aspect); gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
-      gl.uniform1f(u.uAbsorb!, 6 * (1 - R)); gl.uniform1f(u.uDt!, dt); gl.uniform1f(u.uBurst!, this.burst * simShort * 3);
-    });
-    fluid.opts.dyeDissipation = 0.6 + 0.55 * p;
-    fluid.step(dt);
-    this.bloom.apply(fluid.dye.read.tex, 0.5, 0.7);
+    // Once the picture covers it, the ink is out of sight and rests.
+    if (R < 1 || !this.bloom.out) {
+      fluid.pass(this.force, fluid.velocity, {}, (u) => {
+        gl.uniform2f(u.uCore!, this.core[0], this.core[1]);
+        gl.uniform2f(u.uTilt!, inp.tilt.x * simShort * 11, -inp.tilt.y * simShort * 5);
+        gl.uniform1f(u.uAspect!, this.aspect); gl.uniform1f(u.uPull!, pull); gl.uniform1f(u.uSwirl!, swirl);
+        gl.uniform1f(u.uAbsorb!, 6 * (1 - R)); gl.uniform1f(u.uDt!, dt); gl.uniform1f(u.uBurst!, this.burst * simShort * 3);
+      });
+      fluid.opts.dyeDissipation = 0.6 + 0.55 * p;
+      fluid.step(dt);
+      this.bloom.apply(fluid.dye.read.tex, 0.5, 0.7);
+    }
 
     const d = this.display;
-    const pal = this.ctx.picture.palette[0] ?? [1, 1, 1];
-    g.use(d, { uDye: fluid.dye.read.tex, uBloom: this.bloom.out!.tex, uPicture: this.picTex });
+    const pal = this.picture?.palette[0] ?? [1, 1, 1];
+    g.use(d, { uDye: fluid.dye.read.tex, uBloom: this.bloom.out!.tex, uPicture: this.picTex! });
     gl.uniform2f(d.u.uCore!, this.core[0], this.core[1]); gl.uniform2f(d.u.uRing!, RING[0], RING[1]); gl.uniform2f(d.u.uCover!, this.cover[0], this.cover[1]);
     gl.uniform1f(d.u.uAspect!, this.aspect); gl.uniform1f(d.u.uHeat!, R > 0 ? 1 : heat); gl.uniform1f(d.u.uReveal!, smooth(R));
     gl.uniform1f(d.u.uTime!, t); gl.uniform1f(d.u.uFlash!, this.flash); gl.uniform1f(d.u.uAccent!, this.accent); gl.uniform1f(d.u.uStrike!, this.strike);
@@ -363,7 +388,8 @@ class Forge implements Sample {
     g.draw(null);
 
     // The roar rises with the heat; the music carries the rest.
-    if (R === 0) {
+    if (R === 0) this.keepRoaring();
+    if (R === 0 && this.roar) {
       const now = s.now;
       this.roar.f.frequency.setTargetAtTime(120 + 380 * heat, now, 0.4);
       this.roar.g.gain.setTargetAtTime(0.03 + 0.08 * heat, now, 0.15);
@@ -376,5 +402,4 @@ class Forge implements Sample {
   }
 }
 
-const entry: SampleEntry = { id: "claude-forge", story: "forge", create: () => new Forge() };
-export default entry;
+export const create = (): Show => new Forge();

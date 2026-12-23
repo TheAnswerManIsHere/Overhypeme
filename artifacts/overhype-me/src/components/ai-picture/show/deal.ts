@@ -62,3 +62,12 @@ export function dealCard(seed: number, deck: string, n: number, ordinal: number 
   if (ordinal === null || ordinal < 0) return cycleOrder(seed, deck, n, 0)[n - 1]!;
   return cycleOrder(seed, deck, n, Math.floor(ordinal / n))[ordinal % n]!;
 }
+
+/**
+ * The animation for a picture: the member's own order of the deck, repeated. Any `n` pictures in a
+ * row are then `n` different animations wherever in their history the row starts, which a deck
+ * reshuffled each cycle cannot promise a member who is mid-cycle when the deck changes size.
+ */
+export function dealShow(seed: number, n: number, ordinal: number | null): number {
+  return dealCard(seed, "animation", n, ordinal === null ? null : ordinal % n);
+}
