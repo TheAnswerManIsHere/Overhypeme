@@ -44,16 +44,6 @@ interface Form {
 const COMMENT = "Smack some knowledge on us...";
 const forms: Form[] = [
   {
-    name: "a fact being written", at: "/submit",
-    type: async (p) => { await p.locator("textarea").first().fill("Casey once parallel parked a train, twice."); },
-    expectTyped: async (p) => { await expect(p.locator("textarea").first()).toHaveValue("Casey once parallel parked a train, twice.", SOON); },
-  },
-  {
-    name: "a comment on a fact's page", at: `/facts/${FACT}`,
-    type: async (p) => { await p.getByPlaceholder(COMMENT).fill("I was there. The train said thank you."); },
-    expectTyped: async (p) => { await expect(p.getByPlaceholder(COMMENT)).toHaveValue("I was there. The train said thank you.", SOON); },
-  },
-  {
     name: "Profile's name, pronouns, handle and email", at: "/profile",
     type: async (p) => {
       await p.locator("#profile-display-name").fill("Casey the Great");
@@ -94,24 +84,41 @@ const forms: Form[] = [
     },
   },
 ];
+async function typeInto(page: Page, form: Form): Promise<void> {
+  await page.goto(form.at);
+  await page.waitForLoadState("networkidle");
+  await form.type(page);
+}
+/** Left straight after the last key, and as typed on return: once not bought, once bought. */
+async function comesBackAsTyped(page: Page, form: Form): Promise<void> {
+  await headerBalance(page);
+  await goBack(page);
+  await back(page, form.at);
+  await form.expectTyped(page);
+  await footer(page);
+  await buy(page, "pack");
+  await back(page, form.at);
+  await form.expectTyped(page);
+}
 for (const form of forms) {
   test(`${form.name} is as typed, bought or not, leaving straight after the last key`, async ({ browser }) => {
     const { page } = await member(browser, "form", { legendary: false });
-    await page.goto(form.at);
-    await page.waitForLoadState("networkidle");
-    await form.type(page);
-    await obligation("PI-10", async () => {
-      await headerBalance(page);
-      await goBack(page);
-      await back(page, form.at);
-      await form.expectTyped(page);
-      await footer(page);
-      await buy(page, "pack");
-      await back(page, form.at);
-      await form.expectTyped(page);
-    });
+    await typeInto(page, form);
+    await obligation("PI-10", () => comesBackAsTyped(page, form));
   });
 }
+// These two are kept for a day already, so on their own they can come back before the item is built. Each is
+// one test with the part of PI-10 that cannot.
+const aFact: Form = {
+  name: "a fact being written", at: "/submit",
+  type: async (p) => { await p.locator("textarea").first().fill("Casey once parallel parked a train, twice."); },
+  expectTyped: async (p) => { await expect(p.locator("textarea").first()).toHaveValue("Casey once parallel parked a train, twice.", SOON); },
+};
+const aComment: Form = {
+  name: "a comment on a fact's page", at: `/facts/${FACT}`,
+  type: async (p) => { await p.getByPlaceholder(COMMENT).fill("I was there. The train said thank you."); },
+  expectTyped: async (p) => { await expect(p.getByPlaceholder(COMMENT)).toHaveValue("I was there. The train said thank you.", SOON); },
+};
 
 /** An accepted copyright notice against a fact, and the emailed link's token. */
 function copyrightNotice(): string {
@@ -143,7 +150,8 @@ test("a counter-notice is as typed after buying, and another notice's link does 
   });
 });
 
-test("a comment being written on a card far down the Facts page comes back with its card", async ({ browser }) => {
+test("a comment comes back as typed, on a fact's page and on its card far down the Facts page", async ({ browser }) => {
+  test.setTimeout(120_000);
   const { page } = await member(browser, "card");
   await page.goto("/discover");
   await page.getByRole("button", { name: /load more/i }).click();
@@ -160,10 +168,13 @@ test("a comment being written on a card far down the Facts page comes back with 
     const again = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${fact}"]`);
     await expect(again.getByPlaceholder("Add a comment…")).toHaveValue("From the far end of the list.", SOON);
     await expect(again.getByPlaceholder("Add a comment…")).toBeInViewport(SOON);
+    await typeInto(page, aComment);
+    await comesBackAsTyped(page, aComment);
   });
 });
 
-test("a fact taken back from the preview to change its words comes back on the new words, not the old preview", async ({ browser }) => {
+test("a fact being written comes back as typed, and one taken back from the preview on its new words, not the old preview", async ({ browser }) => {
+  test.setTimeout(120_000);
   const { page } = await member(browser, "preview");
   await page.route("**/api/ai/tokenize-fact", (r) => r.fulfill({ json: { template: "{NAME} once parked a train." } }));
   await page.goto("/submit");
@@ -177,6 +188,8 @@ test("a fact taken back from the preview to change its words comes back on the n
     await back(page, "/submit");
     await expect(page.locator("textarea").first()).toHaveValue("Casey once parked two trains.", SOON);
     await expect(id(page, "submit-fact")).toHaveCount(0);
+    await typeInto(page, aFact);
+    await comesBackAsTyped(page, aFact);
   });
 });
 
