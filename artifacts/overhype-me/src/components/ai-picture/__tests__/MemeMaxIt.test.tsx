@@ -1,7 +1,7 @@
 // "Max it" for memes, step 3 (PLAN_PHASE17_MEME_MAXIT.md D8, D9; Testing Plan "Who sees what"): whether a
 // meme can be maxed is the server's rule; these show the meme page says what it said in each state. Anyone but
-// the owner, and an owner without Legendary, sees the button greyed with the one offer, which says members max
-// only their own memes (no upgrade button for a viewer who already has Legendary); the owner gets the
+// the owner, and an owner without Legendary, sees the button greyed, and a tap opens the Legendary offer (a
+// viewer who already has Legendary reads one line instead: they max only their own memes); the owner gets the
 // confirmation naming what changes, "not needed" with "Max it anyway", the work in progress, "Maxed", and a
 // failed redraw that tries again free. The Overhype page's own control carries the size words too (Q108: 1).
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -31,18 +31,21 @@ function renderControl(maxIt: MemeMaxIt, viewerLegendary = true) {
 beforeEach(() => { startMemeMaxIt.mockReset(); startMaxIt.mockReset(); toast.mockReset(); });
 
 describe("who sees what (D9)", () => {
-  it("anyone but the owner sees it greyed with the one offer saying members max only their own memes", () => {
+  it("anyone but the owner sees it greyed with no box below, and a tap opens the Legendary offer (W12, Issue #1566)", () => {
     renderControl(theirs, false);
     expect(screen.getByTestId("meme-max-it-locked").getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByTestId("meme-legendary-offer").textContent).toContain("Members can max only their own memes.");
-    expect(screen.getAllByTestId("meme-legendary-upgrade")).toHaveLength(1);
+    expect(screen.getByTestId("meme-max-it").textContent).not.toMatch(/Go Legendary|only your own/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByTestId("meme-max-it-locked"));
+    expect(screen.getByRole("dialog").textContent).toContain("Go Legendary to max your memes.");
     expect(screen.queryByTestId("meme-max-it-allowance")).toBeNull();
   });
 
-  it("a Legendary member on someone else's meme gets the words without an upgrade button", () => {
+  it("a Legendary member on someone else's meme reads one line, and a tap offers nothing to buy", () => {
     renderControl(theirs, true);
-    expect(screen.getByTestId("meme-legendary-offer")).toBeTruthy();
-    expect(screen.queryByTestId("meme-legendary-upgrade")).toBeNull();
+    expect(screen.getByTestId("meme-max-it-not-yours").textContent).toBe("You can max only your own memes.");
+    fireEvent.click(screen.getByTestId("meme-max-it-locked"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("an owner without Legendary is locked; a maxed meme is never locked, for anyone", () => {
@@ -52,7 +55,7 @@ describe("who sees what (D9)", () => {
     expect(memeMaxItLocked({ ...idle, entitled: false, state: "working", available: false, reason: "not_entitled" })).toBe(true);
     renderControl({ ...theirs, maxed: true });
     expect(screen.getByTestId("meme-max-it-done").textContent).toContain("Maxed");
-    expect(screen.queryByTestId("meme-legendary-offer")).toBeNull();
+    expect(screen.queryByTestId("meme-max-it-not-yours")).toBeNull();
   });
 });
 
