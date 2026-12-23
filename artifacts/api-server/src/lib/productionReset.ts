@@ -37,11 +37,12 @@ import { ObjectStorageService } from "./objectStorage.js";
 import { pgCommandConnection, withoutPassword } from "./pgCommandLine.js";
 import { storageClient } from "./storageClient.js";
 
-/** The child-safety tables, and the columns holding each row's evidence path. */
-export const CHILD_SAFETY_TABLES: Record<string, string[]> = {
-  ncmec_reports: ["evidence_uri"],
-  quarantined_memes: ["evidence_object_path"],
-  ncmec_safety_audit_log: [],
+/** The child-safety tables, and every evidence path a row of each names. */
+export const CHILD_SAFETY_TABLES: Record<string, (row: Record<string, unknown>) => unknown[]> = {
+  ncmec_reports: (r) => [r["evidence_uri"]],
+  // A case's list of versions as well as its first file (Issue #2029).
+  quarantined_memes: (r) => [r["evidence_object_path"], ...((r["evidence_versions"] as Array<{ path?: unknown }> | null | undefined) ?? []).map((v) => v.path)],
+  ncmec_safety_audit_log: () => [],
 };
 
 export const CASES_PREFIX = "cases/";
@@ -395,9 +396,9 @@ export async function prepareReset(opts: ResetPrepareOptions): Promise<ResetPrep
     }
     report.childSafetyCounts = Object.fromEntries(Object.entries(rows).map(([t, rs]) => [t, rs.length]));
     report.referencedCounts = Object.fromEntries(Object.entries(referenced).map(([t, rs]) => [t, rs.length]));
-    const paths = Object.entries(CHILD_SAFETY_TABLES).flatMap(([table, cols]) =>
-      rows[table].flatMap((r) => cols.map((col) => r.row[col]).filter((v): v is string => typeof v === "string" && v !== "")),
-    );
+    const paths = [...new Set(Object.entries(CHILD_SAFETY_TABLES).flatMap(([table, pathsOf]) =>
+      rows[table].flatMap((r) => pathsOf(r.row)).filter((v): v is string => typeof v === "string" && v !== ""),
+    ))];
     report.evidence = await evidenceManifest(paths);
     const missing = report.evidence.filter((e) => !e.present);
     if (missing.length > 0) report.reasons.push(`${missing.length} evidence object(s) missing: ${missing.map((e) => e.path).join(", ")}`);

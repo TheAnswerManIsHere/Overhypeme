@@ -1744,6 +1744,13 @@
       "when": 1793866600000,
       "tag": "0248_old_ai_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1793953000000,
+      "tag": "0249_child_safety_both_versions",
+      "breakpoints": true
     }
   ]
 }

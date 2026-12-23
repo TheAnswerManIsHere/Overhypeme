@@ -18,7 +18,7 @@
 import { db } from "@workspace/db";
 import { ncmecReportsTable, type ContentOrigin, type NcmecMatchSource } from "@workspace/db/schema";
 import { logger } from "../logger";
-import { audit, sendCaseAlert, type SafetyActor } from "./safetyCases";
+import { audit, sendCaseAlert, type SafetyActor, type Tx } from "./safetyCases";
 
 export interface NcmecReportInput {
   matchSource: NcmecMatchSource;
@@ -41,47 +41,50 @@ export interface NcmecReportInput {
   manualHandling?: { actor: SafetyActor; reason: string };
 }
 
-export async function submitNcmecReport(input: NcmecReportInput): Promise<{ id: number }> {
+/** Write the report row, and a human-confirmed case's manual-handling audit entry with it, in the caller's transaction. */
+export async function insertNcmecReport(tx: Tx, input: NcmecReportInput): Promise<{ id: number }> {
   const human = input.matchSource === "human_report";
   if (human && !input.manualHandling) throw new Error("a human-confirmed case enters manual handling: say who confirmed it");
-  const row = await db.transaction(async (tx) => {
-    const now = new Date();
-    const [r] = await tx
-      .insert(ncmecReportsTable)
-      .values({
-        matchSource: input.matchSource,
-        evidenceUri: input.evidenceUri,
-        userId: input.userId ?? null,
-        requestMetadata: input.requestMetadata ?? null,
-        reporterSnapshot: input.reporterSnapshot ?? null,
-        contentOrigin: input.contentOrigin ?? null,
-        quarantineId: input.quarantineId ?? null,
-        submissionStatus: "pending",
-        // Agreed with Phase 14 on Issue #1030 (2026-12-03): a human-confirmed
-        // case is filed by hand, so it starts in manual handling.
-        manualHandlingSince: human ? now : null,
-      })
-      .returning({ id: ncmecReportsTable.id });
-    if (human && r) {
-      await audit(tx, r.id, input.manualHandling!.actor, "take_manual_handling", input.manualHandling!.reason,
-        { manualHandlingSince: null }, { manualHandlingSince: now.toISOString() });
-    }
-    return r;
-  });
-
-  // The first alert. Never fails the surrounding pipeline: an alert that was
-  // not sent leaves the case unstamped, and the daily recovery sends it.
-  if (row?.id) {
-    try {
-      await sendCaseAlert([row.id]);
-    } catch (err) {
-      logger.warn({ err, reportId: row.id }, "[ncmec] case alert failed; the daily recovery will send it");
-    }
+  const now = new Date();
+  const [r] = await tx
+    .insert(ncmecReportsTable)
+    .values({
+      matchSource: input.matchSource,
+      evidenceUri: input.evidenceUri,
+      userId: input.userId ?? null,
+      requestMetadata: input.requestMetadata ?? null,
+      reporterSnapshot: input.reporterSnapshot ?? null,
+      contentOrigin: input.contentOrigin ?? null,
+      quarantineId: input.quarantineId ?? null,
+      submissionStatus: "pending",
+      // Agreed with Phase 14 on Issue #1030 (2026-12-03): a human-confirmed
+      // case is filed by hand, so it starts in manual handling.
+      manualHandlingSince: human ? now : null,
+    })
+    .returning({ id: ncmecReportsTable.id });
+  if (human) {
+    await audit(tx, r!.id, input.manualHandling!.actor, "take_manual_handling", input.manualHandling!.reason,
+      { manualHandlingSince: null }, { manualHandlingSince: now.toISOString() });
   }
+  return { id: r!.id };
+}
 
-  logger.warn(
-    { reportId: row?.id, matchSource: input.matchSource, userId: input.userId ?? null },
-    "[ncmec] case recorded",
-  );
-  return { id: row?.id ?? 0 };
+/**
+ * The first alert, once the case is committed. Never fails the surrounding
+ * pipeline: an alert that was not sent leaves the case unstamped, and the
+ * daily recovery sends it.
+ */
+export async function announceCase(reportId: number, matchSource: NcmecMatchSource): Promise<void> {
+  try {
+    await sendCaseAlert([reportId]);
+  } catch (err) {
+    logger.warn({ err, reportId }, "[ncmec] case alert failed; the daily recovery will send it");
+  }
+  logger.warn({ reportId, matchSource }, "[ncmec] case recorded");
+}
+
+export async function submitNcmecReport(input: NcmecReportInput): Promise<{ id: number }> {
+  const row = await db.transaction((tx) => insertNcmecReport(tx, input));
+  await announceCase(row.id, input.matchSource);
+  return row;
 }

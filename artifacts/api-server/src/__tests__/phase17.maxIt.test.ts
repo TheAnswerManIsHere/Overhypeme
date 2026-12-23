@@ -645,7 +645,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       assert.ok(versions!.every((v) => v.label.length > 0), "each is named");
       const full = await readVersion(storage, report.id, versions![0]!);
       assert.ok(full !== "missing" && full !== null && full.bytes.equals(await bytesAt(run.enlargedMarkedPath!)), "the larger marked file itself");
-      const gone = await readVersion(storage, report.id, { label: "x", path: `/objects/ai-bg-v2/test/gone-${randomUUID()}.jpg` });
+      const gone = await readVersion(storage, report.id, { version: "page", label: "x", path: `/objects/ai-bg-v2/test/gone-${randomUUID()}.jpg` });
       assert.equal(gone, "missing", "a gone version reads as gone, never as another version");
       const before = { targetKind: "overhype" as const, targetSnapshot: { ...target.snapshot, served: { screen: pic.markedPath, full: null } } as never };
       assert.deepEqual(recordedVersions(before)?.map((v) => v.path), [pic.markedPath], "a report taken before maxing names the page version alone");
