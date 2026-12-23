@@ -96,7 +96,7 @@ verified account; this section describes the code until that ships.
 - **Free** — everything that doesn't cost per-render money: browse, personalize,
   submit facts, comment, vote, and **photo** memes (your own photo behind the
   fact).
-- **Legendary** — private memes, no CAPTCHAs, higher limits and no ads (your
+- **Legendary** — private memes, higher limits and no ads (your
   own photo as your picture is free for everyone, since 2026-11-23: [the rule](accounts-and-auth.md#a-members-picture)); the paid per-render surface (**AI image memes**) returns in
   launch Phase 7. Plans are monthly, annual, and a one-time lifetime ("Legendary for
   Life"), fetched live from Stripe. There are no consumer credits
