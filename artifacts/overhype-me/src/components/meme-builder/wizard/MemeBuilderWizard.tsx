@@ -62,7 +62,7 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
 
       <div className="absolute inset-0 pt-[calc(env(safe-area-inset-top)+48px)]">
         <div className="relative w-full h-full overflow-hidden">
-          <div className="absolute inset-0 overflow-y-auto overscroll-y-none">
+          <div className="absolute inset-0">
             <Step2Image
               factId={factId}
               factText={factText}

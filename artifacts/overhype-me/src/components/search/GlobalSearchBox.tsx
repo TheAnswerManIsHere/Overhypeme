@@ -20,6 +20,7 @@ import {
   searchKeys, tagResultHref, tagsOnlyQuery, type SearchGroups, type SearchType, type SearchItem,
 } from "@/lib/searchApi";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** How long typing pauses before suggestions are asked for. */
 const SETTLE_MS = 200;
@@ -233,7 +234,7 @@ export function GlobalSearchBox({
         </label>
       </form>
       {showList && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto rounded-md border border-border bg-card py-1 shadow-xl" data-testid="global-search-list">
+        <Scroller axis="y" frame="absolute left-0 right-0 top-full z-50 mt-1 max-h-[70vh] rounded-md border border-border bg-card shadow-xl" className="py-1" data-testid="global-search-list">
           <div id={listId} role="listbox" aria-label={text.trim() === "" ? "Your recent searches" : "Suggestions"}>
           {rows.map((row, i) => {
             const header = row.type !== lastType;
@@ -280,7 +281,7 @@ export function GlobalSearchBox({
               See all results for “{text.trim()}”
             </button>
           )}
-        </div>
+        </Scroller>
       )}
     </div>
   );

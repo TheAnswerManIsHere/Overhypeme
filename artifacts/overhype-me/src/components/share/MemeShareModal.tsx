@@ -64,7 +64,7 @@ export function MemeShareModal({ open, onClose, slug, fallbackPermalink, kind = 
         if (!next) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md gap-6 max-h-[90vh] overflow-y-auto" data-testid="meme-share-modal">
+      <DialogContent scrolls className="sm:max-w-md" data-testid="meme-share-modal">
         <DialogHeader>
           <DialogTitle className="font-display text-3xl uppercase tracking-wide text-primary">
             {kind === "overhype" ? "Share this Overhype" : "Share this meme"}

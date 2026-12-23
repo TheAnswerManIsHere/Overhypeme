@@ -27,6 +27,7 @@ const SHORT_BODY_MIN_PX = 120;
 const HERO_BODY_H = "max(300px, calc(var(--upright-h, 100svh) * 0.44))";
 import { MaskedExampleImage } from "../example-mask/MaskedExample";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** The placeholder a fact without an example shows (Q18: every fact has one by production). */
 function Placeholder() {
@@ -133,17 +134,19 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
       )}
       {pictureOpensFull ? (
         // On the fact's own page the fact is the page's heading, and links nowhere (Issue #1731, version 4).
-        <div className="block flex-1 min-h-0 overflow-y-auto no-scrollbar">
+        <Scroller axis="y" frame="flex-1 min-h-0">
           <h1 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
             {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
           </h1>
-        </div>
+        </Scroller>
       ) : (
-      <Link href={`/facts/${fact.id}`} className="block flex-1 min-h-0 overflow-y-auto no-scrollbar">
+      <Scroller axis="y" frame="flex-1 min-h-0">
+      <Link href={`/facts/${fact.id}`} className="block min-h-full">
         <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
           {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
         </h3>
       </Link>
+      </Scroller>
       )}
       {fact.hashtags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">

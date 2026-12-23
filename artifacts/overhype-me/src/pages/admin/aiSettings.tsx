@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { AlertCircle, Bot, FileText, Loader2 } from "lucide-react";
+import { Scroller } from "@/components/ui/Scroller";
 
 /**
  * The read-only AI settings page (David, 2026-11-14: "instead of a
@@ -76,7 +77,7 @@ export default function AdminAiSettings() {
         What every AI step uses, read from the code. Nothing here can be changed on this page: a change is a code change, reviewed like any other.
       </p>
 
-      <div className="overflow-x-auto rounded-lg border border-border mb-6">
+      <Scroller axis="x" frame="rounded-lg border border-border mb-6">
         <table className="w-full text-sm" data-testid="ai-settings-steps">
           <thead className="bg-muted/50 text-left">
             <tr>
@@ -113,13 +114,13 @@ export default function AdminAiSettings() {
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroller>
 
       <h2 className="text-base font-semibold mb-2 flex items-center gap-2"><FileText className="w-4 h-4" /> System prompts</h2>
       <div className="space-y-3">
         {view.prompts.map((p) => (
           <CollapsibleSection key={p.key} title={p.label} description={p.description} icon={<Bot className="w-4 h-4" />} storageKey={`admin_ai_prompt_${p.key}`}>
-            <pre className="whitespace-pre-wrap text-xs font-mono bg-muted/40 rounded p-3 max-h-[32rem] overflow-y-auto">{p.text}</pre>
+            <Scroller axis="y" as="pre" frame="max-h-[32rem] bg-muted/40 rounded" className="whitespace-pre-wrap text-xs font-mono p-3">{p.text}</Scroller>
           </CollapsibleSection>
         ))}
       </div>

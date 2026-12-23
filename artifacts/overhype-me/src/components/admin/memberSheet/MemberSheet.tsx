@@ -34,6 +34,7 @@ import {
   type MemberSheetTab,
 } from "./memberSheetView";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { Scroller } from "@/components/ui/Scroller";
 
 // ── Overview ─────────────────────────────────────────────────────────────────
 
@@ -258,7 +259,7 @@ export function MemberSheet({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4" role="tabpanel" data-testid={`member-panel-${tab}`}>
+        <Scroller axis="y" frame="min-h-0 flex-1" className="px-4 sm:px-6 py-4" role="tabpanel" data-testid={`member-panel-${tab}`}>
           {error ? (
             <p className="text-sm text-destructive flex items-center gap-2" role="alert">
               <AlertTriangle className="w-4 h-4" /> {error} <Button size="sm" variant="outline" onClick={load}>Retry</Button>
@@ -282,7 +283,7 @@ export function MemberSheet({
           ) : (
             <ContentTab {...tabProps} onDeleted={() => { onChanged(memberId, null); onClose(); }} />
           )}
-        </div>
+        </Scroller>
       </FocusedDialog>
     </div>
   );

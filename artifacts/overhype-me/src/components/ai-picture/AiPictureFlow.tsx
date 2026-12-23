@@ -60,6 +60,7 @@ import { HelpTip } from "@/components/help/HelpTip";
 import { ReportBugButton } from "@/components/feedback/ReportBugButton";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
@@ -113,12 +114,12 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
   const { signedIn, verified, drawable, onMakeMeme, onBack } = props;
   return (
     <FocusedDialog
-      className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 overflow-y-auto bg-[#111] text-white"
+      className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 flex flex-col bg-[#111] text-white"
       initialFocus="panel"
       aria-label="Overhype Me"
       data-testid="ai-picture-flow"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#111] px-4 py-3">
+      <div className="z-10 flex shrink-0 items-center justify-between border-b border-white/10 bg-[#111] px-4 py-3">
         <button type="button" onClick={onBack} className="text-sm underline" data-testid="ai-picture-back">Back</button>
         <h1 className="font-display text-lg tracking-wide">Overhype Me</h1>
         {/* "Report a Bug" lives up here while this page is open, so Sentry's
@@ -132,7 +133,8 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
           />
         </span>
       </div>
-      <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
+      <Scroller axis="y" frame="min-h-0 flex-1" className="px-4 py-6">
+        <div className="mx-auto max-w-2xl space-y-6">
         {!drawable ? (
           <NotReadyPanel onMakeMeme={onMakeMeme} />
         ) : !signedIn ? (
@@ -144,7 +146,8 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
         ) : (
           <FlowForm {...props} />
         )}
-      </div>
+        </div>
+      </Scroller>
     </FocusedDialog>
   );
 }

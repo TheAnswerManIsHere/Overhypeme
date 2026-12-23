@@ -27,6 +27,7 @@ import { ChevronDown, ChevronRight, ExternalLink, History, Loader2, RefreshCw } 
 import { Button } from "@/components/ui/Button";
 import { DELIVERY_CHECK_LABEL, HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
 import { modeOf, paymentHistoryDetail, stripeIdParts, when, type DetailField, type StripeMode } from "./paymentHistoryDetail";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** How many records the section shows before Show more (Issue #1620). */
 export const PAYMENT_HISTORY_FIRST = 5;
@@ -219,14 +220,12 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
           <>
           <p className="text-xs text-muted-foreground mb-2">
             The newest records show first. Click a record to see everything it holds.
-            {showAll ? " Scroll inside the box below for older ones ↓" : ""}
           </p>
           <div className="relative">
-          <ul
-            className={`divide-y divide-border ${showAll ? "max-h-[24rem] overflow-y-scroll border border-border rounded-md px-3 pb-6" : ""}`}
+          <Scroller axis="y" as="ul" frame={showAll ? "max-h-[24rem] border border-border rounded-md" : ""} className={`divide-y divide-border ${showAll ? "px-3 pb-6" : ""}`}
+           
             data-testid="payment-history-list"
-            data-scrolls={showAll ? "true" : "false"}
-          >
+            data-scrolls={showAll ? "true" : "false"}>
             {shown.map((e) => {
               const { title, line, unfinished } = paymentHistoryLine(e);
               const mode = modeOf(e.detail);
@@ -257,8 +256,7 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
                 </li>
               );
             })}
-          </ul>
-          {showAll && <div aria-hidden="true" className="pointer-events-none absolute inset-x-px bottom-px h-10 rounded-b-md bg-gradient-to-t from-card to-transparent" />}
+          </Scroller>
           </div>
           </>
         )}

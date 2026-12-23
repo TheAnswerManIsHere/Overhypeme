@@ -11,6 +11,7 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 import { USABLE_PHOTOS_LINE, isOfferedForOverhype } from "@/lib/usablePhotos";
 import { useReadOn } from "@/hooks/use-read-on";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface Props {
   selected: MyImageSource | null;
@@ -194,15 +195,7 @@ function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, 
   if (isLoading) return <div className="h-32 animate-pulse rounded-md bg-secondary/40" />;
   if (isError) return <p className="text-sm text-destructive">Could not load images.</p>;
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
-  return (
-    <div
-      className={cn(
-        isDesktop
-          ? "grid grid-cols-3 gap-2 sm:grid-cols-4"
-          : "flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1",
-      )}
-    >
-      {rows.map((r) => (
+  const tiles = rows.map((r) => (
         <button
           key={r.objectPath}
           type="button"
@@ -224,9 +217,10 @@ function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, 
             </span>
           )}
         </button>
-      ))}
-    </div>
-  );
+  ));
+  return isDesktop
+    ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{tiles}</div>
+    : <Scroller axis="x" className="flex snap-x snap-mandatory gap-2 pb-1">{tiles}</Scroller>;
 }
 
 export type { MyImageRow };

@@ -31,6 +31,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { readError } from "@/components/admin/readError";
 import { COMPARISON_SCORE_MAX, COMPARISON_SCORE_MIN, JUDGING_CATEGORIES, type JudgingCategoryKey } from "@workspace/api-zod";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { Scroller } from "@/components/ui/Scroller";
 
 type CategoryScores = Partial<Record<JudgingCategoryKey, number>>;
 interface Judgement { scores: Record<string, CategoryScores>; bestToken: string | null; brokenTokens: string[]; judgedAt: string }
@@ -470,7 +471,7 @@ export default function ComparisonJudging({ params }: { params: { setId: string 
                     {!second && panel.prompt && (
                       <details className="rounded-sm border border-dashed border-border p-2 text-xs" data-testid="judging-prompt">
                         <summary className="cursor-pointer font-bold text-foreground">Prompt every engine was sent ({panel.prompt.length.toLocaleString()} characters)</summary>
-                        <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground" data-testid="judging-prompt-text">{panel.prompt}</pre>
+                        <Scroller axis="y" as="pre" frame="mt-2 max-h-80" className="whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground" data-testid="judging-prompt-text">{panel.prompt}</Scroller>
                       </details>
                     )}
                     {panel.reference && (
