@@ -253,7 +253,7 @@ function HeroPictureFrame({ url, ratio, example, faceMask, onLoaded, onFailed }:
 function NoFacts({ trying, onTryAgain }: { trying: boolean; onTryAgain: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="welcome-no-facts">
-      <h1 role="status" className="text-[17px] font-semibold">The facts didn't load.</h1>
+      <div role="status"><h1 className="text-[17px] font-semibold">The facts didn't load.</h1></div>
       <button type="button" onClick={onTryAgain} disabled={trying} className="min-h-[44px] text-sm font-semibold text-primary underline-offset-4 hover:underline disabled:opacity-60">
         {trying ? <BusyLabel>Trying again…</BusyLabel> : "Try again"}
       </button>

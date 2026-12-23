@@ -84,6 +84,17 @@ describe("the welcome sheet keeps what the account already holds", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { displayName: "David", pronouns: "she/her" } }));
   });
 
+  it("a nameless account keeps its pronouns in a browser that holds nothing, whatever name is typed", async () => {
+    accountUser = { displayName: null, pronouns: "they/them" };
+    browser = { name: "", pronouns: "he/him", pronounsSupplied: false };
+    mutateAsync.mockResolvedValue({});
+    refreshUser.mockResolvedValue(true);
+    render(<IdentityAsk />);
+    fireEvent.change((await screen.findAllByTestId("identity-name-input", {}, { timeout: 2000 }))[0]!, { target: { value: "Andrew" } });
+    fireEvent.click(screen.getByTestId("identity-save"));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { displayName: "Andrew", pronouns: "they/them" } }));
+  });
+
   it("an account missing pronouns keeps its own name, not this browser's", async () => {
     accountUser = { displayName: "Raena Franklin", pronouns: null };
     browser = { name: "David", pronouns: "he/him", pronounsSupplied: true };
