@@ -34,7 +34,6 @@ function renderAt(path = "/goat") {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = new URL(input, "http://localhost");
-    if (url.pathname === "/api/hashtags") return ok({ hashtags: [] });
     if (url.pathname === "/api/facts") return ok({ facts: [1, 2, 3].map((id) => ({ id, text: `fact ${id}`, hashtags: [], reactionTotal: 0, rank: id })), total: 3 });
     return ok({});
   }));

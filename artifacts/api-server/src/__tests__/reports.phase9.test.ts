@@ -702,8 +702,7 @@ describe("round 5 corrections (Codex, PR #1517)", () => {
 });
 
 describe("main's heat surfaces (merge of #1523)", () => {
-  it("a restricted fact leaves Hot Now and does not heat Trending Topics", async () => {
-    const { trendingHashtags } = await import("../lib/heat.js");
+  it("a restricted fact leaves Hot Now", async () => {
     const { factHot } = await import("../lib/factTabs.js");
     const onHotNow = async (id: number) => (await db.select({ id: factsTable.id }).from(factsTable).where(and(factHot(), eq(factsTable.id, id)))).length === 1;
     const f = await insertLiveFact({ text: `${PREFIX}{NAME} trends ${RUN}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
@@ -712,7 +711,6 @@ describe("main's heat surfaces (merge of #1523)", () => {
     assert.ok(await onHotNow(f.id), "a hot live fact is on Hot Now");
     await db.transaction((tx) => placeRestriction(tx, { kind: "fact", key: String(f.id), cause: "report", reportId: null, placedBy: admin }));
     assert.ok(!(await onHotNow(f.id)), "restricted: off Hot Now");
-    await trendingHashtags(10);
   });
 });
 
