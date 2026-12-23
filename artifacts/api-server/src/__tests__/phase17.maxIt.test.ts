@@ -18,8 +18,8 @@ import {
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
 
-import memesRouter from "../routes/memes.js";
 import overhypesRouter from "../routes/overhypes.js";
+import memesRouter from "../routes/memes.js";
 import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { aiImageObjectPaths, contentRowOfObject, enlargedPathsSql } from "../lib/objectAccess.js";
