@@ -10,8 +10,6 @@ import { useOneCardPerGesture, type CardPage } from "./oneCardPerGesture";
 import { bottomNavHeight } from "@/lib/pageBars";
 import { pageZoomed } from "@/lib/pageZoom";
 
-export { pageTarget, swipeIsBrowsers, swipeTarget, wheelNotches, wheelPixels } from "./oneCardPerGesture";
-
 /** A card at rest sits this far below the sticky bar. */
 const SLOT_GAP = 12;
 /** The gap between cards (the list's gap-3), and how much of the next card shows below one at rest. */
@@ -57,11 +55,10 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
       // 170981), so none is read until the page is zoomed back out: a smaller
       // room would shrink the cards under the reader (Issue #2079).
       if (pageZoomed()) return;
-      const stuckBottom = (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight;
       // The navigation is fixed to the foot of the screen: its top read from
       // layout, as the bar's foot is (a fixed element's box lags on iOS too).
       const navTop = window.innerHeight - bottomNavHeight();
-      list.style.setProperty("--hero-room", `${Math.max(0, navTop - stuckBottom - SLOT_GAP - LIST_GAP - PEEK_PX)}px`);
+      list.style.setProperty("--hero-room", `${Math.max(0, navTop - page.barFoot() - SLOT_GAP - LIST_GAP - PEEK_PX)}px`);
     };
     measure();
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
@@ -73,7 +70,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
       window.removeEventListener("resize", measure);
       window.visualViewport?.removeEventListener("resize", measure);
     };
-  }, [slotRef, free]);
+  }, [slotRef, page, free]);
 
   const pictures = useHeroPictures(facts.map((f) => f.id));
 

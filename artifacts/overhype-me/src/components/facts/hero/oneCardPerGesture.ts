@@ -161,8 +161,8 @@ export interface CardPage {
    * The list is part of a page with content of its own above and below (the
    * lists outside the Facts page, Issue #2202). A gesture that begins above
    * the first card's resting place, or outward from the first or last card, is
-   * the browser's from start to finish; the last card rests at the foot of the
-   * page where the page ends too soon for it; and a list of one card is no list.
+   * the browser's from start to finish; and the last card rests at the foot of the
+   * page where the page ends too soon for it.
    * The Facts page's own list instead brings its first card to rest on a swipe
    * from above, and leaves room below its last.
    */
@@ -171,7 +171,9 @@ export interface CardPage {
 
 /**
  * Moves the page one card per gesture over `facts`, each card found by the
- * element `cards` holds for its fact. `off`: the page scrolls on its own.
+ * element `cards` holds for its fact. `facts` must be the same array for as long
+ * as it holds the same facts in the same order: a new one starts the movement
+ * afresh, a glide included. `off`: the page scrolls on its own.
  */
 export function useOneCardPerGesture({ facts, listRef, cards, page, off = false }: {
   facts: readonly FactSummary[];
@@ -199,11 +201,10 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
   const firstId = facts[0]?.id;
   useEffect(() => { currentId.current = null; }, [firstId]);
 
-  /** Where a card at rest has its top on screen: below the bars, or below the top of a short screen whose bars have slid away. */
-  const slot = useCallback(
-    () => (page.slidesBars && chromeHidden() && isShortScreen() ? 0 : page.barFoot()) + page.gap(),
-    [page],
-  );
+  /** The foot of the page's bars; the top of a short screen whose bars have slid away. */
+  const barsFoot = useCallback(() => (page.slidesBars && chromeHidden() && isShortScreen() ? 0 : page.barFoot()), [page]);
+  /** Where a card at rest has its top on screen. */
+  const slot = useCallback(() => barsFoot() + page.gap(), [barsFoot, page]);
 
   /** The scroll position at which a fact's card rests, as the page is laid out now. */
   const restOf = useCallback((factId: number | undefined, at = slot()): number | null => {
@@ -243,7 +244,9 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     // A short screen's bars go with the direction of travel, set before the
     // resting place is read so it is read for the state they are moving to.
     if (page.slidesBars && isShortScreen() && dir !== 0) setChromeHidden(dir > 0 && facts[0]?.id !== factId);
-    let to = restOf(factId);
+    // Bars that stay put are measured once, not on every frame.
+    const at = page.slidesBars ? undefined : slot();
+    let to = restOf(factId, at);
     if (to == null) return;
     currentId.current = factId;
     if (scrollBehavior() === "auto") { window.scrollTo(0, to); placed.current = { id: factId, to }; return; } // less motion asked for
@@ -251,7 +254,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     let x0 = window.scrollY - to, v = v0, start = performance.now();
     glideV.current = v0;
     const step = (now: number) => {
-      const fresh = restOf(factId);
+      const fresh = restOf(factId, at);
       if (fresh != null && Math.abs(fresh - to!) > 0.5) { to = fresh; x0 = window.scrollY - to; v0 = v; start = now; }
       // Never before the release: a frame's time is when the frame began, which can be a
       // little before the finger lifted, and the spring run back in time steps backwards (Issue #2173).
@@ -269,16 +272,17 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       anim.current = requestAnimationFrame(step);
     };
     anim.current = requestAnimationFrame(step);
-  }, [restOf, facts, page]);
+  }, [restOf, slot, facts, page]);
 
   useEffect(() => {
     // Off: none of the list's own gestures, snapping or repositioning, and the
     // bars are shown.
-    if (off || (page.openEnds && facts.length < 2)) { stop(); if (page.slidesBars) setChromeHidden(false); currentId.current = null; return; }
+    if (off) { stop(); if (page.slidesBars) setChromeHidden(false); currentId.current = null; return; }
     const firstRest = () => restOf(facts[0]?.id);
+    const lastRest = () => restOf(facts[facts.length - 1]?.id);
     // Below the last card (Load more and the foot of the list), scrolling is free …
     const pastEnd = () => {
-      const last = restOf(facts[facts.length - 1]?.id);
+      const last = lastRest();
       return last != null && window.scrollY > last + AT_REST_PX;
     };
     // … and above the first (the strip, the top of the page).
@@ -288,7 +292,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     };
     /** The last card is at rest, or the page is past it. */
     const atLast = () => {
-      const last = restOf(facts[facts.length - 1]?.id);
+      const last = lastRest();
       return last != null && window.scrollY >= last - AT_REST_PX;
     };
     // The first card whole on screen, above the bottom navigation where there is one.
@@ -368,7 +372,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       if (page.slidesBars && chromeHidden() && isShortScreen() && (window.scrollY <= 0 || aboveStart())) setChromeHidden(false);
       if (gesture || anim.current != null) return;
       // Out of an open end the reader has left the list: a late picture there moves nothing.
-      if (page.openEnds && (aboveStart() || pastEnd())) currentId.current = null;
+      if (page.openEnds && currentId.current != null && (aboveStart() || pastEnd())) currentId.current = null;
       if (released.current) return;
       if (held) { scrolledWhileHeld = true; return; }
       if (touching) { scrolledUnderFinger = true; return; }
@@ -393,7 +397,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       if (!list || !(target instanceof Element) || window.matchMedia?.(PHONE_QUERY).matches !== false) return false;
       if (pageLocked() || pastEnd() || (page.openEnds && aboveStart())) return false;
       if (target.closest(OWN_SURFACE) || scrollsItself(target, 1) || scrollsItself(target, -1)) return false;
-      if (t.clientY <= Math.max(slot() - page.gap(), page.barFootNow?.() ?? 0)) return !target.closest("[data-bottom-nav]");
+      if (t.clientY <= Math.max(barsFoot(), page.barFootNow?.() ?? 0)) return !target.closest("[data-bottom-nav]");
       const r = list.getBoundingClientRect();
       if (t.clientX >= r.left && t.clientX <= r.right) return false;
       if (t.clientY <= r.top || t.clientY >= r.bottom) return false;
@@ -642,7 +646,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       window.clearTimeout(idle);
       stop();
     };
-  }, [facts, listRef, cards, page, glideTo, nearest, restOf, slot, off]);
+  }, [facts, listRef, cards, page, glideTo, nearest, restOf, barsFoot, off]);
 
   // Leaving the page (or the list) always brings a short screen's bars back.
   useEffect(() => () => { if (page.slidesBars) setChromeHidden(false); }, [page]);
@@ -653,7 +657,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
   useEffect(() => {
     const closed = wasOpen.current && !commentsOpen;
     wasOpen.current = commentsOpen;
-    if (!closed || off || (page.openEnds && facts.length < 2) || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
+    if (!closed || off || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
     const f = facts[nearest()];
     if (f) glideTo(f.id);
   }, [commentsOpen, facts, page, glideTo, nearest, off]);

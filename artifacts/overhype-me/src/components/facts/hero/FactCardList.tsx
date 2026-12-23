@@ -28,7 +28,7 @@ const ORDINARY_PAGE: CardPage = {
 
 export function FactCardList({ facts, oneAtATime = false }: {
   facts: readonly FactSummary[];
-  /** One fact per gesture: only for a page whose list holds nothing but facts. */
+  /** One fact per gesture: only for a page whose list holds nothing but facts. (A single fact scrolls normally.) */
   oneAtATime?: boolean;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -39,7 +39,7 @@ export function FactCardList({ facts, oneAtATime = false }: {
   const order = facts.map((f) => f.id).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const steps = useMemo(() => facts, [order]);
-  useOneCardPerGesture({ facts: steps, listRef, cards, page: ORDINARY_PAGE, off: !oneAtATime });
+  useOneCardPerGesture({ facts: steps, listRef, cards, page: ORDINARY_PAGE, off: !oneAtATime || facts.length < 2 });
 
   useEffect(() => {
     // The room between the page's bars, which a card on a short screen sizes itself by; one at a time,
