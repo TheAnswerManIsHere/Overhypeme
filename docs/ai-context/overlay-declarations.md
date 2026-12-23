@@ -122,7 +122,7 @@ opens, as one row:
 | Feature | Phase | Last changed | Regime / branch | Prototype directory |
 | --- | --- | --- | --- | --- |
 | Facts page on a phone: the hero card (#1673) | production | 2026-12-07 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACTS_HERO_HARDENING.md`) |
-| Welcome screen: a first-time visitor's landing (#1731) | production | 2026-12-22 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/welcome-prototype/` |
+| Welcome screen: a first-time visitor's landing (#1731) | production | 2026-12-22 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/welcome/` (hardened by `docs/plans/PLAN_WELCOME_SCREEN_HARDENING.md`) |
 | Example pictures: the face covered as "your face here", cut-out vs pixelated (#1733) | production | 2026-12-09 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/example-mask/` |
 | Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (#2046) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/` (its `show-lab` folder, created by version 1) |
 
@@ -225,11 +225,13 @@ How it runs here:
 - **Acceptance specs live in `artifacts/overhype-me/e2e/acceptance/`**, in
   `e2e/lanes.json` under the job `acceptance` (the dev stack),
   `acceptance-spend` (the acceptance launcher's server, whose AI answers and
-  prices a spec scripts and whose alerts it reads back) or
+  prices a spec scripts and whose alerts it reads back), `acceptance-purchase`
+  (the same launcher on a database made for the fake Stripe, with an account
+  that takes payments, webhooks a spec can hold back, and captured mail) or
   `acceptance-auth` (the production-mode stack, whose captured mail gives a
   spec the real emailed links, and whose database is `E2E_DATABASE_URL`, so a
   spec can make a real sign-in old), and import `test` and `obligation` from the
-  fixture. All three jobs run in the acceptance shard and report into the one
+  fixture. All four jobs run in the acceptance shard and report into the one
   artifact. The production-mode stack keeps its real limits: ten sign-ups
   an hour from one address, nine of them used by the email-change specs, so a
   later feature's specs there cannot each sign up a new member. They sign in as

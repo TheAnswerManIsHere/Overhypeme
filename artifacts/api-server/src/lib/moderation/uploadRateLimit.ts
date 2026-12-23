@@ -1,5 +1,6 @@
 /**
- * Daily upload cap, per user and IP address (#710).
+ * Daily upload cap, per account. The address an upload comes from is not part
+ * of the count, so changing networks does not start a fresh allowance (#710).
  *
  *   Free tier (registered/unregistered):  CODE_SETTINGS.uploadDailyLimitFree    (20)
  *   Legendary tier:                       CODE_SETTINGS.uploadDailyLimitPaying  (200)
@@ -9,12 +10,10 @@
  * NSFW classifier calls on rate-limited users. Counter is shared with
  * the rest of the rate-limit infrastructure via `checkSharedRateLimit`.
  *
- * @purpose Daily image-upload cap on the shared rate limiter, counted per user and IP address together, so a new address starts a fresh allowance (#710); separate limits in code apply for Legendary and for everyone else, admins are effectively uncapped, and it returns the counter result, leaving the 429 to the caller.
+ * @purpose Daily image-upload cap on the shared rate limiter, counted per account whatever address it uploads from; separate limits in code apply for Legendary and for everyone else, admins are effectively uncapped, and it returns the counter result, leaving the 429 to the caller.
  * @subsystem legal-safety
  */
 
-import type { Request } from "express";
-import { ipFromRequest } from "../transientRenderLog";
 import { checkSharedRateLimit, type RateLimitResult } from "../sharedRateLimiter";
 import { CODE_SETTINGS } from "../codeSettings";
 
@@ -34,7 +33,6 @@ export interface CheckUploadRateLimitArgs {
   userId: string;
   membershipTier: string | null | undefined;
   isAdmin: boolean;
-  ip?: string | null;
 }
 
 /**
@@ -44,16 +42,8 @@ export interface CheckUploadRateLimitArgs {
 export async function checkUploadRateLimit(args: CheckUploadRateLimitArgs): Promise<UploadRateLimitResult> {
   const limit = await getDailyUploadLimit(args.membershipTier, args.isAdmin);
   const result = await checkSharedRateLimit(
-    { endpoint: ENDPOINT, ip: args.ip ?? "unknown", userId: args.userId },
+    { endpoint: ENDPOINT, userId: args.userId },
     { limit, windowMs: ONE_DAY_MS },
   );
   return { ...result, limit };
-}
-
-/** Convenience helper for express handlers. */
-export function getRateLimitScopeFromRequest(req: Request, userId: string): {
-  ip: string;
-  userId: string;
-} {
-  return { ip: ipFromRequest(req), userId };
 }

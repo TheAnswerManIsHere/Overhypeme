@@ -10,23 +10,10 @@ import { usePersonName } from "@/hooks/use-person-name";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useLocation } from "wouter";
-import {
-  displayPronouns,
-  isCustomPronouns,
-  parseCustom,
-} from "@/lib/pronouns";
+import { displayPronouns, pronounsReady } from "@/lib/pronouns";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { trackPersonaliseOnce } from "@/lib/analytics";
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function canApply(draftPronouns: string): boolean {
-  if (!isCustomPronouns(draftPronouns)) return true;
-  const p = parseCustom(draftPronouns);
-  if (!p) return false;
-  return !!(p.subj.trim() && p.obj.trim() && p.poss.trim() && p.possPro.trim() && p.refl.trim());
-}
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -55,7 +42,7 @@ export function NameTag({ compact = false }: {
 
   // The shared name rule, applied as the name is typed (identity-flow Phase 2).
   const nameField = useNameField(draftName, handleNameValue);
-  const applyEnabled = canApply(draftPronouns) && !nameField.tooLong;
+  const applyEnabled = pronounsReady(draftPronouns) && !nameField.tooLong;
 
   // ── Pronoun suggestion ──────────────────────────────────────────────────────
   // Local only: this editor is reachable signed out (signed in, the tag opens
