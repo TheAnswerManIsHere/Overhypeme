@@ -398,8 +398,10 @@ export class Screen {
     while (Date.now() < end) {
       const l = await this.page.evaluate(() => (window as unknown as KitWindow).__kit.level());
       top.rms = Math.max(top.rms, l.rms); top.bright = Math.max(top.bright, l.bright);
+      // Never ahead of real time, however fast the machine looks, or a listen after ready would outlast Continue's countdown.
+      await breathe(Math.max(0, last + 34 - Date.now()));
       const now = Date.now();
-      await this.run(Math.max(34, now - last));
+      await this.run(now - last);
       last = now;
     }
     return top;
