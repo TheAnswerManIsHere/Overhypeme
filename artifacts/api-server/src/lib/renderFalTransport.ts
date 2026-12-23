@@ -18,7 +18,7 @@
  * exercised through the test seam instead.
  */
 
-import { falQueueSubmitHeaders } from "./falRetention";
+import { falQueueSubmitHeaders, generatedOutputExpiryHeaders } from "./falRetention";
 import { aiBackend } from "./aiClients";
 import { fal, getFalApiKey } from "./falClient";
 import { ledgeredFetch } from "./costLedger/fetch";
@@ -132,7 +132,7 @@ let subscribedSeq = 0;
 
 const subscribeBackedFal: RenderFal = {
   async submit(endpointId, input, signal) {
-    const response = await fal.subscribe(endpointId, { input, logs: false, abortSignal: signal });
+    const response = await fal.subscribe(endpointId, { input, logs: false, abortSignal: signal, headers: generatedOutputExpiryHeaders() });
     // Recordings replay one scrubbed id for every replay of the same request,
     // so the id kept here is made unique to this process's submit.
     const requestId = (response as { requestId?: unknown }).requestId;

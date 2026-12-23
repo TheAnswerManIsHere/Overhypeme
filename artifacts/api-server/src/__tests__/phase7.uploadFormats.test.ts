@@ -22,6 +22,7 @@ import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfi
 import { logger } from "../lib/logger.js";
 import { reserveHeicSlot } from "../lib/heicToJpeg.js";
 import { stripJpegEmbeddedData } from "../lib/jpegEmbeddedData.js";
+import { CODE_SETTINGS } from "../lib/codeSettings.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 
@@ -70,7 +71,7 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     png = await sharp(FACE_JPEG).rotate().resize({ width: 1600 }).png().toBuffer();
   });
 
-  /** The member's daily upload count, summed over the addresses the test requests came from. */
+  /** The member's daily upload count. */
   const uploadsCounted = async (): Promise<number> => {
     const rows = await db.execute(sql`
       SELECT coalesce(sum(count), 0)::int AS n FROM rate_limit_counters
@@ -232,6 +233,22 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     a.release();
     b.release();
     await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE ${"rl|upload-photo-daily|%|uid:" + memberId.toLowerCase() + "|%"}`);
+  });
+
+  it("the daily allowance is the account's, whatever address each upload comes from", async () => {
+    const counters = sql`key_raw LIKE ${"rl|upload-photo-daily|%|uid:" + memberId.toLowerCase() + "|%"}`;
+    await db.execute(sql`DELETE FROM rate_limit_counters WHERE ${counters}`);
+    // As two networks reach the server: Cloudflare names the caller's address.
+    const from = (address: string) => upload("image/jpeg", FACE_JPEG).set("CF-Connecting-IP", address);
+    assert.equal((await from("198.51.100.7")).status, 200);
+    assert.equal((await from("203.0.113.9")).status, 200);
+    const { rows } = await db.execute(sql`SELECT count FROM rate_limit_counters WHERE ${counters}`);
+    assert.deepEqual(rows, [{ count: 2 }], "both uploads are counted together");
+    await db.execute(sql`UPDATE rate_limit_counters SET count = ${CODE_SETTINGS.uploadDailyLimitPaying} WHERE ${counters}`);
+    const res = await from("192.0.2.44");
+    assert.equal(res.status, 429, "a new address does not start a fresh allowance");
+    assert.equal(res.body.limit, CODE_SETTINGS.uploadDailyLimitPaying);
+    await db.execute(sql`DELETE FROM rate_limit_counters WHERE ${counters}`);
   });
 
   it("a type the server does not take is refused with 415", async () => {

@@ -34,6 +34,9 @@ test.describe("Submit · the duplicate message", () => {
 
   test("a duplicate verdict shows the matching fact, a way back, and Submit anyway", async ({ page }) => {
     await preview(page, { outcome: "duplicate", isDuplicate: true, confidence: 82, matchingFactId: 4242, matchingFactText: TEMPLATE, matchingCanonicalText: MATCH, llmChecked: true });
+    // Nothing in this fact changes with the pronouns, so the preview shows one example and asks about no grammar (W30, Issue #1566).
+    await expect(page.getByTestId("submit-preview-example")).toHaveCount(1);
+    await expect(page.getByTestId("submit-preview-intro")).not.toContainText(/grammar|pronoun/i);
     const warning = page.getByTestId("duplicate-warning");
     await expect(warning).toContainText("Great legends think alike.");
     await expect(warning.getByTestId("duplicate-match-text")).toHaveText(`"${MATCH}"`);

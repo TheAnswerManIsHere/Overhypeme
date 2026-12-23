@@ -322,11 +322,19 @@ export function tokenizeFact(text: string): string {
     .replace(/\bhe\b/g,      "{SUBJ}");
 }
 
+/** Two people with no pronoun in common, one singular and one plural: whatever depends on the pronouns differs between them. */
+const SINGULAR_PROBE = "sa|sb|sc|sd|se|s";
+const PLURAL_PROBE = "pa|pb|pc|pd|pe|p";
+
 /**
- * Detect whether a template contains any pronoun or verb-conjugation tokens.
+ * Whether the words a template renders to depend on the pronouns: a pronoun,
+ * or a verb whose two forms differ. It compares what is rendered rather than
+ * looking for tokens, so a pair with the same word on both sides, `{can|can}`,
+ * counts as no change. The one test of whether to ask for, or mention,
+ * pronouns for a fact (walk items W9 and W30, Issue #1566).
  */
-export function hasPronouns(template: string): boolean {
-  return /\{(SUBJ|OBJ|POSS|POSS_PRO|REFL|Subj|Obj|Poss|Poss_Pro|Refl|he|him|his|himself|He|Him|His|Himself|he's|He's|[^|{}]+\|[^|{}]+)\}/.test(template);
+export function wordsChangeWithPronouns(template: string): boolean {
+  return renderFact(template, "X", SINGULAR_PROBE) !== renderFact(template, "X", PLURAL_PROBE);
 }
 
 /**

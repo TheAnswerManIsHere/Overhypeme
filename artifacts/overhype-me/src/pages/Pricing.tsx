@@ -120,6 +120,9 @@ function IntervalSwitch({ value, onChange }: { value: Interval; onChange: (v: In
 /** A link styled as the outline button, so no button sits inside a link. */
 const LINK_BUTTON = "flex h-9 w-full items-center justify-center whitespace-nowrap rounded-sm border-2 border-border bg-transparent px-3 font-display text-sm font-medium uppercase tracking-wide text-foreground transition-colors hover:border-primary hover:text-primary";
 
+/** What the card of the plan a member is on says. */
+const YOUR_PLAN = "Your current plan";
+
 const placeholder = <span className="text-muted-foreground" aria-label="Loading">—</span>;
 
 function Unavailable({ text, onRetry }: { text: string; onRetry?: () => void }) {
@@ -183,21 +186,25 @@ export default function Pricing() {
   const membershipOffer = shownInterval === "year" ? offers?.annual : shownInterval === "month" ? offers?.monthly : undefined;
   const packOffer = offers?.pack;
 
+  // A Legendary member already has it: their card says so, and drops what is there to sell it (W28, Issue #1566).
+  const hasLegendary = account?.isLegendary === true;
+
   const freeAction = !isAuthenticated
     ? <Link href={signupHrefHere()} className={LINK_BUTTON} data-testid="pricing-free-signup">Sign up</Link>
     : account && !account.isLegendary
-      ? <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-xs" data-testid="pricing-free-current">Your current plan</span>
+      ? <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-xs" data-testid="pricing-free-current">{YOUR_PLAN}</span>
       : null;
 
   // Legendary leads with the perks, then its Hy and the saving, every figure computed from the catalogue (B7).
   const credits = membershipOffer?.credits;
   const hyLine = !credits ? null
     : shownInterval === "year"
-      ? `${hy(credits)} up front. ${LEGENDARY_REDO_SHORT}${offers?.annualSavingsPct ? ` Save ${offers.annualSavingsPct}% versus 12 monthly payments.` : ""}`
-      : `${hy(credits)} every month${offers?.monthlyPacks ? ` — ${packMultipleWords(offers.monthlyPacks)}` : ""}. ${LEGENDARY_REDO_SHORT}${offers?.monthlySavingsPct ? ` Save ${offers.monthlySavingsPct}% on included ${HY} versus packs.` : ""}`;
+      ? `${hy(credits)} up front. ${LEGENDARY_REDO_SHORT}${!hasLegendary && offers?.annualSavingsPct ? ` Save ${offers.annualSavingsPct}% versus 12 monthly payments.` : ""}`
+      : `${hy(credits)} every month${offers?.monthlyPacks ? ` — ${packMultipleWords(offers.monthlyPacks)}` : ""}. ${LEGENDARY_REDO_SHORT}${!hasLegendary && offers?.monthlySavingsPct ? ` Save ${offers.monthlySavingsPct}% on included ${HY} versus packs.` : ""}`;
   const legendaryGist = membershipOffer && hyLine ? `${LEGENDARY_GIST_TAIL} ${hyLine} ${HY} never expire.` : LEGENDARY_GIST;
   const legendaryTerms = shownInterval === "year" ? "Billed yearly. Cancel any time." : shownInterval === "month" ? "Billed monthly. Cancel any time." : undefined;
-  const legendaryBadge = shownInterval === "month" ? "Recommended"
+  const legendaryBadge = hasLegendary ? YOUR_PLAN
+    : shownInterval === "month" ? "Recommended"
     : shownInterval === "year" && offers?.annualSavingsPct ? `Save ${offers.annualSavingsPct}%` : undefined;
 
   const anyPurchasable = !!packOffer || !!membershipOffer;
@@ -279,7 +286,7 @@ export default function Pricing() {
               ? <>{formatDollars(membershipOffer.unitAmount)}<span className="ml-0.5 font-sans text-[11px] text-muted-foreground md:text-sm">/{shownInterval === "year" ? "yr" : "mo"}</span></>
               : placeholder}
             terms={legendaryTerms}
-            action={account?.isLegendary
+            action={hasLegendary
               ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage</Link>
               : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
           />
