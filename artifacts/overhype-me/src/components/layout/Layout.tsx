@@ -4,6 +4,7 @@ import { PrimaryNav } from "./PrimaryNav";
 import { AdSlot } from "@/components/AdSlot";
 import { AccessRevocationBanner } from "@/components/AccessRevocationBanner";
 import { Link } from "wouter";
+import { PricingLink } from "@/components/pricing/PricingLink";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Mail, X, CheckCircle, Loader2 } from "lucide-react";
@@ -111,7 +112,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </p>
           <LegalLinks className="md:mt-8 text-sm text-muted-foreground" />
           <div className="mt-3 text-sm">
-            <Link href="/pricing" className="text-muted-foreground hover:text-primary" data-testid="footer-pricing">Pricing</Link>
+            <PricingLink className="text-muted-foreground hover:text-primary" data-testid="footer-pricing">Pricing</PricingLink>
             <span className="mx-2 text-border" aria-hidden="true">·</span>
             <Link href="/support" className="text-muted-foreground hover:text-primary" data-testid="footer-support">Contact support</Link>
             <span className="mx-2 text-border" aria-hidden="true">·</span>

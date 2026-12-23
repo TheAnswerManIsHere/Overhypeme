@@ -4,14 +4,14 @@
   "digests": [
     "07789223a7d72508418d009f9650b2930dcc92cfd385cae0595f8d0a3c445f50"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts"
   ],
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
@@ -41,7 +41,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
@@ -51,7 +51,7 @@
     },
     "PI-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
@@ -69,7 +69,7 @@
     },
     "PI-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
@@ -91,7 +91,7 @@
     },
     "PI-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
@@ -153,15 +153,11 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
-          "title": "a meme about someone not yet named comes back as it was, after going Legendary"
+          "title": "a meme about someone not yet named, and one whose name is part typed, come back as they were, after going Legendary"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "a Legendary member's meme without the watermark is as it was when they come back to it"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
-          "title": "a meme about someone whose name is part typed comes back as it was, after going Legendary"
         }
       ]
     },
@@ -172,10 +168,6 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "on both making pages the control whose offer was opened is on screen on return"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
-          "title": "on the meme builder the control whose offer was opened is on screen on return"
         }
       ]
     },
@@ -183,14 +175,6 @@
       "increment": 3,
       "state": "pending",
       "tests": [
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a fact being written is as typed, bought or not, leaving straight after the last key"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a comment on a fact's page is as typed, bought or not, leaving straight after the last key"
-        },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
           "title": "Profile's name, pronouns, handle and email is as typed, bought or not, leaving straight after the last key"
@@ -209,11 +193,11 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a comment being written on a card far down the Facts page comes back with its card"
+          "title": "a comment comes back as typed, leaving straight after the last key, on a fact's page and on its card far down the Facts page"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a fact taken back from the preview to change its words comes back on the new words, not the old preview"
+          "title": "a fact being written comes back as typed, leaving straight after the last key, and one taken back from the preview on its new words, not the old preview"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",

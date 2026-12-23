@@ -906,6 +906,26 @@ under the automatic actor or the admin.
 repair after the stop, and that repair is missing from the run's summary
 (Issue #1590; it is still in `admin_actions`).
 
+## A purchase ends where it began
+
+`docs/plans/PLAN_UPGRADE_RETURN.md`; the rule is in [`decisions.md`](./decisions.md), 2026-12-22.
+`src/lib/pricingRoute.ts` in the web app is the one place a Pricing or checkout address is written
+(`scripts/check-pricing-route.mjs` fails one written elsewhere). Each carries `from`, the page the
+member was on, which is checked as a same-site place when it is written and again when it is used.
+Pricing, checkout and the sign-in pages are never places to return to, and a fragment is kept only
+where it names a section, because some fragments carry one-use tokens. Pricing opened on its own has
+no `from`, and ends as it always did: a membership on Profile, a pack on Pricing.
+
+- **A bank's own page** is given the price and attempt only. The browser keeps `from` against the
+  account and the attempt (`src/lib/purchaseMemory.ts`), so another tab finds it, and nobody else does.
+- **After a verified purchase**, whatever the destination, `useAfterPurchase` counts the upgrade once
+  and reads the account, the balance and the Overhype page's options again before returning.
+- **A membership's Hypium** is granted by the paid-invoice webhook alone, before or after the
+  confirmation. `GET /stripe/checkout/attempt` answers `hypium: "arrived" | "outstanding"` for a paid
+  membership, read from the grant recorded under that purchase's invoice, never from the balance. It is
+  absent when nothing is due or the grant could not be read, and the page never takes that as
+  outstanding. While it is outstanding the Overhype page says so and offers nothing more to buy.
+
 ## A second membership is refused at checkout
 
 Launch Phase 10, increment 3. `POST /stripe/checkout` asks Stripe, not our rows, whether the customer

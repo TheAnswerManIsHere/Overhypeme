@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { pageNavigation } from "@/lib/navigation";
+import { ProviderButtonLabel, ProviderSignInNotice, type ProviderSignIn } from "@/hooks/use-provider-sign-in";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -33,6 +34,8 @@ export interface SignInAgainDialogProps {
   description: ReactNode;
   providers: readonly ReSignInProvider[];
   onProvider: (provider: ReSignInProvider) => void;
+  /** The opener's one hold on provider sign-ins, which `onProvider` starts through (Issue #2116). */
+  providerSignIn: Pick<ProviderSignIn, "opening" | "unfinished">;
   /** Present when the password proves it; absent hides the field. The opener holds the typed value. */
   password?: {
     value: string;
@@ -51,7 +54,7 @@ export interface SignInAgainDialogProps {
   submitTestId?: string;
 }
 
-export function SignInAgainDialog({ open, onClose, description, providers, onProvider, password, busy, error, testId, passwordTestId, submitTestId }: SignInAgainDialogProps) {
+export function SignInAgainDialog({ open, onClose, description, providers, onProvider, providerSignIn, password, busy, error, testId, passwordTestId, submitTestId }: SignInAgainDialogProps) {
   const [show, setShow] = useState(false);
   const close = () => { if (!busy) onClose(); };
   const value = password?.value ?? "";
@@ -66,10 +69,11 @@ export function SignInAgainDialog({ open, onClose, description, providers, onPro
         <DialogDescription className="text-sm">{description}</DialogDescription>
         <div className="space-y-3">
           {providers.map((p) => (
-            <Button key={p} variant="outline" className="w-full" onClick={() => onProvider(p)} data-testid={`${testId}-${p}`}>
-              Continue with {PROVIDER_LABEL[p]}
+            <Button key={p} variant="outline" className="w-full" onClick={() => onProvider(p)} disabled={providerSignIn.opening !== null} data-testid={`${testId}-${p}`}>
+              <ProviderButtonLabel provider={p} opening={providerSignIn.opening}>Continue with {PROVIDER_LABEL[p]}</ProviderButtonLabel>
             </Button>
           ))}
+          {providers.length > 0 && <ProviderSignInNotice unfinished={providerSignIn.unfinished} signedIn />}
           {password && (
             <form
               className="space-y-2"

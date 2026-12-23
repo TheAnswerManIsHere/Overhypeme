@@ -27,6 +27,8 @@ import { InviteRequired, useInviteRegistration } from "@/components/account/Invi
 import { PERSONAL_NAME_MAX_GRAPHEMES, countGraphemes, truncateGraphemes } from "@workspace/api-zod";
 import { signupReasonFor } from "@/lib/makeSignup";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
+import { checkoutDestination, pricingInsteadOf } from "@/lib/pricingRoute";
+import { forgotPasswordHref, keepSignIn, noteTabSignIn, tabSignIn } from "@/lib/purchaseMemory";
 
 /** Marks the method this device last signed in with (Issue #846; device-only, David 2026-11-01). */
 function LastUsedBadge({ method, last, onPrimary = false }: { method: LastSignInMethod; last: LastSignInMethod | null; onPrimary?: boolean }) {
@@ -95,12 +97,18 @@ function getAuthError(): string | null {
 // hands it to the server as `returnTo`. A value that isn't a same-origin path
 // is treated exactly as if no `from` was supplied.
 function getFromParam(): string | null {
-  return getSafeReturnTo(new URLSearchParams(window.location.search).get("from"));
+  const params = new URLSearchParams(window.location.search);
+  // A Google or Apple sign-in that failed comes back with its error alone; one that was part of a
+  // purchase is still on its way to that checkout, which this tab remembers.
+  return getSafeReturnTo(params.get("from")) ?? (params.has("error") ? tabSignIn() : null);
 }
 
 function getBackDestination(): { path: string; label: string } {
   const from = getFromParam();
   if (!from) return { path: "/", label: "BACK TO FACTS" };
+  // Checkout would only ask for a sign-in again: backing out of a purchase leads to Pricing.
+  const checkout = checkoutDestination(from);
+  if (checkout) return { path: pricingInsteadOf(checkout), label: "GO BACK" };
   if (from.startsWith("/facts/")) return { path: from, label: "BACK TO FACT" };
   if (from === "/profile") return { path: "/profile", label: "BACK TO PROFILE" };
   return { path: from, label: "GO BACK" };
@@ -279,7 +287,7 @@ export default function Login() {
       // A browser holding a Google or Apple sign-in waiting to be connected
       // resumes that step: the password-reset detour ends here (Issue #846).
       const pending = await fetch("/api/auth/pending-identity", { credentials: "include" }).catch(() => null);
-      if (pending?.ok) { window.location.href = "/sign-in/connect"; return; }
+      if (pending?.ok) { noteTabSignIn(getFromParam()); window.location.href = "/sign-in/connect"; return; }
       window.location.href = getFromParam() ?? "/";
     } catch (err) {
       setError(failureCopy(err, TRY_AGAIN));
@@ -290,6 +298,8 @@ export default function Login() {
 
   const providerSignIn = useProviderSignIn();
   const handleProviderLogin = (provider: SignInProvider) => {
+    // Before the window opens, which starts with a copy of what this tab remembers.
+    noteTabSignIn(getFromParam());
     const url = `/api/login/${provider}?returnTo=${encodeURIComponent(getFromParam() ?? "/")}`;
     if (isMobileDevice()) {
       providerSignIn.start(provider, () => { window.location.href = url; });
@@ -430,7 +440,7 @@ export default function Login() {
                 <div className="text-right mt-1">
                   <button
                     type="button"
-                    onClick={() => setLocation(`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`)}
+                    onClick={() => setLocation(forgotPasswordHref(email, keepSignIn(getFromParam())))}
                     className="text-xs text-muted-foreground hover:text-primary"
                   >
                     Forgot password?

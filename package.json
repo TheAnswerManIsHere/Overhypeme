@@ -20,6 +20,7 @@
     "check:member-error-text": "node scripts/check-member-error-text.mjs",
     "check:currency-word": "node scripts/check-currency-word.mjs",
     "check:no-new-tab": "node scripts/check-no-new-tab.mjs",
+    "check:pricing-route": "node scripts/check-pricing-route.mjs",
     "check:async-spinner": "node scripts/check-async-status-spinner.mjs",
     "check:record-cost": "node scripts/check-record-cost-unconditional.mjs",
     "check:credit-ledger-writer": "node scripts/check-credit-ledger-writer.mjs",

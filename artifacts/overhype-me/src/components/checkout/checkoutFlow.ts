@@ -2,6 +2,7 @@
  * @purpose The checkout page's purchase-resolution flow (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2): read where one attempt stands, then hand out its form under the purchase permissions, confirm a paid one through the existing verified confirmation, keep checking one whose outcome is not yet known, and offer a fresh start for one that expired. Pure requests and answers, no React, so every state is testable alone.
  * @subsystem membership
  */
+import { PRICING_PATH } from "@/lib/pricingRoute";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 export type PurchaseKind = "membership" | "pack";
@@ -15,6 +16,9 @@ export type CheckoutSummary =
   /** `credits` is one pack's Hy; `maxQuantity` is how many packs the session allows (1 for one opened before quantity existed). */
   | { kind: "pack"; name: string; credits: number; maxQuantity: number };
 
+/** A verified purchase. `added` is a pack's Hy as the server verified it, `balance` the balance after it; null for a membership, whose Hypium comes with its invoice. */
+export interface Purchased { kind: PurchaseKind; sessionId: string; added: number | null; balance: number | null }
+
 /**
  * Every state the page can show. `unknown` never says no charge was made and
  * offers nothing new to pay; `refused` carries a gate's own wording.
@@ -23,7 +27,7 @@ export type CheckoutView =
   | { state: "loading" }
   | { state: "open"; clientSecret: string; summary: CheckoutSummary | null; kind: PurchaseKind }
   | { state: "confirming" }
-  | { state: "done"; next: string }
+  | { state: "done"; next: string; purchase: Purchased }
   | { state: "unknown" }
   | { state: "expired" }
   | { state: "already-member" }
@@ -44,19 +48,14 @@ export function newAttemptId(): string {
   return crypto.randomUUID();
 }
 
-/** The checkout address for one attempt at one price: what Pricing navigates to, and a future app can open. */
-export function checkoutHref(priceId: string, attemptId: string): string {
-  return `/checkout?${new URLSearchParams({ price: priceId, attempt: attemptId }).toString()}`;
-}
-
 /**
- * Where a verified purchase goes on to: Profile for a membership, Pricing for
+ * Where a verified purchase goes on to when Pricing was opened on its own: Profile for a membership, Pricing for
  * a pack, each with today's return parameters, so they show today's
  * confirmation (and Profile counts the upgrade once per session).
  */
 export function destinationAfter(kind: PurchaseKind, sessionId: string): string {
   const query = new URLSearchParams(kind === "membership" ? { checkout: "success", session_id: sessionId } : { pack: "success", session_id: sessionId });
-  return `${kind === "membership" ? "/profile" : "/pricing"}?${query.toString()}`;
+  return `${kind === "membership" ? "/profile" : PRICING_PATH}?${query.toString()}`;
 }
 
 type Fetch = typeof fetch;
@@ -79,8 +78,11 @@ export async function confirmPurchase(kind: PurchaseKind, sessionId: string, f: 
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sessionId }),
     });
-    if (res.ok) return { state: "done", next: destinationAfter(kind, sessionId) };
     const body = await json(res);
+    if (res.ok) {
+      const number = (v: unknown) => (typeof v === "number" ? v : null);
+      return { state: "done", next: destinationAfter(kind, sessionId), purchase: { kind, sessionId, added: number(body.added), balance: number(body.credits) } };
+    }
     if (res.status === 401) return { state: "signed-out" };
     // The session belongs to another account: say so, and offer nothing to pay.
     if (res.status === 403) return { state: "refused", message: failureCopy(failureOf(res.status, body), { fallback: "This purchase belongs to a different account." }) };
