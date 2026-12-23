@@ -11,7 +11,7 @@ Under **Your real name**, your first name is used to greet you in emails about y
 
 To change your email, type the new address on the **Email address** card under **Account** and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose **Cancel change** on the same card before you click the link: your email stays as it is, and the link stops working. Resetting or changing your password cancels a waiting change too, so ask for it again afterwards.
 
-If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident.
+If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident. Going to the pricing page keeps what you typed; only a typed password isn't kept, so we ask first.
 
 ## What is my profile picture for?
 

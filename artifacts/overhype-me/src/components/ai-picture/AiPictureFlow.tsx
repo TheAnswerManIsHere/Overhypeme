@@ -25,7 +25,7 @@ import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useWriter } from "@/hooks/use-writer";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
@@ -170,7 +170,7 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
 
 function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
-  const userId = useAuth().user?.id ?? null;
+  const userId = useWriter();
 
   // Unfinished work comes back as it was left (PLAN_UPGRADE_RETURN.md). An address naming one Overhype
   // to follow opens on that instead, and leaves the work where it is.
@@ -808,6 +808,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </div>
                 <MyImagePicker
                   key="someone"
+                  photoFor={`overhype.${factId}`}
                   forAi={{ refused }}
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
@@ -818,6 +819,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   forSomeoneElse={{
                     uploadSlot: (
                       <FriendPhotoUpload
+                        factId={factId}
                         photo={friendPhoto}
                         // A new upload drops the photo it replaces, and with it that photo's check (#1393).
                         onUploadStart={() => { setFriendPhoto(null); setSomeoneStored(null); }}
@@ -832,6 +834,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             ) : (
               <MyImagePicker
                 key="me"
+                photoFor={`overhype.${factId}`}
                 forAi={{ refused }}
                 initialTab={photoTab}
                 onTabChange={setPhotoTab}

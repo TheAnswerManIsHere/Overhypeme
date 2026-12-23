@@ -2,12 +2,14 @@
  * @purpose My Photos' "Add a photo" tile (Phase 17, increment 4; Issue #875): the first tile of the grid, which uploads a photo through the builder's own upload and its checks (`useUploadModeration`: type, size, the photo confirmation, the server's moderation), says what happened in the tile, and refreshes the list when the photo is in.
  * @subsystem studio
  */
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ImagePlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUploadModeration } from "@/components/meme-builder/hooks/useUploadModeration";
 import { UPLOAD_ERROR_COPY } from "@/components/meme-builder/copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
+import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
+import { useRefusedPhoto } from "@/hooks/use-refused-photo";
 import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -17,6 +19,9 @@ import { useToast } from "@/hooks/use-toast";
 export function AddPhotoTile() {
   const inputRef = useRef<HTMLInputElement>(null);
   const { status, error, upload, reset, failure } = useUploadModeration();
+  const { waiting, refused, forget } = useRefusedPhoto("library");
+  const sent = useRef<File | null>(null);
+  useEffect(() => { if (failure && sent.current) refused(failure, sent.current); }, [failure, refused]);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const busy = status === "uploading" || status === "moderating" || status === "previewing";
@@ -24,11 +29,17 @@ export function AddPhotoTile() {
   const onChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (file) await add(file);
+  };
+
+  const add = async (file: File) => {
     // A picker opened before the pause would otherwise upload once a file is chosen (#1109).
     if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
+    if (file !== waiting?.file) forget();
+    sent.current = file;
     const result = await upload(file);
     if (!result) return;
+    forget();
     toast({ title: "Photo added", description: "It's in My Photos, ready to use." });
     reset();
     await queryClient.invalidateQueries({ queryKey: ["my-uploads"] });
@@ -51,6 +62,7 @@ export function AddPhotoTile() {
         <p className="text-xs text-destructive" role="alert" data-testid="library-add-photo-error">{UPLOAD_ERROR_COPY[error]}</p>
       )}
       {status === "error" && <LimitOffer failure={failure} className="justify-center text-xs" />}
+      {!busy && <RefusedPhotoRetry photo={waiting} onRetry={(p) => void add(p.file)} className="justify-center text-xs" />}
     </div>
   );
 }

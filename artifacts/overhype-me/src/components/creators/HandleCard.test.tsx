@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LEAVE_STAY, UnsavedChangesGuard } from "@/lib/unsavedChanges";
 import { HandleCard } from "./HandleCard";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function setup() {

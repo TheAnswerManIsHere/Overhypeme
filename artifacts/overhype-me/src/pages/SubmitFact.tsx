@@ -22,8 +22,7 @@ import { PreviewExamples, PreviewIntro } from "@/components/facts/PreviewExample
 import { DuplicateWarning, IdenticalRefusal, toDuplicateMatch, type DuplicateMatch } from "@/components/facts/SubmitDuplicateNotices";
 import { useToast } from "@/hooks/use-toast";
 import { useDuplicatePreview } from "@/hooks/use-duplicate-preview";
-import { useFormDraft } from "@/hooks/use-form-draft";
-import { createLocalStorageAdapter } from "@/lib/form-draft-storage";
+import { useWriting } from "@/hooks/use-writing";
 import {
   ShieldAlert, AlertTriangle, Sparkles, Loader2,
   CheckCircle2, ChevronRight, ChevronLeft, CheckCheck,
@@ -47,6 +46,8 @@ interface SubmitDraft {
   rawText: string;
   template: string;
   hashtagsStr: string;
+  /** Which step they were on: a template can exist while they are back changing the words. */
+  step: Step;
 }
 
 
@@ -107,29 +108,17 @@ export default function SubmitFact() {
   const hashtagsEditedRef = useRef(false);    // true once the user touches the field
 
 
-  // Draft autosave to localStorage — survives leaving the page (24h TTL).
-  const draftAdapter = useMemo(
-    () =>
-      createLocalStorageAdapter<SubmitDraft>({
-        key: "submit_fact_draft",
-        isValid: (v): v is SubmitDraft =>
-          !!v &&
-          typeof v === "object" &&
-          typeof (v as SubmitDraft).rawText === "string" &&
-          typeof (v as SubmitDraft).template === "string" &&
-          typeof (v as SubmitDraft).hashtagsStr === "string",
-      }),
-    [],
-  );
-
-  const draft = useFormDraft<SubmitDraft>({
-    value: { rawText, template, hashtagsStr },
-    adapter: draftAdapter,
+  // Kept in this browser for a day, for this account only (PLAN_UPGRADE_RETURN.md).
+  const draft = useWriting<SubmitDraft>({
+    form: "submit",
+    store: "browser",
+    value: { rawText, template, hashtagsStr, step },
+    ready: isAuthenticated,
     enabled: !submitted,
     isEmpty: (d) => !d.rawText && !d.template && !d.hashtagsStr,
     onRestore: (d) => {
       if (d.rawText) setRawText(d.rawText);
-      if (d.template) { setTemplate(d.template); setStep("preview"); }
+      if (d.template) { setTemplate(d.template); setStep(d.step); }
       // Restored tags are user-owned content — protect them from auto-fill overwrite.
       if (d.hashtagsStr) { setHashtagsStr(d.hashtagsStr); hashtagsEditedRef.current = true; }
       toast({
@@ -166,6 +155,8 @@ export default function SubmitFact() {
     : null;
   const identicalShown: DuplicateMatch | null = (identical && identical.forTemplate === template ? identical : null) ?? exactPreview;
 
+  /** The preview being made; none once it is discarded, whose answer then changes nothing. */
+  const converting = useRef<AbortController | null>(null);
   async function handleTokenize() {
     if (rawText.length < 10) return;
     if (!captchaToken && !isCaptchaVerified) return;
@@ -174,6 +165,8 @@ export default function SubmitFact() {
     clearDuplicate();
     const sanitizedText = rawText.replace(/[{}]/g, "");
     const controller = new AbortController();
+    converting.current = controller;
+    const discarded = () => converting.current !== controller;
     const abortTimer = setTimeout(() => controller.abort(), 35_000);
     try {
       const tokenizeBody: Record<string, unknown> = { text: sanitizedText };
@@ -186,6 +179,7 @@ export default function SubmitFact() {
         signal: controller.signal,
       });
       const data = (await r.json().catch(() => ({}))) as { template?: string };
+      if (discarded()) return;
       if (!r.ok || !data.template) {
         setTokenizeError(failureCopy(failureOf(r.status, data), TOKENIZE_FAILED));
         return;
@@ -197,6 +191,7 @@ export default function SubmitFact() {
       window.scrollTo({ top: 0, behavior: scrollBehavior() });
       void fetchHashtagSuggestions(data.template);
     } catch (err) {
+      if (discarded()) return;
       if (err instanceof Error && err.name === "AbortError") {
         setTokenizeError("That took too long. Try again.");
       } else {
@@ -204,7 +199,7 @@ export default function SubmitFact() {
       }
     } finally {
       clearTimeout(abortTimer);
-      setTokenizing(false);
+      if (!discarded()) setTokenizing(false);
     }
   }
 
@@ -296,6 +291,9 @@ export default function SubmitFact() {
   };
 
   const handleStartOver = () => {
+    converting.current?.abort();
+    converting.current = null;
+    setTokenizing(false);
     draft.clear();
     setRawText("");
     setTemplate("");

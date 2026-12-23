@@ -4,7 +4,7 @@
   "digests": [
     "07789223a7d72508418d009f9650b2930dcc92cfd385cae0595f8d0a3c445f50"
   ],
-  "builtThrough": 2,
+  "builtThrough": 3,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts"
   ],
@@ -173,7 +173,7 @@
     },
     "PI-10": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
@@ -211,7 +211,7 @@
     },
     "PI-11": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
@@ -233,7 +233,7 @@
     },
     "PI-12": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
@@ -325,7 +325,7 @@
     },
     "MNC-8": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
