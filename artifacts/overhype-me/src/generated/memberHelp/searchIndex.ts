@@ -326,7 +326,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "submitting-facts",
     "section": "what-does-preview-check",
     "sectionTitle": "What does Preview check?",
-    "text": "What does Preview check? Preview shows your fact written about several example people, each with different pronouns. Read each one and make sure it sounds right. If one reads wrong, choose Edit to go back and change your wording. While you preview, we also check whether a very similar fact already exists. You can go back and change yours, or submit anyway. A fact with exactly the same wording as an existing one can't be submitted."
+    "text": "What does Preview check? Preview shows your fact about somebody else, so you can check the right name was swapped. If its words change with a person's pronouns, it shows three people, each with different ones. Make sure each one sounds right. If one reads wrong, choose Edit to go back and change your wording. While you preview, we also check whether a very similar fact already exists. You can go back and change yours, or submit anyway. A fact with exactly the same wording as an existing one can't be submitted."
   },
   {
     "doc": "submitting-facts",
