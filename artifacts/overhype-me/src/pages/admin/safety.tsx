@@ -8,6 +8,17 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, CheckCircle2, Clock, Hand, Loader2, Lock, RefreshCw, Send, Trash2 } from "lucide-react";
 
+/** One file of a case, in words: never where it is stored. */
+interface CaseFile {
+  number: number;
+  label: string;
+  state: "held" | "gone" | "deleted";
+  deletedAt: string | null;
+  goneInReport: string | null;
+  addedAt: string | null;
+  addedAfterFiling: boolean;
+}
+
 export interface SafetyCase {
   id: number;
   createdAt: string;
@@ -19,7 +30,8 @@ export interface SafetyCase {
   holdReason: string | null;
   evidenceRetentionUntil: string | null;
   evidenceDeletedAt: string | null;
-  evidenceDeletionError: string | null;
+  evidenceDeletionFailed: boolean;
+  files: CaseFile[];
   lastAlertedAt: string | null;
   report: {
     incidentAt: string;
@@ -395,6 +407,16 @@ function AutomationPanel({ c, filing, onSaved }: { c: SafetyCase; filing: Filing
   );
 }
 
+/** A file's line: which version it is, and what became of it. */
+function fileLine(f: CaseFile): string {
+  const notes = [
+    f.state === "gone" ? `gone for good when report ${f.goneInReport ?? "—"} was confirmed` : null,
+    f.addedAt ? `added ${day(f.addedAt)}${f.addedAfterFiling ? ", after the case was filed" : ""}` : null,
+    f.state === "deleted" ? `deleted ${day(f.deletedAt)}` : f.state === "held" ? "held" : null,
+  ].filter(Boolean);
+  return `File ${f.number}: ${f.label} — ${notes.join("; ")}`;
+}
+
 function CaseCard({ c, filing, onSaved }: { c: SafetyCase; filing: FilingPanel | null; onSaved: () => void }) {
   const state = caseState(c);
   const Icon = state.icon;
@@ -410,6 +432,7 @@ function CaseCard({ c, filing, onSaved }: { c: SafetyCase; filing: FilingPanel |
           {state.label}
         </span>
         {c.onHold && <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-600"><Lock className="w-4 h-4" />On hold</span>}
+        {c.files.some((f) => f.addedAfterFiling) && <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-600"><AlertTriangle className="w-4 h-4" />A file was added after it was filed</span>}
         <span className="text-xs text-muted-foreground ml-auto">Found {day(c.createdAt)}</span>
       </button>
       {open && (
@@ -426,9 +449,13 @@ function CaseCard({ c, filing, onSaved }: { c: SafetyCase; filing: FilingPanel |
             {c.report.accountDeleted && <p className="text-xs text-amber-600">The account has since been deleted; these are its details as of the upload.</p>}
           </div>
           <div className="flex flex-col gap-1 text-sm">
+            <p className="text-sm font-medium">Evidence</p>
+            <ul data-testid={`safety-case-${c.id}-files`}>
+              {c.files.map((f) => <li key={f.number}>{fileLine(f)}</li>)}
+            </ul>
             <Field label="Evidence kept until" value={c.evidenceDeletedAt ? `deleted ${when(c.evidenceDeletedAt)}` : c.evidenceRetentionUntil ? day(c.evidenceRetentionUntil) : "until the case is filed"} />
             <Field label="Last alert" value={when(c.lastAlertedAt)} />
-            {c.evidenceDeletionError && <p className="text-xs text-destructive">The last attempt to delete its evidence failed: {c.evidenceDeletionError}</p>}
+            {c.evidenceDeletionFailed && <p className="text-xs text-destructive">The last attempt to delete its evidence failed. The next daily run tries again.</p>}
           </div>
           <AutomationPanel c={c} filing={filing} onSaved={onSaved} />
           {c.filingStatus !== "not_reportable" && !c.automation?.heldReportId && !c.automation?.liveJob && <FilingForm c={c} onSaved={onSaved} />}
