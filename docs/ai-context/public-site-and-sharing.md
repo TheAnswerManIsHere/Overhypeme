@@ -187,9 +187,11 @@ own: the identity sheet (`WelcomeModal`, mounted once at route level) asks
 for the name and pronouns on every ordinary page, and its decision of when to
 ask lives in `artifacts/overhype-me/src/lib/identity.ts`, read through
 `artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared meme
-(`/m/:slug`) and, since launch Phase 6 (Q14), a shared Overhype (`/o/:slug`)
-are the two content-first landings: their first landing shows the picture
-before asking; a fact page asks on arrival.
+(`/m/:slug`), a shared Overhype (`/o/:slug`, launch Phase 6, Q14) and a fact
+page (`/facts/:id`, Issue #1731) are the content-first landings: the first
+landing shows the content before asking. A creator's page (`/@handle`) always
+shows first and asks only when the visitor acts there, and Pricing never asks
+(walk item W27, Issue #1566).
 
 The page's `h1` is screen-reader only and names the open tab ("G.O.A.T
 facts"), so a tab switch's route focus lands on it.
