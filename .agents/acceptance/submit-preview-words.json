@@ -1,0 +1,185 @@
+{
+  "feature": "submit-preview-words",
+  "plan": "docs/plans/PLAN_SUBMIT_PREVIEW_WORDS.md",
+  "digests": [
+    "61b89344a0b60c27551f689a3abe4a6758ab9e7f2e12658fc37188e53efbf5ec"
+  ],
+  "builtThrough": 1,
+  "helpers": [],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "the one example is David Franklin when they typed \"Alex\""
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "the one example is David Franklin when they typed \"David\""
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "the one example is David Franklin when they typed \"David Franklin\""
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "with a name, the step says it was found and swapped as a test, so the fact works for any name"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "with a name and other words, the step says the same of the name"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "what they wrote is shown above the swapped version"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "typing on while the conversion runs still compares with the wording that was sent"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "after an Advanced rewrite, their old wording is no longer shown as what made it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a draft that comes back on Preview does not claim what was written"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "every swapped word is marked in all three examples, the name included"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a word that was not swapped is not marked beside the same word that was"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a contraction made of a swapped verb is marked whole"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "when a verb is the only other word swapped, the step names that word and no other"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "when a possessive is the only other word swapped, the step names that word and no other"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "with no name and nothing swapped, the step says no name was found and points to Edit"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "with no name but other words swapped, the step says both"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "the step never says token, template, placeholder, grammar or pronoun"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a fact with a pronoun that changes shows three people"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a fact with only a verb that changes shows three people"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a similar fact is still shown on Preview, with Submit anyway"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "identical wording is still refused on Preview"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "the Advanced editor keeps what is typed, and the examples follow it in the house style"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a fact with a name goes from Preview to sent in one press"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "a fact with no name goes from Preview to sent in one press"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "on the welcome screen a fact reads as it did, with only the name coloured"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "what is converted is what they typed, and what is submitted is the converted fact"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/submitPreviewWords.spec.ts",
+          "title": "after an Advanced edit, what is submitted is the edit"
+        }
+      ]
+    }
+  }
+}

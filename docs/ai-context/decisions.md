@@ -13,6 +13,24 @@
 
 ---
 
+### 2026-12-23 · A moment meant to delight comes in at least three versions, and five is better (Issue #2186)
+
+- **Decision:** a moment a member meets again and again and is meant to enjoy (the drawing screen's animations, a purchase celebration, the rotating messages) is built in several genuinely different versions that take turns, so nobody sees one again until they have seen them all. At least three; aim for five. An agent plans for this without asking which single version wins.
+- **Pace:** such a moment gives people time to take it in. It errs long, and a large Close serves the impatient. For purchase celebrations: about 10 seconds for Legendary, about 5 for a Hypium pack.
+- **Why:** David, asked to pick one of three celebrations: *"All of them. This is a pattern you should recognize. We build many versions of things so that users don't get bored. I like having at least 3. Why not 5?"* And on pace: *"They're all too fast … Humans are slow, squishy meat sacks and take a long time to absorb experiences. For those who are fast and impatient they can hit the close button."*
+- **Reference:** `artifacts/overhype-me/src/components/checkout/celebration-lab/`; `dealShow` in `artifacts/overhype-me/src/components/ai-picture/show/deal.ts` is the turn-taking to reuse.
+- **Revisit if:** members tell us a particular moment outstays its welcome.
+
+### 2026-12-23 · The old AI pictures leave the site and are kept in an archive folder (W24, Issue #1566; Q3)
+
+- **Decision:** the pictures made by the styling launch Phase 4 retired (`user_ai_images` types `reference` and `generic`) leave the dev site and overhype.me, with the Library's "AI Reference Backgrounds" section. They were to be deleted for good. Asked for the go-ahead, David said: *"I'd actually like to keep these for posterity. Please move them into an archive folder that we can easily offload from production to some other storage once we're ready."* So every one is first copied into the private folder `_archive/old-ai-pictures/` and checked.
+- **What also stays in place:** any picture a meme names, whatever the meme's state, a retired or deleted one included. It is that meme's: its owner can no longer list, open, delete or restore it. Also any that is an ordinary upload, a profile picture or a report's evidence.
+- **On Claude's recommendation:** those few are copied too, so the folder is the whole set; a manifest says what each file was.
+- **Accepted:** the rows cannot be brought back, though the manifest keeps what they said. Account deletion does not reach the archive; the manifest names each picture's owner, so it can be done by hand. The unread old fact gallery lists (`facts.ai_meme_images`), and files only they name, are left as they are.
+- **Also removed:** the settings row of the retired "no CAPTCHA when you comment" perk (W32).
+- **Reference:** [`PLAN_WALK_REMOVALS.md`](../plans/PLAN_WALK_REMOVALS.md), which this entry wins over where it says the pictures are deleted for good; migration `0248_old_ai_pictures`; `artifacts/api-server/src/lib/pictureArchive.ts`; [`media-backup-and-restore.md`](../engineering/media-backup-and-restore.md), *The archive folder*.
+- **Revisit if:** the archive moves to other storage, a member in it asks for their pictures to go, or the unread gallery column is dropped.
+
 ### 2026-12-23 · The drawing screen plays five live animations with generated music, and what the recordings' terms allow (Issue #2046)
 
 - **Decision:** the drawing screen's progress animation is one of five live WebGL shows (`vessel`, `star`, `hero`, `honey`, `forge`), each with tilt, touch, vibration and its own music. They replaced the eight older ones. David accepted all five after five lab versions. Play is a toy with hidden rewards: it never keeps score and never seems to speed the picture up.

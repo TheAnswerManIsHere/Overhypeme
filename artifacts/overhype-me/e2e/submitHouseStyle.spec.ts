@@ -23,8 +23,8 @@ test.describe("Submit · the house style in the preview", () => {
     await page.getByPlaceholder(/When David does pushups/).fill("Alex out-stared a lighthouse");
     await page.getByRole("button", { name: /Preview/ }).click();
 
-    // No word here depends on the pronouns, so there is one example, with a
-    // name the member didn't type (walk item W30, Issue #1566).
+    // No word here depends on the pronouns, so there is one example, always
+    // about David Franklin (Issue #2190).
     const examples = page.getByTestId("submit-preview-example");
     await expect(examples, "one example for a fact whose words don't change").toHaveCount(1);
     await expect(examples, "the tokenizer's unpunctuated wording is previewed with a period").toContainText("David Franklin out-stared a lighthouse.");

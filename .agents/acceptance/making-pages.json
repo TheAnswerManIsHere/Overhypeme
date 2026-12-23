@@ -1,0 +1,263 @@
+{
+  "feature": "making-pages",
+  "plan": "docs/plans/PLAN_MAKING_PAGES.md",
+  "digests": [
+    "f8dce2a58d6137ade903def14ff9c8cf2d03f804ba1337d843fdb89c556afae2"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/makingPagesKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "a member's row, panel, list and dialog show a fade and an arrow exactly where there is more, as they fill, empty and scroll"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "an admin table wider than its screen shows the same cue"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "on a computer › the help panel shows the same cue on a computer"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "the My photos row in both making pages and Profile's photo row show the cue on a phone, and only when there are more"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "each making page has one scroll, the page's own, with none of the fact page or the site's header, tab bar and footer"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "in the meme builder a swipe up or down moves the page even when it starts on a slider or on a preview that cannot move that way"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "X on either page goes to the fact, and the unfinished work is there on coming back"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "the top row, the preview and the make button stay put while everything else scrolls, and nothing ends up under them"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "while Make my meme cannot be pressed one line beside it says why, and the line goes when it can"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "Make it says what it costs, or that it is free, and is there only while there is something to make"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "on a first visit › the balance, Help and Report a Bug share the top row with X at 320 pixels, and nothing floating covers the make button"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",
+          "title": "the Hypium balance on both pages leads to Pricing and back with the work kept"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "Drag the photo to reposition shows only when the photo can move in the chosen layout"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "signed out, every make button goes to Create account without passing through the fact page"
+        }
+      ]
+    },
+    "PI-11": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "Someone Else in the meme builder asks for pronouns only when the fact's words change with them"
+        }
+      ]
+    },
+    "PI-12": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "interpretations are side by side on a phone, each whole with an EXAMPLE band, and a tap still opens the larger view"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",
+          "title": "after Pricing, bought or not, both pages are as they were left with the control whose offer was opened in the open, a slow refused photo's included"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "the making pages' own addresses still work, with what they name, and signed out they lead to Create account and back"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",
+          "title": "one press makes one thing: a double press, an Overhype followed slowly, an answer that was lost, and the same meme sent twice"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "signed out, asking to Overhype a fact with nothing to draw says so and offers a meme"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "the preview is beside the controls where it was, stays in view as the page scrolls, and turning the screen keeps every choice"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "a swipe that starts on a card's own scrolling words still moves the Facts page one card, and a tap on them opens the fact"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 3,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "the Overhype page asks for a friend's name and pronouns whatever the fact's words"
+        }
+      ]
+    },
+    "MNC-8": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "two tabs keep their own name and photo, and going on to another fact without a reload carries neither"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",
+          "title": "two tabs' refused photos each stay their own tab's, and neither goes on to another fact without a reload"
+        }
+      ]
+    },
+    "MNC-9": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",
+          "title": "the saved meme has the caption, layout, crop and marks the preview showed"
+        }
+      ]
+    },
+    "MNC-10": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "both making pages work by keyboard alone, in reading order, and nothing moves by itself with less motion asked for"
+        }
+      ]
+    },
+    "MNC-11": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "while the site is read-only its notice stays in view on both pages however far they scroll, and the make button is unavailable and says why"
+        }
+      ]
+    }
+  }
+}

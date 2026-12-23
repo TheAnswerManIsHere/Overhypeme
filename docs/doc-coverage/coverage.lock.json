@@ -3493,7 +3493,7 @@
     "manual/9-accounts-and-auth.md#How it works > Rate limits": {
       "text": "9240e5bebde03a54ca65bdefd146cf401c5c98986e4d93f93a523d80621b448b",
       "sources": {
-        "artifacts/api-server/src/app.ts#createApp": "63e1195bd311bdb6a115622acf7ed3999abdeca2045ded3779e3a221d5640c9a",
+        "artifacts/api-server/src/app.ts#createApp": "b93aa6ec3ed4da9edfbb254661e7cef8d89d5ecc2445b281f5e28f195f3ded66",
         "artifacts/api-server/src/lib/rateLimit.ts": "dc256358ad67d87d4c292764c2aeb57026778b5843006ed49638b3e5347a2f87",
         "artifacts/api-server/src/lib/sharedRateLimiter.ts": "4ce9ccd4acdda49b6e5d4b0a4c09c3530c967438490c206ed40e97aca309a4a8",
         "artifacts/api-server/src/lib/signInThrottle.ts": "4308d597e42dfe7daf333cced85f552499328ef78f8721216d5235586c32ac2d",
@@ -3686,7 +3686,7 @@
     "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
       "text": "04fc71e753263da63084dfe7fa3a11b75f8fe5ab663dc65fc88ddd649b4ae379",
       "sources": {
-        ".github/workflows/build.yml": "070c8e2f964f4e9c0669eec74216995bb310226981e3fca8bc006216e73ea49c",
+        ".github/workflows/build.yml": "cd3ac235094492df820fe7e66ba4113502fc4688af43f41d435472952978e9ed",
         "artifacts/overhype-me/scripts/generate-help-content.ts": "ec5f91b187e520ea634a7b3f2551c5289c98ee3adbca6bd769bd26b2a8b2a8d4",
         "artifacts/overhype-me/scripts/help-markdown.ts": "e2f23d5a3dfbac53d5ab007e00c950f88e9a6caa13cec5c596f0baa47614c25c",
         "artifacts/overhype-me/src/pages/admin/help.tsx": "b9f39c6d8f87f7402df4b2cfc20f86b69c7a25c2f56d5d980a9f817e9e49257a",

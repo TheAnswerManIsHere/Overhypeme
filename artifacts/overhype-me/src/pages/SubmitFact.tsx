@@ -80,6 +80,10 @@ export default function SubmitFact() {
   const [rawText, setRawText] = useState("");
 
   const [template, setTemplate] = useState("");
+  // The wording a conversion was sent, with what it came back as: the preview
+  // compares the two only while that conversion is still what it shows, so not
+  // after an Advanced edit, nor for a restored draft (Issue #2190).
+  const [converted, setConverted] = useState<{ wrote: string; template: string } | null>(null);
   const [tokenizing, setTokenizing] = useState(false);
   const [tokenizeError, setTokenizeError] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -181,6 +185,7 @@ export default function SubmitFact() {
         return;
       }
       setTemplate(data.template);
+      setConverted({ wrote: sanitizedText, template: data.template });
       setShowAdvanced(false);
       setStep("preview");
       window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -568,7 +573,7 @@ export default function SubmitFact() {
                 />
               )}
 
-              <PreviewExamples template={previewTemplate} writtenText={rawText} />
+              <PreviewExamples template={previewTemplate} wrote={converted?.template === template ? converted.wrote : null} />
 
               {/* Advanced — collapsible template editor */}
               <div className="border border-border rounded-lg overflow-hidden">

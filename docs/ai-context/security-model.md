@@ -38,8 +38,9 @@ highest-severity finding (unauthenticated privilege escalation). It is now
   (`auth_token`). Normal sign-in never returns a token. Through the public
   preview the caller still needs `DEV_PREVIEW_KEY` (`previewKeyAdmits()`).
   Whether production keeps any admin override is Phase 18's decision.
-- **The token can restore its own cookie, and only that** (Issue #2117): an
-  `/api/admin` request answered as an administrator by the Bearer token gets
+- **The token can restore its own cookie, and only that** (Issues #2117,
+  #2078): a request to `/api/admin`, or to a read that hands out a member's own
+  private pictures (`DEV_ADMIN_COOKIE_PATHS`), answered as an administrator by the Bearer token gets
   that same session's `sid` cookie when the browser's is missing or another
   account's (`middlewares/devAdminCookie.ts`), because pictures and links send
   no token. It sits behind the same `isDevAdminLoginEnabled()` predicate, so
@@ -239,7 +240,8 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
 - **Object ACLs** — `canAccessObjectEntity({ userId, objectFile, READ })` in
   `storage.ts` is the base gate. `userCanReadObject()` layers the legacy
   `upload_image_metadata` owner fallback + ACL heal; `userOwnsAiReferenceImage()`
-  gates AI-reference images by `user_ai_images` owner. The video IDOR (C2) was a
+  gates an Overhype by its `user_ai_images` owner, and refuses an older AI
+  picture kept only because a meme is made from it (migration 0248). The video IDOR (C2) was a
   `storagePath → getObjectEntityFile` with no ACL; its fix,
   `uploadPrivateImageToFalCdn`, classified the URL form and authorized each by
   its serving route's policy, failing closed with 403 **before** any download/fal

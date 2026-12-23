@@ -1,0 +1,135 @@
+{
+  "feature": "child-safety-both-versions",
+  "plan": "docs/plans/PLAN_CHILD_SAFETY_BOTH_VERSIONS.md",
+  "digests": [
+    "bb8c6d279da359a430535af6a44ea14bd34d13823680eb80e62297e425d9332a"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/aiSpendKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/childSafetyKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a maxed Overhype confirmed as a child-safety matter makes one case holding the maxed picture and the page picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a meme with a larger version confirmed as a child-safety matter makes one case holding both"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "the Safety screen names the versions a case holds in words, with no picture, link or storage address"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "each file of a case is handed over on its own, to its own address, with its own outcome"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a case is deleted only when every file is, and a hold placed in between keeps what remains"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a case whose report row could not be written is recovered whole, once, to be filed by hand"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a version that cannot be read just now stops the handoff, and trying again carries both"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a version gone for good is named, and the other one is still handed over"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a later report joins the item's case and adds the version it lacks, after filing too"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a later report adds the missing version to a case made before this change, and never a second copy of what it holds"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "an Overhype never maxed, a plain meme and a photo each still make a one-file case"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a case made before this change is filed, handed over, held and deleted as it always was"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "two reports on one picture confirmed at the same moment make one case"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "evidence cannot be opened in the app, and the one view to assess is spent once"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/childSafetyBothVersions.spec.ts",
+          "title": "a case from a member's report is only ever filed by hand, and a known-material match still files automatically with its one file"
+        }
+      ]
+    }
+  }
+}

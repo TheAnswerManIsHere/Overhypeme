@@ -1,0 +1,63 @@
+{
+  "sections": {
+    "help/facts.md#How do I make a fact about someone else?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/render-fact.ts": "28d1ca11aabaa9162b1fa299a393556a8168c436bb739cdb55a1f10700737da6"
+      }
+    },
+    "help/home.md#Why does every fact have a name in it?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/render-fact.ts": "28d1ca11aabaa9162b1fa299a393556a8168c436bb739cdb55a1f10700737da6"
+      }
+    },
+    "help/home.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/render-fact.ts": "28d1ca11aabaa9162b1fa299a393556a8168c436bb739cdb55a1f10700737da6"
+      }
+    },
+    "help/submitting-facts.md#Do I need hashtags?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx": "f229db7b9ead9523c366e1726e6048dd36561078776aa5cfb5ec1b9ed1ef1746"
+      }
+    },
+    "help/submitting-facts.md#How do I write a fact?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx": "f229db7b9ead9523c366e1726e6048dd36561078776aa5cfb5ec1b9ed1ef1746"
+      }
+    },
+    "help/submitting-facts.md#What does Preview check?": {
+      "text": "09095d94c89d11d1b463655cdf352093005d045f3ab0e268e9df37e946493d16",
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/PreviewExamples.tsx": "7ddffb33c779dbfcdf69a308ada38f8f205833d6957ca16e9d559b64cbc16b8d",
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx": "f229db7b9ead9523c366e1726e6048dd36561078776aa5cfb5ec1b9ed1ef1746"
+      }
+    },
+    "help/submitting-facts.md#What is the Advanced template option?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx": "f229db7b9ead9523c366e1726e6048dd36561078776aa5cfb5ec1b9ed1ef1746"
+      }
+    },
+    "help/submitting-facts.md#Why is there a verification step?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx": "f229db7b9ead9523c366e1726e6048dd36561078776aa5cfb5ec1b9ed1ef1746"
+      }
+    },
+    "help/submitting-facts.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx": "f229db7b9ead9523c366e1726e6048dd36561078776aa5cfb5ec1b9ed1ef1746"
+      }
+    },
+    "manual/1-personalization-and-grammar.md#How it works > For whoever writes the words": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx#SubmitFact": "68dac0981931ddc22d6944097e9b2c187b1d320d7a06fd905f041e54bb913cbc"
+      }
+    },
+    "manual/2-content-lifecycle.md#How it works > For the submitter (writing a fact)": {
+      "text": "78746390dfa1fdc6a0242baa9460fc100884ca9c6e87695021ee370d45845e65",
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/PreviewExamples.tsx": "7ddffb33c779dbfcdf69a308ada38f8f205833d6957ca16e9d559b64cbc16b8d",
+        "artifacts/overhype-me/src/pages/SubmitFact.tsx#SubmitFact": "68dac0981931ddc22d6944097e9b2c187b1d320d7a06fd905f041e54bb913cbc"
+      }
+    }
+  }
+}

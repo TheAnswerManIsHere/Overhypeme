@@ -70,8 +70,8 @@
       "ci": true
     },
     "storage": {
-      "runs": "the storage-double environment, outside these jobs (docs/tests/TESTING.md, the photo-upload suite)",
-      "ci": false
+      "runs": "build.yml, E2E Smoke (screens-pages): the acceptance launcher's serve mode (5180/8090), whose photos go to a local directory (docs/tests/TESTING.md, the storage double)",
+      "ci": true
     }
   },
   "specs": {
@@ -131,6 +131,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/childSafetyBothVersions.spec.ts": {
+      "lane": "serial",
+      "reason": "Runs the daily child-safety jobs over the whole database, holds the case table in one test and refuses report rows in another, so it runs alone and in order.",
+      "jobs": [
+        "acceptance-spend"
+      ]
+    },
     "acceptance/drawingShow.spec.ts": {
       "lane": "parallel",
       "reason": "Each test signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing. Its tests are independent and run across workers.",
@@ -145,11 +152,32 @@
         "acceptance-purchase"
       ]
     },
+    "acceptance/makingPages.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every fact, photo and gag is the page's own stub; the account it signs in as is its worker's, and it changes nothing of it.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
+    "acceptance/makingPagesReal.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members on the purchase acceptance server, as the other purchase specs do.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/newestEmailChangeLink.spec.ts": {
       "lane": "parallel",
       "reason": "Each test signs in as its own seeded account copy, which no other spec in the job uses, and finds its mail by its own addresses.",
       "jobs": [
         "acceptance-auth"
+      ]
+    },
+    "acceptance/submitPreviewWords.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as the dev admin and only previews; the conversion, the verdict and the submission are answered in the browser, so nothing is stored. Its tests are independent and run across workers.",
+      "jobs": [
+        "acceptance"
       ]
     },
     "acceptance/upgradeReturnForms.spec.ts": {
@@ -532,9 +560,16 @@
         "csp-auth"
       ]
     },
+    "oneFactAtATime.spec.ts": {
+      "lane": "serial",
+      "reason": "Prototype checks (Issue #2202) of real wheel and touch timing, like factsPhone.spec.ts: other work on the CPU fails them.",
+      "jobs": [
+        "facts-phone"
+      ]
+    },
     "photoUpload.spec.ts": {
       "lane": "parallel",
-      "reason": "Runs in the storage-double environment, never in these jobs (docs/tests/TESTING.md, the storage double); its tests change its worker's own free account's photos and run in order on one worker.",
+      "reason": "Runs on the acceptance launcher's server, with the storage double (docs/tests/TESTING.md); its tests change its worker's own free account's photos and run in order on one worker.",
       "jobs": [
         "storage"
       ]
