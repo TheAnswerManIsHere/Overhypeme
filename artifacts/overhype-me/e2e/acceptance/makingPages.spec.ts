@@ -68,11 +68,11 @@ test("a member's row, panel, list and dialog show a fade and an arrow exactly wh
     await box.fill("many");
     await expect.poll(() => rows.count()).toBeGreaterThan(5);
     const list = await scrollerOf(rows.first(), "y");
-    await expectCues(page, list, ["bottom"], "the suggestions once there are many");
+    await expectCues(page, list, "y", ["bottom"], "the suggestions once there are many");
     await expectCueAllAlong(page, list, "y", "the suggestions");
     await box.fill("one");
     await expect(rows).toHaveCount(1);
-    await expectCues(page, list, [], "the suggestions back to one");
+    await expectCues(page, list, "y", [], "the suggestions back to one");
     // A dialog taller than the screen.
     await page.setViewportSize(SIDEWAYS);
     await page.goto(`/facts/${FACT}`);
@@ -120,7 +120,7 @@ test("the My photos row in both making pages and Profile's photo row show the cu
       await page.goto(address);
       await expect(photo(page)).toBeVisible();
       const row = await photo(page).evaluateHandle((el) => el.parentElement as HTMLElement);
-      await expectCues(page, row, [], `one photo in ${name}`);
+      await expectCues(page, row, "x", [], `one photo in ${name}`);
     }
     stubs.set({ photos: [...FIVE_PHOTOS, ...FIVE_PHOTOS] });
     await page.goto("/profile");
