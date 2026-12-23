@@ -114,9 +114,11 @@ under headings. Moderation (pending reviews plus held comments), Safety,
 Refunds & Disputes and Email Queue carry counts, all from the dashboard's
 one read (`GET /admin/dashboard`, its `menu` field), so the menu and the
 dashboard cannot disagree. Header has a "View Site" link back to the
-public app and sign-out. **The admin "view as user" toggle does not live
-in this component** — that's the `isAdmin`/impersonation mechanic
-documented in `accounts-and-auth.md`.
+public app and sign-out. An admin who is in "view as user" mode is not
+denied: `AdminLayout` shows "Viewing as a user" with a **Resume admin**
+button (`resumeAdmin()`), the way back out of the mode from any admin
+address. Turning the mode on, and what it changes, is the
+`isAdmin`/impersonation mechanic in `accounts-and-auth.md`.
 
 ## Config surfaces
 

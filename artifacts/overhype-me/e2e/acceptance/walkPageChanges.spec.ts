@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "@playwright/test";
 import { expect as baseExpect, obligation, test } from "./fixture";
 import { factDetail, factSummary, json, memeItem, stubPublicFacts } from "../helpers/apiStubs";
+import { boxOf } from "../helpers/box";
 import { seedIdentity } from "../helpers/identity";
 import { confirmPhoto } from "../helpers/photoConfirmation";
 import { FACT_ID, FACT_TEXT, stubOverhypes, upload } from "../helpers/overhypeStubs";
@@ -509,7 +510,7 @@ test("search suggestions keep their compact rows and open the fact, without beco
     const row = page.getByTestId("suggestion-facts");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(/parallel parked the moon/i);
-    expect((await row.boundingBox())!.height).toBeLessThan(80);
+    expect((await boxOf(row)).height).toBeLessThan(80);
     await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
     await expect(row.getByRole("img")).toHaveCount(0);
     await row.click();

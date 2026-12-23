@@ -40,13 +40,11 @@ import type {
   GetFactHeroPicturesParams,
   GetMySubmissionCountsParams,
   HandleBrowserLoginCallbackParams,
-  HashtagListResponse,
   HealthStatus,
   ItemUnavailable,
   ListCommentsParams,
   ListFactMemesParams,
   ListFactsParams,
-  ListHashtagsParams,
   ListMySubmissionsParams,
   ListRelatedFactsParams,
   MemeDetail,
@@ -2814,161 +2812,6 @@ export const useDeleteOwnComment = <
 > => {
   return useMutation(getDeleteOwnCommentMutationOptions(options), queryClient);
 };
-
-export const getListHashtagsUrl = (params?: ListHashtagsParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/hashtags?${stringifiedParams}`
-    : `/api/hashtags`;
-};
-
-/**
- * @summary List all hashtags with fact counts
- */
-export const listHashtags = async (
-  params?: ListHashtagsParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<HashtagListResponse> => {
-  return customFetch<HashtagListResponse>(getListHashtagsUrl(params), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getListHashtagsQueryKey = (params?: ListHashtagsParams) => {
-  return [`/api/hashtags`, ...(params ? [params] : [])] as const;
-};
-
-export const getListHashtagsQueryOptions = <
-  TData = Awaited<ReturnType<typeof listHashtags>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListHashtagsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listHashtags>>, TError, TData>
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getListHashtagsQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listHashtags>>> = ({
-    signal,
-  }) => listHashtags(params, { signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listHashtags>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type ListHashtagsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listHashtags>>
->;
-export type ListHashtagsQueryError = ErrorType<unknown>;
-
-export function useListHashtags<
-  TData = Awaited<ReturnType<typeof listHashtags>>,
-  TError = ErrorType<unknown>,
->(
-  params: undefined | ListHashtagsParams,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listHashtags>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listHashtags>>,
-          TError,
-          Awaited<ReturnType<typeof listHashtags>>
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useListHashtags<
-  TData = Awaited<ReturnType<typeof listHashtags>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListHashtagsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listHashtags>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listHashtags>>,
-          TError,
-          Awaited<ReturnType<typeof listHashtags>>
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useListHashtags<
-  TData = Awaited<ReturnType<typeof listHashtags>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListHashtagsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listHashtags>>, TError, TData>
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-/**
- * @summary List all hashtags with fact counts
- */
-
-export function useListHashtags<
-  TData = Awaited<ReturnType<typeof listHashtags>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListHashtagsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listHashtags>>, TError, TData>
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-} {
-  const queryOptions = getListHashtagsQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-    TData,
-    TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
 
 export const getGetMyProfileUrl = () => {
   return `/api/users/me`;

@@ -23,9 +23,9 @@ describe("the Facts filter in the address", () => {
     expect(withFactsFilter("", { tags: [], q: "   " })).toBe("");
   });
 
-  it("normalises tags as the catalogue stores them, and keeps at most ten", () => {
+  it("normalises tags as the catalogue stores them, and keeps every one picked (#1585)", () => {
     expect(readFactsFilter("tags=%23Ninja,ninja,KICKS!").tags).toEqual(["ninja", "kicks"]);
-    expect(readFactsFilter(`tags=${Array.from({ length: 12 }, (_, i) => `t${i}`).join(",")}`).tags).toHaveLength(10);
+    expect(readFactsFilter(`tags=${Array.from({ length: 12 }, (_, i) => `t${i}`).join(",")}`).tags).toHaveLength(12);
   });
 
   it("links a tag to the Facts page filtered to it", () => {

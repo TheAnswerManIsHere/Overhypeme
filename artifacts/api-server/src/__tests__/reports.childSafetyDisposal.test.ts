@@ -234,6 +234,21 @@ describe("child-safety disposal", () => {
     assert.equal((await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) })).destroyed, 1);
   });
 
+  it("items that keep failing never hold back the ones after them (#1655)", async () => {
+    const items = [];
+    for (let i = 0; i < 3; i++) items.push(await governedMeme());
+    for (const it of items) await evidenceDestroyed(it.quarantineId);
+    const scope = items.map((it) => ({ kind: "meme" as const, key: String(it.m.id) }));
+    // Pages of one, in the order a run takes them: the first two fail on every run.
+    const order = [...items].sort((a, b) => (String(a.m.id) < String(b.m.id) ? -1 : 1));
+    const stuck = new Set(order.slice(0, 2).map((it) => it.copyPath));
+    const failing = remover({ failOn: (p) => stuck.has(p) });
+    assert.deepEqual(await disposeChildSafetyMaterial({ storage: failing, only: scope, pageSize: 1 }), { destroyed: 1, failed: 2 }, "every item is attempted once in the run");
+    assert.equal(await holdOpen("meme", String(order[2]!.m.id)), false, "the one after them is finished");
+    assert.equal(await holdOpen("meme", String(order[0]!.m.id)), true);
+    assert.deepEqual(await disposeChildSafetyMaterial({ storage: remover(), only: scope, pageSize: 1 }), { destroyed: 2, failed: 0 }, "the next run starts again from the first and completes them");
+  });
+
   it("legal intake during a disposal waits for it, then finds the material gone", async () => {
     const { m, quarantineId } = await governedMeme();
     await evidenceDestroyed(quarantineId);

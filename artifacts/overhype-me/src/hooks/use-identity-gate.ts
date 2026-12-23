@@ -1,17 +1,15 @@
 /**
- * @purpose The identity module's decisions as consumers read them (#719): whether the identity sheet should be open now, whether a builder may start from the identity, whether a page may render personalized content yet (Phase 4), and the one operation an in-page action calls to ask first and then run (`askBefore`, Phase 3); assembles the auth state, completeness and location once so no consumer rebuilds the policy's inputs.
+ * @purpose The identity module's decisions as consumers read them (#719): which ask is due now (`useAskSurface`), whether a builder may start from the identity, whether a page may render personalized content yet (Phase 4), and the one operation an in-page action calls to ask first and then run (`askBefore`, Phase 3); assembles the auth state, completeness and location once so no consumer rebuilds the policy's inputs.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useLocation } from "wouter";
 import { LANDING_LOCATION, usePersonName } from "@/hooks/use-person-name";
-import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, welcomeScreenState, type IdentityAuthState, type IdentityDecisionInput, type WelcomeScreenState } from "@/lib/identity";
+import { askSurface, canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, suppliedIdentity, welcomeScreenState, type AskSurface, type IdentityAuthState, type IdentityDecisionInput, type WelcomeScreenState } from "@/lib/identity";
 import { DEFAULT_PRONOUNS } from "@/lib/pronouns";
 
 export interface IdentityGate {
-  /** The identity sheet should be open on this page now. */
-  shouldAsk: boolean;
   /**
    * A builder may initialize its draft from the identity now: auth has
    * resolved, the share link is settled (a builder copies the identity once,
@@ -89,37 +87,6 @@ function useIdentityDismissed(): boolean {
   return useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
 }
 
-/**
- * An explicit ask for the visitor's name (Issue #1731, version 2): "Make it
- * about you" and a nameless "Make your own" open the same welcome panel the
- * identity decision opens, whatever the decision says, and `then` runs once the
- * name is saved. Closing it drops the request and changes nothing else.
- */
-export interface IdentityRequest { then?: () => void }
-let identityRequest: IdentityRequest | null = null;
-const requestListeners = new Set<() => void>();
-function setIdentityRequest(next: IdentityRequest | null) {
-  identityRequest = next;
-  requestListeners.forEach((l) => l());
-}
-export function requestIdentity(then?: () => void) {
-  setIdentityRequest({ then });
-}
-/** Test seam: the explicit ask now open, if any. */
-export function identityRequestForTest(): IdentityRequest | null {
-  return identityRequest;
-}
-export function clearIdentityRequest() {
-  setIdentityRequest(null);
-}
-export function useIdentityRequest(): IdentityRequest | null {
-  return useSyncExternalStore(
-    (l) => { requestListeners.add(l); return () => requestListeners.delete(l); },
-    () => identityRequest,
-    () => identityRequest,
-  );
-}
-
 /** The sheet's close (×, Escape): this tab browses with the fallback identity until a name is chosen. */
 export function dismissIdentitySheet() {
   setDismissed(true);
@@ -177,7 +144,6 @@ export function takePendingActionForTest(): (() => void) | null {
 /** Test seam: forget any pending action, the landing lapse and the snapshot. */
 export function resetIdentityGateForTest() {
   pendingAction = null;
-  identityRequest = null;
   landingLapsed = false;
   askSnapshot = null;
   pendingListeners.forEach((l) => l());
@@ -249,11 +215,22 @@ function useGateState(): GateState {
   };
 }
 
+/**
+ * Which ask is due now, for the one component that draws them (IdentityAsk).
+ * While an ask is `open` and the sign-in check is being retried, the answer is
+ * the one the visitor was already given, signed out, so a retry never takes the
+ * screen and what is typed in it away; the check's own answer then decides.
+ */
+export function useAskSurface(open: boolean): AskSurface | null {
+  const { decision } = useGateState();
+  const pending = useSyncExternalStore(subscribePending, getPending, getPending);
+  const auth = open && decision.auth === "loading" ? "signedOut" : decision.auth;
+  return askSurface({ ...decision, auth, actionPending: pending !== null });
+}
+
 export function useIdentityGate(): IdentityGate {
   const state = useGateState();
-  const pending = useSyncExternalStore(subscribePending, getPending, getPending);
   return {
-    shouldAsk: shouldAskForIdentity({ ...state.decision, actionPending: pending !== null }),
     builderReady: state.builderReady,
     contentReady: canShowPersonalizedContent(state.decision),
     builderSeed: state.builderSeed,
@@ -383,8 +360,7 @@ export function renderIdentityFor(
     return { name: browser.name, pronouns: browser.pronouns, isFallback: false };
   }
   const signedIn = auth === "signedIn";
-  const name = (signedIn ? account?.displayName?.trim() : "") || browser.name.trim();
-  const pronouns = (signedIn ? account?.pronouns?.trim() : "") || (browser.pronounsSupplied ? browser.pronouns.trim() : "");
+  const { name, pronouns } = suppliedIdentity(signedIn ? account : null, browser);
   return {
     name: name || FALLBACK_NAME,
     pronouns: pronouns || DEFAULT_PRONOUNS,

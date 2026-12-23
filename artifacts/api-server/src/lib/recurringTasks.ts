@@ -510,6 +510,7 @@ export const TIMER_SITES: readonly TimerSite[] = [
   { file: "testing/acceptance/driver.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
   { file: "testing/acceptance/inner.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
   { file: "testing/acceptance/spendControls.ts", calls: 1, kind: "not-recurring", note: "Test tooling: a scripted engine that takes as long to draw as a spec asks." },
+  { file: "testing/acceptance/purchaseControls.ts", calls: 1, kind: "not-recurring", note: "Test tooling: waits for Stripe start-up to finish before filling the test catalogue." },
   { file: "testing/acceptance/selfTest.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
   { file: "testing/acceptance/sink.ts", calls: 1, kind: "not-recurring", note: "Test tooling." },
   { file: "testing/factOfTheDayControl.ts", calls: 1, kind: "not-recurring", note: "Test tooling: polls until one control run's emails have left the queue." },

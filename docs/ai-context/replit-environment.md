@@ -469,6 +469,18 @@ it (scoped: start the existing workflows, change nothing) to start them.
 then, not minutes later, and if either is still down, find out why before
 asking him to test.
 
+**A restart of the workflows can leave the web app refusing to start**
+(close-out of PR #2072, 2026-12-22; Issue #2082). The site answers `502`
+while the API is running, and the Web app workflow's log says `another
+supervisor for this label is already holding
+/tmp/dev-supervisor-overhype-me.lock`: the previous `dev-supervisor.sh` and
+its Vite child survived the restart and still hold the lock. So after a
+close-out sync that restarted the workflows, load a page and
+`/api/healthz` before handing David anything. What cleared it: asking the
+connector to find that orphaned supervisor and its Vite child, stop only
+those two, and restart the Web app workflow; the site answered `200` about
+two minutes later.
+
 ### It shuts itself down within minutes of idleness, so it misses webhooks
 
 **The dev app stops itself very aggressively** (David, 2026-12-02): unless
@@ -620,6 +632,11 @@ then works, in a tab or in the embedded pane. The key never travels in an API
 address. With no key set, the shortcut is refused through the preview.
 Direct local requests (`curl localhost:8080`, the Repl agent's checks) are
 never gated, and the published deployment never is.
+
+Because the address is public, each dev server hands out only the files its
+app loads (`server.fs` in the two `vite.config.ts` files), never the rest of
+the workspace. A new workspace library the web app imports is added to that
+list. `artifacts/overhype-me/build/devServerFiles.test.ts` holds it.
 
 ## Secrets: what is only this Repl's
 

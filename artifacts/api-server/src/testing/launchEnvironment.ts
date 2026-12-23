@@ -66,6 +66,10 @@ export const ACCEPTANCE_ENV_ALLOWLIST: readonly string[] = [
   "AI_DOUBLE_FAIL",
   "ALLOWED_ORIGINS",
   "ACCEPTANCE_TEST_SETTINGS",
+  // The purchase specs only (purchaseControls.ts): the fake Stripe, which holds
+  // no credential, and the local address the captured email links to.
+  "STRIPE_BACKEND",
+  "SITE_BASE_URL",
 ];
 
 /** Journey 1's production-mode launcher (`productionModeLauncher.ts`). */

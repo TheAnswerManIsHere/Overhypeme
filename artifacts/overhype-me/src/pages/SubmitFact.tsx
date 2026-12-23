@@ -18,7 +18,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Textarea, Input } from "@/components/ui/Input";
-import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
+import { PreviewExamples, PreviewIntro } from "@/components/facts/PreviewExamples";
 import { DuplicateWarning, IdenticalRefusal, toDuplicateMatch, type DuplicateMatch } from "@/components/facts/SubmitDuplicateNotices";
 import { useToast } from "@/hooks/use-toast";
 import { useDuplicatePreview } from "@/hooks/use-duplicate-preview";
@@ -33,7 +33,6 @@ import { track } from "@/lib/analytics";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
-import { HelpTip } from "@/components/help/HelpTip";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 /** Phase 17, increment 1: the tokenize step's failures, worded here, never by the server. */
@@ -50,12 +49,6 @@ interface SubmitDraft {
   hashtagsStr: string;
 }
 
-
-const PRONOUN_PREVIEWS: { label: string; subject: string; object: string; name: string }[] = [
-  { label: "he/him",    subject: "he",   object: "him",  name: "David Franklin" },
-  { label: "she/her",   subject: "she",  object: "her",  name: "Raena Franklin" },
-  { label: "they/them", subject: "they", object: "them", name: "Alex Franklin"  },
-];
 
 export default function SubmitFact() {
   const { isAuthenticated, isLoading: authLoading, can, user } = useAuth();
@@ -557,14 +550,7 @@ export default function SubmitFact() {
             <form onSubmit={(e) => void handleFinalSubmit(e)}>
             <div className="p-6 md:p-10 space-y-8">
 
-              {/* Intro */}
-              <div>
-                <h2 className="text-2xl font-bold text-foreground mb-2 flex items-center gap-2">Does this look right? <HelpTip passage="submitting-facts#what-does-preview-check" label="the preview" /></h2>
-                <p className="text-muted-foreground text-lg leading-relaxed">
-                  The system automatically adjusts grammar so the fact sounds natural for any person —
-                  regardless of their name or pronouns. Review the three examples below and make sure they all read correctly.
-                </p>
-              </div>
+              <PreviewIntro template={previewTemplate} />
 
               {/* Checking indicator */}
               {checkingDuplicate && (
@@ -584,22 +570,7 @@ export default function SubmitFact() {
                 />
               )}
 
-              {/* Three pronoun examples — the main UI */}
-              <div className="space-y-4">
-                {PRONOUN_PREVIEWS.map((p) => (
-                  <div key={p.label} className="rounded-lg border border-border bg-background/60 p-5">
-                    <div className="flex items-center gap-3 mb-3">
-                      <span className="text-xs font-bold text-primary uppercase tracking-wider bg-primary/10 px-3 py-1 rounded-full">
-                        {p.label}
-                      </span>
-                      <span className="text-sm text-muted-foreground">{p.name}</span>
-                    </div>
-                    <p className="text-xl font-medium text-foreground leading-snug">
-                      "<HighlightedFactText template={previewTemplate} name={p.name} pronouns={p.label} />"
-                    </p>
-                  </div>
-                ))}
-              </div>
+              <PreviewExamples template={previewTemplate} writtenText={rawText} />
 
               {/* Advanced — collapsible template editor */}
               <div className="border border-border rounded-lg overflow-hidden">

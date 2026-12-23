@@ -185,7 +185,7 @@ export const ListFactsQueryParams = zod.object({
     .string()
     .optional()
     .describe(
-      "One hashtag, or up to ten separated by commas: the facts carrying every one of them.",
+      "One hashtag, or several separated by commas: the facts carrying every one of them.",
     ),
   sort: zod
     .enum(["top", "newest", "trending", "discover"])
@@ -1109,26 +1109,6 @@ export const DeleteOwnCommentParams = zod.object({
 });
 
 export const DeleteOwnCommentResponse = zod.void();
-
-/**
- * @summary List all hashtags with fact counts
- */
-export const listHashtagsQueryLimitDefault = 50;
-
-export const ListHashtagsQueryParams = zod.object({
-  search: zod.coerce.string().optional(),
-  limit: zod.coerce.number().int().default(listHashtagsQueryLimitDefault),
-});
-
-export const ListHashtagsResponse = zod.object({
-  hashtags: zod.array(
-    zod.object({
-      id: zod.int(),
-      name: zod.string(),
-      factCount: zod.int(),
-    }),
-  ),
-});
 
 /**
  * @summary Get the current user's profile
