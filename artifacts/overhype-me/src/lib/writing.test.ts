@@ -51,7 +51,8 @@ describe("words being written", () => {
   });
 
   it("private writing never leaves its tab, and only a tab a purchase brought to its page is told where it is", () => {
-    void support("a").save("private words");
+    const form = support("a");
+    void form.save("private words");
     expect(JSON.stringify({ ...localStorage })).not.toContain("private words");
     inAnotherTab(() => {
       expect(load("a")).toBeNull();
@@ -64,8 +65,41 @@ describe("words being written", () => {
     });
     noteCameBackTo("/support");
     expect(writingIsElsewhere(), "its own tab").toBe(false);
-    void support("a").clear();
+    void form.clear();
     inAnotherTab(() => { noteCameBackTo("/support"); expect(writingIsElsewhere(), "sent").toBe(false); });
+  });
+
+  it("two tabs writing the same comment each get their own back; a tab with none opens the newest", () => {
+    const one = support("a", "browser");
+    void one.save("one's");
+    let sent!: () => void;
+    inAnotherTab(() => {
+      const two = support("a", "browser");
+      expect((two.load() as { value: string }).value).toBe("one's");
+      void two.save("two's");
+      expect(load("a", "browser")).toBe("two's");
+      sent = () => void two.clear();
+    });
+    expect(load("a", "browser")).toBe("one's");
+    void one.clear();
+    expect(load("a", "browser"), "sending one leaves the other's").toBe("two's");
+    sessionStorage.clear();
+    sent();
+    expect(load("a", "browser")).toBeNull();
+  });
+
+  it("what is sent takes away only itself: words written since stay", () => {
+    for (const store of ["tab", "browser"] as const) {
+      const before = support("a", store);
+      void before.save("sent");
+      const since = support("a", store);
+      void since.load();
+      void since.save("written since");
+      void before.clear();
+      expect(load("a", store), store).toBe("written since");
+      void since.clear();
+      expect(load("a", store), store).toBeNull();
+    }
   });
 
   it("the tab is worth keeping open only while its sign-in leads back to what is written in it", () => {

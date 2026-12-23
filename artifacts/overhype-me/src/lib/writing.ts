@@ -1,5 +1,5 @@
 /**
- * @purpose Where words being written are kept while a member goes to Pricing or signs in (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), for a day, each under the account writing them. Private writing (support, reports, counter-notices, Profile) stays in the tab it was written in (Q1: 1), and a second tab that a purchase finishes in is told where it is, never what it says; facts and comments are kept in the browser. Written signed out, it follows the writer only through a sign-in that leads back to its own page. Signing out removes all of it. No password, challenge or emailed link's token is ever part of it.
+ * @purpose Where words being written are kept while a member goes to Pricing or signs in (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), for a day, each under the account writing them. Private writing (support, reports, counter-notices, Profile) stays in the tab it was written in (Q1: 1), and a second tab that a purchase finishes in is told where it is, never what it says; facts and comments are kept in the browser, and in their own tab besides, so that two tabs writing the same one each get their own back. What is sent takes away only itself. Written signed out, it follows the writer only through a sign-in that leads back to its own page. Signing out removes all of it. No password, challenge or emailed link's token is ever part of it.
  * @subsystem accounts-auth
  */
 import { stableSerialize, type LoadedDraft, type StorageAdapter } from "@/lib/form-draft-storage";
@@ -7,6 +7,8 @@ import { checkoutDestination, placeToReturn, returnFromSearch } from "@/lib/pric
 
 const PREFIX = "overhype.writing.";
 const DRAFT = `${PREFIX}draft.`;
+/** This tab's own copy of what is kept in the browser, where another tab may since have written over it. */
+const MINE = `${PREFIX}mine.`;
 /** The page this tab's sign-in leads back to. */
 const LEADS_TO = `${PREFIX}signInLeadsTo`;
 /** This tab's own mark. */
@@ -46,16 +48,25 @@ export interface WritingPlace {
   store: WritingStore;
 }
 
-/** A `useFormDraft` store. Saving throws when the browser refuses, so the member can be asked before leaving. */
+/** A `useFormDraft` store, one for each time the form is opened. Saving throws when the browser refuses, so the member can be asked before leaving. */
 export function writingAdapter<T>({ form, userId, store: which }: WritingPlace): StorageAdapter<T> {
   const keyFor = (owner: string) => `${DRAFT}${owner}.${form}`;
   const key = keyFor(userId ?? GUEST);
+  const mine = which === "browser" && userId ? `${MINE}${userId}.${form}` : null;
+  /** The words this opening of the form last read or kept. */
+  let last: string | null = null;
+  const loaded = (k: Kept): LoadedDraft<T> => { last = stableSerialize(k.value); return { value: k.value as T, savedAt: k.savedAt }; };
+  /** Gone, unless other words have been kept there since. */
+  const remove = (store: Storage, at: string) => {
+    const kept = read(store, at);
+    if (!kept || stableSerialize(kept.value) === last) store.removeItem(at);
+  };
   return {
     load(): LoadedDraft<T> | null {
       return quietly(() => {
         const store = storeOf(which);
-        const own = read(store, key);
-        if (own) return { value: own.value as T, savedAt: own.savedAt };
+        const own = (mine && read(window.sessionStorage, mine)) || read(store, key);
+        if (own) return loaded(own);
         store.removeItem(key);
         if (!userId) return null;
         // Written before signing in: it is this writer's only when the sign-in led back here.
@@ -63,18 +74,22 @@ export function writingAdapter<T>({ form, userId, store: which }: WritingPlace):
         store.removeItem(keyFor(GUEST));
         if (!guest || guest.page !== signInLeadsTo()) return null;
         store.setItem(key, JSON.stringify(guest));
-        return { value: guest.value as T, savedAt: guest.savedAt };
+        return loaded(guest);
       }, null);
     },
     save(value: T): number {
       const savedAt = Date.now();
-      storeOf(which).setItem(key, stableSerialize({ savedAt, page: here(), value } satisfies Kept));
+      const kept = stableSerialize({ savedAt, page: here(), value } satisfies Kept);
+      storeOf(which).setItem(key, kept);
+      if (mine) window.sessionStorage.setItem(mine, kept);
+      last = stableSerialize(value);
       if (which === "tab") sayWhere(savedAt);
       return savedAt;
     },
     clear(): void {
-      quietly(() => { storeOf(which).removeItem(key); }, undefined);
-      if (which === "tab") quietly(() => { if (whereIsIt()?.tab === thisTab()) window.localStorage.removeItem(WHERE); }, undefined);
+      quietly(() => { remove(storeOf(which), key); }, undefined);
+      if (mine) quietly(() => { remove(window.sessionStorage, mine); }, undefined);
+      if (which === "tab") quietly(() => { if (whereIsIt()?.tab === thisTab() && !read(window.sessionStorage, key)) window.localStorage.removeItem(WHERE); }, undefined);
     },
   };
 }
