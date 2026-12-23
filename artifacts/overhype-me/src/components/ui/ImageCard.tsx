@@ -1,5 +1,5 @@
 /**
- * @purpose The one content thumbnail (Phase 17, increment 4; Issue #875): every meme, Overhype, photo and background tile on a member surface shares its look — the whole picture, never cropped, on a dark square frame; a lock when private; "Made with AI" on an AI picture — while the surface decides what a tap does (its item page, or the picture whole in the site's own modal; never a new tab; the builder's and Profile's pickers keep their own select tiles, drawn the same whole way) and ownership decides the controls: a visible Share, and a menu (also by long-press or right-click) of Share, Download, make private or public, Details and Delete, whose Delete asks through the one confirmation dialog.
+ * @purpose The one content thumbnail (Phase 17, increment 4; Issue #875): every meme, Overhype, photo and background tile on a member surface shares its look — the whole picture, never cropped, on a dark square frame; a "Private" label when private; "Made with AI" on an AI picture — while the surface decides what a tap does (its item page, or the picture whole in the site's own modal; never a new tab; the builder's and Profile's pickers keep their own select tiles, drawn the same whole way) and ownership decides the controls: a visible Share, and a menu (also by long-press or right-click) of Share, Download, make private or public, Details and Delete, whose Delete asks through the one confirmation dialog.
  * @subsystem public-site
  */
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { sizedPictureUrl } from "@/lib/pictureSize";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { activateOnKey } from "@/lib/dialogFocus";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
+import { PrivateLabel } from "@/components/ui/PrivateLabel";
 import { PictureModal } from "@/components/ui/PictureModal";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
 import type { DeleteKind } from "@/lib/deleteConfirm";
@@ -43,9 +44,9 @@ export interface ImageCardProps {
   modalSrc?: string;
   /** What it is, in the menu's name and the share button's: "meme", "Overhype", "photo". */
   noun?: string;
-  /** An AI picture: the "Made with AI" label, which a thumbnail always shows. */
+  /** An AI picture: the "Made with AI" label. Every surface sets it on one, but My Overhypes, whose own line says AI draws them all. */
   madeWithAi?: boolean;
-  /** Private to its owner: the lock. */
+  /** Private to its owner: the "Private" label. */
   isPrivate?: boolean;
   /** Other marks at the top left (the profile photo's, a low-resolution warning). */
   badges?: ReactNode;
@@ -288,13 +289,9 @@ export function ImageCard({
     <div className="relative aspect-square overflow-hidden bg-black">
       {imageEl}
       {(isPrivate || badges) && (
-        <div className="absolute top-1.5 left-1.5 z-10 flex gap-1">
-          {isPrivate && (
-            <span className="inline-flex items-center justify-center rounded-sm bg-black/70 p-1.5 text-white shadow-sm" title={`Private ${noun}`} data-testid="tile-private">
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <span className="sr-only">Private {noun}</span>
-            </span>
-          )}
+        // Labels wrap before they reach the menu button at the top right.
+        <div className="absolute left-1.5 right-11 top-1.5 z-10 flex flex-wrap items-start gap-1">
+          {isPrivate && <PrivateLabel />}
           {badges}
         </div>
       )}

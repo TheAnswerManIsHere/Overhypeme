@@ -12,6 +12,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
 // jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "u1", membershipTier: "registered" }, isAuthenticated: true, isLoading: false }) }));
 vi.mock("@/lib/photo-size", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/photo-size")>()),
   readPhotoSize: vi.fn(async () => ({ width: 1200, height: 900 })),
