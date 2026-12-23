@@ -27,6 +27,7 @@ import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
 import { InviteOnlyNotice } from "@/components/account/InviteOnlyNotice";
 import SentryFallback from "@/components/SentryFallback";
+import { CantSaveDialog } from "@/components/upgrade/CantSaveDialog";
 import { HypiumArrivalWatcher } from "@/components/checkout/HypiumArrivalWatcher";
 import { PurchaseNotice } from "@/components/checkout/useAfterPurchase";
 import { isCreditsArrival } from "@/lib/creditsLanding";
@@ -308,6 +309,7 @@ function Router() {
       <ShareLinkResolver />
       <PendingActionRunner />
       <PurchaseNotice />
+      <CantSaveDialog />
       <HypiumArrivalWatcher />
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <Switch>

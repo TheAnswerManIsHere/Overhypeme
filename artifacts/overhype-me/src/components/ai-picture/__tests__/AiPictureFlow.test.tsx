@@ -107,6 +107,7 @@ beforeEach(() => {
   // jsdom draws no canvas; the show's animation then simply does not draw.
   HTMLCanvasElement.prototype.getContext = (() => null) as never;
   window.sessionStorage.clear();
+  window.localStorage.clear();
   checks = {};
   gags = [gag(0, { description: "{NAME} lifts {POSS} own car." })];
 });

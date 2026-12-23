@@ -4,20 +4,26 @@
  */
 import type { AnchorHTMLAttributes, MouseEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
+import { leaveWithWork, noteSpot } from "@/lib/leavingWork";
 import { pricingHrefHere } from "@/lib/pricingRoute";
 
 interface Props extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
   /** Land on the Hypium pack. */
   pack?: boolean;
+  /** The part of the page this link is in, by its `data-spot`: what a member coming back is shown. */
+  spot?: string;
 }
 
 /** Go to Pricing from a button or a handler. */
-export function useGoToPricing(): (opts?: { pack?: boolean }) => void {
+export function useGoToPricing(): (opts?: { pack?: boolean; spot?: string }) => void {
   const [, setLocation] = useLocation();
-  return (opts) => setLocation(pricingHrefHere(opts));
+  return (opts) => leaveWithWork(() => {
+    if (opts?.spot) noteSpot(opts.spot);
+    setLocation(pricingHrefHere(opts));
+  });
 }
 
-export function PricingLink({ pack, onClick, ...rest }: Props) {
+export function PricingLink({ pack, spot, onClick, ...rest }: Props) {
   const go = useGoToPricing();
   // Drawn again when the router's address changes, so opening it in a new tab carries this page too.
   useLocation();
@@ -26,7 +32,7 @@ export function PricingLink({ pack, onClick, ...rest }: Props) {
     onClick?.(e);
     if (e.defaultPrevented) return;
     e.preventDefault();
-    go({ pack });
+    go({ pack, spot });
   };
   return <Link {...rest} href={pricingHrefHere({ pack })} onClick={press} />;
 }

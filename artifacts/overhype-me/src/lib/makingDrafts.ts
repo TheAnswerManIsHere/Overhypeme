@@ -1,0 +1,134 @@
+/**
+ * @purpose Unfinished work on the two making pages (docs/plans/PLAN_UPGRADE_RETURN.md): kept on this device for a day, per account and fact, each piece of work as its own draft, so two tabs on one fact never overwrite each other. A tab remembers which draft is its own; a tab with none of its own opens the newest. Finishing one removes only that one, for good. Signing out removes them all.
+ * @subsystem studio
+ */
+export type MakingKind = "overhype" | "meme";
+
+/** How long unfinished work is kept after its last change: the time the server holds a friend's new photo. */
+export const DRAFT_MS = 24 * 60 * 60 * 1000;
+/** A change of shape discards older drafts. */
+const VERSION = 1;
+
+const DRAFTS = "overhype.making.draft.";
+const OURS = "overhype.making.ours.";
+
+interface Stored { version: number; savedAt: number; writer: string; data: unknown }
+export interface OpenDraft<T> { id: string; data: T }
+
+/** This page's own mark: how a page notices another tab writing to the draft it opened. */
+const writer = newId();
+/** Whose mark each draft carried when this page last read or wrote it. */
+const seen = new Map<string, string>();
+/** Finished here: a late change must not bring one back. */
+const finished = new Set<string>();
+
+function newId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+const place = (kind: MakingKind, userId: string, factId: string) => `${kind}.${userId}.${factId}.`;
+const draftKey = (kind: MakingKind, userId: string, factId: string, id: string) => DRAFTS + place(kind, userId, factId) + id;
+const oursKey = (kind: MakingKind, userId: string, factId: string) => OURS + place(kind, userId, factId);
+
+function readStored(key: string): Stored | null {
+  try {
+    const s = JSON.parse(window.localStorage.getItem(key) ?? "null") as Partial<Stored> | null;
+    if (!s || s.version !== VERSION || typeof s.savedAt !== "number" || typeof s.writer !== "string") return null;
+    return Date.now() - s.savedAt < DRAFT_MS ? (s as Stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+function keysOf(store: () => Storage, prefix: string): string[] {
+  try {
+    return Object.keys(store()).filter((k) => k.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
+function drop(store: () => Storage, key: string): void {
+  try { store().removeItem(key); } catch { /* nothing was kept */ }
+}
+
+const local = () => window.localStorage;
+const tab = () => window.sessionStorage;
+
+function setOurs(kind: MakingKind, userId: string, factId: string, id: string): void {
+  try { tab().setItem(oursKey(kind, userId, factId), id); } catch { /* the newest is opened instead */ }
+}
+
+/** The work to open: this tab's own, else the newest of this account's on this fact. Null when there is none. */
+export function openDraft<T>(kind: MakingKind, userId: string, factId: string): OpenDraft<T> | null {
+  // What has lapsed goes, whoever's it was.
+  for (const key of keysOf(local, DRAFTS)) if (!readStored(key)) drop(local, key);
+  let ours: string | null = null;
+  try { ours = tab().getItem(oursKey(kind, userId, factId)); } catch { /* none */ }
+  const prefix = DRAFTS + place(kind, userId, factId);
+  const all = keysOf(local, prefix).map((key) => ({ key, id: key.slice(prefix.length), stored: readStored(key)! })).filter((d) => d.stored);
+  const found = all.find((d) => d.id === ours) ?? all.sort((a, b) => b.stored.savedAt - a.stored.savedAt)[0];
+  if (!found) return null;
+  seen.set(found.key, found.stored.writer);
+  setOurs(kind, userId, factId, found.id);
+  return { id: found.id, data: found.stored.data as T };
+}
+
+/**
+ * Keep the work as it stands. Answers the draft's id, which is a new one when
+ * another tab has since written to the one given; null when the browser
+ * refused to keep it. A finished draft is not brought back.
+ */
+export function saveDraft(kind: MakingKind, userId: string, factId: string, id: string | null, data: unknown): string | null {
+  if (id && finished.has(id)) return id;
+  let use = id ?? newId();
+  if (id) {
+    const key = draftKey(kind, userId, factId, id);
+    const there = readStored(key);
+    if (there && there.writer !== writer && there.writer !== seen.get(key)) use = newId();
+  }
+  const key = draftKey(kind, userId, factId, use);
+  try {
+    local().setItem(key, JSON.stringify({ version: VERSION, savedAt: Date.now(), writer, data } satisfies Stored));
+  } catch {
+    return null;
+  }
+  seen.set(key, writer);
+  setOurs(kind, userId, factId, use);
+  return use;
+}
+
+/** The work is made, or let go of: only its own draft goes. */
+export function finishDraft(kind: MakingKind, userId: string, factId: string, id: string | null): void {
+  if (!id) return;
+  finished.add(id);
+  const key = draftKey(kind, userId, factId, id);
+  // Changed in another tab since this one last had it: that work is the other tab's, and stays.
+  const there = readStored(key);
+  if (!there || there.writer === writer || there.writer === seen.get(key)) drop(local, key);
+  try { if (tab().getItem(oursKey(kind, userId, factId)) === id) tab().removeItem(oursKey(kind, userId, factId)); } catch { /* none */ }
+}
+
+/** Which draft is whose in this tab, for a purchase that may finish in another one. */
+export function draftsOfThisTab(): Record<string, string> {
+  try {
+    return Object.fromEntries(keysOf(tab, OURS).map((k) => [k, tab().getItem(k)!]));
+  } catch {
+    return {};
+  }
+}
+
+/** A tab the purchase came back in opens the work the purchase was for; one with work of its own keeps it. */
+export function adoptDrafts(drafts: unknown): void {
+  if (!drafts || typeof drafts !== "object") return;
+  for (const [key, id] of Object.entries(drafts)) {
+    if (!key.startsWith(OURS) || typeof id !== "string") continue;
+    try { if (tab().getItem(key) === null) tab().setItem(key, id); } catch { /* the newest is opened instead */ }
+  }
+}
+
+/** Part of forgetting this browser. */
+export function clearMakingDrafts(): void {
+  for (const key of keysOf(local, DRAFTS)) drop(local, key);
+  for (const key of keysOf(tab, OURS)) drop(tab, key);
+}
