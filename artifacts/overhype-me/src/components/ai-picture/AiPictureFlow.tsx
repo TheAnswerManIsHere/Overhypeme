@@ -350,6 +350,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     setConsentFor(ticked && uploadKey && subject && tick ? { photo: uploadKey, name: friendName, kind: subject, version: tick.version } : null);
   };
   const photoUnusable = check?.state === "checked" && check.subject === "unusable" ? check.reason : null;
+  // Refused while this page was open: left out of My photos from here on, whatever its list said when it was read (walk item W13).
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (photoUnusable && uploadKey) setRefused((prev) => (prev.has(uploadKey) ? prev : new Set(prev).add(uploadKey)));
+  }, [photoUnusable, uploadKey]);
   const couldNotCheck = photoCheck.isError || check?.state === "failed" || check?.state === "unchecked";
   // The check reached this photo and could not open it: a retry will not help, another photo may (#1204).
   const cannotOpen = check?.state === "failed" && check.lasting === true;
@@ -567,7 +572,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!uploadKey) return someone ? "Make it is disabled until you upload a photo of them." : "Make it is disabled until you choose a photo of you or your pet.";
     if (waitingForTomorrow) return PHOTO_WAITS;
     if (photoCheck.isPending || check?.state === "pending") return "Make it is disabled while we check your photo shows a person or a pet we can draw…";
-    if (photoUnusable) return photoUnusable;
+    // The reason itself is beside the photo, once.
+    if (photoUnusable) return "Make it is disabled until you choose a different photo.";
     if (!subject) return cannotOpen ? "We couldn't open this photo to check it. Choose a different photo." : "We couldn't check this photo. Check it again.";
     if (isPet && !drawn.name) return "Make it is disabled until you give your pet's name.";
     if (options.isPending) return "Make it is disabled while this fact's Overhypes load…";
@@ -802,7 +808,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </div>
                 <MyImagePicker
                   key="someone"
-                  forAi
+                  forAi={{ refused }}
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
                   selected={someoneStored}
@@ -824,7 +830,19 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             ) : awaitingWho ? (
               !options.isError && <p role="status" className="text-sm text-muted-foreground"><BusyLabel>Loading…</BusyLabel></p>
             ) : (
-              <MyImagePicker key="me" forAi initialTab={photoTab} onTabChange={setPhotoTab} selected={photo} onSelect={(p) => setPhoto(p)} onAutoSelect={photoGone ? null : (p) => setPhoto(p, false)} onUploadStart={letPhotoGo} onUploadTabOpen={letPhotoGo} />
+              <MyImagePicker
+                key="me"
+                forAi={{ refused }}
+                initialTab={photoTab}
+                onTabChange={setPhotoTab}
+                selected={photo}
+                onSelect={(p) => setPhoto(p)}
+                onAutoSelect={photoGone ? null : (p) => setPhoto(p, false)}
+                onUploadStart={letPhotoGo}
+                onUploadTabOpen={letPhotoGo}
+                // A refused upload has said why; My photos starts on a usable one.
+                onLibraryTabOpen={() => { if (photoUnusable) setPhoto(null); }}
+              />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && waitingForTomorrow && <p className="text-sm text-muted-foreground" data-testid="ai-picture-photo-waiting">{PHOTO_WAITS}</p>}
