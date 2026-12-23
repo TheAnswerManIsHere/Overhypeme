@@ -2,6 +2,7 @@
  * @purpose What this browser remembers so a purchase can end where it began when the address cannot carry it (docs/plans/PLAN_UPGRADE_RETURN.md): the page to come back to, kept against the account and the attempt, for a bank that finishes in another tab; and the checkout a sign-in is part of, under an opaque reference for a password reset and in this tab for a Google or Apple sign-in. Everything here lapses by itself and is forgotten on sign-out.
  * @subsystem membership
  */
+import { adoptDrafts, draftsOfThisTab } from "@/lib/makingDrafts";
 import { checkoutDestination, placeToReturn } from "@/lib/pricingRoute";
 
 const RETURN = "overhype.purchaseReturn.";
@@ -15,7 +16,8 @@ const SIGN_IN_MS = 2 * 60 * 60 * 1000;
 /** The reference's shape, as the server accepts it on a reset link. */
 const REFERENCE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-type Kept = { address: string; at: number };
+/** `drafts`: which unfinished work each page of the tab was on (`lib/makingDrafts.ts`), for a purchase that finishes in another tab. */
+type Kept = { address: string; at: number; drafts?: Record<string, string> };
 
 function read(store: () => Storage, key: string, maxAge: number): string | null {
   try {
@@ -27,9 +29,9 @@ function read(store: () => Storage, key: string, maxAge: number): string | null 
   }
 }
 
-function write(store: () => Storage, key: string, address: string): boolean {
+function write(store: () => Storage, key: string, address: string, drafts?: Record<string, string>): boolean {
   try {
-    store().setItem(key, JSON.stringify({ address, at: Date.now() } satisfies Kept));
+    store().setItem(key, JSON.stringify({ address, at: Date.now(), ...(drafts ? { drafts } : {}) } satisfies Kept));
     return true;
   } catch {
     return false; // Storage refused: the address in the bar still carries it in this tab.
@@ -56,12 +58,19 @@ function sweep(): void {
 /** Keep the page this account's attempt came from. */
 export function rememberReturn(userId: string, attemptId: string, from: string): void {
   sweep();
-  write(local, returnKey(userId, attemptId), from);
+  write(local, returnKey(userId, attemptId), from, draftsOfThisTab());
 }
 
 /** The page this account's attempt came from; never another account's or another attempt's. */
 export function recallReturn(userId: string, attemptId: string): string | null {
   return placeToReturn(read(local, returnKey(userId, attemptId), RETURN_MS));
+}
+
+/** Back in whichever tab this is: open the work the purchase was made from. */
+export function adoptReturnedWork(userId: string, attemptId: string): void {
+  try {
+    adoptDrafts((JSON.parse(window.localStorage.getItem(returnKey(userId, attemptId)) ?? "null") as Partial<Kept> | null)?.drafts);
+  } catch { /* the newest work is opened instead */ }
 }
 
 export function forgetReturn(userId: string, attemptId: string): void {

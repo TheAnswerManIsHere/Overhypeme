@@ -187,6 +187,11 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
+        "id": "what-if-i-leave-before-i-save-it",
+        "title": "What if I leave before I save it?",
+        "depth": 2
+      },
+      {
         "id": "who-can-see-my-meme",
         "title": "Who can see my meme?",
         "depth": 2
@@ -231,6 +236,11 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
       {
         "id": "what-does-it-cost",
         "title": "What does it cost?",
+        "depth": 2
+      },
+      {
+        "id": "what-if-i-leave-before-i-make-it",
+        "title": "What if I leave before I make it?",
         "depth": 2
       },
       {

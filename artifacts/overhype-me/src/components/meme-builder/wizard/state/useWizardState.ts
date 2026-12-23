@@ -1,118 +1,32 @@
 /**
- * Wizard state hook. Owns the reducer for the MBFO wizard and syncs every
- * mutation to sessionStorage via wizardStorage.
- *
- * Runtime-only fields (e.g. generation status) live on this hook but are NOT
- * persisted. Persisted shape is `PendingWizardState` (schemaVersion 3).
- *
- * Hydrates from sessionStorage on first render; if nothing is stored (or it's
- * stale) we start from a clean initial state.
+ * The meme builder's state: the reducer the builder mirrors its choices into,
+ * kept as the member's draft on every change (`wizardStorage.ts`), and opened
+ * from that draft, or once from the Overhype handed to it.
  */
 
-import { useCallback, useEffect, useReducer } from "react";
-import type {
-  AspectRatio,
-  EntryFlow,
-  MemeTextOptions,
-  Mode,
-  MyImageSource,
-} from "../../types";
-import {
-  captureWizardState,
-  clearPictureHandoff,
-  clearWizardState,
-  readPictureHandoff,
-  restoreWizardState,
-  type FramingOffset,
-  type PendingWizardState,
-  type PictureHandoff,
-  type WizardAdvancedOptions,
-} from "./wizardStorage";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { registerWork } from "@/lib/leavingWork";
+import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
+import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
+import { clearPictureHandoff, isMemeWork, readPictureHandoff, type MemeDraft, type PictureHandoff } from "./wizardStorage";
 
-export type GenerationStatus =
-  | { status: "idle" }
-  | { status: "generating" }
-  | { status: "error"; errorCode: string };
-
-export interface WizardRuntimeState {
-  mode?: Mode;
-  source?: PendingWizardState["source"];
-  aspectRatio?: AspectRatio;
-  framingOffset?: FramingOffset;
+export interface WizardRuntimeState extends MemeDraft {
+  /** The caption's name and pronouns, as drawn: worked out from who it is about, so never kept. */
   name?: string;
   pronouns?: string;
-  textOptions?: MemeTextOptions;
-  advancedOptions?: WizardAdvancedOptions;
-  /** Gallery visibility; undefined means "not chosen yet" and reads as public. */
-  isPublic?: boolean;
-  splitIndex?: number;
-  captionChosen?: boolean;
-  generation: GenerationStatus;
 }
 
-export type WizardAction =
-  | { type: "set-mode"; mode: Mode }
-  | { type: "set-source"; source: PendingWizardState["source"] }
-  | { type: "set-aspect-ratio"; aspectRatio: AspectRatio }
-  | { type: "set-framing-offset"; framingOffset: FramingOffset }
-  | { type: "set-name"; name: string }
-  | { type: "set-pronouns"; pronouns: string }
-  | { type: "set-text-options"; textOptions: MemeTextOptions }
-  | { type: "set-advanced-options"; advancedOptions: WizardAdvancedOptions }
-  | { type: "set-is-public"; isPublic: boolean }
-  | { type: "set-split-index"; splitIndex: number }
-  | { type: "set-generation"; generation: GenerationStatus }
-  | { type: "hydrate"; pending: PendingWizardState }
-  | { type: "reset" };
-
-function initialState(): WizardRuntimeState {
-  return {
-    generation: { status: "idle" },
-  };
-}
+export type WizardAction = { type: "set"; choices: Partial<WizardRuntimeState> };
 
 function reducer(state: WizardRuntimeState, action: WizardAction): WizardRuntimeState {
-  switch (action.type) {
-    case "set-mode":
-      return { ...state, mode: action.mode };
-    case "set-source":
-      return { ...state, source: action.source };
-    case "set-aspect-ratio":
-      return { ...state, aspectRatio: action.aspectRatio };
-    case "set-framing-offset":
-      return { ...state, framingOffset: action.framingOffset };
-    case "set-name":
-      return { ...state, name: action.name };
-    case "set-pronouns":
-      return { ...state, pronouns: action.pronouns };
-    case "set-text-options":
-      return { ...state, textOptions: action.textOptions };
-    case "set-advanced-options":
-      return { ...state, advancedOptions: action.advancedOptions };
-    case "set-is-public":
-      return { ...state, isPublic: action.isPublic };
-    case "set-split-index":
-      return { ...state, splitIndex: action.splitIndex };
-    case "set-generation":
-      return { ...state, generation: action.generation };
-    case "hydrate": {
-      const { schemaVersion, capturedAt, factId, entryFlow, ...rest } = action.pending;
-      void schemaVersion;
-      void capturedAt;
-      void factId;
-      void entryFlow;
-      return { ...state, ...rest };
-    }
-    case "reset":
-      return initialState();
-  }
+  return { ...state, ...action.choices };
 }
 
 /**
- * A finished picture handed back from the picture flow wins once over the
- * restored draft: its background, its shape and its caption, and nothing else
- * (plan PLAN_PHASE7_AI_PICTURE_FLOW.md, *The hand-off wins once*). A picture
- * made before its caption was recorded leaves the caption as it is.
+ * "Turn this into a meme" opens a fresh builder with the Overhype as its
+ * background, in its shape and with the name it was drawn with (plan
+ * PLAN_PHASE7_OVERHYPES.md §7). A picture made before its caption was recorded
+ * leaves the caption as it is.
  */
 export function applyPictureHandoff(state: WizardRuntimeState, handoff: PictureHandoff): WizardRuntimeState {
   const next: WizardRuntimeState = {
@@ -123,35 +37,31 @@ export function applyPictureHandoff(state: WizardRuntimeState, handoff: PictureH
   if (handoff.caption) {
     next.name = handoff.caption.name;
     if (handoff.caption.pronouns) next.pronouns = handoff.caption.pronouns;
-    next.captionChosen = handoff.caption.chosen;
   }
   return next;
 }
 
-/** The persisted shape of a runtime state. Generation status is excluded. */
-export function toPendingWizardState(state: WizardRuntimeState, factId: string, entryFlow: EntryFlow): PendingWizardState {
-  return {
-    schemaVersion: 3,
-    capturedAt: Date.now(),
-    factId,
-    entryFlow,
-    mode: state.mode,
-    source: state.source,
-    aspectRatio: state.aspectRatio,
-    framingOffset: state.framingOffset,
-    name: state.name,
-    pronouns: state.pronouns,
-    textOptions: state.textOptions,
-    advancedOptions: state.advancedOptions,
-    isPublic: state.isPublic,
-    splitIndex: state.splitIndex,
-    captionChosen: state.captionChosen,
-  };
+/** What is kept of it. */
+function draftOf(state: WizardRuntimeState): MemeDraft {
+  const { name, pronouns, ...draft } = state;
+  void name;
+  void pronouns;
+  return draft;
+}
+
+/** What the member has chosen, with the builder's defaults filled in, so that opening a meme and changing it can be told apart. */
+function choicesOf(d: MemeDraft): string {
+  return JSON.stringify([
+    d.sourceIsDefault ? null : d.source ?? null, d.sourceGone ?? false, d.aspectRatio ?? "landscape", d.framingOffset ?? { x: 0, y: 0 }, d.captionWho ?? "me",
+    d.friendName ?? "", d.friendPronouns ?? FRIEND_PRONOUNS_DEFAULT, d.textOptions ?? {}, d.isPublic ?? true, d.includeWatermark ?? true, d.splitIndex ?? null,
+    d.pickerTab ?? (d.source?.kind === "ai-picture" ? "overhypes" : "photos"), d.photoTab ?? "library",
+  ]);
 }
 
 export interface UseWizardStateArgs {
   factId: string;
-  entryFlow: EntryFlow;
+  /** The account the draft is kept for; signed out, nothing is kept. */
+  userId?: string;
   initialName?: string;
   initialPronouns?: string;
 }
@@ -159,59 +69,66 @@ export interface UseWizardStateArgs {
 export interface UseWizardStateReturn {
   state: WizardRuntimeState;
   dispatch: React.Dispatch<WizardAction>;
-  /** Clears the persisted draft (e.g. after a successful save). */
-  clearDraft: () => void;
+  /** Called as the meme is sent; answers what to call once it is made, which finishes what was sent. Changes made meanwhile are kept. */
+  sending: () => () => void;
+  /** The background was brought back with a draft, so it may have gone since. */
+  restored: boolean;
 }
 
-export function useWizardState(args: UseWizardStateArgs): UseWizardStateReturn {
-  const { factId, entryFlow, initialName, initialPronouns } = args;
-  // Hydrate from sessionStorage in the initializer, not an effect: the image
-  // builder mounts on the first render (there is no Step 1 to cover the gap
-  // since video was cut) and reads its state once, so a draft restored after
-  // mount would be lost.
-  const [state, dispatch] = useReducer(reducer, undefined, () => {
-    const base = initialState();
-    if (initialName) base.name = initialName;
-    if (initialPronouns) base.pronouns = initialPronouns;
-    // "Turn this into a meme" opens a fresh builder with the Overhype as its
-    // background, in its shape and with the name it was drawn with (plan
-    // PLAN_PHASE7_OVERHYPES.md §7); otherwise the hour-long draft is restored.
-    // Both are read without being removed: the initializer can run twice.
+export function useWizardState({ factId, userId, initialName, initialPronouns }: UseWizardStateArgs): UseWizardStateReturn {
+  // Read on the first render, not in an effect: the builder reads its state
+  // once, as it mounts. Nothing is removed here, since this can run twice.
+  const [begun] = useState(() => {
+    const base: WizardRuntimeState = { ...(initialName ? { name: initialName } : {}), ...(initialPronouns ? { pronouns: initialPronouns } : {}) };
+    // A meme started from an Overhype is work of its own; another left unfinished on this fact stays as it was.
     const handoff = readPictureHandoff(factId);
-    if (handoff) return applyPictureHandoff(base, handoff);
-    const pending = restoreWizardState(factId);
-    return pending ? reducer(base, { type: "hydrate", pending }) : base;
+    if (handoff) return { id: null, borrowed: null, state: applyPictureHandoff(base, handoff), restored: false };
+    const kept = userId ? openDraft<MemeDraft>("meme", userId, factId) : null;
+    return { id: kept?.id ?? null, borrowed: kept && !kept.own ? choicesOf(kept.data) : null, state: { ...base, ...kept?.data }, restored: kept !== null };
   });
+  const [state, dispatch] = useReducer(reducer, begun.state);
+  const draftId = useRef<string | null>(begun.id);
+  // Another tab's meme, as it was opened, until something on it is changed here.
+  const borrowed = useRef<string | null>(begun.borrowed);
 
-  // The hand-off is used once: the draft persisted below now holds what it
-  // carried, so a reload restores it as it stands.
-  useEffect(() => {
-    clearPictureHandoff(factId);
-  }, [factId]);
+  const latest = useRef(state);
+  latest.current = state;
+  const keep = useCallback((leaving = false): boolean => {
+    if (!userId) return true;
+    const draft = draftOf(latest.current);
+    if (borrowed.current !== null) {
+      if (choicesOf(draft) !== borrowed.current) {
+        // Changed here, so it is another meme: the one opened stays the other tab's.
+        borrowed.current = null;
+        draftId.current = null;
+      } else if (!leaving || readDraft("meme", userId, factId, draftId.current!)) {
+        return true;
+      } else {
+        // That tab has finished it: kept here as this one's.
+        borrowed.current = null;
+        draftId.current = null;
+      }
+    }
+    if (!isMemeWork(draft)) { finishDraft("meme", userId, factId, draftId.current); draftId.current = null; return true; }
+    const id = saveDraft("meme", userId, factId, draftId.current, draft);
+    if (id === null) return false;
+    draftId.current = id;
+    return true;
+  }, [userId, factId]);
+  const asKept = JSON.stringify(draftOf(state));
+  useEffect(() => { keep(); }, [asKept, keep]);
+  // Saved again as the member leaves for Pricing, which asks first if this browser refused.
+  useEffect(() => registerWork(() => keep(true)), [keep]);
 
-  // Persist every state change. Generation status is excluded from the
-  // serialized shape.
-  useEffect(() => {
-    captureWizardState(toPendingWizardState(state, factId, entryFlow));
-  }, [
-    factId,
-    entryFlow,
-    state.mode,
-    state.source,
-    state.aspectRatio,
-    state.framingOffset,
-    state.name,
-    state.pronouns,
-    state.textOptions,
-    state.advancedOptions,
-    state.isPublic,
-    state.splitIndex,
-    state.captionChosen,
-  ]);
+  // The hand-off is used once: the draft kept above now holds what it carried,
+  // so a reload restores it as it stands.
+  useEffect(() => { clearPictureHandoff(factId); }, [factId]);
 
-  const clearDraft = useCallback(() => {
-    clearWizardState(factId);
-  }, [factId]);
+  const sending = useCallback(() => {
+    const id = draftId.current;
+    const sent = choicesOf(draftOf(latest.current));
+    return () => { if (userId) finishDraft<MemeDraft>("meme", userId, factId, id, (d) => choicesOf(d) === sent); };
+  }, [userId, factId]);
 
-  return { state, dispatch, clearDraft };
+  return { state, dispatch, sending, restored: begun.restored };
 }

@@ -15,6 +15,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 import { factDetail, json, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
+import { keptMeme } from "./helpers/memeDraft";
 
 const FACT_ID = 1893;
 const FACT_TEXT = "{NAME} out-ran the weekend.";
@@ -215,7 +216,7 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
     await page.goto(`/facts/${FACT_ID}/meme`);
     await page.locator(`button:has(img[src*="layout.jpg"])`).first().click();
     await page.getByTestId("aspect-square").click();
-    const draft = () => page.evaluate((id) => JSON.parse(window.sessionStorage.getItem(`pending_meme_wizard_v2::${id}`) ?? "{}"), String(FACT_ID));
+    const draft = () => keptMeme(page, FACT_ID);
     await expect.poll(async () => (await draft())["aspectRatio"]).toBe("square");
     const before = (await draft())["framingOffset"] ?? { x: 0, y: 0 };
 
