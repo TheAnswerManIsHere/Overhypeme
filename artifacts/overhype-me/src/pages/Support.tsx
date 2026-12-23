@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { scrollBehavior } from "@/lib/motion";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { SUPPORT_CATEGORIES, isSupportCategory } from "@/lib/supportCategories";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { Mail, Send } from "lucide-react";
+import { useWriting } from "@/hooks/use-writing";
+import { WritingElsewhereNote } from "@/components/upgrade/WritingElsewhereNote";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /** Shown when the API cannot be reached at all; the API names its own address otherwise. */
@@ -50,6 +52,8 @@ export default function Support() {
   const { user, isLoading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const search = useSearch();
+  const [, setLocation] = useLocation();
+  const [openedFor] = useState(() => (messageFrom(search) ? new URLSearchParams(search).get("link") : null));
   const [category, setCategory] = useState(() => categoryFrom(search));
   // A help page's "Still stuck? Contact us" can be followed from this page's
   // own help panel, which changes only the query: pick the new category up
@@ -57,7 +61,12 @@ export default function Support() {
   useEffect(() => {
     const next = categoryFrom(search);
     if (next) setCategory(next);
-  }, [search]);
+    // The message stays about the picture it was opened for, so the address does too: it is where Pricing brings them back.
+    if (!openedFor || messageFrom(search)) return;
+    const params = new URLSearchParams(search);
+    params.set("link", openedFor);
+    setLocation(`/support?${params}`, { replace: true });
+  }, [search, openedFor, setLocation]);
   const [message, setMessage] = useState(() => messageFrom(search));
   const [hpField, setHpField] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
@@ -76,9 +85,22 @@ export default function Support() {
 
   // A signed-in member's address is the default; they can change it.
   const userEmail = (user as { email?: string | null } | null)?.email ?? "";
+  const filledEmail = useRef("");
   useEffect(() => {
-    if (userEmail) setEmail((current) => current || userEmail);
+    if (!userEmail) return;
+    filledEmail.current = userEmail;
+    setEmail((current) => current || userEmail);
   }, [userEmail]);
+
+  // Kept in this tab while they are on Pricing or signing in. A link that opened the form with words of its own is its own message.
+  const [opened] = useState(() => ({ link: messageFrom(search), category: categoryFrom(search) }));
+  const writing = useWriting({
+    form: opened.link ? `support.${opened.link}` : "support",
+    value: { email, category, message },
+    isEmpty: (v) => v.message === opened.link && v.email === filledEmail.current && v.category === categoryFrom(search),
+    enabled: outcome?.kind !== "sent",
+    onRestore: (v) => { setEmail(v.email); setCategory(v.category); setMessage(v.message); },
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +117,7 @@ export default function Support() {
       });
       const data = (await res.json().catch(() => ({}))) as { acknowledged?: boolean; code?: string; address?: string };
       if (res.ok) {
+        writing.clear();
         setOutcome({ kind: "sent", acknowledged: data.acknowledged !== false });
       } else if (res.status === 503 && data.code === "SUPPORT_UNAVAILABLE") {
         setOutcome({ kind: "unavailable", address: data.address ?? SUPPORT_ADDRESS });
@@ -146,6 +169,7 @@ export default function Support() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                <WritingElsewhereNote />
                 <div>
                   <label htmlFor="support-email" className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">Your email</label>
                   <Input id="support-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" required autoComplete="email" />

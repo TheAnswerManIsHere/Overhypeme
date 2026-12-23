@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { joinWithAnd } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { isLeavingWithWork } from "@/lib/leavingWork";
 import { holdRoute, routeHoldChanged } from "@/lib/routeHold";
 
 interface UnsavedChanges {
@@ -14,7 +15,8 @@ interface UnsavedChanges {
   /** A flow with its own confirmation (account deletion) may leave without this guard asking. */
   allowLeave(): void;
   /** A save unit says whether it holds unsaved changes; `what` names it in the question ("your new email address"). */
-  report(what: string, dirty: boolean): void;
+  /** `kept`: its typing is kept while the member is on Pricing, so going there loses none of it and asks nothing. */
+  report(what: string, dirty: boolean, kept?: boolean): void;
 }
 
 const NO_GUARD: UnsavedChanges = { guard: (leave) => leave(), allowLeave: () => {}, report: () => {} };
@@ -26,9 +28,9 @@ export function useUnsavedChanges(): UnsavedChanges {
 }
 
 /** Tells the page's guard whether this unit holds unsaved changes, and that it holds none once it unmounts. */
-export function useReportUnsaved(what: string, dirty: boolean): void {
+export function useReportUnsaved(what: string, dirty: boolean, kept = false): void {
   const { report } = useUnsavedChanges();
-  useEffect(() => { report(what, dirty); }, [report, what, dirty]);
+  useEffect(() => { report(what, dirty, kept); }, [report, what, dirty, kept]);
   useEffect(() => () => report(what, false), [report, what]);
 }
 
@@ -56,7 +58,7 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<{ leave: () => void; what: readonly string[] } | null>(null);
   // The units holding unsaved changes, kept current the moment one reports, so
   // a leave straight after a keystroke is asked about.
-  const dirtyUnits = useRef(new Set<string>());
+  const dirtyUnits = useRef(new Map<string, { kept: boolean }>());
   // Set once the person has chosen to leave (or a flow with its own question
   // has): the leave then runs without asking again, whatever route it takes.
   const allowed = useRef(false);
@@ -68,9 +70,9 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
   const disarm = useRef<() => void>(() => {});
 
   // Every change in whether the guard would ask tells the router (routeHold).
-  const report = useCallback((what: string, isDirty: boolean) => {
+  const report = useCallback((what: string, isDirty: boolean, kept = false) => {
     if (isDirty) {
-      dirtyUnits.current.add(what);
+      dirtyUnits.current.set(what, { kept });
       allowed.current = false;
     } else {
       dirtyUnits.current.delete(what);
@@ -78,8 +80,10 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
     routeHoldChanged();
   }, []);
 
-  const asks = () => dirtyUnits.current.size > 0 && !allowed.current;
-  const ask = (leave: () => void) => setPending({ leave, what: [...dirtyUnits.current] });
+  /** What leaving now would lose: on the way to Pricing, only what is not kept. */
+  const atRisk = () => [...dirtyUnits.current].filter(([, { kept }]) => !(kept && isLeavingWithWork())).map(([what]) => what);
+  const asks = () => atRisk().length > 0 && !allowed.current;
+  const ask = (leave: () => void) => setPending({ leave, what: atRisk() });
 
   // A leave that was allowed but did not happen (the billing portal refused,
   // a sign-out failed) leaves the person on the page with their drafts: their
@@ -124,6 +128,8 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
           ask(() => original.call(history, data, unused, url));
           return;
         }
+        // Off to Pricing with everything kept: settled, however long that page takes to load.
+        if (active && isLeavingWithWork() && dirtyUnits.current.size > 0) allow();
         return original.call(this, data, unused, url);
       };
     const push = hold(originals.pushState);

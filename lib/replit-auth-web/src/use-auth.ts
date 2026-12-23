@@ -1,5 +1,5 @@
 /**
- * @purpose Client AuthProvider and useAuth: loads /api/auth/user at mount, polls the entitlement version and refetches on a change, and exposes the user, role and realRole, the server-sent entitlements with can(), and login and logout; a failed first load leaves no user and no entitlements and reports status failed (not signed out) with a retry; once sign-out or sign-in starts no auth read publishes, set before their network wait, so a late response cannot republish a signed-out account (#725); refreshUser reports whether its read landed.
+ * @purpose Client AuthProvider and useAuth: loads /api/auth/user at mount, polls the entitlement version and refetches on a change, and exposes the user, role and realRole, the server-sent entitlements with can(), and login and logout; a failed first load leaves no user and no entitlements and reports status failed (not signed out) with a retry; once sign-out or sign-in starts no auth read publishes, set before their network wait, so a late response cannot republish a signed-out account (#725); refreshUser reports whether its read landed; another account found signed in under an open page is never published there: the page loads afresh.
  * @subsystem accounts-auth
  */
 import { useState, useEffect, useCallback, useRef, createContext, useContext, createElement } from "react";
@@ -33,6 +33,8 @@ export type AuthStatus = "loading" | "resolved" | "failed";
 
 export interface AuthState {
   user: AuthUser | null;
+  /** The last account known on this page, kept when its session lapses: whose the work on it is. Null while nobody has been signed in. */
+  accountId: string | null;
   isLoading: boolean;
   status: AuthStatus;
   /** Re-run a failed (or any) auth read. True when it answered and was published. */
@@ -151,8 +153,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * a signed-out account back.
    */
   const leavingRef = useRef(false);
+  /**
+   * A page belongs to the last account known on it. Another one found signed in
+   * (from another tab) is never published here, where the forms, photos and
+   * cached reads are the first one's: the page loads afresh, and as it goes each
+   * form saves its last words as the first account's.
+   */
+  const accountRef = useRef<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
   const publish = useCallback((payload: AuthPayload): boolean => {
     if (leavingRef.current) return false;
+    const next = payload.user?.id ?? null;
+    if (next && accountRef.current && next !== accountRef.current) {
+      leavingRef.current = true;
+      window.location.reload();
+      return false;
+    }
+    if (next) { accountRef.current = next; setAccountId(next); }
     setUser(payload.user);
     setEntitlements(payload.entitlements);
     setVersion(payload.entitlementVersion);
@@ -267,6 +284,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: AuthState = {
     user,
+    accountId,
     isLoading,
     status,
     retry,

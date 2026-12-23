@@ -18,6 +18,8 @@ vi.mock("@workspace/api-client-react", () => ({
 
 import { EmailAddressCard } from "./EmailAddressCard";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+
 const PROFILE = { id: "acct-1", email: "old@example.test", emailVerified: true, pendingEmail: "new@example.test", hasPassword: true, linkedProviders: [] } as unknown as UserProfile;
 /** What the profile read answers next. */
 let stored: UserProfile;

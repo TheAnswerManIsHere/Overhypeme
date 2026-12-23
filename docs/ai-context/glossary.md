@@ -169,9 +169,9 @@ called "preview." (A fourth, the merch product preview, went with merch.)
 
 ### Autosaved draft
 
-A submission in progress, kept so a submitter can come back to it. Picking one
-up skips straight to [Preview](#preview) with the saved template and does
-**not** re-fetch fresh hashtag suggestions.
+A submission in progress, kept so a submitter can come back to it. It opens
+on the step it was left on; one left at [Preview](#preview) keeps the saved
+template and does **not** re-fetch fresh hashtag suggestions.
 → [2-content-lifecycle](../manual/2-content-lifecycle.md#for-the-submitter-writing-a-fact)
 
 ### Onboarding
