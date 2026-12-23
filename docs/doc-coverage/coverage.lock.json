@@ -3301,7 +3301,7 @@
         "artifacts/api-server/src/routes/shareIntents.ts#POST /share-intents": "e8cf10ff36117f647225b844d47341c6bef9b50763a76a1310a69890c48ce2af",
         "artifacts/overhype-me/src/components/share/MemeShareModal.tsx": "577e4d08cf3f5dd10d8e48d17248afc76c334557afd559a50980f8b995108bf6",
         "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "ffd7c8396f2acf2a777e2b6d4a7e307e5110fb8b60d0b54f569ccaf7a6bedd7b",
-        "artifacts/overhype-me/src/components/share/factShareText.ts": "7ed557ff4f25a2233d87f78666b1d0c10c393ac07c90bb19f9f63c34f654af7c",
+        "artifacts/overhype-me/src/components/share/factShareText.ts": "5935093be25058223654012223ca47794741ac2f4eb277ddd62c90bd50fa20fa",
         "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage": "13784f96903244c9e6f579a52f9b97e88275c729db9f8832b85639facebd4cf2"
       }
     },
