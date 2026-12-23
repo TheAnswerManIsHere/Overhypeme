@@ -3,9 +3,11 @@
  * @subsystem accounts-auth
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SignInMethods } from "./SignInMethods";
+import { PROVIDER_START_HOLD_MS } from "@/hooks/use-provider-sign-in";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: true, refreshUser: vi.fn() }) }));
 vi.mock("@/lib/readOnlyNotice", async (importOriginal) => ({ ...(await importOriginal<object>()), confirmNotReadOnly: async () => true }));
 
 afterEach(() => {
@@ -49,6 +51,36 @@ describe("SignInMethods", () => {
     return location;
   }
 
+  // Issue #2116: two overlapping sign-ins replace each other's cookie, so only one could ever finish.
+  it("a second press while a connection is opening starts nothing, and a page still here afterwards offers another try", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const hrefs: string[] = [];
+      stubMethods(true);
+      vi.stubGlobal("location", { get href() { return ""; }, set href(v: string) { hrefs.push(v); } });
+      render(<SignInMethods hasPassword={false} />);
+      await act(async () => {});
+      const press = async (provider: string) => { await act(async () => { fireEvent.click(screen.getByTestId(`sign-in-connect-${provider}`)); }); };
+      // Two taps in one go land before anything has rendered.
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("sign-in-connect-apple"));
+        fireEvent.click(screen.getByTestId("sign-in-connect-google"));
+      });
+      await press("google");
+      expect(hrefs).toHaveLength(1);
+      expect(hrefs[0]).toMatch(/api\/link\/apple/);
+      expect(screen.getByTestId("sign-in-connect-apple").textContent).toMatch(/Opening Apple/);
+      expect((screen.getByTestId("sign-in-connect-google") as HTMLButtonElement).disabled).toBe(true);
+
+      act(() => { vi.advanceTimersByTime(PROVIDER_START_HOLD_MS); });
+      expect(screen.getByTestId("provider-sign-in-unfinished").textContent).toBe("If Apple didn't finish, try again.");
+      await press("google");
+      expect(hrefs).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Connect, with proof in hand, leaves for the provider and returns to the Account section", async () => {
     const location = stubMethods(true);
     render(<SignInMethods hasPassword={false} />);
@@ -83,6 +115,9 @@ describe("SignInMethods", () => {
     expect(open).toHaveBeenCalledTimes(1);
     expect(String((open.mock.calls[0] as unknown[])[0])).toMatch(/api\/login\/google\?returnTo=%2Fprofile%3Fconnect%3Dresume%23account&popup=1$/);
     expect(JSON.parse(window.sessionStorage.getItem("overhype.connect.pending")!)).toEqual({ accountId: "acct-1", provider: "apple" });
+    fireEvent.click(screen.getByTestId("sign-in-connect-proof-google"));
+    expect(open, "a second press opens no second sign-in (#2116)").toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("sign-in-connect-proof-google").textContent).toMatch(/Opening Google/);
   });
 
   it("back from that sign-in, it connects what was waiting by itself, with no second press", async () => {

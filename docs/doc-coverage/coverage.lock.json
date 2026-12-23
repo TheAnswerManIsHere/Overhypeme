@@ -1859,7 +1859,7 @@
       "text": "d66453fb8858904d140800a8caef309b0d81ea53059aa0596861688408e6b922",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "383ca8b695fe89b866064e1b08d3a6bc4a0376b1f81151b27cac9ea2ea5ece61",
-        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "f8ff00f54cbd3fff119544bd470478ab03666a5b82a6ac891ebe69ccc76b62d6",
+        "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "4a8f2882403f1f76756a42823adbfc39c8e624ed610ae877ed79b4a11589f2bb",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "bbb7ffc6b58467bf4a69ce7132243f9802ca50638fd8845b5d8945b3896937da",
         "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "d32116962207ed989d68f482251d14c83506726c277aeda21205a09388f849e3"
       }
@@ -1869,7 +1869,7 @@
       "sources": {
         "artifacts/api-server/src/routes/accountDeletion.ts": "1df02fa48d91c243bf96c194274fc8f151b768f197468ac7da67dd1c8fd23882",
         "artifacts/api-server/src/routes/auth.ts#POST /auth/logout": "dcd7ed1bdeba887c6591a34b751c38bcdc3ab475341dcb6eeb4bb6b4ad3b93a3",
-        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "e75f23ee4b96cd844ecb41ae6f27be05313d69df80282a3d2816251d73ae123b",
+        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "d55d0eca2063d06853e8a4d51a47e3503cc5e1ca6e14762ea46ee53ff2421daf",
         "artifacts/overhype-me/src/components/profile/SessionCard.tsx": "7acc0fcd09b32716ed7d1c6d772303ebaf69f380b09c668cb587cb2547377ab1"
       }
     },
@@ -1879,7 +1879,7 @@
         "artifacts/api-server/src/lib/signInIdentities.ts#disconnectSignInMethod": "f49b682ddfbabe404df3357d3fc7c596a333e200212f8853e61becf7d15bdab9",
         "artifacts/api-server/src/routes/auth.ts#DELETE /auth/unlink-provider": "d9a00e7a90983da591cccf1d61efe3bb3d48de91140597381aabd1a864e11889",
         "artifacts/api-server/src/routes/localAuth.ts#POST /auth/set-password": "d686fde7beb698d47e63313fca0428ff390a8ec38fe8f983aa36b31334ec5eba",
-        "artifacts/overhype-me/src/components/account/SignInMethods.tsx": "8e0ab716ba5b03f729f841c4fdf7ca31bc559dd262136280ba7c0b52881cf1ad",
+        "artifacts/overhype-me/src/components/account/SignInMethods.tsx": "1ba6166a993ac0dbcecbb2bd858e2623898d749916bf4d59277d08f174264d62",
         "artifacts/overhype-me/src/components/profile/SignInCard.tsx": "baaad77696bd45e2c90298f3fd2e830115a6bb201512282f8e74ae20e501f8f0"
       }
     },
@@ -2160,7 +2160,7 @@
         "artifacts/api-server/src/routes/emailUnsubscribe.ts": "74188b3b5505da76a198e4ed25b0bbe34e0d5f89ca1420debb707c784d4d6b20",
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/ai-images/:id": "4161e702b3c42ade5f1af31390dc9551de01d6096e608db6e851b9e619cca30c",
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/uploads": "b50941a71c708426f5b49118a7440e4fe86e0d82180135abc51ec0cd6adffb36",
-        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "e75f23ee4b96cd844ecb41ae6f27be05313d69df80282a3d2816251d73ae123b",
+        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "d55d0eca2063d06853e8a4d51a47e3503cc5e1ca6e14762ea46ee53ff2421daf",
         "artifacts/overhype-me/src/components/account/EmailChoicesSection.tsx": "09718edf3b2c6b0015516b256f7a8a49f19232d785807a2ac328a518eee4c78a"
       }
     },
@@ -2251,7 +2251,7 @@
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout": "b8f06200eb7cc71142c5abddfbd5eb42e8050e70e672c9ef4c2a0bf992a0160f",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/credit-pack/checkout": "eee72d64ad459a9fc13d85d0ed382f3f809fc4a40e4cf90cd75603d4e166bdcc",
         "artifacts/api-server/src/routes/stripe.ts#POST /stripe/subscription/cancel": "400df434086cc426e13f0626d7a575cb3fc6d95cd145f2814766db7c99c24c60",
-        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "e75f23ee4b96cd844ecb41ae6f27be05313d69df80282a3d2816251d73ae123b"
+        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "d55d0eca2063d06853e8a4d51a47e3503cc5e1ca6e14762ea46ee53ff2421daf"
       }
     },
     "legal/terms.md#7. Copyright complaints": {
@@ -3540,7 +3540,7 @@
         "artifacts/api-server/src/lib/adminLockoutGuard.ts": "28b7e90dcc4da864c6896b5991ae3f98dfc893e13289823528767f33f00d0063",
         "artifacts/api-server/src/lib/openDispute.ts": "12ac06f20459fabd1b1cf234c3f927feb25a485894378a9a5c7e842915d6cce4",
         "artifacts/api-server/src/routes/accountDeletion.ts": "1df02fa48d91c243bf96c194274fc8f151b768f197468ac7da67dd1c8fd23882",
-        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "e75f23ee4b96cd844ecb41ae6f27be05313d69df80282a3d2816251d73ae123b",
+        "artifacts/overhype-me/src/components/account/DeleteAccountSection.tsx": "d55d0eca2063d06853e8a4d51a47e3503cc5e1ca6e14762ea46ee53ff2421daf",
         "artifacts/overhype-me/src/components/admin/AccountDeletionsPanel.tsx": "c158bc75805bc5732972294e20dc50bd482c2bdca724fb2595706e6fd0a7f99f",
         "artifacts/overhype-me/src/pages/AccountDeletion.tsx": "8fec094c5604686ce7e0733a818a02ae3ed14e921d67be231de02e74835f1163"
       }
