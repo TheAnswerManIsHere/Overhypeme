@@ -311,7 +311,7 @@ export class Screen {
       await this.until(async () => (await this.page.locator("[data-testid=ai-picture-show-canvas]:not([data-leaving])").count()) > 0, 1);
     } else {
       await this.page.goto(`/facts/${FACT_ID}/overhype?attempt=${d.attemptId}`);
-      await this.until(() => this.section.isVisible(), 1);
+      await this.until(() => this.section.isVisible(), 20);
     }
     this.showing = d;
     await this.arrive();

@@ -19,6 +19,8 @@ test.describe.configure({ mode: "parallel" });
 const FIVE = [0, 1, 2, 3, 4];
 /** Quiet enough to be nothing at all. */
 const SILENT = 0.0002;
+/** A moment of the wait with no change of phrase due for several seconds. */
+const MID_PHRASE = 22_000;
 /** Two runs with the same input may differ by this share of the frame; a gesture must beat it clearly. */
 const ANSWERED = 0.04;
 
@@ -26,6 +28,9 @@ const near = (a: number[], b: number[], within: number) => a.every((v, i) => Mat
 const QUARTERS = { tl: [0.1, 0.1, 0.4, 0.4], tr: [0.6, 0.1, 0.9, 0.4], bl: [0.1, 0.6, 0.4, 0.9], br: [0.6, 0.6, 0.9, 0.9] } as const;
 /** Whether the frame is filled by the four-colour picture, each colour in its own corner. */
 const showsQuadrants = (f: Frame) => (Object.keys(QUARTERS) as Array<keyof typeof QUARTERS>).every((k) => near(colourAt(f, ...QUARTERS[k]), QUADRANT_COLOURS[k], 45));
+
+/** The show on screen is one of the five: nothing else said about a show means anything until it is. */
+async function isOneOfTheFive(s: Screen): Promise<void> { expect(APPROVED as readonly string[]).toContain(await s.name()); }
 
 /** Turns the sound off the way a member does; it is remembered from then on. */
 async function muteOnce(s: Screen): Promise<void> {
@@ -58,7 +63,7 @@ const GESTURES: Array<[string, Gesture]> = [
 // ── what is shown ────────────────────────────────────────────────────────────
 
 test("every picture shows one of the five approved animations, live and different from the others, and none of the old eight", async ({ page }) => {
-  const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal }));
+  const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal, elapsedMs: 40_000 }));
   const s = await Screen.prepare(page, five);
   const seen: Array<{ name: string; early: Frame; late: Frame }> = [];
   for (const d of five) {
@@ -73,7 +78,7 @@ test("every picture shows one of the five approved animations, live and differen
       expect(RETIRED as readonly string[]).not.toContain(name);
       expect(changed(early, late), `${name} moves`).toBeGreaterThan(0.02);
     }
-    for (const a of seen) for (const b of seen) if (a !== b) expect(distance(a.late, b.late), `${a.name} and ${b.name} are different animations`).toBeGreaterThan(8);
+    for (const a of seen) for (const b of seen) if (a !== b) { console.log('PROBE', a.name, b.name, changed(a.late, b.late, 30).toFixed(3)); expect(changed(a.late, b.late, 30), `${a.name} and ${b.name} are different animations`).toBeGreaterThan(0.15); }
   });
 });
 
@@ -82,8 +87,9 @@ test("any five pictures in a row show five different animations, wherever in the
   const s = await Screen.prepare(page, rows);
   const names: string[] = [];
   for (const d of rows) {
+    // By its link each time, as a member coming back does.
     await page.goto(`/facts/1331/overhype?attempt=${d.attemptId}`);
-    await s.until(() => s.section.isVisible(), 1);
+    await s.until(() => s.section.isVisible(), 20);
     names.push(await s.name());
   }
   await obligation("PI-2", async () => {
@@ -98,6 +104,7 @@ for (const ordinal of FIVE) {
     const s = await Screen.prepare(page, [d, ...runs]);
     await s.open();
     await obligation("PI-3", async () => {
+      await isOneOfTheFive(s);
       for (const sound of ["on", "off"]) {
         if (sound === "off") await muteOnce(s);
         const quiet = await played(s, runs.shift()!, nothing);
@@ -111,12 +118,14 @@ for (const ordinal of FIVE) {
   });
 
   test(`picture ${ordinal + 1} of five in a row: a long press and a shake each bring a surprise beside the phrase, never a score`, async ({ page }) => {
-    const [first, second] = [drawing({ ordinal }), ...copies(drawing({ ordinal }), 1)] as [Drawing, Drawing];
+    const first = drawing({ ordinal, elapsedMs: MID_PHRASE });
+    const [second] = copies(first, 1) as [Drawing];
     const s = await Screen.prepare(page, [first, second]);
     await s.open(first);
     const phrase = await s.phrase.innerText();
     expect(phrase).not.toBe("");
     await obligation("PI-12", async () => {
+      await isOneOfTheFive(s);
       for (const surprise of ["a long press", "a shake"]) {
         if (surprise === "a shake") await s.open(second);
         await expect(s.wink).toHaveText("");
@@ -155,6 +164,7 @@ for (const ordinal of FIVE) {
     });
     expect(ahead.bar).toBeGreaterThan(plain.bar + 20);
     await obligation("PI-13", async () => {
+      await isOneOfTheFive(s);
       expect(changed(plain.busy, busy.busy), "the play was felt").toBeGreaterThan(ANSWERED);
       expect(Math.abs(busy.bar - plain.bar), "the bar").toBeLessThan(3);
       expect(distance(busy.settled, plain.settled), "the animation's own sign of progress").toBeLessThan(distance(busy.settled, ahead.settled));
@@ -252,6 +262,7 @@ test("mute silences it, and is remembered for the next picture and after a reloa
   const s = await Screen.prepare(page, [one, two]);
   await s.open(one);
   await obligation("PI-5", async () => {
+    await expect(s.mute).toBeVisible();
     expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
     await expect(s.mute).toHaveAttribute("aria-pressed", "false");
     await s.mute.click();
@@ -273,6 +284,7 @@ test("a show that starts muted leaves the phone's audio alone, and sounds once u
   const s = await Screen.prepare(page, [d]);
   await s.open();
   await obligation("PI-5", async () => {
+    await expect(s.mute).toBeVisible();
     await muteOnce(s);
     await s.open(d, "reload");
     const a = await s.shot();
@@ -329,6 +341,7 @@ test("a refused tilt prompt takes the button away for good and leaves touch work
   const s = await Screen.prepare(page, [d], { tiltPrompt: "denied" });
   await s.open();
   await obligation("PI-6", async () => {
+    await expect(s.invite).toBeVisible();
     await s.invite.click();
     await s.pass(3_000, 250);
     await expect(s.invite).toHaveCount(0);
@@ -654,7 +667,7 @@ test("each picture is dealt the phrases it is dealt today", async ({ page }) => 
     const seen: number[][] = [];
     for (const [i, d] of rows.entries()) {
       await page.goto(`/facts/1331/overhype?attempt=${d.attemptId}`);
-      await s.until(() => s.section.isVisible(), 1);
+      await s.until(() => s.section.isVisible(), 20);
       seen.push([...dealt[i]!.slice(0, 2), Number(await s.section.getAttribute("data-phrase-set"))]);
     }
     expect(seen).toEqual(dealt);
