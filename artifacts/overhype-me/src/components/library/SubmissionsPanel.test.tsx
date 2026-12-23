@@ -47,8 +47,8 @@ function renderPanel(path: string) {
   );
 }
 
-const base: MySubmission = {
-  kind: "review", id: 1, text: "{NAME} waits", hashtags: [], createdAt: "2026-11-18T04:00:00.000Z",
+const base = {
+  kind: "review" as const, id: 1, text: "{NAME} waits", hashtags: [], createdAt: "2026-11-18T04:00:00.000Z",
   decidedAt: null, progress: null, reason: null, teamNote: null, fact: null,
   factId: null, factText: null, factLive: null, hidden: null,
 };

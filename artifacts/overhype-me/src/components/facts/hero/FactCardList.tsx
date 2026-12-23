@@ -6,27 +6,31 @@ import { useEffect, useRef } from "react";
 import type { FactSummary } from "@workspace/api-client-react";
 import { HeroFactCard } from "./HeroFactCard";
 import { useHeroPictures } from "./heroPictures";
+import { bottomNavHeight, topBarsHeight } from "@/lib/pageBars";
+import { pageZoomed } from "@/lib/pageZoom";
 
 /** The gap a card keeps from the page's fixed bars on a short screen. */
 const BAR_GAP_PX = 8;
-
-/** The room between the page's sticky header and its fixed bottom navigation, which a card on a short screen sizes itself by. */
-function roomBetweenBars(): number {
-  const heightOf = (el: HTMLElement | null) => (el && getComputedStyle(el).display !== "none" ? el.offsetHeight : 0);
-  const headers = [...document.querySelectorAll<HTMLElement>("header")].filter((h) => ["sticky", "fixed"].includes(getComputedStyle(h).position));
-  const top = Math.max(0, ...headers.map(heightOf));
-  return Math.max(0, window.innerHeight - top - heightOf(document.querySelector<HTMLElement>("[data-bottom-nav]")) - 2 * BAR_GAP_PX);
-}
 
 export function FactCardList({ facts }: { facts: readonly FactSummary[] }) {
   const listRef = useRef<HTMLDivElement>(null);
   const pictures = useHeroPictures(facts.map((f) => f.id));
 
   useEffect(() => {
-    const measure = () => listRef.current?.style.setProperty("--hero-room", `${roomBetweenBars()}px`);
+    // The room between the page's bars, which a card on a short screen sizes itself by. Not read while
+    // the page is zoomed: in Safari it would shrink the cards under the reader (Issue #2079).
+    const measure = () => {
+      if (pageZoomed()) return;
+      const room = window.innerHeight - topBarsHeight() - bottomNavHeight() - 2 * BAR_GAP_PX;
+      listRef.current?.style.setProperty("--hero-room", `${Math.max(0, room)}px`);
+    };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure); // zoomed back out
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
   }, []);
 
   return (

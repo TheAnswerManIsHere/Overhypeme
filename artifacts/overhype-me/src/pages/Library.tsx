@@ -156,9 +156,6 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
   };
 }
 
-/** A liked fact, as the fact list draws it. */
-type LikedFact = FactSummary;
-
 interface MyMemeItem {
   id: number;
   factId: number;
@@ -276,9 +273,9 @@ export default function Library() {
     (page) => page.memes as MyMemeItem[], isAuthenticated && activeTab === "memes",
   );
   // Liked facts: their own paged, ordered read (plan PLAN_SEARCH_AND_FILTER.md §2).
-  const liked = usePagedList<LikedFact>(
+  const liked = usePagedList<FactSummary>(
     LIKED_LIST_KEY, withFilter(`${BASE_URL}api/users/me/liked`, filter),
-    (page) => page.facts as LikedFact[], isAuthenticated && activeTab === "liked",
+    (page) => page.facts as FactSummary[], isAuthenticated && activeTab === "liked",
   );
 
   // Read on every visit: its count labels the tab, and its window is what the
