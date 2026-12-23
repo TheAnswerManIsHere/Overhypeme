@@ -126,9 +126,23 @@ export function ownConfirmations(base: Tree, tree: Tree): string[] {
   return tree.list(CONFIRMED_DIR).filter((p) => p.endsWith(".json") && !before.has(p));
 }
 
-/** What those files confirm, a later file's section over an earlier one's. */
+/** A part two files confirm differently: it matches no fingerprint, so its section is asked for again. */
+const DISPUTED = "confirmed differently in two files";
+
+/**
+ * What those files confirm together. One branch writes one file; two arrive when
+ * unmerged branches are combined, and each file's parts then count.
+ */
 export function confirmedIn(tree: Tree, files: string[]): Confirmations["sections"] {
-  return Object.assign({}, ...files.map((p) => (JSON.parse(tree.read(p)!) as Confirmations).sections)) as Confirmations["sections"];
+  const out: Confirmations["sections"] = {};
+  for (const f of files) {
+    for (const [key, { text, sources }] of Object.entries((JSON.parse(tree.read(f)!) as Confirmations).sections)) {
+      const into = (out[key] ??= { sources: {} });
+      if (text !== undefined) into.text = into.text === undefined || into.text === text ? text : DISPUTED;
+      for (const [s, h] of Object.entries(sources)) into.sources[s] = !(s in into.sources) || into.sources[s] === h ? h : DISPUTED;
+    }
+  }
+  return out;
 }
 
 /** Every help, admin-help and legal section as it stands at `base`, which merged only because it was confirmed. */

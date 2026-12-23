@@ -323,6 +323,47 @@ describe("confirming on a branch", () => {
     expect(blocked()).toEqual([HOW_MANY]);
   });
 
+  it.each([["1.json", "2.json"], ["2.json", "1.json"]])("keeps what each of two combined branches confirmed (%s, then %s)", (first, second) => {
+    const file = (name: string) => `docs/doc-coverage/confirmed/${name}`;
+    const CAP = ["Math.min(n, 3)", "Math.min(n, 4)"] as const;
+    const LIMIT = ["limit: cap(5)", "limit: cap(6)"] as const;
+    const branch = (from: string, to: string, name: string) => {
+      write("api/routes.ts", ROUTES.replace(from, to));
+      confirm(HOW_MANY);
+      const text = read(file(files()[0]));
+      rmSync(join(root, "docs/doc-coverage/confirmed"), { recursive: true });
+      return () => write(file(name), text);
+    };
+    const one = branch(...CAP, first);
+    const two = branch(...LIMIT, second);
+    one(); two();
+    const both = ROUTES.replace(...CAP).replace(...LIMIT);
+    write("api/routes.ts", both);
+    expect(blocked()).toEqual([]);
+    // Either change put back is still asked for.
+    write("api/routes.ts", ROUTES.replace(...LIMIT));
+    expect(blocked()).toEqual([HOW_MANY]);
+    write("api/routes.ts", ROUTES.replace(...CAP));
+    expect(blocked()).toEqual([HOW_MANY]);
+    // Confirming another section folds the files together and loses neither.
+    write("api/routes.ts", both);
+    confirm(BUYING);
+    expect(files()).toHaveLength(1);
+    expect(blocked()).toEqual([]);
+  });
+
+  it("asks when two files confirm the same part differently, until the section is confirmed again", () => {
+    checkout("{ ok: false }");
+    confirm(BUYING, PAYMENTS);
+    const old = read(`docs/doc-coverage/confirmed/${files()[0]}`);
+    checkout("{ ok: null }");
+    confirm(BUYING, PAYMENTS);
+    write("docs/doc-coverage/confirmed/0.json", old);
+    expect(blocked()).toEqual([BUYING, PAYMENTS]);
+    confirm(BUYING, PAYMENTS);
+    expect(blocked()).toEqual([]);
+  });
+
   it("asks again when the code is put back after the section was confirmed against it", () => {
     checkout("{ ok: false }");
     write("docs/manual/help/things.md", FILES["docs/manual/help/things.md"].replace("Checkout works.", "Checkout is off."));
