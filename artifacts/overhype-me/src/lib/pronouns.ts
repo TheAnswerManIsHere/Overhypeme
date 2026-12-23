@@ -63,3 +63,11 @@ export function displayPronouns(value: string | null | undefined): string {
   const p = parseCustom(value);
   return p ? `${p.subj}/${p.obj}` : value;
 }
+
+/** Whether pronouns may be saved: a preset always, a custom set only once every form is filled, a blank never. */
+export function pronounsReady(pronouns: string): boolean {
+  if (!pronouns.trim()) return false;
+  if (!isCustomPronouns(pronouns)) return true;
+  const p = parseCustom(pronouns);
+  return !!p && [p.subj, p.obj, p.poss, p.possPro, p.refl].every((form) => form.trim() !== "");
+}
