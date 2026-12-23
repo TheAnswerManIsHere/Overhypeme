@@ -21,7 +21,7 @@ if (refusals.length > 0) {
 // non-test database above, is now the only thing that can change them.
 const testSettings = process.env.ACCEPTANCE_TEST_SETTINGS;
 if (testSettings) {
-  const settings = JSON.parse(testSettings) as { nsfwFailOpen?: boolean; maxAttempts?: Record<string, number>; spendControls?: { dir: string; minuteCheckMs: number } };
+  const settings = JSON.parse(testSettings) as { nsfwFailOpen?: boolean; maxAttempts?: Record<string, number>; spendControls?: { dir: string; minuteCheckMs: number }; purchaseControls?: { dir: string } };
   if (settings.nsfwFailOpen !== undefined) {
     const { __setNsfwFailOpenForTest } = await import("../lib/moderation/nsfwClassifier");
     __setNsfwFailOpenForTest(settings.nsfwFailOpen);
@@ -34,7 +34,15 @@ if (testSettings) {
     const { installSpendControls } = await import("./acceptance/spendControls");
     await installSpendControls(settings.spendControls.dir, settings.spendControls.minuteCheckMs);
   }
+  if (settings.purchaseControls) {
+    const { installPurchaseControls } = await import("./acceptance/purchaseControls");
+    installPurchaseControls(settings.purchaseControls.dir, Number(process.env.PORT));
+  }
 }
 
 // Only after the refusals: this reaches the database and the application.
 await import("../index");
+if (testSettings && (JSON.parse(testSettings) as { purchaseControls?: unknown }).purchaseControls) {
+  const { fillCatalogue } = await import("./acceptance/purchaseControls");
+  await fillCatalogue();
+}
