@@ -45,7 +45,7 @@ test("the member's own meme (and a comment, held for review), with another membe
   ({ slug } = await saveMeme(page));
 
   const comment = await page.request.post(`/api/facts/${factId}/comments`, {
-    data: { text: "Reaction capture: my own comment.", captchaToken: "e2e-token" },
+    data: { text: "Reaction capture: my own comment." },
     headers: { "X-CSRF-Token": await csrfOf(page) },
   });
   expect(comment.ok(), `posting the member's own comment: ${comment.status()}`).toBe(true);

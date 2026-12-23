@@ -67,8 +67,10 @@ describe("migration 0222's lists are the registry's", () => {
   });
 
   it("compares the stored grid with ENTITLEMENT_GRID, cell for cell", () => {
+    const REMOVED_SINCE_0222: readonly string[] = ["comment_captcha_bypass"]; // the comment challenge went (W32, Issue #1566)
     const body = between("INSERT INTO _grid (tier, feature_key, enabled) VALUES", ";\n");
-    const cells = [...body.matchAll(/\('(\w+)', '(\w+)', (true|false)\)/g)].map((m) => `${m[1]}/${m[2]}=${m[3]}`).sort();
+    const cells = [...body.matchAll(/\('(\w+)', '(\w+)', (true|false)\)/g)]
+      .filter((m) => !REMOVED_SINCE_0222.includes(m[2]!)).map((m) => `${m[1]}/${m[2]}=${m[3]}`).sort();
     // 0222 froze the grid as it stood then; a feature added to ENTITLEMENT_GRID since has no cell there.
     const ADDED_SINCE_0222: readonly string[] = ["styled_looks", "max_it"]; // migrations 0237 and 0239, Phase 17 plan 3
     const expected = GRID_TIERS.flatMap((tier) =>

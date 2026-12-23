@@ -65,15 +65,13 @@ removal 11 (migration 0110; ledger [`docs/retired/README.md`](../retired/README.
 ## Comments
 
 **Create:** `POST /facts/:factId/comments` (`routes/facts.ts:374-433`, auth
-required). Body requires `text` and a `captchaToken`
+required). Body requires `text`
 (`AddCommentBody`, `lib/api-zod/src/generated/api.ts`).
 
-**CAPTCHA is required by default**, verified via `verifyCaptcha()`
-(`facts.ts:397-402`) — bypassed only for accounts the grid gives the
-`comment_captcha_bypass` feature (`facts.ts:395`; Legendary and admin, and it
-honours "view as user"). **Posting is rate-limited per account**: 5 comments in
-10 minutes and 30 a day, admins exempt (`COMMENT_LIMITS`, `facts.ts:302-306`,
-checked at `facts.ts:404-416`).
+**No challenge**: only a finished account can post, and it passed one at
+set-up (David, 2026-12-22, [`decisions.md`](./decisions.md)). **Posting is
+rate-limited per account**: 5 comments in 10 minutes and 30 a day, admins
+exempt (`COMMENT_LIMITS` in `routes/facts.ts`).
 
 **Where a new comment starts is decided by the comment lifecycle**
 (`artifacts/api-server/src/lib/comments/lifecycle.ts`, `startingState`,
