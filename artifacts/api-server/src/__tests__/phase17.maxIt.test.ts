@@ -12,17 +12,19 @@ import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 
 import { db } from "@workspace/db";
 import {
-  asyncJobsTable, factsTable, imageGenerationRequestsTable, imageProvenanceTable, membershipEntitlementsTable, membershipHistoryTable,
-  pictureEnlargementsTable, storedFileDeletionsTable, userAiImagesTable, usersTable, vendorFileCleanupsTable,
+  asyncJobsTable, contentReportsTable, factsTable, imageGenerationRequestsTable, imageProvenanceTable, membershipEntitlementsTable, membershipHistoryTable,
+  pictureEnlargementsTable, preservationClaimsTable, storedFileDeletionsTable, userAiImagesTable, usersTable, vendorFileCleanupsTable,
 } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
 
+import adminReportsRouter from "../routes/adminReports.js";
 import overhypesRouter from "../routes/overhypes.js";
 import memesRouter from "../routes/memes.js";
 import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { aiImageObjectPaths, contentRowOfObject, enlargedPathsSql } from "../lib/objectAccess.js";
+import { assessMinorReport, confirmChildSafety } from "../lib/reports/actions.js";
 import { resolveTarget } from "../lib/reports/targets.js";
 import { readVersion, recordedVersions } from "../lib/reports/representation.js";
 import { currentCostContext } from "../lib/costLedger/context.js";
@@ -165,6 +167,9 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.dedupeKey, runs.map((r) => `enlargement:${r.id}`)));
       await db.delete(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.enlargementId, runs.map((r) => r.id)));
     }
+    const reports = db.select({ id: contentReportsTable.id }).from(contentReportsTable).where(like(contentReportsTable.reporterUserId, `${PREFIX}%`));
+    await db.delete(preservationClaimsTable).where(inArray(preservationClaimsTable.reportId, reports));
+    await db.delete(contentReportsTable).where(like(contentReportsTable.reporterUserId, `${PREFIX}%`));
     await db.delete(membershipHistoryTable).where(like(membershipHistoryTable.userId, `${PREFIX}%`));
     await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
     if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
@@ -643,7 +648,51 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       const gone = await readVersion(storage, report.id, { label: "x", path: `/objects/ai-bg-v2/test/gone-${randomUUID()}.jpg` });
       assert.equal(gone, "missing", "a gone version reads as gone, never as another version");
       const before = { targetKind: "overhype" as const, targetSnapshot: { ...target.snapshot, served: { screen: pic.markedPath, full: null } } as never };
-      assert.equal(recordedVersions(before), null, "a report taken before maxing keeps today's evidence");
+      assert.deepEqual(recordedVersions(before)?.map((v) => v.path), [pic.markedPath], "a report taken before maxing names the page version alone");
+      assert.equal(recordedVersions({ targetKind: "overhype", targetSnapshot: { slug: pic.slug } as never }), null, "one from before served versions were recorded is read as before");
+    });
+
+    it("a report taken before its Max it run publishes never shows the run's larger file (#2032)", async () => {
+      const LARGER = "#d33";
+      /** A reported, unmaxed Overhype whose run has stored its larger files and not published them. */
+      const reported = async (category: "minor" | "harassment") => {
+        const id = await legendary();
+        const pic = await overhype(id);
+        const runId = (await press(id, pic.slug)).body.run.id as number;
+        const enlargedMarkedPath = await stored(await pngOf(SRC, LARGER), "png");
+        await db.update(pictureEnlargementsTable).set({ enlargedPath: await stored(await pngOf(SRC, LARGER), "png"), enlargedMarkedPath }).where(eq(pictureEnlargementsTable.id, runId));
+        const target = await resolveTarget("overhype", pic.slug);
+        assert.ok(target.material.objectPaths!.includes(enlargedMarkedPath), "the run's file is preserved with the picture");
+        const [r] = await db.insert(contentReportsTable).values({
+          targetKind: "overhype", targetKey: target.key, targetSnapshot: { ...target.snapshot, existed: true }, category, intake: "member", reporterUserId: id,
+        } as never).returning({ id: contentReportsTable.id });
+        // A report about a minor holds its material by a claim; an ordinary member report has none.
+        if (category === "minor") await db.insert(preservationClaimsTable).values({ reportId: r!.id, targetKind: "overhype", targetKey: target.key, kind: "hold", material: target.material });
+        return { pic, reportId: r!.id };
+      };
+      const admin = await member();
+      await db.update(usersTable).set({ isAdmin: true }).where(eq(usersTable.id, admin));
+      const preview = (reportId: number) => request(buildTestApp({ kind: "authenticated", userId: admin }, adminReportsRouter)).get(`/api/admin/reports/${reportId}/image`);
+
+      const minor = await reported("minor");
+      const other = await reported("harassment");
+      const page = await preview(other.reportId);
+      assert.equal(page.status, 200);
+      assert.ok((page.body as Buffer).equals(await bytesAt(other.pic.markedPath)), "the preview is the page version");
+
+      // The marked copy is lost: the same picture's unmarked original still stands for it.
+      const originals = { minor: await bytesAt(minor.pic.storagePath), other: await bytesAt(other.pic.storagePath) };
+      for (const { pic } of [minor, other]) await storage.deleteObject(pic.markedPath);
+      assert.ok(((await preview(other.reportId)).body as Buffer).equals(originals.other), "the preview falls back to the original");
+      const seen = await assessMinorReport(minor.reportId, admin);
+      assert.ok(seen.kind === "image" && seen.dataUrl.endsWith(originals.minor.toString("base64")), "so does the view to assess, and the handoff that reads the same way");
+
+      // Both of its own files lost: gone, and never the run's larger file.
+      await db.update(contentReportsTable).set({ assessedAt: null }).where(eq(contentReportsTable.id, minor.reportId));
+      for (const { pic } of [minor, other]) await storage.deleteObject(pic.storagePath);
+      assert.equal((await assessMinorReport(minor.reportId, admin)).kind, "gone");
+      await assert.rejects(confirmChildSafety(minor.reportId, admin, null), "nothing is handed over in its place");
+      assert.equal((await preview(other.reportId)).status, 404);
     });
 
     it("the page keeps the screen-size picture; the full view and download get the larger one, to the same audience", async () => {
