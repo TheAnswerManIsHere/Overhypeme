@@ -15,7 +15,7 @@ import { setLastSignInCookie } from "./auth";
 import { checkSharedRateLimit, refundSharedRateLimit } from "../lib/sharedRateLimiter";
 import { queuePasswordResetEmail, sendVerificationEmail, type VerificationSend } from "../lib/accountEmails";
 import { redeemSignupLink } from "../lib/signupLink";
-import { confirmEmailChange, resendEmailChangeLink } from "../lib/emailChange";
+import { confirmEmailChange, endWaitingEmailChange, resendEmailChangeLink } from "../lib/emailChange";
 import { LOGIN_EMAIL_MAX, LOGIN_EMAIL_WINDOW_MS, signInAddressScope } from "../lib/signInThrottle";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { logger } from "../lib/logger";
@@ -478,7 +478,9 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
 
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-  // One transaction: claim the token, write the hash, end every session. The
+  // One transaction: claim the token, write the hash, end every session and any
+  // waiting email change, which whoever had the old password may have asked for
+  // and whose link signs its holder in (Issue #2088). The
   // claim is a conditional UPDATE, so of two concurrent requests that both
   // passed the read above exactly one gets a row back and the other changes
   // nothing (launch Phase 5, increment 2). A failure after the claim rolls the
@@ -502,6 +504,7 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
     if (owner && !owner.emailVerifiedAt) await endUnprovenWaysIn(tx, claimed.userId);
     await tx.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, claimed.userId));
     await revokeUserSessions(tx, claimed.userId);
+    await endWaitingEmailChange(tx, claimed.userId);
     return claimed.userId;
   });
 

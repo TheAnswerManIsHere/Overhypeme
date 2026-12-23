@@ -514,7 +514,7 @@ export default function Library() {
                   // An Overhype with no page of its own (made before pages) keeps the picture and its delete.
                   if (!img.permalinkSlug) {
                     return (
-                      <ImageCard key={img.id} src={imgUrl} alt="Your Overhype" isAuthProtected noun="Overhype" modalTitle="Your Overhype" madeWithAi
+                      <ImageCard key={img.id} src={imgUrl} alt="Your Overhype" isAuthProtected noun="Overhype" modalTitle="Your Overhype"
                         onDelete={() => deleteAiImage(img.id)} deleteKind="overhype" footer={admin} />
                     );
                   }
@@ -530,6 +530,7 @@ export default function Library() {
                       factOff={img.factOff ?? null}
                       createdAt={img.createdAt}
                       madeWithAi
+                      aiLabel={false}
                       redoable={!!redoSince && new Date(img.createdAt) >= new Date(redoSince)}
                       maxed={img.maxed === true}
                       onDelete={() => deleteAiImage(img.id)}

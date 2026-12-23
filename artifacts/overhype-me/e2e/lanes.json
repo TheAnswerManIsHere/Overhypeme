@@ -249,6 +249,13 @@
         "screens-member"
       ]
     },
+    "buttonLabels.spec.ts": {
+      "lane": "parallel",
+      "reason": "Opens each customer surface as a visitor or its worker's own accounts and writes nothing: Submit's answers are stubbed in the browser. The tests are independent and run across workers.",
+      "jobs": [
+        "screens-pages"
+      ]
+    },
     "capture/activity.capture.spec.ts": {
       "lane": "parallel",
       "reason": "Saves a meme, reactions and a report as its worker's own accounts on the capture stack, in order; it counts reactions on its own meme, and files are handed to workers in name order, so it precedes reactions.capture on any worker that runs both.",
