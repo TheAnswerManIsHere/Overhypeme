@@ -231,6 +231,11 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   format rules' one home is
   [`meme-and-video-studio.md`](./meme-and-video-studio.md). Meme photos
   stored before #1744 still carry theirs (Issue #1805).
+- **One route takes a photo and stores nothing**: `POST /storage/prepare-heic`
+  returns a member's HEIC to that member as a JPEG, for the framing window. It
+  sits behind the upload routes' account gate and needs the photo confirmation.
+  No safety scan runs there, because nothing is kept or shown: the framed
+  picture goes through the ordinary upload.
 - **Object ACLs** — `canAccessObjectEntity({ userId, objectFile, READ })` in
   `storage.ts` is the base gate. `userCanReadObject()` layers the legacy
   `upload_image_metadata` owner fallback + ACL heal; `userOwnsAiReferenceImage()`

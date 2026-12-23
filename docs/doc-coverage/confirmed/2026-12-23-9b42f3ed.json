@@ -1,0 +1,100 @@
+{
+  "sections": {
+    "help/getting-started.md#Should I add a photo?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "1c586ea52a5d66a871179bc24d92d1eaabf37bea3239256cee3eecb9718edf54"
+      }
+    },
+    "help/getting-started.md#What am I agreeing to?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "1c586ea52a5d66a871179bc24d92d1eaabf37bea3239256cee3eecb9718edf54"
+      }
+    },
+    "help/getting-started.md#What name and pronouns should I give?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "1c586ea52a5d66a871179bc24d92d1eaabf37bea3239256cee3eecb9718edf54"
+      }
+    },
+    "help/getting-started.md#Why do you ask for my date of birth?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "1c586ea52a5d66a871179bc24d92d1eaabf37bea3239256cee3eecb9718edf54"
+      }
+    },
+    "help/getting-started.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "1c586ea52a5d66a871179bc24d92d1eaabf37bea3239256cee3eecb9718edf54"
+      }
+    },
+    "help/hypium-and-membership.md#What does Legendary give me?": {
+      "sources": {
+        "lib/api-zod/src/dailyLimits.ts": "e5bd8c2930936e99ea9aba90cf1658149b0e41e18207e7e741c1e48c823d1e6a"
+      }
+    },
+    "help/your-profile.md#What is my profile picture for?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "2f3f53672966c12e2ce7c20cbe0ab36f445e148c09e4b31b4a2853046cf8e8cc"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Tuning how the product behaves": {
+      "sources": {
+        "artifacts/api-server/src/lib/codeSettings.ts": "71390f6269f19594b74f1a0133ff11c32aed3280d75a93fdc59f10f66461df3f"
+      }
+    },
+    "manual/12-background-work.md#How it works > Email, the most consequential rider": {
+      "sources": {
+        "artifacts/api-server/src/lib/codeSettings.ts": "71390f6269f19594b74f1a0133ff11c32aed3280d75a93fdc59f10f66461df3f"
+      }
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > What happens to refused content": {
+      "sources": {
+        "artifacts/api-server/src/lib/userImageUpload.ts": "97665cf863ba5f8e4a11bfeb5eff9ecd827cbbddf228f7b10296d1790ca2a670"
+      }
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > What it does": {
+      "sources": {
+        "artifacts/api-server/src/lib/userImageUpload.ts": "97665cf863ba5f8e4a11bfeb5eff9ecd827cbbddf228f7b10296d1790ca2a670"
+      }
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > Why it's separate from the review queue": {
+      "sources": {
+        "artifacts/api-server/src/lib/userImageUpload.ts": "97665cf863ba5f8e4a11bfeb5eff9ecd827cbbddf228f7b10296d1790ca2a670"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/image-upload.ts#uploadUserImage": "567fbcc0376f69bb2e4b5400940015feec47ca7152dba71b4fc0ff4ea465557e"
+      }
+    },
+    "manual/9-accounts-and-auth.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/api-server/src/middlewares/requireEligibleActor.ts": "a32cd484d58b5f416492f7ad775a2073e0050a7fe136263dc95030447fd4bbab"
+      }
+    },
+    "manual/9-accounts-and-auth.md#How it works > Rate limits": {
+      "sources": {
+        "artifacts/api-server/src/app.ts#createApp": "ddf67b59a3712c924319db8e78ed4b56d9c189f060fcf01c8946a76ba068c0b9"
+      }
+    },
+    "manual/9-accounts-and-auth.md#How it works > Verify, then onboard, then act": {
+      "sources": {
+        "artifacts/api-server/src/middlewares/requireEligibleActor.ts": "a32cd484d58b5f416492f7ad775a2073e0050a7fe136263dc95030447fd4bbab",
+        "artifacts/overhype-me/src/pages/Onboard.tsx": "c44b2ac30eda5be4f5ddf119dd3b3837a19301b0ec09a17c6336eef02b659383"
+      }
+    },
+    "manual/9-accounts-and-auth.md#How it works > When an account is suspended": {
+      "sources": {
+        "artifacts/api-server/src/middlewares/requireEligibleActor.ts": "a32cd484d58b5f416492f7ad775a2073e0050a7fe136263dc95030447fd4bbab"
+      }
+    },
+    "manual/9-accounts-and-auth.md#What it does": {
+      "sources": {
+        "artifacts/api-server/src/middlewares/requireEligibleActor.ts": "a32cd484d58b5f416492f7ad775a2073e0050a7fe136263dc95030447fd4bbab"
+      }
+    },
+    "manual/9-accounts-and-auth.md#Why it works this way": {
+      "sources": {
+        "artifacts/api-server/src/middlewares/requireEligibleActor.ts": "a32cd484d58b5f416492f7ad775a2073e0050a7fe136263dc95030447fd4bbab"
+      }
+    }
+  }
+}

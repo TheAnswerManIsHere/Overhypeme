@@ -68,15 +68,31 @@ async function myPhotos(page: Page): Promise<number> {
   return ((await res.json()) as { uploads: unknown[] }).uploads.length;
 }
 
-/** A picture reduced to a 24 by 24 grid of brightness: the framing canvas, or an image once it has loaded. Empty until there is something. */
+/**
+ * A picture as a 24 by 24 grid of brightness, each cell the average of every
+ * pixel in it, so two sizes of one picture compare alike: the framing canvas,
+ * or an image once it has loaded. Empty until there is something.
+ */
 const drawn = (page: Page, testId: "photo-crop-preview" | "profile-picture"): Promise<number[]> => page.getByTestId(testId).first().evaluate((el) => {
   if (el instanceof HTMLImageElement && !(el.complete && el.naturalWidth)) return [];
-  const small = document.createElement("canvas");
-  small.width = small.height = 24;
-  const ctx = small.getContext("2d")!;
-  ctx.drawImage(el as HTMLCanvasElement | HTMLImageElement, 0, 0, 24, 24);
-  const px = ctx.getImageData(0, 0, 24, 24).data;
-  return px.some((v, i) => i % 4 === 3 && v > 0) ? Array.from({ length: 576 }, (_, i) => (px[4 * i]! + px[4 * i + 1]! + px[4 * i + 2]!) / 3) : [];
+  const source = el as HTMLCanvasElement | HTMLImageElement;
+  const side = source instanceof HTMLImageElement ? source.naturalWidth : source.width;
+  const copy = document.createElement("canvas");
+  copy.width = copy.height = side;
+  const ctx = copy.getContext("2d")!;
+  ctx.drawImage(source, 0, 0, side, side);
+  const px = ctx.getImageData(0, 0, side, side).data;
+  const sum = new Array<number>(576).fill(0);
+  const count = new Array<number>(576).fill(0);
+  let seen = false;
+  for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
+    const i = 4 * (y * side + x);
+    const cell = Math.floor((y * 24) / side) * 24 + Math.floor((x * 24) / side);
+    sum[cell]! += (px[i]! + px[i + 1]! + px[i + 2]!) / 3;
+    count[cell]! += 1;
+    seen ||= px[i + 3]! > 0;
+  }
+  return seen ? sum.map((v, i) => v / Math.max(1, count[i]!)) : [];
 });
 /** How far apart two drawings are, per cell, on a scale of 255. */
 const apart = (a: number[], b: number[]): number => (a.length && a.length === b.length ? a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / a.length : 255);
@@ -124,7 +140,7 @@ for (const [kind, type] of [["an iPhone's HEIC", "image/heic"], ["a HEIC Windows
       const framed = await frame(page);
       await save(page);
       await expect(editor(page)).toHaveCount(0, SOON);
-      await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(5);
+      await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
     });
   });
 }
@@ -159,7 +175,7 @@ test("sign-up: an iPhone's HEIC is framed, saved, and set-up goes on", async ({ 
     await save(page);
     await atSearch(page);
     await page.goto("/profile");
-    await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(5);
+    await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
   });
 });
 
