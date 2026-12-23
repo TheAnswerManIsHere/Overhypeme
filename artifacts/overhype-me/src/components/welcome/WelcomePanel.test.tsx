@@ -23,7 +23,7 @@ function Panel() {
   const draft = useIdentityDraft({ name: null, pronouns: null });
   return <WelcomePanel ids={FRONT_DOOR_IDS} draft={draft} onSave={() => {}} onSkip={() => {}} signInHref="/login" />;
 }
-const answered = (list = FACTS, total = 412) => ({ data: { facts: list, total }, isPending: false, isError: false, isFetching: false, refetch });
+const answered = (list = FACTS, total = 412) => ({ data: { facts: list, total }, isPending: false, isError: false, isFetching: false, isFetched: true, refetch });
 const arrangement = () => screen.getByTestId("welcome-hero").getAttribute("data-arrangement");
 const img = () => screen.getByTestId("welcome-hero").querySelector("img");
 function loads(w: number, h: number) {
@@ -41,22 +41,25 @@ beforeEach(() => {
 
 describe("the welcome panel's facts", () => {
   it("says nothing is wrong while they load", () => {
-    facts = { data: undefined, isPending: true, isError: false, isFetching: true, refetch };
+    facts = { data: undefined, isPending: true, isError: false, isFetching: true, isFetched: false, refetch };
     render(<Panel />);
     expect(screen.queryByTestId("welcome-no-facts")).toBeNull();
   });
 
+  // With no data ever returned, a retry is pending again and drops its error, as
+  // the first load was; only isFetched tells the two apart.
   it.each([
-    ["a failed load", () => ({ data: undefined, isPending: false, isError: true, isFetching: false, refetch })],
-    ["an empty list", () => answered([], 0)],
-  ])("after %s, says so once and tries again when asked, showing that it is trying", (_, state) => {
+    ["a failed load", () => ({ data: undefined, isPending: false, isError: true, isFetching: false, isFetched: true, refetch }), { isPending: true, isError: false, isFetching: true }],
+    ["an empty list", () => answered([], 0), { isFetching: true }],
+  ])("after %s, says so once and tries again when asked, showing that it is trying", (_, state, retrying) => {
     facts = state();
     const { rerender } = render(<Panel />);
     expect(screen.getAllByText("The facts didn't load.")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledTimes(1);
-    facts = { ...facts, isFetching: true };
+    facts = { ...facts, ...retrying };
     rerender(<Panel />);
+    expect(screen.getAllByText("The facts didn't load.")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Trying again…" })).toHaveProperty("disabled", true);
   });
 

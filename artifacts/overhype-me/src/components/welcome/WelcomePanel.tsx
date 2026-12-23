@@ -63,8 +63,9 @@ export function WelcomePanel(props: {
 
   const facts = useListFacts(TOP_FACTS_QUERY, { query: { queryKey: getListFactsQueryKey(TOP_FACTS_QUERY), staleTime: 60_000 } });
   const [lead, ...rest] = facts.data?.facts ?? [];
-  // Facts already held stay through a failed refresh; none at all, for either reason, is said.
-  const noFacts = !lead && !facts.isPending;
+  // Facts already held stay through a failed refresh; none at all, for either reason, is said,
+  // and stays said through a retry (isPending would not: a retry with no data is pending again).
+  const noFacts = !lead && facts.isFetched;
   const more = Math.max(0, (facts.data?.total ?? 0) - 3);
 
   const pictures = useHeroPictures(lead ? [lead.id] : []);
