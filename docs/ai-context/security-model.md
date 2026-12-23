@@ -38,8 +38,9 @@ highest-severity finding (unauthenticated privilege escalation). It is now
   (`auth_token`). Normal sign-in never returns a token. Through the public
   preview the caller still needs `DEV_PREVIEW_KEY` (`previewKeyAdmits()`).
   Whether production keeps any admin override is Phase 18's decision.
-- **The token can restore its own cookie, and only that** (Issue #2117): an
-  `/api/admin` request answered as an administrator by the Bearer token gets
+- **The token can restore its own cookie, and only that** (Issues #2117,
+  #2078): a request to `/api/admin`, or to a read that hands out a member's own
+  private pictures (`DEV_ADMIN_COOKIE_PATHS`), answered as an administrator by the Bearer token gets
   that same session's `sid` cookie when the browser's is missing or another
   account's (`middlewares/devAdminCookie.ts`), because pictures and links send
   no token. It sits behind the same `isDevAdminLoginEnabled()` predicate, so
