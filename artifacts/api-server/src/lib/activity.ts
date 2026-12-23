@@ -17,7 +17,7 @@ import { db, factsTable, memesTable } from "@workspace/db";
 import { logger } from "./logger";
 import { publiclyListable } from "./memeVisibility";
 
-import { recordActivity, type ActivityKind, type ActivityOccurrence } from "./activityRecord";
+import { memberStillHere, recordActivity, type ActivityKind, type ActivityOccurrence } from "./activityRecord";
 
 export type { ActivityKind, ActivityOccurrence };
 export { recordActivity };
@@ -58,7 +58,8 @@ export async function recordReaction(exec: Executor, r: {
   const data = { itemKind: r.item.kind, itemId: r.item.id, href: r.item.href, reactors: [r.reactorId] };
   await exec.execute(sql`
     INSERT INTO activity_feed (user_id, action_type, event_key, metadata, created_at)
-    VALUES (${r.ownerId}, 'reactions_received'::activity_type, ${key}, ${JSON.stringify(data)}::jsonb, ${at.toISOString()}::timestamptz)
+    SELECT member.id, 'reactions_received'::activity_type, ${key}, ${JSON.stringify(data)}::jsonb, ${at.toISOString()}::timestamptz
+    FROM ${memberStillHere(r.ownerId)} WHERE TRUE
     ON CONFLICT (user_id, event_key) WHERE event_key IS NOT NULL DO UPDATE
       SET metadata = jsonb_set(activity_feed.metadata, '{reactors}', (activity_feed.metadata->'reactors') || to_jsonb(${r.reactorId}::text)),
           read = false,
