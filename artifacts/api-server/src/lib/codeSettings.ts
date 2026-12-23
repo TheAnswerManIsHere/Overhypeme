@@ -25,6 +25,8 @@ import {
   CONTENT_RESTORE_WINDOW_DAYS,
   MEME_DAILY_SAVE_CAP_FREE,
   MEME_DAILY_SAVE_CAP_LEGENDARY,
+  HEIC_PREPARE_DAILY_LIMIT_FREE,
+  HEIC_PREPARE_DAILY_LIMIT_LEGENDARY,
   UPLOAD_DAILY_LIMIT_FREE,
   UPLOAD_DAILY_LIMIT_LEGENDARY,
   MAX_IT_FACTOR,
@@ -87,6 +89,9 @@ export const CODE_SETTINGS = {
   uploadDailyLimitFree: UPLOAD_DAILY_LIMIT_FREE,
   /** Photos a paying (Legendary) member may upload in a day. */
   uploadDailyLimitPaying: UPLOAD_DAILY_LIMIT_LEGENDARY,
+  /** iPhone (HEIC) photos a member may have made ready for the framing window in a day; not uploads (Issue #2189). */
+  heicPrepareDailyLimitFree: HEIC_PREPARE_DAILY_LIMIT_FREE,
+  heicPrepareDailyLimitPaying: HEIC_PREPARE_DAILY_LIMIT_LEGENDARY,
 
   // ── "Max it" (Phase 17 plan 3, increment 3; plan PLAN_PHASE17_LOOKS_MAXIT.md) ──
   /** How many times wider and taller a maxed picture is, and the allowance: shared with the page's words (`@workspace/api-zod`, maxIt.ts; Q96, Q97). */

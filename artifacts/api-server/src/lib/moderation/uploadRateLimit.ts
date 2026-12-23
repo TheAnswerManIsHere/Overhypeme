@@ -47,3 +47,15 @@ export async function checkUploadRateLimit(args: CheckUploadRateLimitArgs): Prom
   );
   return { ...result, limit };
 }
+
+/**
+ * One HEIC made ready for the framing window (Issue #2189): its own small
+ * daily count, 5 free and 10 Legendary, so nobody ties up the converter. It is
+ * not an upload and never touches the upload count.
+ */
+export async function checkHeicPrepareLimit(args: CheckUploadRateLimitArgs): Promise<UploadRateLimitResult> {
+  const limit = args.isAdmin ? Number.MAX_SAFE_INTEGER
+    : args.membershipTier === "legendary" ? CODE_SETTINGS.heicPrepareDailyLimitPaying : CODE_SETTINGS.heicPrepareDailyLimitFree;
+  const result = await checkSharedRateLimit({ endpoint: "heic-prepare-daily", userId: args.userId }, { limit, windowMs: ONE_DAY_MS });
+  return { ...result, limit };
+}

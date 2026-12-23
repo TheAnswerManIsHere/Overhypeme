@@ -12,6 +12,7 @@ import { CACHE, setPublicCache, setPublicCors, setNoStore } from "../lib/cacheHe
 import {
   MAX_UPLOAD_SIZE_MB,
   getUploadImageMetadata,
+  heicForFraming,
   processAndStoreUserUpload,
 } from "../lib/userImageUpload";
 import { confirmationFromRequest } from "../lib/photoConfirmation";
@@ -102,7 +103,24 @@ router.post(
   },
 );
 
-router.use("/storage/upload-meme", (
+/**
+ * POST /storage/prepare-heic
+ *
+ * A member's HEIC in, the same photo as a JPEG back, for the framing window in
+ * a browser that cannot open one. Not an upload: nothing is stored
+ * (`heicForFraming`).
+ */
+router.post(
+  "/storage/prepare-heic",
+  express.raw({ type: "*/*", limit: `${MAX_UPLOAD_SIZE_MB}mb` }),
+  async (req: Request, res: Response) => {
+    const jpeg = await heicForFraming(req, res, req.body, req.headers["content-type"], confirmationFromRequest(req));
+    if (!jpeg) return;
+    res.type("image/jpeg").send(jpeg);
+  },
+);
+
+router.use(["/storage/upload-meme", "/storage/prepare-heic"], (
   err: Error & { type?: string; status?: number },
   _req: Request,
   res: Response,
