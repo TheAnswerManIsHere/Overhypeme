@@ -160,6 +160,9 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole("button", { name: /edit profile/i })).toHaveCount(0);
 
       const you = page.getByTestId("profile-group-you");
+      // This member has a name and no photo, so the card asks for the photo alone (W6, Issue #1566).
+      await expect(you.getByTestId("profile-identity-prompt")).toContainText("Add a photo of you");
+      await expect(you.getByTestId("profile-identity-prompt")).not.toContainText("your name");
       await expect(you.getByTestId("profile-photo-choose")).toBeVisible();
       await expect(you.getByLabel("Display name")).toBeEditable();
       await expect(you.getByRole("button", { name: "she/her" })).toBeVisible();

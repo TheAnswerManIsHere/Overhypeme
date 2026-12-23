@@ -162,6 +162,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/welcomeScreen.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test drives its own browser with the facts, pictures and sign-in answered in it, and writes nothing to the server.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
       "reason": "Runs the one global Stripe sync (a single flight, its status and stamps, and a failed sync it leaves recorded), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
