@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-22 · The Facts page has no list of hashtags (Issue #1566, walk item W8)
+
+- **Decision:** the "# Tags" button and the row of hashtags go, on phones and computers. The filter box finds hashtags as well as words. A hashtag tapped on a card, or named in a link, still filters the page and shows under the filter box with a way to clear it.
+- **Why:** David, on the ten-journey walk: *"The tags list on a phone is going to be extremely long and scrolling sideways to see them all is impractical. They're also not sorted in any meaningful way. I think we should hide the tags and just use the filter."* Computers go the same way on the agent's recommendation: the row there has the same two faults.
+- **Accepted:** the list's own route (`GET /hashtags`) and its heat ordering go with it, since nothing else read them.
+- **Reference:** `artifacts/overhype-me/src/pages/Home.tsx`; [`public-site-and-sharing.md`](./public-site-and-sharing.md), *Hashtags*.
+- **Revisit if:** visitors need to discover topics they wouldn't think to type.
+
 ### 2026-12-22 · An upgrade never costs a member their place or their work (Issue #1566, W17; Q1: 1)
 
 - **Decision:** whenever a member meets a way to upgrade or to buy Hypium, buying or not buying ends back on the page they left, with what they were doing as it was. The feature they unlocked is ready to use and is not chosen for them. A permission tick they gave stays given for the same photo, person and wording. Overhypes, memes and photos come back in any tab of the same browser. Private writing (reports, counter-notices, support messages, Profile edits) stays in the tab it was written in, and a second tab says so.

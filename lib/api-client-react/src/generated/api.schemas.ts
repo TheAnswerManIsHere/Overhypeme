@@ -196,16 +196,6 @@ export interface ItemUnavailable {
   reason?: ItemUnavailableReason;
 }
 
-export interface Hashtag {
-  id: number;
-  name: string;
-  factCount: number;
-}
-
-export interface HashtagListResponse {
-  hashtags: Hashtag[];
-}
-
 /**
  * The five counted reactions' counts. The 👎 count is never sent.
  */
@@ -956,11 +946,6 @@ export const ListCommentsSort = {
   top: "top",
   new: "new",
 } as const;
-
-export type ListHashtagsParams = {
-  search?: string;
-  limit?: number;
-};
 
 export type GetMySubmissionCountsParams = {
   /** @maxLength 100 */

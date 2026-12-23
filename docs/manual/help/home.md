@@ -26,11 +26,11 @@ On **Hot Now** and **G.O.A.T**, the number is the fact's place among all facts o
 
 ## How do I see facts about one topic?
 
-Type in **Filter these facts** to show only facts containing those words, on whichever tab you're on.
+Type in **Filter these facts** to show only facts with those words in them or in their hashtags, on whichever tab you're on.
 
-Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs. On a phone, tap **# Tags** to show them.
+Or tap a hashtag on a fact card to show only facts with that hashtag. It then shows under the filter box; tap it there to clear it.
 
-Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more.
+Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or the hashtag to see more.
 
 ## What can I do with a fact in the list?
 

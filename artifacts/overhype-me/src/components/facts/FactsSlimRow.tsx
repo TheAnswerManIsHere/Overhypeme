@@ -1,5 +1,5 @@
 /**
- * @purpose The Facts page's one slim row on a short screen — a phone held sideways (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md, Q3: 1). It stands in for the phone header and the Facts bar together: the logo mark, the four tabs (passed in), a filter button, # Tags, Search, "Report a Bug", help and the account button. Signed in, the avatar opens Profile, where the name and credits are; signed out, it opens a small menu with the name-and-pronouns editor and Sign in. Search, the filter and the menu open under the row. Sentry's floating button is moved onto the row's own button while the row is shown, and put back when it goes (components/feedback/ReportBugButton.tsx).
+ * @purpose The Facts page's one slim row on a short screen — a phone held sideways (Issue #1738; plan docs/plans/PLAN_FACTS_CARDS_EVERYWHERE.md, Q3: 1). It stands in for the phone header and the Facts bar together: the logo mark, the four tabs (passed in), a filter button, Search, "Report a Bug", help and the account button. Signed in, the avatar opens Profile, where the name and credits are; signed out, it opens a small menu with the name-and-pronouns editor and Sign in. Search, the filter and the menu open under the row. Sentry's floating button is moved onto the row's own button while the row is shown, and put back when it goes (components/feedback/ReportBugButton.tsx).
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -22,13 +22,11 @@ type Panel = "filter" | "search" | "account" | null;
 
 const ICON_BTN = "flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors";
 
-export function FactsSlimRow({ tabs, filter, tags, filterActive }: {
+export function FactsSlimRow({ tabs, filter, filterActive }: {
   /** The tab row, drawn compact. */
   tabs: ReactNode;
   /** The filter field, shown under the row when its button is pressed. */
   filter: ReactNode;
-  /** The # Tags button (it opens the hashtag rail under the bar). */
-  tags: ReactNode;
   /** Whether a filter is in force, so its button shows it. */
   filterActive: boolean;
 }) {
@@ -59,7 +57,6 @@ export function FactsSlimRow({ tabs, filter, tags, filterActive }: {
         >
           <Filter className="w-4 h-4" />
         </button>
-        {tags}
         <button
           type="button"
           onClick={() => (panel === "search" ? setPanel(null) : askBefore(() => setPanel("search")))}

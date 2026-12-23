@@ -24,7 +24,6 @@ function renderAt(at: string, totalFor: (p: URLSearchParams) => number) {
   factCalls = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = new URL(input, "http://localhost");
-    if (url.pathname === "/api/hashtags") return ok({ hashtags: [{ name: "ninja", factCount: 300 }, { name: "kicks", factCount: 120 }] });
     if (url.pathname === "/api/facts/opening-tab") return ok({ tab: "goat", hotCount: 0 });
     if (url.pathname === "/api/facts") {
       factCalls.push(url.searchParams);
@@ -78,26 +77,28 @@ describe("the Facts filter in the address", () => {
     await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
   });
 
-  it("picking a tag is a history entry, and Back and Forward restore each view from its address", async () => {
-    renderAt("/goat?q=moon", () => 4);
-    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
-    fireEvent.click((await screen.findAllByRole("button", { name: "#ninja" }))[0]!);
-    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
+  it("a tag in force shows with a way to clear it; clearing is a history entry, and Back and Forward restore each view", async () => {
+    renderAt("/goat?tags=ninja,kicks&q=moon", () => 4);
+    fireEvent.click(await screen.findByRole("button", { name: "Clear #ninja" }));
+    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("kicks"));
+    expect(params().get("tags")).toBe("kicks");
     expect(params().get("q")).toBe("moon");
 
     await back();
-    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBeNull());
-    expect(factCalls.at(-1)?.get("search")).toBe("moon");
-    expect(screen.getAllByRole("button", { name: "#ninja" })[0]!.getAttribute("aria-pressed")).toBe("false");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Clear #ninja" })).toBeTruthy());
+    expect(params().get("tags")).toBe("ninja,kicks");
 
     await forward();
-    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Clear #ninja" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Clear #kicks" })).toBeTruthy();
   });
 
-  it("shows a picked tag outside the rail's top tags, so it can be removed", async () => {
-    renderAt("/goat?tags=rare", () => 2);
-    const chip = (await screen.findAllByRole("button", { name: "#rare" }))[0]!;
-    fireEvent.click(chip);
-    await waitFor(() => expect(params().get("tags")).toBeNull());
+  // Walk item W8 (Issue #1566): no list of hashtags to pick from; the filter box finds them.
+  it("with no tag in force there is no # Tags button and no hashtag on the bar", async () => {
+    renderAt("/goat", () => 2);
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: /tags/i })).toBeNull();
+    expect(screen.queryByTestId("picked-tags")).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /#/ })).toHaveLength(0);
   });
 });

@@ -1111,26 +1111,6 @@ export const DeleteOwnCommentParams = zod.object({
 export const DeleteOwnCommentResponse = zod.void();
 
 /**
- * @summary List all hashtags with fact counts
- */
-export const listHashtagsQueryLimitDefault = 50;
-
-export const ListHashtagsQueryParams = zod.object({
-  search: zod.coerce.string().optional(),
-  limit: zod.coerce.number().int().default(listHashtagsQueryLimitDefault),
-});
-
-export const ListHashtagsResponse = zod.object({
-  hashtags: zod.array(
-    zod.object({
-      id: zod.int(),
-      name: zod.string(),
-      factCount: zod.int(),
-    }),
-  ),
-});
-
-/**
  * @summary Get the current user's profile
  */
 export const getMyProfileResponseLikedFactsItemReactionCountsLikeMin = 0;
