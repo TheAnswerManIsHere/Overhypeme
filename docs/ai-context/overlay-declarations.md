@@ -124,7 +124,7 @@ opens, as one row:
 | Facts page on a phone: the hero card (#1673) | production | 2026-12-07 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACTS_HERO_HARDENING.md`) |
 | Welcome screen: a first-time visitor's landing (#1731) | production | 2026-12-22 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/welcome/` (hardened by `docs/plans/PLAN_WELCOME_SCREEN_HARDENING.md`) |
 | Example pictures: the face covered as "your face here", cut-out vs pixelated (#1733) | production | 2026-12-09 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/example-mask/` |
-| Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (#2046) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/` (its `show-lab` folder, created by version 1) |
+| Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (#2046) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/show/` (hardened by `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; the lab that held the bake-off is gone) |
 | Purchase celebration: a full-screen moment for going Legendary and for a Hypium pack (#2186) | prototype | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/checkout/` (its `celebration-lab` folder, created by version 1, holds `questions.json`) |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a
@@ -221,10 +221,13 @@ How it runs here:
 - **The `acceptance` job** is the `E2E Smoke (acceptance)` shard in
   `build.yml`, so the required `E2E Smoke` aggregator covers it. It runs
   `pnpm --filter @workspace/overhype-me run e2e:acceptance` against the dev
-  stack. Each lane's Playwright JSON report goes up as the
-  `acceptance-results` artifact, which the gate reads.
+  stack. Each lane's Playwright JSON report goes up as an artifact of its
+  shard's, and once every shard has passed the `E2E Smoke` job joins them into
+  the `acceptance-results` artifact, which the gate reads.
 - **Acceptance specs live in `artifacts/overhype-me/e2e/acceptance/`**, in
   `e2e/lanes.json` under the job `acceptance` (the dev stack),
+  `acceptance-drawing-show` (the dev stack too, for the drawing show's tests,
+  which draw every WebGL frame on the CPU),
   `acceptance-spend` (the acceptance launcher's server, whose AI answers and
   prices a spec scripts and whose alerts it reads back), `acceptance-purchase`
   (the same launcher on a database made for the fake Stripe, with an account
@@ -232,8 +235,9 @@ How it runs here:
   `acceptance-auth` (the production-mode stack, whose captured mail gives a
   spec the real emailed links, and whose database is `E2E_DATABASE_URL`, so a
   spec can make a real sign-in old), and import `test` and `obligation` from the
-  fixture. All four jobs run in the acceptance shard and report into the one
-  artifact. The production-mode stack keeps its real limits: ten sign-ups
+  fixture. The drawing show's job runs on two shards of its
+  own (`acceptance-drawing-show-1` and `-2`), the others in the acceptance
+  shard, and all report into the one artifact. The production-mode stack keeps its real limits: ten sign-ups
   an hour from one address, nine of them used by the email-change specs, so a
   later feature's specs there cannot each sign up a new member. They sign in as
   a seeded account copy instead; `newestEmailChangeLink.spec.ts` changes the

@@ -391,19 +391,24 @@ export class Screen {
   /** The loudest moment, and the brightest, of what reached the speakers over a real while; the page's clock keeps up. What is done `during` it is heard from its first instant. */
   async listen(realMs: number, during?: () => Promise<void>): Promise<{ rms: number; bright: number }> {
     const top = { rms: 0, bright: 0 };
+    const look = async () => {
+      const l = await this.page.evaluate(() => (window as unknown as KitWindow).__kit.level());
+      top.rms = Math.max(top.rms, l.rms); top.bright = Math.max(top.bright, l.bright);
+    };
     await this.page.evaluate(() => (window as unknown as KitWindow).__kit.hush());
     await during?.();
     const end = Date.now() + realMs;
     let last = Date.now();
     while (Date.now() < end) {
-      const l = await this.page.evaluate(() => (window as unknown as KitWindow).__kit.level());
-      top.rms = Math.max(top.rms, l.rms); top.bright = Math.max(top.bright, l.bright);
+      await look();
       // Never ahead of real time, however fast the machine looks, or a listen after ready would outlast Continue's countdown.
       await breathe(Math.max(0, last + 34 - Date.now()));
       const now = Date.now();
       await this.run(now - last);
       last = now;
     }
+    // A starved machine's looks can all fall in the first moments, before there is a fifth of a second to judge.
+    await look();
     return top;
   }
 

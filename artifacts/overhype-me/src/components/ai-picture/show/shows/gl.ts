@@ -1,5 +1,5 @@
 /**
- * @purpose Small WebGL2 helpers for the lab's Claude samples (prototype phase, #2046): programs, render targets, ping-pong pairs and a full-screen triangle. PROTOTYPE.
+ * @purpose Small WebGL2 helpers for the ink and liquid shows: programs, render targets, ping-pong pairs and a full-screen triangle (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
 
@@ -7,7 +7,9 @@ export interface Target { tex: WebGLTexture; fbo: WebGLFramebuffer; w: number; h
 export interface Pair { read: Target; write: Target; swap(): void; w: number; h: number; texel: [number, number] }
 export interface Prog { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 
-export const VERT = `#version 300 es
+type Format = "rgba16f" | "rg16f" | "r16f";
+
+const VERT = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 aPos;
 out vec2 vUv;
@@ -22,7 +24,7 @@ export class GL {
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
     if (!gl) throw new Error("WebGL2 unavailable");
-    // Half-float render targets: needed for the fluid. Without them the harness shows its still image.
+    // Half-float render targets: needed for the fluid. Without them the host shows its still image.
     if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) throw new Error("no float render targets");
     gl.getExtension("OES_texture_float_linear");
     this.gl = gl;
@@ -35,7 +37,7 @@ export class GL {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   }
 
-  program(frag: string, vert = VERT): Prog {
+  program(frag: string): Prog {
     const gl = this.gl;
     const sh = (type: number, src: string) => {
       const s = gl.createShader(type)!;
@@ -45,7 +47,7 @@ export class GL {
       return s;
     };
     const p = gl.createProgram()!;
-    gl.attachShader(p, sh(gl.VERTEX_SHADER, vert));
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT));
     gl.attachShader(p, sh(gl.FRAGMENT_SHADER, frag));
     gl.bindAttribLocation(p, 0, "aPos");
     gl.linkProgram(p);
@@ -62,7 +64,7 @@ export class GL {
     return prog;
   }
 
-  target(w: number, h: number, linear = true, format: "rgba16f" | "rg16f" | "r16f" | "rgba8" = "rgba16f"): Target {
+  target(w: number, h: number, linear: boolean, format: Format): Target {
     const gl = this.gl;
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -72,8 +74,7 @@ export class GL {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const [ifmt, fmt, type] =
-      format === "rgba8" ? [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE]
-      : format === "rg16f" ? [gl.RG16F, gl.RG, gl.HALF_FLOAT]
+      format === "rg16f" ? [gl.RG16F, gl.RG, gl.HALF_FLOAT]
       : format === "r16f" ? [gl.R16F, gl.RED, gl.HALF_FLOAT]
       : [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT];
     gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
@@ -89,7 +90,7 @@ export class GL {
     return t;
   }
 
-  pair(w: number, h: number, linear = true, format: "rgba16f" | "rg16f" | "r16f" | "rgba8" = "rgba16f"): Pair {
+  pair(w: number, h: number, linear: boolean, format: Format): Pair {
     let a = this.target(w, h, linear, format), b = this.target(w, h, linear, format);
     return {
       get read() { return a; },
