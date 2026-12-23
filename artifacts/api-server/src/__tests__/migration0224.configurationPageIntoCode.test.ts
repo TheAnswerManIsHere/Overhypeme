@@ -15,9 +15,8 @@ import type { PoolClient } from "pg";
 import { pool } from "@workspace/db";
 import { MOVED_SETTINGS_0224, SETTINGS_LEVERS, RUNNING_STATE_KEYS } from "../lib/settingsRegistry.js";
 import { CODE_SETTINGS } from "../lib/codeSettings.js";
-import { ENTITLEMENT_GRID, FEATURE_KEYS, GRID_TIERS } from "../lib/featureAccess.js";
 import { restoreRetiredSettings } from "../lib/retiredSettingsRestore.js";
-import { PRODUCTION_CONFIG } from "./migration0222.settingsIntoCode.test.js";
+import { PRODUCTION_CONFIG, stageProductionGrid } from "./migration0222.settingsIntoCode.test.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = path.resolve(__dirname, "../../../../lib/db/migrations");
@@ -160,16 +159,11 @@ describe("migration 0224: the Configuration page's three settings move into code
     await inRolledBackTx(async (c) => {
       await c.query("DROP TABLE IF EXISTS retired_settings_capture");
       await c.query("DELETE FROM admin_config");
-      await c.query("DELETE FROM tier_feature_permissions");
       for (const [key, value] of Object.entries(PRODUCTION_CONFIG)) {
         await c.query("INSERT INTO admin_config (key, value, label) VALUES ($1, $2, $1)", [key, value]);
       }
-      // The grid as code holds it, which 0222 compares before it moves anything.
-      for (const tier of GRID_TIERS) {
-        for (const f of FEATURE_KEYS) {
-          await c.query("INSERT INTO tier_feature_permissions (tier, feature_key, enabled) VALUES ($1, $2, $3)", [tier, f, ENTITLEMENT_GRID[tier].includes(f)]);
-        }
-      }
+      // The grid as production held it when 0222 ran, which it compares before it moves anything.
+      await stageProductionGrid(c);
       await migrate(c, SQL_0222, "0222");
       const [notice] = await migrate(c);
       assert.match(notice!, /settings moved into code 3; refused 0/);

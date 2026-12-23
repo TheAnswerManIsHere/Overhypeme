@@ -1017,7 +1017,6 @@ export const addCommentBodyTextMax = 2000;
 
 export const AddCommentBody = zod.object({
   text: zod.string().min(1).max(addCommentBodyTextMax),
-  captchaToken: zod.string(),
 });
 
 export const addCommentResponseReactionCountsLikeMin = 0;

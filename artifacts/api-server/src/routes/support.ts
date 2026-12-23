@@ -8,7 +8,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import * as Sentry from "@sentry/node";
 import { db } from "@workspace/db";
 import { supportRequestsTable, SUPPORT_CATEGORIES, type SupportCategory } from "@workspace/db/schema";
-import { verifyCaptcha } from "../lib/captcha";
+import { passedPersonCheck } from "../lib/captcha";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { sendEmail, isEnabled, SUPPORT_ADDRESS, buildSupportRequestEmail, buildSupportAcknowledgementEmail } from "../lib/email";
@@ -97,8 +97,7 @@ router.post("/support/contact", async (req: Request, res: Response) => {
     return;
   }
 
-  const token = typeof body.captchaToken === "string" ? body.captchaToken : "";
-  if (!token || !(await verifyCaptcha(token, ip === "unknown" ? undefined : ip))) {
+  if (!(await passedPersonCheck(req.user, body.captchaToken, ip === "unknown" ? undefined : ip))) {
     res.status(400).json({ error: "The challenge didn't pass. Try it again.", code: "CAPTCHA_FAILED" });
     return;
   }

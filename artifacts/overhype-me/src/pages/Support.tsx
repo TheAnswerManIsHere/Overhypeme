@@ -1,5 +1,5 @@
 /**
- * @purpose The contact page (launch Phase 16, increment 5, plan design E): email, a category and a message, a captcha, and one request to /api/support/contact; it works signed out, from every account state, and during read-only mode, and when the request cannot be sent it says so and shows the address.
+ * @purpose The contact page (launch Phase 16, increment 5, plan design E): email, a category and a message, a captcha for anyone not signed in, and one request to /api/support/contact; it works signed out, from every account state, and during read-only mode, and when the request cannot be sent it says so and shows the address.
  * @subsystem operations
  */
 import { useEffect, useRef, useState } from "react";
@@ -47,7 +47,7 @@ export function messageFrom(search: string): string {
 type Outcome = { kind: "sent"; acknowledged: boolean } | { kind: "unavailable"; address: string } | null;
 
 export default function Support() {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const search = useSearch();
   const [category, setCategory] = useState(() => categoryFrom(search));
@@ -61,6 +61,10 @@ export default function Support() {
   const [message, setMessage] = useState(() => messageFrom(search));
   const [hpField, setHpField] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
+  // Nobody signed in meets the challenge (lib/captcha.ts, passedPersonCheck); it
+  // appears if the server asks for it after all, as when a session has ended.
+  const [challenged, setChallenged] = useState(false);
+  const needsCaptcha = challenged || (!authLoading && !user?.onboardingCompleted);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -81,13 +85,13 @@ export default function Support() {
     setError(null);
     if (!category) { setError("Choose what your message is about."); return; }
     if (message.trim().length < MESSAGE_MIN) { setError(`Tell us a little more: at least ${MESSAGE_MIN} characters.`); return; }
-    if (!captchaToken) { setError("Complete the challenge first."); return; }
+    if (needsCaptcha && !captchaToken) { setError("Complete the challenge first."); return; }
     setLoading(true);
     try {
       const res = await fetch("/api/support/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, category, message, captchaToken, hpField, formStartedAt: formStartedAt.current }),
+        body: JSON.stringify({ email, category, message, ...(needsCaptcha ? { captchaToken } : {}), hpField, formStartedAt: formStartedAt.current }),
       });
       const data = (await res.json().catch(() => ({}))) as { acknowledged?: boolean; code?: string; address?: string };
       if (res.ok) {
@@ -96,6 +100,7 @@ export default function Support() {
         setOutcome({ kind: "unavailable", address: data.address ?? SUPPORT_ADDRESS });
       } else {
         setError(failureCopy(failureOf(res.status, data), { fallback: "That didn't send. Please try again." }));
+        if (data.code === "CAPTCHA_FAILED") setChallenged(true);
         captchaRef.current?.reset();
         setCaptchaToken("");
       }
@@ -164,7 +169,7 @@ export default function Support() {
                 </div>
                 {/* Left empty by people; filled by form-filling scripts. */}
                 <input type="text" name="website" value={hpField} onChange={(e) => setHpField(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-                <Turnstile ref={captchaRef} theme="dark" onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />
+                {needsCaptcha && <Turnstile ref={captchaRef} theme="dark" onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />}
                 {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
                 <Button type="submit" variant="primary" size="lg" className="w-full gap-2" isLoading={loading}>
                   <Send className="w-5 h-5" /> SEND MESSAGE
