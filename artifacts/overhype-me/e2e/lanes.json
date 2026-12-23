@@ -70,8 +70,8 @@
       "ci": true
     },
     "storage": {
-      "runs": "the storage-double environment, outside these jobs (docs/tests/TESTING.md, the photo-upload suite)",
-      "ci": false
+      "runs": "build.yml, E2E Smoke (screens-pages): the acceptance launcher's serve mode (5180/8090), whose photos go to a local directory (docs/tests/TESTING.md, the storage double)",
+      "ci": true
     }
   },
   "specs": {
@@ -129,6 +129,13 @@
       "reason": "Each test signs up its own new account with a unique address from its worker's part of the invite pool, and finds its mail by its own addresses.",
       "jobs": [
         "acceptance-auth"
+      ]
+    },
+    "acceptance/childSafetyBothVersions.spec.ts": {
+      "lane": "serial",
+      "reason": "Runs the daily child-safety jobs over the whole database, holds the case table in one test and refuses report rows in another, so it runs alone and in order.",
+      "jobs": [
+        "acceptance-spend"
       ]
     },
     "acceptance/drawingShow.spec.ts": {
@@ -534,7 +541,7 @@
     },
     "photoUpload.spec.ts": {
       "lane": "parallel",
-      "reason": "Runs in the storage-double environment, never in these jobs (docs/tests/TESTING.md, the storage double); its tests change its worker's own free account's photos and run in order on one worker.",
+      "reason": "Runs on the acceptance launcher's server, with the storage double (docs/tests/TESTING.md); its tests change its worker's own free account's photos and run in order on one worker.",
       "jobs": [
         "storage"
       ]

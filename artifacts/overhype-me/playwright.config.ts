@@ -39,6 +39,8 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 30_000 },
   fullyParallel: false,
+  // A leftover `test.only` would skip the rest of its file and still pass.
+  forbidOnly: !!process.env["CI"],
   workers: workerCount(),
   // Merges the capture set's per-worker manifests once every worker has stopped.
   globalTeardown: "./e2e/globalTeardown.ts",
