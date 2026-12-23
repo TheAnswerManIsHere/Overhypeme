@@ -32,6 +32,7 @@ import {
 } from "../lib/visualConcepts/generator.js";
 import { VIOLENCE_RULE } from "../lib/imagePrompt/violenceRule.js";
 import { __setUtilityLLMClientForTest } from "../lib/utilityLLM.js";
+import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 
 const keepTokens = async (t: string) => ({ template: t });
 
@@ -467,6 +468,29 @@ describe("the stand-in name is converted by the tokenizer (PLAN_GAG_GENERATOR.md
     assert.equal(calls, 2);
     assert.equal(isCandidateConceptPickable(out.candidates[0]!), false);
     assert.equal(out.candidates[0]!.sceneDescription.includes("Alex"), false, "never stored naming Alex");
+  });
+
+  it("one record in Sentry says why a line failed for good, without paging anyone; a line saved by its second try leaves none (#1008)", async () => {
+    const reports: Array<{ title: string; context: { tags?: Record<string, unknown>; extra?: Record<string, unknown> } }> = [];
+    __setAlertCaptureForTest((title, context) => { reports.push({ title, context: context as never }); });
+    try {
+      let waves = 0, bus = 0;
+      const tokenize = async (t: string) => {
+        if (t === "Alex waves.") { if (waves++ === 0) throw new Error("the tokenizer timed out"); return { template: t }; }
+        if (t === "Alex lifts a bus." && bus++ === 0) return { template: t };
+        return { template: t.replace(/\bAlex\b/g, "{NAME}") };
+      };
+      const model = async () => JSON.stringify({ concepts: [alex("Alex waves."), alex("Alex lifts a bus."), alex("Alex reads.")] });
+      await generateVisualConceptsWithModel(input(), model, tokenize);
+      assert.equal(reports.length, 1);
+      const { tags, extra } = reports[0]!.context;
+      assert.deepEqual(tags, { operational_diagnosis: "gag_conversion_failed" }, "no alert_source, so no phone rings");
+      assert.equal(extra!["text"], "Alex waves.");
+      assert.match(String(extra!["try1"]), /the tokenizer timed out/);
+      assert.ok(String(extra!["try2"]).length > 0);
+    } finally {
+      __setAlertCaptureForTest(null);
+    }
   });
 
   it("a scene that never names the subject is not pickable", async () => {

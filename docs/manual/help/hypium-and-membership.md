@@ -17,7 +17,7 @@ You can browse and personalise every fact for anyone you like, react, comment, s
 
 ## Should I buy a Hypium pack or go Legendary?
 
-A Hypium pack is bought once, with no subscription. You can buy several packs in one payment: choose how many on the checkout page, beside the total. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices.
+A Hypium pack is bought once, with no subscription. You can buy several packs in one payment: choose how many on the checkout page, beside the total. Legendary is a monthly or annual membership that adds Hypium with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. When you've paid, you're back on the page you came from.
 
 <!-- derived: hypium-pack -->
 Each Hypium pack gives 10 Hy. <!-- tuning-ok -->
@@ -41,7 +41,6 @@ It also gives you:
 - Max it: a sharper version of your Overhypes and memes, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
 - Save up to 200 memes a day <!-- tuning-ok -->
 - No ads
-- No CAPTCHAs when you comment
 <!-- /derived -->
 
 ## How do I cancel or change my membership?

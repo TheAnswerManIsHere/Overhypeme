@@ -3,14 +3,19 @@
  * @subsystem membership
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, fireEvent, render as renderAlone, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
 
-const auth = vi.hoisted(() => ({ value: { isAuthenticated: true, user: { membershipTier: "registered" } as Record<string, unknown> | null, isLoading: false, role: "registered" } }));
+const auth = vi.hoisted(() => ({ value: { isAuthenticated: true, user: { id: "u1", membershipTier: "registered" } as Record<string, unknown> | null, isLoading: false, role: "registered", refreshUser: async (): Promise<boolean> => true } }));
 type Line = { quantity: number; setQuantity: (q: number) => Promise<boolean> } | null;
 const form = vi.hoisted(() => ({ props: null as null | { clientSecret: string; onTotal: (a: string | null) => void; onPaid: () => void; onLoadError: () => void; onLine?: (line: Line) => void } }));
 
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth.value }));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/use-toast", () => ({ toast }));
+const replace = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/navigation", () => ({ pageNavigation: { go: vi.fn(), replace } }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/checkout/StripeCheckoutForm", () => ({
   preloadStripe: () => Promise.resolve(null),
@@ -37,13 +42,23 @@ const ATTEMPT = "11111111-2222-4333-8444-555555555555";
 const attemptUrl = (price: string, attempt = ATTEMPT) => `/api/stripe/checkout/attempt?price=${price}&attempt=${attempt}`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** The page as the app mounts it, with a query client of its own. */
+function render(ui: ReactElement) {
+  const client = new QueryClient();
+  return renderAlone(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+}
+
 function at(path: string) {
   window.history.replaceState(null, "", path);
 }
 
 beforeEach(() => {
-  auth.value = { isAuthenticated: true, user: { membershipTier: "registered" }, isLoading: false, role: "registered" };
+  auth.value = { isAuthenticated: true, user: { id: "u1", membershipTier: "registered" }, isLoading: false, role: "registered", refreshUser: vi.fn(async () => true) };
   form.props = null;
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  toast.mockClear();
+  replace.mockClear();
   calls = [];
   routes = { "/api/stripe/config": { body: { publishableKey: "pk_test_x" } } };
   vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
@@ -65,7 +80,7 @@ const starts = () => calls.filter((c) => c.method === "POST" && /\/(checkout|cre
 
 describe("the checkout page", () => {
   it("sends a visitor to sign in, and back here afterwards", async () => {
-    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous" };
+    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous", refreshUser: async () => true };
     at(`/checkout?price=price_y&attempt=${ATTEMPT}`);
     render(<Checkout />);
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
@@ -74,7 +89,7 @@ describe("the checkout page", () => {
   });
 
   it("sends a visitor at an address without an attempt to sign in, and writes no attempt over that (round 1, finding 4926034701)", async () => {
-    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous" };
+    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous", refreshUser: async () => true };
     at("/checkout?price=price_y");
     render(<Checkout />);
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
@@ -86,10 +101,10 @@ describe("the checkout page", () => {
   });
 
   it("a visitor whose sign-in check finishes after the page opens is still sent to sign in", async () => {
-    auth.value = { isAuthenticated: false, user: null, isLoading: true, role: "anonymous" };
+    auth.value = { isAuthenticated: false, user: null, isLoading: true, role: "anonymous", refreshUser: async () => true };
     at("/checkout?price=price_y");
     const { rerender } = render(<Checkout />);
-    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous" };
+    auth.value = { isAuthenticated: false, user: null, isLoading: false, role: "anonymous", refreshUser: async () => true };
     rerender(<Checkout />);
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(decodeURIComponent(window.location.search)).not.toContain("attempt=");
@@ -208,6 +223,109 @@ describe("the checkout page", () => {
     expect(window.location.search).toBe("?pack=success&session_id=cs_9");
     expect(starts()).toHaveLength(0);
     expect(screen.queryByTestId("checkout-stripe-form")).toBeNull();
+  });
+
+  describe("arrived from a page inside the app", () => {
+    const from = "/search?q=a%26b%3Dc";
+    const address = (price: string, attempt = ATTEMPT) => `/checkout?${new URLSearchParams({ price, attempt, from }).toString()}`;
+    const here = () => window.location.pathname + window.location.search;
+
+    it("a membership ends on that page, says so, and reads the account again first", async () => {
+      at(address("price_y"));
+      routes[attemptUrl("price_y")] = { body: { state: "completed", kind: "membership", sessionId: "cs_1", hypium: "arrived" } };
+      routes["/api/stripe/checkout/confirm"] = { body: { result: "granted" } };
+      render(<Checkout />);
+      await waitFor(() => expect(here()).toBe(from));
+      expect(auth.value.refreshUser).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "You're Legendary." }));
+      expect(window.localStorage.getItem("overhype.hypiumArriving")).toBeNull();
+    });
+
+    it("a membership whose Hypium is outstanding is remembered; one whose read fails is not", async () => {
+      routes["/api/stripe/checkout/confirm"] = { body: { result: "granted" } };
+      const completed = { state: "completed", kind: "membership", sessionId: "cs_1" };
+      at(address("price_y"));
+      routes[attemptUrl("price_y")] = [{ body: completed }, { status: 503, body: {} }];
+      const first = render(<Checkout />);
+      await waitFor(() => expect(here()).toBe(from));
+      expect(window.localStorage.getItem("overhype.hypiumArriving")).toBeNull();
+      first.unmount();
+
+      at(address("price_y"));
+      routes[attemptUrl("price_y")] = { body: { ...completed, hypium: "outstanding" } };
+      render(<Checkout />);
+      await waitFor(() => expect(here()).toBe(from));
+      expect(JSON.parse(window.localStorage.getItem("overhype.hypiumArriving")!)).toMatchObject({ userId: "u1", priceId: "price_y", attemptId: ATTEMPT });
+    });
+
+    it("a pack ends on that page with what it added and the balance", async () => {
+      at(address("price_pack"));
+      routes[attemptUrl("price_pack")] = { body: { state: "completed", kind: "pack", sessionId: "cs_9" } };
+      routes["/api/stripe/checkout/confirm"] = { body: { result: "granted", added: 10, credits: 12 } };
+      render(<Checkout />);
+      await waitFor(() => expect(here()).toBe(from));
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "10 Hy added. You now have 12 Hy." }));
+    });
+
+    it("when the account can't be read again, the purchase stands and the page is loaded afresh, with the notice kept for it", async () => {
+      auth.value.refreshUser = vi.fn(async () => false);
+      at(address("price_pack"));
+      routes[attemptUrl("price_pack")] = { body: { state: "completed", kind: "pack", sessionId: "cs_9" } };
+      routes["/api/stripe/checkout/confirm"] = { body: { result: "granted", added: 10, credits: 12 } };
+      render(<Checkout />);
+      await waitFor(() => expect(replace).toHaveBeenCalledWith(from));
+      expect(window.sessionStorage.getItem("overhype.purchaseNotice")).toBe("10 Hy added. You now have 12 Hy.");
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it("Back to pricing, a fresh attempt, and a visitor's sign-in all keep that page", async () => {
+      at(address("price_pack"));
+      routes[attemptUrl("price_pack")] = { body: { state: "expired", kind: "pack" } };
+      const page = render(<Checkout />);
+      fireEvent.click(await screen.findByTestId("checkout-start-again"));
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get("attempt")).not.toBe(ATTEMPT));
+      expect(new URLSearchParams(window.location.search).get("from")).toBe(from);
+      expect(new URL(screen.getByTestId("checkout-back").getAttribute("href")!, "http://x").searchParams.get("from")).toBe(from);
+      page.unmount();
+
+      auth.value = { ...auth.value, isAuthenticated: false, user: null, role: "anonymous" };
+      at(address("price_pack"));
+      render(<Checkout />);
+      await waitFor(() => expect(window.location.pathname).toBe("/login"));
+      const checkout = new URL(new URLSearchParams(window.location.search).get("from")!, "http://x");
+      expect([checkout.pathname, checkout.searchParams.get("from")]).toEqual(["/checkout", from]);
+    });
+
+    it("a bank that finishes in another tab, whose address carries no page, ends on the one kept for this account and attempt", async () => {
+      routes[attemptUrl("price_y")] = { body: { state: "open", kind: "membership" } };
+      routes["/api/stripe/checkout"] = { body: { state: "open", clientSecret: "cs_1_secret_a", sessionId: "cs_1", summary: MEMBERSHIP_SUMMARY } };
+      at(address("price_y"));
+      const first = render(<Checkout />);
+      await screen.findByTestId("checkout-stripe-form");
+      first.unmount();
+
+      routes[attemptUrl("price_y")] = { body: { state: "completed", kind: "membership", sessionId: "cs_1" } };
+      routes["/api/stripe/checkout/confirm"] = { body: { result: "granted" } };
+      auth.value.user = { id: "someone-else", membershipTier: "registered" };
+      at(`/checkout?price=price_y&attempt=${ATTEMPT}`);
+      const other = render(<Checkout />);
+      await waitFor(() => expect(window.location.pathname).toBe("/profile"));
+      other.unmount();
+
+      auth.value.user = { id: "u1", membershipTier: "registered" };
+      at(`/checkout?price=price_y&attempt=${ATTEMPT}`);
+      render(<Checkout />);
+      await waitFor(() => expect(here()).toBe(from));
+    });
+
+    it("an address that leaves the site is not followed", async () => {
+      at(`/checkout?price=price_pack&attempt=${ATTEMPT}&from=${encodeURIComponent("https://evil.example/x")}`);
+      routes[attemptUrl("price_pack")] = { body: { state: "completed", kind: "pack", sessionId: "cs_9" } };
+      routes["/api/stripe/checkout/confirm"] = { body: { result: "granted", added: 10, credits: 12 } };
+      render(<Checkout />);
+      await waitFor(() => expect(window.location.pathname).toBe("/pricing"));
+      expect(window.location.search).toBe("?pack=success&session_id=cs_9");
+    });
   });
 
   it("an outcome not yet known says so, offers nothing to pay, and checks again until it is known", async () => {

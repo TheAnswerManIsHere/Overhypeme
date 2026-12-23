@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import type { AspectRatio, MemeTextOptions, MyImageSource, ViewerContext } from "../../types";
 import {
@@ -7,7 +7,7 @@ import {
 } from "../../../upgrade/UnifiedUpgradeModal";
 import { VisibilityToggle } from "../../parts/VisibilityToggle";
 import { WizardPrimaryAction } from "../WizardPrimaryAction";
-import type { PendingWizardState } from "../state/wizardStorage";
+import type { MemeSource } from "../state/wizardStorage";
 import type { WizardAction, WizardRuntimeState } from "../state/useWizardState";
 import { LockedPreview } from "./LockedPreview";
 import { AspectRatioToggle, layoutExamples } from "./AspectRatioToggle";
@@ -27,6 +27,8 @@ import { buildSaveMemePayload } from "../util/saveMemePayload";
 import { captionFontOf } from "../../captionFont";
 import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
 import { useCaptionFont } from "@/lib/captionFontLoader";
+import { useReturnSpot } from "@/hooks/use-return-spot";
+import { useStillThere } from "@/hooks/use-still-there";
 import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
@@ -54,10 +56,14 @@ interface Props {
   viewerContext: ViewerContext;
   state: WizardRuntimeState;
   dispatch: (action: WizardAction) => void;
+  /** The state was brought back from a draft, so its background may have gone since. */
+  restored?: boolean;
+  /** The meme is being sent; what it answers is called once it is made, even if the member has left. */
+  onSending: () => () => void;
   /** Notify parent (wizard) when the save succeeds. */
   onSaved: (result: { memeId: string; permalinkUrl: string }) => void;
   /** Notify parent when the user requests signup (anonymous taps "Your photo"). */
-  onRequestSignup: (pending: Partial<PendingWizardState>) => void;
+  onRequestSignup: () => void;
 }
 
 interface SaveMemeResponse {
@@ -85,6 +91,8 @@ export function Step2Image({
   viewerContext,
   state,
   dispatch,
+  restored = false,
+  onSending,
   onSaved,
   onRequestSignup,
 }: Props) {
@@ -93,8 +101,8 @@ export function Step2Image({
   // Told, not derived — the same answer createMemeRecord will apply.
   const canSetPrivate = viewerContext.entitlements?.["meme_private_visibility"]?.allowed === true;
   const canRemoveWatermark = viewerContext.entitlements?.["remove_watermark"]?.allowed === true;
-  // "Include Overhype.me watermark" (Q41): ticked every time a meme is started, never remembered.
-  const [includeWatermark, setIncludeWatermark] = useState(true);
+  // "Include Overhype.me watermark" (Q41): ticked every time a meme is started; an unfinished one comes back as it was left.
+  const [includeWatermark, setIncludeWatermark] = useState(state.includeWatermark ?? true);
   // What is drawn: an account that may not remove it always gets it.
   const watermark = includeWatermark || !canRemoveWatermark;
 
@@ -118,8 +126,8 @@ export function Step2Image({
   }));
   // Whose name the caption carries (launch Phase 6, increment 3; Q15): a
   // signed-in builder offers Me, the account's own name and pronouns, or
-  // Someone Else, with a name and pronouns the member gives. It starts on the
-  // caption it opened with; an edit is kept in the draft and sent with the
+  // Someone Else, with a name and pronouns the member gives. It starts as
+  // the draft left it, or on the caption it opened with; an edit is kept in the draft and sent with the
   // save, and changes neither the member's profile nor a picture's recorded
   // subject. Signed out, the caption stays the one it opened with.
   const offersWho = tier !== "unregistered";
@@ -129,9 +137,9 @@ export function Step2Image({
     () => (accountName ? { name: accountName, pronouns: accountPronouns } : opened),
     [accountName, accountPronouns, opened],
   );
-  const [who, setWho] = useState<CaptionWho>(() => (offersWho ? initialCaptionWho(opened, me) : "me"));
-  const [friendName, setFriendName] = useState(who === "someone" ? opened.name : "");
-  const [friendPronouns, setFriendPronouns] = useState(who === "someone" ? opened.pronouns : FRIEND_PRONOUNS_DEFAULT);
+  const [who, setWho] = useState<CaptionWho>(() => (offersWho ? state.captionWho ?? initialCaptionWho(opened, me) : "me"));
+  const [friendName, setFriendName] = useState(state.friendName ?? (who === "someone" ? opened.name : ""));
+  const [friendPronouns, setFriendPronouns] = useState(state.friendPronouns ?? (who === "someone" ? opened.pronouns : FRIEND_PRONOUNS_DEFAULT));
   const { name, pronouns } = !offersWho
     ? opened
     : who === "someone" ? { name: friendName.trim(), pronouns: friendPronouns } : me;
@@ -141,12 +149,17 @@ export function Step2Image({
   const [selfUploadImage, setSelfUploadImage] = useState<MyImageSource | null>(
     state.source?.kind === "self-upload" ? state.source.image : null,
   );
+  // The picker's own first pick, until the member chooses one.
+  const [photoIsDefault, setPhotoIsDefault] = useState(state.sourceIsDefault ?? false);
+  // The background they chose has gone: nothing is picked for them until they choose.
+  const [chosenGone, setChosenGone] = useState(state.sourceGone ?? false);
   // One of the member's own AI pictures, when it is the background (launch Phase 7).
   const [aiPicture, setAiPicture] = useState<{ aiImageId: number; imageUrl: string } | null>(
     state.source?.kind === "ai-picture" ? { aiImageId: state.source.aiImageId, imageUrl: state.source.imageUrl } : null,
   );
   // A builder opened on an Overhype ("Turn this into a meme") opens on that tab.
-  const [pickerTab, setPickerTab] = useState<"photos" | "overhypes">(state.source?.kind === "ai-picture" ? "overhypes" : "photos");
+  const [pickerTab, setPickerTab] = useState<"photos" | "overhypes">(state.pickerTab ?? (state.source?.kind === "ai-picture" ? "overhypes" : "photos"));
+  const [photoTab, setPhotoTab] = useState(state.photoTab ?? "library");
   const [saveError, setSaveError] = useState<string | null>(null);
   // The failed save itself, for the Legendary offer beside a daily limit (Phase 17, increment 5).
   const [saveFailure, setSaveFailure] = useState<unknown>(null);
@@ -159,49 +172,29 @@ export function Step2Image({
   // Part of the draft, so leaving for the picture flow and coming back keeps it.
   const [splitIndex, setSplitIndex] = useState(state.splitIndex ?? defaultSplitIndex);
 
-  // Sync local state into the wizard reducer so sessionStorage stays current.
+  const source = useMemo<MemeSource | undefined>(
+    () => aiPicture ? { kind: "ai-picture", ...aiPicture } : selfUploadImage ? { kind: "self-upload", image: selfUploadImage } : undefined,
+    [aiPicture, selfUploadImage],
+  );
+  const sourceGone = chosenGone && !source;
+  // Every choice, into the wizard's state, which keeps it as the draft.
+  const chosenSplit = splitIndex === defaultSplitIndex ? undefined : splitIndex;
   useEffect(() => {
-    dispatch({ type: "set-aspect-ratio", aspectRatio });
-  }, [aspectRatio, dispatch]);
-  useEffect(() => {
-    dispatch({ type: "set-framing-offset", framingOffset });
-  }, [framingOffset, dispatch]);
-  useEffect(() => {
-    dispatch({ type: "set-name", name });
-  }, [name, dispatch]);
-  useEffect(() => {
-    dispatch({ type: "set-pronouns", pronouns });
-  }, [pronouns, dispatch]);
-  useEffect(() => {
-    dispatch({ type: "set-text-options", textOptions });
-  }, [textOptions, dispatch]);
-  useEffect(() => {
-    dispatch({ type: "set-is-public", isPublic });
-  }, [isPublic, dispatch]);
-  useEffect(() => {
-    dispatch({ type: "set-split-index", splitIndex });
-  }, [splitIndex, dispatch]);
+    dispatch({ type: "set", choices: {
+      aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab,
+      splitIndex: chosenSplit,
+      ...(offersWho ? { captionWho: who, friendName, friendPronouns } : {}),
+      source,
+      sourceIsDefault: !aiPicture && photoIsDefault,
+      sourceGone,
+    } });
+  }, [aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab, chosenSplit, offersWho, who, friendName, friendPronouns, source, sourceGone, aiPicture, photoIsDefault, dispatch]);
 
   // Task #507: previously this auto-picked `kind:"primary"` as the implicit
   // default. The profile photo is now just a tagged library entry, so the
   // MyImagePicker library tab auto-selects the first row (server sorts
   // is_profile DESC, created_at DESC) the moment it mounts — the parent
   // doesn't need to seed anything.
-
-  // Persist the source selection.
-  useEffect(() => {
-    if (aiPicture) {
-      dispatch({ type: "set-source", source: { kind: "ai-picture", ...aiPicture } });
-      return;
-    }
-    if (selfUploadImage) {
-      dispatch({ type: "set-mode", mode: "self-upload" });
-      dispatch({
-        type: "set-source",
-        source: { kind: "self-upload", image: selfUploadImage },
-      });
-    }
-  }, [selfUploadImage, aiPicture, dispatch]);
 
   // Background URL for the live preview. An Overhype is drawn here from its
   // unmarked picture, served to its owner only, like a photo; the marks are
@@ -244,27 +237,44 @@ export function Step2Image({
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
     setAiPicture(null);
     setSelfUploadImage(next);
+    setPhotoIsDefault(false);
+    setChosenGone(false);
   };
   // The picker's own default pick never replaces an AI picture already used as the background.
   const handleSelfUploadImageAutoSelect = (next: MyImageSource) => {
     setSelfUploadImage(next);
+    setPhotoIsDefault(true);
   };
+  // A background brought back that has since gone is asked for again.
+  const [broughtBack] = useState(restored ? backgroundUrl : null);
+  useStillThere(broughtBack, () => {
+    if (backgroundUrl !== broughtBack) return;
+    setChosenGone(!!aiPicture || !photoIsDefault);
+    setAiPicture(null);
+    setSelfUploadImage(null);
+  });
+  // Back at the control they left by.
+  useReturnSpot(true);
 
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const save = async () => {
     // The create request carries the visitor's name and pronouns, so it goes
     // only from a resolved, signed-in session (#724). A selected photo is not
     // proof of sign-in: a draft restored after the session ended can hold one.
     if (!signedIn) {
-      onRequestSignup({});
+      onRequestSignup();
       return;
     }
     setSaving(true);
     setSaveError(null);
     setSaveFailure(null);
+    const made = onSending();
     try {
       const payload = buildSaveMemePayload({
         state: {
-          ...state,
+          // The background on screen: the wizard's copy follows a render later.
+          source,
           aspectRatio,
           framingOffset,
           name,
@@ -276,7 +286,7 @@ export function Step2Image({
           // refuses (#432). The stored choice is kept, so it returns if the
           // entitlement does.
           isPublic: isPublic || !canSetPrivate,
-        } as WizardRuntimeState,
+        },
         factId: Number(factId),
         watermark,
       });
@@ -294,13 +304,16 @@ export function Step2Image({
       if (!res.ok) {
         if (res.status === 401) {
           setSaving(false);
-          onRequestSignup({});
+          onRequestSignup();
           return;
         }
         await throwFailure(res);
       }
       const body = (await res.json()) as SaveMemeResponse;
       track("meme_made");
+      made();
+      // Left since: they are not brought back for it.
+      if (!mounted.current) return;
       setSaving(false);
       onSaved({
         memeId: String(body.memeId),
@@ -382,11 +395,13 @@ export function Step2Image({
               </button>
             ))}
           </div>
-          <div hidden={pickerTab !== "photos"} role="tabpanel">
+          <div hidden={pickerTab !== "photos"} role="tabpanel" data-spot="photo">
             <SelfUploadSourcePanel
               selected={selfUploadImage}
               onSelect={handleSelfUploadImageSelect}
-              onAutoSelect={handleSelfUploadImageAutoSelect}
+              onAutoSelect={sourceGone ? null : handleSelfUploadImageAutoSelect}
+              initialTab={photoTab}
+              onTabChange={setPhotoTab}
             />
           </div>
           {pickerTab === "overhypes" && (
@@ -394,7 +409,7 @@ export function Step2Image({
               <AiPictureSelector
                 factId={factId}
                 selectedAiImageId={aiPicture?.aiImageId ?? null}
-                onPicture={setAiPicture}
+                onPicture={(p) => { setAiPicture(p); setChosenGone(false); }}
               />
             </div>
           )}
@@ -426,7 +441,7 @@ export function Step2Image({
           {saveError}
         </p>
       )}
-      {saveError && <LimitOffer failure={saveFailure} />}
+      {saveError && <div data-spot="make"><LimitOffer failure={saveFailure} /></div>}
     </>
   );
 
@@ -443,7 +458,7 @@ export function Step2Image({
         // signup), so the visibility choice would be premature noise.
         tier === "unregistered" ? undefined : (
           <div className="space-y-2">
-            <VisibilityToggle
+            <div data-spot="visibility"><VisibilityToggle
               isPublic={isPublic}
               onChange={setIsPublic}
               canSetPrivate={canSetPrivate}
@@ -451,8 +466,8 @@ export function Step2Image({
                 setUpgradeContext("private-meme");
                 setUpgradeOpen(true);
               }}
-            />
-            <WatermarkCheckbox
+            /></div>
+            <div data-spot="watermark"><WatermarkCheckbox
               checked={includeWatermark}
               onChange={setIncludeWatermark}
               canRemove={canRemoveWatermark}
@@ -460,7 +475,7 @@ export function Step2Image({
                 setUpgradeContext("watermark-meme");
                 setUpgradeOpen(true);
               }}
-            />
+            /></div>
           </div>
         )
       }

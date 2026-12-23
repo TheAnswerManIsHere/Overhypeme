@@ -49,12 +49,25 @@ export async function sendVerificationEmail(userId: string, email: string, pendi
   return outerTx ? run(outerTx) : db.transaction(run);
 }
 
+/** The reference a purchase's sign-in is kept under in the buyer's own browser: random, and meaningless anywhere else. */
+const CONTINUATION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The address a reset email carries. A reset that interrupted a purchase adds
+ * `continuation`, the reference its browser keeps that purchase under, never
+ * where the purchase is going; anything not shaped like one is left out.
+ */
+export function passwordResetLink(token: string, continuation?: unknown): string {
+  const carried = typeof continuation === "string" && CONTINUATION.test(continuation) ? `&continue=${continuation}` : "";
+  return `${getSiteBaseUrl()}/reset-password?token=${token}${carried}`;
+}
+
 /**
  * Queue a password-reset email to `email`, its link valid for an hour, in the
  * caller's transaction: the token and the queued email commit together.
  */
-export async function queuePasswordResetEmail(tx: Tx, userId: string, email: string): Promise<void> {
+export async function queuePasswordResetEmail(tx: Tx, userId: string, email: string, continuation?: unknown): Promise<void> {
   const token = newLinkToken();
   await tx.insert(passwordResetTokensTable).values({ userId, tokenHash: token.hash, expiresAt: new Date(Date.now() + RESET_TTL_MS) });
-  await sendEmail({ to: email, kind: "password_reset", ...buildPasswordResetEmail(`${getSiteBaseUrl()}/reset-password?token=${token.raw}`) }, tx, { insertUnderTestKey: false });
+  await sendEmail({ to: email, kind: "password_reset", ...buildPasswordResetEmail(passwordResetLink(token.raw, continuation)) }, tx, { insertUnderTestKey: false });
 }

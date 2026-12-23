@@ -96,7 +96,7 @@ describe("UnifiedUpgradeModal", () => {
       <UnifiedUpgradeModal open onClose={() => {}} context="private-meme" />,
     );
     fireEvent.click(screen.getByTestId("unified-upgrade-cta"));
-    expect(goSpy).toHaveBeenCalledWith("/pricing");
+    expect(goSpy, "carrying the page the offer was on").toHaveBeenCalledWith("/pricing?from=%2F");
   });
 
   it("'Not now' invokes onClose", () => {

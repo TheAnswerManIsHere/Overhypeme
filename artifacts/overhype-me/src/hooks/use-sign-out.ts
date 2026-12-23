@@ -5,8 +5,11 @@
 import { useCallback } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { usePersonName } from "@/hooks/use-person-name";
-import { clearAllWizardStates } from "@/components/meme-builder/wizard/state/wizardStorage";
+import { clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { forgetPersonalise, resetIdentity } from "@/lib/analytics";
+import { hypiumArrived } from "@/lib/hypiumArrival";
+import { clearMakingDrafts } from "@/lib/makingDrafts";
+import { forgetPurchases } from "@/lib/purchaseMemory";
 import { clearIdentityDismissal } from "@/hooks/use-identity-gate";
 
 /** Clears this browser's copy of who the person is (name, pronouns, a closed name sheet), their meme-builder drafts and the analytics identity. */
@@ -16,7 +19,11 @@ export function useForgetThisBrowser(): () => void {
     reset();
     // A close of the name sheet in this tab is part of the browser identity (#1557).
     clearIdentityDismissal();
-    clearAllWizardStates();
+    clearPictureHandoffs();
+    // Where a purchase was to end, and Hypium still on its way, are this member's too.
+    forgetPurchases();
+    clearMakingDrafts();
+    hypiumArrived();
     // Analytics forget the member too, before the sign-out's redirect replaces
     // the page (launch Phase 16, increment 3).
     resetIdentity();

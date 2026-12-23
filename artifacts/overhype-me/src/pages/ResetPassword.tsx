@@ -8,6 +8,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { KeyRound, Eye, EyeOff } from "lucide-react";
+import { forgetSignIn, forgotPasswordHref, referenceHere, signInFor } from "@/lib/purchaseMemory";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
 function getTokenFromUrl(): string | null {
@@ -56,7 +57,11 @@ export default function ResetPassword() {
         return;
       }
 
-      setLocation("/login?reset=success");
+      // A reset that interrupted a purchase goes on to it once they sign in; the reference is then finished with.
+      const reference = referenceHere();
+      const checkout = signInFor(reference);
+      forgetSignIn(reference);
+      setLocation(`/login?${new URLSearchParams({ reset: "success", ...(checkout ? { from: checkout } : {}) }).toString()}`);
     } catch (err) {
       setError(failureCopy(err, TRY_AGAIN));
     } finally {
@@ -80,7 +85,7 @@ export default function ResetPassword() {
                 variant="primary"
                 size="md"
                 className="w-full"
-                onClick={() => setLocation("/forgot-password")}
+                onClick={() => setLocation(forgotPasswordHref("", referenceHere()))}
               >
                 REQUEST A NEW RESET LINK
               </Button>
@@ -166,7 +171,7 @@ export default function ResetPassword() {
                   {(error.includes("invalid") || error.includes("expired") || error.includes("used")) && (
                     <button
                       type="button"
-                      onClick={() => setLocation("/forgot-password")}
+                      onClick={() => setLocation(forgotPasswordHref("", referenceHere()))}
                       className="underline font-bold ml-1"
                     >
                       Request a new link

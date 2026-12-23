@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { pageNavigation } from "@/lib/navigation";
+import { leaveWithWork, noteSpot } from "@/lib/leavingWork";
+import { pricingHrefHere } from "@/lib/pricingRoute";
 import {
   LEGENDARY_CREDITS_PERK,
   LEGENDARY_PERK,
@@ -48,9 +50,20 @@ interface Props {
  */
 export const upgradeNavigation = pageNavigation;
 
-function navigateToUpgrade() {
-  upgradeNavigation.go("/pricing");
+function navigateToUpgrade(context: UpgradeModalContext) {
+  leaveWithWork(() => {
+    const spot = SPOTS[context];
+    if (spot) noteSpot(spot);
+    upgradeNavigation.go(pricingHrefHere());
+  });
 }
+
+/** The part of a making page each offer is opened from, by its `data-spot`: where the member is brought back to. */
+const SPOTS: Partial<Record<UpgradeModalContext, string>> = {
+  "private-meme": "visibility", "private-overhype": "visibility",
+  "watermark-meme": "watermark", "watermark-overhype": "watermark",
+  "look-overhype": "look", "upload-limit": "photo", "meme-limit": "make",
+};
 
 interface Offer {
   headline: string;
@@ -97,7 +110,7 @@ export function UnifiedUpgradeModal({ open, onClose, context, headline }: Props)
 
   const handleUpgrade = () => {
     // MBFO-5 WIRE-UP: replace with Stripe Embedded Checkout in-modal.
-    navigateToUpgrade();
+    navigateToUpgrade(context);
   };
 
   return (

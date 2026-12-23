@@ -42,7 +42,7 @@ const COPYRIGHT_GOOD_FAITH = "I have a good-faith belief that the use is not aut
 const COPYRIGHT_ACCURATE = "The information in this notice is accurate and, under penalty of perjury, I am the owner or am authorised to act for the owner.";
 
 export default function Report() {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const search = useSearch();
   const [link, setLink] = useState(() => new URLSearchParams(search).get("link") ?? "");
   // The Report control on an item sends a legal report here with its category chosen (Issue #1634).
@@ -74,6 +74,9 @@ export default function Report() {
   const [goodFaith, setGoodFaith] = useState(false);
   const [accurate, setAccurate] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
+  // As on Support: nobody signed in meets the challenge unless the server asks for it after all.
+  const [challenged, setChallenged] = useState(false);
+  const needsCaptcha = challenged || (!authLoading && !user?.onboardingCompleted);
   const captchaRef = useRef<TurnstileHandle>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,12 +97,12 @@ export default function Report() {
     // Text kept from another category can be longer than this one takes (Codex, PR #1517 round 8).
     const limit = reportDetailsLimit(category);
     if (details.trim().length > limit) { setError(`Shorten what you wrote to ${limit.toLocaleString("en-US")} characters or fewer.`); return; }
-    if (legal && !captchaToken) { setError("Complete the challenge first."); return; }
+    if (legal && needsCaptcha && !captchaToken) { setError("Complete the challenge first."); return; }
     setBusy(true);
     try {
       const body = legal
         ? {
-            kind: target.kind, key: target.key, category, details: details || undefined, captchaToken,
+            kind: target.kind, key: target.key, category, details: details || undefined, ...(needsCaptcha ? { captchaToken } : {}),
             name: name || undefined, email: email || undefined, goodFaith,
             ...(category === "about_me" ? { intimate, onBehalfOf: onBehalfOf || undefined, signature } : {}),
             ...(category === "copyright" ? { work, signature, accurate, address, phone } : {}),
@@ -111,7 +114,7 @@ export default function Report() {
       const data = (await res.json().catch(() => ({}))) as { reference?: string; code?: string };
       if (res.status === 409 && data.code === "already_reported") { setError("You've already reported this. We'll look at it."); return; }
       if (res.status === 429) { setError("Too many reports from here. Please try again later."); return; }
-      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), REPORT_FAILED)); captchaRef.current?.reset(); setCaptchaToken(""); return; }
+      if (!res.ok) { setError(failureCopy(failureOf(res.status, data), REPORT_FAILED)); if (data.code === "CAPTCHA_FAILED") setChallenged(true); captchaRef.current?.reset(); setCaptchaToken(""); return; }
       setDone({ reference: data.reference ?? "", legal });
     } catch {
       setError("Your report could not be sent. Check your connection and try again.");
@@ -229,7 +232,7 @@ export default function Report() {
                 <Input value={signature} onChange={(e) => setSignature(e.target.value)} />
               </label>
             )}
-            <Turnstile ref={captchaRef} theme="dark" onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />
+            {needsCaptcha && <Turnstile ref={captchaRef} theme="dark" onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />}
           </div>
         )}
 

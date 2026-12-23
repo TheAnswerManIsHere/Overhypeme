@@ -1,5 +1,5 @@
 /**
- * @purpose A fact's comment list and composer in two variants, the compact feed form on expanded cards and the hero and the full form on the fact page, with optimistic adds, captcha gating and draft persistence.
+ * @purpose A fact's comment list and composer in two variants, the compact feed form on expanded cards and the hero and the full form on the fact page, with optimistic adds and draft persistence.
  * @subsystem community
  */
 import { CreatorName } from "@/components/creators/CreatorName";
@@ -7,7 +7,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
-import { Flame, Loader2, CheckCircle2, Crown, Trash2, Clock } from "lucide-react";
+import { Flame, Loader2, CheckCircle2, Trash2, Clock } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { FactSummary, useListComments, getListCommentsQueryKey, type CommentHoldReason } from "@workspace/api-client-react";
 import { useAppMutations } from "@/hooks/use-mutations";
@@ -22,7 +22,6 @@ import { Textarea } from "@/components/ui/Input";
 import { AccessGate } from "@/components/AccessGate";
 import { VoiceLine } from "@/components/VoiceLine";
 import { pickVoiceLine } from "@/lib/voiceLines";
-import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { useAskBefore, useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { isReadOnlyNow, isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -68,7 +67,7 @@ interface OptimisticComment {
 interface Props {
   fact: FactSummary;
   /**
-   * `feed` renders the compact inline variant used on FactCard expansion
+   * `feed` renders the compact inline variant used when a fact card opens its comments
    * and on the hero (3-comment limit, "View all" link, optimistic adds,
    * footer CTAs to make a meme / open the fact page).
    *
@@ -106,15 +105,11 @@ export function FactComments({
   onCommentError,
 }: Props) {
   const [, setLocation] = useLocation();
-  const { isAuthenticated, can, user } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const askBefore = useAskBefore();
   const askBeforeSignedIn = useAskBeforeSignedIn();
   const { addComment, deleteComment, refreshFactComments } = useAppMutations();
   const { toast } = useToast();
-
-  // The SAME entitlement the server gates on (facts.ts), so the control and
-  // the write can no longer disagree.
-  const needsCaptcha = isAuthenticated && !can("comment_captcha_bypass");
 
   const limit = variant === "feed" ? FEED_LIMIT : DETAIL_LIMIT;
   const [commentSort, setCommentSort] = useState<"top" | "new">("top");
@@ -127,11 +122,9 @@ export function FactComments({
   const comments = commentsData?.comments ?? [];
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const captchaRef = useRef<TurnstileHandle>(null);
 
   const [formState, setFormState] = useState<FormState>("idle");
   const [text, setText] = useState(draft);
-  const [captchaToken, setCaptchaToken] = useState("");
   const [optimisticComments, setOptimisticComments] = useState<OptimisticComment[]>([]);
   // A held post replaces the composer with why it waits; set only by a post's answer.
   const [heldReason, setHeldReason] = useState<HoldReason | null>(null);
@@ -205,17 +198,8 @@ export function FactComments({
     },
   });
 
-  // The challenge mounts only once a comment is being written: Cloudflare's
-  // script keeps network activity going while a widget is on the page, and a
-  // reader who never comments should not load a third-party script at all.
-  const showCaptcha = needsCaptcha && text.trim().length > 0;
-  useEffect(() => {
-    if (!showCaptcha) setCaptchaToken("");
-  }, [showCaptcha]);
-
   const canSubmit =
     text.trim().length > 0 &&
-    (!needsCaptcha || !!captchaToken) &&
     (formState === "idle" || formState === "error");
 
   // Auto-focus the composer only on the feed variant — autofocus inside a
@@ -227,10 +211,6 @@ export function FactComments({
     });
     return () => cancelAnimationFrame(id);
   }, [variant]);
-
-  function resetCaptcha() {
-    captchaRef.current?.reset();
-  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -255,23 +235,20 @@ export function FactComments({
       setText("");
       onDraftChange?.("");
       commentDraft.clear();
-      setCaptchaToken("");
       onCommentSubmit?.();
 
       addComment.mutate(
-        { factId: fact.id, data: { text: trimmedText, captchaToken } },
+        { factId: fact.id, data: { text: trimmedText } },
         {
           onSuccess: (data) => {
             setOptimisticComments((prev) => prev.filter((c) => c.id !== optimisticId));
             setFormState("idle");
             onDraftChange?.("");
             afterPosted(data);
-            resetCaptcha();
           },
           onError: (err: unknown) => {
             setOptimisticComments((prev) => prev.filter((c) => c.id !== optimisticId));
             setText(trimmedText);
-            resetCaptcha();
             onCommentError?.();
             postFailed(err);
             setFormState("error");
@@ -284,18 +261,15 @@ export function FactComments({
     // Detail variant: simpler — no optimistic insert, no draft persistence.
     setFormState("submitting");
     addComment.mutate(
-      { factId: fact.id, data: { text: trimmedText, captchaToken } },
+      { factId: fact.id, data: { text: trimmedText } },
       {
         onSuccess: (data) => {
           setText("");
           commentDraft.clear();
-          setCaptchaToken("");
           setFormState("idle");
           afterPosted(data);
-          resetCaptcha();
         },
         onError: (err: unknown) => {
-          resetCaptcha();
           postFailed(err);
           setFormState("error");
         },
@@ -455,17 +429,6 @@ export function FactComments({
             className="flex-1 px-3.5 py-2 bg-secondary border border-border rounded-xl text-sm text-foreground placeholder:text-muted-foreground resize-none focus:border-primary/60 transition-colors disabled:opacity-50"
           />
         </div>
-        {showCaptcha && (
-          <div className="pl-9">
-            <Turnstile
-              ref={captchaRef}
-              theme="dark"
-              size="compact"
-              onVerify={setCaptchaToken}
-              onExpire={() => setCaptchaToken("")}
-            />
-          </div>
-        )}
         <div className="flex justify-end pl-9">
           <PausedWhenReadOnly>
           <button
@@ -510,22 +473,7 @@ export function FactComments({
           className="bg-background min-h-[100px]"
           disabled={formState === "submitting"}
         />
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          {!needsCaptcha && isAuthenticated ? (
-            <div className="flex items-center gap-2 text-yellow-500 text-sm font-display font-bold uppercase tracking-wider">
-              <Crown className="w-4 h-4" /> Captcha skipped (Legendary)
-            </div>
-          ) : showCaptcha ? (
-            <div className="overflow-hidden rounded-sm border-2 border-border">
-              <Turnstile
-                ref={captchaRef}
-                onVerify={setCaptchaToken}
-                onExpire={() => setCaptchaToken("")}
-              />
-            </div>
-          ) : (
-            <span />
-          )}
+        <div className="flex justify-end">
           <PausedWhenReadOnly className="w-full sm:w-auto">
           <Button type="submit" isLoading={formState === "submitting"} disabled={!canSubmit} className="w-full sm:w-auto">
             POST COMMENT

@@ -248,7 +248,7 @@ describe("routes", () => {
     const fact = await createFact();
     const app = makeApp();
     const post = await request(app).post(`/facts/${fact}/comments`)
-      .set("Authorization", `Bearer ${await bearer(member)}`).send({ text: "first!", captchaToken: "x" });
+      .set("Authorization", `Bearer ${await bearer(member)}`).send({ text: "first!" });
     assert.equal(post.status, 201);
     assert.equal(post.body.status, "held");
     assert.equal(post.body.holdReason, "new_member");
@@ -293,17 +293,17 @@ describe("routes", () => {
     const app = makeApp();
     const m = await bearer(member);
     for (let i = 0; i < 5; i++) {
-      const r = await request(app).post(`/facts/${fact}/comments`).set("Authorization", `Bearer ${m}`).send({ text: `c${i}`, captchaToken: "x" });
+      const r = await request(app).post(`/facts/${fact}/comments`).set("Authorization", `Bearer ${m}`).send({ text: `c${i}` });
       assert.equal(r.status, 201, `comment ${i + 1}`);
     }
-    const sixth = await request(app).post(`/facts/${fact}/comments`).set("Authorization", `Bearer ${m}`).send({ text: "c6", captchaToken: "x" });
+    const sixth = await request(app).post(`/facts/${fact}/comments`).set("Authorization", `Bearer ${m}`).send({ text: "c6" });
     assert.equal(sixth.status, 429);
     assert.ok(sixth.body.retryAfterSeconds > 0);
     assert.equal((await db.select().from(commentsTable).where(eq(commentsTable.authorId, member))).length, 5, "nothing written when refused");
 
     const a = await bearer(admin);
     for (let i = 0; i < 7; i++) {
-      const r = await request(app).post(`/facts/${fact}/comments`).set("Authorization", `Bearer ${a}`).send({ text: `a${i}`, captchaToken: "x" });
+      const r = await request(app).post(`/facts/${fact}/comments`).set("Authorization", `Bearer ${a}`).send({ text: `a${i}` });
       assert.equal(r.status, 201, `admin comment ${i + 1}`);
     }
   });

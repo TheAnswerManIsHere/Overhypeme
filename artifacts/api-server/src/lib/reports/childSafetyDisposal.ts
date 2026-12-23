@@ -64,7 +64,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const PICTURE_KINDS = ["meme", "overhype", "photo"] as const satisfies readonly ReportTargetKind[];
 type PictureKind = (typeof PICTURE_KINDS)[number];
 
-/** How many items one run takes on. */
+/** How many items one query selects; a run reads page after page until none is due. */
 const BATCH = 50;
 
 /** The audit actor label: no account did this. */
@@ -130,21 +130,24 @@ export function remainingSql(kind: SQL, key: SQL): SQL {
   )`;
 }
 
-/** Items due for disposal now. */
-async function dueItems(only?: Array<{ kind: PictureKind; key: string }>): Promise<Array<{ kind: PictureKind; key: string }>> {
+type Item = { kind: PictureKind; key: string };
+
+/** One page of the items due for disposal now, after `after` in (kind, key) order. */
+async function dueItems(after: Item | null, pageSize: number, only?: Item[]): Promise<Item[]> {
   const k = sql`t.target_kind`;
   const key = sql`t.target_key`;
   const scope = only?.length
     ? sql`AND (t.target_kind, t.target_key) IN (${sql.join(only.map((o) => sql`(${o.kind}, ${o.key})`), sql`, `)})`
     : sql``;
-  const r = await db.execute<{ kind: PictureKind; key: string }>(sql`
+  const past = after ? sql`AND (t.target_kind, t.target_key) > (${after.kind}, ${after.key})` : sql``;
+  const r = await db.execute<Item>(sql`
     SELECT t.target_kind AS kind, t.target_key AS key FROM (
       SELECT DISTINCT target_kind, target_key FROM content_restrictions
       WHERE cause = 'child_safety' AND lifted_at IS NULL AND target_kind IN ('meme', 'overhype', 'photo')
     ) t
-    WHERE ${eligibleSql(k, key)} AND ${remainingSql(k, key)} ${scope}
+    WHERE ${eligibleSql(k, key)} AND ${remainingSql(k, key)} ${scope} ${past}
     ORDER BY t.target_kind, t.target_key
-    LIMIT ${BATCH}
+    LIMIT ${pageSize}
   `);
   return r.rows;
 }
@@ -288,16 +291,26 @@ async function removeRow(tx: Tx, kind: PictureKind, key: string): Promise<boolea
   return true;
 }
 
-/** `only` restricts the run to these items (tests: every file in a shard shares one database). */
-export async function disposeChildSafetyMaterial(opts: { storage?: Remover; only?: Array<{ kind: PictureKind; key: string }> } = {}): Promise<DisposalResult> {
+/**
+ * One run: every due item attempted once, page after page, so items that keep failing never hold back the
+ * ones after them (#1655). The next run starts again from the first. `only` restricts the run to these items
+ * and `pageSize` shortens its pages (tests: every file in a shard shares one database).
+ */
+export async function disposeChildSafetyMaterial(opts: { storage?: Remover; only?: Item[]; pageSize?: number } = {}): Promise<DisposalResult> {
   const storage = opts.storage ?? new ObjectStorageService();
   const out: DisposalResult = { destroyed: 0, failed: 0 };
-  for (const item of await dueItems(opts.only)) {
-    try {
-      if ((await disposeOne(item.kind, item.key, storage)) === "destroyed") out.destroyed++;
-    } catch (err) {
-      out.failed++;
-      logger.error({ err, kind: item.kind, key: item.key }, "[reports] child-safety disposal could not complete; retried next run");
+  let after: Item | null = null;
+  for (;;) {
+    const page = await dueItems(after, opts.pageSize ?? BATCH, opts.only);
+    if (page.length === 0) break;
+    for (const item of page) {
+      after = item;
+      try {
+        if ((await disposeOne(item.kind, item.key, storage)) === "destroyed") out.destroyed++;
+      } catch (err) {
+        out.failed++;
+        logger.error({ err, kind: item.kind, key: item.key }, "[reports] child-safety disposal could not complete; retried next run");
+      }
     }
   }
   if (out.failed > 0) reportOperationalAlert("report_attention", { step: "child_safety_disposal", failed: out.failed });

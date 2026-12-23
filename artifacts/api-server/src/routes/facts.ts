@@ -18,8 +18,6 @@ import { isRanked, numbered, openingTab, publicFactWithRank, tabCatalogue, tabOr
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
-import { can, principalFromRequest } from "../lib/featureAccess";
-import { verifyCaptcha } from "../lib/captcha";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { eq, sql, desc, asc, ilike, and, inArray } from "drizzle-orm";
 import {
@@ -27,14 +25,12 @@ import {
   ListCommentsParams, ListCommentsQueryParams, AddCommentParams, AddCommentBody,
   GetFactHeroPicturesQueryParams,
 } from "@workspace/api-zod";
+import { FACT_HASHTAG_LIMIT } from "../lib/factHashtags";
 import { factMatches } from "../lib/textMatch";
 import { heroPictures } from "../lib/heroPictures";
 import { loadFaceMasks } from "../lib/exampleFaceMasks";
 
 const router: IRouter = Router();
-
-/** Tags one fact list may require together: more than Home's filter offers. */
-const MAX_TAGS = 10;
 
 // GET /facts
 router.get("/facts", async (req: Request, res: Response) => {
@@ -64,8 +60,10 @@ router.get("/facts", async (req: Request, res: Response) => {
 
   // One tag, or several separated by commas: the facts carrying every one of
   // them, so a page and its total describe Home's whole tag filter (launch
-  // Phase 6, increment 6).
-  const tags = [...new Set((hashtag ?? "").split(",").map((t) => t.trim()).filter(Boolean))].slice(0, MAX_TAGS);
+  // Phase 6, increment 6). None is dropped: more than a fact can carry matches
+  // no fact (#1585).
+  const tags = [...new Set((hashtag ?? "").split(",").map((t) => t.trim()).filter(Boolean))];
+  if (tags.length > FACT_HASHTAG_LIMIT) { res.json({ facts: [], total: 0 }); return; }
   if (tags.length) {
     const found = await db.select({ id: hashtagsTable.id }).from(hashtagsTable).where(inArray(hashtagsTable.name, tags));
     if (found.length < tags.length) { res.json({ facts: [], total: 0 }); return; }
@@ -378,28 +376,14 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
   const bodyParsed = AddCommentBody.safeParse(req.body);
   if (!paramsParsed.success || !bodyParsed.success) { res.status(400).json({ error: "Invalid input" }); return; }
   const factId = paramsParsed.data.factId;
-  const { text, captchaToken } = bodyParsed.data;
+  const { text } = bodyParsed.data;
 
   const [factExists] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, factId), factPublic())).limit(1);
   if (!factExists) { res.status(404).json({ error: "Fact not found" }); return; }
 
-  // ONE expression, one source of truth. This site used to OR a direct
-  // tier/admin comparison together with a grid lookup — "the direct check is
-  // authoritative; the table entry is a secondary check" — which is two rules
-  // for one capability and exactly the shape this plan exists to remove. The
-  // admin half is not a short-circuit in front of the grid; it is the grid's
-  // admin row, unioned in by the resolver.
-  //
-  // This gate deliberately honours "view as user": an admin previewing as a
-  // registered user gets the registered experience, captcha included.
-  const captchaBypass = await can(principalFromRequest(req), "comment_captcha_bypass");
-
-  if (!captchaBypass) {
-    if (!captchaToken || !(await verifyCaptcha(captchaToken))) {
-      res.status(400).json({ error: "CAPTCHA verification failed" });
-      return;
-    }
-  }
+  // No challenge: only a finished account reaches here (requireEligibleActor),
+  // and it passed one at set-up (David, 2026-12-22). The limits below, the
+  // review of a new member's first comments and the screen are the protection.
 
   // At most 5 comments in 10 minutes and 30 a day per account; admins exempt
   // (plan, Settled Decisions). Counted per attempt, before anything is written.

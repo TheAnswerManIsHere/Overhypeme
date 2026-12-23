@@ -279,8 +279,7 @@
         "artifacts/overhype-me/src/lib/facts-view.ts",
         "artifacts/overhype-me/src/components/ui/ListFilter.tsx#ListFilter",
         "artifacts/api-server/src/routes/facts.ts#GET /facts",
-        "artifacts/api-server/src/lib/textMatch.ts#factMatches",
-        "artifacts/api-server/src/routes/hashtags.ts#GET /hashtags"
+        "artifacts/api-server/src/lib/textMatch.ts#factMatches"
       ]
     },
     "help/home.md#I landed on a page that doesn't exist": {
@@ -338,7 +337,7 @@
       "covers": [
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag",
         "artifacts/overhype-me/src/hooks/use-person-name.ts",
-        "artifacts/overhype-me/src/components/welcome-prototype/WelcomeScreen.tsx#WelcomeScreen",
+        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk",
         "artifacts/overhype-me/src/lib/identity.ts#shouldAskForIdentity",
         "artifacts/overhype-me/src/lib/identity.ts#welcomeScreenState",
         "artifacts/overhype-me/src/lib/identity.ts#isWelcomePath",
@@ -502,6 +501,13 @@
         "artifacts/api-server/src/lib/madeWithAi.ts"
       ]
     },
+    "help/making-memes.md#What if I leave before I save it?": {
+      "covers": [
+        "artifacts/overhype-me/src/lib/makingDrafts.ts",
+        "artifacts/overhype-me/src/components/meme-builder/wizard/state/useWizardState.ts",
+        "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
+      ]
+    },
     "help/making-memes.md#Who can see my meme?": {
       "covers": [
         "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
@@ -630,6 +636,13 @@
         "artifacts/api-server/src/lib/creators.ts",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID",
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture"
+      ]
+    },
+    "help/overhypes.md#What if I leave before I make it?": {
+      "covers": [
+        "artifacts/overhype-me/src/lib/makingDrafts.ts",
+        "artifacts/overhype-me/src/components/ai-picture/overhypeDraft.ts",
+        "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
       ]
     },
     "help/overhypes.md#Why do I have to tick a permission box?": {
@@ -1257,13 +1270,13 @@
         "artifacts/overhype-me/src/lib/infer-pronouns.ts",
         "artifacts/overhype-me/src/lib/pronouns.ts#PRONOUN_PRESETS",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag",
-        "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal",
+        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk",
         "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor",
         "artifacts/overhype-me/src/hooks/use-identity-gate.ts#renderIdentityFor",
         "artifacts/overhype-me/src/lib/render-fact.ts#renderFact",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard",
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me",
-        "artifacts/overhype-me/src/components/welcome-prototype/welcomeIdentity.ts"
+        "artifacts/overhype-me/src/components/welcome/identityDraft.ts"
       ]
     },
     "manual/1-personalization-and-grammar.md#How it works > For whoever writes the words": {
@@ -2126,8 +2139,8 @@
         "artifacts/api-server/src/lib/globalSearch.ts#searchFacts",
         "artifacts/api-server/src/routes/search.ts#GET /search",
         "artifacts/overhype-me/src/lib/facts-view.ts",
-        "artifacts/overhype-me/src/components/facts/FactCard.tsx",
-        "artifacts/overhype-me/src/pages/Home.tsx#HashtagRail"
+        "artifacts/overhype-me/src/components/facts/hero/FactCardList.tsx",
+        "artifacts/overhype-me/src/pages/Home.tsx#PickedTags"
       ]
     },
     "manual/7-public-site-and-sharing.md#How it works > Sharing a meme makes a rich preview everywhere else": {
@@ -3147,7 +3160,8 @@
           "lib/db/src/schema/factTaxonomyRuns.ts",
           "lib/db/src/schema/facts.ts",
           "artifacts/api-server/src/routes/admin.ts#POST /admin/facts/:id/enrich",
-          "artifacts/api-server/src/routes/admin.ts#GET /admin/facts/:id/taxonomy-runs"
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/facts/:id/taxonomy-runs",
+          "@subsystem:taxonomy-enrichment"
         ]
       },
       "ai-context/token-rendering-and-grammar.md": {

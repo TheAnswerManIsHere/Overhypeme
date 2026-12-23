@@ -196,16 +196,6 @@ export interface ItemUnavailable {
   reason?: ItemUnavailableReason;
 }
 
-export interface Hashtag {
-  id: number;
-  name: string;
-  factCount: number;
-}
-
-export interface HashtagListResponse {
-  hashtags: Hashtag[];
-}
-
 /**
  * The five counted reactions' counts. The 👎 count is never sent.
  */
@@ -563,7 +553,6 @@ export interface AddCommentRequest {
    * @maxLength 2000
    */
   text: string;
-  captchaToken: string;
 }
 
 /**
@@ -887,7 +876,7 @@ export type ListFactsParams = {
    * @maxLength 100
    */
   search?: string;
-  /** One hashtag, or up to ten separated by commas: the facts carrying every one of them. */
+  /** One hashtag, or several separated by commas: the facts carrying every one of them. */
   hashtag?: string;
   /**
    * The Facts page's four tabs (Issue #1616). `top` is G.O.A.T, all-time Wilson. `trending` is
@@ -956,11 +945,6 @@ export const ListCommentsSort = {
   top: "top",
   new: "new",
 } as const;
-
-export type ListHashtagsParams = {
-  search?: string;
-  limit?: number;
-};
 
 export type GetMySubmissionCountsParams = {
   /** @maxLength 100 */

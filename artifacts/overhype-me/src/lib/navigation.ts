@@ -6,4 +6,8 @@ export const pageNavigation = {
   go(url: string) {
     window.location.assign(url);
   },
+  /** The same, leaving no way Back to this page. */
+  replace(url: string) {
+    window.location.replace(url);
+  },
 };

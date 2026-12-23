@@ -1,6 +1,6 @@
 /**
  * HighlightedFactText — the shared name-highlighting renderer for fact text
- * (FactCard headlines, Home pronoun previews, cold hero). Regression for the
+ * (fact card headlines, Home pronoun previews, cold hero). Regression for the
  * PR188 UAT Part A item 4 bug: the possessive "James's" must be highlighted
  * whole — splitting the rendered sentence on the bare name left the "'s"
  * unhighlighted.
@@ -88,7 +88,7 @@ describe("HighlightedFactText", () => {
   });
 
   /**
-   * WelcomeModal falls back to the second-person "You" while the name field is
+   * the name ask (IdentityAsk) falls back to the second-person "You" while the name field is
    * still empty — it is asking for *your* name, so the demo persona would be
    * confusing there — with its own second-person template, so the verb agrees
    * with "You" (#731). That fallback must still highlight.

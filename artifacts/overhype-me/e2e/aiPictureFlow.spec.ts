@@ -23,13 +23,9 @@ import { FACT_ID, FACT_TEXT, SLUG, PIXEL, SOMEONE_ELSE_OFFERED, TICK, json, over
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 import { anyLineOf } from "./helpers/voiceLines";
 import { boxOf } from "./helpers/box";
+import { keptMeme } from "./helpers/memeDraft";
 
 const FRIEND_PHOTO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "capture/fixtures/framing-chart.jpg");
-
-
-async function wizardDraft(page: Page): Promise<Record<string, unknown>> {
-  return page.evaluate((id) => JSON.parse(window.sessionStorage.getItem(`pending_meme_wizard_v2::${id}`) ?? "{}"), String(FACT_ID));
-}
 
 // Square throughout (plan PLAN_LAYOUT_STEP.md, T-5): it differs from both screens' defaults, so a silent fallback fails.
 test("fact page → Overhype me → its own page → Turn this into a meme: the builder opens with the Overhype, its shape and the pet's name", async ({ page }) => {
@@ -76,8 +72,8 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("meme-layout").locator("img").first()).toHaveAttribute("src", /layout-examples\/meme-horizontal\.webp$/);
   await expect(page.getByTestId("picker-tab-overhypes")).toHaveAttribute("aria-selected", "true");
-  await expect.poll(async () => (await wizardDraft(page))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
-  expect(await wizardDraft(page)).toMatchObject({ aspectRatio: "square", name: "Rex", pronouns: "he/him", captionChosen: true });
+  await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  expect(await keptMeme(page, FACT_ID)).toMatchObject({ aspectRatio: "square", captionWho: "someone", friendName: "Rex", friendPronouns: "he/him" });
   await expect(page.getByTestId("ai-picture-open")).toHaveCount(0);
 
   // The hand-off is used once; after a reload the saved draft restores Square.
@@ -241,7 +237,7 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await expect(page.getByTestId("made-with-ai")).toBeVisible();
   await page.getByTestId("overhype-turn-into-meme").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
-  await expect.poll(async () => (await wizardDraft(page))["name"]).toBe("Mary Jane");
+  await expect.poll(async () => (await keptMeme(page, FACT_ID))["friendName"]).toBe("Mary Jane");
 });
 
 test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profile photo is left out, nothing is picked, the chosen photo is drawn; the meme on it previews in the browser from the unmarked picture, with no server preview (Issue #1399)", async ({ page }) => {

@@ -1,5 +1,5 @@
 /**
- * @purpose Heat, what is hot now, as a property of a fact with one definition: the sum, over the fact's retained credited events, of each event kind's current weight decayed by the current half-life from the event's time. Credits an event once per person per item per kind and brings the fact's stored value (a cache: a value and the time it was brought up to date) forward in the same transaction; recomputes stored values from events when a weight or the half-life changes or an admin removal takes events away; and supplies the decayed-heat ordering the readers use (the Facts page's Hot Now and its ranks, Trending Topics).
+ * @purpose Heat, what is hot now, as a property of a fact with one definition: the sum, over the fact's retained credited events, of each event kind's current weight decayed by the current half-life from the event's time. Credits an event once per person per item per kind and brings the fact's stored value (a cache: a value and the time it was brought up to date) forward in the same transaction; recomputes stored values from events when a weight or the half-life changes or an admin removal takes events away; and supplies the decayed-heat ordering the readers use (the Facts page's Hot Now and its ranks).
  * @subsystem community
  *
  * Plan: docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 4 ("Heat is a
@@ -35,7 +35,6 @@ import { sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, type HeatEventKind, type HeatItemKind } from "@workspace/db/schema";
 import { ADVISORY_LOCK_KEYS } from "./advisoryLockKeys";
-import { factPublicRaw } from "./reports/restrictions";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Anything that can run a statement: the pool, or a transaction. */
@@ -220,23 +219,4 @@ export async function factOfItem(tx: SqlRunner, itemKind: HeatItemKind, itemId: 
   const table = itemKind === "meme" ? sql`memes` : sql`user_ai_images`;
   const rows = await tx.execute<{ fact_id: number | null }>(sql`SELECT fact_id FROM ${table} WHERE id = ${itemId}`);
   return rows.rows[0]?.fact_id ?? null;
-}
-
-/**
- * Trending Topics: hashtags ordered by the summed decayed heat of their live
- * facts, then by fact count, which was the order before heat (so an all-zero
- * list is unchanged). `search` filters by name, as before.
- */
-export async function trendingHashtags(limit: number, search?: string): Promise<{ id: number; name: string; factCount: number }[]> {
-  const rows = await db.execute<{ id: number; name: string; fact_count: number }>(sql`
-    WITH live AS (SELECT f.id, ${decayedHeat("f")} AS heat FROM facts f WHERE ${factPublicRaw("f")} AND f.heat > 0)
-    SELECT h.id, h.name, h.fact_count
-      FROM hashtags h
-      LEFT JOIN fact_hashtags fh ON fh.hashtag_id = h.id
-      LEFT JOIN live ON live.id = fh.fact_id
-     ${search ? sql`WHERE h.name ILIKE ${`%${search}%`}` : sql``}
-     GROUP BY h.id
-     ORDER BY COALESCE(sum(live.heat), 0) DESC, h.fact_count DESC, h.id ASC
-     LIMIT ${limit}`);
-  return rows.rows.map((r) => ({ id: Number(r.id), name: r.name, factCount: Number(r.fact_count) }));
 }

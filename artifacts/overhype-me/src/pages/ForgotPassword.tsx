@@ -10,6 +10,8 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ArrowLeft, Mail } from "lucide-react";
+import { referenceHere, signInFor } from "@/lib/purchaseMemory";
+import { loginHrefFrom } from "@/lib/safe-return-to";
 
 function getEmailParam(): string {
   return new URLSearchParams(window.location.search).get("email") ?? "";
@@ -23,6 +25,12 @@ export default function ForgotPassword() {
   const resultRef = useRef<HTMLDivElement>(null);
   useFocusWhenLost(resultRef, submitted);
   const [loading, setLoading] = useState(false);
+  // A purchase's sign-in, kept in this browser: going back, and the reset's own link, both lead on to that checkout.
+  const reference = referenceHere();
+  const backToSignIn = () => {
+    const checkout = signInFor(reference);
+    setLocation(checkout ? loginHrefFrom(checkout) : "/login");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +40,7 @@ export default function ForgotPassword() {
       await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, ...(signInFor(reference) ? { continue: reference } : {}) }),
       });
     } catch {
       // silently ignore network errors — show the same confirmation regardless
@@ -69,7 +77,7 @@ export default function ForgotPassword() {
                   variant="outline"
                   size="md"
                   className="w-full gap-2"
-                  onClick={() => setLocation("/login")}
+                  onClick={() => backToSignIn()}
                 >
                   <ArrowLeft className="w-4 h-4" /> BACK TO SIGN IN
                 </Button>
@@ -104,7 +112,7 @@ export default function ForgotPassword() {
 
                 <div className="mt-4 text-center">
                   <button
-                    onClick={() => setLocation("/login")}
+                    onClick={() => backToSignIn()}
                     className="text-sm text-muted-foreground hover:text-primary"
                   >
                     <ArrowLeft className="w-3 h-3 inline mr-1" />

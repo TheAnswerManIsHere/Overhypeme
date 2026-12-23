@@ -50,7 +50,7 @@ import {
   runStripeVerificationRetryOnce,
 } from "../lib/stripeInit.js";
 import type { WebhookEndpointCheck } from "../lib/stripeWebhookEndpoint.js";
-import { getStripeSync, getUncachableStripeClient, getVerifiedStripeClient, invalidateStripeSync } from "../lib/stripeClient.js";
+import { getStripeSync, getUncachableStripeClient, getVerifiedStripeClient, __endCachedSyncForTests } from "../lib/stripeClient.js";
 
 const restores: Array<() => void> = [];
 let restoreEnv: (() => void) | null = null;
@@ -102,7 +102,7 @@ beforeEach(async () => {
   restores.push(asPublishedDeployment());
   __resetVerificationStateForTests();
   __resetStripeInitForTests();
-  invalidateStripeSync();
+  await __endCachedSyncForTests();
   await setStoredMode(false);
 });
 
@@ -112,7 +112,7 @@ afterEach(async () => {
   restoreEnv = null;
   __resetVerificationStateForTests();
   __resetStripeInitForTests();
-  invalidateStripeSync();
+  await __endCachedSyncForTests();
   await setStoredMode(false);
 });
 

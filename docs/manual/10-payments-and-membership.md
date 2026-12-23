@@ -30,7 +30,6 @@ It also gives the perks the pricing page lists:
 - Max it: a sharper version of your Overhypes and memes, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
 - Save up to 200 memes a day <!-- tuning-ok -->
 - No ads
-- No CAPTCHAs when you comment
 <!-- /derived -->
 
 Your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); Legendary's AI identity memes went with PuLID in launch
@@ -69,8 +68,12 @@ deep spec for the mechanics.)
 
 Buying Legendary, or a Hypium pack, happens on Overhype.me's own checkout
 page, with Stripe's card form embedded in it — pick a plan (monthly or
-annual), pay without leaving the site, land on the profile page as Legendary
-(a pack lands on Pricing with its Hypium).
+annual), pay without leaving the site, and end back on the page you came
+from, told what you bought and with the locked feature ready to use. Looking
+at Pricing and not buying leads back there too, by *Back to what you were
+doing*. Opened on its own, Pricing ends a membership on the profile page and a
+pack on Pricing. If a new membership's Hypium is still on its way, the
+Overhype page says so and updates by itself when it arrives.
 Legendary for Life is no longer sold; a lifetime purchase made before that,
 and a lifetime grant from an admin, keep counting exactly as before. From
 there:

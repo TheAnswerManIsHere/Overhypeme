@@ -1,4 +1,7 @@
 /**
+ * @purpose The classifier's model, prompt and limits, read from admin settings with their production defaults.
+ * @subsystem taxonomy-enrichment
+ *
  * Fact-enrichment (visual taxonomy) generation configuration.
  *
  * These are the "levers" that control how OpenAI classifies a submitted fact

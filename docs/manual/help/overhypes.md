@@ -9,7 +9,7 @@ Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how th
 
 The steps, in order:
 
-- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. A smaller photo in your library is greyed out, though you can still use it for a meme.
+- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still use them for a meme.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
 - **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your Overhype in that shape, and an example of each is shown.
@@ -43,6 +43,10 @@ Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annua
 Prices are on the [pricing page](https://overhype.me/pricing).
 
 Every Overhype carries a small **Made with AI** mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature.
+
+## What if I leave before I make it?
+
+Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it, the permission tick included. Signing out removes them.
 
 ## What happens while it's drawing?
 

@@ -237,14 +237,14 @@ the server enforces it:
   which the shell would do anyway (`setupRedirectFor`, state `unonboarded`).
 - **The challenge is Cloudflare Turnstile** (launch Phase 5, increment 1,
   replacing hCaptcha): `artifacts/api-server/src/lib/captcha.ts` verifies the token server-side for
-  every challenge-gated route — onboarding, a comment, tokenizing a fact
-  for submission (an onboarded account skips that one, below), a share by
-  email (only a request with no valid session is challenged,
-  `routes/share.ts:239-241`), the contact form (`routes/support.ts:101`) and
-  a legal report (`routes/reports.ts:139`) —
-  with a 10-second siteverify timeout that fails closed. With no
+  every challenge-gated route. **Nobody signed in meets one** once set-up is
+  finished (David, 2026-12-22, [`decisions.md`](./decisions.md)): it is asked
+  at onboarding, and of anyone without a finished account when they tokenize a
+  fact, use the contact form or send a legal report (`passedPersonCheck`), and
+  of a request with no valid session when it shares by email
+  (`routes/share.ts`). It runs with a 10-second siteverify timeout that fails closed. With no
   secret configured it fails closed in production and skips with a warning
-  elsewhere. The comment challenge mounts only once someone starts writing.
+  elsewhere.
   The live site needs `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY`;
   without them no account can finish onboarding.
 - **`captcha_verified` is no longer read or written** (plan S23): the
@@ -520,6 +520,12 @@ controls the unverified claim; on a new account it is created unverified.
 `resolveProviderSignIn` also writes `lastSignInAt` for a connected identity
 (`:238`) before the session step.
 
+**Backing out of a purchase's sign-in** leads to Pricing, not to the checkout
+that would only ask for a sign-in again: the sign-in page's Go back, *Not now*
+on connecting Google or Apple, and a provider error the person can retry. The
+tab remembers which checkout a Google or Apple sign-in is for, and any other
+sign-in clears it.
+
 ## Password reset
 
 `POST /auth/forgot-password` (`localAuth.ts:379`) →
@@ -542,6 +548,12 @@ controls the unverified claim; on a new account it is created unverified.
   (`lib/db/src/schema/auth.ts:159`). The exact duration is already
   user-facing product copy on `ForgotPassword.tsx`, not just an internal
   config value.
+- **A reset that interrupts a purchase** carries `continue`, a random reference
+  the buyer's own browser keeps that checkout under
+  (`src/lib/purchaseMemory.ts` in the web app; PLAN_UPGRADE_RETURN.md). The
+  server accepts only the reference's shape and puts it on the emailed link
+  (`passwordResetLink`), so the page being bought from and the reset token
+  never sit in one address. In any other browser the reference finds nothing.
 - On successful reset: **atomically single-use** (launch Phase 5,
   increment 2). A cheap read refuses an unknown, used or expired token
   before any bcrypt work; then one transaction claims the token with a

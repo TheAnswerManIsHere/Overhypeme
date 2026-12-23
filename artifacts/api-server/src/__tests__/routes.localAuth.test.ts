@@ -32,6 +32,7 @@ import {
 import { eq, like, sql, and } from "drizzle-orm";
 
 import localAuthRouter from "../routes/localAuth.js";
+import { passwordResetLink } from "../lib/accountEmails.js";
 import authRouter from "../routes/auth.js";
 import { createApp } from "../app.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
@@ -521,6 +522,15 @@ describe("POST /auth/forgot-password", () => {
       .where(eq(passwordResetTokensTable.userId, id));
     assert.equal(tokens.length, 1);
     assert.ok(tokens[0].expiresAt > new Date());
+  });
+
+  // PLAN_UPGRADE_RETURN.md: a reset that interrupts a purchase carries the reference its own browser keeps it under.
+  it("puts a purchase's reference on the emailed link, and nothing that is not one", () => {
+    const reference = randomUUID();
+    assert.ok(passwordResetLink("abc123", reference).endsWith(`/reset-password?token=abc123&continue=${reference}`));
+    for (const sent of ["/checkout?price=p&from=/report", "https://evil.example/", `${reference}&token=x`, [reference], { reference }, "", null, undefined]) {
+      assert.ok(passwordResetLink("abc123", sent).endsWith("/reset-password?token=abc123"), JSON.stringify(sent));
+    }
   });
 });
 
