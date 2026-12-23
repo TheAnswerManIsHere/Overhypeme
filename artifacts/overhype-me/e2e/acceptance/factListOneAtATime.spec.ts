@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { expect as baseExpect, obligation, test } from "./fixture";
 import { factDetail, factSummary, json, stubPublicFacts } from "../helpers/apiStubs";
+import { boxOf } from "../helpers/box";
 import { seedIdentity } from "../helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "../helpers/testAccounts";
 
@@ -558,7 +559,7 @@ test.describe("standing aside on a computer", () => {
     await expect(dialog).toBeVisible();
     await obligation("MNC-4", async () => {
       const top = await card.evaluate((el) => el.getBoundingClientRect().top);
-      const box = (await dialog.boundingBox())!;
+      const box = await boxOf(dialog);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 200);
       await page.keyboard.press("PageDown");
