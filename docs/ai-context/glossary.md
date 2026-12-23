@@ -938,14 +938,15 @@ after a week, the [returning-visitor strip](#returning-visitor-strip)
 
 ### Hero card
 
-The Facts page's phone presentation of a fact (Issue #1673): a card about
+The one card every list of facts shows (Issue #1673; everywhere since W25,
+Issue #1566), also just called the [fact card](#fact-card): a card about
 half the screen with the fact in the visitor's name, its rank and hashtags,
 a picture (the member's own Overhype of themselves, else the gag example,
 else a placeholder) down the right — or, when landscape, whole under the
-fact — and the action row at its foot. The list snaps one hero card per
-swipe, with no momentum. Only the Facts page on a phone shows it; desktop
-and every other screen show the [fact card](#fact-card). It replaced the
-compact card, which expanded in place.
+fact — and the action row at its foot. On a phone the Facts page snaps one
+card per swipe, with no momentum; every other list scrolls as its page does.
+It replaced the compact card, which expanded in place, and then the older
+card the other screens still had.
 → [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
 
 ### Seen list
@@ -998,9 +999,11 @@ fact but don't affect where it ranks.
 
 ### Fact card
 
-The repeated unit the Facts page and search results are built from: one fact,
-rendered for the current name and pronouns, with its
-[hashtag pills](#hashtag-pill) and reaction controls.
+The repeated unit every list of facts is built from: one fact, rendered for
+the current name and pronouns, with its picture, [hashtag pills](#hashtag-pill)
+and actions. There is one, the [hero card](#hero-card), on every screen that
+lists facts (David, 2026-12-22, [`decisions.md`](./decisions.md)). A one-line
+search suggestion and a fact quoted inside another screen are not cards.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Hashtags

@@ -67,7 +67,7 @@ interface OptimisticComment {
 interface Props {
   fact: FactSummary;
   /**
-   * `feed` renders the compact inline variant used on FactCard expansion
+   * `feed` renders the compact inline variant used when a fact card opens its comments
    * and on the hero (3-comment limit, "View all" link, optimistic adds,
    * footer CTAs to make a meme / open the fact page).
    *

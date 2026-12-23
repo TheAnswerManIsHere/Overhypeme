@@ -1,6 +1,6 @@
 /**
  * HighlightedFactText — the shared name-highlighting renderer for fact text
- * (FactCard headlines, Home pronoun previews, cold hero). Regression for the
+ * (fact card headlines, Home pronoun previews, cold hero). Regression for the
  * PR188 UAT Part A item 4 bug: the possessive "James's" must be highlighted
  * whole — splitting the rendered sentence on the bare name left the "'s"
  * unhighlighted.

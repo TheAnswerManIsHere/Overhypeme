@@ -4,21 +4,16 @@ import { MessageSquare, Flame, Wand2 } from "lucide-react";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { FactSummary } from "@workspace/api-client-react";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
-import { cn } from "@/components/ui/Button";
 import { ShareModal } from "@/components/ShareModal";
 import { useAskBefore } from "@/hooks/use-identity-gate";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 
-type Size = "sm" | "md";
-
 type Props = {
   fact: FactSummary;
   onCommentClick: () => void;
-  size?: Size;
-  /** ARIA attrs for the comment button — used by callers that toggle an
+  /** ARIA state for the comment button — used by callers that toggle an
       inline expansion below the cluster. */
   commentAriaExpanded?: boolean;
-  commentAriaControls?: string;
   /** The fact's two actions at the row's end, "Overhype me" first and "Make a
       meme" second, as on the fact page (#1360, plan PLAN_OVERHYPE_WHO.md). The
       fact page leaves them out: its own full-width buttons are the page's way
@@ -26,51 +21,8 @@ type Props = {
   showMakeMeme?: boolean;
 };
 
-const SIZES: Record<Size, {
-  pillH: string;
-  pillUpPad: string;
-  pillDownPad: string;
-  pillIcon: string;
-  countText: string;
-  divH: string;
-  iconLg: string;
-  iconCount: string;
-  ctaPad: string;
-  ctaText: string;
-  ctaIcon: string;
-}> = {
-  sm: {
-    pillH: "h-8",
-    pillUpPad: "pl-3 pr-2",
-    pillDownPad: "px-2.5",
-    pillIcon: "w-4 h-4",
-    countText: "text-xs font-bold",
-    divH: "h-3.5",
-    iconLg: "w-5 h-5",
-    iconCount: "text-xs font-semibold",
-    ctaPad: "px-3 py-1.5",
-    ctaText: "text-[11px]",
-    ctaIcon: "w-3 h-3",
-  },
-  md: {
-    pillH: "h-9",
-    pillUpPad: "pl-4 pr-2.5",
-    pillDownPad: "px-2.5",
-    pillIcon: "w-4 h-4",
-    countText: "text-sm font-bold",
-    divH: "h-4",
-    iconLg: "w-5 h-5",
-    iconCount: "text-sm font-semibold",
-    ctaPad: "px-3.5 py-2",
-    ctaText: "text-[12px]",
-    ctaIcon: "w-3.5 h-3.5",
-  },
-
-};
-
-export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAriaExpanded, commentAriaControls, showMakeMeme = true }: Props) {
+export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, showMakeMeme = true }: Props) {
   const [, setLocation] = useLocation();
-  const s = SIZES[size];
 
   const [shareOpen, setShareOpen] = useState(false);
   // A visitor without a complete identity is asked first, then the action
@@ -114,19 +66,18 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
           initialViewerReactions={fact.viewerReactions}
           ownContent={fact.viewerOwns}
           stopPropagation
-          size={size === "sm" ? "sm" : "md"}
+          size="sm"
         />
 
         {/* Comments */}
         <button
           onClick={handleComment}
           aria-expanded={commentAriaExpanded}
-          aria-controls={commentAriaControls}
           className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
           title="Comments"
         >
-          <MessageSquare className={s.iconLg} />
-          <span className={s.iconCount}>{fact.commentCount}</span>
+          <MessageSquare className="w-5 h-5" />
+          <span className="text-xs font-semibold">{fact.commentCount}</span>
         </button>
 
         {/* Share */}
@@ -135,11 +86,11 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
           className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
           title="Share"
         >
-          <svg className={s.iconLg} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
             <line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" />
           </svg>
           {displayedShareCount > 0 && (
-            <span className={s.iconCount}>{displayedShareCount}</span>
+            <span className="text-xs font-semibold">{displayedShareCount}</span>
           )}
         </button>
       </div>
@@ -152,13 +103,9 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
         <button
           onClick={handleOverhype}
           data-testid="fact-card-overhype"
-          className={cn(
-            "flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)]",
-            s.ctaPad,
-            s.ctaText,
-          )}
+          className="flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)] px-3 py-1.5 text-[11px]"
         >
-          <Flame className={s.ctaIcon} />
+          <Flame className="w-3 h-3" />
           Overhype me
         </button>
         </PausedWhenReadOnly>
@@ -166,13 +113,9 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
         <button
           onClick={handleMakeMeme}
           data-testid="fact-card-make-meme"
-          className={cn(
-            "flex-shrink-0 flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary text-foreground font-display font-bold uppercase tracking-[0.1em] hover:bg-secondary/80 active:scale-95 transition-all",
-            s.ctaPad,
-            s.ctaText,
-          )}
+          className="flex-shrink-0 flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary text-foreground font-display font-bold uppercase tracking-[0.1em] hover:bg-secondary/80 active:scale-95 transition-all px-3 py-1.5 text-[11px]"
         >
-          <Wand2 className={s.ctaIcon} />
+          <Wand2 className="w-3 h-3" />
           Make a meme
         </button>
         </PausedWhenReadOnly>

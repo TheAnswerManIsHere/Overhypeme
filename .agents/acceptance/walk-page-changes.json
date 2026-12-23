@@ -4,7 +4,7 @@
   "digests": [
     "290d4e9243706e10c469145a56736173735757740609c2a11322eb66f294fe95"
   ],
-  "builtThrough": 3,
+  "builtThrough": 4,
   "helpers": [],
   "items": {
     "PI-1": {
@@ -95,7 +95,7 @@
     },
     "PI-8": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",

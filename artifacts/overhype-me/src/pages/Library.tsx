@@ -7,9 +7,9 @@ import { HiddenForReviewCard } from "@/components/library/HiddenForReviewCard";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
-import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
+import type { FactSummary, ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout/Layout";
-import { FactCard } from "@/components/facts/FactCard";
+import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { Button } from "@/components/ui/Button";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { AdminMediaInfo, AdminMediaInfoForUrl, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
@@ -156,9 +156,6 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
   };
 }
 
-/** A liked fact, as the fact list draws it. */
-type LikedFact = React.ComponentProps<typeof FactCard>["fact"];
-
 interface MyMemeItem {
   id: number;
   factId: number;
@@ -276,9 +273,9 @@ export default function Library() {
     (page) => page.memes as MyMemeItem[], isAuthenticated && activeTab === "memes",
   );
   // Liked facts: their own paged, ordered read (plan PLAN_SEARCH_AND_FILTER.md §2).
-  const liked = usePagedList<LikedFact>(
+  const liked = usePagedList<FactSummary>(
     LIKED_LIST_KEY, withFilter(`${BASE_URL}api/users/me/liked`, filter),
-    (page) => page.facts as LikedFact[], isAuthenticated && activeTab === "liked",
+    (page) => page.facts as FactSummary[], isAuthenticated && activeTab === "liked",
   );
 
   // Read on every visit: its count labels the tab, and its window is what the
@@ -465,9 +462,7 @@ export default function Library() {
               <p className="text-muted-foreground py-12 text-center"><BusyLabel>Loading…</BusyLabel></p>
             ) : liked.items && liked.items.length > 0 ? (
               <>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {liked.items.map(fact => <FactCard key={fact.id} fact={fact} />)}
-                </div>
+                <FactCardList facts={liked.items} />
                 <LoadMore list={liked} />
               </>
             ) : filter ? (

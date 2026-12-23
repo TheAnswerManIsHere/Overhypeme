@@ -112,6 +112,8 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   const [fullOpen, setFullOpen] = useState(false);
   // The member's own Overhype, maxed: the "Maxed" label on its card (Phase 17 plan 3, M7).
   const maxedMark = picture?.source === "own" && picture.maxed ? <MaxedLabel size="sm" className="absolute right-1.5 top-1.5 z-10" /> : null;
+  // In a list, a picture far down the page waits until the reader is near it.
+  const loading = pictureOpensFull ? "eager" : "lazy";
   const pictureLink = (children: React.ReactNode) => pictureOpensFull && src ? (
     <button type="button" onClick={() => setFullOpen(true)} aria-label="See the picture large" className="relative block w-full h-full cursor-zoom-in" data-testid="hero-picture-full">
       {children}
@@ -171,8 +173,8 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           <div className={cn("flex-shrink-0 h-full bg-secondary", wide ? "w-1/2" : "w-[38%]")} data-testid="hero-picture">
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
-                : <img src={shown ?? undefined} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />)}
+                ? <MaskedExampleImage src={src} loading={loading} faceMask={picture.faceMask} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} wrapperClassName="w-full h-full" fit={wide ? "contain" : "cover"} />
+                : <img src={shown ?? undefined} loading={loading} alt="" className={cn("w-full h-full", wide ? "object-contain" : "object-cover")} />)}
           </div>
         </div>
       ) : wide ? (
@@ -198,8 +200,8 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
                 over the action row (David, 2026-12-10). */}
             <div className="absolute inset-0">
               {pictureLink(picture?.source === "example" && src
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
-                : <img src={shown ?? undefined} alt="" className="w-full h-full object-contain" />)}
+                ? <MaskedExampleImage src={src} loading={loading} faceMask={picture.faceMask} alt="" className="w-full h-full object-contain" wrapperClassName="w-full h-full" />
+                : <img src={shown ?? undefined} loading={loading} alt="" className="w-full h-full object-contain" />)}
             </div>
           </div>
         </>
@@ -213,14 +215,14 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           >
             {pictureLink(!src ? <Placeholder />
               : picture?.source === "example"
-                ? <MaskedExampleImage src={src} faceMask={picture.faceMask} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" onLoad={onPictureLoad} />
-                : <img src={shown ?? undefined} alt="" className="w-full h-full object-cover" onLoad={onPictureLoad} />)}
+                ? <MaskedExampleImage src={src} loading={loading} faceMask={picture.faceMask} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" fit="cover" onLoad={onPictureLoad} />
+                : <img src={shown ?? undefined} loading={loading} alt="" className="w-full h-full object-cover" onLoad={onPictureLoad} />)}
           </div>
         </div>
       )}
       <div ref={cardRef} className="border-t border-border/50 px-3.5 py-2.5">
         <div ref={actionsRef}>
-          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={onCommentClick ?? (() => expansion.toggle(fact.id))} size="sm" showMakeMeme={!pictureOpensFull} commentAriaExpanded={expanded} />
+          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={onCommentClick ?? (() => expansion.toggle(fact.id))} showMakeMeme={!pictureOpensFull} commentAriaExpanded={expanded} />
         </div>
         <AnimatePresence>
           {expanded && (
