@@ -301,7 +301,7 @@ async function reasonOf(page: Page, words: RegExp): Promise<void> {
   const line = text.asElement();
   expect(line, "the button names the line that explains it").not.toBeNull();
   expect(await line!.textContent()).toMatch(words);
-  const [r, b] = [(await line!.boundingBox())!, await boxOf(button)];
+  const [r, b] = [await line!.evaluate((el) => { const q = (el as Element).getBoundingClientRect(); return { y: q.y, height: q.height }; }), await boxOf(button)];
   expect(Math.min(Math.abs(b.y - (r.y + r.height)), Math.abs(r.y - (b.y + b.height))), "beside the button").toBeLessThan(40);
   expect(r.y).toBeGreaterThanOrEqual(0);
   expect(r.y + r.height).toBeLessThanOrEqual(PHONE.height);
