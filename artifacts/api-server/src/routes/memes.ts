@@ -434,6 +434,8 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
 /**
  * GET /memes/ai-user/image — serve a user-owned reference AI image by storage path.
  * Requires auth and ownership (row must exist in user_ai_images for this user).
+ * `full=1` serves the larger copy "Max it" published, where there is one (Issue #2022: a deleted
+ * Overhype's public addresses refuse it, so Recently Deleted's picture view reads it here).
  * IMPORTANT: must be registered before /memes/:slug/image to avoid wildcard capture.
  */
 router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
@@ -449,7 +451,8 @@ router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
 
   // Verify ownership — the shared AI-reference ownership check
   // (see lib/objectAccess.ts).
-  const servedPath = await ownedAiImageServedPath(req.user.id, storagePath);
+  const full = !sized.size && req.query["full"] === "1";
+  const servedPath = await ownedAiImageServedPath(req.user.id, storagePath, { full });
   if (!servedPath) {
     res.status(403).json({ error: "Image not found or not owned by you" }); return;
   }
@@ -468,7 +471,8 @@ router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
     // The format the image was stored as (image tracing saves engine output
     // under its true format); PNG only for an object stored without a type.
     res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
-    res.setHeader("Cache-Control", "private, max-age=3600");
+    // The full view is never kept: a restored picture may be maxed later at this same address.
+    res.setHeader("Cache-Control", full ? "private, no-store" : "private, max-age=3600");
     response.headers.forEach((value: string, key: string) => {
       if (key.toLowerCase() !== "content-type" && key.toLowerCase() !== "cache-control") res.setHeader(key, value);
     });
