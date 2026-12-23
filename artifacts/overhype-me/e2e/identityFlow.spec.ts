@@ -42,7 +42,7 @@ test.describe("Identity flow, Phase 1", () => {
   });
 
   test("a cold visitor meets the welcome screen on Home and is asked on an ordinary page; saving stores both halves, and a reload never asks again", async ({ page }) => {
-    await stubPublicFacts(page, { facts: [] });
+    await stubPublicFacts(page, { facts: [factDetail({ id: 541, text: "{NAME} taught gravity to wait." })] });
     // Home's first screen is the welcome screen, never the sheet (Issue #1731).
     await page.goto("/");
     await expect(page.getByTestId("welcome-screen")).toBeVisible();
