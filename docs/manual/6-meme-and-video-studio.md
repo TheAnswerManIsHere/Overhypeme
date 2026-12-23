@@ -25,9 +25,10 @@ signed in — no paid plan required — and it needs an account, so a visitor
 who isn't signed in is asked to sign up first. A photo has to be at least 512
 pixels on its shorter side, the smallest the AI can work with: a smaller one
 is refused in the browser before it is sent, and by the server too. An older
-photo under that size still makes a plain meme, but it can't be chosen for an
-Overhype or as a profile picture
-([plan](../plans/PLAN_MIN_PHOTO_SIZE.md)). A JPEG goes up exactly as
+photo under that size still makes a plain meme, but it isn't offered for an
+Overhype or as a profile picture, and neither is one the AI's check found
+unusable
+([decision](../ai-context/decisions.md#2026-12-22--a-photo-that-cant-be-used-isnt-shown-one-line-says-what-a-photo-needs-walk-item-w13-issue-1566)). A JPEG goes up exactly as
 it is. A PNG or WebP is turned into a JPEG in your browser before it is
 sent, because only JPEGs are stored; any transparent area, such as the
 background of a cut-out, comes out black, and the thumbnail shows the
