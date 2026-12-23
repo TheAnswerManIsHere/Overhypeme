@@ -6,7 +6,7 @@ import type { Request } from "express";
 import type { File } from "@google-cloud/storage";
 import { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
-import { sql, and, eq, inArray } from "drizzle-orm";
+import { sql, and, eq } from "drizzle-orm";
 import type { ObjectStorageService } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
 import { aiImageIsOwnersOwn, liveContent, purgeDue } from "./contentVisibility";
@@ -126,7 +126,7 @@ export async function userCanReadObject(
  * a public object ACL, so `canAccessObjectEntity` could grant everyone read.
  * The real gate is a `user_ai_images` row of the caller's own (deleted ones
  * included, so Recently deleted can show what they would restore): a member's
- * picture (launch Phase 7, increment 2) or an older reference image, and never
+ * Overhype (launch Phase 7, increment 2), never an older AI picture kept for a meme, and never
  * a picture a fact's shared gallery serves (`aiImageIsOwnersOwn`), which is no
  * one member's to be served as theirs.
  */
@@ -134,7 +134,7 @@ export async function userCanReadObject(
  * The file anyone is served for an AI picture (plan PLAN_OVERHYPE_WHO_2.md):
  * an Overhype's marked copy, so the untouched original never reaches a
  * browser; the stored path itself for a picture with no marked copy (older
- * ones, and reference images). Every serving route reads it through here.
+ * ones). Every serving route reads it through here.
  */
 /**
  * The larger files "Max it" made for the `user_ai_images` row in the enclosing query (Phase 17 plan 3, M6):
@@ -174,7 +174,7 @@ export async function ownedAiImageServedPath(userId: string, storagePath: string
       and(
         eq(userAiImagesTable.userId, userId),
         eq(userAiImagesTable.storagePath, storagePath),
-        inArray(userAiImagesTable.imageType, ["reference", MEMBER_PICTURE_IMAGE_TYPE]),
+        eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
         aiImageIsOwnersOwn(userAiImagesTable),
         // Restricted by a report: refused to its owner too (Q8: 1).
         rowNotRestricted("overhype"),

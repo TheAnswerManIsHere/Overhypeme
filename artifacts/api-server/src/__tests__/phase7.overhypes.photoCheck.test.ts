@@ -208,7 +208,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     assert.equal(calls, 1);
 
     assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "checked", subject: "person" });
-    const page = await listUploadsPage(userId, { transform: "raw", factId: null, limit: 20 });
+    const page = await listUploadsPage(userId, { factId: null, limit: 20 });
     assert.deepEqual(page.items.find((p) => p.objectPath === objectPath)?.subjectCheck, { state: "checked", subject: "person" });
     const again = await request(buildTestApp({ kind: "authenticated", userId }, usersRouter)).post("/api/users/me/uploads/subject-check").send({ path: objectPath });
     assert.equal(again.status, 200, JSON.stringify(again.body));

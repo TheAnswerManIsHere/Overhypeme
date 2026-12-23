@@ -235,7 +235,8 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
 - **Object ACLs** — `canAccessObjectEntity({ userId, objectFile, READ })` in
   `storage.ts` is the base gate. `userCanReadObject()` layers the legacy
   `upload_image_metadata` owner fallback + ACL heal; `userOwnsAiReferenceImage()`
-  gates AI-reference images by `user_ai_images` owner. The video IDOR (C2) was a
+  gates an Overhype by its `user_ai_images` owner, and refuses an older AI
+  picture kept only because a meme is made from it (migration 0248). The video IDOR (C2) was a
   `storagePath → getObjectEntityFile` with no ACL; its fix,
   `uploadPrivateImageToFalCdn`, classified the URL form and authorized each by
   its serving route's policy, failing closed with 403 **before** any download/fal
