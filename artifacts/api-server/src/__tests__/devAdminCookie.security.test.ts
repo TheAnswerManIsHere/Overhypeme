@@ -1,5 +1,5 @@
 /**
- * @purpose The dev admin shortcut's cookie stays in step with its Bearer token, through the real app: an admin request answered by the token gives the browser that session's cookie when its own is missing or a member's, after which a cookie-only request (all an <img> can make) is answered as the admin. Never in production or with the shortcut off, never for a member's token, a stale token or a matching cookie, and never outside /api/admin.
+ * @purpose The dev admin shortcut's cookie stays in step with its Bearer token, through the real app: an admin request answered by the token gives the browser that session's cookie when its own is missing or a member's, after which a cookie-only request (all an <img> can make) is answered as the admin. Never in production or with the shortcut off, never for a member's token, a stale token or a matching cookie, and never on a read a signing-in page makes. The same holds on the member reads that hand out a member's own private pictures (Issue #2078), the Facts page's among them.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
@@ -85,10 +85,41 @@ describe("the dev admin shortcut's cookie follows its token", () => {
     assert.equal(cookieSet(stale), undefined);
   });
 
-  it("sets nothing outside /api/admin, so a new sign-in's cookie is never replaced by its own page", async () => {
-    const res = await get("/api/auth/user", { bearer: adminSid, cookie: memberSid });
-    assert.equal(res.status, 200);
-    assert.equal(cookieSet(res), undefined);
+  // Issue #2078: the Facts page named the administrator's own Overhype, and its picture was refused.
+  for (const path of [
+    "/api/facts/hero-pictures?ids=1",
+    "/api/member-pictures",
+    "/api/users/me/ai-images?imageType=member_picture",
+    "/api/users/me/memes",
+    "/api/users/me/uploads",
+    "/api/users/me/liked",
+    "/api/users/me/recently-deleted",
+    "/api/overhypes/no-such-slug",
+    "/api/memes/no-such-slug",
+  ]) {
+    it(`a member page's read restores it too: ${path}`, async () => {
+      for (const cookie of [undefined, memberSid]) {
+        const res = await get(path, { bearer: adminSid, cookie });
+        assert.ok(cookieSet(res)?.startsWith(`${SESSION_COOKIE}=${adminSid};`), `${cookie ? "a member's" : "no"} cookie: ${res.status}`);
+      }
+      assert.equal(cookieSet(await get(path, { bearer: adminSid, cookie: adminSid })), undefined, "already matching");
+      assert.equal(cookieSet(await get(path, { bearer: memberSid })), undefined, "a member's token");
+    });
+  }
+
+  it("after the Facts page's read, the administrator's own picture route answers its picture tag as them", async () => {
+    const picture = "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fnone.png&size=screen";
+    assert.equal((await get(picture, {})).status, 401, "refused as signed out before");
+    const sid = cookieSet(await get("/api/facts/hero-pictures?ids=1", { bearer: adminSid }))?.slice(`${SESSION_COOKIE}=`.length).split(";")[0];
+    assert.equal((await get(picture, { cookie: sid })).status, 403, "past the sign-in check: this made-up file is nobody's");
+  });
+
+  it("sets nothing on the reads a signing-in page makes, so a new sign-in's cookie is never replaced by its own page", async () => {
+    for (const path of ["/api/auth/user", "/api/auth/email-status", "/api/users/me"]) {
+      const res = await get(path, { bearer: adminSid, cookie: memberSid });
+      assert.equal(res.status, 200, path);
+      assert.equal(cookieSet(res), undefined, path);
+    }
   });
 
   it("sets nothing with the shortcut off, or in production even with its flag on", async () => {
@@ -101,6 +132,9 @@ describe("the dev admin shortcut's cookie follows its token", () => {
         const res = await request(app).get(TAB).set("Authorization", `Bearer ${adminSid}`);
         assert.equal(res.status, 200, JSON.stringify(env));
         assert.equal(cookieSet(res), undefined, JSON.stringify(env));
+        const facts = await request(app).get("/api/facts/hero-pictures?ids=1").set("Authorization", `Bearer ${adminSid}`);
+        assert.equal(facts.status, 200, JSON.stringify(env));
+        assert.equal(cookieSet(facts), undefined, JSON.stringify(env));
       } finally {
         for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
       }
