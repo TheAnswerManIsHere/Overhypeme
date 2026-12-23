@@ -431,6 +431,19 @@ export class Screen {
 
   // ── what the server and the network do ─────────────────────────────────────
 
+  /** Leaves for the library over a slow connection: this screen has gone, and the next page's code has not come. Returns what lets it come. */
+  async leave(): Promise<() => void> {
+    const held: Array<() => void> = [];
+    let slow = true;
+    await this.page.route("**/*", async (r) => {
+      if (slow && r.request().resourceType() === "script") await new Promise<void>((go) => held.push(go));
+      await r.fallback();
+    });
+    await this.page.getByTestId("ai-picture-drawing-library").click();
+    await this.until(async () => !(await this.section.isVisible()));
+    return () => { slow = false; for (const go of held.splice(0)) go(); };
+  }
+
   /** The server says a picture is ready; the page hears it at its next read. */
   async finish(d: Drawing = this.drawings[0]!): Promise<void> {
     d.elapsedMs += 5_000;

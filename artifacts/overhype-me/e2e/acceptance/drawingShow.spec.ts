@@ -40,8 +40,8 @@ async function muteOnce(s: Screen): Promise<void> {
 
 /** A gesture lasting exactly 720 ms, from a phone held level, seen as it happens and as it settles: any two of these runs are read at the same moments. */
 type Gesture = (s: Screen) => Promise<void>;
-async function played(s: Screen, d: Drawing, gesture: Gesture): Promise<Frame[]> {
-  await s.open(d);
+async function played(s: Screen, d: Drawing, gesture: Gesture, open = () => s.open(d)): Promise<Frame[]> {
+  await open();
   await s.tilt(0, 0);
   await s.run(80);
   await gesture(s);
@@ -50,12 +50,14 @@ async function played(s: Screen, d: Drawing, gesture: Gesture): Promise<Frame[]>
   return out;
 }
 const nothing: Gesture = (s) => s.run(720);
-const pressedStill: Gesture = async (s) => { await s.down(0.2, 0.85); await s.run(720); await s.up(); };
+/** Both too short to be a long press, whose own surprise would tell them apart. */
+const pressedStill: Gesture = async (s) => { await s.run(360); await s.down(0.2, 0.85); await s.run(360); await s.up(); };
 /** Each gesture must differ from a run left alone, and a drag from a finger that only presses. */
 const GESTURES: Array<[string, Gesture]> = [
   ["a drag", async (s) => {
+    await s.run(360);
     await s.down(0.2, 0.85);
-    for (let i = 1; i <= 6; i++) { await s.move(0.2 + i * 0.1, 0.85 - i * 0.1); await s.run(120); }
+    for (const [x, y] of [[0.3, 0.6], [0.4, 0.35], [0.5, 0.6], [0.6, 0.35], [0.7, 0.6], [0.8, 0.35]] as const) { await s.move(x, y); await s.run(60); }
     await s.up();
   }],
   ["a tap", async (s) => { await s.run(654); await s.tap(0.5, 0.8); }],
@@ -268,10 +270,12 @@ test("leaving the screen stops all of it", async ({ page }) => {
   await s.open();
   await obligation("PI-4", async () => {
     expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
-    await page.getByTestId("ai-picture-drawing-library").click();
-    await s.until(async () => !(await s.section.isVisible()));
+    const arrive = await s.leave();
     await s.listen(600);
-    expect((await s.listen(800)).rms).toBeLessThan(SILENT);
+    expect((await s.listen(800)).rms, "while the next page loads").toBeLessThan(SILENT);
+    arrive();
+    await s.listen(600);
+    expect((await s.listen(800)).rms, "once it is there").toBeLessThan(SILENT);
   });
 });
 
@@ -281,11 +285,13 @@ test("music that arrives after leaving the screen never starts", async ({ page }
   await s.open();
   await obligation("PI-4", async () => {
     expect(s.recordings.length, "it was on its way").toBeGreaterThan(0);
-    await page.getByTestId("ai-picture-drawing-library").click();
-    await s.until(async () => !(await s.section.isVisible()));
+    const arrive = await s.leave();
     s.releaseAudio();
     await s.listen(600);
-    expect((await s.listen(1500)).rms).toBeLessThan(SILENT);
+    expect((await s.listen(1500)).rms, "while the next page loads").toBeLessThan(SILENT);
+    arrive();
+    await s.listen(600);
+    expect((await s.listen(800)).rms, "once it is there").toBeLessThan(SILENT);
     expect(await s.kit("playing")).toEqual([]);
   });
 });
@@ -340,7 +346,7 @@ for (const [waiting, browser] of [
 ] as const) {
   test(`when the phone holds ${waiting} for a tap, one button starts it and goes away`, async ({ page }) => {
     const d = drawing({ ordinal: 1 });
-    const runs = copies(d, 3);
+    const runs = copies(d, 6);
     const s = await Screen.prepare(page, [d, ...runs], browser);
     await s.open();
     await obligation("PI-6", async () => {
@@ -357,12 +363,17 @@ for (const [waiting, browser] of [
       expect((await s.listen(1500)).rms, "sound").toBeGreaterThan(SILENT * 5);
       if (waiting === "sound") return;
       expect(await s.kit("asked"), "the phone was asked").toBeGreaterThan(0);
-      // The answer holds for the next pictures too: a leaned run against level ones at the same moments.
-      const level = await played(s, runs[0]!, nothing);
-      const again = mostChanged(level, await played(s, runs[1]!, nothing));
-      const leaned = await played(s, runs[2]!, async () => { await s.tilt(20, 0); await s.run(720); });
-      expect(mostChanged(level, leaned), "tilt").toBeGreaterThan(Math.max(ANSWERED, again * 1.5));
-      await expect(s.invite, "asked once").toHaveCount(0);
+      const lean: Gesture = async () => { await s.tilt(20, 0); await s.run(720); };
+      // A leaned run against level ones at the same moments: first on the very picture whose button was tapped, then on the pictures after it, which never ask.
+      for (const [which, open] of [
+        ["the picture on screen", async (next: Drawing) => { await s.open(next, "reload"); await s.invite.click(); await s.pass(500, 100); }],
+        ["the next pictures", async (next: Drawing) => { await s.open(next); await expect(s.invite, "asked once").toHaveCount(0); }],
+      ] as const) {
+        const run = (gesture: Gesture) => { const next = runs.shift()!; return played(s, next, gesture, () => open(next)); };
+        const level = await run(nothing);
+        const again = mostChanged(level, await run(nothing));
+        expect(mostChanged(level, await run(lean)), `tilt, on ${which}`).toBeGreaterThan(Math.max(ANSWERED, again * 1.5));
+      }
     });
   });
 }
@@ -442,7 +453,7 @@ test("a picture that loads late still appears, and one that never loads holds no
 
 test("a finished picture that loads after the member has switched never shows in the other picture's animation", async ({ page }) => {
   const one = drawing({ attemptId: 5, ordinal: 0, image: MAGENTA, imageAnswer: "hold" });
-  const two = drawing({ attemptId: 6, ordinal: 1 });
+  const two = drawing({ attemptId: 6, ordinal: 1, imageAnswer: "hold" });
   const s = await Screen.prepare(page, [one, two]);
   await s.open(one);
   await obligation("PI-7", async () => {
@@ -453,8 +464,9 @@ test("a finished picture that loads after the member has switched never shows in
     const never = async (what: string) => expect(painted(await s.shot(), MAGENTA_COLOUR), what).toBeLessThan(0.05);
     for (let i = 0; i < 20; i++) { await s.pass(200, 200); await never("while the second is drawn"); await expect(s.continueButton).toHaveCount(0); }
     await s.finish(two);
-    for (let i = 0; i < 9; i++) { await s.pass(200, 200); await never("while the second opens"); }
-    await s.pass(1_000, 200);
+    for (let i = 0; i < 9; i++) { await s.pass(200, 200); await never("while the second waits for its own picture"); }
+    s.releaseImages();
+    await s.pass(3_000, 200);
     expect(showsQuadrants(await s.shot())).toBe(true);
   });
 });
