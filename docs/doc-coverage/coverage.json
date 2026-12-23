@@ -3147,7 +3147,8 @@
           "lib/db/src/schema/factTaxonomyRuns.ts",
           "lib/db/src/schema/facts.ts",
           "artifacts/api-server/src/routes/admin.ts#POST /admin/facts/:id/enrich",
-          "artifacts/api-server/src/routes/admin.ts#GET /admin/facts/:id/taxonomy-runs"
+          "artifacts/api-server/src/routes/admin.ts#GET /admin/facts/:id/taxonomy-runs",
+          "@subsystem:taxonomy-enrichment"
         ]
       },
       "ai-context/token-rendering-and-grammar.md": {

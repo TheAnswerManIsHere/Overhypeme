@@ -5,7 +5,7 @@
  * says whether it will ring.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("@/components/admin/AdminLayout", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -60,6 +60,105 @@ describe("Operations page", () => {
     fireEvent.click(screen.getByTestId("someone-else-toggle"));
     await waitFor(() => expect(screen.getByTestId("someone-else-state").textContent).toMatch(/^Off:/));
     expect(ask, "turning it off asks nothing").toHaveBeenCalledTimes(2);
+  });
+
+  describe.each([
+    { panel: "someone-else", key: "someoneElse", held: (on: boolean) => ({ status: "ok", state: { on, savedAt: null, savedBy: null } }) },
+    { panel: "read-only", key: "readOnly", held: (on: boolean) => ({ instanceId: "abcdef0123", enforcing: on ? "on" : "off", aiPaused: false, status: "ok", confirmedAt: null, savedAt: null, refreshSeconds: 30 }) },
+  ])("a $panel save that fails (#1534)", ({ panel, key, held }) => {
+    /** The page with the switch off, a save that answers `put`, and every read after it held until `release`. */
+    async function saveAnswering(put: () => Promise<Response>, onAfter: boolean) {
+      let release = () => {};
+      const gate = new Promise<void>((r) => { release = r; });
+      let saved = false;
+      vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes(`/${panel}`) && init?.method === "PUT") { saved = true; return put(); }
+        const after = saved;
+        if (after) await gate;
+        return new Response(JSON.stringify({
+          checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [] }, incidents: { status: "ok", incidents: [] },
+          [key]: held(after && onAfter),
+        }), { status: 200 });
+      }));
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      render(<AdminOperations />);
+      fireEvent.click(await screen.findByTestId(`${panel}-toggle`));
+      return { release };
+    }
+
+    it.each([
+      ["whose reply never arrived", () => Promise.reject(new TypeError("Failed to fetch"))],
+      ["answered by the network in front of the server", () => Promise.resolve(new Response("<html>", { status: 504 }))],
+      ["whose reply was cut off", () => Promise.resolve(new Response("{", { status: 200 }))],
+    ])("%s may have taken effect: the state is unconfirmed until it is read again, at once", async (_, put) => {
+      const { release } = await saveAnswering(put, true);
+      const warning = await screen.findByTestId(`${panel}-unconfirmed`);
+      expect(warning.textContent).toContain("may have taken effect");
+      expect(screen.getByTestId(`${panel}-panel`).textContent).not.toContain("Nothing changed");
+      release();
+      await waitFor(() => expect(screen.getByTestId(`${panel}-state`).textContent).toMatch(/^On:/));
+      expect(screen.queryByTestId(`${panel}-unconfirmed`)).toBeNull();
+    });
+
+    /** The page with every read and save held, each settled by the test in the order it chooses. */
+    async function heldPage() {
+      type Held = { answer: (r: Response) => Promise<void>; drop: () => Promise<void> };
+      const reads: Held[] = [];
+      const saves: Held[] = [];
+      vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((ok, no) => {
+        if (!String(input).includes("/admin/operations")) return ok(new Response("{}", { status: 404 }));
+        (init?.method === "PUT" ? saves : reads).push({
+          answer: async (r) => { await act(async () => { ok(r); await new Promise((done) => setTimeout(done, 0)); }); },
+          drop: async () => { await act(async () => { no(new TypeError("Failed to fetch")); await new Promise((done) => setTimeout(done, 0)); }); },
+        });
+      })));
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      render(<AdminOperations />);
+      const page = (on: boolean) => new Response(JSON.stringify({
+        checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [] }, incidents: { status: "ok", incidents: [] }, [key]: held(on),
+      }), { status: 200 });
+      await reads[0].answer(page(false));
+      return { reads, saves, page, press: () => fireEvent.click(screen.getByTestId(`${panel}-toggle`)) };
+    }
+
+    it("stays unconfirmed when a read asked for before the failure answers after it, until a later read answers", async () => {
+      const { reads, saves, page, press } = await heldPage();
+      document.dispatchEvent(new Event("visibilitychange"));
+      press();
+      await saves[0].drop();
+      expect(reads).toHaveLength(3);
+      await reads[1].answer(page(false));
+      expect(screen.queryByTestId(`${panel}-unconfirmed`), "the older read settles nothing").not.toBeNull();
+      await reads[2].drop();
+      expect(screen.queryByTestId(`${panel}-unconfirmed`), "nor does a reread that failed").not.toBeNull();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await reads[3].answer(page(false));
+      expect(screen.queryByTestId(`${panel}-unconfirmed`), "a later read does, even with the same value").toBeNull();
+    });
+
+    it("stays unconfirmed when the next try is refused, which speaks only for that try", async () => {
+      const { reads, saves, page, press } = await heldPage();
+      press();
+      await saves[0].drop();
+      press();
+      expect(screen.queryByTestId(`${panel}-unconfirmed`)).not.toBeNull();
+      await saves[1].answer(new Response("{}", { status: 503 }));
+      expect(screen.queryByTestId(`${panel}-unconfirmed`)).not.toBeNull();
+      const text = screen.getByTestId(`${panel}-panel`).textContent;
+      expect(text).toContain("The latest try was refused (HTTP 503) and changed nothing.");
+      expect(text).not.toContain("Nothing changed.");
+      await reads[1].answer(page(true));
+      expect(screen.queryByTestId(`${panel}-unconfirmed`)).toBeNull();
+      expect(screen.getByTestId(`${panel}-state`).textContent).toMatch(/^On:/);
+    });
+
+    it("that the server refused says nothing changed", async () => {
+      const { release } = await saveAnswering(() => Promise.resolve(new Response(JSON.stringify({ error: "no" }), { status: 503 })), false);
+      release();
+      await waitFor(() => expect(screen.getByTestId(`${panel}-panel`).textContent).toContain("Nothing changed."));
+      expect(screen.queryByTestId(`${panel}-unconfirmed`)).toBeNull();
+      expect(screen.getByTestId(`${panel}-state`).textContent).toMatch(/^Off:/);
+    });
   });
 
   it("says the Someone Else switch could not be read, never that it is off", async () => {

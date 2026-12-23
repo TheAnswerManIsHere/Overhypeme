@@ -12,6 +12,7 @@ import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { PROFILE_SECTIONS } from "@/lib/profileLanding";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
+import { ProviderButtonLabel, ProviderSignInNotice, useProviderSignIn } from "@/hooks/use-provider-sign-in";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -79,6 +80,7 @@ function clearReturnMarker(): void {
 
 export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId?: string; hasPassword?: boolean; onChanged?: () => void }) {
   const { guard, allowLeave } = useUnsavedChanges();
+  const providerSignIn = useProviderSignIn({ signedIn: true });
   const [methods, setMethods] = useState<Methods | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [proving, setProving] = useState<Proving>(null);
@@ -106,7 +108,7 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
   const goLink = async (provider: SignInProvider) => {
     if (!(await confirmNotReadOnly())) return;
     // Going to the provider leaves the page, so unsaved changes on it are asked about first.
-    guard(() => { window.location.href = `${BASE_URL}api/link/${provider}?returnTo=${ACCOUNT_RETURN}`; });
+    guard(() => providerSignIn.start(provider, () => { window.location.href = `${BASE_URL}api/link/${provider}?returnTo=${ACCOUNT_RETURN}`; }));
   };
 
   function startConnect(provider: SignInProvider) {
@@ -121,11 +123,11 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
   function proveWithProvider(via: SignInProvider) {
     if (!proving || !accountId) return;
     const connecting = proving.provider;
-    guard(() => {
+    guard(() => providerSignIn.start(via, () => {
       rememberPending(accountId, connecting);
       allowLeave();
       reSignInWithProvider(via, `${window.location.pathname}?${RETURN_PARAM}=resume#${PROFILE_SECTIONS.account}`);
-    });
+    }, true));
   }
 
   // Back from the dialog's Google or Apple sign-in: once the methods are read,
@@ -284,7 +286,9 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
               <p className="text-xs text-muted-foreground">Connected. Confirm it so it keeps working if its email changes.</p>
             </div>
             <PausedWhenReadOnly>
-              <button onClick={() => startConnect(provider)} className="text-xs text-primary hover:underline shrink-0" data-testid={`sign-in-confirm-${provider}`}>Confirm</button>
+              <button onClick={() => startConnect(provider)} disabled={providerSignIn.opening !== null} className="text-xs text-primary hover:underline shrink-0 disabled:opacity-50" data-testid={`sign-in-confirm-${provider}`}>
+                <ProviderButtonLabel provider={provider} opening={providerSignIn.opening}>Confirm</ProviderButtonLabel>
+              </button>
             </PausedWhenReadOnly>
             {disconnectButton(provider)}
           </div>
@@ -295,9 +299,11 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
       <div className="flex flex-wrap gap-3">
         {(["google", "apple"] as const).map((provider) => (
           <PausedWhenReadOnly key={provider}>
-            <Button variant="outline" size="sm" className="gap-2" onClick={() => startConnect(provider)} data-testid={`sign-in-connect-${provider}`}>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => startConnect(provider)} disabled={providerSignIn.opening !== null} data-testid={`sign-in-connect-${provider}`}>
               <ProviderIcon provider={provider} className="w-4 h-4" />
-              {connectedProviders.includes(provider) ? `Connect another ${PROVIDER_NAME[provider]}` : `Connect ${PROVIDER_NAME[provider]}`}
+              <ProviderButtonLabel provider={provider} opening={providerSignIn.opening}>
+                {connectedProviders.includes(provider) ? `Connect another ${PROVIDER_NAME[provider]}` : `Connect ${PROVIDER_NAME[provider]}`}
+              </ProviderButtonLabel>
             </Button>
           </PausedWhenReadOnly>
         ))}
@@ -309,6 +315,7 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
           onClose={() => { setProving(null); setPassword(""); setError(""); }}
           providers={methods.hasPassword ? [] : reSignInWith}
           onProvider={proveWithProvider}
+          providerSignIn={providerSignIn}
           description={noWayToProve
             ? `To connect ${PROVIDER_NAME[proving.provider]}, first create a password for this account. That password confirms it's you.`
             : `To connect ${PROVIDER_NAME[proving.provider]}, confirm it's you.`}
@@ -323,6 +330,7 @@ export function SignInMethods({ accountId, hasPassword, onChanged }: { accountId
         />
       )}
 
+      {!proving && <ProviderSignInNotice unfinished={providerSignIn.unfinished} signedIn />}
       {error && !proving && <p className="text-xs text-destructive font-medium" role="alert">{error}</p>}
       {success && (
         <div className="flex items-center gap-3 bg-green-500/20 border border-green-500/40 rounded-sm p-3">

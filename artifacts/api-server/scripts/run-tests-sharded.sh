@@ -75,6 +75,9 @@ if ! [[ "$shards" =~ ^[0-9]+$ ]] || (( shards < 1 )); then
   exit 2
 fi
 
+# testConnectionBudget.test.ts checks the shards' pools against the server's limit.
+export TEST_SHARD_COUNT="$shards"
+
 # ── safety guard + stale sweep ────────────────────────────────────────────────
 assert_not_production || exit 1
 cleanup_stale_test_objects "${TEST_DB_STALE_TTL:-86400}" || true

@@ -1,5 +1,5 @@
 /**
- * @purpose Starting a Google or Apple sign-in once: the first tap locks every provider button and shows which one is opening, and a page still here afterwards, or come back to with Back, says the sign-in did not finish and lets the person try again. Two overlapping starts replace each other's browser-binding cookie, so only one of them can ever finish.
+ * @purpose Starting a Google or Apple sign-in once: the first tap locks every provider button and shows which one is opening, and a page still here afterwards, or come back to with Back, says the sign-in did not finish and lets the person try again. Two overlapping starts replace each other's browser-binding cookie, so only one of them can ever finish. The same hold serves someone already signed in who is connecting a provider or proving it's them (Issue #2116), in words that never say they are signed out.
  * @subsystem accounts-auth
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -50,7 +50,13 @@ export interface ProviderSignIn {
   start: (provider: SignInProvider, go: () => void, popup?: boolean) => void;
 }
 
-export function useProviderSignIn(): ProviderSignIn {
+/**
+ * `signedIn`: the start connects a provider or proves it's them, for someone
+ * already signed in. Being signed in then says nothing about whether it
+ * finished, so the notice asks rather than tells, and no note is left for the
+ * signed-out pages to read.
+ */
+export function useProviderSignIn({ signedIn = false }: { signedIn?: boolean } = {}): ProviderSignIn {
   const { isAuthenticated, refreshUser } = useAuth();
   const readAccount = useRef(refreshUser);
   useEffect(() => { readAccount.current = refreshUser; });
@@ -75,26 +81,26 @@ export function useProviderSignIn(): ProviderSignIn {
       if (!last) return;
       release();
       setUnfinished(null);
-      const answered = await readAccount.current();
+      const answered = signedIn || await readAccount.current();
       // A tap made during the read is a new attempt, and wins.
       if (answered && attempt.current === last) setUnfinished(last);
     };
     const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) void cameBack(); };
     window.addEventListener("pageshow", onPageShow);
-    attempt.current ??= takeLeftFor();
+    if (!signedIn) attempt.current ??= takeLeftFor();
     void cameBack();
     return () => {
       window.removeEventListener("pageshow", onPageShow);
       clearTimeout(timer.current);
     };
-  }, [release]);
+  }, [release, signedIn]);
 
   const start = useCallback((provider: SignInProvider, go: () => void, popup = false) => {
     if (held.current) return;
     held.current = true;
     const started = { provider, popup };
     attempt.current = started;
-    noteLeaving(started);
+    if (!signedIn) noteLeaving(started);
     setUnfinished(null);
     setOpening(provider);
     timer.current = setTimeout(() => {
@@ -102,9 +108,9 @@ export function useProviderSignIn(): ProviderSignIn {
       setUnfinished(started);
     }, PROVIDER_START_HOLD_MS);
     go();
-  }, [release]);
+  }, [release, signedIn]);
 
-  return { opening, unfinished: isAuthenticated ? null : unfinished, start };
+  return { opening, unfinished: isAuthenticated && !signedIn ? null : unfinished, start };
 }
 
 /** A provider button's words: its own label, or "Opening Apple…" while that provider opens. */
@@ -112,14 +118,15 @@ export function ProviderButtonLabel({ provider, opening, children }: { provider:
   return opening === provider ? <BusyLabel>Opening {PROVIDER_NAME[provider]}…</BusyLabel> : <>{children}</>;
 }
 
-/** Said when a started sign-in has not signed anyone in and this page is showing. */
-export function ProviderSignInNotice({ unfinished }: Pick<ProviderSignIn, "unfinished">) {
+/** Said when a started sign-in has not signed anyone in and this page is showing; `signedIn` as the hook's. */
+export function ProviderSignInNotice({ unfinished, signedIn = false }: Pick<ProviderSignIn, "unfinished"> & { signedIn?: boolean }) {
   return (
     <div role="status">
       {unfinished && (
         <p className="text-sm text-foreground text-center" data-testid="provider-sign-in-unfinished">
           {unfinished.popup
             ? `Finish signing in in the ${PROVIDER_NAME[unfinished.provider]} window. If it's gone, try again.`
+            : signedIn ? `If ${PROVIDER_NAME[unfinished.provider]} didn't finish, try again.`
             : `You're not signed in yet. If ${PROVIDER_NAME[unfinished.provider]} didn't finish, try again.`}
         </p>
       )}

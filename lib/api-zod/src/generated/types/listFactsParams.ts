@@ -13,7 +13,7 @@ export type ListFactsParams = {
    * @maxLength 100
    */
   search?: string;
-  /** One hashtag, or up to ten separated by commas: the facts carrying every one of them. */
+  /** One hashtag, or several separated by commas: the facts carrying every one of them. */
   hashtag?: string;
   /**
    * The Facts page's four tabs (Issue #1616). `top` is G.O.A.T, all-time Wilson. `trending` is

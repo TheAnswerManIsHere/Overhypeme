@@ -13,6 +13,9 @@
  * `{name}s`, the form `{NAME}'s` takes once its apostrophe is dropped, so the
  * same fact in either spelling is one wording.
  *
+ * A `.` or `,` between two digits is part of the number and is kept: "1.5 tons"
+ * is not "15 tons" (#1025).
+ *
  * Computed in SQL on BOTH sides of every comparison, so the database's notion
  * of a letter is the only one. Local to duplicate detection: bulk import's
  * exact-text dedupe keeps its own normalization.
@@ -20,5 +23,5 @@
 import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
 
 export function duplicateMatchText(value: SQLWrapper | string): SQL {
-  return sql`btrim(regexp_replace(regexp_replace(replace(lower(${value}), '{name_possessive}', '{name}s'), '[^[:alnum:][:space:]{}|]', '', 'g'), '[[:space:]]+', ' ', 'g'))`;
+  return sql`btrim(regexp_replace(regexp_replace(replace(lower(${value}), '{name_possessive}', '{name}s'), '(?<![0-9])[.,]|[.,](?![0-9])|[^[:alnum:][:space:]{}|.,]', '', 'g'), '[[:space:]]+', ' ', 'g'))`;
 }
