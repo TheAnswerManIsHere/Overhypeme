@@ -7,9 +7,9 @@ import { HiddenForReviewCard } from "@/components/library/HiddenForReviewCard";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
-import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
+import type { FactSummary, ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout/Layout";
-import { FactCard } from "@/components/facts/FactCard";
+import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { Button } from "@/components/ui/Button";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { AdminMediaInfo, AdminMediaInfoForUrl, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
@@ -157,7 +157,7 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
 }
 
 /** A liked fact, as the fact list draws it. */
-type LikedFact = React.ComponentProps<typeof FactCard>["fact"];
+type LikedFact = FactSummary;
 
 interface MyMemeItem {
   id: number;
@@ -465,9 +465,7 @@ export default function Library() {
               <p className="text-muted-foreground py-12 text-center"><BusyLabel>Loading…</BusyLabel></p>
             ) : liked.items && liked.items.length > 0 ? (
               <>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {liked.items.map(fact => <FactCard key={fact.id} fact={fact} />)}
-                </div>
+                <FactCardList facts={liked.items} />
                 <LoadMore list={liked} />
               </>
             ) : filter ? (

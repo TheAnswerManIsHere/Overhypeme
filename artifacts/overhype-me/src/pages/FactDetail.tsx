@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
-import { FactCard } from "@/components/facts/FactCard";
+import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { CommunityGalleryEmpty, communityEmptyState } from "@/components/facts/GalleryEmpty";
 import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
@@ -333,8 +333,7 @@ export default function FactDetail() {
       )}
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
 
-        {/* Main Fact Card (Issue #1731, version 4: the list's hero card, below); formerly the FactCard primitive used on the Facts
-            page, with size="detail" for h1/larger padding/no Link wrap, and
+        {/* Main Fact Card (Issue #1731, version 4: the list's hero card, below), with
             its G.O.A.T rank badge (Issue #1646, Q23: 1).
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
@@ -585,11 +584,7 @@ export default function FactDetail() {
             <h3 className="text-2xl font-display uppercase tracking-wide border-b-2 border-border pb-2 mb-8">
               More facts you'll like
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {relatedFactsData.facts.map((rf, i) => (
-                <FactCard key={rf.id} fact={rf} index={i} />
-              ))}
-            </div>
+            <FactCardList facts={relatedFactsData.facts} />
           </div>
         )}
 

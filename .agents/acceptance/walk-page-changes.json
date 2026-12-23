@@ -95,7 +95,7 @@
     },
     "PI-8": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",

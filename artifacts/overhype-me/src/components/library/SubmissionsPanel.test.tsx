@@ -25,8 +25,8 @@ vi.mock("@workspace/api-client-react", () => ({
   },
 }));
 
-vi.mock("@/components/facts/FactCard", () => ({
-  FactCard: ({ fact }: { fact: { text: string } }) => <div data-testid="fact-card">{fact.text}</div>,
+vi.mock("@/components/facts/hero/FactCardList", () => ({
+  FactCardList: ({ facts }: { facts: Array<{ text: string }> }) => <>{facts.map((f, i) => <div key={i} data-testid="fact-card">{f.text}</div>)}</>,
 }));
 
 import { SubmissionsPanel, SubmissionCard, openingStatus } from "./SubmissionsPanel";

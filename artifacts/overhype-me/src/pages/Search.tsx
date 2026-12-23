@@ -11,7 +11,7 @@ import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-qu
 import { ArrowLeft, Clock, Hash, Search as SearchIcon } from "lucide-react";
 import { factsTagsHref, tagsOnlySearch } from "@/lib/facts-view";
 import { Layout } from "@/components/layout/Layout";
-import { FactCard } from "@/components/facts/FactCard";
+import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { GlobalSearchBox } from "@/components/search/GlobalSearchBox";
@@ -151,7 +151,7 @@ function OneType({ q, type }: { q: string; type: SearchType }) {
 function GroupItems(rows: SearchRows) {
   switch (rows.type) {
     case "facts":
-      return <div className="space-y-6">{rows.items.map((f) => <FactCard key={f.id} fact={f} />)}</div>;
+      return <FactCardList facts={rows.items} />;
     case "creators":
       return (
         <ul className="grid gap-3 sm:grid-cols-2">

@@ -20,7 +20,7 @@ vi.mock("@workspace/api-client-react", () => ({
   getGetMyProfileQueryKey: () => ["my-profile"],
 }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("@/components/facts/FactCard", () => ({ FactCard: ({ fact }: { fact: { text: string } }) => <p data-testid="fact">{fact.text}</p> }));
+vi.mock("@/components/facts/hero/FactCardList", () => ({ FactCardList: ({ facts }: { facts: Array<{ text: string }> }) => <>{facts.map((f, i) => <p key={i} data-testid="fact">{f.text}</p>)}</> }));
 vi.mock("@/components/library/SubmissionsPanel", () => ({
   SubmissionsPanel: () => null, submissionTotal: () => null, useSubmissionCounts: () => ({ data: undefined }),
 }));

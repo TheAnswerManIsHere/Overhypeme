@@ -14,7 +14,7 @@ import CreatorPage from "./CreatorPage";
 import { CreatorName } from "@/components/creators/CreatorName";
 
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("@/components/facts/FactCard", () => ({ FactCard: ({ fact }: { fact: { id: number } }) => <div data-testid="fact-card">{fact.id}</div> }));
+vi.mock("@/components/facts/hero/FactCardList", () => ({ FactCardList: ({ facts }: { facts: Array<{ id: number }> }) => <>{facts.map((f, i) => <div key={i} data-testid="fact-card">{f.id}</div>)}</> }));
 
 const deadEnds = vi.hoisted(() => ({ mounted: 0 }));
 vi.mock("@/hooks/use-identity-gate", async (original) => {
