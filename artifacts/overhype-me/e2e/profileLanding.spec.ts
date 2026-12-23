@@ -103,7 +103,9 @@ test.describe("Profile lands at a section (#1531)", () => {
 
       test("signed out, the fragment survives sign-in and lands there", async ({ page }) => {
         await page.goto("/profile#email");
-        const gate = page.locator(`a[href*="from=${encodeURIComponent("/profile#email")}"]`);
+        // The way in, on either side of the sign-in page; the footer's Pricing link carries this page too.
+        const at = `?from=${encodeURIComponent("/profile#email")}`;
+        const gate = page.locator(`a[href^="/signup${at}"], a[href^="/login${at}"]`);
         await expect(gate).toBeVisible();
         // The gate may open either side of the sign-in page; this account signs in.
         const href = (await gate.getAttribute("href"))!.replace(/^\/signup/, "/login");

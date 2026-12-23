@@ -52,6 +52,38 @@ describe("Hypium on its way", () => {
     expect(reads(), "and then it stops asking").toBe(done);
   });
 
+  it("is still on its way after a day, in a tab left open and after a reload, and ends only when it arrives", async () => {
+    answer = () => ok({ hypium: "outstanding" });
+    hypiumArriving({ userId: "u1", priceId: "price_y", attemptId: "a-1" });
+    show();
+    // The computer sleeps past a day, then wakes.
+    vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 1); });
+    expect(screen.getByTestId("says").textContent).toBe("on its way");
+    vi.resetModules();
+    const reloaded = await import("@/lib/hypiumArrival");
+    const Reloaded = () => <p data-testid="reloaded">{reloaded.useHypiumArriving() ? "on its way" : "nothing"}</p>;
+    render(<Reloaded />);
+    expect(screen.getByTestId("reloaded").textContent).toBe("on its way");
+    answer = () => ok({ hypium: "arrived" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 1); });
+    expect(screen.getByTestId("says").textContent).toBe("nothing");
+  });
+
+  it("when another tab saw it arrive first, this page reads its own cost again before it stops saying so", async () => {
+    answer = () => ok({ hypium: "outstanding" });
+    hypiumArriving({ userId: "u1", priceId: "price_y", attemptId: "a-1" });
+    const invalidated = show();
+    let saidWhenRead: string | null = null;
+    invalidated.mockImplementation(async () => { saidWhenRead = screen.getByTestId("says").textContent; });
+    answer = () => ok({ hypium: "arrived" });
+    window.localStorage.clear();
+    await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "overhype.hypiumArriving", newValue: null })); await vi.advanceTimersByTimeAsync(0); });
+    expect(saidWhenRead).toBe("on its way");
+    expect(invalidated).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("says").textContent).toBe("nothing");
+  });
+
   it("is said to no other account", () => {
     answer = () => ok({ hypium: "outstanding" });
     hypiumArriving({ userId: "u1", priceId: "price_y", attemptId: "a-1" });
