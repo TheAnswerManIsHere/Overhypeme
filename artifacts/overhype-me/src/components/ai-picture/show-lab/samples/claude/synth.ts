@@ -1,5 +1,5 @@
 /**
- * @purpose Sound building blocks for the lab's Claude samples (prototype phase, #2046): a generated reverb, noise, one-shot voices, and a sample-scoped bus that fades and stops everything on dispose. No audio files. PROTOTYPE.
+ * @purpose Sound building blocks for the lab's Claude samples (prototype phase, #2046): a generated reverb, noise, one-shot bursts, and a sample-scoped bus that fades and stops everything on dispose. Nothing here plays a note: touch sounds are breath and impact, so they never argue with the music's melody. No audio files. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 
@@ -51,34 +51,18 @@ export class Synth {
     return this.track(n);
   }
 
-  /** A plucked/bell-like note: oscillator(s) with a percussive envelope. */
-  note(freq: number, opts: { type?: OscillatorType; gain?: number; attack?: number; decay?: number; send?: number; detune?: number; fm?: number; at?: number } = {}): void {
-    const { type = "sine", gain = 0.2, attack = 0.005, decay = 1.2, send = 0.5, detune = 0, fm = 0, at = this.now } = opts;
-    const env = this.out(send);
-    env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(gain, at + attack);
-    env.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
-    const o = this.track(this.a.createOscillator());
-    o.type = type; o.frequency.value = freq; o.detune.value = detune;
-    if (fm > 0) {
-      const m = this.track(this.a.createOscillator()), mg = this.a.createGain();
-      m.frequency.value = freq * 3.5; mg.gain.setValueAtTime(freq * fm, at); mg.gain.exponentialRampToValueAtTime(1, at + decay);
-      m.connect(mg).connect(o.frequency); m.start(at); m.stop(at + attack + decay + 0.05);
-    }
-    o.connect(env); o.start(at); o.stop(at + attack + decay + 0.05);
-  }
-
   /** A filtered noise burst (whoosh, splash, impact). */
-  burst(opts: { gain?: number; decay?: number; freq?: number; q?: number; sweepTo?: number; type?: BiquadFilterType; send?: number; at?: number } = {}): void {
-    const { gain = 0.3, decay = 0.6, freq = 1200, q = 0.8, sweepTo, type = "bandpass", send = 0.5, at = this.now } = opts;
+  burst(opts: { gain?: number; attack?: number; decay?: number; freq?: number; q?: number; sweepTo?: number; type?: BiquadFilterType; send?: number; at?: number } = {}): void {
+    const { gain = 0.3, attack = 0, decay = 0.6, freq = 1200, q = 0.8, sweepTo, type = "bandpass", send = 0.5, at = this.now } = opts;
     const env = this.out(send);
-    env.gain.setValueAtTime(gain, at);
-    env.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+    env.gain.setValueAtTime(attack > 0 ? 0.0001 : gain, at);
+    if (attack > 0) env.gain.linearRampToValueAtTime(gain, at + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
     const f = this.a.createBiquadFilter();
     f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, at);
-    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, at + decay);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, at + attack + decay);
     const n = this.noise(false);
-    n.connect(f).connect(env); n.start(at, Math.random()); n.stop(at + decay + 0.05);
+    n.connect(f).connect(env); n.start(at, Math.random() * 0.3); n.stop(at + attack + decay + 0.05);
   }
 
   /** Fade out within 0.3 s and stop every node this sample started. */
@@ -101,6 +85,3 @@ function impulse(a: AudioContext, seconds: number): AudioBuffer {
   }
   return b;
 }
-
-/** Midi note to Hz. */
-export const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);

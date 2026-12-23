@@ -1,10 +1,10 @@
 /**
- * @purpose Claude's "vessel fills" sample for the drawing show lab (prototype phase, #2046): luminous molten-gold liquid rises up a graduated glass with progress, each quarter mark lighting and chiming as it passes; tilt side to side to slosh it hard, tip it back to make it fizz and forward to roll a swell; tap to splash a crown of drops, drag for wakes, hold to blow a bubble. Its level follows progress only; past the typical wait it keeps building on its own clock (a rising boil, geysers). Splashes are low and soft; the lab's score carries the music. At the reveal the liquid surges up and turns clear as glass over the picture. PROTOTYPE.
+ * @purpose Claude's "vessel fills" sample for the drawing show lab (prototype phase, #2046): luminous molten-gold liquid rises up a graduated glass with progress, each quarter mark lighting with a soft surge as it passes; tilt side to side to slosh it hard, tip it back to make it fizz and forward to roll a swell; tap to splash a crown of drops, drag for wakes, hold to blow a bubble. Its level follows progress only; past the typical wait it keeps building on its own clock (a rising boil, geysers). Splashes are low and soft; the lab's score carries the music. At the reveal the liquid surges up and turns clear as glass over the picture. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
 import { GL, type Prog } from "./gl";
-import { Synth, hz } from "./synth";
+import { Synth } from "./synth";
 import { coverScale, smooth } from "./shared";
 
 const COLS = 96;
@@ -245,7 +245,7 @@ class Vessel implements Sample {
         const b: Bubble = { x: ptr.x, y: 1 - ptr.y, r: 0.02, vy: 0, wob: 0, life: 1, big: true };
         this.bubbles.push(b);
         this.blowing = { id: ptr.id, b };
-        this.s.note(hz(60), { type: "sine", gain: 0.08, attack: 0.3, decay: 1.2, send: 0.5 });
+        this.s.burst({ gain: 0.25, attack: 0.3, decay: 0.8, freq: 140, sweepTo: 380, q: 0.7, send: 0.5 });
       }
     }
     if (this.blowing && !inp.pointers.some((q) => q.id === this.blowing!.id)) {
@@ -280,13 +280,13 @@ class Vessel implements Sample {
     const lean = this.tiltLevel.x * 0.32 * Math.min(1, level * 3);
     for (let i = 0; i < COLS; i++) this.surface[i] = Math.max(0.01, Math.min(0.99, level + Math.max(-0.12, Math.min(0.12, h[i]! * 0.25)) + lean * (i / (COLS - 1) - 0.5) * 2 * this.aspect + Math.sin(i * 0.3 + t * 1.5) * 0.002));
 
-    // Quarter marks: passing one lights it, chimes, and throws a ring of light.
+    // Quarter marks: passing one lights it, surges, and throws a ring of light.
     for (let i = 0; i < 3; i++) this.markGlow[i] = Math.max(0, this.markGlow[i]! - dt * 0.8);
     const passedNow = R > 0 ? this.marksPassed : Math.min(3, Math.floor(p / 0.25 + 1e-6));
     while (this.marksPassed < passedNow) {
       const i = this.marksPassed++;
       this.markGlow[i] = 1; this.accent = 1;
-      [76, 79, 83 + i * 2].forEach((m, k) => s.note(hz(m + i * 2), { type: "sine", gain: 0.1, decay: 1.4, send: 0.7, fm: 0.4, at: s.now + k * 0.07 }));
+s.burst({ gain: 0.35, attack: 0.06, decay: 0.9, freq: 150, sweepTo: 620, q: 0.6, send: 0.7 });
       this.ctx.haptic([12, 40, 12]);
       for (let k = 0; k < COLS; k++) this.v[k]! += Math.sin((k / COLS) * Math.PI * 2) * 0.25;
     }
@@ -330,9 +330,7 @@ class Vessel implements Sample {
     if (R > 0 && !this.revealed) {
       this.revealed = true;
       for (let i = 0; i < COLS; i++) this.v[i]! += Math.sin((i / COLS) * Math.PI * 3) * 0.5;
-      const now = s.now;
-      [57, 60, 64, 69, 72, 76].forEach((m, i) => s.note(hz(m), { type: "sine", gain: 0.08, decay: 2.2, send: 0.8, fm: 0.3, at: now + i * 0.06 }));
-      s.burst({ gain: 0.16, decay: 1.2, freq: 160, sweepTo: 700, q: 0.9, send: 0.6 });
+      s.burst({ gain: 0.4, decay: 1.4, freq: 160, sweepTo: 700, q: 0.9, send: 0.6 });
       this.ctx.haptic([20, 50, 20]);
     }
 

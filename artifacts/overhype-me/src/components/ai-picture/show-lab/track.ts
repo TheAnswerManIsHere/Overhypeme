@@ -1,5 +1,5 @@
 /**
- * @purpose The lab's generated music (prototype phase, #2046): AI-made "thinking time" tracks auditioned in place of the synthesised score. Each is levelled to the same quiet loudness, opens up as progress rises, and loops its full section on whole bars when the wait runs long. PROTOTYPE.
+ * @purpose The lab's generated music (prototype phase, #2046): one AI-made "thinking time" track per animation, driving bass from the first second. Each is levelled to the same quiet loudness, opens up as progress rises, and loops whole bars when the wait runs long. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 
@@ -7,23 +7,28 @@
 const TARGET_RMS = 0.03;
 
 export interface Track {
-  id: string;
+  /** The animation it was made for. */
+  letter: string;
   url: string;
-  /** Seconds. A whole number of bars, joined where the music matches itself. */
+  /** Seconds into the file where the show begins: past a slow intro, on a bar line. */
+  start: number;
+  /** Seconds. A whole number of bars, joined where the recording matches itself. */
   loop: readonly [number, number];
 }
 
-/** Generated on fal, 2026-12-22; every one is 120 BPM (2 s bars). Which model made which is in questions.json. */
+/** One track per animation, all in the style of the one David scored 5 (now F's). Made on fal, 2026-12-22 and 23. */
 export const TRACKS: readonly Track[] = [
-  { id: "1", url: "https://v3b.fal.media/files/b/0ab77fd2/1tTwgmP-6Mj_TRENCAk-0_music_generated.mp3", loop: [37.38, 53.38] },
-  { id: "2", url: "https://v3b.fal.media/files/b/0ab77fd5/HEOBSAj5dpnI5Igz3sVAt_output.mp3", loop: [35.02, 51.02] },
-  { id: "3", url: "https://v3b.fal.media/files/b/0ab77fd5/s1GWHb4o-zFm_0b4otvOa_output.mp3", loop: [27.35, 51.35] },
-  { id: "4", url: "https://v3b.fal.media/files/b/0ab77fd3/dmD5HWJErXCMxuAy182YO_tmppsxm46dd.m4a", loop: [30.86, 46.86] },
+  { letter: "A", url: "https://v3b.fal.media/files/b/0ab78598/OoIEZ1LmHYRRYfDiGLs0u_output.mp3", start: 0, loop: [21, 52.979] },
+  { letter: "C", url: "https://v3b.fal.media/files/b/0ab78598/E444pinbzdw3RM0I1CjLM_output.mp3", start: 0, loop: [27.89, 51.428] },
+  { letter: "D", url: "https://v3b.fal.media/files/b/0ab78598/ZPB7b07OUynXgndGMRZuo_output.mp3", start: 0, loop: [25.05, 48.276] },
+  { letter: "E", url: "https://v3b.fal.media/files/b/0ab78598/WMgQVAHnYgdRcPt2fIyZk_output.mp3", start: 18, loop: [32.03, 56.03] },
+  { letter: "F", url: "https://v3b.fal.media/files/b/0ab77fd5/s1GWHb4o-zFm_0b4otvOa_output.mp3", start: 0, loop: [26.85, 50.851] },
 ];
 
 /** Where in the file the music is after `elapsed` seconds of show. */
-export function playhead(elapsed: number, [from, to]: readonly [number, number]): number {
-  return elapsed < to ? Math.max(0, elapsed) : from + ((elapsed - from) % (to - from));
+export function playhead(elapsed: number, { start, loop: [from, to] }: Pick<Track, "start" | "loop">): number {
+  const at = start + Math.max(0, elapsed);
+  return at < to ? at : from + ((at - from) % (to - from));
 }
 
 const files = new Map<string, Promise<ArrayBuffer>>();
@@ -79,7 +84,7 @@ export class TrackScore {
   private readonly tone: BiquadFilterNode;
   private readonly source: AudioBufferSourceNode;
 
-  constructor(private readonly a: AudioContext, out: AudioNode, buffer: AudioBuffer, loop: readonly [number, number], elapsed: number) {
+  constructor(private readonly a: AudioContext, out: AudioNode, buffer: AudioBuffer, track: Track, elapsed: number) {
     this.out = a.createGain();
     this.out.gain.setValueAtTime(0, a.currentTime);
     this.out.gain.linearRampToValueAtTime(1, a.currentTime + 0.4);
@@ -88,9 +93,9 @@ export class TrackScore {
     this.source = a.createBufferSource();
     this.source.buffer = buffer;
     this.source.loop = true;
-    [this.source.loopStart, this.source.loopEnd] = loop;
+    [this.source.loopStart, this.source.loopEnd] = track.loop;
     this.source.connect(this.tone).connect(this.out).connect(out);
-    this.source.start(0, playhead(elapsed, loop));
+    this.source.start(0, playhead(elapsed, track));
   }
 
   /** A recording has its own arrangement; the picture's progress opens its tone from muffled to full. */

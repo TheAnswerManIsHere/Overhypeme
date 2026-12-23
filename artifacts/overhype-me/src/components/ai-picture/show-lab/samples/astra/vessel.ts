@@ -119,9 +119,10 @@ export default entry({
   wink: "The moon blames you for the tides.",
   setup(_, sound) {
     const water = tank();
-    let pitch = 0;
-    function drop(hz: number, delay = 0, amp = 0.11) {
-      sound.note(hz * 0.64, amp, 0.22, delay, hz);
+    /** A plop of honey: a fast upward bend from a loose starting point, too short to be a note. */
+    function drop(delay = 0, amp = 0.13, from = 85) {
+      const hz = from * (0.9 + Math.random() * 0.25);
+      sound.note(hz, amp, 0.13, delay, hz * 2.6);
     }
     return {
       data: water.data,
@@ -138,29 +139,10 @@ export default entry({
         const roll = water.update(b);
         u[0] = Math.max(u[0] - dt * 0.91, input.shake, reward ? 1 : 0, down ? 0.6 : 0, input.pointers.length ? speed * 0.55 : 0);
         u[1] = Math.min(1, roll + speed);
-        const hz = 130.81;
-        if (finale) {
-          [130.81, 196, 261.63, 329.63].forEach((n, i) =>
-            drop(n, i * 0.081),
-          );
-          sound.note(261.63, 0.054, 1.3, 0.29);
-          sound.note(196, 0.047, 1.1, 0.42);
-        } else if (!reveal) {
-          if (reward) {
-            for (let j = 0; j < 7; j++)
-              drop(hz * (1 + j * 0.25), j * 0.062, 0.046);
-          } else if (down) {
-            const x = input.pointers[0]?.x;
-            pitch = (pitch + 3) % 7;
-            const i =
-              x == null ? pitch : Math.max(0, Math.min(6, Math.floor(x * 7)));
-            drop(
-              hz * [1, 1.125, 1.25, 1.5, 1.67, 2, 2.5][i],
-              0,
-              0.135,
-            );
-          }
-        }
+        if (finale || (!reveal && reward)) {
+          for (let j = 0; j < 6; j++)
+            drop(j * 0.07 + Math.random() * 0.03, 0.09, 75 + j * 8);
+        } else if (!reveal && down) drop();
       },
     };
   },
