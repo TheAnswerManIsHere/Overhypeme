@@ -14,6 +14,7 @@ import { hypiumArrived, hypiumArriving } from "@/lib/hypiumArrival";
 import { pictureKeys } from "../pictureApi";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
 import { NOTHING_CHOSEN, type OverhypeDraft } from "../overhypeDraft";
+import { leaveWithWork } from "@/lib/leavingWork";
 import { openDraft, saveDraft } from "@/lib/makingDrafts";
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "u1", membershipTier: "registered" }, isAuthenticated: true, isLoading: false }) }));
 // jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
@@ -108,6 +109,7 @@ function tile(name: string) {
 beforeEach(() => {
   // jsdom draws no canvas; the show's animation then simply does not draw.
   HTMLCanvasElement.prototype.getContext = (() => null) as never;
+  Element.prototype.scrollIntoView = () => undefined; // Nor does it scroll.
   window.sessionStorage.clear();
   window.localStorage.clear();
   checks = {};
@@ -1082,6 +1084,104 @@ describe("an unfinished Overhype", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull(), S);
     expect(kept()).toMatchObject({ friendName: "Bo", request: null, consent: null });
     expect(JSON.parse(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)!).data).toMatchObject({ friendName: "Sam", request: REQUEST });
+  });
+
+  /** Options that answer only once the member's own photos have, and any photo has been checked. */
+  const heldOptions = (more: Handler = () => undefined) => {
+    let release!: () => void;
+    const held = new Promise<void>((done) => { release = done; });
+    stub((url, b, method) => more(url, b, method) ?? (method === "HEAD" ? {} : undefined));
+    const plain = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (url.endsWith("/picture-options")) await held; return plain(url, init); }));
+    // Not inside act(), which would hold every render back until the options had answered too.
+    return async () => { await new Promise((done) => setTimeout(done, 150)); await act(async () => release()); };
+  };
+  const STORED = "/objects/uploads/pet.jpg";
+  const ofStored = (kind: "person" | "pet"): Partial<OverhypeDraft> => ({
+    who: "someone", friendName: "Rex", photoTab: "library", someoneStored: { kind: "library", objectPath: STORED }, consent: { photo: STORED, name: "Rex", kind, version: TICK.version },
+  });
+
+  it("a restored tick is judged by its own photo, however late the options answer", async () => {
+    for (const [mine, theirs] of [["person", "pet"], ["pet", "person"]] as const) {
+      localStorage.clear(); sessionStorage.clear();
+      checks = { "/objects/uploads/me.jpg": { state: "checked", subject: mine }, [STORED]: { state: "checked", subject: theirs } };
+      keepDraft(ofStored(theirs));
+      const answer = heldOptions();
+      renderFlow();
+      await answer();
+      const box = await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement;
+      await waitFor(() => expect(box.checked, theirs).toBe(true), S);
+      expect(kept()?.consent?.kind).toBe(theirs);
+      cleanup();
+    }
+  });
+
+  it("an unanswered request opened in a new tab is still sent as itself, however late the options answer", async () => {
+    keepDraft({ ...ofStored("person"), request: REQUEST });
+    sessionStorage.clear();
+    const answer = heldOptions((url, _b, method) => (method === "POST" && url === MAKE ? { picture: picture("drawing") } : undefined));
+    renderFlow();
+    await answer();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }, S));
+    await waitFor(() => expect(posts()).toHaveLength(1), S);
+    expect(posts()[0]!.body).toEqual({ requestId: "r-1", ...REQUEST.body });
+  });
+
+  it("another tab's work, changed here, is another Overhype: it needs its own tick, and the first keeps all of its", async () => {
+    const id = keepDraft(ofSam);
+    const first = localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`);
+    sessionStorage.clear();
+    stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
+    // Opened, and opened again: still the other tab's.
+    renderFlow();
+    await screen.findByTestId("ai-picture-consent-box", {}, S);
+    cleanup();
+    renderFlow();
+    const box = await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement;
+    await waitFor(() => expect(box.checked).toBe(true), S);
+    fireEvent.click(screen.getByTestId("aspect-square"));
+    await waitFor(() => expect(kept()).toMatchObject({ shape: "square", friendName: "Sam", consent: null }), S);
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    await waitFor(() => expect(kept()?.consent).toMatchObject({ name: "Sam" }), S);
+    expect(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)).toBe(first);
+  });
+
+  it("a tick taken off or given to another tab's work is not written into it", async () => {
+    const id = keepDraft(ofSam);
+    const first = localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`);
+    sessionStorage.clear();
+    stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
+    renderFlow();
+    const box = await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement;
+    await waitFor(() => expect(box.checked).toBe(true), S);
+    fireEvent.click(box);
+    await waitFor(() => expect(kept()?.consent).toBeNull(), S);
+    fireEvent.click(box);
+    await waitFor(() => expect(kept()?.consent).toMatchObject({ name: "Sam" }), S);
+    expect(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)).toBe(first);
+  });
+
+  it("another tab's work finished there while it was open here is still kept as this one leaves", async () => {
+    keepDraft(ofSam);
+    sessionStorage.clear();
+    stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
+    renderFlow();
+    await screen.findByTestId("ai-picture-consent-box", {}, S);
+    localStorage.clear();
+    const go = vi.fn();
+    leaveWithWork(go);
+    expect(go).toHaveBeenCalledOnce();
+    expect(kept()).toMatchObject({ friendName: "Sam" });
+  });
+
+  it("the member's own new photo is shown in Upload new when they come back, with Replace", async () => {
+    keepDraft({ photo: { kind: "fresh", objectPath: "/objects/uploads/new.jpg" }, photoPicked: true, photoTab: "upload" });
+    stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
+    renderFlow();
+    expect((await screen.findByTestId("upload-zone-photo", {}, S)).getAttribute("src")).toContain("new.jpg");
+    expect(screen.getByRole("button", { name: "Replace" })).toBeTruthy();
+    expect(screen.queryByText("Drop a photo of yourself")).toBeNull();
   });
 
   it("an Overhype admitted after the page was left finishes the work shown by the page opened since", async () => {

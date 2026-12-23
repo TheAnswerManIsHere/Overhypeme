@@ -55,6 +55,18 @@ describe("unfinished work", () => {
     expect(two.open()?.data).toBe("two's");
   });
 
+  it("work opened from another tab stays that tab's, reopened or not, until this one keeps some of its own", async () => {
+    const one = await openTab();
+    const id = one.save(null, "one's")!;
+    const two = await openTab();
+    expect(two.open()).toEqual({ id, data: "one's", own: false });
+    expect(two.open()).toEqual({ id, data: "one's", own: false });
+    const theirs = two.save(null, "two's")!;
+    expect(two.open()).toEqual({ id: theirs, data: "two's", own: true });
+    two.finish(theirs);
+    expect(one.open()).toEqual({ id, data: "one's", own: true });
+  });
+
   it("lasts a day, then goes from the browser", async () => {
     vi.useFakeTimers({ now: 1_000_000 });
     const tab = await openTab();
@@ -103,8 +115,14 @@ describe("unfinished work", () => {
     later.save(null, "newer");
     bank.here((d) => d.adoptDrafts(noted));
     expect(bank.open()?.data).toBe("bought from");
+    expect(bank.open()?.own).toBe(true);
     later.here((d) => d.adoptDrafts(noted));
     expect(later.open()?.data).toBe("newer");
+    // One that had only looked at the newest takes the purchase's.
+    const looked = await openTab();
+    expect(looked.open()?.data).toBe("newer");
+    looked.here((d) => d.adoptDrafts(noted));
+    expect(looked.open()).toMatchObject({ data: "bought from", own: true });
   });
 
   it("forgetting the browser removes every account's", async () => {
