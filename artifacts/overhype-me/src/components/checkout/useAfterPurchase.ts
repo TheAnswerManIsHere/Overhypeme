@@ -12,6 +12,7 @@ import { trackUpgradeOnce } from "@/lib/analytics";
 import { hypiumArriving, readArrival } from "@/lib/hypiumArrival";
 import { pageNavigation } from "@/lib/navigation";
 import { adoptReturnedWork, forgetReturn } from "@/lib/purchaseMemory";
+import { noteCameBackTo } from "@/lib/writing";
 import type { Purchased } from "./checkoutFlow";
 
 const NOTICE_KEY = "overhype.purchaseNotice";
@@ -42,6 +43,7 @@ export function useAfterPurchase() {
     if (!at.from) { setLocation(at.otherwise, { replace: true }); return; }
     adoptReturnedWork(at.userId, at.attemptId);
     forgetReturn(at.userId, at.attemptId);
+    noteCameBackTo(at.from);
     if (refreshed) {
       announce(boughtWords(p));
       setLocation(at.from, { replace: true });

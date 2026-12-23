@@ -5,7 +5,7 @@
 import { assertPhotoMeetsMinimum } from "@/lib/photo-size";
 import { useReadOn } from "@/hooks/use-read-on";
 import { USABLE_PHOTOS_LINE, isKnownUnusable, type StoredPhoto } from "@/lib/usablePhotos";
-import { useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { Camera, Eraser, Loader2 } from "lucide-react";
@@ -16,6 +16,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { CLIENT_MAX_UPLOAD_BYTES, CLIENT_MAX_UPLOAD_MB, uploadUserImage } from "@/lib/image-upload";
 import { PROFILE_PICKER_ACCEPT, imageTypeOf, isProfilePhotoType } from "@/lib/image-types";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
+import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
+import { useRefusedPhoto } from "@/hooks/use-refused-photo";
+import { takeSpot } from "@/lib/leavingWork";
+import type { CropView } from "@/lib/photo-crop";
+import type { RefusedPhoto } from "@/lib/refusedPhotos";
 import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, canSendUnframed, chooseProfilePhoto, uploadUnframed } from "@/lib/profilePhotoChoice";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
@@ -164,6 +169,9 @@ export interface ProfilePhoto {
   /** Re-tags one of the member's uploads as their picture. */
   pick(objectPath: string): Promise<void>;
   remove(): Promise<void>;
+  /** A photo today's limit refused, waiting to be tried again, and the way back to it. */
+  waiting: RefusedPhoto | null;
+  reopen(photo: RefusedPhoto): void;
 }
 
 /** The picture's state and operations, shared by the photo card and the identity card's Add Photo. */
@@ -182,6 +190,35 @@ export function useProfilePhoto(): ProfilePhoto {
   const [uploadFailure, setUploadFailure] = useState<unknown>(null);
   const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // A photo today's limit refused, waiting with its framing (PLAN_UPGRADE_RETURN.md): back from its offer
+  // the editor opens on it as it was; otherwise the card offers it.
+  const held = useRefusedPhoto("profile");
+  const [framing, setFraming] = useState<CropView | null>(null);
+  const framed = useRef<CropView | null>(null);
+  const [cameBack, setCameBack] = useState(false);
+  // In an effect: a first render React discards would spend it.
+  useEffect(() => { if (takeSpot() === "photo") setCameBack(true); }, []);
+  const reopened = useRef(false);
+  /** The photo whose editor the page opened, not they: if it cannot be shown, it waits for them again. */
+  const byItself = useRef<File | null>(null);
+  useEffect(() => {
+    if (!cameBack || !held.waiting || reopened.current) return;
+    reopened.current = true;
+    if (imageTypeOf(held.waiting.file) !== "image/gif") { reopen(held.waiting); byItself.current = held.waiting.file; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it has been read
+  }, [cameBack, held.waiting]);
+  /** Its editor again, framed as it was; an animated one has no framing, so it is sent as it is. */
+  function reopen(photo: RefusedPhoto): void {
+    reopened.current = true;
+    byItself.current = null;
+    if (imageTypeOf(photo.file) === "image/gif") { void sendGif(photo.file); return; }
+    setError("");
+    setCropError("");
+    setCropRefused(false);
+    setFraming(photo.framing);
+    setCropFile(photo.file);
+  }
+
   // Each photo action takes a number; a size check that finishes after a newer
   // action (another file, a stored photo, Remove) is dropped (PR #2025, round 1).
   const latestAction = useRef(0);
@@ -221,6 +258,8 @@ export function useProfilePhoto(): ProfilePhoto {
     setUploading(true);
     try {
       const objectPath = await upload(file);
+      // It is in their photos now, whatever the check says of it.
+      held.forget();
       try {
         await setProfileImageFromUpload(objectPath, true);
       } finally {
@@ -264,18 +303,25 @@ export function useProfilePhoto(): ProfilePhoto {
     if (latestAction.current !== mine) return;
     // A GIF is sent verbatim so its animation is preserved; any other photo is
     // framed by the member in the crop editor first.
-    if (type === "image/gif") {
-      try {
-        await uploadAndSetPhoto(file);
-      } catch (err: unknown) {
-        setError(messageOf(err, PHOTO_UPLOAD_FAILED));
-        setUploadFailure(err);
-      }
-      return;
-    }
+    held.forget();
+    reopened.current = true;
+    if (type === "image/gif") { await sendGif(file); return; }
+    setFraming(null);
     setCropError("");
     setCropRefused(false);
     setCropFile(file);
+  }
+
+  async function sendGif(file: File): Promise<void> {
+    setError("");
+    setUploadFailure(null);
+    try {
+      await uploadAndSetPhoto(file);
+    } catch (err: unknown) {
+      setError(messageOf(err, PHOTO_UPLOAD_FAILED));
+      setUploadFailure(err);
+      held.refused(err, file);
+    }
   }
 
   /** The framed square from the crop editor (which has already refused it if a pause began while framing), saved. */
@@ -290,11 +336,13 @@ export function useProfilePhoto(): ProfilePhoto {
       setCropError(messageOf(err, PHOTO_UPLOAD_FAILED));
       setCropRefused(err instanceof ProfilePhotoRefusedError);
       setUploadFailure(err);
+      if (cropFile) held.refused(err, cropFile, framed.current);
     }
   }
 
   /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
   async function handleUndecodable(file: File) {
+    if (byItself.current === file) { byItself.current = null; setCropFile(null); return; }
     if (!canSendUnframed(file)) {
       setCropFile(null);
       setError("Could not process that image. Try another one.");
@@ -306,6 +354,7 @@ export function useProfilePhoto(): ProfilePhoto {
     } catch (err: unknown) {
       setError(messageOf(err, PHOTO_UPLOAD_FAILED));
       setUploadFailure(err);
+      held.refused(err, file);
     } finally {
       setCropFile(null);
     }
@@ -383,6 +432,8 @@ export function useProfilePhoto(): ProfilePhoto {
             <PhotoCropEditor
               file={cropFile}
               onConfirm={handleCropConfirm}
+              startAt={framing}
+              onFramed={(v) => { framed.current = v; }}
               onCancel={() => setCropFile(null)}
               onDecodeError={() => void handleUndecodable(cropFile)}
               busy={uploading}
@@ -400,7 +451,7 @@ export function useProfilePhoto(): ProfilePhoto {
   );
 
   const busyLabel = checking ? CHECKING_PHOTO_LABEL : "Saving…";
-  return { choose: () => fileInputRef.current?.click(), uploading, busyLabel, error, refused, uploadFailure, inputs, pick, remove };
+  return { choose: () => fileInputRef.current?.click(), uploading, busyLabel, error, refused, uploadFailure, inputs, pick, remove, waiting: cropFile || uploading ? null : held.waiting, reopen };
 }
 
 /** The You group's picture card: the picture itself, change or remove it, and the uploads to pick from. */
@@ -486,6 +537,7 @@ export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhot
           )}
           {photo.error && <p className="text-xs text-destructive mt-2" role="alert" data-testid="profile-photo-error">{photo.error}</p>}
           {photo.error && <LimitOffer failure={photo.uploadFailure} className="mt-2 text-xs" />}
+          <RefusedPhotoRetry photo={photo.waiting} onRetry={photo.reopen} className="mt-2" />
         </div>
       </div>
       <PausedWhenReadOnly className="w-full">

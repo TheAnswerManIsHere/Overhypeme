@@ -15,11 +15,12 @@ import { useReadOnly } from "@/hooks/use-read-only";
 import { resendVerification } from "@/lib/resendVerification";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { useVerifiedElsewhere, type WaitingAccount } from "@/hooks/use-verified-elsewhere";
+import { writingWaitsHere } from "@/lib/writing";
 import { SIGN_IN_PATH } from "@/lib/safe-return-to";
 
 export default function CheckEmail() {
   const [, setLocation] = useLocation();
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, user, refreshUser } = useAuth();
   const signOut = useSignOut();
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [resendError, setResendError] = useState("");
@@ -28,6 +29,8 @@ export default function CheckEmail() {
   const [linkError, setLinkError] = useState("");
   const linkRequested = useRef(false);
 
+  // Private writing stays in the tab it was started in (Q1: 1 of PLAN_UPGRADE_RETURN.md), so this one is worth keeping.
+  const [writingWaits] = useState(writingWaitsHere);
   const returnTo = typeof window === "undefined" ? "/" : returnToFromSearch(window.location.search);
 
   // The account this window opened with, once it is known to be waiting. From
@@ -87,7 +90,12 @@ export default function CheckEmail() {
     setContinueFailed(false);
     const now = await check();
     // A full load, so set-up starts from the account as it stands now.
-    if (now === "verified") window.location.assign(`/onboard?returnTo=${encodeURIComponent(returnTo)}`);
+    const setUp = `/onboard?returnTo=${encodeURIComponent(returnTo)}`;
+    if (now === "verified" && writingWaits) {
+      // The writing is this tab's: carried on without loading the page again.
+      await refreshUser();
+      setLocation(setUp);
+    } else if (now === "verified") window.location.assign(setUp);
     else if (now === null) setContinueFailed(true);
   }
 
@@ -108,7 +116,7 @@ export default function CheckEmail() {
           {wait === "verified" ? (
             <>
               <h1 className="text-3xl font-display uppercase tracking-tight text-foreground">You're verified</h1>
-              <p className="text-muted-foreground text-sm">Carry on in the window that just opened. You can close this one.</p>
+              <p className="text-muted-foreground text-sm">{writingWaits ? "Keep this tab open: what you were writing is in it. Continue here to finish it." : "Carry on in the window that just opened. You can close this one."}</p>
               <Button variant="outline" className="w-full" onClick={() => void continueHere()}>Continue here</Button>
               {continueFailed && (
                 <p className="text-destructive text-sm font-medium" role="alert">We couldn't reach Overhype.me. Try again in a moment.</p>
@@ -147,7 +155,7 @@ export default function CheckEmail() {
           </p>
         ) : (
           <p className="text-muted-foreground text-sm">
-            We've sent a link to {address}. Click it to verify your email. You can close this window.
+            We've sent a link to {address}. Click it to verify your email. {writingWaits ? "Keep this tab open: what you were writing is in it." : "You can close this window."}
           </p>
         )}
 

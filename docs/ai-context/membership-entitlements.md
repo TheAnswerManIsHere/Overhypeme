@@ -926,6 +926,36 @@ no `from`, and ends as it always did: a membership on Profile, a pack on Pricing
   absent when nothing is due or the grant could not be read, and the page never takes that as
   outstanding. While it is outstanding the Overhype page says so and offers nothing more to buy.
 
+### What was being done comes back too
+
+- **The two making pages' unfinished work:** [`meme-and-video-studio.md`](./meme-and-video-studio.md).
+- **Words being written** are kept for a day under the account writing them (`src/lib/writing.ts`, `use-writing.ts`):
+  facts and comments in the browser, everything private (support, reports, counter-notices, Profile's fields) in its own tab
+  (Q1: 1). They are saved as they are typed and again on leaving. Written signed out, they follow the writer only through a
+  sign-in that leads back to the same page, until they leave that page. There they open in place of an unfinished one the
+  account already had, which comes back once the newer is sent, within its own day. A second tab that a purchase finishes in is told which tab holds the
+  writing, never what it says, and "Check your email" asks for the first tab to be kept open. No password or
+  challenge is kept. A counter-notice's one-use token is held on its own, in the
+  tab only, while the member is on the way through Pricing, a checkout or a sign-in; on any other page it is gone
+  (`use-held-link-token.ts`).
+- **Each fact has one unsent comment,** whether it is opened from a card or on the fact's page, and the page draws one box
+  for it. The fact page is built afresh for each fact, so going straight between two carries nothing across.
+- **A comment opened from a card** opens again on that card; on the Facts page its fact comes first when the list no longer
+  holds it (`src/contexts/leftCard.ts`).
+- **A photo today's upload limit refused** is kept with its framing in the browser's on-device database
+  (`src/lib/refusedPhotos.ts`), per account, form and tab (a tab with none of its own is offered the newest), until it uploads, another is chosen, a day passes or the member signs
+  out. It is never tried by itself. Set-up's photo step comes back through `photo=waiting` in its address.
+- **Leaving for Pricing** (`src/lib/leavingWork.ts`) saves everything open first and asks before anything the device
+  refuses to keep is lost. Profile's own question then covers only a typed password.
+- **An open page belongs to the last account known on it.** Another account found signed in, from another tab, is never
+  published there: the auth provider loads the page afresh, and each form saves its last words as the first account's as it
+  goes. A session that lapses changes nothing: the words stay, and are kept as that account's (`use-writer.ts`). Where
+  nobody was signed in, words on an open page become whoever signs in's.
+- **What is sent or thrown away takes only itself.** Two tabs on one comment or fact each get their own words back.
+- **Signing out** removes all of it, for every account in the browser (`useForgetThisBrowser`). Keeping stops first, for
+  good, so nothing waiting puts any of it back, and the browser's other tabs are told to do the same
+  (`src/lib/keeping.ts`).
+
 ## A second membership is refused at checkout
 
 Launch Phase 10, increment 3. `POST /stripe/checkout` asks Stripe, not our rows, whether the customer

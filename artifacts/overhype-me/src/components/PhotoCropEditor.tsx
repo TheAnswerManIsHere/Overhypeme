@@ -39,6 +39,10 @@ export interface PhotoCropEditorProps {
    * cancels instead, checked after the JPEG is encoded, immediately before handing it over.
    */
   onConfirm: (cropped: File) => void;
+  /** Open framed like this: a photo brought back as its member had framed it. */
+  startAt?: CropView | null;
+  /** The framing being confirmed, just before `onConfirm`. */
+  onFramed?: (view: CropView) => void;
   /** "Pick a different one" / cancel, and a confirm refused by a pause — nothing is uploaded. */
   onCancel: () => void;
   /** Called when the picked file cannot be decoded; the parent shows its message. */
@@ -62,6 +66,8 @@ export interface PhotoCropEditorProps {
 export function PhotoCropEditor({
   file,
   onConfirm,
+  startAt = null,
+  onFramed,
   onCancel,
   onDecodeError,
   busy = false,
@@ -80,6 +86,8 @@ export function PhotoCropEditor({
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   // The file whose work may still publish; a replaced or cancelled file's late result is dropped.
   const liveFile = useRef<File | null>(file);
+  const startAtRef = useRef(startAt);
+  startAtRef.current = startAt;
   const decodeErrorRef = useRef(onDecodeError);
   decodeErrorRef.current = onDecodeError;
 
@@ -94,7 +102,9 @@ export function PhotoCropEditor({
         if (stale) return;
         setSnapshot(decoded.snapshot);
         setOriginal({ original: decoded.original, originalSize: decoded.originalSize });
-        setView(defaultView({ width: decoded.snapshot.width, height: decoded.snapshot.height }));
+        const size = { width: decoded.snapshot.width, height: decoded.snapshot.height };
+        const start = startAtRef.current;
+        setView(start ? clampView({ ...size, maxZoom: maxZoomFor(decoded.originalSize) }, start) : defaultView(size));
       },
       () => {
         if (!stale) decodeErrorRef.current();
@@ -223,6 +233,7 @@ export function PhotoCropEditor({
         onCancel();
         return;
       }
+      onFramed?.(view);
       onConfirm(cropped);
     } catch {
       if (liveFile.current === forFile) decodeErrorRef.current();
