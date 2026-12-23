@@ -47,12 +47,12 @@ describe("test-harness isolation", () => {
     assert.deepEqual(offenders, []);
   });
 
-  it("only the launcher calls the email transport installer", () => {
+  it("only the launchers' harness modules call the email transport installer", () => {
     const callers = files
       .filter((f) => f.text.includes("installEmailTransportForTestHarness"))
       .map((f) => f.rel)
       .sort();
-    assert.deepEqual(callers, ["lib/email.ts", "testing/productionModeLauncher.ts"]);
+    assert.deepEqual(callers, ["lib/email.ts", "testing/acceptance/purchaseControls.ts", "testing/productionModeLauncher.ts"]);
   });
 
   it("the deployment build has a single entry, index.ts", () => {

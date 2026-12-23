@@ -461,6 +461,12 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
         // A first-time visitor meets the welcome screen, with the live #1 fact (Issue #1731).
         await expect(page.getByTestId("welcome-screen").first(), "PR425 R1: / should render the welcome screen for a first-time logged-out visitor").toBeVisible({ timeout: 20_000 });
         await expect(page.getByPlaceholder("Enter your password"), "PR425 R1: / should not put a sign-in wall in front of a logged-out visitor").toHaveCount(0);
+        await api.settled();
+        expect(new URL(page.url()).pathname, "PR308 step 1: / should stay on its own address behind the welcome screen").toBe("/");
+        // Leaving it loads the Facts page, whose bare address opens a tab (Issue #1616): G.O.A.T on this stack, where nothing is hot.
+        await page.getByRole("button", { name: "Just look around" }).click();
+        await expect(page.getByTestId("fact-list"), "PR425 R1: / should open the Facts page once the visitor leaves the welcome screen").toBeVisible({ timeout: 20_000 });
+        await page.waitForURL((u) => u.pathname === "/goat");
       }
       await expect
         .poll(async () => (await page.locator("body").innerText()).trim().length, { message: `${path} rendered no content` })
@@ -470,7 +476,6 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       expect(api.failed(), `PR308 step 1: no API call made while loading ${path} should fail`).toEqual([]);
       expect(api.pageErrors(), `PR308 step 1: loading ${path} should raise no page error`).toEqual([]);
       expect(api.consoleErrors(), `PR308 step 1: loading ${path} should log no console error from the app`).toEqual([]);
-      // The bare Facts address opens a tab (Issue #1616): G.O.A.T on this stack, where nothing is hot.
       expect(new URL(page.url()).pathname, `PR308 step 1: ${path} should stay on its own address`).toBe(path === "/" ? "/goat" : path);
     }
   });
