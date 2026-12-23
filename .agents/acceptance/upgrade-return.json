@@ -4,7 +4,7 @@
   "digests": [
     "07789223a7d72508418d009f9650b2930dcc92cfd385cae0595f8d0a3c445f50"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts"
   ],
@@ -109,7 +109,7 @@
     },
     "PI-6": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
@@ -139,7 +139,7 @@
     },
     "PI-7": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
@@ -149,7 +149,7 @@
     },
     "PI-8": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
@@ -167,7 +167,7 @@
     },
     "PI-9": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
