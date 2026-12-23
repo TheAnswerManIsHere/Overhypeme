@@ -16,9 +16,11 @@ interface Props {
   onUploadStart?: () => void;
   /** Allow uploading a replacement when an image is already selected. */
   allowReplace?: boolean;
+  /** The new photo already in use, when this was opened again since it was uploaded: shown until another is sent. */
+  storedUrl?: string | null;
 }
 
-export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true }: Props) {
+export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true, storedUrl = null }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { status, error, image, upload, reset, failure } = useUploadModeration();
@@ -74,7 +76,16 @@ export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true 
         onChange={onChange}
       />
 
-      {status === "idle" && !image && (
+      {status === "idle" && !image && storedUrl && (
+        <div className="flex flex-col items-center gap-3">
+          <img src={storedUrl} alt="Your new photo" className="max-h-48 rounded-md border border-border" data-testid="upload-zone-photo" />
+          {allowReplace && (
+            <PausedWhenReadOnly><Button type="button" variant="secondary" onClick={() => inputRef.current?.click()}>Replace</Button></PausedWhenReadOnly>
+          )}
+        </div>
+      )}
+
+      {status === "idle" && !image && !storedUrl && (
         <div className="space-y-3">
           <p className="font-display text-lg uppercase">Drop a photo of yourself</p>
           <p className="text-sm text-muted-foreground">We need to see a face. JPEG, PNG, WebP, or HEIC. Up to 15 MB.</p>

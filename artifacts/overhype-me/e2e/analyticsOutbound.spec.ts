@@ -141,6 +141,14 @@ test("analytics send route patterns and funnel events, never a name, a search or
   await page.goto(`/facts/1?displayName=${NAME}&pronouns=she%2Fher&utm_source=newsletter&utm_campaign=launch-week&utm_term=${NAME}%20Tester`);
   await expect(page.getByTestId("analytics-notice"), "a fresh browser sees the notice").toBeVisible();
   await expect.poll(pageViews, { timeout: 15_000 }).toBe(1);
+  // Google holds an event for up to five seconds to batch it, and sends what is
+  // left as the page unloads, where this capture cannot see it: wait for the
+  // landing's own event before leaving. (No script on this runner: nothing to wait for.)
+  await expect.poll(googleScript, { timeout: 20_000 }).not.toBe("pending");
+  const googleOnWire = googleScript() === "loaded";
+  if (googleOnWire) {
+    await expect.poll(() => gaWire.some((h) => h.get("en") === "personalise"), { timeout: 20_000 }).toBe(true);
+  }
   await page.goto(`/search?q=${SEARCH_WORD}`);
   await spa(page, "/pricing");
   await page.goBack();
@@ -156,8 +164,6 @@ test("analytics send route patterns and funnel events, never a name, a search or
 
   // The wire check can see Google's hits at all (Google's real script loads
   // here), so the absence checks below are not passing on an empty capture.
-  await expect.poll(googleScript, { timeout: 20_000 }).not.toBe("pending");
-  const googleOnWire = googleScript() === "loaded";
   if (!googleOnWire) {
     const message = "Google's script (googletagmanager.com) could not load on this runner, so the checks that read Google's own hits off the wire were skipped. The command queue the app feeds Google was still checked.";
     test.info().annotations.push({ type: "skipped: Google's hits on the wire", description: message });
@@ -179,7 +185,6 @@ test("analytics send route patterns and funnel events, never a name, a search or
   // counted once, on landing, filed under the landing page's pattern. Saving a
   // name later through the name tag on /pricing (reached in-app) counts nothing.
   if (googleOnWire) {
-    await expect.poll(() => gaWire.some((h) => h.get("en") === "personalise"), { timeout: 20_000 }).toBe(true);
     const personaliseHit = gaWire.find((h) => h.get("en") === "personalise")!;
     expect(personaliseHit.get("dt"), "GA4 files the link's personalise under the landing page").toBe("/facts/:id");
     expect(personaliseHit.get("dl")).toMatch(/\/facts\/:id(\?utm_source=newsletter&utm_campaign=launch-week)?$/);
