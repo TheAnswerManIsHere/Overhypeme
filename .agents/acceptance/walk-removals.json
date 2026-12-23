@@ -4,7 +4,7 @@
   "digests": [
     "844bfde6465c723d311869514372796b9e59acd0188f25730c3b796b5567d27a"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
   ],
@@ -49,7 +49,7 @@
     },
     "PI-4": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkOldPictures.spec.ts",
@@ -59,7 +59,7 @@
     },
     "PI-5": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkOldPictures.spec.ts",

@@ -13,6 +13,16 @@
 
 ---
 
+### 2026-12-23 · The old AI pictures leave the site and are kept in an archive folder (W24, Issue #1566; Q3)
+
+- **Decision:** the pictures made by the styling launch Phase 4 retired (`user_ai_images` types `reference` and `generic`) leave the dev site and overhype.me, with the Library's "AI Reference Backgrounds" section. They were to be deleted for good. Asked for the go-ahead, David said: *"I'd actually like to keep these for posterity. Please move them into an archive folder that we can easily offload from production to some other storage once we're ready."* So every one is first copied into the private folder `_archive/old-ai-pictures/` and checked.
+- **What also stays in place:** any picture a meme names, whatever the meme's state, a retired or deleted one included. It is that meme's: its owner can no longer list, open, delete or restore it. Also any that is an ordinary upload, a profile picture or a report's evidence.
+- **On Claude's recommendation:** those few are copied too, so the folder is the whole set; a manifest says what each file was.
+- **Accepted:** the rows cannot be brought back, though the manifest keeps what they said. Account deletion does not reach the archive; the manifest names each picture's owner, so it can be done by hand. The unread old fact gallery lists (`facts.ai_meme_images`), and files only they name, are left as they are.
+- **Also removed:** the settings row of the retired "no CAPTCHA when you comment" perk (W32).
+- **Reference:** [`PLAN_WALK_REMOVALS.md`](../plans/PLAN_WALK_REMOVALS.md), which this entry wins over where it says the pictures are deleted for good; migration `0248_old_ai_pictures`; `artifacts/api-server/src/lib/pictureArchive.ts`; [`media-backup-and-restore.md`](../engineering/media-backup-and-restore.md), *The archive folder*.
+- **Revisit if:** the archive moves to other storage, a member in it asks for their pictures to go, or the unread gallery column is dropped.
+
 ### 2026-12-23 · The drawing screen plays five live animations with generated music, and what the recordings' terms allow (Issue #2046)
 
 - **Decision:** the drawing screen's progress animation is one of five live WebGL shows (`vessel`, `star`, `hero`, `honey`, `forge`), each with tilt, touch, vibration and its own music. They replaced the eight older ones. David accepted all five after five lab versions. Play is a toy with hidden rewards: it never keeps score and never seems to speed the picture up.
