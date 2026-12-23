@@ -14,7 +14,7 @@ import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, mem
 import { requireAdmin } from "./admin";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
-import { referenceFor } from "../lib/reports/mail";
+import { referenceFor } from "../lib/reports/reference";
 import { openReportCounts } from "../lib/reports/counts";
 import { originalPaths } from "../lib/reports/targets";
 import { someoneElseOf } from "../lib/reports/someoneElse";
