@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isInertPath, needsHeavyJobs } from "../classify-ci-paths.mjs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { READ_BY_SUITES, isInertPath, needsHeavyJobs } from "../classify-ci-paths.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 test("docs, .agents, .claude, and top-level prose are inert", () => {
   assert.equal(isInertPath("docs/ai-context/decisions.md"), true);
@@ -37,6 +43,39 @@ test("the generated admin field reference is heavy despite living in docs/", () 
   assert.equal(isInertPath("docs/ADMIN_FIELD_REFERENCE_notes.md"), true);
 });
 
+test("the documents the suites read are heavy", () => {
+  for (const p of ["docs/legal/privacy.md", "docs/plans/gag-prompt-LOCKED.md", "docs/ai-context/dev-site.md"]) assert.equal(isInertPath(p), false, p);
+  assert.equal(isInertPath("docs/plans/PLAN_CI_SPEED.md"), true);
+  for (const p of READ_BY_SUITES) assert.ok(existsSync(join(ROOT, p)), `${p} no longer exists: remove it from READ_BY_SUITES`);
+});
+
+test("every document a suite's test file reads is heavy", () => {
+  // Confirmations: the suites read them only in fixture repositories; the real
+  // ones are Build's to check. The manual: see READ_BY_SUITES.
+  const elsewhere = (p) => ["docs/doc-coverage", "docs/doc-coverage/confirmed", "docs/doc-coverage/coverage.lock.json"].includes(p) || /^docs\/manual(\/|$)/.test(p);
+  const files = execFileSync("git", ["ls-files", "artifacts", "lib"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+    .split("\n").filter((f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f));
+  assert.ok(files.length > 500, "the suites' test files were found");
+  const missed = [];
+  let found = 0;
+  for (const f of files) {
+    for (const line of readFileSync(join(ROOT, f), "utf8").split("\n")) {
+      if (!/\b(readFile|readFileSync|readdir|readdirSync|resolve|join|URL)\(/.test(line)) continue;
+      // A path in one string, or in pieces: "docs", "manual", "help".
+      const named = [...line.matchAll(/["'`](?:\.\.?\/)*(docs\/[\w./-]+)/g)].map((m) => m[1]);
+      for (const m of line.matchAll(/["']docs["']((?:,\s*["'][\w.-]+["'])+)/g)) named.push(["docs", ...[...m[1].matchAll(/["']([\w.-]+)["']/g)].map((x) => x[1])].join("/"));
+      for (const p of named) {
+        const path = p.replace(/\/$/, "");
+        if (!existsSync(join(ROOT, path)) || elsewhere(path)) continue;
+        found += 1;
+        if (isInertPath(path) && isInertPath(`${path}/`)) missed.push(`${f} reads ${path}`);
+      }
+    }
+  }
+  assert.ok(found >= 5, `the scan still recognises how tests read documents (found ${found})`);
+  assert.deepEqual([...new Set(missed)], [], "add each to READ_BY_SUITES in scripts/classify-ci-paths.mjs");
+});
+
 test("the acceptance manifests are heavy despite living in .agents/", () => {
   // The review gate owes a PR that changes a manifest the head's acceptance
   // results, which only the acceptance shard of E2E Smoke writes (KITT #370).
@@ -69,4 +108,14 @@ test("an empty change list fails safe to the full suite", () => {
   // An empty list means the file-listing API call failed or returned
   // nothing — "unknown" must never classify as "skippable."
   assert.equal(needsHeavyJobs([]), true);
+});
+
+test("only an explicit run-heavy=false skips the heavy jobs", () => {
+  // A classifier that succeeds and says nothing, or something else, must run
+  // everything: a skipped required job reports success.
+  const workflow = readFileSync(join(ROOT, ".github/workflows/build.yml"), "utf8");
+  const jobs = workflow.match(/^ {4}if: \$\{\{ !cancelled\(\) && \(needs\.changes\.result != 'success' \|\| .*$/gm) ?? [];
+  assert.equal(jobs.length, 3);
+  for (const line of jobs) assert.match(line, /needs\.changes\.outputs\.run-heavy != 'false'\) \}\}$/);
+  assert.match(workflow, /\[ "\$RUN_HEAVY" = "false" \] && \[ "\$SHARDS" = "skipped" \]/);
 });

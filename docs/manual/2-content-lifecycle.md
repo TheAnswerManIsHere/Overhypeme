@@ -50,7 +50,11 @@ blocking** one. Clicking Preview sends the draft through a [grammar pass](../ai-
 resolves the fact's `{NAME}` and pronoun [placeholders](../ai-context/glossary.md#personalization-tokens) into a preview across
 example names and [pronoun sets](../ai-context/glossary.md#pronoun-set), so the submitter can catch an awkward
 conjugation before sending it in. A fact whose words don't change with the pronouns, verbs
-included, shows one example with somebody else's name instead, and nothing about grammar.
+included, shows one example instead, always about David Franklin. The step says in plain
+words what was done: the name they wrote was found and swapped as a test, so the fact works
+for any name. It marks every swapped word, and shows what they wrote above the examples
+while that is certain to be what made them. When no name was found it says so, and
+they can still submit.
 A failed pass leaves the submitter on
 Write with an error rather than letting them continue; only a successful one
 reaches Preview.

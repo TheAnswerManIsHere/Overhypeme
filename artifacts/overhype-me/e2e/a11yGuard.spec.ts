@@ -123,23 +123,34 @@ test.describe("accessibility guard: baseline", () => {
   });
 
   test("the baseline only shrinks: no entry is added after the guard landed", () => {
-    const base = baselineOnMain();
+    const base = baselineBefore();
     test.skip(base === "absent", "main has no baseline yet: this is the change that introduces it");
     const grown = added(base as BaselineEntry[], readBaseline());
     expect(grown.map(keyOf), "fix these instead of baselining them").toEqual([]);
   });
 });
 
-/** The baseline as `main` has it, fetched fresh; "absent" before the guard lands on main. */
-function baselineOnMain(): BaselineEntry[] | "absent" {
+/**
+ * The baseline this change started from; "absent" before the guard lands on main.
+ * CI checks out a merge commit (a pull request) or a squash commit (`main`), and
+ * its first parent is `main` as this change met it. `main`'s newest commit is the
+ * wrong one: a later pull request that shrinks the baseline would make every run
+ * still going look as if it had grown it. A local run has no such commit, and
+ * compares with where its branch left `main`.
+ */
+function baselineBefore(): BaselineEntry[] | "absent" {
   const rel = path.relative(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(), BASELINE_PATH);
-  execFileSync("git", ["fetch", "--quiet", "--depth=1", "origin", "main"], { stdio: "ignore" });
-  try {
-    const text = execFileSync("git", ["show", `FETCH_HEAD:${rel}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    return (JSON.parse(text) as { entries: BaselineEntry[] }).entries;
-  } catch {
-    return "absent";
+  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  let before: string;
+  if (process.env["CI"]) {
+    // The checkout is shallow, so its parent is named in the commit but not yet here.
+    before = /^parent (\S+)$/m.exec(git("cat-file", "-p", "HEAD"))![1]!;
+    git("fetch", "--quiet", "--depth=1", "origin", before);
+  } else {
+    before = git("merge-base", "origin/main", "HEAD").trim();
   }
+  if (!git("ls-tree", "--name-only", "--full-tree", before, "--", rel).trim()) return "absent";
+  return (JSON.parse(git("show", `${before}:${rel}`)) as { entries: BaselineEntry[] }).entries;
 }
 
 // ── The scans ───────────────────────────────────────────────────────────────

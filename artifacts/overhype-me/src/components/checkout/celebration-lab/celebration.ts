@@ -11,11 +11,13 @@ import { forge } from "./forge";
 import { breakName, FACE } from "./lettering";
 import type { Device, Direction, Purchase } from "./purchase";
 import { reaction } from "./reaction";
+import { crowd } from "./crowd";
+import { sky } from "./sky";
 import type { Scene, SceneContext } from "./scene";
 import { createFlashLimit, createTimeline, LEGENDARY, PACK } from "./timeline";
 
-const SCENES: Record<Direction, (c: SceneContext) => Scene> = { entrance, forge, reaction };
-const INVITE: Record<Direction, string> = { entrance: "Tap for sound. Drag the light.", forge: "Tap to strike, with sound.", reaction: "Tap to scatter them, with sound." };
+const SCENES: Record<Direction, (c: SceneContext) => Scene> = { entrance, forge, reaction, sky, crowd };
+const INVITE: Record<Direction, string> = { entrance: "Tap for sound. Drag the light.", forge: "Tap to strike, with sound.", reaction: "Tap to scatter them, with sound.", sky: "Tap or stroke the stars, with sound.", crowd: "Tap to make them roar." };
 /** Under this for half a second, after a quarter of a second to settle, and it draws less. */
 const SLOW_FPS = 24;
 /** The first tap waits this long for its sound before its effect goes ahead without. */
@@ -138,8 +140,8 @@ export function celebrate({ direction, purchase, name, device, onClosed }: Optio
     const at = timeline.finaleAt;
     if (at !== null && was === null) root.dataset["finale"] = timeline.t.toFixed(2);
     root.dataset["sound"] = sound.state;
-    invite.textContent = purchase.legendary && timeline.ready ? "Now!" : inviting;
-    invite.classList.toggle("now", purchase.legendary && timeline.ready);
+    invite.textContent = timeline.ready ? "Now!" : inviting;
+    invite.classList.toggle("now", timeline.ready);
     invite.hidden = at !== null || (tapped && !timeline.ready);
     if (scene) {
       scene.frame({ t: timeline.t, dt, after: at === null ? null : timeline.t - at, finale: at !== null && was === null, input: seen, taps: now_.map((p) => [(p.x - 0.5) * 2 * half[0], (0.5 - p.y) * 2 * half[1]]) });

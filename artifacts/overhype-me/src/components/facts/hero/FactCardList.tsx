@@ -8,11 +8,19 @@ import { HeroFactCard } from "./HeroFactCard";
 import { useHeroPictures } from "./heroPictures";
 import { bottomNavHeight, topBarsHeight } from "@/lib/pageBars";
 import { pageZoomed } from "@/lib/pageZoom";
+import { OneAtATimeList } from "../one-at-a-time/OneAtATimeList";
+import { useOneFactTrial } from "../one-at-a-time/trial";
 
 /** The gap a card keeps from the page's fixed bars on a short screen. */
 const BAR_GAP_PX = 8;
 
-export function FactCardList({ facts }: { facts: readonly FactSummary[] }) {
+/** `trialList`: one of the four lists the one-fact-at-a-time prototype may take over (Issue #2202). */
+export function FactCardList({ facts, trialList = false }: { facts: readonly FactSummary[]; trialList?: boolean }) {
+  const trial = useOneFactTrial();
+  return trial && trialList ? <OneAtATimeList facts={facts} /> : <ScrollingList facts={facts} />;
+}
+
+function ScrollingList({ facts }: { facts: readonly FactSummary[] }) {
   const listRef = useRef<HTMLDivElement>(null);
   const pictures = useHeroPictures(facts.map((f) => f.id));
 
