@@ -681,21 +681,22 @@ export default function SubmitFact() {
                 </div>
               )}
 
-              <div className="flex gap-3">
+              {/* Side by side while both labels fit on one line, else stacked (W31, Issue #1566). */}
+              <div className="flex flex-wrap gap-3">
                 <Button
                   type="button"
                   variant="outline"
                   size="lg"
-                  className="flex-1"
+                  className="flex-auto whitespace-nowrap"
                   onClick={() => { setStep("write"); setTokenizeError(""); clearDuplicate(); setOnboardingRequired(false); setError(""); }}
                 >
                   <ChevronLeft className="w-4 h-4 mr-1" /> Edit
                 </Button>
-                <PausedWhenReadOnly className="flex-1">
+                <PausedWhenReadOnly className="flex-auto">
                 <Button
                   type="submit"
                   size="lg"
-                  className="flex-1 text-lg font-bold"
+                  className="flex-auto whitespace-nowrap text-lg font-bold"
                   disabled={!template.trim() || !!templateGrammarError || submitting || !!identicalShown}
                   data-testid="submit-fact"
                 >

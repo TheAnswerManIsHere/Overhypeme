@@ -266,6 +266,17 @@
       "count": 1
     },
     {
+      "doc": "help/facts.md",
+      "section": "What are the Community and Mine tabs?",
+      "text": "Private",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/ui/PrivateLabel.tsx",
+      "channel": "text",
+      "count": 1,
+      "testid": "tile-private"
+    },
+    {
       "doc": "help/finding-facts.md",
       "section": "How do I search?",
       "text": "Load more",
@@ -408,6 +419,17 @@
       "render": "artifacts/overhype-me/src/pages/Library.tsx",
       "channel": "text",
       "count": 1
+    },
+    {
+      "doc": "help/finding-facts.md",
+      "section": "What's in my Library?",
+      "text": "Private",
+      "kind": "name",
+      "screen": "/library",
+      "render": "artifacts/overhype-me/src/components/ui/PrivateLabel.tsx",
+      "channel": "text",
+      "count": 1,
+      "testid": "tile-private"
     },
     {
       "doc": "help/finding-facts.md",

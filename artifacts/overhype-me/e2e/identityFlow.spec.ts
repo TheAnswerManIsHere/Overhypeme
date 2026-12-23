@@ -76,6 +76,21 @@ test.describe("Identity flow, Phase 1", () => {
     await expectNoSheet(page);
   });
 
+  // Walk items W1 and W27, Issue #1566.
+  test("Pricing, a creator's page and a creator who doesn't exist show first, with no sheet", async ({ page }) => {
+    await page.route("**/api/creators/**", (r) => r.fulfill({ status: 404, json: { error: "Not found" } }));
+    await page.route("**/api/creators/oldname", (r) => r.fulfill({ json: { redirectTo: "chuck" } }));
+    await page.route("**/api/creators/chuck", (r) => r.fulfill({ json: { creator: { handle: "chuck", displayName: "Chuck", avatarUrl: null, pronouns: null, memberSince: "2026-01-15T00:00:00Z", counts: { memes: 0, overhypes: 0, facts: 0 }, reactionsReceived: 0, isYou: false } } }));
+    for (const [path, testId] of [["/pricing", "pricing-offers"], ["/@chuck", "creator-page"], ["/@oldname", "creator-page"], ["/@nobodyhere", "creator-not-found"]] as const) {
+      await page.goto(path);
+      await expect(page.getByTestId(testId), path).toBeVisible();
+      await expectNoSheet(page);
+    }
+    // Moving on to an ordinary page still asks.
+    await page.evaluate(() => { window.history.pushState({}, "", "/search"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(sheet(page)).toBeVisible();
+  });
+
   test("a cold visitor on a tablet reaches the report form and the contact page with no sheet (#1547)", async ({ page }) => {
     await page.setViewportSize({ width: 820, height: 1180 });
     for (const path of ["/report", "/support"]) {

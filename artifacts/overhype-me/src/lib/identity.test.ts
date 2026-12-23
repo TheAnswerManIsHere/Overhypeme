@@ -31,11 +31,11 @@ function ask(over: Partial<IdentityDecisionInput>): boolean {
 }
 
 describe("isSuppressedPath", () => {
-  it.each(["/login", "/signup", "/signup?from=%2Fx", "/onboard", "/forgot-password", "/reset-password", "/verify-email", "/admin", "/admin/facts", "/login?x=1", "/account/deletion", "/account/deletion?scheduled=x", "/terms", "/privacy", "/copyright", "/guidelines", "/support", "/support?category=account", "/report", "/report?fact=1"])(
+  it.each(["/login", "/signup", "/signup?from=%2Fx", "/onboard", "/forgot-password", "/reset-password", "/verify-email", "/admin", "/admin/facts", "/login?x=1", "/account/deletion", "/account/deletion?scheduled=x", "/terms", "/privacy", "/copyright", "/guidelines", "/support", "/support?category=account", "/report", "/report?fact=1", "/pricing", "/pricing?pack=success"])(
     "suppresses %s",
     (p) => expect(isSuppressedPath(p)).toBe(true),
   );
-  it.each(["/", "/loginx", "/administrator", "/accounts", "/search", "/facts/1", "/profile", "/supporters", "/reports", "/reporting"])(
+  it.each(["/", "/loginx", "/administrator", "/accounts", "/search", "/facts/1", "/profile", "/supporters", "/reports", "/reporting", "/pricingx", "/@chuck"])(
     "does not suppress %s",
     (p) => expect(isSuppressedPath(p)).toBe(false),
   );
@@ -107,6 +107,26 @@ describe("shouldAskForIdentity", () => {
     expect(ask({ location: "/facts/7", landingLocation: "/facts/7", actionPending: true })).toBe(true);
     expect(ask({ location: "/facts/8", landingLocation: "/facts/7" })).toBe(true);
     expect(ask({ location: "/facts/7", landingLocation: "/facts/7", completeness: COMPLETE })).toBe(false);
+  });
+
+  // Walk items W1 and W27 (Issue #1566): a creator's page shows first however it was reached; an old handle
+  // moves to the current one, so an exception for the landing address alone would lapse on the way.
+  it("does not ask on a creator's page until the visitor acts there", () => {
+    for (const c of [NONE, NAME_ONLY]) {
+      expect(ask({ completeness: c, location: "/@chuck", landingLocation: "/@chuck" })).toBe(false);
+      expect(ask({ completeness: c, location: "/@chuck", landingLocation: "/@oldname", landingLapsed: true })).toBe(false);
+    }
+    expect(ask({ location: "/@chuck", landingLocation: "/@chuck", actionPending: true })).toBe(true);
+    // Only a creator's own address: what is under it, or merely contains an @, asks like any page.
+    for (const path of ["/@", "/@chuck/x", "/search/@chuck", "/chuck@home"]) {
+      expect(ask({ location: path, landingLocation: path })).toBe(true);
+    }
+  });
+
+  it("never asks on Pricing, even with a wait elsewhere", () => {
+    expect(ask({ completeness: NONE, location: "/pricing", landingLocation: "/pricing" })).toBe(false);
+    expect(ask({ completeness: NONE, location: "/pricing", landingLocation: "/search", landingLapsed: true })).toBe(false);
+    expect(ask({ auth: "signedIn", location: "/pricing", landingLocation: "/pricing", accountDisplayName: null, accountPronouns: null })).toBe(false);
   });
 
   it("asks once the visitor leaves the landing page", () => {

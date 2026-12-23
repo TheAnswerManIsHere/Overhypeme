@@ -18,7 +18,8 @@ vi.mock("@/lib/photo-size", async (importOriginal) => ({
 }));
 
 
-vi.mock("@/lib/image-upload", () => ({
+vi.mock("@/lib/image-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/image-upload")>()), 
   uploadUserImage: vi.fn(async () => ({ objectPath: "/objects/uploads/new.gif" })),
 }));
 vi.mock("@/lib/readOnlyNotice", () => ({ isReadOnlyNow: () => false, noteReadOnlyRefusal: vi.fn() }));
