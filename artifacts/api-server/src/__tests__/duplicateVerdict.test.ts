@@ -186,6 +186,17 @@ describe("the detector's verdict", () => {
     assert.equal(llmCalls, 0);
   });
 
+  it("a decimal point or a thousands comma inside a number is part of the wording (#1025)", async () => {
+    const same = async (a: string, b: string) => (await db.execute(sql`SELECT ${duplicateMatchText(a)} = ${duplicateMatchText(b)} AS same`)).rows[0]!["same"];
+    assert.equal(await same("{NAME} lifts 1.5 tons.", "{NAME} lifts 15 tons."), false);
+    assert.equal(await same("{NAME} lifts 1,5 tons", "{NAME} lifts 15 tons"), false);
+    assert.equal(await same("{NAME} lifts 1.2.3 tons", "{NAME} lifts 1.23 tons"), false, "each one between digits, single digits included");
+    assert.equal(await same("{NAME} lifts 1.5 tons.", "{name} lifts 1.5 tons!"), true);
+    assert.equal(await same("{NAME} won in 1999.", "{NAME} won in 1999"), true, "a full stop after a number is still punctuation");
+    assert.equal(await same("{NAME} counted 1, 2, 3.", "{NAME} counted 1 2 3"), true, "so is a comma in a list of them");
+    assert.equal(await same("{NAME} has .5 fear", "{NAME} has 5 fear"), true, "only between two digits");
+  });
+
   it("an exact match ignores case, whitespace and punctuation, with no embedding or AI call", async () => {
     const id = await fact(`{NAME} can hear sign-language, clearly! ${RUN}.`);
     const r = await check(`{name}   can hear signlanguage clearly ${RUN}`);

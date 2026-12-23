@@ -107,12 +107,12 @@ test("read-only mode grays out every action that saves, explains why, and gives 
 
     // Fresh load while paused: write controls grayed, with the explanation on hover; nothing navigates.
     await member.goto(`/facts/${FACT.id}`);
-    for (const control of ["MAKE A MEME OF THIS", "POST COMMENT"]) await expect(paused(member, control).first()).toBeVisible();
+    for (const control of ["MAKE A MEME", "POST COMMENT"]) await expect(paused(member, control).first()).toBeVisible();
     await expect(paused(member, "👍").first()).toBeVisible(); // the reaction row
-    await paused(member, "MAKE A MEME OF THIS").first().hover();
+    await paused(member, "MAKE A MEME").first().hover();
     await expect(member.getByTestId("read-only-explanation")).toHaveText(EXPLANATION);
     // A person can still tap it; the test forces the click Playwright would refuse on a disabled control.
-    await paused(member, "MAKE A MEME OF THIS").first().click({ force: true });
+    await paused(member, "MAKE A MEME").first().click({ force: true });
     await expect(member).toHaveURL(new RegExp(`/facts/${FACT.id}$`));
     // What stays usable: the share sheet opens.
     await member.getByTitle("Share").first().click();
@@ -271,7 +271,7 @@ test("read-only mode on a touch screen: a tap explains and does nothing else; si
     await seedIdentity(page, "David Franklin");
     await stubFactPage(page);
     await page.goto(`/facts/${FACT.id}`);
-    const make = paused(page, "MAKE A MEME OF THIS").first();
+    const make = paused(page, "MAKE A MEME").first();
     await make.tap({ force: true });
     await expect(page.getByTestId("read-only-explanation")).toHaveText(EXPLANATION);
     await expect(page).toHaveURL(new RegExp(`/facts/${FACT.id}$`));

@@ -6,12 +6,9 @@ import { normalizeHashtag } from "@workspace/api-zod";
 
 export type FactsFilter = { tags: string[]; q: string };
 
-/** At most this many tags count, as the server applies (routes/facts.ts). */
-const MAX_TAGS = 10;
-
-/** Tags as the catalogue stores them, each once, at most ten. */
+/** Tags as the catalogue stores them, each once; the server applies every one (routes/facts.ts). */
 function normalizeTags(raw: string[]): string[] {
-  return [...new Set(raw.map(normalizeHashtag).filter(Boolean))].slice(0, MAX_TAGS);
+  return [...new Set(raw.map(normalizeHashtag).filter(Boolean))];
 }
 
 export function readFactsFilter(search: string): FactsFilter {

@@ -1,3 +1,7 @@
+/**
+ * @purpose The table of taxonomy runs: one row per classifier call, failures included.
+ * @subsystem taxonomy-enrichment
+ */
 import { sql } from "drizzle-orm";
 import {
   pgTable, bigserial, bigint, integer, varchar, text, jsonb, timestamp, index, uniqueIndex, check,
