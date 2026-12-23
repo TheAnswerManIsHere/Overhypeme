@@ -41,6 +41,15 @@
  * customers, and skips a customer Stripe answers "no such customer" for,
  * logging it; any other error still fails the step. The rows it writes are the
  * library's own, through its own `fetchAndUpsert` and `upsertPaymentMethods`.
+ *
+ * A fourth adaptation keeps the library from remembering an account it failed
+ * to write (Issue #2166). `getAccountId` stores the account it read from Stripe
+ * BEFORE it writes that account's row. When the write failed, as it does while
+ * the `stripe` schema's migrations are still running, every later call answered
+ * from memory, the row was never written, and every mirror row failed its
+ * foreign key to `stripe.accounts` until a restart. Now a failed read or write
+ * is forgotten, so the next caller tries again, and callers that arrive during
+ * one share it, so none is handed an id whose row does not exist yet.
  */
 import { isStripeResourceMissing } from "./stripeApi";
 import { logger } from "./logger";
@@ -142,16 +151,49 @@ function scopePaymentMethodSync(sync: unknown): void {
   };
 }
 
+type AccountRead = {
+  cachedAccount: { id: string } | null;
+  getAccountId?: (...args: unknown[]) => Promise<string>;
+};
+
+/**
+ * Wrap the one method every caller, the library's own included, learns the
+ * account id from. Throws when the library has none, as the adaptations above do.
+ */
+function forgetUnwrittenAccount(sync: unknown): void {
+  const target = sync as AccountRead;
+  const original = target.getAccountId;
+  if (typeof original !== "function") {
+    throw new Error("Stripe mirror: getAccountId not found; the account adaptation cannot apply");
+  }
+  let running: Promise<string> | null = null;
+  target.getAccountId = (...args) => {
+    running ??= (async () => {
+      try {
+        return await original.apply(sync, args);
+      } catch (err) {
+        target.cachedAccount = null;
+        throw err;
+      } finally {
+        running = null;
+      }
+    })();
+    return running;
+  };
+}
+
 /**
  * Apply the adaptations to this instance: wrap the library's `invoice.upcoming`
- * handler, strip payment secrets from mirrored Checkout Sessions, and scope the
- * payment-method sync to the current account's customers that still exist. Returns
+ * handler, strip payment secrets from mirrored Checkout Sessions, scope the
+ * payment-method sync to the current account's customers that still exist, and
+ * forget an account whose row could not be written. Returns
  * true when the upcoming-invoice handler was present and wrapped; false when
  * the library no longer handles that event at all (then there is nothing to skip).
  */
 export function adaptStripeSync(sync: unknown): boolean {
   stripCheckoutSecrets(sync);
   scopePaymentMethodSync(sync);
+  forgetUnwrittenAccount(sync);
   const handlers = (sync as { eventHandlers?: Record<string, Handler> }).eventHandlers;
   const original = handlers?.[UPCOMING_INVOICE_EVENT];
   if (!handlers || typeof original !== "function") return false;
