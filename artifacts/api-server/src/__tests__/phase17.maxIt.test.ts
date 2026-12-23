@@ -19,6 +19,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
 
 import overhypesRouter from "../routes/overhypes.js";
+import memesRouter from "../routes/memes.js";
 import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { aiImageObjectPaths, contentRowOfObject, enlargedPathsSql } from "../lib/objectAccess.js";
@@ -660,6 +661,25 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       assert.equal((await sharp(small.body as Buffer).metadata()).width, SRC.width, "the screen-size picture is unchanged");
       await db.update(userAiImagesTable).set({ isPublic: false }).where(eq(userAiImagesTable.id, pic.id));
       assert.equal((await request(app(null)).get(`/api/overhypes/${pic.slug}/full`)).status, 404, "a private one's larger version is its audience's only");
+    });
+
+    it("a deleted one's full view is the larger file to its owner, until it can no longer be restored (#2022)", async () => {
+      const { id, pic } = await maxed();
+      await db.update(userAiImagesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(userAiImagesTable.id, pic.id));
+      const read = (userId: string, extra = {}) => request(buildTestApp({ kind: "authenticated", userId }, memesRouter)).get("/api/memes/ai-user/image")
+        .query({ storagePath: pic.storagePath, ...extra }).buffer(true)
+        .parse((res, cb) => { const c: Buffer[] = []; res.on("data", (d: Buffer) => c.push(d)); res.on("end", () => cb(null, Buffer.concat(c))); });
+      const full = await read(id, { full: "1" });
+      assert.equal(full.status, 200);
+      assert.equal((await sharp(full.body as Buffer).metadata()).width, SRC.width * enlargementFactor());
+      assert.match(String(full.headers["cache-control"]), /no-store/, "a restored picture can be maxed later, so its full view is never kept");
+      assert.equal((await sharp((await read(id)).body as Buffer).metadata()).width, SRC.width, "the tile's picture is unchanged");
+      assert.equal((await read(await member(), { full: "1" })).status, 403, "nobody else's");
+      await db.update(userAiImagesTable).set({ purgeAfter: new Date(Date.now() - 1000) }).where(eq(userAiImagesTable.id, pic.id));
+      assert.equal((await read(id, { full: "1" })).status, 403, "past its restore window");
+      const plain = await overhype(id);
+      const unmaxed = await request(buildTestApp({ kind: "authenticated", userId: id }, memesRouter)).get("/api/memes/ai-user/image").query({ storagePath: plain.storagePath, full: "1" });
+      assert.equal(unmaxed.status, 200, "one never maxed serves its own picture");
     });
 
     it("an unmaxed picture's full address serves the screen-size picture, never cached", async () => {
