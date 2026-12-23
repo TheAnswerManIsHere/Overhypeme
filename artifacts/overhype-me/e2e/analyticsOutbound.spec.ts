@@ -326,7 +326,7 @@ test("a submitted fact, a made meme and an upgrade each reach both vendors, file
   }
   await page.getByPlaceholder(/When David does pushups/).fill(TYPED);
   await page.getByRole("button", { name: /Preview/ }).click();
-  await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
+  await expect(page.getByTestId("submit-preview-intro")).toBeVisible();
   await page.getByRole("button", { name: /submit/i }).filter({ visible: true }).last().click();
   await expect.poll(() => stubbed.includes("submit-review"), { timeout: 15_000 }).toBe(true);
   await expectBothVendors("submit", "submit", "/submit");
