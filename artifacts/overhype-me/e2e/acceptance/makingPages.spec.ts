@@ -732,7 +732,10 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     }
     throw new Error(`Tab never reached ${what}`);
   };
-  const still = async (where: string) => expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && !(a.effect as KeyframeEffect | null)?.target?.closest?.(".animate-spin")).length), `${where}: nothing is moving`).toBe(0);
+  // With less motion asked for, a change of colour still counts as an animation, over in a hundredth of a millisecond. Moving is lasting long enough to see.
+  const still = async (where: string) => expect(await page.evaluate(() => document.getAnimations()
+    .filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) > 20 && !(a.effect as KeyframeEffect | null)?.target?.closest?.(".animate-spin"))
+    .map((a) => (a.effect as KeyframeEffect | null)?.target?.outerHTML.slice(0, 120))), `${where}: nothing is moving`).toEqual([]);
   await obligation("MNC-10", async () => {
     await open(page, memePage);
     const layouts = page.getByRole("radiogroup", { name: "Layout" });
