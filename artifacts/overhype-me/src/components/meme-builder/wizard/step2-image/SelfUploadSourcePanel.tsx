@@ -2,6 +2,7 @@ import { MyImagePicker } from "../../parts/MyImagePicker";
 import type { MyImageSource } from "../../types";
 
 interface Props {
+  factId: string;
   selected: MyImageSource | null;
   onSelect: (next: MyImageSource) => void;
   /** The picker's own default pick, as distinct from a tap; null when it must pick none. */
@@ -16,6 +17,6 @@ interface Props {
  * MyImagePicker (My photos / Upload new tabs). The user's profile photo is rendered as the first tile in "My photos"
  * with a PROFILE badge (task #507).
  */
-export function SelfUploadSourcePanel({ selected, onSelect, onAutoSelect, initialTab, onTabChange }: Props) {
-  return <MyImagePicker selected={selected} onSelect={onSelect} onAutoSelect={onAutoSelect} initialTab={initialTab} onTabChange={onTabChange} />;
+export function SelfUploadSourcePanel({ factId, selected, onSelect, onAutoSelect, initialTab, onTabChange }: Props) {
+  return <MyImagePicker photoFor={`meme.${factId}`} selected={selected} onSelect={onSelect} onAutoSelect={onAutoSelect} initialTab={initialTab} onTabChange={onTabChange} />;
 }

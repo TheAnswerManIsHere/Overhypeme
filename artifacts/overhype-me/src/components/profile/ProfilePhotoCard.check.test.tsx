@@ -10,6 +10,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ProfilePhotoCard, useProfilePhoto } from "./ProfilePhotoCard";
+
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
 // jsdom decodes no image: every picked photo here reads as one that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md).
 vi.mock("@/lib/photo-size", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/photo-size")>()),
