@@ -17,6 +17,9 @@
  *   once through the comparison transport and stores fal's request id before
  *   it polls, so nothing resubmits; a restart that finds a marker but no
  *   result fails as ambiguous rather than calling again.
+ * - **An item belongs to its newest reservation.** A retry admits the same cell
+ *   or panel again under a new run, so the job it replaced, reclaimed after a
+ *   server stop, ends without touching the item (Issue #2012).
  * - **The record.** A call that never reached a vendor is released; one that
  *   completed is settled at its bound; one that failed after submission stays
  *   reserved, because it may have been billed.
@@ -25,7 +28,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   comparisonCellsTable,
@@ -203,9 +206,24 @@ async function waitingReservations(tx: Tx, panelId: number): Promise<Array<{ cel
 
 // ─── Settlement ───────────────────────────────────────────────────────────────
 
-/** The call never reached a vendor: its bound is free again. */
+/** The call never reached a vendor: its bound is free again. A closed record keeps what it says. */
 async function release(reservationId: number): Promise<void> {
-  await fencedTransaction(db, (tx) => tx.update(comparisonReservationsTable).set({ state: "released", settledAt: new Date() }).where(eq(comparisonReservationsTable.id, reservationId)));
+  await fencedTransaction(db, (tx) => tx.update(comparisonReservationsTable).set({ state: "released", settledAt: new Date() })
+    .where(and(eq(comparisonReservationsTable.id, reservationId), eq(comparisonReservationsTable.state, "reserved"))));
+}
+
+/**
+ * Whether a later admission took this job's cell or panel. Job ownership
+ * fences two executions of one job; a retry is a different job on the same
+ * item. Read this AFTER the item: only a later admission puts a finished item
+ * back in flight, and it writes its reservation in the same transaction, so an
+ * item read as in flight belongs to the newest reservation read after it.
+ */
+async function supersededByRetry(item: { cellId: number } | { panelId: number }, reservationId: number): Promise<boolean> {
+  const [newest] = await db.select({ id: comparisonReservationsTable.id }).from(comparisonReservationsTable)
+    .where("cellId" in item ? eq(comparisonReservationsTable.cellId, item.cellId) : eq(comparisonReservationsTable.panelId, item.panelId))
+    .orderBy(desc(comparisonReservationsTable.id)).limit(1);
+  return newest != null && newest.id > reservationId;
 }
 
 /**
@@ -242,7 +260,7 @@ export async function settleAtBound(reservationId: number): Promise<void> {
   noteWriteResult("comparison", "fal", true);
 }
 
-/** A run ends when none of its items is still in flight. */
+/** A run ends when none of its items is still in flight. An item a later run took over is that run's, not this one's. */
 async function finishRunIfDone(runId: number): Promise<void> {
   const [row] = await db.select({
     inFlight: sql<number>`count(*)::int`,
@@ -252,6 +270,8 @@ async function finishRunIfDone(runId: number): Promise<void> {
     .where(and(
       eq(comparisonReservationsTable.runId, runId),
       sql`(${comparisonPanelsTable.state} in ('preparing', 'planning') or ${comparisonCellsTable.state} in ('enqueued', 'waiting'))`,
+      sql`not exists (select 1 from comparison_reservations later where later.id > ${comparisonReservationsTable.id}
+        and (later.cell_id = ${comparisonReservationsTable.cellId} or later.panel_id = ${comparisonReservationsTable.panelId}))`,
     ));
   if ((row?.inFlight ?? 0) === 0) {
     await fencedTransaction(db, (tx) => tx.update(comparisonRunsTable).set({ state: "done", endedAt: new Date() }).where(and(eq(comparisonRunsTable.id, runId), eq(comparisonRunsTable.state, "running"))));
@@ -285,14 +305,22 @@ async function failPanel(panelId: number, state: "failed" | "skipped", reason: s
  */
 export async function preparePanel(p: PreparePayload): Promise<HandlerResult> {
   const [panel] = await db.select().from(comparisonPanelsTable).where(eq(comparisonPanelsTable.id, p.panelId));
-  if (panel?.state === "planning") {
+  const inFlight = panel?.state === "preparing" || panel?.state === "planning";
+  if (!panel || !inFlight || await supersededByRetry({ panelId: p.panelId }, p.reservationId)) {
+    // Finished, or a retry's: a stop may have landed before this job closed
+    // its own record and run. Preparation makes no paid call, so its hold is
+    // always free to release.
+    await release(p.reservationId);
+    await finishRunIfDone(p.runId);
+    return { ok: true, result: "not in flight" };
+  }
+  if (panel.state === "planning") {
     // A panel left mid-planner-call by a restart before the planner was
     // removed: that call may have been billed, so it is not prepared again.
     await failPanel(panel.id, "failed", "interrupted during the planner call: it may have been billed, so it was not repeated");
     await finishRunIfDone(p.runId);
     return terminalFailure("comparison_dispatch_ambiguous", "planner call outcome unknown");
   }
-  if (!panel || panel.state !== "preparing") return { ok: true, result: "not in flight" };
   try {
     return await preparePanelInFlight(panel, p);
   } finally {
@@ -570,7 +598,15 @@ async function refusedBeforeSending(cellId: number): Promise<boolean> {
 
 export async function renderCell(p: RenderPayload): Promise<HandlerResult> {
   const [cell] = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.id, p.cellId));
-  if (!cell || cell.state !== "enqueued") return { ok: true, result: "not in flight" };
+  const superseded = await supersededByRetry({ cellId: p.cellId }, p.reservationId);
+  if (!cell || cell.state !== "enqueued" || superseded) {
+    // Finished, or a retry's: a stop may have landed before this job closed
+    // its own record and run. Its hold is released only when this cell's own
+    // row shows nothing was sent; otherwise it stays, as it may have been billed.
+    if (!superseded && cell?.state === "failed" && cell.requestSettings == null && !cell.falRequestId) await release(p.reservationId);
+    await finishRunIfDone(p.runId);
+    return { ok: true, result: "not in flight" };
+  }
   if (cell.requestSettings != null && !cell.falRequestId && !(await refusedBeforeSending(cell.id))) {
     // The marker is set and no request id was stored: a restart may have
     // landed after fal accepted the submission. Never submit a second time.
