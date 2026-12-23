@@ -30,7 +30,6 @@ import { quarantinedMemesTable, type ContentOrigin, type QuarantineSource } from
 import { ObjectStorageService } from "../objectStorage";
 import { logger } from "../logger";
 import { submitNcmecReport } from "./ncmec";
-import type { SafetyActor } from "./safetyCases";
 import type { ScanEvidence } from "./types";
 
 const objectStorageService = new ObjectStorageService();
@@ -47,15 +46,17 @@ function pickExt(mimeType: string): string {
   return EXT_BY_MIME[normalized] ?? "bin";
 }
 
-function quarantineSubPath(ext: string): string {
+/** A new name under the quarantine prefix; `prefix` starts the file's own part. */
+export function quarantineSubPath(mimeType: string, prefix = ""): string {
   const now = new Date();
   const yyyy = now.getUTCFullYear().toString();
   const mm = (now.getUTCMonth() + 1).toString().padStart(2, "0");
-  return `restricted/quarantine/${yyyy}/${mm}/${randomUUID()}.${ext}`;
+  return `restricted/quarantine/${yyyy}/${mm}/${prefix}${randomUUID()}.${pickExt(mimeType)}`;
 }
 
 export interface QuarantineImageInput {
-  source: QuarantineSource;
+  /** A member's report is not one of these: `reports/handoff.ts` makes its case, with the decision. */
+  source: Exclude<QuarantineSource, "human_report">;
   bytes: Buffer;
   mimeType: string;
   userId?: string | null;
@@ -71,8 +72,6 @@ export interface QuarantineImageInput {
    * left empty rather than guessed.
    */
   contentOrigin?: ContentOrigin | null;
-  /** A human-confirmed case (`human_report`): who confirmed it, for its manual-handling audit entry. */
-  manualHandling?: { actor: SafetyActor; reason: string };
 }
 
 export interface QuarantineImageResult {
@@ -87,8 +86,7 @@ export interface QuarantineImageResult {
  * caller can fail-closed and refuse the upload.
  */
 export async function quarantineImage(input: QuarantineImageInput): Promise<QuarantineImageResult> {
-  const ext = pickExt(input.mimeType);
-  const subPath = quarantineSubPath(ext);
+  const subPath = quarantineSubPath(input.mimeType);
 
   await objectStorageService.uploadRestrictedObjectBuffer({
     subPath,
@@ -133,7 +131,7 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
   let ncmecReportId: number | undefined;
   if (shouldReport) {
     try {
-      const matchSource = input.source === "arachnid" ? "arachnid" : input.source === "human_report" ? "human_report" : "classifier";
+      const matchSource = input.source === "arachnid" ? "arachnid" : "classifier";
       const { id } = await submitNcmecReport({
         matchSource,
         evidenceUri: evidenceObjectPath,
@@ -142,7 +140,6 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
         reporterSnapshot,
         contentOrigin: input.contentOrigin ?? null,
         quarantineId: row?.id ?? null,
-        manualHandling: input.manualHandling,
       });
       ncmecReportId = id;
     } catch (err) {
@@ -165,7 +162,7 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
  * in ncmecXml.ts). A failed lookup records no snapshot rather than refusing
  * the preservation: the case is still kept, and its account id with it.
  */
-async function captureReporterSnapshot(userId: string | null): Promise<Record<string, unknown> | null> {
+export async function captureReporterSnapshot(userId: string | null): Promise<Record<string, unknown> | null> {
   if (!userId) return null;
   try {
     const [u] = await db.select({ email: usersTable.email, displayName: usersTable.displayName }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);

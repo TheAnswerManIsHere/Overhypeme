@@ -61,6 +61,10 @@ operational would be actively harmful.
   safety address (`legal@overhype.me`) and the reachable admins
   (`quarantine.ts`, `ncmec.ts`, `safetyCases.ts`). Launch Phase 14,
   increment 7.
+- A case holds every version its report recorded: a maxed Overhype's, or a
+  meme's with a larger file, is the maxed picture and the page picture in one
+  case (David, 2026-12-18, Q4: 1; Issue #2029; `reports/handoff.ts`). See
+  *A case's files*, below.
 - The manual filing path (Q2, David 2026-11-17): the admin Safety screen
   (`/admin/safety`, `routes/adminSafety.ts`), which lists cases and records
   a filing and holds, audited; the daily recovery and re-alert and the
@@ -259,6 +263,30 @@ outside its own declaration, and `QUARANTINE_SOURCES`'s `"manual"` is
 never written. There is no "flip a meme to quarantined status" path and
 no manual-escalation path.
 
+## A case's files
+
+**One case per reported item, holding every version recorded at intake**
+(Issue #2029; plan `PLAN_CHILD_SAFETY_BOTH_VERSIONS.md`). The list lives in
+`quarantined_memes.evidence_versions` (migration 0249); a case with none is
+the one file `evidence_object_path` names, as every case was before, and none
+was converted. **`caseFiles` (`moderation/caseFiles.ts`) is the only reader**:
+anything that deletes, sends, lists or shows a case's evidence goes through
+it. A file's number is its place in the list and never changes.
+
+- **Making one** (`reports/handoff.ts`): every version is read before any is
+  stored, and the case commits with the decision. One unreadable just now
+  stops the handoff; one gone for good is recorded as gone.
+- **One item, one case**: a confirmation holds the item's lock
+  (`lockReportTarget`) from before it looks for a case until it commits. A
+  later report adds only what the case lacks, while its evidence remains.
+- **A failed attempt's files** are removed only after the item's lock is taken
+  again, when no committed case names them. What cannot be settled is kept,
+  with an alert; every name carries its report's id.
+- **Automatic filing meets one-file cases only**: a CHECK allows a list on
+  `human_report` alone, which that worker never takes.
+- **Anything that changes the list holds the lock on the case's
+  `ncmec_reports` row**, and reads the list after taking it.
+
 ## Evidence retention
 
 **The legal basis is stated in code: US 18 USC § 2258A** — once an ESP has
@@ -285,15 +313,17 @@ anyone has been notified.
 
 **One code path deletes evidence: the purge in the daily maintenance run**
 (`purgeChildSafetyEvidence`, `safetyCases.ts`), the only caller passing
-`deleteObject()`'s force flag for restricted evidence. It selects cases that
+`deleteObject()`'s force flag for a case's evidence. It selects cases that
 are filed, past their retention date, not on hold and not yet deleted;
-locks and re-checks each one before deleting its bytes, so a hold or a
-filing correction placed after selection wins; and records the outcome on
-the case and in the audit log. The case rows are kept after their evidence
+deletes one file at a time, locking and re-checking the case before each, so
+a hold or a filing correction placed after selection wins, between two files
+of one case too; and marks the case deleted, with its audit entry, only with
+its last file. The case rows are kept after their evidence
 is deleted. `deleteObject()` itself still checks only the path and the
 force flag, so the retention floor lives in the purge's predicate: **any new
 caller of the force flag on restricted evidence bypasses it, and is a
-defect.**
+defect.** The one other caller removes a failed handoff's own files, which no
+case names (`HandoffFiles.settle`, *A case's files*, above).
 
 **The case's evidence going ends what child safety governs on the reports
 side (Issue #1636; plan `PLAN_PHASE9_CS_DESTRUCTION.md`).** When a Phase 9
