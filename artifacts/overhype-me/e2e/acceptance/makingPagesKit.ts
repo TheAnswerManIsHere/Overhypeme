@@ -43,21 +43,65 @@ export async function scrollerOf(inside: Locator, axis: "x" | "y"): Promise<Elem
   return el!;
 }
 
-/** The edges at which this area draws a cue: an arrow seen at that edge, over content that fades. */
-export async function cuesOf(area: ElementHandle<HTMLElement>): Promise<Edge[]> {
-  return area.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const near = 40;
-    const fades = (n: Element | null) => {
-      if (!n) return false;
-      return [getComputedStyle(n), getComputedStyle(n, "::before"), getComputedStyle(n, "::after")].some((s) =>
-        /gradient/.test(s.backgroundImage) || /gradient/.test(s.maskImage || s.getPropertyValue("-webkit-mask-image")));
-    };
-    const drawn: Edge[] = [];
+/**
+ * How a line of pixels, from an edge inwards, goes from the edge's colour to
+ * the content's: true when it passes through shades in between, as a fade
+ * does, and not in one step, as a border or a covering bar does.
+ */
+async function shadesAlong(page: Page, clip: { x: number; y: number; width: number; height: number }, from: Edge, content: [number, number, number]): Promise<boolean> {
+  const shot = await page.screenshot({ clip, scale: "css", animations: "disabled" });
+  return page.evaluate(async ([data, edge, [cr, cg, cb]]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const x = edge === "left" || edge === "right";
+    const long = x ? c.width : c.height;
+    const far: number[] = [];
+    for (let k = 0; k < long; k += 1) {
+      const at = edge === "left" || edge === "top" ? k : long - 1 - k;
+      const px = ctx.getImageData(x ? at : 0, x ? 0 : at, x ? 1 : c.width, x ? c.height : 1).data;
+      let sum = 0;
+      for (let q = 0; q < px.length; q += 4) sum += Math.abs(px[q]! - cr) + Math.abs(px[q + 1]! - cg) + Math.abs(px[q + 2]! - cb);
+      far.push(sum / (px.length / 4));
+    }
+    const most = Math.max(...far);
+    if (most < 90) return false;
+    // Shades between the two ends, each a step on from the last.
+    const between = new Set(far.filter((d) => d > most * 0.1 && d < most * 0.9).map((d) => Math.round(d / (most / 20))));
+    return between.size >= 4;
+  }, [shot.toString("base64"), from, content] as const);
+}
+
+const PROBE: [number, number, number] = [255, 0, 255];
+/** Paints what scrolls one flat colour, with the arrows out of sight, so that only a fade can change it. Nothing moves or resizes. */
+const PROBE_CSS = `
+  [data-probe] { background: rgb(255, 0, 255) !important; }
+  [data-probe] *:not([data-probe-keep]):not([data-probe-keep] *) { visibility: hidden !important; }
+  [data-scroll-cue] svg { visibility: hidden !important; }`;
+
+async function probing<T>(page: Page, mark: () => Promise<void>, read: () => Promise<T>): Promise<T> {
+  const style = await page.addStyleTag({ content: PROBE_CSS });
+  try {
+    await mark();
+    return await read();
+  } finally {
+    await style.evaluate((el) => (el as unknown as Element).remove());
+    await page.evaluate(() => document.querySelectorAll("[data-probe], [data-probe-keep]").forEach((el) => { el.removeAttribute("data-probe"); el.removeAttribute("data-probe-keep"); }));
+  }
+}
+
+/** What this area draws at its edges: the arrows that can be seen, and the fades that really change what is under them. Each is measured on its own. */
+export async function cuesOf(page: Page, area: ElementHandle<HTMLElement>): Promise<{ arrows: Edge[]; fades: Edge[] }> {
+  const arrows = await area.evaluate((el) => {
     type Edge = "top" | "right" | "bottom" | "left";
+    const r = el.getBoundingClientRect();
+    const drawn: Edge[] = [];
     for (const cue of document.querySelectorAll<HTMLElement>("[data-scroll-cue]")) {
       const edge = cue.dataset["scrollCue"] as Edge;
-      // The arrow itself: seen, inside this area, against the edge it names.
       const arrow = cue.matches("svg") ? cue : cue.querySelector("svg") ?? cue;
       const a = arrow.getBoundingClientRect();
       if (a.width < 6 || a.height < 6) continue;
@@ -67,8 +111,7 @@ export async function cuesOf(area: ElementHandle<HTMLElement>): Promise<Edge[]> 
       if (clear < 0.4) continue;
       const cx = a.x + a.width / 2, cy = a.y + a.height / 2;
       if (cx < r.left - 1 || cx > r.right + 1 || cy < r.top - 1 || cy > r.bottom + 1) continue;
-      const gap = { left: cx - r.left, right: r.right - cx, top: cy - r.top, bottom: r.bottom - cy }[edge];
-      if (gap > near) continue;
+      if ({ left: cx - r.left, right: r.right - cx, top: cy - r.top, bottom: r.bottom - cy }[edge] > 40) continue;
       // An area inside this one owns its own cue.
       const inner = [...el.querySelectorAll<HTMLElement>("*")].some((n) => {
         const s = getComputedStyle(n);
@@ -76,33 +119,82 @@ export async function cuesOf(area: ElementHandle<HTMLElement>): Promise<Edge[]> 
         const b = n.getBoundingClientRect();
         return cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom;
       });
-      if (inner) continue;
-      if (![el, el.parentElement, cue, cue.parentElement].some(fades)) continue;
-      drawn.push(edge);
+      if (!inner) drawn.push(edge);
     }
     return [...new Set(drawn)].sort();
   });
+  const fades = await probing(page, () => area.evaluate((el) => {
+    el.setAttribute("data-probe", "");
+    // A fade drawn as part of the cue, inside the area, stays.
+    for (const cue of el.querySelectorAll("[data-scroll-cue]")) for (let n: Element | null = cue; n && n !== el; n = n.parentElement) n.setAttribute("data-probe-keep", "");
+  }), async () => {
+    const b = await area.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.max(0, r.left + el.clientLeft), y: Math.max(0, r.top + el.clientTop), right: Math.min(innerWidth, r.left + el.clientLeft + el.clientWidth), bottom: Math.min(innerHeight, r.top + el.clientTop + el.clientHeight) };
+    });
+    const [w, h] = [b.right - b.x, b.bottom - b.y];
+    const found: Edge[] = [];
+    // From each edge half way in, a few pixels wide, a third of the way along it.
+    const lines: Array<[Edge, { x: number; y: number; width: number; height: number }]> = [
+      ["left", { x: b.x, y: b.y + h / 3, width: w / 2, height: 3 }], ["right", { x: b.x + w / 2, y: b.y + h / 3, width: w / 2, height: 3 }],
+      ["top", { x: b.x + w / 3, y: b.y, width: 3, height: h / 2 }], ["bottom", { x: b.x + w / 3, y: b.y + h / 2, width: 3, height: h / 2 }],
+    ];
+    for (const [edge, line] of lines) if (line.width >= 3 && line.height >= 3 && await shadesAlong(page, line, edge, PROBE)) found.push(edge);
+    return found.sort();
+  });
+  return { arrows, fades };
 }
 
-export async function expectCues(area: ElementHandle<HTMLElement>, edges: Edge[], when: string): Promise<void> {
-  await expect.poll(() => cuesOf(area), { message: `${when}: a fade and an arrow at ${edges.join(" and ") || "no edge"}`, ...SOON }).toEqual([...edges].sort());
+/**
+ * The same two, for a making page's own scroll, over its make button: an arrow
+ * within reach above it, and a fade from the locked foot into what scrolls.
+ */
+export async function footCue(page: Page, make: Locator): Promise<{ arrow: boolean; fade: boolean }> {
+  const b = await boxOf(make);
+  const arrow = await page.locator('[data-scroll-cue="bottom"] svg, svg[data-scroll-cue="bottom"]').evaluateAll((els, y) => els.some((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width >= 6 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.bottom <= y + 1 && y - r.bottom < 120;
+  }), b.y);
+  const fade = await probing(page, () => page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    main.setAttribute("data-probe", "");
+    for (const el of main.querySelectorAll("*")) if (["fixed", "sticky"].includes(getComputedStyle(el).position)) for (let n: Element | null = el; n && n !== main; n = n.parentElement) n.setAttribute("data-probe-keep", "");
+  }), async () => shadesAlong(page, { x: 24, y: Math.max(0, b.y - 160), width: 3, height: 160 }, "bottom", PROBE));
+  return { arrow, fade };
 }
 
-/** At the start, part way and the end, the cue is at exactly the edges with more beyond them. */
-export async function expectCueAllAlong(area: ElementHandle<HTMLElement>, axis: "x" | "y", what: string): Promise<void> {
+export async function expectCues(page: Page, area: ElementHandle<HTMLElement>, edges: Edge[], when: string): Promise<void> {
+  const want = [...edges].sort();
+  await expect.poll(() => cuesOf(page, area), { message: `${when}: a fade and an arrow at ${edges.join(" and ") || "no edge"}`, ...SOON }).toEqual({ arrows: want, fades: want });
+}
+
+/** At the start, part way and the end, the cue is at exactly the edges with more beyond them; and it goes and comes back as the content does. */
+export async function expectCueAllAlong(page: Page, area: ElementHandle<HTMLElement>, axis: "x" | "y", what: string): Promise<void> {
   const [before, after]: [Edge, Edge] = axis === "x" ? ["left", "right"] : ["top", "bottom"];
   const to = (share: number) => area.evaluate((el, [ax, s]) => {
     const x = ax === "x";
-    const top = ((x ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight) * (s as number));
-    el.scrollTo({ [x ? "left" : "top"]: top, behavior: "instant" as ScrollBehavior });
+    const at = ((x ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight) * (s as number));
+    el.scrollTo({ [x ? "left" : "top"]: at, behavior: "instant" as ScrollBehavior });
   }, [axis, share] as const);
   await to(0);
-  await expectCues(area, [after], `${what}, at its start`);
+  await expectCues(page, area, [after], `${what}, at its start`);
   await to(0.5);
-  await expectCues(area, [before, after], `${what}, part way`);
+  await expectCues(page, area, [before, after], `${what}, part way`);
   await to(1);
-  await expectCues(area, [before], `${what}, at its end`);
+  await expectCues(page, area, [before], `${what}, at its end`);
   await to(0);
+  // While it is open its content goes, all but a little, and comes back; the area keeps its own size.
+  await area.evaluate((el) => {
+    const { width, height } = el.getBoundingClientRect();
+    el.style.setProperty("min-width", `${width}px`); el.style.setProperty("min-height", `${height}px`);
+    for (const child of el.children) if (!child.matches("[data-scroll-cue]") && !child.querySelector("[data-scroll-cue]")) (child as HTMLElement).style.setProperty("display", "none", "important");
+  });
+  await expectCues(page, area, [], `${what}, emptied`);
+  await area.evaluate((el) => {
+    for (const child of el.children) (child as HTMLElement).style.removeProperty("display");
+    el.style.removeProperty("min-width"); el.style.removeProperty("min-height");
+  });
+  await expectCues(page, area, [after], `${what}, filled again`);
 }
 
 // ── A finger ─────────────────────────────────────────────────────────

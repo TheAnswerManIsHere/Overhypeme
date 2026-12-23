@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import { boxOf } from "../helpers/box";
 import {
-  FACT, SOON, buy, confirmPhoto, giveHypium, goBack, hypiumOf, member, memesOf, newPhoto, offerSomeoneElse, overhypesOf, pressLocked, secondGag, sql, takeOffer, useUpUploads,
+  FACT, OTHER_FACT, SOON, buy, confirmPhoto, giveHypium, goBack, hypiumOf, member, memesOf, newPhoto, offerSomeoneElse, overhypesOf, pressLocked, secondGag, sql, takeOffer, useUpUploads,
 } from "./purchaseKit";
 import { PHONE, inTheOpen, preview } from "./makingPagesKit";
 
@@ -229,9 +229,63 @@ test("one press makes one thing: a double press, an Overhype followed slowly, an
   }));
 });
 
+// ── MNC-8 · a refused photo is its own tab's, and its own fact's ──────
+
+/** A photo of this size, drawn in the page: its size says which photo it is once the server holds it. */
+async function photoOf(page: Page, width: number, height: number): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
+  const data = await page.evaluate(([w, h]) => {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d")!;
+    for (let k = 0; k < 40; k += 1) { ctx.fillStyle = `hsl(${Math.random() * 360} 80% 50%)`; ctx.fillRect(Math.random() * w, Math.random() * h, w / 4, h / 4); }
+    return c.toDataURL("image/jpeg", 0.9).split(",")[1]!;
+  }, [width, height] as const);
+  return { name: `${width}x${height}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(data, "base64") };
+}
+
+test("two tabs' refused photos each stay their own tab's, and neither goes on to another fact without a reload", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const person = await member(browser, "mprefusals");
+  const one = person.page;
+  const two = await person.tab();
+  const again = (p: Page) => p.getByRole("button", { name: /try (it )?again|upload it now/i });
+  await obligation("MNC-8", async () => {
+    useUpUploads(person.email);
+    await one.goto(memePage);
+    await two.goto(memePage);
+    for (const [p, w, h] of [[one, 700, 900], [two, 1100, 800]] as const) {
+      await choosePhoto(p, await photoOf(p, w, h));
+      await expect(id(p, "limit-offer-cta")).toBeVisible(SOON);
+    }
+    await one.reload();
+    await two.reload();
+    for (const p of [one, two]) { await p.getByRole("button", { name: "Upload new" }).click(); await expect(again(p)).toBeVisible(SOON); }
+    // On to another fact in the first tab, without a reload: it is offered nothing of this one's.
+    await one.evaluate(() => { (window as unknown as { same: boolean }).same = true; });
+    await one.evaluate((to) => window.history.pushState({}, "", to), `/facts/${OTHER_FACT}/meme`);
+    await expect(id(one, "caption-who-me")).toHaveAttribute("aria-checked", "true", SOON);
+    await one.getByRole("button", { name: "Upload new" }).click();
+    await expect(one.getByText(/your photo is still here/i)).toHaveCount(0);
+    await expect(again(one)).toHaveCount(0);
+    expect(await one.evaluate(() => (window as unknown as { same?: boolean }).same), "it was not a reload").toBe(true);
+    await one.goto(memePage);
+    // There is room again: each tab sends the photo it was refused.
+    sql("DELETE FROM rate_limit_counters WHERE key_raw LIKE 'rl|upload-photo-daily|%uid:' || (SELECT id FROM users WHERE email = :'email') || '|%';", { email: person.email });
+    const sizes = () => sql("SELECT string_agg(m.width || 'x' || m.height, ' ' ORDER BY m.created_at) FROM upload_image_metadata m JOIN users u ON u.id = m.user_id WHERE u.email = :'email';", { email: person.email });
+    const upload = one.getByRole("button", { name: "Upload new" });
+    if (!(await again(one).isVisible().catch(() => false))) await upload.click();
+    await again(one).click(SOON);
+    await confirmPhoto(one);
+    await expect.poll(sizes, SOON).toBe("700x900");
+    await again(two).click(SOON);
+    await confirmPhoto(two);
+    await expect.poll(sizes, SOON).toBe("700x900 1100x800");
+  });
+});
+
 // ── MNC-9 · the saved meme is the one in the preview ─────────────────
 
-const GRID = 48;
+const GRID = 96;
 /** A picture as GRID × GRID average colours. */
 const seen = (page: Page, from: { canvas: string } | { url: string }): Promise<number[]> => page.evaluate(async ([f, grid]) => {
   let source: CanvasImageSource;
@@ -245,6 +299,17 @@ const seen = (page: Page, from: { canvas: string } | { url: string }): Promise<n
   return [...ctx.getImageData(0, 0, grid, grid).data];
 }, [from, GRID] as const);
 const apart = (a: number[], b: number[]): number => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]!), 0) / a.length;
+/** The part of the picture where two differ most, in blocks of 6 by 6: a lost mark or line of the caption is one block's business, whatever the whole averages to. */
+function worstPart(a: number[], b: number[]): { by: number; at: string } {
+  let worst = { by: 0, at: "" };
+  for (let y = 0; y < GRID; y += 6) for (let x = 0; x < GRID; x += 6) {
+    let sum = 0;
+    for (let j = y; j < y + 6; j += 1) for (let i = x; i < x + 6; i += 1) for (let q = 0; q < 3; q += 1) sum += Math.abs(a[4 * (j * GRID + i) + q]! - b[4 * (j * GRID + i) + q]!);
+    const by = sum / 108;
+    if (by > worst.by) worst = { by, at: `${x / 6}, ${y / 6} of ${GRID / 6}` };
+  }
+  return worst;
+}
 
 test("the saved meme has the caption, layout, crop and marks the preview showed", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -281,6 +346,8 @@ test("the saved meme has the caption, layout, crop and marks the preview showed"
     await page.waitForURL(/\/m\/[^/]+$/);
     const slug = new URL(page.url()).pathname.split("/").pop()!;
     const file = await seen(page, { url: `/api/memes/${slug}/image` });
-    expect(apart(file, shown), "the file is the preview").toBeLessThan(Math.min(6, moved / 3));
+    // Measured: the same picture comes back within 6 in its worst part, a lost watermark differs by 24 there, a changed name by 75.
+    const worst = worstPart(file, shown);
+    expect(worst.by, `no part of the file differs from the preview (its worst is at ${worst.at})`).toBeLessThan(14);
   });
 });

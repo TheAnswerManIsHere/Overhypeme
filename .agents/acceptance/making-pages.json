@@ -20,6 +20,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
           "title": "an admin table wider than its screen shows the same cue"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
+          "title": "on a computer › the help panel shows the same cue on a computer"
         }
       ]
     },
@@ -217,7 +221,11 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
-          "title": "two tabs keep their own meme and Overhype, and another fact starts clean"
+          "title": "two tabs keep their own name and photo, and going on to another fact without a reload carries neither"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",
+          "title": "two tabs' refused photos each stay their own tab's, and neither goes on to another fact without a reload"
         }
       ]
     },
