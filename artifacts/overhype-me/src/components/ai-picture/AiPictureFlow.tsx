@@ -20,6 +20,7 @@ import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkChec
 import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
 import { lookOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
+import { ON_ITS_WAY, useHypiumArriving } from "@/lib/hypiumArrival";
 import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
@@ -378,6 +379,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   const credits = active.data?.credits ?? options.data?.credits ?? 0;
   const canAfford = credits >= 1;
+  // A new membership's Hypium still on its way: the page says so, and offers nothing more to buy.
+  const arriving = useHypiumArriving() !== null;
   const cost = options.data?.nextIsFree ? "your free Overhype" : "1 Hy";
   // Members-only looks, as the server answered for this member's next Overhype (Phase 17 plan 3, L4).
   const lockedIds = options.data?.looks?.locked;
@@ -416,7 +419,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     // A failed re-read leaves the last answer cached; its cost line may be stale, so it waits for Try again.
     if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
     if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
-    if (!canAfford) return "You have no Hypium left for an Overhype.";
+    if (!canAfford) return arriving ? "Make it is disabled until your Hypium arrives." : "You have no Hypium left for an Overhype.";
     if (chosenLook && lockedLooks.has(chosenLook.id)) return `Make it is disabled: ${chosenLook.label} comes with Legendary. Pick another look.`;
     if (someone && !tick) return "Make it is disabled while the permission wording loads…";
     if (someone && !consent) return "Make it is disabled until you tick the box to confirm you have permission.";
@@ -754,9 +757,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 {submitting ? <BusyLabel>Starting…</BusyLabel> : unconfirmed ? "Try again" : "Make it"}
               </button>
             </PausedWhenReadOnly>
+            {arriving && <p role="status" className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="hypium-arriving">{ON_ITS_WAY}</p>}
             {blocker && !unconfirmed && <p className="text-xs text-muted-foreground" data-testid="ai-picture-blocker">{blocker.endsWith("…") ? <BusyLabel>{blocker}</BusyLabel> : blocker}</p>}
             {/* Out of credits: buy more, or Legendary which includes them (launch Phase 7, increment 4; Phase 17, increment 5). */}
-            {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && (
+            {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && !arriving && (
               <OutOfCreditsOffer />
             )}
           </section>

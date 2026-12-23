@@ -105,6 +105,8 @@ export const STATUS_WORDS: Record<MemberPictureState["status"], string> = {
 };
 
 export const pictureKeys = {
+  /** Every fact's options at once: the cost, the balance and the members-only looks. */
+  everyOptions: ["member-pictures", "options"] as const,
   options: (factId: string) => ["member-pictures", "options", factId] as const,
   looks: ["member-pictures", "looks"] as const,
   list: ["member-pictures", "list"] as const,

@@ -397,6 +397,12 @@ jobs:
       - name: New tab check
         run: node --test scripts/__tests__/check-no-new-tab.test.mjs && pnpm run check:no-new-tab
 
+      # A Pricing or checkout address is built in one place, which carries the
+      # page the member is on so they come back to it (PLAN_UPGRADE_RETURN.md).
+      # See scripts/check-pricing-route.mjs.
+      - name: Pricing route check
+        run: node --test scripts/__tests__/check-pricing-route.test.mjs && pnpm run check:pricing-route
+
       # A browser test measures an element only once it is laid out (Issue
       # #1862): no `(await x.boundingBox())!`; see e2e/helpers/box.ts.
       - name: Browser test box check

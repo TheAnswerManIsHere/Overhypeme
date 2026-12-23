@@ -51,7 +51,7 @@ export function getSafeReturnTo(value: unknown): string | null {
  * destination and lands on the home page as before. Mirrors the server's
  * list (`artifacts/api-server/src/lib/safeReturnTo.ts`); keep the two in step.
  */
-const SIGN_IN_FLOW_ROOTS = ["/login", "/signup", "/sign-in/connect", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"];
+export const SIGN_IN_FLOW_ROOTS = ["/login", "/signup", "/sign-in/connect", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"];
 
 /** The sign-in page's two sides (Issue #1541): one page, two addresses. */
 export const SIGN_IN_PATH = "/login";

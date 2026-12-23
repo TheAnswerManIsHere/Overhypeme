@@ -2,10 +2,9 @@
  * @purpose The offer when a member has no Hypium left for the Overhype in hand (Phase 17, increment 5; F13): buy Hypium, or, for a member who is not yet Legendary, Legendary, which comes with Hypium every month. Named for the Overhype being made (the upsell-matches rule); the noun is the one currency word (`lib/creditWord.ts`).
  * @subsystem membership
  */
-import { Link } from "wouter";
 import { HYPIUM } from "@/lib/creditWord";
 import { HypiumCoin } from "@/components/ui/HypiumCoin";
-import { CREDITS_HREF } from "@/lib/creditsLanding";
+import { PricingLink } from "@/components/pricing/PricingLink";
 import { useIsLegendaryMember } from "@/lib/legendaryMember";
 
 const BUTTON =
@@ -22,13 +21,13 @@ export function OutOfCreditsOffer() {
           : `You have none left. Buy more to make this one now, or go Legendary: it comes with ${HYPIUM} every month.`}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Link href={CREDITS_HREF} className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:border-orange-600 hover:bg-orange-600`} data-testid="ai-picture-buy-credits">
+        <PricingLink pack className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:border-orange-600 hover:bg-orange-600`} data-testid="ai-picture-buy-credits">
           <HypiumCoin variant="stack" className="mr-1.5 h-4 w-4" />Buy {HYPIUM}
-        </Link>
+        </PricingLink>
         {!legendary && (
-          <Link href="/pricing" className={`${BUTTON} border-primary text-primary hover:bg-primary/10`} data-testid="out-of-credits-legendary">
+          <PricingLink className={`${BUTTON} border-primary text-primary hover:bg-primary/10`} data-testid="out-of-credits-legendary">
             Go Legendary
-          </Link>
+          </PricingLink>
         )}
       </div>
     </div>

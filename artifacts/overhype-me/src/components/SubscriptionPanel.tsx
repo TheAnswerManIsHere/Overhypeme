@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef, useId } from "react";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { SubscriptionInfo } from "@/components/SubscriptionInfo";
 import { formatAmount, findAnnualPriceId, getAnnualSavingsPercent } from "@/components/subscriptionHelpers";
 import { Star, CreditCard, Zap, ExternalLink, AlertCircle, RefreshCw, ArrowUpCircle, XCircle, CheckCircle2, RotateCcw } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { planIntervalOf } from "@/lib/membershipPlan";
+import { PricingLink } from "@/components/pricing/PricingLink";
 import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
@@ -764,9 +765,9 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
     </Button>
   );
   const goLegendary = (
-    <Link href="/pricing">
+    <PricingLink>
       <Button size="sm" data-testid="membership-go-legendary">Go Legendary</Button>
-    </Link>
+    </PricingLink>
   );
 
   return (

@@ -8,9 +8,10 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
-import { accountHrefHere } from "@/lib/account-entry";
+import { accountHrefFrom } from "@/lib/account-entry";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { checkoutHref, newAttemptId } from "@/components/checkout/checkoutFlow";
+import { newAttemptId } from "@/components/checkout/checkoutFlow";
+import { checkoutHref, returnFromHere } from "@/lib/pricingRoute";
 
 const PENDING = "Your Hypium will arrive as soon as Stripe confirms the payment.";
 
@@ -76,7 +77,8 @@ export function usePackCheckout() {
  * that purchase, and pressing buy again later is a purchase of its own. The
  * two purchase starts stay separate; the checkout page asks the server which
  * one a price belongs to. Purchases pause while the site is read-only; a
- * signed-out buyer is sent to sign in.
+ * signed-out buyer signs in on the way to that checkout, which carries the page
+ * they came to Pricing from.
  */
 export function useCheckoutStart() {
   const { isAuthenticated } = useAuth();
@@ -86,12 +88,13 @@ export function useCheckoutStart() {
 
   const start = useCallback((priceId: string) => {
     if (isReadOnlyNow()) return; // purchases are paused while the site is read-only (#1109)
-    if (!isAuthenticated) { setLocation(accountHrefHere()); return; }
+    // Signing in goes on to this same checkout, so what they chose is not asked again.
+    if (!isAuthenticated) { setLocation(accountHrefFrom(checkoutHref(priceId, newAttemptId(), returnFromHere()))); return; }
     // A double click is one press: the first navigation wins.
     if (pressed.current) return;
     pressed.current = true;
     setLoadingPriceId(priceId);
-    setLocation(checkoutHref(priceId, newAttemptId()));
+    setLocation(checkoutHref(priceId, newAttemptId(), returnFromHere()));
   }, [isAuthenticated, setLocation]);
 
   return { start, loadingPriceId };

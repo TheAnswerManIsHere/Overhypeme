@@ -14,7 +14,7 @@ import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
 import { useUrlFilter } from "@/hooks/use-url-filter";
 import { CREDITS_REFRESH_MS, creditStatementQuery } from "@/components/account/creditsQuery";
 import { HYPIUM, hy } from "@/lib/creditWord";
-import { CREDITS_HREF } from "@/lib/creditsLanding";
+import { PricingLink } from "@/components/pricing/PricingLink";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : n === 0 ? "±0" : `−${Math.abs(n)}`);
@@ -57,13 +57,13 @@ export function CreditsCard() {
       testId="profile-credits"
       // Every tier, in every state of the read: the way to more never waits on the balance (#1502).
       action={
-        <Link
-          href={CREDITS_HREF}
+        <PricingLink
+          pack
           className="inline-flex h-9 items-center gap-1.5 rounded-sm border-2 border-primary bg-primary px-3 font-display text-sm uppercase tracking-wide text-primary-foreground transition-colors hover:border-orange-600 hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           data-testid="profile-credits-get-more"
         >
           <HypiumCoin variant="stack" className="w-4 h-4" /> Get more {HYPIUM}
-        </Link>
+        </PricingLink>
       }
     >
       {!data ? (

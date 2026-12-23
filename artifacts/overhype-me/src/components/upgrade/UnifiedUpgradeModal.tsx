@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { pageNavigation } from "@/lib/navigation";
+import { pricingHrefHere } from "@/lib/pricingRoute";
 import {
   LEGENDARY_CREDITS_PERK,
   LEGENDARY_PERK,
@@ -49,7 +50,7 @@ interface Props {
 export const upgradeNavigation = pageNavigation;
 
 function navigateToUpgrade() {
-  upgradeNavigation.go("/pricing");
+  upgradeNavigation.go(pricingHrefHere());
 }
 
 interface Offer {
