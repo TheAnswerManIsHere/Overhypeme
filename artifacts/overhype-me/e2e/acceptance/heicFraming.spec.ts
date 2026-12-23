@@ -16,7 +16,7 @@ import {
   FACT, SOON, account, buy, confirmPhoto, member, newBrowser, newPhoto, offerSomeoneElse, setUp, signInHere, sql, takeOffer, useUpUploads,
 } from "./purchaseKit";
 
-test.describe.configure({ mode: "parallel" });
+// In order, on one worker: the server makes two HEICs ready at a time and tells a third to try again, as it should.
 
 /** A real iPhone-style HEIC, 600 by 800 once upright. */
 const HEIC = fs.readFileSync(new URL("../../../api-server/src/__tests__/fixtures/phone-photo.heic", import.meta.url));
