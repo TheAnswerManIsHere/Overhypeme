@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it" on a meme's page (PLAN_PHASE17_MEME_MAXIT.md D8, D9): for its owner, a button that, after a confirmation saying what changes for whom (every eligible meme from this source, the source itself for a meme of an Overhype, one of the month's places, no way back), maxes the meme's source; then the source's progress and the meme's own larger file being prepared, read from the server so it survives leaving and returning; "Maxed" once the larger file is published; a failure in member words with a way to try again (a failed redraw tries again free); "not needed" with "Max it anyway" where the size rule allows it. Everyone else (signed out, another member, a member without Legendary) sees the button greyed with the page's one offer, which says members can max only their own memes. Whether anything can start is the server's one rule (`lib/enlargements/memeMaxIt.ts`); this shows what it says.
+ * @purpose "Max it" on a meme's page (PLAN_PHASE17_MEME_MAXIT.md D8, D9): for its owner, a button that, after a confirmation saying what changes for whom (every eligible meme from this source, the source itself for a meme of an Overhype, one of the month's places, no way back), maxes the meme's source; then the source's progress and the meme's own larger file being prepared, read from the server so it survives leaving and returning; "Maxed" once the larger file is published; a failure in member words with a way to try again (a failed redraw tries again free); "not needed" with "Max it anyway" where the size rule allows it. Everyone else (signed out, another member, a member without Legendary) sees the button greyed, as on the Overhype page (#2037's pattern; W12, Issue #1566): a tap opens the Legendary offer, the "?" beside it says what it is, and a Legendary member looking at someone else's meme, with nothing to buy, reads one line saying why. Whether anything can start is the server's one rule (`lib/enlargements/memeMaxIt.ts`); this shows what it says.
  * @subsystem studio
  */
 import { useRef, useState } from "react";
@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { LegendaryLockedButton } from "@/components/upgrade/LegendaryLockedButton";
-import { UpgradeOfferButton } from "@/components/upgrade/UpgradeOfferButton";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { HelpTip } from "@/components/help/HelpTip";
 import { useToast } from "@/hooks/use-toast";
@@ -47,18 +46,6 @@ export function memeMaxItLocked(maxIt: MemeMaxIt | undefined): boolean {
   if (!maxIt || maxIt.maxed) return false;
   if (!maxIt.mine) return true;
   return !maxIt.entitled;
-}
-
-/** The one Legendary offer on a meme's page (PR #1996's pattern): it says only a meme's own maker can max it. */
-export function MemeLegendaryOffer({ legendary }: { legendary: boolean }) {
-  return (
-    <div className="space-y-2 rounded-md border border-white/10 bg-white/5 p-3 text-sm text-muted-foreground" data-testid="meme-legendary-offer">
-      <p>Max it comes with Legendary.</p>
-      <p>Max it makes a sharper, larger version of your own memes for their full-screen view and download. Members can max only their own memes.</p>
-      {/* A Legendary member on someone else's meme already has it: nothing to offer them. */}
-      {!legendary && <UpgradeOfferButton context="max-it-meme" testId="meme-legendary-upgrade" />}
-    </div>
-  );
 }
 
 const SOURCE_NOUN = { overhype: "Overhype", photo: "photo" } as const;
@@ -113,7 +100,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
           <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" onRequestUpgrade={() => { if (!viewerLegendary) setUpgradeOpen(true); }} testId="meme-max-it-locked" />
           <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
         </div>
-        <MemeLegendaryOffer legendary={viewerLegendary} />
+        {viewerLegendary && <p className="text-sm text-muted-foreground" data-testid="meme-max-it-not-yours">You can max only your own memes.</p>}
         <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="max-it-meme" />
       </div>
     );
