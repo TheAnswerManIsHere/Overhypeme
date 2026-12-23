@@ -160,7 +160,8 @@ credit the admin who ran it, or, from an API-key import, no submitter at all.
 
 **Step 2 of the submit form** — and a required, blocking step, not an optional
 look. Clicking Preview runs the draft through a [grammar pass](#grammar-pass)
-and shows the fact rendered across example names and pronoun sets; a failed
+and shows the fact with its swapped words marked, about David Franklin or, when
+other words change with the person, about three people; a failed
 pass keeps the submitter on Write. Distinct from
 [rich preview](#rich-preview) (what a shared link looks like elsewhere) and the
 admin [compiled-prompt preview](#compiled-prompt) — three different things

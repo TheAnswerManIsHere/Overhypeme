@@ -337,11 +337,23 @@ export function wordsChangeWithPronouns(template: string): boolean {
   return renderFact(template, "X", SINGULAR_PROBE) !== renderFact(template, "X", PLURAL_PROBE);
 }
 
+/** A run of a rendered fact. `isSwapped` is told only when asked for (`markSwapped`). */
+export interface FactSegment {
+  text: string;
+  isName: boolean;
+  isSwapped?: boolean;
+}
+
 /**
  * Like `renderFact`, but returns a list of text segments where the name
  * substitution is annotated with `isName: true`. Use this when the caller
  * needs to render the name in a different colour (e.g. canvas or a React span)
  * while rendering all other tokens normally.
+ *
+ * With `markSwapped`, every other word the template swaps for the person is a
+ * segment of its own with `isSwapped: true`: a pronoun, a verb whose two forms
+ * differ (a trailing "n't" included, so a contraction is marked whole), and an
+ * a/an changed to suit the name. The text is the same with or without it.
  *
  * @example
  *   renderFactSegments("{NAME} once punched a shark", "Raena", "she/her")
@@ -351,12 +363,14 @@ export function renderFactSegments(
   text: string,
   name: string,
   pronouns: string = "he/him",
-  options: RenderFactOptions = {},
-): { text: string; isName: boolean }[] {
+  options: RenderFactOptions & { markSwapped?: boolean } = {},
+): FactSegment[] {
   const p = resolveMap(pronouns);
   const isSingular = p.plurality === "singular";
   const resolvedName = name || "___";
-
+  // Parts a swapped word from the text around it, by the same NUL scheme as the placeholders below.
+  const SWAPPED = "\u0000\u0005\u0000";
+  const swapped = (word: string) => (options.markSwapped ? `${SWAPPED}${word}${SWAPPED}` : word);
 
   // Distinct NUL-prefixed placeholders — survive the pronoun substitution
   // passes intact, then we split on them to identify which text segments are
@@ -372,46 +386,49 @@ export function renderFactSegments(
   const processed = marked
     // Fix indefinite-article agreement against the resolved name before swapping
     // {NAME} for the placeholder (e.g. "a {NAME}" → "an " + placeholder).
-    .replace(ARTICLE_BEFORE_NAME_RE, (_m, art: string, sp: string) =>
-      indefiniteArticle(art, resolvedName) + sp + PLACEHOLDER)
+    .replace(ARTICLE_BEFORE_NAME_RE, (_m, art: string, sp: string) => {
+      const article = indefiniteArticle(art, resolvedName);
+      return (article === art ? article : swapped(article)) + sp + PLACEHOLDER;
+    })
     .replace(/\{NAME\}/g, PLACEHOLDER)
     .replace(/\{NAME_POSSESSIVE\}/g, POSSESSIVE_PLACEHOLDER)
 
     // Subject-pronoun contraction — see renderFact() for rationale. Must run
     // before the generic {Subj}/{SUBJ} substitution below.
     .replace(/\{Subj\}['’]s\b/g, (m: string, offset: number, full: string) =>
-      subjectContraction(p.subj, isSingular, true, full.slice(offset + m.length)))
+      swapped(subjectContraction(p.subj, isSingular, true, full.slice(offset + m.length))))
     .replace(/\{SUBJ\}['’]s\b/g, (m: string, offset: number, full: string) =>
-      subjectContraction(p.subj, isSingular, false, full.slice(offset + m.length)))
+      swapped(subjectContraction(p.subj, isSingular, false, full.slice(offset + m.length))))
 
-    .replace(/\{([^|{}]+)\|([^|{}]+)\}/g, (_, singular, plural) =>
-      isSingular ? singular : plural
-    )
-    .replace(/\{Subj\}/g,     cap(p.subj))
-    .replace(/\{SUBJ\}/g,     p.subj)
-    .replace(/\{Obj\}/g,      cap(p.obj))
-    .replace(/\{OBJ\}/g,      p.obj)
-    .replace(/\{Poss\}/g,     cap(p.poss))
-    .replace(/\{POSS\}/g,     p.poss)
-    .replace(/\{Poss_Pro\}/g, cap(p.possPro))
-    .replace(/\{POSS_PRO\}/g, p.possPro)
-    .replace(/\{Refl\}/g,     cap(p.refl))
-    .replace(/\{REFL\}/g,     p.refl)
-    .replace(/\{Himself\}/g,  cap(p.refl))
-    .replace(/\{himself\}/g,  p.refl)
+    .replace(/\{([^|{}]+)\|([^|{}]+)\}(n['’]t\b)?/g, (_, singular: string, plural: string, not: string = "") => {
+      const verb = (isSingular ? singular : plural) + not;
+      return singular === plural ? verb : swapped(verb);
+    })
+    .replace(/\{Subj\}/g,     swapped(cap(p.subj)))
+    .replace(/\{SUBJ\}/g,     swapped(p.subj))
+    .replace(/\{Obj\}/g,      swapped(cap(p.obj)))
+    .replace(/\{OBJ\}/g,      swapped(p.obj))
+    .replace(/\{Poss\}/g,     swapped(cap(p.poss)))
+    .replace(/\{POSS\}/g,     swapped(p.poss))
+    .replace(/\{Poss_Pro\}/g, swapped(cap(p.possPro)))
+    .replace(/\{POSS_PRO\}/g, swapped(p.possPro))
+    .replace(/\{Refl\}/g,     swapped(cap(p.refl)))
+    .replace(/\{REFL\}/g,     swapped(p.refl))
+    .replace(/\{Himself\}/g,  swapped(cap(p.refl)))
+    .replace(/\{himself\}/g,  swapped(p.refl))
     .replace(/\{He's\}/g,     (m: string, offset: number, full: string) =>
-      subjectContraction(p.subj, isSingular, true, full.slice(offset + m.length)))
+      swapped(subjectContraction(p.subj, isSingular, true, full.slice(offset + m.length))))
     .replace(/\{he's\}/g,     (m: string, offset: number, full: string) =>
-      subjectContraction(p.subj, isSingular, false, full.slice(offset + m.length)))
-    .replace(/\{Him\}/g,      cap(p.obj))
-    .replace(/\{him\}/g,      p.obj)
-    .replace(/\{His\}/g,      cap(p.poss))
-    .replace(/\{his\}/g,      p.poss)
-    .replace(/\{He\}/g,       cap(p.subj))
-    .replace(/\{he\}/g,       p.subj);
+      swapped(subjectContraction(p.subj, isSingular, false, full.slice(offset + m.length))))
+    .replace(/\{Him\}/g,      swapped(cap(p.obj)))
+    .replace(/\{him\}/g,      swapped(p.obj))
+    .replace(/\{His\}/g,      swapped(cap(p.poss)))
+    .replace(/\{his\}/g,      swapped(p.poss))
+    .replace(/\{He\}/g,       swapped(cap(p.subj)))
+    .replace(/\{he\}/g,       swapped(p.subj));
 
   const parts = processed.split(new RegExp(`(${PLACEHOLDER}|${POSSESSIVE_PLACEHOLDER}|${LEADING_PLACEHOLDER}|${LEADING_POSSESSIVE_PLACEHOLDER})`));
-  const out: { text: string; isName: boolean }[] = [];
+  const out: FactSegment[] = [];
   for (const part of parts) {
     if (part === LEADING_PLACEHOLDER) {
       out.push({ text: leading!, isName: true });
@@ -421,6 +438,9 @@ export function renderFactSegments(
       out.push({ text: resolvedName, isName: true });
     } else if (part === POSSESSIVE_PLACEHOLDER) {
       out.push({ text: possessiveName(resolvedName), isName: true });
+    } else if (options.markSwapped) {
+      // Every other piece between the marks is a swapped word.
+      part.split(SWAPPED).forEach((text, i) => { if (text) out.push({ text, isName: false, isSwapped: i % 2 === 1 }); });
     } else if (part) {
       out.push({ text: part, isName: false });
     }

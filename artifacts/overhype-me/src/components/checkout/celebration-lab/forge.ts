@@ -7,7 +7,7 @@ import { createSparks, NOISE, program, SCREEN_VS } from "./gl";
 import { breakName, FIELD, letter } from "./lettering";
 import { passed, type Scene, type SceneContext } from "./scene";
 
-const BLOWS = [1.1, 2.5];
+const BLOWS = [1.5, 3.3], PACK_BLOWS = [0.95, 1.65];
 const HITS = 6;
 
 export function forge(c: SceneContext): Scene {
@@ -65,16 +65,16 @@ void main(){
       const { t, dt, after, input } = m, half = c.half();
       for (const h of hits) h.age += dt;
       for (const [x, y] of m.taps) if (!m.finale) { strike(x, y, after === null ? 0.55 : 0.3); if (L && after === null) heat = Math.min(0.75, heat + 0.1); }
-      if (L) for (const [i, at] of BLOWS.entries()) if (passed(m, at)) { strike(i ? 0.24 : -0.22, y0 + (i ? -0.04 : 0.05), 0.6 + i * 0.15); heat = Math.max(heat, 0.38 + i * 0.26); }
-      if (L && passed(m, 3.7)) sound.rise(1.1);
+      for (const [i, at] of (L ? BLOWS : PACK_BLOWS).entries()) if (passed(m, at)) { strike(i ? 0.24 : -0.22, y0 + (i ? -0.04 : 0.05), 0.6 + i * 0.15); heat = Math.max(heat, 0.38 + i * 0.26); }
+      if (L && passed(m, 5.2)) sound.rise(1.5);
       if (m.finale) {
         const [x, y] = m.taps[0] ?? [0, L ? -0.18 : 0];
         strike(x, y, 1); heat = L ? 1.7 : 1.25;
         sound.boom(L ? 1.4 : 0.7); sound.brass(L); c.shake(L ? 1 : 0.55); c.haptic(L ? [80, 40, 140] : 45); if (L) c.flash(0.75);
         if (L) for (let i = -2; i <= 2; i++) sparks.burst(i * 0.18, -0.24, 60, 2.4, { up: 1.6, life: 1.7 });
       }
-      heat *= Math.exp(-dt * (after === null ? 0.05 : L ? 1.15 : 1.5));
-      const cool = after === null ? 0 : smooth(after / (L ? 1.9 : 0.9)), stamp = after === null ? 0 : clamp(after / 0.05);
+      heat *= Math.exp(-dt * (after === null ? 0.05 : L ? 0.85 : 0.8));
+      const cool = after === null ? 0 : smooth(after / (L ? 2.6 : 1.9)), stamp = after === null ? 0 : clamp(after / 0.05);
       const k = 1 - Math.exp(-dt * 6);
       const want: [number, number] = [-0.3 + 0.35 * Math.sin(t * 0.8) + input.tilt.x * 0.9 + cool * 0.9 * Math.sin(t * 1.7), 0.62 - input.tilt.y * 0.8];
       key = [key[0] + (want[0] - key[0]) * k, key[1] + (want[1] - key[1]) * k];
@@ -87,8 +87,8 @@ void main(){
       gl.uniform4fv(pr.u("uHit[0]"), flat); gl.uniform2f(pr.u("uHalf"), ...half); gl.uniform2f(pr.u("uKey"), ...key);
       gl.uniform1f(pr.u("uHeat"), heat); gl.uniform1f(pr.u("uStamp"), stamp); gl.uniform1f(pr.u("uCool"), cool); gl.uniform1f(pr.u("uT"), t); gl.uniform1f(pr.u("uCoin"), L ? 0 : 1);
       // The blank drops onto the anvil in time for its one blow.
-      gl.uniform1f(pr.u("uDrop"), L ? 0 : half0[1] * 1.4 * Math.pow(1 - clamp(t / 0.3), 2));
-      if (!L && passed(m, 0.3)) { sound.knock(1); c.shake(0.12); }
+      gl.uniform1f(pr.u("uDrop"), L ? 0 : half0[1] * 1.4 * Math.pow(1 - clamp(t / 0.45), 2));
+      if (!L && passed(m, 0.45)) { sound.knock(1); c.shake(0.12); }
       gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, 3);
       sparks.draw(dt, half, [input.tilt.x * 1.4, -2.6]);
     },
