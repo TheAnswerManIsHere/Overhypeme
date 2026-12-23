@@ -4,57 +4,27 @@
   "answeredIn": "session chat",
   "questions": [
     {
-      "id": "music",
+      "id": "tracks",
       "type": "text",
-      "text": "Music 1, 2, 3, 4 or the lab beat: score each from 1 to 5."
+      "text": "Each animation's own music: which, if any, needs replacing?"
     },
     {
-      "id": "pairing",
+      "id": "effects",
       "type": "choice",
-      "text": "One track for every animation, or a different one for each?",
-      "options": [
-        "one for all",
-        "different ones"
-      ]
-    },
-    {
-      "id": "speed",
-      "type": "choice",
-      "text": "D and F: speed and tilt now?",
+      "text": "Touch sounds with the music now?",
       "options": [
         "right",
-        "still too fast",
-        "now too slow"
+        "still clash",
+        "too quiet"
       ]
     },
     {
-      "id": "electricity",
+      "id": "production",
       "type": "choice",
-      "text": "C's electricity while you tap and hold?",
+      "text": "Declare this feature production and build it into the real drawing screen?",
       "options": [
-        "right",
-        "too loud",
-        "wrong sound"
-      ]
-    },
-    {
-      "id": "touch",
-      "type": "choice",
-      "text": "E's tap and drag now?",
-      "options": [
-        "right",
-        "still too subtle",
-        "too much"
-      ]
-    },
-    {
-      "id": "ready",
-      "type": "choice",
-      "text": "Are these ready to go into the real drawing screen?",
-      "options": [
-        "yes, all five",
-        "yes, but only some",
-        "not yet"
+        "yes",
+        "one more lab version"
       ]
     }
   ],
@@ -78,7 +48,7 @@
     "slow": "got old, or seemed stuck",
     "vs-today": "much better"
   },
-  "version": 4,
+  "version": 5,
   "version2Answers": {
     "answered": "2026-12-22, session chat",
     "scores": {
@@ -118,10 +88,23 @@
     "rotation": "fine now"
   },
   "music": {
-    "1": "elevenlabs/music/v2.5",
-    "2": "google/lyria-3.5, quiz-show brief",
-    "3": "google/lyria-3.5, electronic brief",
-    "4": "sonilo/v1.1/text-to-music",
+    "A C D E": "google/lyria-3.5, in the style of version 4's Music 3",
+    "F": "version 4's Music 3, google/lyria-3.5",
     "electricity": "elevenlabs/sound-effects/v3"
+  },
+  "version4Answers": {
+    "answered": "2026-12-22, session chat",
+    "music": {
+      "1": "3: good build, too subtle, bass not driving enough",
+      "2": "2: dislikes the intro, much better once layers come in",
+      "3": "5: good driving bass, a bit of fun melody, a nice bridge",
+      "4": "3: intro too long, does not drive enough, good after the bridge"
+    },
+    "pairing": "variety is nice; the files are not large",
+    "speed": "right",
+    "touchNotes": "the notes played by tapping and holding now compete with the melody; use an effect that does not clash",
+    "electricity": "too loud, sound is right",
+    "touch": "right",
+    "ready": "yes, all five"
   }
 }

@@ -5,7 +5,7 @@
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
 import { GL, type Prog } from "./gl";
 import { Bloom, Fluid, firePalette } from "./fluid";
-import { Synth, hz } from "./synth";
+import { Synth } from "./synth";
 import { LEVELS, coverScale, createLoopDetector, figureMask, outlinePoints, pointerForce, smooth } from "./shared";
 
 const FORCE = `#version 300 es
@@ -71,7 +71,6 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-const SCALE_DEGREES = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
 
 class Hero implements Sample {
@@ -99,7 +98,7 @@ class Hero implements Sample {
   private flare = 0;
   // Sound
   private s!: Synth;
-  private noteCooldown = 0;
+  private breathCooldown = 0;
 
   init(ctx: LabContext): void {
     this.ctx = ctx;
@@ -139,11 +138,11 @@ class Hero implements Sample {
     this.ctx.wink(text);
   }
 
-  private pluck(y: number, gain = 0.12) {
-    if (this.noteCooldown > 0) return;
-    this.noteCooldown = 0.07;
-    const deg = SCALE_DEGREES[Math.max(0, Math.min(SCALE_DEGREES.length - 1, Math.floor((1 - y) * SCALE_DEGREES.length)))]!;
-    this.s.note(hz(45 + deg), { type: "triangle", gain, decay: 1.6, send: 0.7, fm: 0.6 });
+  /** A soft breath of ink under a finger; no pitch, so it sits with any music. */
+  private breath(gain = 0.6) {
+    if (this.breathCooldown > 0) return;
+    this.breathCooldown = 0.12;
+    this.s.burst({ gain, attack: 0.03, decay: 0.45, freq: 170 + Math.random() * 60, sweepTo: 480, q: 0.6, send: 0.5 });
   }
 
   frame(st: FrameState): void {
@@ -151,7 +150,7 @@ class Hero implements Sample {
     const dt = Math.max(1 / 240, st.dt);
     const p = st.progress, R = st.reveal, t = st.t;
     const simShort = this.fluid.opts.simRes;
-    this.noteCooldown -= dt;
+    this.breathCooldown -= dt;
     this.accent = Math.max(0, this.accent - dt * 0.8);
 
     // Touch: every finger stirs; its colour heats with speed.
@@ -161,12 +160,12 @@ class Hero implements Sample {
       const [fx, fy] = pointerForce(ptr.vx, ptr.vy, simShort);
       const c = firePalette(0.35 + Math.min(0.6, sp * 0.25));
       fluid.splat(ptr.x, 1 - ptr.y, fx, fy, [c[0] * 0.5, c[1] * 0.5, c[2] * 0.5], 0.0018);
-      if (sp > 1.2) this.pluck(ptr.y, 0.06);
+      if (sp > 1.2) this.breath(0.35);
     }
     for (const d of st.input.downs) {
       const c = firePalette(0.6);
       fluid.splat(d.x, 1 - d.y, 0, 0, [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2], 0.003);
-      this.pluck(d.y);
+      this.breath();
       this.ctx.haptic(8);
     }
     // Long press: a nova of cyan, the one cool accent.
@@ -177,8 +176,7 @@ class Hero implements Sample {
         fluid.splat(lp.x, 1 - lp.y, Math.cos(a) * f, Math.sin(a) * f, [0.15, 0.7, 1.0], 0.0012);
       }
       this.accent = 1;
-      this.s.note(hz(57), { type: "sine", gain: 0.12, decay: 2.5, send: 0.9 });
-      this.s.note(hz(62), { type: "sine", gain: 0.08, decay: 3, send: 0.9, at: this.s.now + 0.08 });
+      this.s.burst({ gain: 0.5, decay: 1.1, freq: 420, sweepTo: 70, q: 0.5, type: "lowpass", send: 0.7 });
       this.ctx.haptic([12, 40, 20]);
       this.wink("nova", "Supernova. You were born with patience; you just never needed it.");
     }
@@ -192,7 +190,7 @@ class Hero implements Sample {
     if (this.loop(st.input)) {
       this.wink("halo", "You drew a halo. Accurate.");
       this.accent = 0.8;
-      this.s.note(hz(57), { type: "sine", gain: 0.1, decay: 2.5, send: 0.9 });
+      this.s.burst({ gain: 0.3, attack: 0.15, decay: 0.8, freq: 160, sweepTo: 600, q: 0.6, send: 0.8 });
     }
 
     // Wisps: emitters circling the frame that feed the ink; more, and hotter, as the hero forms.
@@ -231,7 +229,7 @@ class Hero implements Sample {
       this.flare = st.longWait ? 3 : 5;
       this.accent = Math.max(this.accent, 0.9);
       this.trace += 60;
-      this.s.note(hz(50), { type: "sine", gain: 0.07, decay: 2, send: 0.9, fm: 0.3 });
+      this.s.burst({ gain: 0.2, attack: 0.1, decay: 0.9, freq: 140, sweepTo: 360, q: 0.6, send: 0.8 });
     }
     // Past the long-wait mark: a slow violet aurora so it never looks stuck.
     if (st.longWait && Math.random() < dt * 1.5) {
@@ -248,9 +246,7 @@ class Hero implements Sample {
         const c = pal[i % pal.length]!;
         fluid.splat(0.42 + (Math.random() - 0.5) * 0.3, 0.45 + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * simShort * 12, simShort * (2 + Math.random() * 8), [c[0] * 0.9, c[1] * 0.9, c[2] * 0.9], 0.003);
       }
-      const base = this.s.now;
-      [50, 57, 62, 66, 69].forEach((m, i) => this.s.note(hz(m), { type: "sine", gain: 0.1, decay: 2.8, send: 0.9, at: base + 0.12 * i }));
-      this.s.burst({ gain: 0.12, decay: 1.6, freq: 160, sweepTo: 700, q: 0.7, send: 0.8 });
+      this.s.burst({ gain: 0.4, attack: 0.1, decay: 1.8, freq: 160, sweepTo: 700, q: 0.5, send: 0.8 });
       this.ctx.haptic([20, 60, 30]);
     }
 

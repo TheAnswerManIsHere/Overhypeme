@@ -38,8 +38,8 @@ let letter = ROSTER[0]!.letter;
 let mode: WaitMode = "normal";
 let sample: Sample | null = null;
 let score: Score | TrackScore | null = null;
-/** The chosen music: a generated track's id, or "lab" for the synthesised score. */
-let music = TRACKS[0]!.id;
+/** Whose music is playing: each animation has its own, and any other can be tried on it. */
+let music = letter;
 let zap: Zap | null = null;
 /** Set once the picture is ready and everything is fading to silence. */
 let faded = false;
@@ -59,7 +59,7 @@ for (const { letter: l } of ROSTER) {
   b.textContent = l;
   b.dataset.letter = l;
   b.setAttribute("aria-pressed", "false");
-  b.addEventListener("click", () => { letter = l; start(); });
+  b.addEventListener("click", () => { letter = music = l; start(); });
   letters.appendChild(b);
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-wait]")) {
@@ -67,7 +67,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-wait]")) {
   b.addEventListener("click", () => { mode = b.dataset.wait as WaitMode; start(); });
 }
 
-// The music being compared. Changing it mid-show swaps the music and leaves the show running.
+// The music. Changing it mid-show swaps the music and leaves the show running.
 const musicName = $<HTMLElement>("music-name");
 const musicButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-music]")];
 for (const b of musicButtons) {
@@ -84,13 +84,13 @@ function playMusic() {
   score = null;
   for (const m of musicButtons) m.setAttribute("aria-pressed", String(m.dataset.music === music));
   const lab = () => { score = new Score(b.audio, b.music, SCORES[ROSTER.find((r) => r.letter === letter)!.entry.id]!); };
-  const track = TRACKS.find((t) => t.id === music);
+  const track = TRACKS.find((t) => t.letter === music);
   musicName.textContent = "";
   if (!track) { lab(); return; }
   // Loaded late, it joins where it would have been; for a show or a choice since replaced, not at all.
   const current = () => music === wanted && startMs === show && !faded && !score;
   void loadTrack(b.audio, track).then(
-    (buffer) => { if (current()) score = new TrackScore(b.audio, b.music, buffer, track.loop, (performance.now() - startMs) / 1000); },
+    (buffer) => { if (current()) score = new TrackScore(b.audio, b.music, buffer, track, (performance.now() - startMs) / 1000); },
     () => { if (current()) { musicName.textContent = "That track did not load, so this is the lab beat."; lab(); } },
   );
 }

@@ -71,7 +71,7 @@ async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   await expectInViewUncovered(page, page.getByTestId("membership-credits-note"), "the credits note");
   if (signedIn) {
     await expectInViewUncovered(page, page.getByTestId("pricing-account"), "the account strip");
-    await expectInViewUncovered(page, page.getByTestId("pricing-manage-membership"), "Manage membership");
+    await expectInViewUncovered(page, page.getByTestId("pricing-manage-membership"), "Manage");
   } else {
     await expectInViewUncovered(page, page.getByTestId("pricing-free-signup"), "Sign up");
     await expectInViewUncovered(page, page.getByTestId("pricing-join"), "Join");

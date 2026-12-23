@@ -5,8 +5,8 @@
 import { fetchAudio } from "./track";
 
 export const ZAP_URL = "https://v3b.fal.media/files/b/0ab77fd2/xVLb2IQbcdiIPbEUCJ_qe_sound_effect.mp3";
-/** The recording is a loud master (RMS about 0.34); this sits it just above the music. */
-const LEVEL = 0.12;
+/** The recording is a loud master (RMS about 0.34); this sits it under the music. */
+const LEVEL = 0.055;
 /** A quick tap still gets a whole snap, as long as its lightning shows. */
 const SNAP_S = 0.3;
 

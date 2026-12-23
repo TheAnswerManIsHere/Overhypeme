@@ -122,7 +122,7 @@ opens, as one row:
 | Feature | Phase | Last changed | Regime / branch | Prototype directory |
 | --- | --- | --- | --- | --- |
 | Facts page on a phone: the hero card (#1673) | production | 2026-12-07 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACTS_HERO_HARDENING.md`) |
-| Welcome screen: a first-time visitor's landing (#1731) | prototype | 2026-12-08 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/welcome-prototype/` |
+| Welcome screen: a first-time visitor's landing (#1731) | production | 2026-12-22 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/welcome-prototype/` |
 | Example pictures: the face covered as "your face here", cut-out vs pixelated (#1733) | production | 2026-12-09 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/example-mask/` |
 | Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (#2046) | prototype | 2026-12-19 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/` (its `show-lab` folder, created by version 1) |
 

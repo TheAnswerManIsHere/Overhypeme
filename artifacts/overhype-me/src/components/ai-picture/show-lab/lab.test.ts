@@ -111,16 +111,21 @@ describe("quality ladder", () => {
 });
 
 describe("generated music", () => {
-  it("plays straight through a normal wait, then loops whole bars for as long as it takes", () => {
-    for (const { loop } of TRACKS) {
-      expect(((loop[1] - loop[0]) / 2) % 1).toBeCloseTo(0, 5);
-      expect(loop[1]).toBeGreaterThan(DONE_AT.normal / 1000);
-      expect(playhead(10, loop)).toBe(10);
-      for (const t of [60, 90, 119]) {
-        expect(playhead(t, loop)).toBeGreaterThanOrEqual(loop[0]);
-        expect(playhead(t, loop)).toBeLessThan(loop[1]);
+  it("gives every animation its own track", () => {
+    expect(TRACKS.map((t) => t.letter)).toEqual(LETTERS.map((l) => l.letter));
+    expect(new Set(TRACKS.map((t) => t.url)).size).toBe(TRACKS.length);
+  });
+
+  it("starts where the groove does, then loops for as long as the wait takes", () => {
+    for (const track of TRACKS) {
+      const [from, to] = track.loop;
+      expect(playhead(0, track)).toBe(track.start);
+      expect(playhead(10, track)).toBe(track.start + 10);
+      for (const s of [45, 60, 90, 119]) {
+        expect(playhead(s, track)).toBeGreaterThanOrEqual(from);
+        expect(playhead(s, track)).toBeLessThan(to);
       }
-      expect(playhead(loop[1] + 1, loop)).toBeCloseTo(loop[0] + 1, 5);
+      expect(playhead(to - track.start + 1, track)).toBeCloseTo(from + 1, 5);
     }
   });
 });

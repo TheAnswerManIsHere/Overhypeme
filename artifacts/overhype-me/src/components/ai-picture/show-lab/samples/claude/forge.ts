@@ -1,11 +1,11 @@
 /**
- * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt side to side to pour the streams, tip front-back to spin them faster or reverse them, stir them, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). A low drone brightens under the lab's score, to an impact as the core bursts open into the picture. PROTOTYPE.
+ * @purpose Claude's "forge" sample for the drawing show lab (prototype phase, #2046): streams of molten ink spiral into a core that heats from ember to white-hot as progress rises, ringed by a gauge of light that fills around it so how far along it is reads at a glance; tilt side to side to pour the streams, tip front-back to spin them faster or reverse them, stir them, and strike the core like an anvil. Past the typical wait it keeps building (hammer blows, the gauge throbbing). Its sounds are a low roar and unpitched thuds under the music, to an impact as the core bursts open into the picture. PROTOTYPE.
  * @subsystem visual-pipeline
  */
 import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
 import { GL, type Prog } from "./gl";
 import { Bloom, Fluid, firePalette } from "./fluid";
-import { Synth, hz } from "./synth";
+import { Synth } from "./synth";
 import { LEVELS, coverScale, createTapCounter, pointerForce, smooth } from "./shared";
 
 const CORE: [number, number] = [0.5, 0.56];
@@ -114,9 +114,8 @@ class Forge implements Sample {
   private winked = new Set<string>();
   // Sound
   private s!: Synth;
-  private drone!: { f: BiquadFilterNode; g: GainNode };
   private roar!: { f: BiquadFilterNode; g: GainNode };
-  private chargeOsc: { o: OscillatorNode; g: GainNode } | null = null;
+  private swell: { f: BiquadFilterNode; g: GainNode; n: AudioBufferSourceNode } | null = null;
 
   init(ctx: LabContext): void {
     this.ctx = ctx;
@@ -128,16 +127,6 @@ class Forge implements Sample {
     this.display = this.g.program(DISPLAY);
     this.picTex = this.g.texture(ctx.picture.image);
     const s = (this.s = new Synth(ctx.audio, ctx.out, 2.5));
-    // Drone: two detuned saws an octave apart, low-passed; brightens with heat.
-    const f = s.a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 120; f.Q.value = 6;
-    const g = s.out(0.3); g.gain.value = 0.045;
-    f.connect(g);
-    for (const i of [0, 1, 2]) {
-      const o = s.track(s.a.createOscillator());
-      o.type = "sawtooth"; o.frequency.value = hz(33 + (i === 2 ? 12 : 0)); o.detune.value = i === 1 ? 9 : -4;
-      o.connect(f); o.start();
-    }
-    this.drone = { f, g };
     // Roar: noise through a band-pass that climbs.
     const rf = s.a.createBiquadFilter(); rf.type = "bandpass"; rf.frequency.value = 200; rf.Q.value = 1.2;
     const rg = s.out(0.4); rg.gain.value = 0.0;
@@ -172,10 +161,9 @@ class Forge implements Sample {
   }
 
   private clang(intensity: number) {
-    const s = this.s, base = 110 + Math.random() * 8;
-    s.note(base, { type: "sine", gain: 0.16 * intensity, decay: 1.8, fm: 3.2, send: 0.6 });
-    s.note(base * 2.76, { type: "sine", gain: 0.06 * intensity, decay: 1.2, send: 0.6 });
-    s.burst({ gain: 0.18 * intensity, decay: 0.12, freq: 800, q: 1.2, send: 0.2 });
+    // The anvil heard through the floor: a thud and a scrape, no ring.
+    this.s.burst({ gain: 0.7 * intensity, decay: 0.32, freq: 190, sweepTo: 55, q: 0.7, type: "lowpass", send: 0.3 });
+    this.s.burst({ gain: 0.16 * intensity, decay: 0.1, freq: 800, q: 0.8, send: 0.2 });
   }
 
   private sparks(x: number, y: number, n: number, speed: number, hot = 0.8) {
@@ -213,7 +201,8 @@ class Forge implements Sample {
         this.charge.x = ptr.x; this.charge.y = ptr.y;
         const c = firePalette(0.5);
         fluid.splat(ptr.x, 1 - ptr.y, 0, 0, [c[0] * 0.04 + 0.02, c[1] * 0.04 + 0.06 * this.charge.amount, 0.12 * this.charge.amount], 0.0006 + 0.0012 * this.charge.amount);
-        if (this.chargeOsc) this.chargeOsc.o.frequency.setTargetAtTime(82 + 138 * this.charge.amount, s.now, 0.05);
+        this.swell?.f.frequency.setTargetAtTime(130 + 420 * this.charge.amount, s.now, 0.08);
+        this.swell?.g.gain.setTargetAtTime(0.08 + 0.2 * this.charge.amount, s.now, 0.1);
       }
     }
     for (const d of inp.downs) {
@@ -224,7 +213,7 @@ class Forge implements Sample {
         this.ctx.haptic(18);
       } else {
         this.sparks(d.x, 1 - d.y, 5, 6, 0.4);
-        s.burst({ gain: 0.05, decay: 0.15, freq: 420, q: 1.5, send: 0.3 });
+        s.burst({ gain: 1, decay: 0.35, freq: 260, sweepTo: 110, q: 0.6, send: 0.3 });
         this.ctx.haptic(6);
       }
     }
@@ -235,10 +224,10 @@ class Forge implements Sample {
       const ptr = inp.pointers[0];
       if (ptr) {
         this.charge = { x: ptr.x, y: ptr.y, amount: 0, id: ptr.id };
-        const o = s.track(s.a.createOscillator()), cg = s.out(0.5);
-        o.type = "triangle"; o.frequency.value = 110; cg.gain.value = 0; cg.gain.setTargetAtTime(0.06, s.now, 0.1);
-        o.connect(cg); o.start();
-        this.chargeOsc = { o, g: cg };
+        const n = s.noise(), sf = s.a.createBiquadFilter(), sg = s.out(0.5);
+        sf.type = "bandpass"; sf.frequency.value = 130; sf.Q.value = 0.7; sg.gain.value = 0;
+        n.connect(sf).connect(sg); n.start();
+        this.swell = { f: sf, g: sg, n };
         this.ctx.haptic(10);
       }
     }
@@ -248,7 +237,7 @@ class Forge implements Sample {
       const f = simShort * (20 + 30 * ch.amount);
       for (let i = 0; i < 6; i++) fluid.splat(ch.x, 1 - ch.y, (dx / L) * f, (dy / L) * f, [0.1, 0.5 * ch.amount + 0.2, 1.0], 0.0012);
       this.accent = 0.6 + 0.4 * ch.amount;
-      if (this.chargeOsc) { this.chargeOsc.g.gain.setTargetAtTime(0, s.now, 0.05); this.chargeOsc.o.stop(s.now + 0.3); this.chargeOsc = null; }
+      if (this.swell) { this.swell.g.gain.setTargetAtTime(0, s.now, 0.05); this.swell.n.stop(s.now + 0.3); this.swell = null; }
       s.burst({ gain: 0.2, decay: 0.7, freq: 140, sweepTo: 700, q: 1, send: 0.6 });
       this.ctx.haptic([10, 30, 25]);
       if (ch.amount > 0.6) this.wink("bolt", "Direct hit. The forge says thank you, sir.");
@@ -310,14 +299,12 @@ class Forge implements Sample {
         fluid.splat(CORE[0], CORE[1], Math.cos(a) * f, Math.sin(a) * f, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], 0.002);
       }
       const now = s.now;
-      // Impact: sub drop, noise blast, then a bright chord.
+      // Impact: sub drop and noise blast.
       const sub = s.track(s.a.createOscillator()), sg = s.out(0.2);
       sub.frequency.setValueAtTime(90, now); sub.frequency.exponentialRampToValueAtTime(28, now + 1.2);
       sg.gain.setValueAtTime(0.5, now); sg.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
       sub.connect(sg); sub.start(now); sub.stop(now + 1.6);
       s.burst({ gain: 0.45, decay: 1.8, freq: 1800, sweepTo: 200, q: 0.5, type: "lowpass", send: 0.9 });
-      [57, 64, 69, 73, 76].forEach((m, i) => s.note(hz(m), { type: "sawtooth", gain: 0.04, attack: 0.15, decay: 3.5, send: 0.9, at: now + 0.1 + i * 0.03 }));
-      this.drone.g.gain.setTargetAtTime(0, now, 0.4);
       this.roar.g.gain.setTargetAtTime(0, now, 0.3);
       this.ctx.haptic([40, 40, 80]);
     }
@@ -345,10 +332,9 @@ class Forge implements Sample {
     gl.uniform1f(d.u.uProgress!, R > 0 ? 1 : p); gl.uniform1f(d.u.uThrob!, this.throb);
     g.draw(null);
 
-    // The drone holds the score's home note and brightens; the lab's score carries the beat.
+    // The roar rises with the heat; the music carries the rest.
     if (R === 0) {
       const now = s.now;
-      this.drone.f.frequency.setTargetAtTime(120 + 700 * heat * heat, now, 0.3);
       this.roar.f.frequency.setTargetAtTime(120 + 380 * heat, now, 0.4);
       this.roar.g.gain.setTargetAtTime(0.03 + 0.08 * heat, now, 0.15);
     }
