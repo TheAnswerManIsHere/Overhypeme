@@ -127,6 +127,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/childSafetyBothVersions.spec.ts": {
+      "lane": "serial",
+      "reason": "Runs the daily child-safety jobs over the whole database, holds the case table in one test and refuses report rows in another, so it runs alone and in order.",
+      "jobs": [
+        "acceptance-spend"
+      ]
+    },
     "acceptance/drawingShow.spec.ts": {
       "lane": "parallel",
       "reason": "Each test signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing. Its tests are independent and run across workers.",
