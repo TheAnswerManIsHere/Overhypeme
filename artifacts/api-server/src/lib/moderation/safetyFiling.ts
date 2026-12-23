@@ -9,7 +9,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { bustConfigCache } from "../adminConfig";
 import { IN_FLIGHT_JOB_STATUSES } from "@workspace/db";
 import { NCMEC_RESPONSE_CODES, readNcmecCredentials, type NcmecEnvironment } from "./ncmecClient";
-import { NCMEC_SUBMIT_QUEUE, readSubmissionConfig, submitDedupeKey } from "./ncmecJobs";
+import { isFiled, NCMEC_SUBMIT_QUEUE, readSubmissionConfig, submitDedupeKey } from "./ncmecJobs";
 import { clientFor, enqueueSubmission, finaliseFiled, ProductionRefusedError, productionRefusal, readReportingIdentity } from "./ncmecSubmission";
 import { classifyWaitingState, type NcmecWaitingState } from "./ncmecWorker";
 import { audit, automationHold, iso, readSafetyCases, REPORT_ID_RE, SafetyCaseError, safetySummary, type CaseRow, type SafetyActor, type SafetyCase, type SafetySummary, type Tx } from "./safetyCases";
@@ -149,7 +149,7 @@ export async function caseAutomation(rows: CaseRow[], config?: NcmecEligibilityC
   for (const r of rows) {
     const live = jobs.get(r.id) ?? null;
     const state: CaseAutomation["state"] =
-      r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" || r.manuallyFiledAt ? "filed"
+      isFiled(r) ? "filed"
       : r.submissionStatus === "failed" ? "failed"
       : r.submissionStatus === "not_reportable" ? "not_reportable"
       : classifyWaitingState(r, live ? { status: live.status === "running" ? "processing" : "pending" } : null, cfg);
@@ -504,7 +504,7 @@ export async function markNotReportable(id: number, reason: string, actor: Safet
   const why = minReason(reason, "Say why this is not a real case, in a sentence.");
   await db.transaction(async (tx) => {
     const before = await lockCase(tx, id);
-    if (before.manuallyFiledAt || before.submissionStatus === "submitted" || before.submissionStatus === "filed_manually") throw new SafetyCaseError(409, "This case is already filed.");
+    if (isFiled(before)) throw new SafetyCaseError(409, "This case is already filed.");
     if (before.submissionStatus === "not_reportable") throw new SafetyCaseError(409, "This case is already recorded as not reportable.");
     const hold = await automationHold(tx, before);
     if (hold) throw new SafetyCaseError(409, hold);

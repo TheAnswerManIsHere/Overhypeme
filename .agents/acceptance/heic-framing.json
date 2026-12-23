@@ -1,0 +1,133 @@
+{
+  "feature": "heic-framing",
+  "plan": "docs/plans/PLAN_HEIC_FRAMING.md",
+  "digests": [
+    "153e42aa29cbaaef7ea55e85c221c874c5a1208aca1f807235be9b0c0ab719a1"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "Profile: an iPhone's HEIC is framed, and what was framed is the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "Profile: a HEIC Windows gives no type is framed, and what was framed is the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "Profile: a framed HEIC today's upload limit refused comes back as it was framed, without being made ready again"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "sign-up: an iPhone's HEIC is framed, saved, and set-up goes on"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "Profile: the wait says what it is doing, and cancelling it leaves everything as it was"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "sign-up: skipping during the wait moves on, and nothing follows"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "one HEIC is one photo, one of today's uploads and one question, and nothing before it is saved"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "a framing that fails to save is kept, and the photo is not sent instead"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "a photo that can't be made ready says so, keeps the current picture, and can be tried again"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "a free member's sixth HEIC of the day is told to come back tomorrow, and an ordinary photo still works"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "a photo the browser can open is framed at once, whatever it is called, with nothing sent first"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "a framed photo the check refuses says why, stays in My Photos, and leaves the current picture"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "a JPEG, a PNG and a WebP are framed at once; a GIF is sent as it is on Profile and framed in sign-up"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "sign-up's photo step can be skipped"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "the meme builder and the Overhype page take a HEIC as before: your own is kept in My Photos, a friend's is not"
+        }
+      ]
+    }
+  }
+}

@@ -9,7 +9,7 @@ import { db, usersTable } from "@workspace/db";
 import { contentReportsTable } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
 import { bounded, text, userIdParams } from "../lib/adminInputBounds";
-import { referenceFor } from "../lib/reports/mail";
+import { referenceFor } from "../lib/reports/reference";
 import { accountRestrictionOf, lastRestoreOf, restoreSomeoneElse } from "../lib/reports/someoneElse";
 import { adminId } from "./reportRouteHelpers";
 
