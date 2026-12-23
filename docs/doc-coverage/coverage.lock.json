@@ -2628,7 +2628,7 @@
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailDetailModal": "bc3a9169a13d67346b908fe58c6d5370de3b80fdd830b8b1d5db44c103428cb1",
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#EmailQueueTable": "fbbb14cc666ff7d0146e14c2ef6fc5b085a07003fc4bc5dc64fac6bdaf6960ab",
         "artifacts/overhype-me/src/pages/admin/emailQueue.tsx#statusBadgeClass": "4ab8b93476e5f8ae777899ef6ad2989951f73903305c841ba13fb11f72cb296c",
-        "artifacts/overhype-me/src/pages/admin/operations.tsx": "f149388c206e3cd42159812604355bbe5834e8a07663ca3d1acacca0929f99db",
+        "artifacts/overhype-me/src/pages/admin/operations.tsx": "3a665dc31226ab4b12dda183654a0f3ea2534e0d3da42d9c48bfadb4498656df",
         "artifacts/overhype-me/src/pages/admin/queueHealth.tsx": "5b600c5215e3dd2f23cdced4399d2da8d8462fc2c8914ab0d64d01b7712e9aba"
       }
     },

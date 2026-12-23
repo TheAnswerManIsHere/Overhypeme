@@ -196,11 +196,12 @@ type SomeoneElseReading = { status: "ok"; state: { on: boolean; savedAt: string 
  * #1534). The server refusing (any 4xx, or its 503) says nothing changed. With
  * no answer from it, a dropped reply or a gateway's error, the change may have
  * taken effect: the state shown is unconfirmed until a newer reading replaces
- * it, and `reread` asks for one at once.
+ * it, and `reread` asks for one at once. Another try does not settle that
+ * doubt, so it stands until a reading does.
  */
 function useSwitchSave<T>(path: string, reading: unknown, reread: () => void) {
   const [saving, setSaving] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState<number | null>(null);
   const [doubted, setDoubted] = useState<unknown>(null);
   // The reading on screen when the save fails, not when it was pressed: a
   // routine read landing in between may predate the change.
@@ -209,7 +210,6 @@ function useSwitchSave<T>(path: string, reading: unknown, reread: () => void) {
   const put = async (on: boolean, onSaved: (body: T) => void): Promise<void> => {
     setSaving(true);
     setRefused(null);
-    setDoubted(null);
     try {
       const res = await fetch(path, {
         method: "PUT",
@@ -218,7 +218,7 @@ function useSwitchSave<T>(path: string, reading: unknown, reread: () => void) {
         body: JSON.stringify({ on }),
       });
       if (res.status === 503 || (res.status >= 400 && res.status < 500)) {
-        setRefused(`The switch could not be saved (HTTP ${res.status}). Nothing changed.`);
+        setRefused(res.status);
         return;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -233,15 +233,18 @@ function useSwitchSave<T>(path: string, reading: unknown, reread: () => void) {
   return { saving, refused, unconfirmed: doubted !== null && doubted === reading, put };
 }
 
-function SwitchSaveResult({ refused, unconfirmed, testId }: { refused: string | null; unconfirmed: boolean; testId: string }) {
+function SwitchSaveResult({ refused, unconfirmed, testId }: { refused: number | null; unconfirmed: boolean; testId: string }) {
   if (unconfirmed) {
     return (
       <p role="alert" className="text-amber-600" data-testid={`${testId}-unconfirmed`}>
         No answer came back, so the change may have taken effect. The state shown here is unconfirmed until this page reads it again.
+        {refused !== null && ` The latest try was refused (HTTP ${refused}) and changed nothing.`}
       </p>
     );
   }
-  return refused ? <p role="alert" className="text-destructive">{refused}</p> : null;
+  return refused !== null ? (
+    <p role="alert" className="text-destructive">The switch could not be saved (HTTP {refused}). Nothing changed.</p>
+  ) : null;
 }
 
 /**
@@ -575,6 +578,13 @@ export default function AdminOperations() {
     }
   }, []);
 
+  // After a save whose outcome was lost: a read already in flight may predate
+  // the save, so none of them may be shown as the newer reading.
+  const reread = useCallback((): void => {
+    appliedSeq.current = seq.current + 1;
+    void load();
+  }, [load]);
+
   // No polling while the tab is hidden; a fresh read when it comes back.
   useEffect(() => {
     void load();
@@ -684,12 +694,12 @@ export default function AdminOperations() {
           <>
             <section id="read-only" className="scroll-mt-4">
               <h2 className="mb-2 text-lg font-semibold">Read-only mode</h2>
-              <ReadOnlyPanel state={data.readOnly} onChanged={(readOnly) => setData((d) => (d ? { ...d, readOnly } : d))} reread={() => void load()} />
+              <ReadOnlyPanel state={data.readOnly} onChanged={(readOnly) => setData((d) => (d ? { ...d, readOnly } : d))} reread={reread} />
             </section>
 
             <section>
               <h2 className="mb-2 text-lg font-semibold">Someone Else</h2>
-              <SomeoneElsePanel reading={data.someoneElse} onChanged={(someoneElse) => setData((d) => (d ? { ...d, someoneElse } : d))} reread={() => void load()} />
+              <SomeoneElsePanel reading={data.someoneElse} onChanged={(someoneElse) => setData((d) => (d ? { ...d, someoneElse } : d))} reread={reread} />
             </section>
 
             <section id="background-work" className="scroll-mt-4">
