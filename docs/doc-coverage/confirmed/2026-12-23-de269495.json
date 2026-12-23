@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
+      "text": "04fc71e753263da63084dfe7fa3a11b75f8fe5ab663dc65fc88ddd649b4ae379",
+      "sources": {
+        ".github/workflows/build.yml": "5ab06740b7ae6ed847cb7c7ebbc1ac9bf5b12654e2ba5a84b6c98a0ed64baafd",
+        "artifacts/overhype-me/scripts/generate-help-content.ts": "ec5f91b187e520ea634a7b3f2551c5289c98ee3adbca6bd769bd26b2a8b2a8d4",
+        "artifacts/overhype-me/scripts/help-markdown.ts": "e2f23d5a3dfbac53d5ab007e00c950f88e9a6caa13cec5c596f0baa47614c25c",
+        "artifacts/overhype-me/src/pages/admin/help.tsx": "b9f39c6d8f87f7402df4b2cfc20f86b69c7a25c2f56d5d980a9f817e9e49257a",
+        "scripts/classify-ci-paths.mjs": "eb6bbc64a5d34cb7bd16682821c26a74ae7dfa293348c4d7d35b78ac43127ed6"
+      }
+    }
+  }
+}

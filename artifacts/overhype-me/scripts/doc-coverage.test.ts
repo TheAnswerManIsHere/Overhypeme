@@ -1,11 +1,11 @@
 // @vitest-environment node
 /**
- * @purpose Holds `check:doc-coverage` and `docs:confirm` to the plan's Testing Plan (#1933, Phases 2 and 3). Phase 3: an untagged checkout change puts the agent document describing it on the worklist without failing the check, the item survives an omitted weekly pass and confirmation clears it; every agent document is declared or excluded, KITT's files are excluded as such, and directory and @subsystem sources track their files but not their tests. Phase 2: an edit inside a declared symbol or route fails while one outside it in the same file passes; editing a section's text without confirming it fails; a new heading with no entry, an entry for a vanished section and a missing or ambiguous source fail; confirmation names sections one by one, refuses a wildcard or "all", and writes only the lock, so a legal confirmation leaves the legal body, its generated module and versions.lock.json byte-identical; and the real trees pass.
+ * @purpose Holds `check:doc-coverage` and `docs:confirm` to the plan's Testing Plan (#1933, Phases 2 and 3). Phase 3: an untagged checkout change puts the agent document describing it on the worklist without failing the check, the item survives an omitted weekly pass and confirmation clears it; every agent document is declared or excluded, KITT's files are excluded as such, and directory and @subsystem sources track their files but not their tests. Phase 2: an edit inside a declared symbol or route fails while one outside it in the same file passes; editing a section's text without confirming it fails; a new heading with no entry, an entry for a vanished section and a missing or ambiguous source fail; confirmation names sections one by one, refuses a wildcard or "all", and writes nothing else, so a legal confirmation leaves the legal body, its generated module and versions.lock.json byte-identical; and the real trees' declarations hold. #1971: each branch confirms in a file of its own, so two that change the same code merge without a conflict and without confirming again.
  * @subsystem public-site
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ import {
   blockingOf, checkCoverage, confirmSections, readCoveredDocs, resolveSource, sectionsOf, sectionTextForHash, worklistOf,
   type Coverage, type Lock,
 } from "./doc-coverage";
+import { branchProblems, checkoutProblems, confirmOnBranch } from "./doc-coverage-git";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(__dirname, "..", "..", "..");
@@ -202,30 +203,156 @@ describe("docs:confirm", () => {
     const r = confirmSections({ repoRoot: root, docs: docs(), coverage: COVERAGE, lock, keys: ["help/things.md#Buying things"] });
     expect(problemsOf(r.lock)).toEqual(["legal/terms.md#1. Payments: changed since it was last confirmed [api/routes.ts#POST /things/checkout]"]);
   });
-
-  it("writes only the lock: a legal confirmation leaves the legal body, its generated module and versions.lock.json byte-identical", () => {
-    mkdirSync(join(root, "docs/doc-coverage"), { recursive: true });
-    writeFileSync(join(root, "docs/doc-coverage/coverage.json"), JSON.stringify(COVERAGE));
-    const guarded = ["docs/legal/terms.md", "docs/legal/versions.lock.json", "artifacts/overhype-me/src/generated/legal/terms.ts"];
-    const before = guarded.map(read);
-    execFileSync(resolve(__dirname, "..", "node_modules", ".bin", "tsx"), [resolve(__dirname, "confirm-doc-coverage.ts"), "legal/terms.md#1. Payments", "legal/terms.md#_intro"], {
-      env: { ...process.env, DOC_COVERAGE_ROOT: root }, stdio: "pipe",
-    });
-    expect(guarded.map(read)).toEqual(before);
-    const lock = JSON.parse(read("docs/doc-coverage/coverage.lock.json")) as Lock;
-    expect(Object.keys(lock.sections)).toEqual(["legal/terms.md#1. Payments", "legal/terms.md#_intro"]);
-  });
 });
 
 describe("the real trees", () => {
-  it("pass check:doc-coverage on this revision", () => {
-    const dir = resolve(REPO, "docs", "doc-coverage");
-    const coverage = JSON.parse(readFileSync(resolve(dir, "coverage.json"), "utf8")) as Coverage;
-    const lockPath = resolve(dir, "coverage.lock.json");
-    const lock = existsSync(lockPath) ? (JSON.parse(readFileSync(lockPath, "utf8")) as Lock) : { sections: {} };
-    // Agent documents may sit on the worklist: that is for the weekly pass, and fails nothing.
-    expect(blockingOf(checkCoverage({ repoRoot: REPO, docs: readCoveredDocs(REPO), coverage, lock })).map((p) => `${p.key}: ${p.message}`)).toEqual([]);
+  it("declare every section, with sources that resolve", () => {
+    const coverage = JSON.parse(readFileSync(resolve(REPO, "docs/doc-coverage/coverage.json"), "utf8")) as Coverage;
+    // Whether a change was confirmed is the check's to say, with the commits to compare; `changed` marks those.
+    const problems = blockingOf(checkCoverage({ repoRoot: REPO, docs: readCoveredDocs(REPO), coverage, lock: { sections: {} } })).filter((p) => !p.changed);
+    expect(problems.map((p) => `${p.key}: ${p.message}`)).toEqual([]);
   }, 120_000);
+});
+
+// ── The commands, in a git repository: each branch confirms in its own file (#1971) ──
+
+describe("confirming on a branch", () => {
+  const git = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", ...a], { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
+  const commit = (message = "c") => { git("add", "-A"); git("commit", "-qm", message); return git("rev-parse", "HEAD"); };
+  const confirm = (...keys: string[]) => expect(confirmOnBranch(root, keys).errors).toEqual([]);
+  /** The sections the check blocks on: the working tree against `main`, or as CI compares two commits. */
+  const blocked = (base = "", head = "") => {
+    vi.stubEnv("DOC_COVERAGE_BASE", base);
+    vi.stubEnv("DOC_COVERAGE_HEAD", head);
+    return branchProblems(root).map((p) => p.key);
+  };
+  const declarations = () => checkoutProblems(root, COVERAGE, { sections: {} }).map((p) => p.key);
+  /** The real command, its exit status and what it said. */
+  const command = (...args: string[]) => spawnSync(resolve(__dirname, "..", "node_modules", ".bin", "tsx"), [resolve(__dirname, "check-doc-coverage.ts"), ...args], { env: { ...process.env, DOC_COVERAGE_BASE: "", DOC_COVERAGE_HEAD: "", DOC_COVERAGE_ROOT: root }, encoding: "utf8" });
+  const files = () => (existsSync(join(root, "docs/doc-coverage/confirmed")) ? readdirSync(join(root, "docs/doc-coverage/confirmed")).sort() : []);
+  const BUYING = "help/things.md#Buying things";
+  const PAYMENTS = "legal/terms.md#1. Payments";
+  const HOW_MANY = "help/things.md#How many things?";
+  const checkout = (body: string) => write("api/routes.ts", ROUTES.replace("{ ok: true }", body));
+
+  beforeEach(() => {
+    write("docs/doc-coverage/coverage.json", JSON.stringify(COVERAGE));
+    git("init", "-qb", "main");
+    commit("main");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-qb", "a");
+    vi.stubEnv("DOC_COVERAGE_BASE", "");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("asks a branch for what it changed, and passes once each section is confirmed by name", () => {
+    expect(blocked()).toEqual([]);
+    checkout("{ ok: false }");
+    expect(blocked()).toEqual([BUYING, PAYMENTS]);
+    confirm(BUYING);
+    expect(blocked()).toEqual([PAYMENTS]);
+    confirm(PAYMENTS);
+    expect(blocked()).toEqual([]);
+    // The second confirmation joined the first file.
+    expect(files()).toHaveLength(1);
+  });
+
+  it("asks again when the code changes after it was confirmed", () => {
+    checkout("{ ok: false }");
+    confirm(BUYING, PAYMENTS);
+    commit();
+    checkout("{ ok: null }");
+    expect(blocked()).toEqual([BUYING, PAYMENTS]);
+  });
+
+  it("does not take a confirmation already on main, or an edit to its file, for this branch's own", () => {
+    checkout("{ ok: false }");
+    confirm(BUYING, PAYMENTS);
+    commit();
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-qb", "b");
+    expect(blocked()).toEqual([]);
+    const [old] = files();
+    checkout("{ ok: null }");
+    expect(blocked()).toEqual([BUYING, PAYMENTS]);
+    confirm(BUYING, PAYMENTS);
+    const [own] = files().filter((f) => f !== old);
+    write(`docs/doc-coverage/confirmed/${old}`, read(`docs/doc-coverage/confirmed/${own}`));
+    rmSync(join(root, "docs/doc-coverage/confirmed", own));
+    expect(blocked()).toEqual([BUYING, PAYMENTS]);
+  });
+
+  it("lets two branches that changed the same code both merge: no conflict, and neither is asked again", () => {
+    const base = git("rev-parse", "main");
+    write("api/routes.ts", ROUTES.replace("Math.min(n, 3)", "Math.min(n, 4)"));
+    confirm(HOW_MANY);
+    const a = commit("a");
+    git("checkout", "-qb", "b", "main");
+    // The same section's other source, and the same file.
+    write("api/routes.ts", ROUTES.replace("limit: cap(5)", "limit: cap(6)"));
+    confirm(HOW_MANY);
+    const b = commit("b");
+    git("checkout", "-q", "main");
+    git("merge", "-q", "--squash", "a");
+    commit("a (#1)");
+    git("merge", "-q", "--no-ff", "-m", "test merge", "b");
+    expect(files()).toHaveLength(2);
+    // As CI compares them: the checkout is the merge, the commits are the branch's own.
+    expect(blocked(base, b)).toEqual([]);
+    expect(blocked(base, a)).toEqual([]);
+    expect(declarations()).toEqual([]);
+  });
+
+  it("asks for a new section, a changed declaration and edited text, and for nothing when a section goes", () => {
+    write("docs/manual/help/things.md", FILES["docs/manual/help/things.md"].replace("Intro text.", "New intro.") + "\n## Refunds\n\nAlways.\n");
+    const sections: Coverage["sections"] = { ...COVERAGE.sections, [BUYING]: { covers: ["api/routes.ts#POST /things/checkout", "api/routes.ts#OTHER"] }, "help/things.md#Refunds": { none: "a promise" } };
+    delete sections["legal/terms.md#1. Payments"];
+    write("docs/legal/terms.md", FILES["docs/legal/terms.md"].replace(/## 1[^]*$/, ""));
+    write("docs/doc-coverage/coverage.json", JSON.stringify({ sections }));
+    expect(blocked()).toEqual(["help/things.md#_intro", BUYING, "help/things.md#Refunds"]);
+  });
+
+  it("still fails a broken declaration on main, where confirmations are not compared", () => {
+    checkout("{ ok: false }");
+    expect(declarations()).toEqual([]);
+    write("docs/manual/help/things.md", FILES["docs/manual/help/things.md"] + "\n## Refunds\n\nAlways.\n");
+    expect(declarations()).toEqual(["help/things.md#Refunds"]);
+  });
+
+  it("fails, rather than passes, when it cannot tell what the branch changed", () => {
+    git("update-ref", "-d", "refs/remotes/origin/main");
+    expect(() => blocked()).toThrow(/git fetch origin main/);
+  });
+
+  it("exits 1 for an unconfirmed section, and 0 on main, where confirmations are not compared", () => {
+    checkout("{ ok: false }");
+    const r = command();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`docs:confirm '${BUYING}' '${PAYMENTS}'`);
+    expect(command("--declarations-only").status).toBe(0);
+  }, 30_000);
+
+  it("counts a help confirmation an older branch made in the lock", () => {
+    checkout("{ ok: false }");
+    const { lock } = confirmSections({ repoRoot: root, docs: docs(), coverage: COVERAGE, lock: { sections: {} }, keys: [BUYING] });
+    write("docs/doc-coverage/coverage.lock.json", JSON.stringify(lock));
+    expect(blocked()).toEqual([PAYMENTS]);
+  });
+
+  it("writes only its own file: a legal confirmation leaves the legal body, its generated module and versions.lock.json byte-identical", () => {
+    confirm(PAYMENTS, "legal/terms.md#_intro");
+    expect(git("status", "--porcelain", "-uall")).toBe(`?? docs/doc-coverage/confirmed/${files()[0]}`);
+    expect(Object.keys((JSON.parse(read(`docs/doc-coverage/confirmed/${files()[0]}`)) as Lock).sections)).toEqual([PAYMENTS, "legal/terms.md#_intro"]);
+  });
+
+  it("confirms an agent document in the lock, and nowhere else", () => {
+    for (const [p, s] of Object.entries(AGENT_FILES)) write(p, s);
+    write("docs/doc-coverage/coverage.json", JSON.stringify(AGENT));
+    commit();
+    confirm("ai-context/payments.md");
+    expect(files()).toEqual([]);
+    expect(Object.keys((JSON.parse(read("docs/doc-coverage/coverage.lock.json")) as Lock).sections)).toEqual(["ai-context/payments.md"]);
+  });
 });
 
 // ── Phase 3: agent-facing docs are a worklist ────────────────────────────────
@@ -364,7 +491,7 @@ describe("agent-facing docs", () => {
     writeFileSync(join(root, "docs/doc-coverage/coverage.json"), JSON.stringify(AGENT));
     writeFileSync(join(root, "docs/doc-coverage/coverage.lock.json"), JSON.stringify(confirmedAgentLock()));
     write("api/checkout.ts", CHECKOUT.replace("{ link: true }", "{ link: false }"));
-    const run = () => execFileSync(resolve(__dirname, "..", "node_modules", ".bin", "tsx"), [resolve(__dirname, "check-doc-coverage.ts"), "--json"], { env: { ...process.env, DOC_COVERAGE_ROOT: root }, stdio: "pipe", encoding: "utf8" });
+    const run = () => execFileSync(resolve(__dirname, "..", "node_modules", ".bin", "tsx"), [resolve(__dirname, "check-doc-coverage.ts"), "--json", "--declarations-only"], { env: { ...process.env, DOC_COVERAGE_ROOT: root }, stdio: "pipe", encoding: "utf8" });
     const ok = JSON.parse(run()) as { blocking: unknown[]; worklist: { key: string }[] };
     expect(ok.blocking).toEqual([]);
     expect(ok.worklist.map((w) => w.key)).toEqual(["ai-context/payments.md"]);

@@ -31,7 +31,7 @@ fails, look at the screen: if the control changed, update help to what it now sa
 help is right and the control only moved, update the entry. A new bold needs an entry
 in the same pull request.
 
-## `coverage.json` and `coverage.lock.json` — the code each section describes
+## `coverage.json` and `confirmed/` — the code each section describes
 
 One entry per section of member help (`help/<page>.md`), the admin Manual
 (`manual/<file>.md`, README included) and the four legal pages (`legal/<page>.md`):
@@ -48,14 +48,24 @@ Each entry is either
   reaches an inline handler no name can); or
 - `{ "none": "<one line>" }`: why the section makes no claim about code.
 
-`coverage.lock.json` is written by `docs:confirm`, never by hand: each section's text and
-each declared source, fingerprinted at its last confirmation (a declaration or route over
-its tokens, so comments and formatting don't count). `pnpm --filter @workspace/overhype-me run check:doc-coverage`
+### Confirmations
+
+`docs:confirm` writes what a pull request confirms to that branch's own file in `confirmed/`,
+never edited by hand: each section's text and each declared source, fingerprinted as it was
+confirmed (a declaration or route over its tokens, so comments and formatting don't count).
+Commit that file with the change. No two pull requests write the same one, so confirmations
+never conflict (#1971).
+
+The check compares the branch with the commit it left `main` at. A section whose text, sources
+or declaration the branch changed must be in the branch's own file, fingerprinted as the branch
+now has it: code changed after it was confirmed must be confirmed again. A file already on `main`
+counts for nothing, and may be deleted. Two pull requests that change the code behind one section
+are each confirmed against their own change, not against the two together. `pnpm --filter @workspace/overhype-me run check:doc-coverage`
 runs in the Build job and fails when:
 
 - a section has no entry, or an entry names a section that no longer exists;
 - a declared source is missing, or a route is registered more than once in its file;
-- a section's text or any of its sources differs from the lock. The failure names the
+- the branch changed a section's text or any of its sources and has not confirmed it. The failure names the
   section, what changed, and the command to confirm it.
 
 When it fails, read each section it names against the change. If it is still true,
@@ -64,7 +74,7 @@ wildcard and no "all":
 
     pnpm --filter @workspace/overhype-me run docs:confirm 'help/facts.md#How do comments work?'
 
-It writes only `coverage.lock.json`, so confirming a legal section never changes the
+It writes only that file, so confirming a legal section never changes the
 legal page, its generated module or `docs/legal/versions.lock.json`. Editing a section's
 text also needs a confirmation: new prose can't bring in a claim whose sources were never
 considered. Changing a declaration (adding or dropping a source) needs one too.
@@ -112,8 +122,8 @@ that isn't excluded as `kitt`; or an entry naming no section. To see only the wo
 
     pnpm --filter @workspace/overhype-me run check:doc-coverage -- --worklist
 
-The worklist is computed from the code as it stands against the lock, so an omitted week loses
-nothing. Confirming a document clears its item, whether in the weekly pass or in a pull request
+The worklist is computed from the code as it stands against `coverage.lock.json`, which records
+what each agent document was last confirmed at, so an omitted week loses nothing. Confirming a document clears its item, whether in the weekly pass or in a pull request
 that corrects it. A document declared whole is confirmed by its own key:
 
     pnpm --filter @workspace/overhype-me run docs:confirm 'ai-context/email.md'

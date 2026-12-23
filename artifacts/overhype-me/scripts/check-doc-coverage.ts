@@ -2,8 +2,11 @@
  * Check every section of member help, admin help and the legal pages against
  * the code it declares (#1933, Phase 2), and list the agent-facing docs whose
  * declared code has changed since they were last confirmed (Phase 3). The rules
- * are `doc-coverage.ts`'s; the declarations are `docs/doc-coverage/coverage.json`,
- * the fingerprints `coverage.lock.json`.
+ * are `doc-coverage.ts`'s; the declarations are `docs/doc-coverage/coverage.json`.
+ *
+ * Help, admin help and legal are compared with the commit the branch left `main`
+ * at, and what the branch changed must be confirmed in a file of its own
+ * (`doc-coverage-git.ts`). Agent documents are compared with `coverage.lock.json`.
  *
  * A stale help, admin-help or legal section fails the check. A stale agent
  * document is a worklist item for the weekly doc-currency pass
@@ -12,13 +15,21 @@
  * Usage:  pnpm --filter @workspace/overhype-me run check:doc-coverage [-- --worklist] [-- --json]
  *   --worklist  print the agent-doc worklist only (still exits 1 on a blocking problem)
  *   --json      print { blocking, worklist } as JSON
+ *   --declarations-only  check the declarations, not the confirmations: a push to
+ *                        `main`, whose pull request already confirmed what it changed
+ *
+ * In CI the checkout is the pull request merged into `main`. DOC_COVERAGE_BASE and
+ * DOC_COVERAGE_HEAD name the commits to compare, so another pull request's change
+ * to the same code never asks this one to confirm again. Without them, the working
+ * tree is compared with its merge base with `origin/main`.
  */
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockingOf, checkCoverage, confirmCommand, declarationsOf, readCoveredDocs, worklistOf, type Coverage, type Lock, type Problem } from "./doc-coverage";
+import { blockingOf, confirmCommand, declarationsOf, worklistOf, type Coverage, type Lock, type Problem } from "./doc-coverage";
+import { branchProblems, checkoutProblems } from "./doc-coverage-git";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // DOC_COVERAGE_ROOT lets the tests run the command against a fixture repository.
@@ -29,8 +40,10 @@ const args = process.argv.slice(2);
 const coverage = JSON.parse(readFileSync(resolve(DIR, "coverage.json"), "utf8")) as Coverage;
 const lockPath = resolve(DIR, "coverage.lock.json");
 const lock = existsSync(lockPath) ? (JSON.parse(readFileSync(lockPath, "utf8")) as Lock) : { sections: {} };
-const docs = readCoveredDocs(ROOT);
-const problems = checkCoverage({ repoRoot: ROOT, docs, coverage, lock });
+
+// The declarations and the agent documents, as the checkout stands.
+const problems = checkoutProblems(ROOT, coverage, lock);
+if (!args.includes("--declarations-only")) problems.push(...branchProblems(ROOT));
 const blocking = blockingOf(problems);
 const worklist = worklistOf(problems);
 
