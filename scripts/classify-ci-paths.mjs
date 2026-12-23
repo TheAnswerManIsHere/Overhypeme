@@ -44,6 +44,22 @@
 import { pathToFileURL } from "node:url";
 
 /**
+ * Documents the heavy suites read, so a change to one can fail a test that the
+ * always-on Build job never runs. A directory ends in `/`. The classifier's own
+ * test finds every document a test file names and fails when one is missing here.
+ * `docs/manual/` needs no entry: a change to it changes the committed help modules
+ * under `artifacts/`, which Build refuses to let go stale, and those are heavy.
+ */
+export const READ_BY_SUITES = [
+  "docs/ADMIN_FIELD_REFERENCE.md", // generated; fieldDocs.test.ts asserts byte-parity
+  "docs/legal/",
+  "docs/doc-coverage/anchors.json",
+  "docs/doc-coverage/coverage.json",
+  "docs/ai-context/dev-site.md",
+  "docs/plans/gag-prompt-LOCKED.md",
+];
+
+/**
  * True if this one file cannot affect the outcome of the heavy jobs.
  * "Cannot affect" is judged against what Test / Frontend Test / E2E Smoke
  * actually execute (artifacts/**, lib/**, package configs, lockfile — via
@@ -58,13 +74,7 @@ import { pathToFileURL } from "node:url";
  *     glue lives near enough to the suites that the conservative call wins.
  */
 export function isInertPath(path) {
-  // Generated artifact, not prose: fieldDocs.test.ts (Frontend Test suite)
-  // reads this exact committed file and asserts byte-parity with
-  // renderAdminFieldReference(). An edit to it is precisely the change the
-  // heavy suite exists to catch — a hand-edited or stale copy would merge
-  // green if this classified as inert, because the always-on Build job
-  // never enforces that parity.
-  if (path === "docs/ADMIN_FIELD_REFERENCE.md") return false;
+  if (READ_BY_SUITES.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p))) return false;
   if (path.startsWith("docs/")) return true;
   // The acceptance manifests (the Shell, KITT #370): the review gate asks a PR
   // that changes one for the head's acceptance results, which only E2E
