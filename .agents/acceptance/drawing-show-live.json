@@ -4,14 +4,14 @@
   "digests": [
     "08013fb0e7fb53465ef27f2c837d062ef3b0ba0d2c4a8932e1825ce5dc9d42cf"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/drawingShowKit.ts"
   ],
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -21,7 +21,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -31,7 +31,7 @@
     },
     "PI-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -57,7 +57,7 @@
     },
     "PI-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -103,7 +103,7 @@
     },
     "PI-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -117,7 +117,7 @@
     },
     "PI-6": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -169,7 +169,7 @@
     },
     "PI-8": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -179,7 +179,7 @@
     },
     "PI-9": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -193,7 +193,7 @@
     },
     "PI-10": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -231,7 +231,7 @@
     },
     "PI-11": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -241,7 +241,7 @@
     },
     "PI-12": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
@@ -267,7 +267,7 @@
     },
     "PI-13": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
