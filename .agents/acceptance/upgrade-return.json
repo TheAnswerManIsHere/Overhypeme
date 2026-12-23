@@ -82,6 +82,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
           "title": "signed out with the password forgotten: after resetting it from the email, in another tab, the chosen checkout is next"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
+          "title": "signed out with no account, Annual goes through creating one to Annual's checkout, and back to the page they were on"
         }
       ]
     },
@@ -122,6 +126,14 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "two tabs on one fact: each purchase brings back its own Overhype"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "an Overhype of the member's pet keeps the pet's name and pronouns"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a request nobody answered is sent again as the same request, and only its own tab has it"
         }
       ]
     },
@@ -146,6 +158,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "a Legendary member's meme without the watermark is as it was when they come back to it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a meme about someone whose name is part typed comes back as it was, after going Legendary"
         }
       ]
     },
@@ -177,7 +193,7 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "Profile's name, email and pronouns is as typed, bought or not, leaving straight after the last key"
+          "title": "Profile's name, pronouns, handle and email is as typed, bought or not, leaving straight after the last key"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
@@ -282,6 +298,14 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "a tick never carries to another person, another photo, or the next Overhype"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a tick is not carried back when the wording is a new version"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
+          "title": "a tick is not carried back when the photo is now known to show a pet"
         }
       ]
     },

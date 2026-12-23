@@ -17,8 +17,10 @@ import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { expect } from "./fixture";
 import { stubStripeJs } from "../helpers/checkoutStubs";
+import { clickFinishSetUp } from "../helpers/finishSetUp";
 import { dismissedNoticesState } from "../helpers/dismissedNotices";
 import { confirmPhoto } from "../helpers/photoConfirmation";
+import { capturedEmails } from "../helpers/mailSink";
 import { TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
 import { passingTurnstile } from "../helpers/turnstile";
 
@@ -150,8 +152,8 @@ export function account(label: string, opts: MemberOptions = {}): string {
   sql(`
     WITH seeded AS (SELECT * FROM users WHERE email = 'e2e-free@example.test'),
     account AS (
-      INSERT INTO users (email, password_hash, display_name, first_name, last_name, pronouns, email_verified_at, onboarding_completed_at, date_of_birth, is_active, may_test_purchase)
-      SELECT :'email', password_hash, :'name', 'Casey', 'Tester', 'they/them', now(), now(), '1990-01-01', true, :'buys'::boolean FROM seeded RETURNING id),
+      INSERT INTO users (email, handle, password_hash, display_name, first_name, last_name, pronouns, email_verified_at, onboarding_completed_at, date_of_birth, is_active, may_test_purchase)
+      SELECT :'email', :'handle', password_hash, :'name', 'Casey', 'Tester', 'they/them', now(), now(), '1990-01-01', true, :'buys'::boolean FROM seeded RETURNING id),
     accepted AS (
       INSERT INTO legal_acceptances (user_id, document, version) SELECT account.id, l.document, l.version FROM account, legal_acceptances l, seeded
        WHERE l.user_id = seeded.id AND l.upload_object_path IS NULL RETURNING 1),
@@ -159,7 +161,7 @@ export function account(label: string, opts: MemberOptions = {}): string {
       INSERT INTO seed_invites (token_hash, status, sent_at, joined_at, joined_user_id, expires_at, block_token)
       SELECT :'invite', 'joined', now(), now(), id, now() + interval '30 days', :'block' FROM account RETURNING 1)
     SELECT id FROM account;`,
-  { email, name: opts.name ?? "Casey Tester", buys: String(!opts.mayNotBuy), invite: hash(randomUUID()), block: randomUUID().replace(/-/g, "") });
+  { email, handle: `c${randomUUID().replace(/-/g, "").slice(0, 15)}`, name: opts.name ?? "Casey Tester", buys: String(!opts.mayNotBuy), invite: hash(randomUUID()), block: randomUUID().replace(/-/g, "") });
   // The free Overhype every account is given, already used.
   sql(`INSERT INTO credit_ledger (user_id, kind, credits, ref, lot_id, note, actor_label)
        SELECT l.user_id, 'admin_debit', -1, 'acceptance:' || gen_random_uuid(), l.id, 'acceptance', 'acceptance'
@@ -195,6 +197,44 @@ export async function signInHere(page: Page, email: string, password = TEST_ACCO
   await page.getByPlaceholder("Enter your password").fill(password);
   await page.locator('[type="submit"]').click();
   await page.waitForURL((u) => !["/login", "/signup"].includes(u.pathname));
+}
+
+/** Creates an account on the sign-in page's other side, in a browser that has followed an invite, up to "Check your email". */
+export async function createAccountHere(page: Page, email: string): Promise<void> {
+  await page.getByRole("tab", { name: /create account/i }).click();
+  await page.getByPlaceholder("First").fill("Casey");
+  await page.getByPlaceholder("Last").fill("Tester");
+  await page.getByPlaceholder(/How facts will address you/).fill("Casey Tester");
+  await page.getByPlaceholder("your@email.com").fill(email);
+  await page.locator('input[type="password"]').first().fill(TEST_ACCOUNT_PASSWORD);
+  await page.locator('[type="submit"]').click();
+  await expect(page.getByRole("heading", { name: /check your email/i })).toBeVisible(SOON);
+}
+
+/** The account may buy while Stripe is in test mode. */
+export const mayBuy = (email: string): string => sql("UPDATE users SET may_test_purchase = true WHERE email = :'email';", { email });
+
+/** Fills set-up in and finishes it, which leads to the photo step. */
+export async function setUp(page: Page): Promise<void> {
+  await expect(page.getByRole("heading", { name: /one quick set-up/i })).toBeVisible(SOON);
+  const name = page.getByRole("textbox", { name: "Your name" });
+  if (!(await name.inputValue())) await name.fill("Casey Tester");
+  await page.getByRole("button", { name: "they/them" }).click();
+  await page.getByLabel("Month", { exact: true }).fill("6");
+  await page.getByLabel("Day", { exact: true }).fill("15");
+  await page.getByLabel("Year", { exact: true }).fill("1990");
+  await page.getByTestId("onboard-legal-agree").check();
+  await clickFinishSetUp(page);
+  await expect(page.getByRole("heading", { name: /add a real photo of you/i })).toBeVisible(SOON);
+}
+
+/** The newest address to `linkPath` emailed to them since then, exactly as emailed: everything after the token too. */
+export async function emailedAddress(to: string, linkPath: string, since: Date): Promise<string> {
+  const newest = () => capturedEmails(to).filter((m) => new Date(m.capturedAt) >= since)
+    .map((m) => m.text.split(/\s+/).find((word) => { try { return new URL(word).pathname === linkPath; } catch { return false; } }))
+    .filter((a): a is string => !!a).pop();
+  await expect.poll(newest, { message: `an email to ${to} with a ${linkPath} address`, timeout: 45_000, intervals: [1_000] }).toBeTruthy();
+  return newest()!;
 }
 
 /** A signed-in member in a browser of their own. */
@@ -289,11 +329,12 @@ export function offerSomeoneElse(): void {
        ON CONFLICT (key) DO UPDATE SET value = 'on';`);
 }
 
-/** Gives the fact a second gag, so there is one to choose. */
+/** Gives the fact a second gag, so there is one to choose. Workers prepare it at the same time, so losing that race is fine. */
 export function secondGag(fact: number): void {
   sql(`INSERT INTO fact_gags (fact_id, slot, approved_content, approved_carried_over, approved_at, approved_before_example_sets)
        SELECT fact_id, 2, approved_content, true, now(), true FROM fact_gags g WHERE fact_id = :fact AND slot = 1 AND removed_at IS NULL
-         AND NOT EXISTS (SELECT 1 FROM fact_gags x WHERE x.fact_id = g.fact_id AND x.slot = 2 AND x.removed_at IS NULL);`, { fact: String(fact) });
+         AND NOT EXISTS (SELECT 1 FROM fact_gags x WHERE x.fact_id = g.fact_id AND x.slot = 2 AND x.removed_at IS NULL)
+       ON CONFLICT DO NOTHING;`, { fact: String(fact) });
 }
 
 /** Bytes no other upload has, so every photo is a new photo. */
