@@ -55,7 +55,6 @@ function renderAt(path: string, total = 8) {
   pickBodies = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://localhost");
-    if (url.pathname === "/api/hashtags") return ok({ hashtags: [] });
     if (url.pathname === "/api/facts/hero-pictures") return ok({ pictures: [] });
     if (url.pathname === "/api/fact-views/returning-pick") {
       pickBodies.push(JSON.parse(String(init?.body)));
@@ -119,7 +118,7 @@ describe("the hero list on a phone (Issue #1673)", () => {
     await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryAllByTestId("fact-card")).toHaveLength(0);
     expect(listed().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
-    // Trending Topics under the grid is gone; the rail at the top stays.
+    // Trending Topics under the grid is gone.
     expect(screen.queryByText("Trending Topics")).toBeNull();
   });
 });

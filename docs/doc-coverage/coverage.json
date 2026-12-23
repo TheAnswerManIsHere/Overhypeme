@@ -279,8 +279,7 @@
         "artifacts/overhype-me/src/lib/facts-view.ts",
         "artifacts/overhype-me/src/components/ui/ListFilter.tsx#ListFilter",
         "artifacts/api-server/src/routes/facts.ts#GET /facts",
-        "artifacts/api-server/src/lib/textMatch.ts#factMatches",
-        "artifacts/api-server/src/routes/hashtags.ts#GET /hashtags"
+        "artifacts/api-server/src/lib/textMatch.ts#factMatches"
       ]
     },
     "help/home.md#I landed on a page that doesn't exist": {
@@ -2150,7 +2149,7 @@
         "artifacts/api-server/src/routes/search.ts#GET /search",
         "artifacts/overhype-me/src/lib/facts-view.ts",
         "artifacts/overhype-me/src/components/facts/FactCard.tsx",
-        "artifacts/overhype-me/src/pages/Home.tsx#HashtagRail"
+        "artifacts/overhype-me/src/pages/Home.tsx#PickedTags"
       ]
     },
     "manual/7-public-site-and-sharing.md#How it works > Sharing a meme makes a rich preview everywhere else": {

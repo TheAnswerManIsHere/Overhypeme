@@ -1,14 +1,19 @@
 /**
- * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. A first-time visitor with no name meets the welcome screen in its place, and this page is not mounted until they leave it (Issue #1731, components/welcome/). On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3). On a phone held sideways the list's place holds "Turn your phone upright to see the facts" with "Show them anyway", which for the rest of the tab gives the cards at their upright size in a phone-width column, scrolling freely (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md).
+ * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box (it finds words and hashtags) narrowing whichever tab is open, a hashtag tapped on a card shown under it with a way to clear it, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. A first-time visitor with no name meets the welcome screen in its place, and this page is not mounted until they leave it (Issue #1731, components/welcome/). On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3). On a phone held sideways the list's place holds "Turn your phone upright to see the facts" with "Show them anyway", which for the rest of the tab gives the cards at their upright size in a phone-width column, scrolling freely (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md).
  * @subsystem public-site
  */
 import { VoiceLine } from "@/components/VoiceLine";
 import { VOICE } from "@/lib/voiceLines";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Link, useLocation, useSearch } from "wouter";
+<<<<<<< HEAD
 import { useAuth } from "@workspace/replit-auth-web";
 import { leftCard } from "@/contexts/leftCard";
 import { useGetFact, getGetFactQueryKey, useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
+=======
+import { X } from "lucide-react";
+import { useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
+>>>>>>> claude/upgrade-return-making
 import { HeroFactList } from "@/components/facts/hero/HeroFactList";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
 import { useShortScreen } from "@/hooks/use-mobile";
@@ -81,31 +86,22 @@ function TabRow({ active, query, compact = false }: { active: FactTab | undefine
   );
 }
 
-function HashtagRail({ hashtags, selectedTags, onToggle }: {
-  hashtags: { name: string }[];
-  selectedTags: string[];
-  onToggle: (t: string) => void;
-}) {
+/** The hashtags in force (from a card's hashtag, or a link), each cleared by a tap. There is no list of hashtags to pick from: the filter box finds them (walk item W8, Issue #1566). */
+function PickedTags({ tags, onClear }: { tags: string[]; onClear: (tag: string) => void }) {
   return (
-    <div className="flex gap-2 overflow-x-auto px-4 md:px-0 py-3 no-scrollbar">
-      {hashtags.map((tag) => {
-        const active = selectedTags.includes(tag.name);
-        return (
-          <button
-            key={tag.name}
-            onClick={() => onToggle(tag.name)}
-            aria-pressed={active}
-            className={cn(
-              "flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition-colors",
-              active
-                ? "bg-foreground text-background"
-                : "bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50",
-            )}
-          >
-            #{tag.name}
-          </button>
-        );
-      })}
+    <div className="flex flex-wrap gap-2 px-4 md:px-0 pb-2" data-testid="picked-tags">
+      {tags.map((tag) => (
+        <button
+          key={tag}
+          type="button"
+          onClick={() => onClear(tag)}
+          aria-label={`Clear #${tag}`}
+          className="inline-flex items-center gap-1.5 max-w-full h-9 pl-4 pr-3 rounded-full text-sm font-semibold bg-foreground text-background"
+        >
+          <span className="truncate">#{tag}</span>
+          <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+      ))}
     </div>
   );
 }
@@ -137,13 +133,12 @@ export default function Home() {
   // One filter for every tab, held in the address with the tab (plan
   // PLAN_SEARCH_AND_FILTER.md §5): it stays as the visitor moves between
   // tabs, a filtered view can be shared, and Back and reload restore it.
-  // Picking a tag is a history entry; filter typing replaces the entry.
+  // Clearing a tag is a history entry; filter typing replaces the entry.
   const view = readFactsFilter(search);
   const filter = view.q.trim();
   const selectedTags = view.tags;
   const query = search ? `?${search}` : "";
   const setFilter = (next: FactsFilter, replace: boolean) => setLocation(`${location}${withFactsFilter(search, next)}`, { replace });
-  const [showTagsMobile, setShowTagsMobile] = useState(selectedTags.length > 0);
 
   const pages = useFactPages(
     {
@@ -199,40 +194,7 @@ export default function Home() {
     [tab, isLoading, firstIds],
   );
 
-  const { data: hashtagData, isLoading: hashtagsLoading } = useListHashtags(
-    { limit: 30 },
-    { query: { queryKey: getListHashtagsQueryKey({ limit: 30 }), staleTime: 60_000 } },
-  );
-  const hashtags = hashtagData?.hashtags ?? [];
-
-  const toggleTag = (tagName: string) => {
-    const tags = selectedTags.includes(tagName) ? selectedTags.filter((t) => t !== tagName) : [...selectedTags, tagName];
-    setFilter({ ...view, tags }, false);
-  };
-  // A picked tag outside the top 30 (from a link) still shows, so it can be removed.
-  const railTags = [...selectedTags.filter((t) => !hashtags.some((h) => h.name === t)).map((name) => ({ name })), ...hashtags];
-
-  const tagsButton = (
-    <button
-      type="button"
-      onClick={() => setShowTagsMobile((v) => !v)}
-      aria-expanded={showTagsMobile}
-      className={cn(
-        "md:hidden flex-shrink-0 px-3 h-9 rounded-full text-xs font-bold uppercase tracking-wide transition-colors",
-        selectedTags.length ? "bg-primary text-white" : "bg-card border border-border text-muted-foreground",
-      )}
-    >
-      # Tags{selectedTags.length ? ` (${selectedTags.length})` : ""}
-    </button>
-  );
-
-  const railSkeleton = (
-    <div className="flex gap-2 px-4 md:px-0 py-3">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="h-8 w-20 rounded-full bg-card animate-pulse flex-shrink-0" />
-      ))}
-    </div>
-  );
+  const clearTag = (tag: string) => setFilter({ ...view, tags: selectedTags.filter((t) => t !== tag) }, false);
 
   return (
     <Layout>
@@ -260,24 +222,18 @@ export default function Home() {
                   matches={tab && !isLoading && !error ? pages.total : null}
                 />
               }
-              tags={tagsButton}
             />
           ) : (<>
           <TabRow active={tab} query={query} />
-          <div className="flex items-center gap-2 px-4 md:px-0 py-2">
-            <ListFilter
-              value={view.q}
-              onChange={(q) => setFilter({ ...view, q }, true)}
-              listName="these facts"
-              matches={tab && !isLoading && !error ? pages.total : null}
-              className="flex-1 min-w-0"
-            />
-            {tagsButton}
-          </div>
+          <ListFilter
+            value={view.q}
+            onChange={(q) => setFilter({ ...view, q }, true)}
+            listName="these facts"
+            matches={tab && !isLoading && !error ? pages.total : null}
+            className="px-4 md:px-0 py-2"
+          />
           </>)}
-          <div className={cn(showTagsMobile ? "block" : "hidden", "md:block")}>
-            {hashtagsLoading ? railSkeleton : <HashtagRail hashtags={railTags} selectedTags={selectedTags} onToggle={toggleTag} />}
-          </div>
+          {selectedTags.length > 0 && <PickedTags tags={selectedTags} onClear={clearTag} />}
         </div>
       </div>
 

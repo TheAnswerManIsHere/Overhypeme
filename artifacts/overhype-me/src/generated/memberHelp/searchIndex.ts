@@ -32,7 +32,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "how-do-i-see-facts-about-one-topic",
     "sectionTitle": "How do I see facts about one topic?",
-    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts containing those words, on whichever tab you're on. Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs. On a phone, tap # Tags to show them. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more."
+    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts with those words in them or in their hashtags, on whichever tab you're on. Or tap a hashtag on a fact card to show only facts with that hashtag. It then shows under the filter box; tap it there to clear it. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or the hashtag to see more."
   },
   {
     "doc": "home",
