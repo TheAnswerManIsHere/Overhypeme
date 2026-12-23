@@ -4,7 +4,7 @@
  * splitting an already-rendered sentence on the bare name.
  *
  * Why this exists: the split-on-name approach was independently reinvented in
- * FIVE places (FactCard, Home's pronoun previews, Home's cold mobile hero,
+ * FIVE places (the first fact card, Home's pronoun previews, Home's cold mobile hero,
  * Home's cold desktop hero, the name ask). Every copy had the same defect —
  * `{NAME_POSSESSIVE}` renders as "James's", so splitting on "James" leaves the
  * "'s" outside the highlight — and each was fixed only when someone noticed it

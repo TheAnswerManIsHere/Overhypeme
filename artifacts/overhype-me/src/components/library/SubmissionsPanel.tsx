@@ -14,7 +14,7 @@ import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zo
 import {
   AlertTriangle, ArrowDownUp, CheckCircle, Clock, EyeOff, FileText, MessageSquare, XCircle,
 } from "lucide-react";
-import { FactCard } from "@/components/facts/FactCard";
+import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { ListFilter } from "@/components/ui/ListFilter";
 import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { Button } from "@/components/ui/Button";
@@ -260,11 +260,18 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
     return <EmptyState type={type} status={status} q={q} typeIsEmpty={typeIsEmpty} onClearSearch={onClearSearch} />;
   }
 
+  // An approved, live fact is the site's one fact card, listed as everywhere else (walk item W25).
+  const liveFacts = items.flatMap((item) => (item.kind === "fact" && item.fact ? [item.fact] : []));
+  const others = items.filter((item): item is OtherSubmission => item.kind !== "fact");
+
   return (
     <div>
-      <div className={type === "comments" ? "space-y-3" : "grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6"}>
-        {items.map((item) => <SubmissionCard key={`${item.kind}:${item.id}`} item={item} status={status} />)}
-      </div>
+      {liveFacts.length > 0 && <FactCardList facts={liveFacts} />}
+      {others.length > 0 && (
+        <div className={type === "comments" ? "space-y-3" : "grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6"}>
+          {others.map((item) => <SubmissionCard key={`${item.kind}:${item.id}`} item={item} status={status} />)}
+        </div>
+      )}
       {list.hasNextPage && (
         <div className="flex flex-col items-center gap-2 mt-6">
           {list.isFetchNextPageError && !list.isFetchingNextPage && <p className="text-sm text-destructive">Couldn't load more. Try again.</p>}
@@ -392,11 +399,12 @@ function Progress({ progress }: { progress: MySubmission["progress"] }) {
   );
 }
 
+/** Every submission but an approved, live fact, which the list draws as a fact card. */
+type OtherSubmission = MySubmission & { kind: Exclude<MySubmission["kind"], "fact"> };
+
 /** One submission, drawn for the status list it is in: the list is its status. */
-export function SubmissionCard({ item, status }: { item: MySubmission; status: SubmissionStatus }) {
+export function SubmissionCard({ item, status }: { item: OtherSubmission; status: SubmissionStatus }) {
   switch (item.kind) {
-    case "fact":
-      return item.fact ? <FactCard fact={item.fact} /> : null;
     case "review":
       return <ReviewCard item={item} declined={status === "declined"} />;
     case "fact_gone":

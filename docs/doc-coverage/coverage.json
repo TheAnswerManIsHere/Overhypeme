@@ -2139,7 +2139,7 @@
         "artifacts/api-server/src/lib/globalSearch.ts#searchFacts",
         "artifacts/api-server/src/routes/search.ts#GET /search",
         "artifacts/overhype-me/src/lib/facts-view.ts",
-        "artifacts/overhype-me/src/components/facts/FactCard.tsx",
+        "artifacts/overhype-me/src/components/facts/hero/FactCardList.tsx",
         "artifacts/overhype-me/src/pages/Home.tsx#PickedTags"
       ]
     },

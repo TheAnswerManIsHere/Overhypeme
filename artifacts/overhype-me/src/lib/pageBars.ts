@@ -1,0 +1,21 @@
+/**
+ * @purpose The heights of the site's own bars, read from layout: the sticky ones at the top (marked data-sticky-nav) and the fixed bottom navigation (data-bottom-nav). A fact card on a short screen sizes itself by the room between them. Heights are read from layout, not from where a bar is painted: a fixed element's box lags on iOS.
+ * @subsystem public-site
+ */
+const shown = (el: HTMLElement) => getComputedStyle(el).display !== "none";
+
+/** The fixed bottom navigation's height, its safe-area inset included; 0 where there is none. */
+export function bottomNavHeight(): number {
+  const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+  return nav && shown(nav) ? nav.offsetHeight : 0;
+}
+
+/** How far down the screen the top bars reach once stuck; 0 where there are none. */
+export function topBarsHeight(): number {
+  let foot = 0;
+  for (const el of document.querySelectorAll<HTMLElement>("[data-sticky-nav]")) {
+    const { position, top } = getComputedStyle(el);
+    if ((position === "sticky" || position === "fixed") && shown(el)) foot = Math.max(foot, (parseFloat(top) || 0) + el.offsetHeight);
+  }
+  return foot;
+}

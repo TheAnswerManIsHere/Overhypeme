@@ -134,8 +134,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
 - **The seen list** (increment 3, Q10: 2; `artifacts/overhype-me/src/lib/seenFacts.ts`,
   `artifacts/api-server/src/lib/factViews.ts`). A fact is seen once at least
   half its text is in the viewport (`hooks/use-record-display.ts`, an
-  IntersectionObserver on the text of every `FactCard`, hero card and the
-  strip); fetched, mounted below the fold or revealed by reduced motion does
+  IntersectionObserver on the text of every fact card and the strip); fetched, mounted below the fold or revealed by reduced motion does
   not count. `SeenRecorder` (mounted in `App.tsx`) points recording at the
   right history once sign-in settles, and again whenever the account's
   `eligibility` changes in place (onboarding and accepting the Terms refresh
@@ -283,8 +282,16 @@ balance after it and the account balance never moves). Per list:
   label, text, excerpt and details. The retired kinds (a member's own just-done actions)
   are absent from results, totals and the unread count, which stays the whole feed's.
 
+**One fact card everywhere** (David, 2026-12-22; W25). Any screen that lists
+facts shows the Facts page's card, `HeroFactCard`: the Facts page through
+`HeroFactList` (its swipe movement and rank numbers), and the Library's Liked
+Facts and approved Submissions, search results, a creator's page and "More
+facts you'll like" through `components/facts/hero/FactCardList.tsx`: the same
+card and picture in one centred column, the page's ordinary scrolling, no rank.
+A new list of facts uses `FactCardList`; there is no second card to reach for.
+
 **A tag is a filter on the Facts list, not a search.** A hashtag pill on any
-`FactCard` links to the Facts page filtered to that tag (`/?tags={tag}`,
+fact card links to the Facts page filtered to that tag (`/?tags={tag}`,
 `artifacts/overhype-me/src/lib/facts-view.ts`; the bare address opens its tab and keeps the
 query), and an old `/search?q=%23{tag}` address redirects there.
 

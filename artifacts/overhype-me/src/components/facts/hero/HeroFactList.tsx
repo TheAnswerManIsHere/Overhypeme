@@ -9,6 +9,7 @@ import { useHeroPictures } from "./heroPictures";
 import { scrollBehavior } from "@/lib/motion";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { isShortScreen, PHONE_QUERY } from "@/hooks/use-mobile";
+import { bottomNavHeight } from "@/lib/pageBars";
 import { pageZoomed } from "@/lib/pageZoom";
 
 /** A swipe moves one card once the finger has travelled this far … */
@@ -272,9 +273,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
     // The first card whole on screen, above the bottom navigation where there is one.
     const firstWhole = () => {
       const el = cards.current.get(facts[0]?.id ?? -1);
-      const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
-      const navH = nav && getComputedStyle(nav).display !== "none" ? nav.offsetHeight : 0;
-      return !!el && el.getBoundingClientRect().bottom <= window.innerHeight - navH;
+      return !!el && el.getBoundingClientRect().bottom <= window.innerHeight - bottomNavHeight();
     };
     let idle: number | undefined;
     let gesture: {
@@ -620,8 +619,7 @@ export function HeroFactList({ facts, ranked, slotRef, free = false }: {
       const stuckBottom = (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight;
       // The navigation is fixed to the foot of the screen: its top read from
       // layout, as the bar's foot is (a fixed element's box lags on iOS too).
-      const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
-      const navTop = window.innerHeight - (nav && getComputedStyle(nav).display !== "none" ? nav.offsetHeight : 0);
+      const navTop = window.innerHeight - bottomNavHeight();
       list.style.setProperty("--hero-room", `${Math.max(0, navTop - stuckBottom - SLOT_GAP - LIST_GAP - PEEK_PX)}px`);
     };
     measure();
