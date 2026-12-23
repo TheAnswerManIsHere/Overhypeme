@@ -1,0 +1,656 @@
+/**
+ * The playful drawing animations, as agreed (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md; Issue #2046):
+ * what a member sees, hears and can do while an Overhype is being drawn. One or more tests per plan
+ * item; `.agents/acceptance/drawing-show-live.json` maps them. LOCKED once merged.
+ *
+ * Every test opens the real drawing screen for a picture the stubbed server says is under way, and
+ * observes it at the browser's boundary (drawingShowKit.ts says how). A test about touch or tilt
+ * compares two runs that differ only by the gesture, so an animation that merely moves cannot pass.
+ */
+import { expect, obligation, test } from "./fixture";
+import {
+  APPROVED, MAGENTA, QUADRANTS, QUADRANT_COLOURS, RETIRED, Screen, changed, colourAt, copies, distance, drawing, mostChanged, stance,
+  type Drawing, type Frame, type Shape,
+} from "./drawingShowKit";
+
+test.describe.configure({ mode: "parallel" });
+
+/** Five pictures in a row: PI-2 holds them to five different animations. */
+const FIVE = [0, 1, 2, 3, 4];
+/** Quiet enough to be nothing at all. */
+const SILENT = 0.0002;
+/** Two runs with the same input may differ by this share of the frame; a gesture must beat it clearly. */
+const ANSWERED = 0.04;
+
+const near = (a: number[], b: number[], within: number) => a.every((v, i) => Math.abs(v - b[i]!) <= within);
+const QUARTERS = { tl: [0.1, 0.1, 0.4, 0.4], tr: [0.6, 0.1, 0.9, 0.4], bl: [0.1, 0.6, 0.4, 0.9], br: [0.6, 0.6, 0.9, 0.9] } as const;
+/** Whether the frame is filled by the four-colour picture, each colour in its own corner. */
+const showsQuadrants = (f: Frame) => (Object.keys(QUARTERS) as Array<keyof typeof QUARTERS>).every((k) => near(colourAt(f, ...QUARTERS[k]), QUADRANT_COLOURS[k], 45));
+
+/** Turns the sound off the way a member does; it is remembered from then on. */
+async function muteOnce(s: Screen): Promise<void> {
+  if ((await s.mute.getAttribute("aria-pressed")) !== "true") await s.mute.click();
+}
+
+/** A gesture lasting 700 ms, from a phone held level, seen as it happens and as it settles. */
+type Gesture = (s: Screen) => Promise<void>;
+async function played(s: Screen, d: Drawing, gesture: Gesture): Promise<Frame[]> {
+  await s.open(d);
+  await s.tilt(0, 0);
+  await s.run(80);
+  await gesture(s);
+  const out: Frame[] = [];
+  for (const wait of [0, 160, 400]) { await s.run(wait); out.push(await s.shot()); }
+  return out;
+}
+const nothing: Gesture = (s) => s.run(720);
+const GESTURES: Array<[string, Gesture]> = [
+  ["a drag", async (s) => {
+    await s.down(0.2, 0.7);
+    for (let i = 1; i <= 6; i++) { await s.move(0.2 + i * 0.1, 0.7); await s.run(120); }
+    await s.up();
+  }],
+  ["a tap", async (s) => { await s.run(600); await s.tap(0.5, 0.8); }],
+  ["a tilt to the side", async (s) => { await s.tilt(20, 0); await s.run(720); }],
+  ["a tilt back", async (s) => { await s.tilt(0, -20); await s.run(720); }],
+];
+
+// ── what is shown ────────────────────────────────────────────────────────────
+
+test("every picture shows one of the five approved animations, live and different from the others, and none of the old eight", async ({ page }) => {
+  const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal }));
+  const s = await Screen.prepare(page, five);
+  const seen: Array<{ name: string; early: Frame; late: Frame }> = [];
+  for (const d of five) {
+    await s.open(d);
+    const early = await s.shot();
+    await s.run(700);
+    seen.push({ name: await s.name(), early, late: await s.shot() });
+  }
+  await obligation("PI-1", async () => {
+    for (const { name, early, late } of seen) {
+      expect(APPROVED as readonly string[]).toContain(name);
+      expect(RETIRED as readonly string[]).not.toContain(name);
+      expect(changed(early, late), `${name} moves`).toBeGreaterThan(0.02);
+    }
+    for (const a of seen) for (const b of seen) if (a !== b) expect(distance(a.late, b.late), `${a.name} and ${b.name} are different animations`).toBeGreaterThan(8);
+  });
+});
+
+test("any five pictures in a row show five different animations, wherever in the member's history the row starts", async ({ page }) => {
+  const rows = [[7, 3], [0, 2], [41, 6]].flatMap(([seed, from]) => FIVE.map((i) => drawing({ attemptId: 100 * (seed! + 1) + i, seed, ordinal: from! + i })));
+  const s = await Screen.prepare(page, rows);
+  const names: string[] = [];
+  for (const d of rows) {
+    await page.goto(`/facts/1331/overhype?attempt=${d.attemptId}`);
+    await s.until(() => s.section.isVisible(), 1);
+    names.push(await s.name());
+  }
+  await obligation("PI-2", async () => {
+    for (let i = 0; i < names.length; i += 5) expect([...names.slice(i, i + 5)].sort()).toEqual([...APPROVED].sort());
+  });
+});
+
+for (const ordinal of FIVE) {
+  test(`picture ${ordinal + 1} of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off`, async ({ page }) => {
+    const runs = copies(drawing({ ordinal }), 2 * (2 + GESTURES.length));
+    const s = await Screen.prepare(page, [drawing({ ordinal }), ...runs]);
+    await s.open();
+    await obligation("PI-3", async () => {
+      for (const sound of ["on", "off"]) {
+        if (sound === "off") await muteOnce(s);
+        const quiet = await played(s, runs.shift()!, nothing);
+        const again = mostChanged(quiet, await played(s, runs.shift()!, nothing));
+        for (const [what, gesture] of GESTURES) {
+          const share = mostChanged(quiet, await played(s, runs.shift()!, gesture));
+          expect.soft(share, `${await s.name()} answers ${what}, sound ${sound} (left alone twice, it differs by ${again.toFixed(3)})`).toBeGreaterThan(Math.max(ANSWERED, again * 1.5));
+        }
+      }
+    });
+  });
+
+  test(`picture ${ordinal + 1} of five in a row: a long press and a shake each bring a surprise beside the phrase, never a score`, async ({ page }) => {
+    const [first, second] = [drawing({ ordinal }), ...copies(drawing({ ordinal }), 1)] as [Drawing, Drawing];
+    const s = await Screen.prepare(page, [first, second]);
+    await s.open(first);
+    const phrase = await s.phrase.innerText();
+    expect(phrase).not.toBe("");
+    await obligation("PI-12", async () => {
+      for (const surprise of ["a long press", "a shake"]) {
+        if (surprise === "a shake") await s.open(second);
+        await expect(s.wink).toHaveText("");
+        if (surprise === "a shake") { await s.shake(); await s.run(200); }
+        else { await s.down(0.5, 0.8); for (let i = 0; i < 25 && !(await s.wink.innerText()); i++) await s.run(100); await s.up(); }
+        await expect(s.wink, surprise).toHaveText(/\w+/);
+        await expect(s.wink).not.toHaveText(/\d|score|points?\b|level up/i);
+        await expect(s.phrase).toBeVisible();
+        await expect(s.phrase).toHaveText(phrase);
+        await s.run(5_000);
+        await expect(s.wink).toHaveText("");
+      }
+    });
+  });
+
+  test(`picture ${ordinal + 1} of five in a row: playing never makes the picture look nearer`, async ({ page }) => {
+    const now = drawing({ attemptId: 20, ordinal, elapsedMs: 12_000 });
+    const [again] = copies(now, 1) as [Drawing];
+    const later = drawing({ attemptId: 21, ordinal, elapsedMs: 42_000 });
+    const s = await Screen.prepare(page, [now, later, again]);
+    const look = async (d: Drawing, play?: () => Promise<void>) => {
+      await s.open(d);
+      await s.tilt(0, 0);
+      if (play) await play(); else await s.run(3_000);
+      const busy = await s.shot();
+      await s.tilt(0, 0);
+      await s.run(4_000);
+      return { busy, settled: await s.shot(), bar: await s.bar() };
+    };
+    const plain = await look(now);
+    const ahead = await look(later);
+    const busy = await look(again, async () => {
+      for (let i = 0; i < 3; i++) { await s.drag(); await s.tilt(i % 2 ? 20 : -20, 15); }
+      for (let i = 0; i < 4; i++) await s.tap(0.3 + i * 0.13, 0.7);
+      await s.shake();
+    });
+    expect(ahead.bar).toBeGreaterThan(plain.bar + 20);
+    await obligation("PI-13", async () => {
+      expect(changed(plain.busy, busy.busy), "the play was felt").toBeGreaterThan(ANSWERED);
+      expect(Math.abs(busy.bar - plain.bar), "the bar").toBeLessThan(3);
+      expect(distance(busy.settled, plain.settled), "the animation's own sign of progress").toBeLessThan(distance(busy.settled, ahead.settled));
+    });
+  });
+
+  test(`picture ${ordinal + 1} of five in a row: its own music plays from the start, and every tap adds its sound`, async ({ page }) => {
+    const s = await Screen.prepare(page, [drawing({ ordinal }), ...copies(drawing({ ordinal }), 1)]);
+    await s.open();
+    await obligation("PI-4", async () => {
+      expect((await s.listen(1200)).rms, "music").toBeGreaterThan(SILENT * 5);
+      // Without its music, the show's own sound: a tap against the same time untouched, twice, far enough apart that the first has died away.
+      s.audioAnswer = "hold";
+      await s.open(s.drawings[1], "reload");
+      await s.listen(1200);
+      for (const nth of ["first", "second"]) {
+        const quiet = (await s.listen(700)).rms;
+        await s.tap(0.5, 0.8);
+        expect((await s.listen(700)).rms, `the ${nth} tap`).toBeGreaterThan(Math.max(SILENT * 2, quiet * 1.3));
+        await s.listen(2500);
+      }
+    });
+  });
+}
+
+// ── sound ────────────────────────────────────────────────────────────────────
+
+test("five pictures in a row play five different recordings, all from our own site", async ({ page }) => {
+  const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal }));
+  const s = await Screen.prepare(page, five);
+  const outside: string[] = [];
+  page.on("request", (r) => { if (r.resourceType() === "media" || /\.(mp3|m4a|aac|ogg|opus|wav)(\?|$)/.test(r.url())) if (new URL(r.url()).origin !== new URL(page.url()).origin) outside.push(r.url()); });
+  for (const d of five) await s.open(d);
+  await obligation("PI-10", async () => {
+    expect(new Set(s.recordings).size).toBe(5);
+    expect(outside).toEqual([]);
+  });
+});
+
+test("lightning crackles only while a finger is on the star", async ({ page }) => {
+  const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal }));
+  const s = await Screen.prepare(page, five);
+  for (const d of five) { await s.open(d); if ((await s.name()) === "star") break; }
+  await obligation("PI-4", async () => {
+    expect(await s.name()).toBe("star");
+    const before = (await s.listen(1200)).bright;
+    await s.down(0.3, 0.3);
+    const held = (await s.listen(1200)).bright;
+    await s.up();
+    await s.listen(1200);
+    const after = (await s.listen(1200)).bright;
+    expect(held).toBeGreaterThan(before * 1.5);
+    expect(held).toBeGreaterThan(after * 1.5);
+  });
+});
+
+test("everything falls silent once the picture is ready, and stays silent", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing()]);
+  await s.open();
+  await obligation("PI-4", async () => {
+    expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
+    await s.finish();
+    await s.listen(4000);
+    for (let i = 0; i < 2; i++) { await s.tap(); expect((await s.listen(800)).rms).toBeLessThan(SILENT); }
+  });
+});
+
+test("music that arrives after the picture is ready never starts", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing()]);
+  s.audioAnswer = "hold";
+  await s.open();
+  await obligation("PI-4", async () => {
+    expect(s.recordings.length, "it was on its way").toBeGreaterThan(0);
+    await s.finish();
+    await s.listen(3800);
+    s.releaseAudio();
+    expect((await s.listen(1500)).rms).toBeLessThan(SILENT);
+  });
+});
+
+test("leaving the screen stops all of it", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing()]);
+  await s.open();
+  await obligation("PI-4", async () => {
+    expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
+    await page.getByTestId("ai-picture-drawing-library").click();
+    await s.until(async () => !(await s.section.isVisible()));
+    await s.listen(600);
+    expect((await s.listen(800)).rms).toBeLessThan(SILENT);
+  });
+});
+
+test("mute silences it, and is remembered for the next picture and after a reload", async ({ page }) => {
+  const [one, two] = [drawing({ attemptId: 5 }), drawing({ attemptId: 6, ordinal: 1 })];
+  const s = await Screen.prepare(page, [one, two]);
+  await s.open(one);
+  await obligation("PI-5", async () => {
+    expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
+    await expect(s.mute).toHaveAttribute("aria-pressed", "false");
+    await s.mute.click();
+    await s.listen(500);
+    await expect(s.mute).toHaveAttribute("aria-pressed", "true");
+    await s.tap();
+    expect((await s.listen(800)).rms).toBeLessThan(SILENT);
+    for (const d of [two, one]) {
+      await s.open(d, d === two ? "switch" : "reload");
+      await expect(s.mute).toHaveAttribute("aria-pressed", "true");
+      await s.tap();
+      expect((await s.listen(800)).rms).toBeLessThan(SILENT);
+    }
+  });
+});
+
+test("a show that starts muted leaves the phone's audio alone, and sounds once unmuted without starting again", async ({ page }) => {
+  const d = drawing();
+  const s = await Screen.prepare(page, [d]);
+  await s.open();
+  await obligation("PI-5", async () => {
+    await muteOnce(s);
+    await s.open(d, "reload");
+    const a = await s.shot();
+    await s.run(700);
+    expect(changed(a, await s.shot()), "it still plays").toBeGreaterThan(0.02);
+    expect(await s.kit("contexts"), "nothing of ours claims the audio").toBe(0);
+    const canvas = await s.canvas.elementHandle();
+    const before = await s.shot();
+    await s.mute.click();
+    expect(distance(before, await s.shot()), "no restart").toBeLessThan(12);
+    expect(await canvas!.evaluate((el) => el.isConnected), "no restart").toBe(true);
+    expect((await s.listen(1500)).rms).toBeGreaterThan(SILENT * 5);
+  });
+});
+
+// ── the one button ───────────────────────────────────────────────────────────
+
+for (const [waiting, browser] of [
+  ["sound and tilt", { soundNeedsTap: true, tiltPrompt: "granted" }],
+  ["sound", { soundNeedsTap: true }],
+  ["tilt", { tiltPrompt: "granted" }],
+] as const) {
+  test(`when the phone holds ${waiting} for a tap, one button starts it and goes away`, async ({ page }) => {
+    const d = drawing({ ordinal: 1 });
+    const s = await Screen.prepare(page, [d], browser);
+    await s.open();
+    await obligation("PI-6", async () => {
+      await expect(s.invite).toHaveCount(1);
+      await expect(s.invite).toBeVisible();
+      for (const word of ["sound", "tilt"]) {
+        if (waiting.includes(word)) await expect(s.invite).toHaveText(new RegExp(word, "i"));
+        else await expect(s.invite).not.toHaveText(new RegExp(word, "i"));
+      }
+      if (waiting !== "tilt") expect((await s.listen(500)).rms).toBeLessThan(SILENT);
+      await s.invite.click();
+      await s.pass(500, 100);
+      await expect(s.invite).toHaveCount(0);
+      expect((await s.listen(1500)).rms, "sound").toBeGreaterThan(SILENT * 5);
+      if (waiting === "sound") return;
+      expect(await s.kit("asked"), "the phone was asked").toBeGreaterThan(0);
+      await s.tilt(0, 0);
+      await s.run(300);
+      const level = await s.shot();
+      await s.tilt(20, 0);
+      await s.run(900);
+      const leaned = await s.shot();
+      expect(changed(level, leaned), "tilt").toBeGreaterThan(ANSWERED);
+    });
+  });
+}
+
+test("a refused tilt prompt takes the button away for good and leaves touch working; nothing waiting means no button", async ({ page }) => {
+  const d = drawing({ ordinal: 1 });
+  const s = await Screen.prepare(page, [d], { tiltPrompt: "denied" });
+  await s.open();
+  await obligation("PI-6", async () => {
+    await s.invite.click();
+    await s.pass(3_000, 250);
+    await expect(s.invite).toHaveCount(0);
+    const before = await s.kit("buzzes");
+    await s.tap();
+    expect(await s.kit("buzzes")).toBeGreaterThan(before);
+  });
+});
+
+test("a phone that holds nothing back shows no button", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing()]);
+  await s.open();
+  await obligation("PI-6", async () => {
+    await expect(s.mute).toBeVisible();
+    await s.pass(2_000, 250);
+    await expect(s.invite).toHaveCount(0);
+  });
+});
+
+// ── the picture ──────────────────────────────────────────────────────────────
+
+for (const shape of ["landscape", "square", "portrait"] as Shape[]) {
+  test(`every animation opens into the member's own picture, filling a ${shape} frame`, async ({ page }) => {
+    const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal, shape, image: QUADRANTS[shape] }));
+    const s = await Screen.prepare(page, five);
+    await obligation("PI-7", async () => {
+      for (const d of five) {
+        await s.open(d, "reload");
+        expect(showsQuadrants(await s.shot()), "not before it is ready").toBe(false);
+        await s.finish(d);
+        await s.pass(2_600, 200);
+        const f = await s.shot();
+        expect(showsQuadrants(f), `${await s.name()}: each corner of the picture in its own corner`).toBe(true);
+      }
+    });
+  });
+}
+
+test("a picture that loads late still appears, and one that never loads holds nobody up", async ({ page }) => {
+  const late = drawing({ attemptId: 5, imageAnswer: "hold" });
+  const later = drawing({ attemptId: 7, imageAnswer: "hold" });
+  const never = drawing({ attemptId: 6, ordinal: 1, imageAnswer: "fail" });
+  const s = await Screen.prepare(page, [late, later, never]);
+  await obligation("PI-7", async () => {
+    for (const [d, wait] of [[late, 1_000], [later, 4_000]] as const) {
+      await s.open(d, "reload");
+      await s.finish(d);
+      await s.pass(wait, 200);
+      expect(showsQuadrants(await s.shot())).toBe(false);
+      s.releaseImages();
+      await s.pass(3_000, 200);
+      expect(showsQuadrants(await s.shot()), `arriving ${wait} ms after ready`).toBe(true);
+      await expect(s.continueButton).toBeVisible();
+    }
+    await s.open(never, "reload");
+    await s.finish(never);
+    await s.pass(3_000, 200);
+    await expect(s.continueButton).toBeVisible();
+    await s.continueButton.click();
+    await s.until(async () => page.url().includes("/o/"));
+  });
+});
+
+test("a pet's picture never shows a human figure, a friend's pet included", async ({ page }, info) => {
+  const at = { elapsedMs: 58_000, shape: "portrait" as const };
+  const all = FIVE.flatMap((ordinal) => [
+    drawing({ attemptId: 100 + ordinal, ordinal, figure: "human", kind: "me", ...at }),
+    drawing({ attemptId: 200 + ordinal, ordinal, figure: "pet", kind: "pet", ...at }),
+    drawing({ attemptId: 300 + ordinal, ordinal, figure: "pet", kind: "someone", ...at }),
+  ]);
+  const s = await Screen.prepare(page, all);
+  const look = async (d: Drawing) => { await s.open(d); await s.run(1_500); return { name: await s.name(), frame: await s.shot(), png: await s.canvas.screenshot() }; };
+  const seen: Array<Awaited<ReturnType<typeof look>>[]> = [];
+  for (let i = 0; i < all.length; i += 3) seen.push([await look(all[i]!), await look(all[i + 1]!), await look(all[i + 2]!)]);
+  await obligation("PI-8", async () => {
+    let figures = 0;
+    for (const [human, pet, friends] of seen as Array<[typeof seen[0][0], typeof seen[0][0], typeof seen[0][0]]>) {
+      expect(APPROVED as readonly string[]).toContain(human.name);
+      if (human.name !== "hero") continue; // The only animation that draws a figure at all.
+      figures++;
+      for (const [who, l] of [["human", human], ["pet", pet], ["a friend's pet", friends]] as const) await info.attach(who, { body: l.png, contentType: "image/png" });
+      expect(stance(human.frame), "a person stands").toBeGreaterThan(1.25);
+      expect(stance(pet.frame), "a pet does not").toBeLessThan(1.1);
+      expect(stance(friends.frame), "nor does a friend's").toBeLessThan(1.1);
+      expect(distance(pet.frame, friends.frame)).toBeLessThan(distance(pet.frame, human.frame) / 2);
+    }
+    expect(figures).toBe(1);
+  });
+});
+
+// ── phones that cannot keep up ───────────────────────────────────────────────
+
+test("a phone that cannot keep up gets a lighter version, then a lighter one, then a still image that still ends in the picture; thirty frames a second stays live", async ({ page }) => {
+  const d = drawing();
+  const s = await Screen.prepare(page, [d]);
+  await s.open();
+  await obligation("PI-9", async () => {
+    const full = (await s.shot()).canvasW;
+    await s.setFrameMs(33);
+    await s.run(9_000);
+    expect((await s.shot()).canvasW, "a steady 30 a second").toBe(full);
+
+    await s.setFrameMs(100);
+    const sizes = [full];
+    for (let i = 0; i < 40; i++) {
+      await s.run(500);
+      const w = (await s.shot()).canvasW;
+      if (w !== sizes.at(-1)) sizes.push(w);
+    }
+    expect(sizes.length, `sizes seen: ${sizes}`).toBeGreaterThanOrEqual(3);
+    expect(sizes[1]!).toBeLessThan(sizes[0]!);
+    expect(sizes[2]!).toBeLessThan(sizes[1]!);
+
+    const a = await s.shot();
+    await s.run(400);
+    expect(changed(a, await s.shot()), "a still image").toBeLessThan(0.01);
+    await expect(s.phrase).not.toHaveText("");
+    expect(await s.bar()).toBeGreaterThan(20);
+    await s.finish();
+    await s.pass(3_000, 200);
+    expect(showsQuadrants(await s.shot())).toBe(true);
+    await expect(s.continueButton).toBeVisible();
+  });
+});
+
+test("a browser with no WebGL gets the still image at once, with its phrases, bar and finished picture", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing()], { noWebgl: true });
+  await s.open();
+  await obligation("PI-9", async () => {
+    expect(APPROVED as readonly string[]).toContain(await s.name());
+    const a = await s.shot();
+    await s.run(400);
+    expect(changed(a, await s.shot())).toBeLessThan(0.01);
+    expect(a.px.some((v) => v > 60), "not a blank frame").toBe(true);
+    const bar = await s.bar();
+    await s.run(6_000);
+    expect(await s.bar()).toBeGreaterThan(bar);
+    await expect(s.phrase).not.toHaveText("");
+    await s.finish();
+    await s.pass(3_000, 200);
+    expect(showsQuadrants(await s.shot())).toBe(true);
+  });
+});
+
+test("no music, and no sound system at all, change nothing else", async ({ page }) => {
+  const d = drawing();
+  const s = await Screen.prepare(page, [d]);
+  s.audioAnswer = "fail";
+  await s.open();
+  await obligation("PI-10", async () => {
+    expect(s.recordings.length, "it was asked for").toBeGreaterThan(0);
+    const a = await s.shot();
+    await s.run(700);
+    expect(changed(a, await s.shot()), "still live").toBeGreaterThan(0.02);
+    await s.finish();
+    await s.pass(3_000, 200);
+    expect(showsQuadrants(await s.shot())).toBe(true);
+    await expect(s.continueButton).toBeVisible();
+  });
+});
+
+test("music that arrives late joins where it would have been", async ({ page }) => {
+  const d = drawing({ elapsedMs: 4_000 });
+  const s = await Screen.prepare(page, [d]);
+  s.audioAnswer = "hold";
+  await s.open();
+  await obligation("PI-10", async () => {
+    await s.run(5_000);
+    s.releaseAudio();
+    await s.pass(600, 50);
+    const plays = await s.kit("playing");
+    const music = plays.reduce((a, b) => (b.offset < a.offset ? b : a));
+    const waited = (await s.bar()) / 80 * 60;
+    // The bar reaches 80% at the typical minute, so it is the wait's own clock.
+    expect(Math.abs(music.offset - waited), `music at ${music.offset}s, the wait at ${waited}s`).toBeLessThan(1.5);
+    expect((await s.listen(1200)).rms).toBeGreaterThan(SILENT * 5);
+  });
+});
+
+test("touching the show vibrates the phone", async ({ page }) => {
+  const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal }));
+  const s = await Screen.prepare(page, five);
+  await s.open(five[0]);
+  await obligation("PI-11", async () => {
+    for (const d of five) {
+      await s.open(d);
+      const before = await s.kit("buzzes");
+      await s.tap(0.5, 0.8);
+      await s.run(100);
+      expect(await s.kit("buzzes"), await s.name()).toBeGreaterThan(before);
+    }
+  });
+});
+
+// ── what stays as it is ──────────────────────────────────────────────────────
+
+test("with reduced motion: a still image, the phrases, the bar, and the finished picture", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const s = await Screen.prepare(page, [drawing()]);
+  await s.open();
+  const a = await s.shot();
+  const bar = await s.bar();
+  await s.run(400);
+  const b = await s.shot();
+  await s.run(6_000);
+  await obligation("PI-14", async () => {
+    expect(changed(a, b)).toBeLessThan(0.01);
+    expect(a.px.some((v) => v > 60), "not a blank frame").toBe(true);
+    expect(await s.bar()).toBeGreaterThan(bar);
+    await expect(s.phrase).not.toHaveText("");
+    await s.finish();
+    await s.pass(1_500, 150);
+    expect(showsQuadrants(await s.shot())).toBe(true);
+    await expect(s.continueButton).toBeVisible();
+  });
+});
+
+test("only the server's word finishes it: however long the wait, the bar stays short of the end and Continue stays away", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing({ elapsedMs: 80_000 })]);
+  await s.open();
+  await obligation("MNC-1", async () => {
+    for (let i = 0; i < 3; i++) {
+      await s.pass(4_000, 1_000);
+      expect(await s.bar()).toBeLessThan(97);
+      await expect(s.continueButton).toHaveCount(0);
+      await expect(page.getByTestId("ai-picture-stage-drawing")).toHaveAttribute("aria-current", "step");
+      expect(showsQuadrants(await s.shot())).toBe(false);
+    }
+    await s.finish();
+    await s.pass(3_000, 200);
+    expect(await s.bar()).toBe(100);
+    await expect(s.continueButton).toBeVisible();
+  });
+});
+
+test("the words around the show are today's", async ({ page }) => {
+  const d = drawing({ elapsedMs: 20_000 });
+  const s = await Screen.prepare(page, [d]);
+  await s.open();
+  await obligation("MNC-2", async () => {
+    await expect(page.getByTestId("ai-picture-drawing-guide")).toContainText("We're drawing your Overhype now.");
+    await expect(page.getByTestId("ai-picture-drawing-guide")).toContainText("You can leave: it keeps drawing and will be waiting in Library → My Overhypes.");
+    await expect(page.getByTestId("ai-picture-typical")).toHaveText("Usually takes about a minute.");
+    await expect(s.phrase).toBeVisible();
+    expect(await s.bar()).toBeGreaterThan(20);
+    await expect(page.getByTestId("ai-picture-long-wait")).toHaveCount(0);
+    await page.route(/\/api\/member-pictures\/\d+$/, (r) => r.fulfill({ status: 500, body: "{}" }));
+    await s.until(() => page.getByTestId("ai-picture-read-failed").isVisible());
+    await expect(page.getByTestId("ai-picture-read-failed")).toHaveText("Couldn't check — retrying.");
+    await page.unroute(/\/api\/member-pictures\/\d+$/);
+  });
+});
+
+test("a wait past the usual says so", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing({ elapsedMs: 95_000 })]);
+  await s.open();
+  await obligation("MNC-2", async () => {
+    await expect(page.getByTestId("ai-picture-long-wait")).toHaveText("Taking longer than usual, but it'll keep going.");
+  });
+});
+
+test("Continue appears once the picture has opened, and moves on by itself after ten seconds", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing()]);
+  await s.open();
+  await s.finish();
+  await obligation("MNC-3", async () => {
+    await s.pass(1_600, 200);
+    await expect(s.continueButton).toHaveCount(0);
+    await s.pass(1_200, 200);
+    await expect(s.continueButton).toHaveText(/^Continue \((10|9)\)$/i);
+    await s.pass(7_500, 500);
+    expect(page.url()).not.toContain("/o/");
+    await expect(s.continueButton).toHaveText(/^Continue \([1-3]\)$/i);
+    await s.pass(3_500, 500);
+    await expect.poll(() => page.url()).toContain("/o/rexlift01");
+  });
+});
+
+test("leaving, returning and switching show each picture's own animation at its true point, and never another picture", async ({ page }) => {
+  const one = drawing({ attemptId: 5, ordinal: 0, elapsedMs: 10_000, image: MAGENTA });
+  const two = drawing({ attemptId: 6, ordinal: 1, elapsedMs: 40_000 });
+  const s = await Screen.prepare(page, [one, two]);
+  await s.open(one);
+  const first = await s.name();
+  const barOne = await s.bar();
+  await obligation("MNC-4", async () => {
+    // Switching to the other picture, from this page.
+    await page.getByTestId("ai-picture-other-drawing").getByRole("button", { name: "Show" }).click();
+    await s.arrive();
+    const second = await s.name();
+    expect(second).not.toBe(first);
+    expect(await s.bar()).toBeGreaterThan(barOne + 30);
+    // The first finishes meanwhile: its picture is never this one's.
+    one.status = "done";
+    await s.pass(6_000, 500);
+    const f = await s.shot();
+    expect(near(colourAt(f, 0.1, 0.1, 0.9, 0.9), [230, 20, 220], 60)).toBe(false);
+    await expect(s.continueButton).toHaveCount(0);
+    // Leaving, and returning later: the same animation, further on.
+    await page.getByTestId("ai-picture-drawing-library").click();
+    await s.until(async () => !(await s.section.isVisible()));
+    two.elapsedMs = 55_000;
+    await s.open(two, "reload");
+    expect(await s.name()).toBe(second);
+    expect(Math.abs((await s.bar()) - (56 / 60) * 80)).toBeLessThan(3);
+    await s.finish(two);
+    await s.pass(2_800, 200);
+    expect(showsQuadrants(await s.shot())).toBe(true);
+  });
+});
+
+test("each picture is dealt the phrases it is dealt today", async ({ page }) => {
+  // Recorded from the product before this feature: seed, ordinal, phrase set.
+  const dealt = [[7, 0, 4], [7, 1, 1], [7, 2, 11], [7, 3, 7], [0, 5, 10], [0, 11, 3], [41, 24, 9], [123456, 60, 8]];
+  const rows = dealt.map(([seed, ordinal], i) => drawing({ attemptId: 50 + i, seed: seed!, ordinal: ordinal! }));
+  const s = await Screen.prepare(page, rows);
+  await obligation("MNC-5", async () => {
+    const seen: number[][] = [];
+    for (const [i, d] of rows.entries()) {
+      await page.goto(`/facts/1331/overhype?attempt=${d.attemptId}`);
+      await s.until(() => s.section.isVisible(), 1);
+      seen.push([...dealt[i]!.slice(0, 2), Number(await s.section.getAttribute("data-phrase-set"))]);
+    }
+    expect(seen).toEqual(dealt);
+  });
+});
