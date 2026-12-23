@@ -268,7 +268,7 @@ export default function Pricing() {
               : placeholder}
             terms={legendaryTerms}
             action={account?.isLegendary
-              ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage membership</Link>
+              ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage</Link>
               : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={pack.buy} busyPriceId={pack.loadingPriceId} />}
           />
         </div>

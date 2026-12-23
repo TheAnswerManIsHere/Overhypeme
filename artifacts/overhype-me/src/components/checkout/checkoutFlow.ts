@@ -37,7 +37,7 @@ export const START_ENDPOINT: Record<PurchaseKind, string> = {
   pack: "/api/stripe/credit-pack/checkout",
 };
 
-const FAILED_TO_LOAD = "Checkout couldn't load. Try again.";
+const FAILED_TO_LOAD = "Checkout couldn't load.";
 
 /** A fresh attempt id: the request id the purchase ledger keys on. */
 export function newAttemptId(): string {

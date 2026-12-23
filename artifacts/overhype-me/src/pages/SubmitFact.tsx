@@ -735,7 +735,7 @@ export default function SubmitFact() {
                     ? <><CheckCircle2 className="w-5 h-5 mr-2" /> Submit</>
                     : shownDuplicate
                     ? <><CheckCircle2 className="w-5 h-5 mr-2" /> Submit anyway</>
-                    : <><CheckCircle2 className="w-5 h-5 mr-2" /> Looks Great — Submit</>
+                    : <><CheckCircle2 className="w-5 h-5 mr-2" /> Submit</>
                   }
                 </Button>
                 </PausedWhenReadOnly>
