@@ -10,8 +10,7 @@ export default entry({
   // Softer than version 2, which was "a little too sensitive" (David).
   tiltGain: 0.9,
   setup(ctx, sound) {
-    let phase = 0,
-      last = -Infinity;
+    let phase = 0;
     return {
       update(
         {
@@ -39,35 +38,10 @@ export default entry({
           (0.66 + heat * 0.86 + speed + effort * 0.68 + pull * 1.6 + overtime);
         u[0] = phase;
         u[1] = Math.max(input.shake, u[1] - dt * 0.88, reward ? 1 : 0);
-        // Everything sounds in the score's key (E), low; movement itself is silent.
-        const hz = 41.2;
-        if (finale) {
-          sound.note(310, 0.14, 1.23, 0, 49, "triangle");
-          sound.note(164.81, 0.15, 1.49, 0.09, 82.41);
-          sound.note(329.63, 0.064, 1.28, 0.17);
-          sound.note(493.88, 0.042, 1.1, 0.25);
-          sound.note(659.26, 0.031, 1, 0.32);
-        } else if (!reveal) {
-          if (phase - last > Math.PI) {
-            sound.note(hz * 3, 0.1, 0.5, 0, hz * 2, "triangle");
-            if (overtime) sound.note(hz * 2, 0.08, 0.41, 0.16, hz * 3);
-            last = phase;
-          }
-          if (reward) {
-            for (let i = 0; i < 5; i++)
-              sound.note(
-                82 + i * 20,
-                0.06,
-                0.5,
-                i * 0.068,
-                165 + i * 41,
-                "triangle",
-              );
-          } else if (down) {
-            const freq = 110 + (input.pointers[0]?.x ?? 0.5) * 110;
-            sound.note(freq, 0.107, 0.29, 0, freq * 0.45, "triangle");
-          }
-        }
+        // Impacts only, each a fast fall in pitch: no notes to argue with the music.
+        if (finale) sound.note(310, 0.2, 1.23, 0, 40, "triangle");
+        else if (!reveal && reward) sound.note(190, 0.16, 0.6, 0, 34, "triangle");
+        else if (!reveal && down) sound.note(130, 0.12, 0.2, 0, 38, "triangle");
       },
     };
   },
