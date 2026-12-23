@@ -6,11 +6,12 @@ import "@fontsource/oswald/700.css";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/600.css";
 import { motionAccess, requestMotion } from "@/components/ai-picture/show/input";
+import { dealShow } from "@/components/ai-picture/show/deal";
 import { celebrate, lettersReady } from "./celebration";
-import { PURCHASES, type Device, type Direction, type PurchaseId } from "./purchase";
+import { DIRECTIONS, PURCHASES, type Device, type Direction, type PurchaseId } from "./purchase";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const chosen = { direction: "entrance" as Direction, purchase: "legendary" as PurchaseId, device: (matchMedia("(prefers-reduced-motion: reduce)").matches ? "reduced" : "full") as Device };
+const chosen = { direction: "turn" as Direction | "turn", purchase: "legendary" as PurchaseId, device: (matchMedia("(prefers-reduced-motion: reduce)").matches ? "reduced" : "full") as Device };
 $("build").textContent = ((import.meta.env.VITE_SENTRY_RELEASE as string | undefined) ?? "dev").slice(0, 7);
 
 for (const key of ["direction", "purchase", "device"] as const) {
@@ -24,6 +25,15 @@ $("long").addEventListener("click", () => { name.value = "Maximiliana Feathersto
 $("tilt").hidden = motionAccess() !== "ask";
 $("tilt").addEventListener("click", () => { void requestMotion().then(() => { $("tilt").hidden = motionAccess() !== "ask"; }); });
 
+/** Taking turns: a buyer meets all five before any comes back, with their own order for Legendary and for packs. */
+const NAMES: Record<Direction, string> = { entrance: "The Entrance", forge: "The Forge", reaction: "The Reaction", sky: "The Sky", crowd: "The Crowd" };
+function nextTurn(kind: string): Direction {
+  const kept = (k: string, or: number) => { const n = Number(localStorage.getItem(k) ?? NaN); return Number.isInteger(n) ? n : or; };
+  const seed = kept("celebrationLab.seed", Math.floor(Math.random() * 2 ** 31)), had = kept(`celebrationLab.${kind}`, 0);
+  try { localStorage.setItem("celebrationLab.seed", String(seed)); localStorage.setItem(`celebrationLab.${kind}`, String(had + 1)); } catch { /* not remembered */ }
+  return DIRECTIONS[dealShow(kind === "pack" ? seed + 1 : seed, DIRECTIONS.length, had)]!;
+}
+
 const waiting = $("waiting"), play = $<HTMLButtonElement>("play");
 void lettersReady();
 play.addEventListener("click", () => {
@@ -31,10 +41,10 @@ play.addEventListener("click", () => {
   // The time a real payment takes to be confirmed, so the press above is not the tap that starts the sound.
   void Promise.all([lettersReady(), new Promise((r) => setTimeout(r, 1_300))]).then(() => {
     waiting.hidden = true; play.disabled = false;
-    const began = performance.now();
+    const began = performance.now(), purchase = PURCHASES[chosen.purchase], direction = chosen.direction === "turn" ? nextTurn(purchase.legendary ? "legendary" : "pack") : chosen.direction;
     celebrate({
-      direction: chosen.direction, purchase: PURCHASES[chosen.purchase], name: name.value.trim() || "Casey Morgan", device: chosen.device,
-      onClosed: (how) => { $("last").textContent = `${how === "ended" ? "It ended by itself" : "You closed it"} after ${((performance.now() - began) / 1000).toFixed(1)} seconds.`; $("tilt").hidden = motionAccess() !== "ask"; },
+      direction, purchase, name: name.value.trim() || "Casey Morgan", device: chosen.device,
+      onClosed: (how) => { $("last").textContent = `${NAMES[direction]}. ${how === "ended" ? "It ended by itself" : "You closed it"} after ${((performance.now() - began) / 1000).toFixed(1)} seconds.`; $("tilt").hidden = motionAccess() !== "ask"; },
     });
   });
 });
