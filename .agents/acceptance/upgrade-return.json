@@ -153,15 +153,11 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
-          "title": "a meme about someone not yet named comes back as it was, after going Legendary"
+          "title": "a meme about someone not yet named, and one whose name is part typed, come back as they were, after going Legendary"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "a Legendary member's meme without the watermark is as it was when they come back to it"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
-          "title": "a meme about someone whose name is part typed comes back as it was, after going Legendary"
         }
       ]
     },
@@ -172,10 +168,6 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "on both making pages the control whose offer was opened is on screen on return"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
-          "title": "on the meme builder the control whose offer was opened is on screen on return"
         }
       ]
     },
@@ -183,14 +175,6 @@
       "increment": 3,
       "state": "pending",
       "tests": [
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a fact being written is as typed, bought or not, leaving straight after the last key"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a comment on a fact's page is as typed, bought or not, leaving straight after the last key"
-        },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
           "title": "Profile's name, pronouns, handle and email is as typed, bought or not, leaving straight after the last key"
@@ -209,11 +193,11 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a comment being written on a card far down the Facts page comes back with its card"
+          "title": "a comment comes back as typed, on a fact's page and on its card far down the Facts page"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
-          "title": "a fact taken back from the preview to change its words comes back on the new words, not the old preview"
+          "title": "a fact being written comes back as typed, and one taken back from the preview on its new words, not the old preview"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnForms.spec.ts",
