@@ -53,6 +53,10 @@
       "runs": "build.yml, E2E Smoke (acceptance): the dev stack; each lane's JSON report is the acceptance-results artifact the review gate reads (the Shell, KITT #370)",
       "ci": true
     },
+    "acceptance-drawing-show": {
+      "runs": "build.yml, E2E Smoke (acceptance-drawing-show-1 and -2): the dev stack, two workers on each of two runners, because every frame is drawn on the CPU; their reports join the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "acceptance-auth": {
       "runs": "build.yml, E2E Smoke (acceptance): the production-mode stack (5174/8081), mail captured to a directory; its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
@@ -131,7 +135,7 @@
       "lane": "parallel",
       "reason": "Each test signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing. Its tests are independent and run across workers.",
       "jobs": [
-        "acceptance"
+        "acceptance-drawing-show"
       ]
     },
     "acceptance/newestEmailChangeLink.spec.ts": {
@@ -391,6 +395,13 @@
       "reason": "Counts the scripts of a cold load as a visitor; writes nothing.",
       "jobs": [
         "smoke"
+      ]
+    },
+    "drawingShowPolicy.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing.",
+      "jobs": [
+        "csp"
       ]
     },
     "emailUnsubscribe.spec.ts": {

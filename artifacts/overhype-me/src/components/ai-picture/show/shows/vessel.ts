@@ -1,11 +1,12 @@
 /**
- * @purpose Claude's "vessel fills" sample for the drawing show lab (prototype phase, #2046): luminous molten-gold liquid rises up a graduated glass with progress, each quarter mark lighting with a soft surge as it passes; tilt side to side to slosh it hard, tip it back to make it fizz and forward to roll a swell; tap to splash a crown of drops, drag for wakes, hold to blow a bubble. Its level follows progress only; past the typical wait it keeps building on its own clock (a rising boil, geysers). Splashes are low and soft; the lab's score carries the music. At the reveal the liquid surges up and turns clear as glass over the picture. PROTOTYPE.
+ * @purpose The gold vessel: molten gold rises up a graduated glass with the wait, each quarter mark lighting as it passes; tilt sloshes it, taps splash it, a long press blows a bubble, and at the end it turns clear over the picture. Its level follows progress only (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
-import type { FrameState, LabContext, QualityLevel, Sample, SampleEntry } from "../../types";
+import type { FrameState, QualityLevel, Show, ShowContext, ShowPicture } from "../types";
 import { GL, type Prog } from "./gl";
 import { Synth } from "./synth";
-import { coverScale, smooth } from "./shared";
+import { blankPicture, coverScale, pictureAspect } from "./shared";
+import { smooth } from "../math";
 
 const COLS = 96;
 const MAX_BUBBLES = 40;
@@ -93,15 +94,16 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-interface Bubble { x: number; y: number; r: number; vy: number; wob: number; life: number; big?: boolean }
+interface Bubble { x: number; y: number; r: number; vy: number; wob: number; big?: boolean }
 interface Drop { x: number; y: number; vy: number; r: number }
 
-class Vessel implements Sample {
+class Vessel implements Show {
   private g!: GL;
   private display!: Prog;
   private surfTex!: WebGLTexture;
-  private picTex!: WebGLTexture;
-  private ctx!: LabContext;
+  private picTex: WebGLTexture | null = null;
+  private picture: ShowPicture | null = null;
+  private ctx!: ShowContext;
   private aspect = 9 / 16;
   private cover: [number, number] = [1, 1];
   private h = new Float32Array(COLS);
@@ -127,11 +129,11 @@ class Vessel implements Sample {
   private s!: Synth;
   private lastBloop = 0;
 
-  init(ctx: LabContext): void {
+  init(ctx: ShowContext): void {
     this.ctx = ctx;
     this.g = new GL(ctx.canvas);
     this.display = this.g.program(DISPLAY);
-    this.picTex = this.g.texture(ctx.picture.image);
+    this.picTex = this.g.texture(blankPicture());
     const gl = this.g.gl;
     this.surfTex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.surfTex);
@@ -140,14 +142,21 @@ class Vessel implements Sample {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, COLS, 1, 0, gl.RED, gl.FLOAT, this.surface);
-    this.s = new Synth(ctx.audio, ctx.out, 1.8);
+    this.s = new Synth(() => ctx.sound(), 1.8);
   }
 
   resize(w: number, h: number, scale: number): void {
     const c = this.ctx.canvas;
     c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
     this.aspect = w / Math.max(1, h);
-    this.cover = coverScale(540 / 960, this.aspect);
+    this.cover = coverScale(pictureAspect(this.picture), this.aspect);
+  }
+
+  setPicture(picture: ShowPicture): void {
+    this.picture = picture;
+    if (this.picTex) this.g.gl.deleteTexture(this.picTex);
+    this.picTex = this.g.texture(picture.image);
+    this.cover = coverScale(pictureAspect(picture), this.aspect);
   }
 
   setQuality(level: QualityLevel): void {
@@ -160,9 +169,12 @@ class Vessel implements Sample {
     this.ctx.wink(text);
   }
 
-  private bloop(r: number, gain = 0.1) {
-    const s = this.s, now = s.now, f0 = 230 - Math.min(130, r * 1800);
-    if (now - this.lastBloop < 0.12) return;
+  /** A bubble's note. Bubbles popping on their own are thinned out; a finger is always heard, even just after one. */
+  private bloop(r: number, gain = 0.1, touch = false) {
+    const s = this.s;
+    if (!s.on) return;
+    const now = s.now, f0 = 230 - Math.min(130, r * 1800);
+    if (!touch && Math.abs(now - this.lastBloop) < 0.12) return;
     this.lastBloop = now;
     const o = s.track(s.a.createOscillator()), g = s.out(0.4);
     o.type = "sine"; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f0 * 1.5, now + 0.09);
@@ -182,7 +194,7 @@ class Vessel implements Sample {
 
   private spawnBubble(x: number, y: number, r: number, big = false) {
     if (this.bubbles.length >= MAX_BUBBLES * this.budget) return;
-    this.bubbles.push({ x, y, r, vy: 0.04 + Math.random() * 0.05 + r * 2, wob: Math.random() * 6, life: 1, big });
+    this.bubbles.push({ x, y, r, vy: 0.04 + Math.random() * 0.05 + r * 2, wob: Math.random() * 6, big });
   }
 
   frame(st: FrameState): void {
@@ -218,10 +230,10 @@ class Vessel implements Sample {
         for (let i = 0; i < 7; i++) this.drops.push({ x: d.x + (Math.random() - 0.5) * 0.1, y: level + 0.01, vy: 0.6 + Math.random() * 0.6, r: 0.007 + Math.random() * 0.006 });
         for (let i = 0; i < 8; i++) this.spawnBubble(d.x + (Math.random() - 0.5) * 0.08, 1 - d.y, 0.006 + Math.random() * 0.014);
         this.accent = Math.max(this.accent, 0.45);
-        this.bloop(0.004, 0.22);
+        this.bloop(0.004, 0.22, true);
       } else {
         for (let i = 0; i < 3; i++) this.drops.push({ x: d.x + (i - 1) * 0.03, y: 1 - d.y + i * 0.02, vy: 0, r: 0.012 });
-        this.bloop(0.03, 0.14);
+        this.bloop(0.03, 0.14, true);
       }
       this.ctx.haptic(10);
     }
@@ -231,6 +243,7 @@ class Vessel implements Sample {
       if (this.blowing && this.blowing.id === ptr.id) {
         const b = this.blowing.b;
         b.x = ptr.x; b.y = py; b.r = Math.min(0.09, b.r + dt * 0.025); b.vy = 0;
+        if (b.r > 0.06) this.wink("bubble", "That bubble has a bigger ego than you. Almost.");
         if (Math.random() < dt * 6) this.ctx.haptic(3);
         continue;
       }
@@ -242,7 +255,7 @@ class Vessel implements Sample {
     if (inp.longPress && 1 - inp.longPress.y < level) {
       const ptr = inp.pointers[0];
       if (ptr) {
-        const b: Bubble = { x: ptr.x, y: 1 - ptr.y, r: 0.02, vy: 0, wob: 0, life: 1, big: true };
+        const b: Bubble = { x: ptr.x, y: 1 - ptr.y, r: 0.02, vy: 0, wob: 0, big: true };
         this.bubbles.push(b);
         this.blowing = { id: ptr.id, b };
         this.s.burst({ gain: 0.25, attack: 0.3, decay: 0.8, freq: 140, sweepTo: 380, q: 0.7, send: 0.5 });
@@ -252,7 +265,6 @@ class Vessel implements Sample {
       const b = this.blowing.b;
       b.vy = 0.08 + b.r * 1.5;
       this.blowing = null;
-      if (b.r > 0.06) this.wink("bubble", "That bubble has a bigger ego than you. Almost.");
     }
     // Shake: a big slosh and a splash.
     if (inp.shake > 0.4) {
@@ -278,7 +290,7 @@ class Vessel implements Sample {
     }
     // Liquid stays level while the glass turns: dip the right edge and it climbs the right side.
     const lean = this.tiltLevel.x * 0.32 * Math.min(1, level * 3);
-    for (let i = 0; i < COLS; i++) this.surface[i] = Math.max(0.01, Math.min(0.99, level + Math.max(-0.12, Math.min(0.12, h[i]! * 0.25)) + lean * (i / (COLS - 1) - 0.5) * 2 * this.aspect + Math.sin(i * 0.3 + t * 1.5) * 0.002));
+    for (let i = 0; i < COLS; i++) this.surface[i] = Math.max(0.01, Math.min(0.99, level + Math.max(-0.12, Math.min(0.12, h[i]! * 0.25)) + lean * (i / (COLS - 1) - 0.5) * 2 * Math.min(1, this.aspect) + Math.sin(i * 0.3 + t * 1.5) * 0.002));
 
     // Quarter marks: passing one lights it, surges, and throws a ring of light.
     for (let i = 0; i < 3; i++) this.markGlow[i] = Math.max(0, this.markGlow[i]! - dt * 0.8);
@@ -286,7 +298,7 @@ class Vessel implements Sample {
     while (this.marksPassed < passedNow) {
       const i = this.marksPassed++;
       this.markGlow[i] = 1; this.accent = 1;
-s.burst({ gain: 0.35, attack: 0.06, decay: 0.9, freq: 150, sweepTo: 620, q: 0.6, send: 0.7 });
+      s.burst({ gain: 0.35, attack: 0.06, decay: 0.9, freq: 150, sweepTo: 620, q: 0.6, send: 0.7 });
       this.ctx.haptic([12, 40, 12]);
       for (let k = 0; k < COLS; k++) this.v[k]! += Math.sin((k / COLS) * Math.PI * 2) * 0.25;
     }
@@ -338,13 +350,13 @@ s.burst({ gain: 0.35, attack: 0.06, decay: 0.9, freq: 150, sweepTo: 620, q: 0.6,
     gl.bindTexture(gl.TEXTURE_2D, this.surfTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, 1, gl.RED, gl.FLOAT, this.surface);
     this.bubbleU.fill(0);
-    this.bubbles.slice(0, MAX_BUBBLES).forEach((b, i) => { this.bubbleU.set([b.x, b.y, b.r, b.life], i * 4); });
+    this.bubbles.slice(0, MAX_BUBBLES).forEach((b, i) => { this.bubbleU.set([b.x, b.y, b.r, 1], i * 4); });
     this.dropU.fill(0);
     if (this.drops.length > MAX_DROPS * 2) this.drops.splice(0, this.drops.length - MAX_DROPS * 2);
     this.drops.slice(-MAX_DROPS).forEach((d, i) => { this.dropU.set([d.x, d.y, d.r], i * 3); });
     const d = this.display;
-    const pal = this.ctx.picture.palette[0] ?? [1, 1, 1];
-    g.use(d, { uSurface: this.surfTex, uPicture: this.picTex });
+    const pal = this.picture?.palette[0] ?? [1, 1, 1];
+    g.use(d, { uSurface: this.surfTex, uPicture: this.picTex! });
     gl.uniform2f(d.u.uCover!, this.cover[0], this.cover[1]);
     gl.uniform1f(d.u.uAspect!, this.aspect); gl.uniform1f(d.u.uTime!, t);
     gl.uniform1f(d.u.uReveal!, smooth(R)); gl.uniform1f(d.u.uClear!, smooth((R - 0.4) / 0.6));
@@ -361,5 +373,4 @@ s.burst({ gain: 0.35, attack: 0.06, decay: 0.9, freq: 150, sweepTo: 620, q: 0.6,
   }
 }
 
-const entry: SampleEntry = { id: "claude-vessel", story: "vessel", create: () => new Vessel() };
-export default entry;
+export const create = (): Show => new Vessel();

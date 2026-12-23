@@ -1,36 +1,38 @@
 /**
- * @purpose The lab's quality ladder (prototype phase, #2046): steps a sample down only when its frame rate is genuinely unusable, so a steady 30 fps phone (iPhone Low Power Mode) keeps the animation. PROTOTYPE.
+ * @purpose The quality ladder: steps a show down only when its frame rate is genuinely unusable, so a steady 30 fps phone keeps the animation (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
 
-/** 0–2 are animated levels; 3 is the harness's still image. */
-export type Level = 0 | 1 | 2 | 3;
+import type { QualityLevel } from "./types";
+
+/** The animated levels, then 3: the still image. */
+export type Level = QualityLevel | 3;
 
 /** Below this sustained rate a level is unusable. 30 fps passes comfortably. */
-export const UNUSABLE_FPS = 20;
+const UNUSABLE_FPS = 20;
 /** Seconds of sustained low rate before stepping down. */
-export const SUSTAIN_S = 2.5;
+const SUSTAIN_S = 2.5;
+/** The most one frame can count for, so a lone stall is never a verdict but a phone this slow all the time is. */
+const LONGEST_FRAME_S = 0.5;
 /** Seconds to ignore after a start or a step (shader compiles, first-frame hitches). */
-export const SETTLE_S = 1.5;
+const SETTLE_S = 1.5;
 
 export interface Ladder {
   level: Level;
   /** Feed one frame's duration in seconds; returns the new level when it steps, else null. */
   tick(dtSeconds: number): Level | null;
-  /** The recent frame rate, for the debug line. */
-  fps(): number;
 }
 
-export function createLadder(start: Level = 0): Ladder {
-  let level: Level = start;
+export function createLadder(): Ladder {
+  let level: Level = 0;
   let settle = SETTLE_S;
   let low = 0;
   let avg = 1 / 60;
   return {
     get level() { return level; },
     tick(dt) {
-      // Background tabs and long stalls are not the renderer's fault: ignore frames over 0.5 s.
-      if (!(dt > 0) || dt > 0.5) return null;
+      if (!(dt > 0)) return null;
+      dt = Math.min(dt, LONGEST_FRAME_S);
       avg = avg * 0.9 + dt * 0.1;
       if (settle > 0) { settle -= dt; return null; }
       if (level >= 3) return null;
@@ -42,9 +44,8 @@ export function createLadder(start: Level = 0): Ladder {
       avg = 1 / 60;
       return level;
     },
-    fps() { return 1 / avg; },
   };
 }
 
 /** Render scale for an animated level, multiplied into the capped device pixel ratio. */
-export const LEVEL_SCALE: Record<0 | 1 | 2, number> = { 0: 1, 1: 0.7, 2: 0.5 };
+export const LEVEL_SCALE: Record<QualityLevel, number> = { 0: 1, 1: 0.7, 2: 0.5 };
