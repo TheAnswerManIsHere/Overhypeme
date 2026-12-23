@@ -16,7 +16,7 @@ const automation = (over: Record<string, unknown>) => ({
 });
 const kase = (id: number, over: Record<string, unknown> = {}, auto: Record<string, unknown> | null = {}) => ({
   id, createdAt: now, filingStatus: "needs_filing", filedAt: null, ncmecReportId: null, filedBy: null, onHold: false, holdReason: null,
-  evidenceRetentionUntil: null, evidenceDeletedAt: null, evidenceDeletionError: null, lastAlertedAt: null, report,
+  evidenceRetentionUntil: null, evidenceDeletedAt: null, evidenceDeletionFailed: false, files: [{ number: 1, label: "Picture on record", state: "held", deletedAt: null, goneInReport: null, addedAt: null, addedAfterFiling: false }], lastAlertedAt: null, report,
   automation: auto === null ? null : automation(auto), ...over,
 });
 
