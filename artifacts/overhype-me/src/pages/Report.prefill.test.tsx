@@ -45,6 +45,18 @@ describe("Report prefill", () => {
     expect(signature.value).toBe("");
   });
 
+  // Walk item W32 (Issue #1566): David, "drop the captcha for everyone signed in."
+  it("a legal report challenges a signed-out visitor and never a member", () => {
+    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "about_me" }).toString();
+    const { unmount } = render(<Report />);
+    expect(screen.getByTestId("turnstile")).toBeTruthy();
+    unmount();
+    authUser = { id: "u1", displayName: "Dave", email: "member@example.test", onboardingCompleted: true };
+    render(<Report />);
+    expect(screen.getByText(/Signature: type your full name/)).toBeTruthy();
+    expect(screen.queryByTestId("turnstile")).toBeNull();
+  });
+
   it("falls back to the display name, and leaves a signed-out visitor's fields empty", () => {
     authUser = { id: "u2", firstName: null, lastName: null, displayName: "Stacey Rivers", email: "s@example.test" };
     search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "copyright" }).toString();

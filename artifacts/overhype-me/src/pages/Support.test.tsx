@@ -24,8 +24,10 @@ vi.mock("wouter", () => ({
   Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
   useSearch: () => currentSearch,
 }));
+const MEMBER = { email: "sam@example.com", eligibility: "suspended", onboardingCompleted: true };
+let authUser: Record<string, unknown> | null = MEMBER;
 vi.mock("@workspace/replit-auth-web", () => ({
-  useAuth: () => ({ isAuthenticated: true, isLoading: false, user: { email: "sam@example.com", eligibility: "suspended" } }),
+  useAuth: () => ({ isAuthenticated: !!authUser, isLoading: false, user: authUser }),
 }));
 
 import Support from "./Support";
@@ -33,6 +35,7 @@ import Support from "./Support";
 const fetchMock = vi.fn();
 beforeEach(() => {
   currentSearch = "";
+  authUser = MEMBER;
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("scrollTo", vi.fn());
@@ -60,8 +63,35 @@ describe("Support", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/support\/contact$/);
     const sent = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-    expect(sent).toMatchObject({ email: "sam@example.com", category: "account", message: "I can't sign in since yesterday.", captchaToken: "tok", hpField: "" });
+    expect(sent).toMatchObject({ email: "sam@example.com", category: "account", message: "I can't sign in since yesterday.", hpField: "" });
+    expect(sent, "nobody signed in passes a challenge").not.toHaveProperty("captchaToken");
     expect(screen.getByText(/sent a confirmation to sam@example.com/)).toBeTruthy();
+  });
+
+  // Walk item W32 (Issue #1566): David, "drop the captcha for everyone signed in."
+  it("shows the challenge to a signed-out visitor and to an account part-way through sign-up, never to a member", () => {
+    const { unmount } = render(<Support />);
+    expect(screen.queryByTestId("turnstile-widget")).toBeNull();
+    unmount();
+    authUser = { email: "new@example.com", eligibility: "unonboarded", onboardingCompleted: false };
+    const half = render(<Support />);
+    expect(screen.getByTestId("turnstile-widget")).toBeTruthy();
+    half.unmount();
+    authUser = null;
+    render(<Support />);
+    expect(screen.getByTestId("turnstile-widget")).toBeTruthy();
+  });
+
+  it("shows the challenge when the server asks for one after all, and then sends its answer", async () => {
+    fetchMock.mockReturnValueOnce(answer(400, { error: "The challenge didn't pass. Try it again.", code: "CAPTCHA_FAILED" }));
+    render(<Support />);
+    await fillAndSend();
+    await waitFor(() => expect(screen.getByTestId("turnstile-widget")).toBeTruthy());
+    act(() => verify("tok"));
+    fetchMock.mockReturnValueOnce(answer(200, { ok: true, acknowledged: true }));
+    fireEvent.click(screen.getByRole("button", { name: /SEND MESSAGE/ }));
+    await waitFor(() => expect(screen.getByTestId("support-sent")).toBeTruthy());
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1].body))).toMatchObject({ captchaToken: "tok" });
   });
 
   it("says the message arrived when only the confirmation failed", async () => {

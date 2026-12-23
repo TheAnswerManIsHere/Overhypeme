@@ -34,9 +34,8 @@ it comes in search (see [`7-public-site-and-sharing.md`](./7-public-site-and-sha
 
 ### Leaving a comment
 
-Writing a comment asks you to prove you're a person (a quick
-verification step) before it's accepted, unless your account is
-exempted from that. A new member's comments go into a [review queue](../ai-context/glossary.md#review-queue) and only
+Any signed-in member can comment, with no check that they're a person:
+finishing sign-up already included one. A new member's comments go into a [review queue](../ai-context/glossary.md#review-queue) and only
 become visible to other readers once a moderator approves them. Once a
 person has approved a few of a member's comments, that member is trusted:
 their comments are checked by an AI screen and post at once unless it holds
