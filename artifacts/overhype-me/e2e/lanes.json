@@ -62,11 +62,11 @@
       "ci": true
     },
     "acceptance-spend": {
-      "runs": "build.yml, E2E Smoke (acceptance): the acceptance launcher's serve mode with the AI spending controls (5180/8090); its reports join the acceptance job's in the acceptance-results artifact",
+      "runs": "build.yml, E2E Smoke (acceptance-spend-1 and -2), split test by test: the acceptance launcher's serve mode with the AI spending controls (5180/8090); its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
     "acceptance-purchase": {
-      "runs": "build.yml, E2E Smoke (acceptance): the acceptance launcher's serve mode with a fake Stripe account that takes payments and captured mail (5181/8091); its reports join the acceptance job's in the acceptance-results artifact",
+      "runs": "build.yml, E2E Smoke (acceptance-purchase-1 and -2), split test by test: the acceptance launcher's serve mode with a fake Stripe account that takes payments and captured mail (5181/8091); its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
     "storage": {

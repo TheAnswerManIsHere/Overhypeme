@@ -235,8 +235,11 @@ How it runs here:
   spec the real emailed links, and whose database is `E2E_DATABASE_URL`, so a
   spec can make a real sign-in old), and import `test` and `obligation` from the
   fixture. The drawing show's job runs on two shards of its
-  own (`acceptance-drawing-show-1` and `-2`), the others in the acceptance
-  shard, and all report into the one artifact. The production-mode stack keeps its real limits: ten sign-ups
+  own (`acceptance-drawing-show-1` and `-2`), and so do the spending job
+  (`acceptance-spend-1` and `-2`) and the purchase job (`acceptance-purchase-1`
+  and `-2`), each half with its own server and database; `acceptance` and
+  `acceptance-auth` run in the acceptance shard. All report into the one
+  artifact, each test once. The production-mode stack keeps its real limits: ten sign-ups
   an hour from one address, nine of them used by the email-change specs, so a
   later feature's specs there cannot each sign up a new member. They sign in as
   a seeded account copy instead; `newestEmailChangeLink.spec.ts` changes the
