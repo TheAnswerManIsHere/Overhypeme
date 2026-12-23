@@ -1,5 +1,5 @@
 /**
- * @purpose Poster lettering for the celebration lab (prototype, #2186): breaks a name into lines that each fill the width, and turns it into a distance field the shaders can light, bevel, heat and stream light through at any size.
+ * @purpose Poster lettering for the celebrations (docs/plans/PLAN_PURCHASE_CELEBRATION.md): breaks a name into lines that each fill the width, and turns it into a distance field the shaders can light, bevel, heat and stream light through at any size.
  * @subsystem membership
  */
 import type { GL } from "./gl";

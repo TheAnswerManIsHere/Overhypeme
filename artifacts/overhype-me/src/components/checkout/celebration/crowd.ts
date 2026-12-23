@@ -1,5 +1,5 @@
 /**
- * @purpose The Crowd (prototype, #2186): a full stadium at night. Phone lights come on, beams snap up, the big screen shows the name and the crowd stamps along; a tap makes it roar and sends a wave of camera flashes out. Then LEGENDARY on the screen and flames either side. A pack runs its number up the scoreboard.
+ * @purpose The Crowd (docs/plans/PLAN_PURCHASE_CELEBRATION.md): a full stadium at night. Phone lights come on, beams snap up, the big screen shows the name and the crowd stamps along; a tap makes it roar and sends a wave of camera flashes out. Then LEGENDARY on the screen and flames either side. A pack runs its number up the scoreboard.
  * @subsystem membership
  */
 import { clamp, smooth } from "@/components/ai-picture/show/math";
@@ -67,7 +67,7 @@ void main(){
       const beat = Math.floor((t - lit) / (BEAT / 2));
       if (t > lit + 0.4 && beat !== stamp) { stamp = beat; const b = ((beat % 4) + 4) % 4; if (b < 2) { sound.stamp(); hop = 1; } else if (b === 2) { sound.clap(); hop = 0.6; } }
       hop *= Math.exp(-dt * 7); joy += ((after === null ? 0.35 : 0.8) * smooth(t / 1.5) - joy) * (1 - Math.exp(-dt * 1.1));
-      if (L && passed(m, 5.2)) sound.rise(1.5);
+      if (L && passed(m, 5.2)) sound.rise(1.8);
       for (const [x, y] of m.taps) { wave(x, y); joy = 1; hop = 1; sound.roar(0.9, 1.8); c.haptic(15); sparks.burst(x, y, 30, 1); }
       if (m.finale) { sound.boom(L ? 1.5 : 0.8); sound.brass(L); sound.roar(1.2, L ? 4 : 2.5); c.shake(L ? 1 : 0.4); c.haptic(L ? [100, 40, 160] : 35); if (L) c.flash(0.6); joy = 1; hop = 1; wave(0, 0.27); flames = L ? 1.5 : 0.7; }
       if (flames > 0) { flames -= dt; for (const s of [-1, 1]) sparks.burst(s * 0.4, -0.08, Math.ceil(dt * 260), 0.35, { up: 2.6, life: 0.9, size: 0.011 }); }

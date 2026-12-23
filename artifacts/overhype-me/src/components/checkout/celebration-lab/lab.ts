@@ -1,5 +1,5 @@
 /**
- * @purpose The purchase celebration lab page (prototype, #2186; plan docs/plans/PLAN_PURCHASE_CELEBRATION_LAB.md): picks a direction, a pretend purchase, a name and a device, waits as a payment does, then plays it over a page with half-written work on it. PROTOTYPE, served only by the dev server.
+ * @purpose The celebrations' test page (docs/plans/PLAN_PURCHASE_CELEBRATION.md): the finished celebrations without a purchase, for David to judge; removed after his verdict: picks a direction, a pretend purchase, a name and a device, waits as a payment does, then plays it over a page with half-written work on it. Served only by the dev server.
  * @subsystem membership
  */
 import "@fontsource/oswald/700.css";
@@ -7,8 +7,15 @@ import "@fontsource/inter/400.css";
 import "@fontsource/inter/600.css";
 import { motionAccess, requestMotion } from "@/components/ai-picture/show/input";
 import { dealShow } from "@/components/ai-picture/show/deal";
-import { celebrate, lettersReady } from "./celebration";
-import { DIRECTIONS, PURCHASES, type Device, type Direction, type PurchaseId } from "./purchase";
+import { celebrate, lettersReady } from "../celebration/stage";
+import { DIRECTIONS, type Device, type Direction, type Purchase } from "../celebration/purchase";
+
+const pack = (n: number): Purchase => ({ legendary: false, hy: n * 10, period: null, words: `${n * 10} Hy added. You now have ${n * 10 + 21} Hy.` });
+const PURCHASES = {
+  legendary: { legendary: true, hy: 20, period: "month", words: "You're Legendary." }, annual: { legendary: true, hy: 240, period: "year", words: "You're Legendary." },
+  pack1: pack(1), pack3: pack(3), pack99: pack(99),
+} satisfies Record<string, Purchase>;
+type PurchaseId = keyof typeof PURCHASES;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const chosen = { direction: "turn" as Direction | "turn", purchase: "legendary" as PurchaseId, device: (matchMedia("(prefers-reduced-motion: reduce)").matches ? "reduced" : "full") as Device };
@@ -34,16 +41,17 @@ function nextTurn(kind: string): Direction {
   return DIRECTIONS[dealShow(kind === "pack" ? seed + 1 : seed, DIRECTIONS.length, had)]!;
 }
 
+let turn = 0;
 const waiting = $("waiting"), play = $<HTMLButtonElement>("play");
-void lettersReady();
+void lettersReady("");
 play.addEventListener("click", () => {
   play.disabled = true; waiting.hidden = false; $("last").textContent = "";
   // The time a real payment takes to be confirmed, so the press above is not the tap that starts the sound.
-  void Promise.all([lettersReady(), new Promise((r) => setTimeout(r, 1_300))]).then(() => {
+  void Promise.all([lettersReady(name.value), new Promise((r) => setTimeout(r, 1_300))]).then(() => {
     waiting.hidden = true; play.disabled = false;
     const began = performance.now(), purchase = PURCHASES[chosen.purchase], direction = chosen.direction === "turn" ? nextTurn(purchase.legendary ? "legendary" : "pack") : chosen.direction;
     celebrate({
-      direction, purchase, name: name.value.trim() || "Casey Morgan", device: chosen.device,
+      direction, purchase, name: name.value.trim() || "Casey Morgan", device: chosen.device, turn: turn++,
       onClosed: (how) => { $("last").textContent = `${NAMES[direction]}. ${how === "ended" ? "It ended by itself" : "You closed it"} after ${((performance.now() - began) / 1000).toFixed(1)} seconds.`; $("tilt").hidden = motionAccess() !== "ask"; },
     });
   });

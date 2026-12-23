@@ -1,10 +1,12 @@
 /**
- * @purpose The celebration's story clock (prototype, #2186): the finale comes by itself, or on the buyer's tap once it is near; touching never cuts the story short, and still playing near the end holds it open. Also the limit on full-screen flashes.
+ * @purpose The celebration's story clock (docs/plans/PLAN_PURCHASE_CELEBRATION.md): the finale comes by itself, or on the buyer's tap once it is near; touching never cuts the story short, and still playing near the end holds it open. Also the limit on full-screen flashes.
  * @subsystem membership
  */
 /** The finale waits from `from` for a tap and comes anyway at `to`; `tail` is what follows it. Seconds. */
 export interface Shape { from: number; to: number; tail: number }
-export const LEGENDARY: Shape = { from: 5.2, to: 6.7, tail: 3.6 };
+/** Legendary's story is told this much slower than its scenes count (David, Q6: "maybe 20%"), so every cue keeps its place. */
+export const PACE = 1.2;
+export const LEGENDARY: Shape = { from: 5.2 * PACE, to: 6.7 * PACE, tail: 3.6 * PACE };
 export const PACK: Shape = { from: 1.9, to: 2.6, tail: 2.7 };
 /** How long it stays after the last touch, when that is later than its own end. */
 export const LINGER = 3;

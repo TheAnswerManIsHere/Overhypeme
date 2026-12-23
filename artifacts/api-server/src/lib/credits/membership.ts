@@ -84,6 +84,14 @@ export function snapshotCredits(raw: string | undefined): number | null {
   return raw === "0" ? 0 : parseCredits(raw);
 }
 
+/** The terms frozen on a membership's checkout session: its period and the Hy each one grants. Null when unreadable, inconsistent, or sold with none. */
+export function membershipTermsOf(metadata: Stripe.Metadata | null | undefined): { period: "month" | "year"; hy: number } | null {
+  const sold = (["month", "year"] as const).filter((p) => metadata?.[MEMBERSHIP_SNAPSHOT_KEYS[p].price]);
+  if (sold.length !== 1) return null;
+  const hy = snapshotCredits(metadata?.[MEMBERSHIP_SNAPSHOT_KEYS[sold[0]!].credits]);
+  return hy ? { period: sold[0]!, hy } : null;
+}
+
 /**
  * Why a membership checkout of this price is refused, or null when it may be
  * sold. Lifetime is no longer sold (plan §5): membership is monthly or annual,

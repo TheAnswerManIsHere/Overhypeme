@@ -1,5 +1,5 @@
 /**
- * @purpose The Reaction (prototype, #2186): one six-sided coin for each Hy bought pours in, slides with a lean and flies from a finger. For Legendary they fuse and detonate into the name; for a pack they land while the count runs to the exact amount.
+ * @purpose The Reaction (docs/plans/PLAN_PURCHASE_CELEBRATION.md): one six-sided coin for each Hy bought pours in, slides with a lean and flies from a finger. For Legendary they fuse and detonate into the name; for a pack they land while the count runs to the exact amount.
  * @subsystem membership
  */
 import { clamp, smooth } from "@/components/ai-picture/show/math";

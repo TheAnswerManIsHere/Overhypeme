@@ -1,22 +1,20 @@
 /**
- * @purpose What happens once a purchase is verified, whatever page it ends on (docs/plans/PLAN_UPGRADE_RETURN.md): the upgrade is counted once, the account, the balance and everything read for the old membership are read again, and, going back to the page the buyer left, they are told there what they bought.
+ * @purpose What happens once a purchase is verified, whatever page it ends on (docs/plans/PLAN_UPGRADE_RETURN.md): the upgrade is counted once, the account, the balance and everything read for the old membership are read again, and, going back to the page the buyer left, it is celebrated there (docs/plans/PLAN_PURCHASE_CELEBRATION.md).
  * @subsystem membership
  */
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/replit-auth-web";
 import { pictureKeys } from "@/components/ai-picture/pictureApi";
-import { toast } from "@/hooks/use-toast";
 import { trackUpgradeOnce } from "@/lib/analytics";
 import { hypiumArriving, readArrival } from "@/lib/hypiumArrival";
 import { pageNavigation } from "@/lib/navigation";
 import { adoptReturnedWork, forgetReturn } from "@/lib/purchaseMemory";
 import { noteCameBackTo } from "@/lib/writing";
+import { handOver, offerCelebration, type Offer } from "./celebration/PurchaseCelebration";
+import { celebrates } from "./celebration/purchase";
 import type { Purchased } from "./checkoutFlow";
-
-const NOTICE_KEY = "overhype.purchaseNotice";
-const NOTICE_MS = 8_000;
 
 /** What the buyer is told: "You're Legendary.", or what a pack added and the balance after it. */
 export function boughtWords(p: Purchased): string {
@@ -25,7 +23,7 @@ export function boughtWords(p: Purchased): string {
   return p.balance !== null ? `${added} You now have ${p.balance} Hy.` : added;
 }
 
-const announce = (words: string) => { toast({ description: words, duration: NOTICE_MS }); };
+const pathOf = (address: string) => new URL(address, window.location.origin).pathname;
 
 export function useAfterPurchase() {
   const { refreshUser } = useAuth();
@@ -40,30 +38,22 @@ export function useAfterPurchase() {
     queryClient.removeQueries({ queryKey: pictureKeys.everyOptions });
     void queryClient.invalidateQueries();
     const refreshed = await refreshUser();
-    if (!at.from) { setLocation(at.otherwise, { replace: true }); return; }
+    const words = boughtWords(p);
+    const offer = (address: string, short: string | null): Offer => ({
+      attemptId: at.attemptId, userId: at.userId, sessionId: p.sessionId, purchase: celebrates(p.celebrate, p.sessionId, words), path: pathOf(address), words: short,
+    });
+    // Profile and Pricing say it themselves when the purchase ends there.
+    if (!at.from) { setLocation(at.otherwise, { replace: true }); offerCelebration(offer(at.otherwise, null)); return; }
     adoptReturnedWork(at.userId, at.attemptId);
     forgetReturn(at.userId, at.attemptId);
     noteCameBackTo(at.from);
     if (refreshed) {
-      announce(boughtWords(p));
       setLocation(at.from, { replace: true });
+      offerCelebration(offer(at.from, words));
       return;
     }
     // The purchase stands whatever this read did: load the page afresh, and say it there.
-    try { window.sessionStorage.setItem(NOTICE_KEY, boughtWords(p)); } catch { /* the page itself shows what changed */ }
+    handOver(offer(at.from, words));
     pageNavigation.replace(at.from);
   }, [queryClient, refreshUser, setLocation]);
-}
-
-/** Says what was bought when returning needed a full page load. */
-export function PurchaseNotice() {
-  useEffect(() => {
-    try {
-      const words = window.sessionStorage.getItem(NOTICE_KEY);
-      if (!words) return;
-      window.sessionStorage.removeItem(NOTICE_KEY);
-      announce(words);
-    } catch { /* nothing kept */ }
-  }, []);
-  return null;
 }

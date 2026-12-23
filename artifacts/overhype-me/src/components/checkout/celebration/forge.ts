@@ -1,5 +1,5 @@
 /**
- * @purpose The Forge (prototype, #2186): the name in dull iron. Each blow heats it and throws sparks, the last takes it to white heat and stamps LEGENDARY; blows nobody strikes strike themselves. A pack is one blow on a six-sided coin.
+ * @purpose The Forge (docs/plans/PLAN_PURCHASE_CELEBRATION.md): the name in dull iron. Each blow heats it and throws sparks, the last takes it to white heat and stamps LEGENDARY; blows nobody strikes strike themselves. A pack is one blow on a six-sided coin.
  * @subsystem membership
  */
 import { clamp, smooth } from "@/components/ai-picture/show/math";
@@ -66,7 +66,7 @@ void main(){
       for (const h of hits) h.age += dt;
       for (const [x, y] of m.taps) if (!m.finale) { strike(x, y, after === null ? 0.55 : 0.3); if (L && after === null) heat = Math.min(0.75, heat + 0.1); }
       for (const [i, at] of (L ? BLOWS : PACK_BLOWS).entries()) if (passed(m, at)) { strike(i ? 0.24 : -0.22, y0 + (i ? -0.04 : 0.05), 0.6 + i * 0.15); heat = Math.max(heat, 0.38 + i * 0.26); }
-      if (L && passed(m, 5.2)) sound.rise(1.5);
+      if (L && passed(m, 5.2)) sound.rise(1.8);
       if (m.finale) {
         const [x, y] = m.taps[0] ?? [0, L ? -0.18 : 0];
         strike(x, y, 1); heat = L ? 1.7 : 1.25;

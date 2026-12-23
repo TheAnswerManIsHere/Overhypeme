@@ -1,5 +1,5 @@
 /**
- * @purpose Lettering made of light (prototype, #2186): up to two poster letterings, metal or burning, a lamp behind them that streams light through, and a shock ring. The Entrance is built on it, and the Reaction's finale.
+ * @purpose Lettering made of light (docs/plans/PLAN_PURCHASE_CELEBRATION.md): up to two poster letterings, metal or burning, a lamp behind them that streams light through, and a shock ring. The Entrance is built on it, and the Reaction's finale.
  * @subsystem membership
  */
 import { NOISE, program, SCREEN_VS, type GL } from "./gl";
