@@ -1,0 +1,217 @@
+{
+  "feature": "welcome-screen",
+  "plan": "docs/plans/PLAN_WELCOME_SCREEN_HARDENING.md",
+  "digests": [
+    "04718d532c05f50678ebda466b0bf8be2df905889245b7d30bcab1f20cac7702"
+  ],
+  "builtThrough": 0,
+  "helpers": [],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "typing carries on through the picture's arrival, tall, square or wide"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "typing carries on when the picture turns out another shape, or will not load"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a half-filled custom pronoun set carries on through the picture's arrival"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "what was typed and picked survives a retry of the sign-in check"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "another tab saving only a name does not take the front door's form away"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "on an ordinary ask, another tab's name fills the untouched box and leaves picked pronouns alone"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "on an ordinary ask, another tab's name does not move the cursor out of a custom pronoun box"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a custom pronoun set another tab saves is the one shown and the one saved"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "an account with pronouns but no name keeps its pronouns while its name is typed"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "when the facts fail to load, the screen says so, offers another try, and still works"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "when there are no facts, the screen says so, offers another try, and still works"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a picture that will not load leaves the no-picture form, with the same #1 fact"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a slow sign-in check shows the logo and that the site is loading, and a member never sees the welcome screen"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "signed out on a slow connection, the welcome screen works before the Facts page's file has arrived"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "on the welcome screen, a screen reader is told which pronouns are chosen and what each custom box is for"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "the same picker elsewhere, in the header's name editor, says the same"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "the Facts page asks for nothing and opens no tab until the visitor leaves the welcome screen"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a link carrying pronouns, a filter and a fragment opens the intended list after the welcome screen"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "on a phone, the accepted screen: one column, one welcome line, the #1 fact, the name, two more facts, the ways out"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "on a desktop, the accepted screen: one column, one welcome line, the #1 fact, the name, two more facts, the ways out"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "the #1 fact's picture is whole, beside the fact when tall or square and above it when wide"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "in a browser that has never been here › the analytics notice is a slim strip at the very foot, and covers none of the name form"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "all three facts rewrite as the visitor types, and pronouns follow the name until the visitor picks"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "nothing typed is stored before Hype me, which saves it and opens the address asked for at its top"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "Just look around stores no name, opens the address asked for at its top, and lasts the tab"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a signed-out visitor with no name meets it on the front door and the four Facts lists"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a visitor with a name, and a member, never see it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a shared fact, meme or Overhype shows first, Pricing never asks, and an ordinary page asks over itself"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "on an ordinary page the ask is the same panel in a dialog; it saves, and another tab's whole answer closes it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a set-up account missing its name is asked once, and the answer is saved to the account"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "signed out with no name, every make button ends at Create account, which says why, and asks no name on the way"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/welcomeScreen.spec.ts",
+          "title": "a phone held sideways is asked to turn upright, can go on anyway, and keeps that choice for the tab"
+        }
+      ]
+    }
+  }
+}
