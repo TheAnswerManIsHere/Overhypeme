@@ -137,6 +137,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/walkPageChanges.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as the worker's own free account and only reads; every fact, photo and upload answer is given to the page, so nothing is stored.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
     "acceptance/welcomeScreen.spec.ts": {
       "lane": "parallel",
       "reason": "Each test drives its own browser with the facts, pictures and sign-in answered in it, and writes nothing to the server.",
