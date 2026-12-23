@@ -49,7 +49,7 @@ import {
 } from "../lib/stripeFakeAccount.js";
 import { __setPartitionReaderForTests } from "../lib/stripeDatabasePartition.js";
 import { __resetVerificationStateForTests, __setStrictModeReaderForTests } from "../lib/stripeAccountGuard.js";
-import { __endCachedSyncForTests, invalidateStripeSync } from "../lib/stripeClient.js";
+import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { clearStripeEnv, setStoredMode } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -212,7 +212,6 @@ describe("Issue #1807: payment paths UAT promised, through the real routes on th
     restoreEnv?.();
     restoreEnv = null;
     await setStoredMode(storedMode === "true");
-    invalidateStripeSync();
     __resetVerificationStateForTests();
     __resetStripeInitForTests();
     await __endCachedSyncForTests();

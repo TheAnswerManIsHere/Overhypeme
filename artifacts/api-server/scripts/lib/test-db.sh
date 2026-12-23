@@ -349,13 +349,19 @@ reset_and_clone_schema() {
 # $! is node's own PID — not a wrapping subshell's. That lets the sharded runner's
 # signal cleanup kill the actual test process (otherwise an orphaned node would
 # reconnect and block its database DROP). Callers run this as their final action.
+#
+# DB_POOL_MAX caps each shard's app pool below production's 20 (#2149). Up to
+# four shards share one Postgres server, a stock one allows 100 connections with
+# 3 kept for superusers, and a shard's pool fills to its cap and stays full, so
+# four at 20 left 17 for every scratch database, child process and Stripe sync.
+# testConnectionBudget.test.ts holds the arithmetic.
 run_files() {
   local url="$1" iso="$2"; shift 2
   [ "${1:-}" = "--" ] && shift
   local common=(--import tsx/esm)
   [ -n "$iso" ] && common+=("$iso")
   common+=(--test-concurrency=1 --test)
-  exec env DATABASE_URL="$url" TEST_DB_ALLOW_EXIT_ON_IDLE=1 TEST_SKIP_EMBEDDINGS=1 TEST_SKIP_REFERENCE_FETCH=1 \
+  exec env DATABASE_URL="$url" DB_POOL_MAX="${DB_POOL_MAX:-15}" TEST_DB_ALLOW_EXIT_ON_IDLE=1 TEST_SKIP_EMBEDDINGS=1 TEST_SKIP_REFERENCE_FETCH=1 \
     PROFILE_PHOTO_CHECK_WAIT_MS=0 \
     RESEND_API_KEY_DEV="" RESEND_API_KEY_PROD="" RESEND_API_KEY="re_test_dummy" \
     CRON_SECRET="${CRON_SECRET:-test-cron-secret}" \

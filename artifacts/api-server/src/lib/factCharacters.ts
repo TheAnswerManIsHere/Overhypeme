@@ -1,4 +1,7 @@
 /**
+ * @purpose The people and animals a fact's wording names besides its subject, extracted by one dedicated call and offered as a bubble's speakers.
+ * @subsystem taxonomy-enrichment
+ *
  * The fact character list — every person or animal a fact's locked wording
  * names besides the subject, offered as the choices for a bubble's speaker
  * (PLAN_BUBBLE_SPEAKERS.md, A–B).

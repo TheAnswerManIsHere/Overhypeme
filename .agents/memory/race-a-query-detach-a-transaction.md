@@ -14,13 +14,13 @@ drizzle's `NodePgSession.transaction` holds the client through
 whichever promise won. **Racing therefore does not relieve pool pressure at
 all** — the client stays held for the full duration either way.
 
-> **Correction, PR #509 round 1.** An earlier version of this note — and
-> comments still on `main` in `budgetGate.recordCost` and
-> `lib/bookkeepingTimeout.ts` — claimed that abandoning a raced transaction
+> **Correction, PR #509 round 1.** An earlier version of this note, and until
+> Issue #511 the comments in `memberCosts.recordCost` and
+> `lib/bookkeepingTimeout.ts`, claimed that abandoning a raced transaction
 > *strands* the client and leaks a connection. **That is false**, and it is a
 > worse kind of wrong than a missing caveat: it invents an invariant that would
 > steer a future saturation fix away from perfectly valid request-level
-> timeouts. Tracked for correction in the code comments.
+> timeouts.
 
 **So the real choice is about what you do with the answer, not about leaks:**
 
@@ -29,7 +29,7 @@ all** — the client stays held for the full duration either way.
   getting it — you stop waiting, take the fallback path, and the query finishes
   harmlessly behind you.
 - **Detach work whose result you don't need** (`void noteLedgerWriteFailure()`
-  in `budgetGate.recordCost`). Nothing waits, so there is nothing to bound.
+  in `memberCosts.recordCost`). Nothing waits, so there is nothing to bound.
   This is simpler than racing, not safer than it.
 
 **The thing neither option fixes** is pool pressure itself. A pool-wide
