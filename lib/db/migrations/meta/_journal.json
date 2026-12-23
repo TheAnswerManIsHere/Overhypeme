@@ -1737,6 +1737,13 @@
       "when": 1793780200000,
       "tag": "0247_vendor_file_cleanup_enlargement",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1793866600000,
+      "tag": "0248_old_ai_pictures",
+      "breakpoints": true
     }
   ]
 }

@@ -136,20 +136,20 @@ function decodeUploadCursor(cursor: string | undefined): [boolean, string, strin
 }
 
 /**
- * A page of the member's live photos: raw uploads by default (`transform`
- * 'raw'), every row with 'all', optionally one fact's. The profile photo comes
+ * A page of the member's live photos (never a retired styling's record,
+ * `transform` set), optionally one fact's. The profile photo comes
  * first, then newest first. Also the live count, for the picker's total.
  */
 export async function listUploadsPage(
   userId: string,
-  opts: { transform: "raw" | "all"; factId: number | null; cursor?: string; limit: number },
+  opts: { factId: number | null; cursor?: string; limit: number },
 ): Promise<Page<UploadRow> & { total: number }> {
   const t = uploadImageMetadataTable;
   const scope = and(
     eq(t.userId, userId),
     liveContent(t),
     uploadNotQuarantined,
-    opts.transform === "raw" ? isNull(t.transform) : undefined,
+    isNull(t.transform),
     opts.factId !== null ? eq(t.factId, opts.factId) : undefined,
   );
   const after = decodeUploadCursor(opts.cursor);
@@ -280,24 +280,28 @@ export interface AiImageRow {
 }
 
 /**
- * A page of the member's own live generated images of one type (newest
+ * What every member action here works on: an Overhype. An older AI picture kept
+ * because a meme is made from it (migration 0248) is that meme's, not a thing
+ * its owner lists, deletes, restores or purges (plan PLAN_WALK_REMOVALS.md).
+ */
+const isOverhype = eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE);
+
+/**
+ * A page of the member's own live Overhypes (newest
  * first), optionally one fact's. A fact background the pipeline filed under
  * them is everyone's, so it is not listed (`aiImageIsOwnersOwn`).
  */
 export async function listAiImagesPage(
   userId: string,
-  opts: { imageType: string; factId: number | null; cursor?: string; limit: number; q?: string },
+  opts: { factId: number | null; cursor?: string; limit: number; q?: string },
 ): Promise<Page<AiImageRow> & { matches: number | null }> {
   const t = userAiImagesTable;
   const afterId = parseIdCursor(opts.cursor);
-  // Only an Overhype carries words; a filter on another image type matches nothing.
   const terms = queryTerms(opts.q);
-  const filter = terms.length
-    ? (opts.imageType === MEMBER_PICTURE_IMAGE_TYPE ? allTermsMatch(terms, ownOverhypeFields) : sql`false`)
-    : undefined;
+  const filter = terms.length ? allTermsMatch(terms, ownOverhypeFields) : undefined;
   const scope = and(
     eq(t.userId, userId),
-    eq(t.imageType, opts.imageType),
+    isOverhype,
     liveContent(t),
     aiImageIsOwnersOwn(t),
     opts.factId !== null ? eq(t.factId, opts.factId) : undefined,
@@ -324,7 +328,7 @@ export async function listAiImagesPage(
   return { ...page, items: page.items.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })), matches };
 }
 
-/** Deletes one of the member's own generated images (never a shared fact background). */
+/** Deletes one of the member's own Overhypes. */
 export async function deleteAiImage(userId: string, id: number): Promise<ContentChangeResult> {
   const t = userAiImagesTable;
   const stamp = await deletionStamp();
@@ -332,19 +336,19 @@ export async function deleteAiImage(userId: string, id: number): Promise<Content
   const [row] = await db.transaction((tx) => withItemStatus(tx, "overhype", id, () => tx
     .update(t)
     .set(stamp)
-    .where(and(eq(t.id, id), eq(t.userId, userId), liveContent(t), aiImageIsOwnersOwn(t)))
+    .where(and(eq(t.id, id), eq(t.userId, userId), isOverhype, liveContent(t), aiImageIsOwnersOwn(t)))
     .returning({ id: t.id }), { deletedBy: "maker", changed: (rows) => rows.length > 0 }));
   return row ? "ok" : "not_found";
 }
 
-/** Restores a deleted generated image inside the window. */
+/** Restores a deleted Overhype inside the window. */
 export async function restoreAiImage(userId: string, id: number): Promise<ContentChangeResult> {
   const t = userAiImagesTable;
   const [row] = await db.transaction(async (tx) => {
     const rows = await tx
       .update(t)
       .set(RESTORED)
-      .where(and(eq(t.id, id), eq(t.userId, userId), restorable(t)))
+      .where(and(eq(t.id, id), eq(t.userId, userId), isOverhype, restorable(t)))
       .returning({ id: t.id });
     if (rows[0]) await settleItemStatus(tx, "overhype", id);
     return rows;
@@ -432,7 +436,7 @@ export async function purgeNow(
     const [row] = await db
       .update(t)
       .set(ended)
-      .where(and(eq(t.id, id), eq(t.userId, userId), restorable(t, now), aiImageIsOwnersOwn(t)))
+      .where(and(eq(t.id, id), eq(t.userId, userId), isOverhype, restorable(t, now), aiImageIsOwnersOwn(t)))
       .returning({ id: t.id });
     return row ? "ok" : "not_found";
   }
@@ -468,7 +472,6 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
   const terms = queryTerms(q);
   const match = (label: string, own?: (p: string) => SQL[]) =>
     allTermsMatch(terms, (p) => [sql`${label} ILIKE ${p}`, ...(own ? own(p) : [])]);
-  const overhypeFields = (p: string): SQL[] => ownOverhypeFields(p).map((f) => sql`(${userAiImagesTable.imageType} = ${MEMBER_PICTURE_IMAGE_TYPE} AND ${f})`);
   const u = uploadImageMetadataTable;
   const a = userAiImagesTable;
   const m = memesTable;
@@ -482,7 +485,7 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
     db
       .select({ id: a.id, storagePath: a.storagePath, deletedAt: a.deletedAt, purgeAfter: a.purgeAfter })
       .from(a)
-      .where(and(eq(a.userId, userId), restorable(a, now), aiImageIsOwnersOwn(a), match(DELETED_KIND_LABEL.generated, overhypeFields)))
+      .where(and(eq(a.userId, userId), isOverhype, restorable(a, now), aiImageIsOwnersOwn(a), match(DELETED_KIND_LABEL.generated, ownOverhypeFields)))
       .orderBy(desc(a.deletedAt))
       .limit(RECENTLY_DELETED_LIMIT + 1),
     db

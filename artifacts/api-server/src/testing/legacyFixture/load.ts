@@ -90,7 +90,7 @@ export function verifyFixtureFiles(fixtureDir: string, manifest: ExportManifest)
 export async function loadFixtureRows(
   fixtureDir: string,
   targetUrl: string,
-): Promise<{ manifest: ExportManifest; rowCounts: Record<string, number>; migrationHeads: LoadReport["migrationHeads"]; retirement: FixtureRetirement }> {
+): Promise<{ manifest: ExportManifest; rowCounts: Record<string, number>; migrationHeads: LoadReport["migrationHeads"]; retirement: FixtureRetirement; retiredFiles: Set<string> }> {
   const manifest = readManifest(fixtureDir);
   const bad = verifyFixtureFiles(fixtureDir, manifest);
   if (bad.length) throw new Error(`[legacy-fixture] the fixture's files do not match its manifest:\n  ${bad.join("\n  ")}`);
@@ -98,6 +98,7 @@ export async function loadFixtureRows(
   const client = new pg.Client({ connectionString: targetUrl });
   await client.connect();
   const rowCounts: Record<string, number> = {};
+  let retiredFiles = new Set<string>();
   const journal = journalHead();
   // Each table's rows are read once: the retirement and the insert loop share them.
   const cache = new Map<string, Row[]>();
@@ -204,6 +205,13 @@ export async function loadFixtureRows(
     // 0203 again, whole: every onboarded account gets the handle a migrated
     // database would hold, derived from its synthetic display name.
     await client.query(migrationSql("0203_handles"));
+    // 0248 again, whole: the old AI pictures no meme needs are left out, as on
+    // a migrated database. Their files are never written, so nothing is queued.
+    await client.query(migrationSql("0248_old_ai_pictures"));
+    retiredFiles = new Set((await client.query<{ path: string }>(
+      `DELETE FROM stored_file_deletions WHERE reason = 'old_ai_pictures' RETURNING path`)).rows.map((r) => r.path));
+    rowCounts["user_ai_images"] = Number((await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM user_ai_images`)).rows[0]!.n);
+    rowCounts["upload_image_metadata"] = Number((await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM upload_image_metadata`)).rows[0]!.n);
     await client.query(
       `SELECT setval('membership_source_state_seq', GREATEST(COALESCE((SELECT max(source_state_as_of) FROM public.membership_entitlements), 0), 1), (SELECT count(*) > 0 FROM public.membership_entitlements))`,
     );
@@ -214,7 +222,7 @@ export async function loadFixtureRows(
   } finally {
     await client.end();
   }
-  return { manifest, rowCounts, migrationHeads: { fixture: manifest.migrationHead.journalEntries, code: journal.entries }, retirement };
+  return { manifest, rowCounts, migrationHeads: { fixture: manifest.migrationHead.journalEntries, code: journal.entries }, retirement, retiredFiles };
 }
 
 function placeholderBytes(p: { ext: string; width: number; height: number }): { buffer: Buffer; contentType: string } {
@@ -231,8 +239,8 @@ function placeholderBytes(p: { ext: string; width: number; height: number }): { 
   return { buffer: canvas.toBuffer("image/jpeg"), contentType: "image/jpeg" };
 }
 
-/** Write every placeholder through the real storage service, with its writer's ACL. Requires STORAGE_BACKEND=local-double. */
-export async function writePlaceholders(manifest: ExportManifest): Promise<number> {
+/** Write every placeholder but the retired files' through the real storage service, with its writer's ACL. Requires STORAGE_BACKEND=local-double. */
+export async function writePlaceholders(manifest: ExportManifest, retiredFiles: ReadonlySet<string> = new Set()): Promise<number> {
   const { ObjectStorageService } = await import("../../lib/objectStorage");
   const storage = new ObjectStorageService();
   // One encoding per (format, size): the fixture's hundreds of placeholders share about ten.
@@ -250,6 +258,7 @@ export async function writePlaceholders(manifest: ExportManifest): Promise<numbe
     // A reference may carry the route prefix the product stores (`/api/storage/objects/...`, routes/users.ts:326).
     const objectPath = objectPathOf(p.path);
     if (!objectPath) throw new Error(`[legacy-fixture] a placeholder outside /objects/ cannot be written: ${p.kind}`);
+    if (retiredFiles.has(objectPath)) continue;
     await write(objectPath, p, p.acl);
     n++;
   }
@@ -263,8 +272,8 @@ export async function writePlaceholders(manifest: ExportManifest): Promise<numbe
 
 /** The whole load. DATABASE_URL must name the target: the predicate pass runs the app's own readers against it. */
 export async function loadLegacyFixture(fixtureDir: string, targetUrl: string): Promise<LoadReport> {
-  const { manifest, rowCounts, migrationHeads, retirement } = await loadFixtureRows(fixtureDir, targetUrl);
-  const placeholdersWritten = await writePlaceholders(manifest);
+  const { manifest, rowCounts, migrationHeads, retirement, retiredFiles } = await loadFixtureRows(fixtureDir, targetUrl);
+  const placeholdersWritten = await writePlaceholders(manifest, retiredFiles);
   const { comparePredicates, evaluatePredicates, restorePredicates } = await import("./predicates");
   // Rows 0151 retired or changed have no recorded outcome to check, on either side.
   const expected = withoutRetired(manifest.predicates, retirement);

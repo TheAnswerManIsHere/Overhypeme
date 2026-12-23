@@ -40,6 +40,7 @@ import { KEPT_FACT_TEXT, SENTINELS } from "./helpers/legacyFixtureSentinels";
 import { objectPathOf } from "../testing/legacyFixture/media";
 import { readManifest, readRows } from "../testing/legacyFixture/load";
 import { LocalObjectStorage } from "../lib/localObjectStorage";
+import { memeKey } from "../lib/storageKeys";
 import { portForChildProcess } from "./helpers/childProcessPort";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -235,7 +236,8 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     for (const [table, n] of Object.entries(manifest.rowCounts as Record<string, number>)) {
       if (["feature_flags", "tier_feature_permissions", "engines", "look_styles", "admin_config", "entitlement_grid_revision"].includes(table)) continue; // upserted over the migration seed
       const [{ c }] = await query<{ c: string }>(target, `SELECT count(*)::text AS c FROM public."${table}"`);
-      assert.equal(Number(c), n, `${table} row count`);
+      // No meme of this fixture is made from its two old AI pictures, so neither is loaded (migration 0248).
+      assert.equal(Number(c), table === "user_ai_images" ? 0 : n, `${table} row count`);
     }
 
     // Subsequent inserts take fresh ids (Astra round 1, C3).
@@ -251,11 +253,15 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     const [{ next, max }] = await query<{ next: string; max: string }>(target, "SELECT nextval('membership_source_state_seq')::text AS next, max(source_state_as_of)::text AS max FROM membership_entitlements");
     assert.ok(Number(next) > Number(max), "the standalone membership sequence is past the fixture's rows");
 
-    // Every placeholder exists in the storage double.
+    // Every placeholder exists in the storage double but the one only an unloaded old picture had: the other's
+    // file is also a recorded render's, so it stays.
+    const renders = new Set((await query<{ p: string }>(target, "SELECT generated_image_object_path AS p FROM image_prompt_attempts WHERE generated_image_object_path IS NOT NULL")).map((r) => r.p));
+    const unloaded = new Set(readRows(out, "user_ai_images").map((r) => String(r["storage_path"])).filter((p) => !renders.has(p)));
+    assert.equal(unloaded.size, 1);
     const bucket = new LocalObjectStorage(storage).bucket("fixture-bucket");
     for (const p of manifest.placeholders) {
       const [exists] = await bucket.file(`private/${objectPathOf(p.path)!.replace(/^\/objects\//, "")}`).exists();
-      assert.ok(exists, `placeholder ${p.path} was not written`);
+      assert.equal(exists, !unloaded.has(objectPathOf(p.path)!), `placeholder ${p.path}`);
     }
 
     // The loader's refusals.
@@ -291,13 +297,34 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     );
     assert.deepEqual(testers.map((t) => t.may_test_purchase), [true, true], `seeded buyers carry the switch: ${JSON.stringify(testers)}`);
 
-    // A fixture owner of a reference image gets a password, so the owner-only route can be read as its owner.
+    // Migration 0248's rule holds over a loaded fixture (plan PLAN_WALK_REMOVALS.md): of the 111 old AI pictures,
+    // exactly those a meme's recipe names are left, with their files; nothing waits in the deletion queue.
+    const oldFiles = new Set(readRows(COMMITTED_FIXTURE, "user_ai_images").map((r) => String(r["storage_path"])));
+    assert.equal(oldFiles.size, 111);
+    const needed = await query<{ path: string; slugs: string[] }>(
+      target, `SELECT image_source->>'uploadKey' AS path, array_agg(permalink_slug::text) AS slugs FROM memes WHERE image_source->>'uploadKey' LIKE '%/ai-backgrounds/%' GROUP BY 1 ORDER BY 1`);
+    assert.equal(needed.length, 4, "four pictures are named by memes");
+    const madeFromOld = needed.flatMap((n) => n.slugs);
+    assert.equal(madeFromOld.length, 5, "by five memes");
+    const left = await query<{ path: string }>(target, `SELECT storage_path AS path FROM user_ai_images WHERE image_type IN ('reference', 'generic') ORDER BY 1`);
+    assert.deepEqual(left.map((r) => r.path), needed.map((r) => r.path), "exactly those rows are left");
+    const styled = await query<{ path: string }>(target, `SELECT object_path AS path FROM upload_image_metadata WHERE transform = 'pulid' ORDER BY 1`);
+    assert.deepEqual(styled.map((r) => r.path), needed.map((r) => r.path), "and exactly their upload records");
+    const files = new LocalObjectStorage(storage).bucket("fixture-bucket");
+    for (const p of oldFiles) {
+      const [exists] = await files.file(`private/${p.replace(/^\/objects\//, "")}`).exists();
+      assert.equal(exists, needed.some((n) => n.path === p), `the file ${p}`);
+    }
+    assert.equal((await query(target, "SELECT 1 FROM stored_file_deletions")).length, 0, "nothing is queued");
+    assert.equal((await query(target, "SELECT 1 FROM feature_flags WHERE key = 'comment_captcha_bypass' UNION ALL SELECT 1 FROM tier_feature_permissions WHERE feature_key = 'comment_captcha_bypass'")).length, 0, "the retired CAPTCHA setting is not restored");
+
+    // A kept picture's owner gets a password, so the owner-only route can be asked as its owner.
     const [ref] = await query<{ user_id: string; storage_path: string; email: string }>(
       target,
       `SELECT a.user_id, a.storage_path, u.email FROM user_ai_images a JOIN users u ON u.id = a.user_id WHERE a.image_type = 'reference' LIMIT 1`,
     );
     const ownerPassword = "fixture-owner-password-1";
-    if (ref) await query(target, "UPDATE users SET password_hash = $1 WHERE id = $2", [bcrypt.hashSync(ownerPassword, 4), ref.user_id]);
+    await query(target, "UPDATE users SET password_hash = $1 WHERE id = $2", [bcrypt.hashSync(ownerPassword, 4), ref!.user_id]);
 
     const port = await portForChildProcess();
     const server: ChildProcess = spawn(process.execPath, ["--import", "tsx/esm", "src/index.ts"], {
@@ -392,13 +419,16 @@ describe("the legacy fixture", { skip: skipReason }, () => {
       const [avatar] = await query<{ url: string }>(target, "SELECT profile_image_url AS url FROM users WHERE profile_image_url LIKE '%/objects/uploads/%' LIMIT 1");
       if (avatar) await image(anon, avatar.url.replace(/^.*?\/objects\//, "/api/storage/objects/"), 200, "a public avatar");
 
-      if (ref) {
-        const owner = await session(base);
-        assert.equal((await owner.req("POST", "/api/auth/local-login", { email: ref.email, password: ownerPassword })).status, 200);
-        const url = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(ref.storage_path)}`;
-        await image(owner, url, 200, "a reference image as its owner");
-        await image(free, url, 403, "a reference image as another user");
+      // Each meme made from an old picture is drawn from it: its finished file, if boot baked one, is taken away first.
+      for (const slug of madeFromOld) {
+        await files.file(`private/${memeKey(slug, "jpg")}`).delete({ ignoreNotFound: true }).catch(() => undefined);
+        await image(anon, `/api/memes/${slug}/image`, 200, "a meme made from an old AI picture");
       }
+      const owner = await session(base);
+      assert.equal((await owner.req("POST", "/api/auth/local-login", { email: ref!.email, password: ownerPassword })).status, 200);
+      const url = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(ref!.storage_path)}`;
+      await image(owner, url, 403, "a kept old picture, asked for by its owner");
+      await image(free, url, 403, "and by another member");
 
       const [render] = await query<{ review_id: number; render_job_id: string }>(
         target,

@@ -501,6 +501,7 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       "routes/users.ts": "the profile photo's route; reads the photo",
       "testing/legacyFixture/allowlist.ts": "the fixture predates Max it",
       "testing/legacyFixture/export.ts": "the fixture predates Max it",
+      "testing/legacyFixture/load.ts": "counts the fixture's rows after migration 0248 runs on it; the fixture predates Max it",
       "testing/legacyFixture/media.ts": "the fixture predates Max it",
     };
     it("classifies every file the oracle prints", () => {
