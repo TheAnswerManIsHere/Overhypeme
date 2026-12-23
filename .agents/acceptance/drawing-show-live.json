@@ -94,6 +94,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
           "title": "leaving the screen stops all of it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "music that arrives after leaving the screen never starts"
         }
       ]
     },
@@ -156,6 +160,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
           "title": "a picture that loads late still appears, and one that never loads holds nobody up"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "a finished picture that loads after the member has switched never shows in the other picture's animation"
         }
       ]
     },
@@ -193,7 +201,27 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
-          "title": "no music, and no sound system at all, change nothing else"
+          "title": "picture 1 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 2 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 3 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 4 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "picture 5 of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",
+          "title": "music that cannot be loaded changes nothing else"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/drawingShow.spec.ts",

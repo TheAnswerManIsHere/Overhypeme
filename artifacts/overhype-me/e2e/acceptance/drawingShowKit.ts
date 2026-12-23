@@ -80,7 +80,8 @@ export const QUADRANT_COLOURS: Record<"tl" | "tr" | "bl" | "br", [number, number
 const quadrants = (w: number, h: number) => png(w, h, (x, y) => QUADRANT_COLOURS[`${y < h / 2 ? "t" : "b"}${x < w / 2 ? "l" : "r"}` as "tl"]);
 export const QUADRANTS: Record<Shape, Buffer> = { landscape: quadrants(320, 180), square: quadrants(240, 240), portrait: quadrants(180, 320) };
 /** Another picture altogether: magenta all over. */
-export const MAGENTA = png(320, 180, () => [230, 20, 220]);
+export const MAGENTA_COLOUR: [number, number, number] = [230, 20, 220];
+export const MAGENTA = png(320, 180, () => MAGENTA_COLOUR);
 
 // ── the browser under control ──────────────────────────────────────────────────
 
@@ -95,6 +96,9 @@ interface PageKit {
   copy: () => Frame | null;
   contexts: number;
   allowed: boolean;
+  /** Starts listening afresh. */
+  hush: () => void;
+  /** The loudest fifth of a second since `hush` (or in the last 0.7 s, if that is longer ago), and how bright it is now. */
   level: () => { rms: number; bright: number };
   playing: Array<{ seconds: number; offset: number; loop: boolean; at: number }>;
   buzzes: number;
@@ -129,7 +133,7 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
     for (let i = 0; i < d.length; i += 4) px.push(d[i]!, d[i + 1]!, d[i + 2]!);
     return { w, h, px, canvasW: c.width };
   }
-  const kit: PageKit = { frameMs: o.frameMs, frame: 0, grab: false, shot: null, copy, contexts: 0, allowed: !o.soundNeedsTap, level: () => ({ rms: 0, bright: 0 }), playing: [], buzzes: 0, asked: 0, clicks: 0 };
+  const kit: PageKit = { frameMs: o.frameMs, frame: 0, grab: false, shot: null, copy, contexts: 0, allowed: !o.soundNeedsTap, hush: () => {}, level: () => ({ rms: 0, bright: 0 }), playing: [], buzzes: 0, asked: 0, clicks: 0 };
   (window as unknown as KitWindow).__kit = kit;
 
   // Chance: the same numbers at the same frame, and again whenever a WebGL scene is made.
@@ -174,7 +178,8 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
 
   // Sound: everything that reaches the speakers, whichever context it came from.
   const Real = window.AudioContext;
-  const taps: AnalyserNode[] = [];
+  // Two readers at each destination: a short one for what it sounds like now, and a long one that looks back, so a sound shorter than the gap between two looks is still heard.
+  const taps: Array<{ now: AnalyserNode; past: AnalyserNode; from: number }> = [];
   if (o.noAudio) {
     Object.assign(window, { AudioContext: undefined, webkitAudioContext: undefined });
   } else {
@@ -187,9 +192,9 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
     const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
     AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
       if (a[0] instanceof AudioDestinationNode) {
-        const t = new AnalyserNode(this.context, { fftSize: 8192, smoothingTimeConstant: 0 });
-        connect.call(this, t);
-        taps.push(t);
+        const [now, past] = [8192, 32768].map((fftSize) => new AnalyserNode(this.context, { fftSize, smoothingTimeConstant: 0 })) as [AnalyserNode, AnalyserNode];
+        for (const t of [now, past]) connect.call(this, t);
+        taps.push({ now, past, from: 0 });
       }
       return connect.apply(this, a);
     } as typeof AudioNode.prototype.connect;
@@ -198,14 +203,22 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
       if (this.buffer && this.buffer.duration > 3) kit.playing.push({ seconds: this.buffer.duration, offset: offset ?? 0, loop: this.loop, at: performance.now() });
       if (duration === undefined) start.call(this, when, offset); else start.call(this, when, offset, duration);
     };
+    kit.hush = () => { for (const t of taps) t.from = t.now.context.currentTime; };
     kit.level = () => {
       let sum = 0, bright = 0;
-      for (const t of taps) {
+      for (const { now: t, past, from: since } of taps) {
         if (t.context.state !== "running") continue;
-        const d = new Float32Array(t.fftSize), f = new Float32Array(t.frequencyBinCount);
-        t.getFloatTimeDomainData(d);
+        const d = new Float32Array(past.fftSize), f = new Float32Array(t.frequencyBinCount), piece = t.fftSize;
+        past.getFloatTimeDomainData(d);
         t.getFloatFrequencyData(f);
-        for (const v of d) sum += (v * v) / d.length;
+        const oldest = Math.max(0, d.length - Math.floor((t.context.currentTime - since) * t.context.sampleRate));
+        let loudest = 0;
+        for (let end = d.length; end - piece >= oldest; end -= piece / 4) {
+          let power = 0;
+          for (let i = end - piece; i < end; i++) power += (d[i]! * d[i]!) / piece;
+          loudest = Math.max(loudest, power);
+        }
+        sum += loudest;
         const from = Math.round((2500 / t.context.sampleRate) * t.fftSize), to = Math.round((6000 / t.context.sampleRate) * t.fftSize);
         for (let i = from; i < to; i++) bright += 10 ** (f[i]! / 10);
       }
@@ -368,9 +381,11 @@ export class Screen {
     return this.page.evaluate((key) => (window as unknown as KitWindow).__kit[key], k) as Promise<PageKit[K]>;
   }
 
-  /** The loudest moment, and the brightest, of what reached the speakers over a real while; the page's clock keeps up. */
-  async listen(realMs: number): Promise<{ rms: number; bright: number }> {
+  /** The loudest moment, and the brightest, of what reached the speakers over a real while; the page's clock keeps up. What is done `during` it is heard from its first instant. */
+  async listen(realMs: number, during?: () => Promise<void>): Promise<{ rms: number; bright: number }> {
     const top = { rms: 0, bright: 0 };
+    await this.page.evaluate(() => (window as unknown as KitWindow).__kit.hush());
+    await during?.();
     const end = Date.now() + realMs;
     let last = Date.now();
     while (Date.now() < end) {
@@ -422,6 +437,8 @@ export class Screen {
     d.status = "done";
     await this.until(async () => (await this.page.getByTestId("ai-picture-stage-done").getAttribute("aria-current")) === "step");
   }
+  /** How many finished pictures the page has asked for and is still waiting on. */
+  get imagesWaiting(): number { return this.heldImages.length; }
   releaseImages(): void { for (const go of this.heldImages.splice(0)) go(); }
   releaseAudio(): void { this.audioAnswer = "serve"; for (const go of this.heldAudio.splice(0)) go(); }
 }
@@ -435,6 +452,12 @@ export function changed(a: Frame, b: Frame, by = 12): number {
   for (let i = 0; i < a.px.length; i += 3) if (Math.max(...[0, 1, 2].map((c) => Math.abs(a.px[i + c]! - b.px[i + c]!))) > by) n++;
   return n / (a.px.length / 3);
 }
+/** The share of the frame painted in one colour. */
+export function painted(f: Frame, colour: readonly number[], within = 50): number {
+  let n = 0;
+  for (let i = 0; i < f.px.length; i += 3) if (colour.every((v, c) => Math.abs(f.px[i + c]! - v) <= within)) n++;
+  return n / (f.px.length / 3);
+}
 /** Mean difference per channel, of 255. */
 export function distance(a: Frame, b: Frame): number {
   return a.px.reduce((s, v, i) => s + Math.abs(v - b.px[i]!), 0) / a.px.length;
@@ -443,6 +466,8 @@ export function distance(a: Frame, b: Frame): number {
 export function mostChanged(a: Frame[], b: Frame[]): number { return Math.max(...a.map((f, i) => changed(f, b[i]!))); }
 /** What stays lit through all of these moments: a drawn shape holds its place while the ink around it moves on. */
 export const lasting = (frames: Frame[]): Frame => ({ ...frames[0]!, px: frames[0]!.px.map((_, i) => Math.min(...frames.map((f) => f.px[i]!))) });
+/** These moments averaged: what the show has grown to, without the churn of one moment. */
+export const average = (frames: Frame[]): Frame => ({ ...frames[0]!, px: frames[0]!.px.map((_, i) => frames.reduce((n, f) => n + f.px[i]!, 0) / frames.length) });
 /** How far a frame's light spreads down against across: above 1 stands, below 1 lies. Weighted by brightness, on the frame's own proportions. */
 export function stance(f: Frame): number {
   let n = 0, mx = 0, my = 0, xx = 0, yy = 0;

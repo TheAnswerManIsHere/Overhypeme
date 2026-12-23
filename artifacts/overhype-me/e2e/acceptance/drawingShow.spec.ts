@@ -9,7 +9,7 @@
  */
 import { expect, obligation, test } from "./fixture";
 import {
-  APPROVED, MAGENTA, QUADRANTS, QUADRANT_COLOURS, RETIRED, Screen, changed, colourAt, copies, distance, drawing, lasting, mostChanged, stance,
+  APPROVED, MAGENTA, MAGENTA_COLOUR, QUADRANTS, QUADRANT_COLOURS, RETIRED, Screen, average, changed, colourAt, copies, distance, drawing, lasting, mostChanged, painted, stance,
   type Drawing, type Frame, type Shape,
 } from "./drawingShowKit";
 
@@ -38,7 +38,7 @@ async function muteOnce(s: Screen): Promise<void> {
   if ((await s.mute.getAttribute("aria-pressed")) !== "true") await s.mute.click();
 }
 
-/** A gesture lasting 700 ms, from a phone held level, seen as it happens and as it settles. */
+/** A gesture lasting exactly 720 ms, from a phone held level, seen as it happens and as it settles: any two of these runs are read at the same moments. */
 type Gesture = (s: Screen) => Promise<void>;
 async function played(s: Screen, d: Drawing, gesture: Gesture): Promise<Frame[]> {
   await s.open(d);
@@ -50,13 +50,15 @@ async function played(s: Screen, d: Drawing, gesture: Gesture): Promise<Frame[]>
   return out;
 }
 const nothing: Gesture = (s) => s.run(720);
+const pressedStill: Gesture = async (s) => { await s.down(0.2, 0.85); await s.run(720); await s.up(); };
+/** Each gesture must differ from a run left alone, and a drag from a finger that only presses. */
 const GESTURES: Array<[string, Gesture]> = [
   ["a drag", async (s) => {
     await s.down(0.2, 0.85);
     for (let i = 1; i <= 6; i++) { await s.move(0.2 + i * 0.1, 0.85 - i * 0.1); await s.run(120); }
     await s.up();
   }],
-  ["a tap", async (s) => { await s.run(600); await s.tap(0.5, 0.8); }],
+  ["a tap", async (s) => { await s.run(654); await s.tap(0.5, 0.8); }],
   ["a tilt to the side", async (s) => { await s.tilt(20, 0); await s.run(720); }],
   ["a tilt back", async (s) => { await s.tilt(0, -20); await s.run(720); }],
 ];
@@ -101,7 +103,7 @@ test("any five pictures in a row show five different animations, wherever in the
 for (const ordinal of FIVE) {
   test(`picture ${ordinal + 1} of five in a row: its animation answers a drag, a tap, and a tilt on each axis, with sound on or off`, async ({ page }) => {
     const d = drawing({ ordinal, elapsedMs: 40_000 }); // Well into the wait, with plenty on screen to play with.
-    const runs = copies(d, 2 * (2 + GESTURES.length));
+    const runs = copies(d, 2 * (3 + GESTURES.length));
     const s = await Screen.prepare(page, [d, ...runs]);
     await s.open();
     await obligation("PI-3", async () => {
@@ -110,8 +112,10 @@ for (const ordinal of FIVE) {
         if (sound === "off") await muteOnce(s);
         const quiet = await played(s, runs.shift()!, nothing);
         const again = mostChanged(quiet, await played(s, runs.shift()!, nothing));
+        const pressed = await played(s, runs.shift()!, pressedStill);
         for (const [what, gesture] of GESTURES) {
-          const share = mostChanged(quiet, await played(s, runs.shift()!, gesture));
+          const answer = await played(s, runs.shift()!, gesture);
+          const share = Math.min(mostChanged(quiet, answer), what === "a drag" ? mostChanged(pressed, answer) : 1);
           expect.soft(share, `${await s.name()} answers ${what}, sound ${sound} (left alone twice, it differs by ${again.toFixed(3)})`).toBeGreaterThan(Math.max(ANSWERED, again * 1.5));
         }
       }
@@ -145,16 +149,22 @@ for (const ordinal of FIVE) {
   test(`picture ${ordinal + 1} of five in a row: playing never makes the picture look nearer`, async ({ page }) => {
     const now = drawing({ attemptId: 20, ordinal, elapsedMs: 12_000 });
     const [again] = copies(now, 1) as [Drawing];
-    const later = drawing({ attemptId: 21, ordinal, elapsedMs: 42_000 });
+    // Ten seconds further on: play must not be mistaken for even that much progress.
+    const later = drawing({ attemptId: 21, ordinal, elapsedMs: 22_000 });
     const s = await Screen.prepare(page, [now, later, again]);
+    // As long as the play below: three drags of 990 ms, four taps and a shake of eight jolts at 66 ms each.
+    const PLAY_MS = 3 * 990 + (4 + 8) * 66;
     const look = async (d: Drawing, play?: () => Promise<void>) => {
       await s.open(d);
       await s.tilt(0, 0);
-      if (play) await play(); else await s.run(3_000);
+      if (play) await play(); else await s.run(PLAY_MS);
       const busy = await s.shot();
       await s.tilt(0, 0);
-      await s.run(4_000);
-      return { busy, settled: await s.shot(), bar: await s.bar() };
+      await s.run(5_000);
+      const bar = await s.bar();
+      const after: Frame[] = [];
+      for (let i = 0; i < 10; i++) { after.push(await s.shot()); await s.run(390); }
+      return { busy, settled: average(after), bar };
     };
     const plain = await look(now);
     const ahead = await look(later);
@@ -163,7 +173,7 @@ for (const ordinal of FIVE) {
       for (let i = 0; i < 4; i++) await s.tap(0.3 + i * 0.13, 0.7);
       await s.shake();
     });
-    expect(ahead.bar).toBeGreaterThan(plain.bar + 20);
+    expect(ahead.bar).toBeGreaterThan(plain.bar + 10);
     await obligation("PI-13", async () => {
       await isOneOfTheFive(s);
       expect(changed(plain.busy, busy.busy), "the play was felt").toBeGreaterThan(ANSWERED);
@@ -173,20 +183,24 @@ for (const ordinal of FIVE) {
   });
 
   test(`picture ${ordinal + 1} of five in a row: its own music plays from the start, and every tap adds its sound`, async ({ page }) => {
-    const s = await Screen.prepare(page, [drawing({ ordinal }), ...copies(drawing({ ordinal }), 1)]);
+    const first = drawing({ ordinal });
+    const [untouched, tapped] = copies(first, 2) as [Drawing, Drawing];
+    const s = await Screen.prepare(page, [first, untouched, tapped]);
     await s.open();
     await obligation("PI-4", async () => {
       expect((await s.listen(1200)).rms, "music").toBeGreaterThan(SILENT * 5);
-      // Without its music, the show's own sound: a tap against the same time untouched, twice, far enough apart that the first has died away.
+      // Without its music, the show's own sound: two taps, far enough apart that the first has died away, each against the same moments of an untouched run.
       s.audioAnswer = "hold";
-      await s.open(s.drawings[1], "reload");
-      await s.listen(1200);
-      for (const nth of ["first", "second"]) {
-        const quiet = (await s.listen(700)).rms;
-        await s.tap(0.5, 0.8);
-        expect((await s.listen(700)).rms, `the ${nth} tap`).toBeGreaterThan(Math.max(SILENT * 2, quiet * 1.3));
-        await s.listen(2500);
-      }
+      const heard = async (d: Drawing, touch: () => Promise<void>) => {
+        await s.open(d, "reload");
+        await s.listen(1200);
+        const out: number[] = [];
+        for (let i = 0; i < 2; i++) { out.push((await s.listen(700, touch)).rms); await s.listen(2500); }
+        return out;
+      };
+      const quiet = await heard(untouched, () => s.run(66));
+      const taps = await heard(tapped, () => s.tap(0.5, 0.8));
+      for (const i of [0, 1]) expect(taps[i], `tap ${i + 1}, against ${quiet[i]} untouched`).toBeGreaterThan(Math.max(SILENT * 2, quiet[i]! * 1.3));
     });
   });
 }
@@ -198,9 +212,12 @@ test("five pictures in a row play five different recordings, all from our own si
   const s = await Screen.prepare(page, five);
   const outside: string[] = [];
   page.on("request", (r) => { if (r.resourceType() === "media" || /\.(mp3|m4a|aac|ogg|opus|wav)(\?|$)/.test(r.url())) if (new URL(r.url()).origin !== new URL(page.url()).origin) outside.push(r.url()); });
-  for (const d of five) await s.open(d);
+  // A picture may load its music in more than one file; its first is its own.
+  const own: string[] = [];
+  for (const d of five) { const from = s.recordings.length; await s.open(d); own.push(s.recordings[from] ?? "none"); }
   await obligation("PI-10", async () => {
-    expect(new Set(s.recordings).size).toBe(5);
+    expect(own).not.toContain("none");
+    expect(new Set(own).size).toBe(5);
     expect(outside).toEqual([]);
   });
 });
@@ -229,7 +246,7 @@ test("everything falls silent once the picture is ready, and stays silent", asyn
     expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
     await s.finish();
     await s.listen(4000);
-    for (let i = 0; i < 2; i++) { await s.tap(); expect((await s.listen(800)).rms).toBeLessThan(SILENT); }
+    for (let i = 0; i < 2; i++) { expect((await s.listen(800, () => s.tap())).rms).toBeLessThan(SILENT); }
   });
 });
 
@@ -258,6 +275,21 @@ test("leaving the screen stops all of it", async ({ page }) => {
   });
 });
 
+test("music that arrives after leaving the screen never starts", async ({ page }) => {
+  const s = await Screen.prepare(page, [drawing()]);
+  s.audioAnswer = "hold";
+  await s.open();
+  await obligation("PI-4", async () => {
+    expect(s.recordings.length, "it was on its way").toBeGreaterThan(0);
+    await page.getByTestId("ai-picture-drawing-library").click();
+    await s.until(async () => !(await s.section.isVisible()));
+    s.releaseAudio();
+    await s.listen(600);
+    expect((await s.listen(1500)).rms).toBeLessThan(SILENT);
+    expect(await s.kit("playing")).toEqual([]);
+  });
+});
+
 test("mute silences it, and is remembered for the next picture and after a reload", async ({ page }) => {
   const [one, two] = [drawing({ attemptId: 5 }), drawing({ attemptId: 6, ordinal: 1 })];
   const s = await Screen.prepare(page, [one, two]);
@@ -269,13 +301,11 @@ test("mute silences it, and is remembered for the next picture and after a reloa
     await s.mute.click();
     await s.listen(500);
     await expect(s.mute).toHaveAttribute("aria-pressed", "true");
-    await s.tap();
-    expect((await s.listen(800)).rms).toBeLessThan(SILENT);
+    expect((await s.listen(800, () => s.tap())).rms).toBeLessThan(SILENT);
     for (const d of [two, one]) {
       await s.open(d, d === two ? "switch" : "reload");
       await expect(s.mute).toHaveAttribute("aria-pressed", "true");
-      await s.tap();
-      expect((await s.listen(800)).rms).toBeLessThan(SILENT);
+      expect((await s.listen(800, () => s.tap())).rms).toBeLessThan(SILENT);
     }
   });
 });
@@ -310,7 +340,8 @@ for (const [waiting, browser] of [
 ] as const) {
   test(`when the phone holds ${waiting} for a tap, one button starts it and goes away`, async ({ page }) => {
     const d = drawing({ ordinal: 1 });
-    const s = await Screen.prepare(page, [d], browser);
+    const runs = copies(d, 3);
+    const s = await Screen.prepare(page, [d, ...runs], browser);
     await s.open();
     await obligation("PI-6", async () => {
       await expect(s.invite).toHaveCount(1);
@@ -326,13 +357,12 @@ for (const [waiting, browser] of [
       expect((await s.listen(1500)).rms, "sound").toBeGreaterThan(SILENT * 5);
       if (waiting === "sound") return;
       expect(await s.kit("asked"), "the phone was asked").toBeGreaterThan(0);
-      await s.tilt(0, 0);
-      await s.run(300);
-      const level = await s.shot();
-      await s.tilt(20, 0);
-      await s.run(900);
-      const leaned = await s.shot();
-      expect(changed(level, leaned), "tilt").toBeGreaterThan(ANSWERED);
+      // The answer holds for the next pictures too: a leaned run against level ones at the same moments.
+      const level = await played(s, runs[0]!, nothing);
+      const again = mostChanged(level, await played(s, runs[1]!, nothing));
+      const leaned = await played(s, runs[2]!, async () => { await s.tilt(20, 0); await s.run(720); });
+      expect(mostChanged(level, leaned), "tilt").toBeGreaterThan(Math.max(ANSWERED, again * 1.5));
+      await expect(s.invite, "asked once").toHaveCount(0);
     });
   });
 }
@@ -392,10 +422,14 @@ test("a picture that loads late still appears, and one that never loads holds no
       await s.finish(d);
       await s.pass(wait, 200);
       expect(showsQuadrants(await s.shot())).toBe(false);
+      // Continue keeps its own time: it is there before a very late picture is, and its countdown does not start again.
+      const count = async () => Number(/\d+/.exec(await s.continueButton.innerText())![0]);
+      const before = wait > 3_000 ? await count() : 11;
       s.releaseImages();
       await s.pass(3_000, 200);
       expect(showsQuadrants(await s.shot()), `arriving ${wait} ms after ready`).toBe(true);
       await expect(s.continueButton).toBeVisible();
+      expect(await count()).toBeLessThan(before);
     }
     await s.open(never, "reload");
     await s.finish(never);
@@ -403,6 +437,25 @@ test("a picture that loads late still appears, and one that never loads holds no
     await expect(s.continueButton).toBeVisible();
     await s.continueButton.click();
     await s.until(async () => page.url().includes("/o/"));
+  });
+});
+
+test("a finished picture that loads after the member has switched never shows in the other picture's animation", async ({ page }) => {
+  const one = drawing({ attemptId: 5, ordinal: 0, image: MAGENTA, imageAnswer: "hold" });
+  const two = drawing({ attemptId: 6, ordinal: 1 });
+  const s = await Screen.prepare(page, [one, two]);
+  await s.open(one);
+  await obligation("PI-7", async () => {
+    await s.finish(one);
+    await s.until(async () => s.imagesWaiting > 0);
+    await s.open(two);
+    s.releaseImages();
+    const never = async (what: string) => expect(painted(await s.shot(), MAGENTA_COLOUR), what).toBeLessThan(0.05);
+    for (let i = 0; i < 20; i++) { await s.pass(200, 200); await never("while the second is drawn"); await expect(s.continueButton).toHaveCount(0); }
+    await s.finish(two);
+    for (let i = 0; i < 9; i++) { await s.pass(200, 200); await never("while the second opens"); }
+    await s.pass(1_000, 200);
+    expect(showsQuadrants(await s.shot())).toBe(true);
   });
 });
 
@@ -498,7 +551,29 @@ test("a browser with no WebGL gets the still image at once, with its phrases, ba
   });
 });
 
-test("no music, and no sound system at all, change nothing else", async ({ page }) => {
+for (const ordinal of FIVE) {
+  test(`picture ${ordinal + 1} of five in a row: on a phone with no sound system it still moves, answers a touch and opens into the picture`, async ({ page }) => {
+    const d = drawing({ ordinal, elapsedMs: 40_000 });
+    const runs = copies(d, 3);
+    const s = await Screen.prepare(page, [...runs, d], { noAudio: true });
+    await s.open(d);
+    const early = await s.shot();
+    await s.run(700);
+    expect(changed(early, await s.shot()), "live").toBeGreaterThan(0.02);
+    await s.finish(d);
+    await s.pass(3_000, 200);
+    expect(showsQuadrants(await s.shot())).toBe(true);
+    await expect(s.continueButton).toBeVisible();
+    await obligation("PI-10", async () => {
+      await s.open(runs[0]!);
+      await isOneOfTheFive(s);
+      const quiet = await played(s, runs[1]!, nothing);
+      expect(mostChanged(quiet, await played(s, runs[2]!, GESTURES[1]![1]))).toBeGreaterThan(ANSWERED);
+    });
+  });
+}
+
+test("music that cannot be loaded changes nothing else", async ({ page }) => {
   const d = drawing();
   const s = await Screen.prepare(page, [d]);
   s.audioAnswer = "fail";
@@ -525,6 +600,7 @@ test("music that arrives late joins where it would have been", async ({ page }) 
     s.releaseAudio();
     await s.pass(600, 50);
     const plays = await s.kit("playing");
+    expect(plays.length, "it started").toBeGreaterThan(0);
     const music = plays.reduce((a, b) => (b.offset < a.offset ? b : a));
     const waited = (await s.bar()) / 80 * 60;
     // The bar reaches 80% at the typical minute, so it is the wait's own clock.
