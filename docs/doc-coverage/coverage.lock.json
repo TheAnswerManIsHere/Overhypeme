@@ -1129,12 +1129,12 @@
     "help/finding-facts.md#What's in my Library?": {
       "text": "dc9fe31e91d7828ad3c48743e2d1dbc66ffcc9d4553064e7948e477b3237ba14",
       "sources": {
-        "artifacts/api-server/src/routes/users.ts#GET /users/me/ai-images": "f1f8699a8111f68fe1742ed9ed0fc30e0eda68eeafdd2b092e7acb998e81f1a2",
+        "artifacts/api-server/src/routes/users.ts#GET /users/me/ai-images": "19da6a76346f23b0bc31d4fd9228759fbc6a3534dafa9c3842f7182d68831cae",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/liked": "c4079f3368adc288d9e10c67ac3bd00736128709e9f1aef9f2dc39cdcccb65e0",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/memes": "2841d9799b7c4c507b9b1bc4b33f1a46bf86c7b941d9866cc9914fe887d215b5",
-        "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads": "721fb238e979e4719a554b49b359584fd3a1509bfd27fd8f8e8d5f120380718e",
+        "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads": "fc7654038f4d6a968e2bae7a8e5706d266e2cf3eab169b3e666560339086aca2",
         "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx#PrimaryNav": "b1d17ee6281cc2915d915da19704d41de6c98688f8b67f81a23ccb946158047f",
-        "artifacts/overhype-me/src/pages/Library.tsx#Library": "690dd8bd350b5e2883dd06dae4e1fa876f1f7d2d31bf029eee1a464ddba9cd82"
+        "artifacts/overhype-me/src/pages/Library.tsx#Library": "07cb765a0a7847c18b02d09a7b4042da86373b6846ac157e0449c5afcd6c8749"
       }
     },
     "help/finding-facts.md#Where did Top Facts go?": {
@@ -1663,7 +1663,7 @@
       "sources": {
         "artifacts/api-server/src/lib/memberPictures/friendPhoto.ts": "fbbc1095cbea3025d9a631b752c4ba08918a8add190edc66e4140b6970d219aa",
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/uploads": "b50941a71c708426f5b49118a7440e4fe86e0d82180135abc51ec0cd6adffb36",
-        "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads": "721fb238e979e4719a554b49b359584fd3a1509bfd27fd8f8e8d5f120380718e",
+        "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads": "fc7654038f4d6a968e2bae7a8e5706d266e2cf3eab169b3e666560339086aca2",
         "artifacts/overhype-me/src/components/ai-picture/FriendPhotoUpload.tsx": "2dd6b1ebce4dd6d924492986538f07cd7f7a1bf47bb8b8fb8e86035ca573c4eb"
       }
     },
@@ -3344,7 +3344,7 @@
     "manual/7-public-site-and-sharing.md#How it works > Your library, and your public creator page": {
       "text": "ca61ee0935b150209feafd03e54e917cc6101a1a322825c7ca847c700308705d",
       "sources": {
-        "artifacts/api-server/src/lib/myContent.ts": "aac3b2ce5f4cd6a034e5dbca71226d781b609918f5f85a3e76afaa3433eccb05",
+        "artifacts/api-server/src/lib/myContent.ts": "059e62ab0d9149b6497aeff0e824fa9d8715bc5e0870df1820a768df04cabe52",
         "artifacts/api-server/src/lib/myLiked.ts": "a7b3bb22abda71119f2bf558f84e43741c2f8c507e4137c0442ffb7ad354f715",
         "artifacts/api-server/src/lib/mySubmissions.ts": "caafb82b628509398ca1a47f5cc2772e77606be8860e0fbf164c56176cc4a470",
         "artifacts/api-server/src/routes/handles.ts#GET /creators/:handle": "61e7ba958c18ed74fa61d5135cd27e405a5ba0aa87b2fe2c1430521b0fdaf2c1",
@@ -3483,7 +3483,7 @@
       "sources": {
         "artifacts/api-server/src/jobs/contentPurger.ts": "1c033c164821d7b985085437d72977e2f223d4ea8902199fecac832cbbbdf0f6",
         "artifacts/api-server/src/lib/contentVisibility.ts#restoreWindowDays": "9fb96c8806be3a38bdb7ea82958ee44939ad5fe50264b6609e1724e849965fc5",
-        "artifacts/api-server/src/lib/myContent.ts": "aac3b2ce5f4cd6a034e5dbca71226d781b609918f5f85a3e76afaa3433eccb05",
+        "artifacts/api-server/src/lib/myContent.ts": "059e62ab0d9149b6497aeff0e824fa9d8715bc5e0870df1820a768df04cabe52",
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/uploads": "b50941a71c708426f5b49118a7440e4fe86e0d82180135abc51ec0cd6adffb36",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/recently-deleted": "bac3a9605f233b4f196838eb3906e2572a02d719cad08f6a4d068b6928aae40d",
         "artifacts/api-server/src/routes/users.ts#POST /users/me/recently-deleted/purge": "325141354bfb7c4ce8ca84f7a10f3def8e40c7cc255cdf86385e52f2311b90e5",
