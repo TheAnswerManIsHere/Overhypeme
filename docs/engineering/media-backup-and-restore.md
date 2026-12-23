@@ -174,6 +174,26 @@ exercise after merge, whose ACL change and delete go through them. If either
 is refused for a reason other than a changed object, that is a stop, and the
 contract goes back to David as an amendment (plan §4).
 
+## The archive folder: kept, but off the site
+
+Retired pictures David wants kept go to `<PRIVATE_OBJECT_DIR>/_archive/<name>/`
+in the live bucket (`artifacts/api-server/src/lib/pictureArchive.ts`). The first
+is `old-ai-pictures`, written by
+`artifacts/api-server/scripts/archive-old-ai-pictures.ts`. The development and
+production sites share one bucket, so it is there once for both.
+
+- **What is in it:** each picture as `<row id>.<extension>`, and a
+  `manifest-<time>.json` naming each one's fact, type, owner, first address,
+  size and SHA-256. A folder with no manifest is not complete.
+- **Nobody is served it.** The copies carry no access policy, which the app reads
+  as "nobody". The media backup covers the folder like any other object.
+- **To move it elsewhere:** copy the whole folder to the new storage with any
+  Google Cloud Storage tool, check each file against the manifest's SHA-256,
+  then remove the folder from this bucket. Nothing on the site reads it.
+- **Account deletion does not reach it.** If an owner named in the manifest
+  deletes their account or asks for their pictures to go, their files are removed
+  from the archive by hand, wherever it is by then.
+
 ## Safety rules, all enforced in code
 
 - The backup bucket is never the live bucket (`backupBucket()` refuses it).

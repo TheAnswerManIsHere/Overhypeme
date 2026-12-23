@@ -1873,8 +1873,12 @@ router.post("/admin/stripe/sync/_test/simulate", requireAdmin, bounded({
 router.get("/admin/stripe/sync/status", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     const { getStripeSync } = await import("../lib/stripeClient");
+    const { stripeMigrationsSettled } = await import("../lib/stripeInit");
     const { readSyncStatus } = await import("../lib/stripeSyncRunner");
     const sync = await getStripeSync();
+    // The page asks once, on load. On a new database that can land while the
+    // tables this reads are still being prepared (Issue #2166).
+    await stripeMigrationsSettled();
     const accountId = await sync.getAccountId();
     const status = await readSyncStatus(accountId);
     res.json(status);
