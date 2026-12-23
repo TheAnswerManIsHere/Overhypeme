@@ -4,7 +4,7 @@
  *
  * The wizard once opened on an artifact-type step (image or video); video was
  * cut in launch Phase 4, so it opens directly on the image builder. This file
- * owns sessionStorage hydration via useWizardState and the
+ * owns the draft via useWizardState and the
  * onComplete/onCancel contract to the parent.
  */
 
@@ -32,15 +32,14 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
     factId,
     factText,
     viewerContext,
-    entryFlow,
     initialName,
     initialPronouns,
     onComplete,
     onCancel,
   } = props;
-  const { state, dispatch, clearDraft } = useWizardState({
+  const { state, dispatch, finish, restored } = useWizardState({
     factId,
-    entryFlow,
+    userId: viewerContext.userId,
     initialName,
     initialPronouns,
   });
@@ -70,8 +69,9 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
               viewerContext={viewerContext}
               state={state}
               dispatch={dispatch}
+              restored={restored}
               onSaved={(result) => {
-                clearDraft();
+                finish();
                 onComplete({
                   kind: "saved",
                   // The wizard never resolves the memeId synchronously from

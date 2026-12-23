@@ -14,8 +14,9 @@ export interface OverhypeRequest { requestId: string; body: Record<string, unkno
 
 export interface OverhypeDraft {
   who: "me" | "someone";
-  /** Chosen by the member; the picker's own first pick is not kept. */
+  /** The photo on screen, and whether the member chose it. The picker's own first pick is kept with other work, and is not work by itself. */
   photo: MyImageSource | null;
+  photoPicked: boolean;
   photoTab: "library" | "upload";
   friendPhoto: FriendPhoto | null;
   someoneStored: MyImageSource | null;
@@ -33,19 +34,19 @@ export interface OverhypeDraft {
 }
 
 export const NOTHING_CHOSEN: OverhypeDraft = {
-  who: "me", photo: null, photoTab: "library", friendPhoto: null, someoneStored: null, friendName: "", friendPronouns: FRIEND_PRONOUNS_DEFAULT,
+  who: "me", photo: null, photoPicked: false, photoTab: "library", friendPhoto: null, someoneStored: null, friendName: "", friendPronouns: FRIEND_PRONOUNS_DEFAULT,
   petName: "", petPronouns: FRIEND_PRONOUNS_DEFAULT, gagId: null, lookStyleId: null, shape: "portrait", isPublic: true, watermark: true, consent: null, request: null,
 };
 
 /** Whether there is anything to keep. */
-export const isWork = (d: OverhypeDraft): boolean => JSON.stringify(d) !== JSON.stringify(NOTHING_CHOSEN);
+export const isWork = (d: OverhypeDraft): boolean => JSON.stringify({ ...d, photo: d.photoPicked ? d.photo : null }) !== JSON.stringify(NOTHING_CHOSEN);
 
 /** The draft a page opens with: what was kept, under what the address names, which wins (a gag, or Someone Else). */
 export function openingOf(kept: OverhypeDraft | null, link: { gagId: number | null; who: "me" | "someone" }): OverhypeDraft {
   const d = { ...NOTHING_CHOSEN, ...kept };
   if (link.gagId !== null) d.gagId = link.gagId;
   // Changing who clears the photo, its tab and the tick, as choosing it on the page does.
-  if (link.who === "someone" && d.who !== "someone") return { ...d, who: "someone", photo: null, photoTab: "library", consent: null };
+  if (link.who === "someone" && d.who !== "someone") return { ...d, who: "someone", photo: null, photoPicked: false, photoTab: "library", consent: null };
   return d;
 }
 

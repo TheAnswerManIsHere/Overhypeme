@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemeBuilderWizard } from "../MemeBuilderWizard";
-import { captureWizardState } from "../state/wizardStorage";
+import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
+import type { MemeDraft } from "../state/wizardStorage";
 import type { ViewerContext } from "../../types";
 
 // Under CI load the image builder's first render can land past
@@ -42,15 +43,15 @@ function renderWizard(
   return { ...utils, onComplete, onCancel };
 }
 
-const DRAFT_KEY = (factId: string) => `pending_meme_wizard_v2::${factId}`;
-
-function storedDraft(factId = "fact-42"): Record<string, unknown> {
-  return JSON.parse(window.sessionStorage.getItem(DRAFT_KEY(factId)) ?? "{}") as Record<string, unknown>;
-}
+const PHOTO: MemeDraft["source"] = { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } };
+const keepDraft = (draft: MemeDraft, factId = "fact-42", userId = "user-1") => saveDraft("meme", userId, factId, null, draft);
+/** The draft as kept; empty when nothing is. */
+const storedDraft = (factId = "fact-42"): MemeDraft => openDraft<MemeDraft>("meme", "user-1", factId)?.data ?? {};
 
 describe("MemeBuilderWizard", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    window.localStorage.clear();
   });
 
   // Video was cut in launch Phase 4, and with it the Step 1 choice between an
@@ -71,40 +72,36 @@ describe("MemeBuilderWizard", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it("does not hydrate from a different factId's draft", async () => {
-    captureWizardState({
-      schemaVersion: 3,
-      capturedAt: Date.now(),
-      factId: "fact-A",
-      entryFlow: "fact-detail",
-      source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } },
-    });
+  it("opens on neither another fact's draft nor another account's, and an untouched builder keeps nothing", async () => {
+    keepDraft({ source: PHOTO, aspectRatio: "square" }, "fact-A");
+    keepDraft({ source: PHOTO, aspectRatio: "square" }, "fact-B", "user-2");
     renderWizard({ factId: "fact-B" });
     await screen.findByRole("heading", { name: /build your meme/i }, S2);
-    await waitFor(() => expect(storedDraft("fact-B").schemaVersion).toBe(3), S2);
-    expect(storedDraft("fact-B").source).toBeUndefined();
-    expect(storedDraft("fact-A").source).toEqual({ kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } });
+    expect(screen.getByTestId("aspect-landscape").getAttribute("aria-checked")).toBe("true");
+    expect(storedDraft("fact-B")).toEqual({});
+    expect(storedDraft("fact-A").source).toEqual(PHOTO);
   });
 
-  it("discards a version-2 draft from before video was cut, rather than misreading it", async () => {
-    window.sessionStorage.setItem(
-      DRAFT_KEY("fact-42"),
-      JSON.stringify({
-        schemaVersion: 2,
-        capturedAt: Date.now(),
-        factId: "fact-42",
-        entryFlow: "fact-detail",
-        currentStep: 2,
-        artifactType: "video",
-        source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } },
-      }),
-    );
-    renderWizard();
-    expect(await screen.findByRole("heading", { name: /build your meme/i }, S2)).toBeTruthy();
-    await waitFor(() => expect(storedDraft().schemaVersion).toBe(3), S2);
-    expect(storedDraft().source).toBeUndefined();
-    expect("artifactType" in storedDraft()).toBe(false);
-    expect("currentStep" in storedDraft()).toBe(false);
+  it("comes back with every choice: shape, a friend not yet named, no watermark, Private and the open picker tab", async () => {
+    const legendary = { ...VIEWER, tier: "legendary" as const, entitlements: { meme_private_visibility: { allowed: true, limit: null }, remove_watermark: { allowed: true, limit: null } } };
+    const first = renderWizard({ viewerContext: legendary });
+    await screen.findByRole("heading", { name: /build your meme/i }, S2);
+    fireEvent.click(screen.getByTestId("aspect-square"));
+    fireEvent.click(screen.getByTestId("caption-who-someone"));
+    fireEvent.change(screen.getByTestId("caption-someone-pronouns"), { target: { value: "she/her" } });
+    fireEvent.click(screen.getByTestId("watermark-checkbox-input"));
+    fireEvent.click(screen.getByTestId("meme-visibility-private"));
+    fireEvent.click(screen.getByRole("button", { name: "Upload new" }));
+    first.unmount();
+    renderWizard({ viewerContext: legendary });
+    await screen.findByRole("heading", { name: /build your meme/i }, S2);
+    expect(screen.getByTestId("aspect-square").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("caption-who-someone").getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByTestId("caption-someone-name") as HTMLInputElement).value).toBe("");
+    expect((screen.getByTestId("caption-someone-pronouns") as HTMLSelectElement).value).toBe("she/her");
+    expect((screen.getByTestId("watermark-checkbox-input") as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Upload new" }).className).toContain("bg-background");
   });
 
   // Regression: the image builder shipped with no privacy control at all, so every meme
@@ -184,15 +181,7 @@ describe("MemeBuilderWizard", () => {
     /** Seed the builder draft the way a returning creator's session holds it:
      *  image meme, an uploaded photo picked, name and pronouns filled in. */
     function openStep2WithPhoto(tier: ViewerContext["tier"], canSetPrivate: boolean) {
-      captureWizardState({
-        schemaVersion: 3,
-        capturedAt: Date.now(),
-        factId: "fact-42",
-        entryFlow: "fact-detail",
-        source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } },
-        name: "Alex",
-        pronouns: "they/them",
-      });
+      keepDraft({ source: PHOTO });
       return renderWizard({
         viewerContext: {
           ...VIEWER,
@@ -318,7 +307,7 @@ describe("MemeBuilderWizard", () => {
         fireEvent.change(screen.getByTestId("caption-someone-name"), { target: { value: "Sam" } });
         fireEvent.change(screen.getByTestId("caption-someone-pronouns"), { target: { value: "she/her" } });
         expect(make.disabled).toBe(false);
-        await waitFor(() => expect(storedDraft()).toMatchObject({ name: "Sam", pronouns: "she/her" }), S2);
+        await waitFor(() => expect(storedDraft()).toMatchObject({ captionWho: "someone", friendName: "Sam", friendPronouns: "she/her" }), S2);
         fireEvent.click(make);
         await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
         expect(memeBodies[0]).toMatchObject({ name: "Sam", pronouns: "she/her" });
@@ -333,21 +322,13 @@ describe("MemeBuilderWizard", () => {
         fireEvent.click(screen.getByTestId("caption-who-someone"));
         fireEvent.change(screen.getByTestId("caption-someone-name"), { target: { value: "Sam" } });
         fireEvent.click(screen.getByTestId("caption-who-me"));
-        await waitFor(() => expect(storedDraft().name).toBe("Alex"), S2);
+        await waitFor(() => expect(storedDraft().captionWho).toBe("me"), S2);
         fireEvent.click(screen.getByTestId("caption-who-someone"));
         expect((screen.getByTestId("caption-someone-name") as HTMLInputElement).value).toBe("Sam");
       });
 
       it("a draft whose caption names someone else reopens on Someone Else with that name", async () => {
-        captureWizardState({
-          schemaVersion: 3,
-          capturedAt: Date.now(),
-          factId: "fact-42",
-          entryFlow: "fact-detail",
-          source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } },
-          name: "Sam",
-          pronouns: "she/her",
-        });
+        keepDraft({ source: PHOTO, captionWho: "someone", friendName: "Sam", friendPronouns: "she/her" });
         renderWizard({ viewerContext: { ...VIEWER, tier: "registered" } });
         await screen.findByRole("heading", { name: /build your meme/i }, S2);
         expect(screen.getByTestId("caption-who-someone").getAttribute("aria-checked")).toBe("true");
@@ -384,7 +365,7 @@ describe("MemeBuilderWizard", () => {
       expect((screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement).disabled).toBe(false);
       const draft = storedDraft();
       expect(draft.source).toEqual({ kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } });
-      expect(draft.name).toBe("Alex");
+      expect(draft.captionWho).toBe("me");
       expect(draft.isPublic).toBe(true);
       expect(onComplete).not.toHaveBeenCalled();
       expect(memeBodies).toHaveLength(0);
@@ -397,7 +378,6 @@ describe("MemeBuilderWizard", () => {
     });
 
     it("built with no draft: the library's first photo auto-picked, saved as an upload, public, lands on the permalink", async () => {
-      window.sessionStorage.clear();
       uploads = [{
         objectPath: "/objects/uploads/555.jpg",
         width: 1200,
@@ -418,11 +398,9 @@ describe("MemeBuilderWizard", () => {
         },
       });
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
-      // The pick has reached the wizard's draft, not only the thumbnail.
-      await waitFor(() => {
-        const draft = storedDraft();
-        expect(draft.source).toEqual({ kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/555.jpg" } });
-      }, S2);
+      // The picker's own pick can be made at once, and is not unfinished work by itself.
+      await waitFor(() => expect((screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement).disabled).toBe(false), S2);
+      expect(storedDraft()).toEqual({});
 
       fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
@@ -432,46 +410,16 @@ describe("MemeBuilderWizard", () => {
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
     });
 
-    // Launch Phase 4, removal 6: stock photos went with Pexels. A draft saved
-    // before it that had the stock source selected restores with no photo, and
-    // there is no source switcher left to offer one.
-    it("a draft that had a stock photo restores with no photo chosen, and the screen offers only the user's own photos", async () => {
-      captureWizardState({
-        schemaVersion: 3,
-        capturedAt: Date.now(),
-        factId: "fact-42",
-        entryFlow: "fact-detail",
-        mode: "stock",
-        source: { kind: "stock", stockImageId: "777" },
-        name: "Alex",
-        pronouns: "they/them",
-      } as unknown as Parameters<typeof captureWizardState>[0]);
-      renderWizard();
+    it("a made meme does not come back, and another unfinished on the same fact does", async () => {
+      const other = keepDraft({ source: PHOTO, aspectRatio: "portrait" });
+      window.sessionStorage.clear();
+      openStep2WithPhoto("registered", false);
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
-      await waitFor(() => expect(storedDraft().name).toBe("Alex"), S2);
-      expect(storedDraft().source).toBeUndefined();
-      expect((screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement).disabled).toBe(true);
-      expect(screen.queryByTestId("source-tab-stock")).toBeNull();
-      expect(screen.queryByRole("tab", { name: /stock/i })).toBeNull();
-      expect(await screen.findByText("My photos")).toBeTruthy();
-      expect(memeBodies).toHaveLength(0);
+      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+      expect(storedDraft().aspectRatio).toBe("portrait");
+      finishDraft("meme", "user-1", "fact-42", other);
+      expect(storedDraft()).toEqual({});
     });
-  });
-
-  it("ignores expired drafts in sessionStorage", async () => {
-    window.sessionStorage.setItem(
-      DRAFT_KEY("fact-42"),
-      JSON.stringify({
-        schemaVersion: 3,
-        capturedAt: Date.now() - 61 * 60 * 1000,
-        factId: "fact-42",
-        entryFlow: "fact-detail",
-        source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } },
-      }),
-    );
-    renderWizard();
-    expect(await screen.findByRole("heading", { name: /build your meme/i }, S2)).toBeTruthy();
-    await waitFor(() => expect(storedDraft().capturedAt).not.toBeLessThan(Date.now() - 60_000), S2);
-    expect(storedDraft().source).toBeUndefined();
   });
 });

@@ -28,6 +28,7 @@ import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { useAuth } from "@workspace/replit-auth-web";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { useReturnSpot } from "@/hooks/use-return-spot";
+import { useStillThere } from "@/hooks/use-still-there";
 import { registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest } from "./overhypeDraft";
@@ -189,9 +190,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
   const [whoChosen, setWho] = useState<"me" | "someone">(start.who);
-  // The photo, and whether the member chose it or the picker did: only a choice is kept.
+  // The photo, and whether the member chose it or the picker did: only a choice makes the form unfinished work.
   const [photo, setPhotoShown] = useState<MyImageSource | null>(start.photo);
-  const [photoChosen, setPhotoChosen] = useState(start.photo !== null);
+  const [photoChosen, setPhotoChosen] = useState(start.photoPicked);
   const setPhoto = (next: MyImageSource | null, chosen = true) => { setPhotoShown(next); setPhotoChosen(chosen && next !== null); };
   const [photoTab, setPhotoTab] = useState(start.photoTab);
   const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(start.friendPhoto);
@@ -413,7 +414,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // ── Keeping it as it stands (PLAN_UPGRADE_RETURN.md): on every change while the form is showing, and
   // again as the member leaves for Pricing, which asks first if this browser refused.
   const work: OverhypeDraft = {
-    who: whoChosen, photo: photoChosen ? photo : null, photoTab, friendPhoto, someoneStored, friendName, friendPronouns, petName, petPronouns,
+    who: whoChosen, photo, photoPicked: photoChosen, photoTab, friendPhoto, someoneStored, friendName, friendPronouns, petName, petPronouns,
     gagId: gagChosen, lookStyleId, shape, isPublic, watermark: includeWatermark, consent: consentFor, request: pending.current,
   };
   const latest = useRef(work);
@@ -445,17 +446,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // A friend's new photo is held for a day, and a stored one can be deleted: a photo brought back that is
   // no longer there is asked for again, everything else kept. Looking starts no check of its own.
   const broughtBack = start.photo?.objectPath ?? start.someoneStored?.objectPath ?? start.friendPhoto?.objectPath ?? null;
-  useEffect(() => {
-    if (!broughtBack) return;
-    let live = true;
-    void fetch(toStorageUrl(broughtBack), { method: "HEAD", credentials: "include" }).then((res) => {
-      if (!live || (res.status !== 404 && res.status !== 410 && res.status !== 403)) return;
-      setPhotoShown((p) => (p?.objectPath === broughtBack ? null : p));
-      setSomeoneStored((p) => (p?.objectPath === broughtBack ? null : p));
-      setFriendPhoto((p) => (p?.objectPath === broughtBack ? null : p));
-    }).catch(() => undefined);
-    return () => { live = false; };
-  }, [broughtBack]);
+  useStillThere(broughtBack ? toStorageUrl(broughtBack) : null, () => {
+    if (photo?.objectPath === broughtBack) setPhoto(null);
+    if (someoneStored?.objectPath === broughtBack) setSomeoneStored(null);
+    if (friendPhoto?.objectPath === broughtBack) setFriendPhoto(null);
+  });
   // Back at the control they left by.
   useReturnSpot(!options.isPending && !looks.isPending);
 
