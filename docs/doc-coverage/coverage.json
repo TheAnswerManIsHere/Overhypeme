@@ -623,6 +623,8 @@
     "help/overhypes.md#What happens while it's drawing?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx",
+        "artifacts/overhype-me/src/components/ai-picture/LiveShow.tsx",
+        "artifacts/overhype-me/src/components/ai-picture/show/host.ts",
         "artifacts/api-server/src/lib/memberPictures/settlement.ts",
         "artifacts/api-server/src/lib/credits/pictures.ts#returnPictureCredit",
         "artifacts/overhype-me/src/components/library/MemberPicturesSection.tsx"

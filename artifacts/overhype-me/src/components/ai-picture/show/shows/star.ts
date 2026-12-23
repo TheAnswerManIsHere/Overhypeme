@@ -1,11 +1,10 @@
 /**
- * @purpose A miniature star fed by twisting currents and finger lightning.
+ * @purpose The small star: twisting currents feed it, a charge ring fills around it with the wait, tilt leans it and its disk, and lightning reaches for a finger (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
-import { entry } from "./common";
+import { stageShow } from "./inkStage";
 
-export default entry({
-  story: "forge",
+export const create = () => stageShow({
   wink: "The sun just asked for your autograph.",
   // Softer than version 2, which was "a little too sensitive" (David).
   tiltGain: 0.9,
@@ -14,7 +13,6 @@ export default entry({
     return {
       update(
         {
-          t,
           dt,
           speed,
           progress,

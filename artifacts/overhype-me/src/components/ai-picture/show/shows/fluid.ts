@@ -1,5 +1,5 @@
 /**
- * @purpose A GPU stable-fluids solver and a bloom pass for the lab's Claude samples (prototype phase, #2046): semi-Lagrangian advection, vorticity confinement, Jacobi pressure projection, Gaussian splats, and custom force passes a story can add. After Pavel Dobryakov's WebGL fluid simulation (MIT), the demo David rated 5. PROTOTYPE.
+ * @purpose The fluid solver and bloom behind the ink figure and the forge (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
 import { GL, type Pair, type Prog, type Target } from "./gl";

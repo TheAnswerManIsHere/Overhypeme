@@ -9,7 +9,7 @@
  * one test holds a table. Synthetic coloured squares only; nothing here can
  * reach a real reporting service (childSafetyKit.ts).
  */
-import { giveHypium, makeOverhype, maxIt, member, setAi } from "./aiSpendKit";
+import { freshStart, giveHypium, makeOverhype, maxIt, member } from "./aiSpendKit";
 import { obligation, test } from "./fixture";
 import {
   admin, breakReads, caseOf, casesAbout, confirmMinor, dailyDeletion, dailyRecovery, earlierCase, evidenceFiles, expect, fileAutomatically,
@@ -38,8 +38,8 @@ async function expectHandedOver(caseId: string, prints: string[]): Promise<void>
 }
 
 test("a maxed Overhype confirmed as a child-safety matter makes one case holding the maxed picture and the page picture", async ({ browser }) => {
-  // Drawn and maxed on the site, by a member, with scripted answers.
-  setAi({});
+  // Drawn and maxed on the site, by a member, with scripted answers and AI running whatever an earlier spec left.
+  await freshStart(browser);
   const owner = makeAccount(sql, "legendary");
   giveHypium(owner.email, "given", 1);
   const theirs = await member(browser, owner.email);

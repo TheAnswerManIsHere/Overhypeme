@@ -1586,11 +1586,13 @@
       }
     },
     "help/overhypes.md#What happens while it's drawing?": {
-      "text": "e3323101ff5b10907e6bc9ea3d9e79c8f0cbb16f6fdcc52f70a71558d21665bb",
+      "text": "fc294a690991c991f0f33a050226db85a2f38372022f33a3e2727f78fa4f4ef7",
       "sources": {
         "artifacts/api-server/src/lib/credits/pictures.ts#returnPictureCredit": "59e06b9df5e3805d6a99c1efec3cbb02ba811a963c40ee03575449a6686a1f22",
         "artifacts/api-server/src/lib/memberPictures/settlement.ts": "cf2aa5b908d9538d4a23e7bb0abe7c578a206d86e10037bbc4c0f7285c99fe78",
-        "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "1100259074ecfdaed661a4e1e38b4b1f7fc165f1e40a8ca31eef4d7e2f086f6a",
+        "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "c151493e2aedaf33c246dd52e91046b037f05d161ba4f68ff7c73bd31ce5356c",
+        "artifacts/overhype-me/src/components/ai-picture/LiveShow.tsx": "591d8acd300e3538c1941f258be1a8b351d55e84ea9139a93097950bc2d22c39",
+        "artifacts/overhype-me/src/components/ai-picture/show/host.ts": "19b2f10766e710e1dcf496a80c6e152c81676113a4ab74e4685d6423eb9530ac",
         "artifacts/overhype-me/src/components/library/MemberPicturesSection.tsx": "23f6d52267dd9d4bdc55906b85b79353cc13beca90f0adf062d3a793a6183006"
       }
     },
@@ -3674,7 +3676,7 @@
     "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
       "text": "04fc71e753263da63084dfe7fa3a11b75f8fe5ab663dc65fc88ddd649b4ae379",
       "sources": {
-        ".github/workflows/build.yml": "b57db92a0b5de37a9e567d677d0d517c27ed107f5b4848b40beb87d19fb33b9f",
+        ".github/workflows/build.yml": "cd3ac235094492df820fe7e66ba4113502fc4688af43f41d435472952978e9ed",
         "artifacts/overhype-me/scripts/generate-help-content.ts": "ec5f91b187e520ea634a7b3f2551c5289c98ee3adbca6bd769bd26b2a8b2a8d4",
         "artifacts/overhype-me/scripts/help-markdown.ts": "e2f23d5a3dfbac53d5ab007e00c950f88e9a6caa13cec5c596f0baa47614c25c",
         "artifacts/overhype-me/src/pages/admin/help.tsx": "b9f39c6d8f87f7402df4b2cfc20f86b69c7a25c2f56d5d980a9f817e9e49257a",

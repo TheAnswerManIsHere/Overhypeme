@@ -53,16 +53,20 @@
       "runs": "build.yml, E2E Smoke (acceptance): the dev stack; each lane's JSON report is the acceptance-results artifact the review gate reads (the Shell, KITT #370)",
       "ci": true
     },
+    "acceptance-drawing-show": {
+      "runs": "build.yml, E2E Smoke (acceptance-drawing-show-1 to -3): the dev stack, two workers on each of three runners, because every frame is drawn on the CPU; their reports join the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "acceptance-auth": {
       "runs": "build.yml, E2E Smoke (acceptance): the production-mode stack (5174/8081), mail captured to a directory; its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
     "acceptance-spend": {
-      "runs": "build.yml, E2E Smoke (acceptance): the acceptance launcher's serve mode with the AI spending controls (5180/8090); its reports join the acceptance job's in the acceptance-results artifact",
+      "runs": "build.yml, E2E Smoke (acceptance-spend-1 and -2), split test by test: the acceptance launcher's serve mode with the AI spending controls (5180/8090); its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
     "acceptance-purchase": {
-      "runs": "build.yml, E2E Smoke (acceptance): the acceptance launcher's serve mode with a fake Stripe account that takes payments and captured mail (5181/8091); its reports join the acceptance job's in the acceptance-results artifact",
+      "runs": "build.yml, E2E Smoke (acceptance-purchase-1 and -2), split test by test: the acceptance launcher's serve mode with a fake Stripe account that takes payments and captured mail (5181/8091); its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
     "storage": {
@@ -138,7 +142,7 @@
       "lane": "parallel",
       "reason": "Each test signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing. Its tests are independent and run across workers.",
       "jobs": [
-        "acceptance"
+        "acceptance-drawing-show"
       ]
     },
     "acceptance/newestEmailChangeLink.spec.ts": {
@@ -398,6 +402,13 @@
       "reason": "Counts the scripts of a cold load as a visitor; writes nothing.",
       "jobs": [
         "smoke"
+      ]
+    },
+    "drawingShowPolicy.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing.",
+      "jobs": [
+        "csp"
       ]
     },
     "emailUnsubscribe.spec.ts": {
