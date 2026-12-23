@@ -152,6 +152,20 @@
         "acceptance-purchase"
       ]
     },
+    "acceptance/makingPages.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every fact, photo and gag is the page's own stub; the account it signs in as is its worker's, and it changes nothing of it.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
+    "acceptance/makingPagesReal.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members on the purchase acceptance server, as the other purchase specs do.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/newestEmailChangeLink.spec.ts": {
       "lane": "parallel",
       "reason": "Each test signs in as its own seeded account copy, which no other spec in the job uses, and finds its mail by its own addresses.",
