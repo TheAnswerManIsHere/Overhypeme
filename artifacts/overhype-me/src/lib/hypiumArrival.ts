@@ -6,12 +6,10 @@ import { useSyncExternalStore } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 
 const KEY = "overhype.hypiumArriving";
-/** After this the wait is no longer "on its way": something needs looking at, and the page stops saying it. */
-const LONGEST_WAIT_MS = 24 * 60 * 60 * 1000;
 
 export const ON_ITS_WAY = "Your Hypium is on its way. This updates by itself.";
 
-export interface Arrival { userId: string; priceId: string; attemptId: string; since: number }
+export interface Arrival { userId: string; priceId: string; attemptId: string; since: number; /** Another tab stopped waiting: ask now, and refresh this page's own reads, before believing it. */ askNow?: boolean }
 
 const listeners = new Set<() => void>();
 let current: Arrival | null = load();
@@ -20,7 +18,8 @@ function load(): Arrival | null {
   try {
     const a = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as Partial<Arrival> | null;
     if (!a || typeof a.userId !== "string" || typeof a.priceId !== "string" || typeof a.attemptId !== "string" || typeof a.since !== "number") return null;
-    return Date.now() - a.since < LONGEST_WAIT_MS ? (a as Arrival) : null;
+    // However long ago: it is on its way until that purchase's own grant arrives.
+    return a as Arrival;
   } catch {
     return null;
   }
@@ -41,13 +40,18 @@ function set(next: Arrival | null): void {
 
 export function hypiumArriving(a: Omit<Arrival, "since">): void { set({ ...a, since: Date.now() }); }
 
-/** The wait is over: arrived, too long, or signed out. */
+/** The wait is over: arrived, or signed out. */
 export function hypiumArrived(): void { set(null); }
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   // Another tab bought, or saw it arrive.
-  const onStorage = (e: StorageEvent) => { if (e.key === KEY || e.key === null) publish(load()); };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== KEY && e.key !== null) return;
+    const kept = load();
+    // The tab that saw it arrive refreshed only its own page; this one still holds the old cost.
+    if (kept || current) publish(kept ?? { ...current!, askNow: true });
+  };
   window.addEventListener("storage", onStorage);
   return () => { listeners.delete(listener); window.removeEventListener("storage", onStorage); };
 }

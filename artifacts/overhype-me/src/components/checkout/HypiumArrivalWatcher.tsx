@@ -27,7 +27,7 @@ export function HypiumArrivalWatcher() {
       ]);
       if (live) hypiumArrived();
     };
-    wait();
+    if (arrival.askNow) void check(); else wait();
     return () => { live = false; clearTimeout(timer); };
   }, [arrival, queryClient]);
   return null;
