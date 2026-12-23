@@ -58,6 +58,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
           "title": "one HEIC is one photo, one of today's uploads and one question, and nothing before it is saved"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
+          "title": "a framing that fails to save is kept, and the photo is not sent instead"
         }
       ]
     },

@@ -111,12 +111,38 @@ async function frame(page: Page): Promise<number[]> {
   return framed;
 }
 
+/** Safari's own path: the browser opens the file. This browser opens no real HEIC, so one it can open is passed off as decoded. */
+const openHeicsLikeSafari = (page: Page) => page.evaluate(() => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 900; canvas.height = 1200;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#c63"; ctx.fillRect(0, 0, 900, 1200); ctx.fillStyle = "#fff"; ctx.fillRect(200, 100, 300, 300);
+  const real = window.createImageBitmap.bind(window);
+  const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
+  const url = canvas.toDataURL("image/jpeg");
+  const blobs = new Set<string>();
+  const make = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (b: Blob | MediaSource) => { const u = make(b); if (b instanceof File && /\.heic$/i.test(b.name)) blobs.add(u); return u; };
+  Object.defineProperty(HTMLImageElement.prototype, "src", { ...src, set(v: string) { src.set!.call(this, blobs.has(v) ? url : v); } });
+  window.createImageBitmap = ((b: ImageBitmapSource, ...rest: unknown[]) =>
+    (real as (...a: unknown[]) => Promise<ImageBitmap>)(b instanceof File && /\.heic$/i.test(b.name) ? canvas : b, ...rest)) as typeof window.createImageBitmap;
+});
+
 /** A member on Profile. */
 async function onProfile(browser: Browser, label: string) {
   const person = await member(browser, label);
   await person.page.goto("/profile");
   await expect(person.page.locator(PROFILE_INPUT)).toBeAttached(SOON);
   return person;
+}
+/** Gives a member on Profile a picture, as they would, and returns its address, which names the photo. */
+async function savedPicture(page: Page): Promise<string> {
+  await page.locator(PROFILE_INPUT).setInputFiles(newPhoto());
+  await save(page);
+  await confirmPhoto(page);
+  await expect(picture(page)).toBeVisible(SOON);
+  await expect(editor(page)).toHaveCount(0);
+  return (await picture(page).getAttribute("src"))!;
 }
 /** Someone who has just finished set-up, on its photo step, on their way to a search. */
 async function onPhotoStep(browser: Browser, label: string) {
@@ -224,9 +250,23 @@ test("one HEIC is one photo, one of today's uploads and one question, and nothin
   const { page, email } = await onProfile(browser, "heic-count");
   leaveOneUpload(email);
   const sent = photosSent(page);
+  let answer!: () => void;
+  const held = new Promise<void>((r) => { answer = r; });
+  let reached = 0;
+  await onHeic(page, async (route) => { reached += 1; await held; await route.continue().catch(() => undefined); });
   await pick(page, PROFILE_INPUT, heic());
   await confirmPhoto(page);
   await obligation("PI-4", async () => {
+    // Cancelled while it is being made ready.
+    await expect(ready(page)).toBeVisible(SOON);
+    await expect.poll(() => reached, SOON).toBe(1);
+    await page.getByRole("dialog").getByRole("button", { name: /cancel/i }).click();
+    answer();
+    await page.waitForTimeout(6_000);
+    expect(await myPhotos(page)).toBe(0);
+    expect(uploadsCounted(email)).toBe(19);
+    await pick(page, PROFILE_INPUT, heic());
+    await confirmPhoto(page);
     // Framed, then closed without saving.
     await frame(page);
     await page.getByRole("dialog").getByRole("button", { name: /cancel/i }).click();
@@ -252,15 +292,42 @@ test("one HEIC is one photo, one of today's uploads and one question, and nothin
   });
 });
 
+test("a framing that fails to save is kept, and the photo is not sent instead", async ({ browser }) => {
+  const { page } = await onProfile(browser, "heic-export");
+  await openHeicsLikeSafari(page);
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      if ((window as { failSaving?: boolean }).failSaving) done(null); else real.call(this, done, ...rest);
+    };
+  });
+  const failSaving = (on: boolean) => page.evaluate((on) => { (window as { failSaving?: boolean }).failSaving = on; }, on);
+  const sent = photosSent(page);
+  await pick(page, PROFILE_INPUT, heic());
+  const framed = await frame(page);
+  await failSaving(true);
+  await save(page);
+  await obligation("PI-4", async () => {
+    await expect(page.getByRole("dialog").getByText(/try again/i)).toBeVisible(SOON);
+    expect(apart(await drawn(page, "photo-crop-preview"), framed), "the framing is still there").toBeLessThan(1);
+    await expect(question(page)).toHaveCount(0);
+    expect(sent).toEqual([]);
+    // Trying again saves what they framed.
+    await failSaving(false);
+    await save(page);
+    await confirmPhoto(page);
+    await expect(picture(page)).toBeVisible(SOON);
+    await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), SOON).toBeLessThan(3);
+    expect(sent.filter((t) => /hei[cf]/.test(t))).toEqual([]);
+    expect(await myPhotos(page)).toBe(1);
+  });
+});
+
 // ── When it fails ────────────────────────────────────────────────────
 
 test("a photo that can't be made ready says so, keeps the current picture, and can be tried again", async ({ browser }) => {
   const { page } = await onProfile(browser, "heic-fail");
-  await page.locator(PROFILE_INPUT).setInputFiles(newPhoto());
-  await save(page);
-  await confirmPhoto(page);
-  await expect(picture(page)).toBeVisible(SOON);
-  const current = await picture(page).getAttribute("src");
+  const current = await savedPicture(page);
   let fail = true;
   await onHeic(page, (route) => (fail ? route.fulfill({ status: 500, json: { error: "stubbed" } }) : route.fallback()));
   await pick(page, PROFILE_INPUT, heic());
@@ -300,22 +367,7 @@ test("a free member's sixth HEIC of the day is told to come back tomorrow, and a
 
 test("a photo the browser can open is framed at once, whatever it is called, with nothing sent first", async ({ browser }) => {
   const { page } = await onProfile(browser, "heic-safari");
-  // Safari's own path: the browser opens the file. This browser opens no real HEIC, so one it can open is passed off as decoded.
-  await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 900; canvas.height = 1200;
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#c63"; ctx.fillRect(0, 0, 900, 1200); ctx.fillStyle = "#fff"; ctx.fillRect(200, 100, 300, 300);
-    const real = window.createImageBitmap.bind(window);
-    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
-    const url = canvas.toDataURL("image/jpeg");
-    const blobs = new Set<string>();
-    const make = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = (b: Blob | MediaSource) => { const u = make(b); if (b instanceof File && /\.heic$/i.test(b.name)) blobs.add(u); return u; };
-    Object.defineProperty(HTMLImageElement.prototype, "src", { ...src, set(v: string) { src.set!.call(this, blobs.has(v) ? url : v); } });
-    window.createImageBitmap = ((b: ImageBitmapSource, ...rest: unknown[]) =>
-      (real as (...a: unknown[]) => Promise<ImageBitmap>)(b instanceof File && /\.heic$/i.test(b.name) ? canvas : b, ...rest)) as typeof window.createImageBitmap;
-  });
+  await openHeicsLikeSafari(page);
   const sent = photosSent(page);
   await pick(page, PROFILE_INPUT, heic());
   await obligation("MNC-1", async () => {
@@ -327,6 +379,7 @@ test("a photo the browser can open is framed at once, whatever it is called, wit
 
 test("a framed photo the check refuses says why, stays in My Photos, and leaves the current picture", async ({ browser }) => {
   const { page } = await onProfile(browser, "heic-refused");
+  const current = await savedPicture(page);
   await page.route("**/api/users/me/profile-image", (route) => (route.request().method() === "POST"
     ? route.fulfill({ status: 422, json: { error: "refused", code: "photo_unusable", memberMessage: "We can't see your eyes in this one." } }) : route.fallback()));
   await page.locator(PROFILE_INPUT).setInputFiles(newPhoto());
@@ -335,8 +388,11 @@ test("a framed photo the check refuses says why, stays in My Photos, and leaves 
   await obligation("MNC-2", async () => {
     await expect(page.getByText("We can't see your eyes in this one.")).toBeVisible(SOON);
     await expect(page.getByRole("button", { name: "Upload a different photo" })).toBeVisible();
-    await expect(picture(page)).toHaveCount(0);
-    expect(await myPhotos(page)).toBe(1);
+    expect(await picture(page).getAttribute("src")).toBe(current);
+    expect(await myPhotos(page), "the one they had, and the refused one").toBe(2);
+    // What the account holds, not only what the screen still shows.
+    await page.reload();
+    await expect(picture(page)).toHaveAttribute("src", current, SOON);
   });
 });
 
@@ -409,11 +465,18 @@ test("the meme builder and the Overhype page take a HEIC as before: your own is 
     await expect(page.getByTestId("ai-picture-friend-preview")).toBeVisible(SOON);
     expect(await myPhotos(page), "a friend's photo is not listed").toBe(0);
 
+    await page.getByTestId("ai-picture-who-me").click();
+    await page.getByRole("button", { name: "Upload new" }).click();
+    await page.locator('input[type="file"]').first().setInputFiles({ name: "IMG_0004.HEIC", mimeType: "image/heic", buffer: HEIC });
+    await confirmPhoto(page);
+    await expect.poll(() => myPhotos(page), SOON).toBe(1);
+    await expect(editor(page)).toHaveCount(0);
+
     await page.goto(`/facts/${FACT}/meme`);
     await page.getByRole("button", { name: "Upload new" }).click();
     await page.locator('input[type="file"]').first().setInputFiles({ name: "IMG_0003.HEIC", mimeType: "image/heic", buffer: HEIC });
     await confirmPhoto(page);
-    await expect.poll(() => myPhotos(page), SOON).toBe(1);
+    await expect.poll(() => myPhotos(page), SOON).toBe(2);
     await expect(editor(page)).toHaveCount(0);
   });
 });
