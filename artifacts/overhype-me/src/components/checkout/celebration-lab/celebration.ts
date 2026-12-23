@@ -15,7 +15,7 @@ import type { Scene, SceneContext } from "./scene";
 import { createFlashLimit, createTimeline, LEGENDARY, PACK } from "./timeline";
 
 const SCENES: Record<Direction, (c: SceneContext) => Scene> = { entrance, forge, reaction };
-const INVITE: Record<Direction, string> = { entrance: "Tap for sound. Drag the light.", forge: "Tap to strike, with sound", reaction: "Tap to scatter them, with sound" };
+const INVITE: Record<Direction, string> = { entrance: "Tap for sound. Drag the light.", forge: "Tap to strike, with sound.", reaction: "Tap to scatter them, with sound." };
 /** Under this for half a second, after a quarter of a second to settle, and it draws less. */
 const SLOW_FPS = 24;
 /** The first tap waits this long for its sound before its effect goes ahead without. */
