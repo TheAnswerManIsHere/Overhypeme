@@ -13,8 +13,8 @@
  * Upload goes through the same endpoint and the same browser credentials the
  * meme builder uses; reads go through the real access layer (`objectAccess.ts`).
  *
- * An acceptance journey: it does not run in the per-PR gate (plan, *Must Not
- * Change*); increment 6 adds it to the on-demand acceptance run.
+ * It runs on every pull request, in the `screens-pages` shard, on the
+ * acceptance launcher's server (Issue #1971).
  */
 import { PHOTO_CONFIRMATION_HEADER, photoConfirmationVersion } from "./helpers/photoConfirmation";
 import fs from "node:fs";
@@ -29,6 +29,9 @@ const FIXTURE_PHOTO = fs
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../api-server/scripts/fixtures/ai-baseline/photo.jpg"),
   )
   .toString("base64");
+
+/** This photo's address in the page, whole or as one of its screen-size copies (`?size=thumb`). */
+const addressOf = (objectPath: string) => new RegExp(`^/api/storage${objectPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\?size=[a-z]+)?$`);
 
 /** Upload the baseline fixture photo from the page, as the meme builder does. */
 async function uploadFixturePhoto(page: Page): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -122,11 +125,10 @@ test("a free account's profile photo stops Profile asking for one and is shown a
   await expect(page.getByRole("button", { name: "Add Photo" })).toHaveCount(0);
 
   // The photo is displayed and actually loads, not only named in the JSON.
-  const picture = `/api/storage${objectPath}`;
   const header = page.getByRole("button", { name: "Open your profile" }).filter({ visible: true }).locator("img");
   const onProfile = page.getByTestId("profile-picture").filter({ visible: true }).first();
   for (const [where, img] of [["header", header], ["Profile", onProfile]] as const) {
-    await expect(img, `${where} shows the photo`).toHaveAttribute("src", picture);
+    await expect(img, `${where} shows the photo`).toHaveAttribute("src", addressOf(objectPath));
     await expect
       .poll(() => img.evaluate((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0), { message: `${where}'s photo loads` })
       .toBe(true);
@@ -172,6 +174,6 @@ test("Remove my picture returns the member to their initial, keeps the photo, an
   expect(uploads.uploads.map((u) => u.objectPath), "the photo stays in the library, and is their only one").toEqual([objectPath]);
 
   // The picker offers the photo back, even when it is the member's only one.
-  await page.locator(`button[title="Use as profile photo"] img[src$="${objectPath.replace(/^\/objects/, "")}"]`).first().click();
-  await expect(page.getByTestId("profile-picture").filter({ visible: true }).first()).toHaveAttribute("src", `/api/storage${objectPath}`);
+  await page.locator(`button[title="Use as profile photo"] img[src^="/api/storage${objectPath}"]`).first().click();
+  await expect(page.getByTestId("profile-picture").filter({ visible: true }).first()).toHaveAttribute("src", addressOf(objectPath));
 });

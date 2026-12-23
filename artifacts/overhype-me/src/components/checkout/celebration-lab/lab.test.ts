@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { createPile } from "./coins";
 import { breakName } from "./lettering";
-import { PURCHASES } from "./purchase";
+import { dealShow } from "@/components/ai-picture/show/deal";
+import { DIRECTIONS, PURCHASES } from "./purchase";
 import { createFlashLimit, createTimeline, LEGENDARY, PACK, type Shape } from "./timeline";
 
 const DT = 1 / 60;
@@ -17,21 +18,23 @@ function play(shape: Shape, taps: number[] = []) {
 }
 
 describe("how long it lasts", () => {
-  it("untouched: Legendary 6 to 8 seconds, a pack about 2", () => {
-    expect(play(LEGENDARY).end).toBeGreaterThan(6); expect(play(LEGENDARY).end).toBeLessThan(8);
-    expect(play(PACK).end).toBeGreaterThan(1.8); expect(play(PACK).end).toBeLessThan(2.4);
+  it("untouched: Legendary about 10 seconds, a pack about 5 (version 2: both were too fast)", () => {
+    expect(play(LEGENDARY).end).toBeCloseTo(10.3, 1); expect(play(PACK).end).toBeCloseTo(5.3, 1);
   });
   it("an early tap changes nothing about the finale or the end", () => {
-    expect(play(LEGENDARY, [0.5])).toEqual(play(LEGENDARY));
+    expect(play(LEGENDARY, [0.5])).toEqual(play(LEGENDARY)); expect(play(PACK, [0.5])).toEqual(play(PACK));
   });
   it("a tap once the finale is near sets it off, and what follows is still whole", () => {
-    const { finale, end } = play(LEGENDARY, [4.2]);
-    expect(finale).toBeCloseTo(4.2, 1); expect(end - finale).toBeCloseTo(LEGENDARY.tail, 1); expect(end).toBeGreaterThan(6);
+    const { finale, end } = play(LEGENDARY, [5.5]);
+    expect(finale).toBeCloseTo(5.5, 1); expect(end - finale).toBeCloseTo(LEGENDARY.tail, 1);
   });
-  it("playing near the end holds it open until two seconds after the last touch", () => {
-    expect(play(LEGENDARY, [7, 8.5]).end).toBeCloseTo(10.5, 1);
-    expect(play(PACK, [1.9]).end).toBeCloseTo(3.9, 1);
+  it("playing near the end holds it open until three seconds after the last touch", () => {
+    expect(play(LEGENDARY, [9, 11]).end).toBeCloseTo(14, 1); expect(play(PACK, [4.5]).end).toBeCloseTo(7.5, 1);
   });
+});
+
+it("takes turns: any five purchases in a row are five different celebrations", () => {
+  for (let seed = 0; seed < 40; seed++) for (let from = 0; from < 7; from++) expect(new Set([0, 1, 2, 3, 4].map((i) => dealShow(seed, DIRECTIONS.length, from + i))).size).toBe(5);
 });
 
 describe("the coins", () => {

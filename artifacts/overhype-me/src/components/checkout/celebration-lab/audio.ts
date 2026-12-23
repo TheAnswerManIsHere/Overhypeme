@@ -13,6 +13,10 @@ export interface Sound {
   clang(force: number): void;
   /** One coin landing. */
   knock(force: number): void;
+  /** The crowd, `force` around 0 to 1. */
+  roar(force: number, seconds: number): void;
+  stamp(): void;
+  clap(): void;
   /** Air rushing up into the finale, over `seconds`. */
   rise(seconds: number): void;
   /** The finale's chord. */
@@ -83,6 +87,12 @@ export function createSound(muted: boolean): Sound {
       lastKnock = c.currentTime;
       hiss(c, "bandpass", 420 + Math.random() * 500, 260, 3, 0.05, env(c, 0.12 + 0.5 * force, 0.001, 0.05));
     },
+    roar(force, seconds) {
+      const c = live(); if (!c) return;
+      for (const [f, q, k] of [[420, 0.7, 0.3], [780, 0.9, 0.2], [1250, 1.2, 0.07]] as const) hiss(c, "bandpass", f, f * 0.8, q, seconds, env(c, k * force, seconds * 0.18, seconds * 0.8));
+    },
+    stamp() { const c = live(); if (!c) return; tone(c, "sine", 88, 42, 0.28, env(c, 0.7, 0.004, 0.26)); hiss(c, "lowpass", 300, 90, 0.6, 0.12, env(c, 0.4, 0.003, 0.1)); },
+    clap() { const c = live(); if (!c) return; for (const f of [900, 1300]) hiss(c, "bandpass", f, f * 0.7, 1.1, 0.1, env(c, 0.36, 0.002, 0.09)); },
     rise(seconds) {
       const c = live(); if (!c || seconds < 0.1) return;
       const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + seconds); g.gain.linearRampToValueAtTime(0, t + seconds + 0.04); g.connect(dry);
@@ -91,7 +101,7 @@ export function createSound(muted: boolean): Sound {
     },
     brass(big) {
       const c = live(); if (!c) return;
-      const t = c.currentTime, long = big ? 2.3 : 0.9, f = c.createBiquadFilter(), g = c.createGain();
+      const t = c.currentTime, long = big ? 3.2 : 1.8, f = c.createBiquadFilter(), g = c.createGain();
       f.type = "lowpass"; f.Q.value = 0.7; f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(big ? 2100 : 1300, t + 0.09); f.frequency.exponentialRampToValueAtTime(260, t + long);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(big ? 0.13 : 0.08, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + long); f.connect(g).connect(dry);
       for (const n of big ? [73.42, 110, 146.83, 185, 220, 293.66] : [110, 146.83, 220]) for (const detune of [-7, 6]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = n; o.detune.value = detune; o.connect(f); o.start(t); o.stop(t + long + 0.05); }

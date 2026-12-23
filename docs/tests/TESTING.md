@@ -532,8 +532,9 @@ storage service, the ACL, the access checks — runs unchanged, so it never
 serves an object the real access layer would refuse. It does not sign URLs: a
 call that needs one fails visibly. Baseline journey 7's acceptance evidence is
 the acceptance run's driver (below). Its browser spec (`e2e/photoUpload.spec.ts`,
-`pnpm --filter @workspace/overhype-me run e2e:storage`) runs against the
-runner's serve mode, which boots the same constructed acceptance server — the
+`pnpm --filter @workspace/overhype-me run e2e:storage`) runs on every pull
+request, in the `screens-pages` shard (Issue #1971), against the runner's serve
+mode, which boots the same constructed acceptance server — the
 local storage double, the AI double, no credential — on a fresh marked
 database with the accounts seeded, and waits:
 
@@ -803,8 +804,9 @@ outright (`docs/ai-context/decisions.md`).
 `main`:
 
 - **`Classify changed paths`** — decides whether the heavy suites below can be
-  skipped for a docs-only PR. Every failure path falls back to running
-  everything. A push to `main` skips the path classification; it skips `Test`,
+  skipped for a docs-only PR. A document a suite reads is not docs-only
+  (`READ_BY_SUITES`, `scripts/classify-ci-paths.mjs`). Every failure path falls
+  back to running everything, and only an explicit `run-heavy=false` skips. A push to `main` skips the path classification; it skips `Test`,
   `Frontend Test` and the browser shards only when the merged PR's last full
   green run tested exactly the tree now on `main` (the `Record tested tree`
   job's `verified-tree` artifact), no `main is red` issue is open, and every
@@ -812,7 +814,8 @@ outright (`docs/ai-context/decisions.md`).
   Issue #1971, David's Q5, 2026-12-17).
 - **`Build`** — install, validate migration snapshots, the repo-health guards
   (docs accuracy, codegen drift, manual tuning language, UAT format,
-  project-sync label mapping and CI-classifier logic; the review-counting and
+  project-sync label mapping, CI-classifier logic, and the review gate's and
+  acceptance lock's own tests; the review-counting and
   Bash-guard steps went with the machinery they tested in KITT
   cutover, and the loop-metrics ledger guard with the loop ledger,
   2026-08-20), and
@@ -829,8 +832,8 @@ outright (`docs/ai-context/decisions.md`).
 - **`E2E Smoke`** — the Playwright suites against the real dev stack
   (api-server + Vite): route-load smoke (the regression net for the
   crash/reload-loop bug class), admin surfaces, described screens, test
-  accounts, Billing sync, the production-mode account journey, the UAT
-  capture set, and the journeys under the published site's enforced web CSP
+  accounts, photo upload, Billing sync, the production-mode account journey, the
+  UAT capture set, and the journeys under the published site's enforced web CSP
   (the `enforced-csp` shard: the production build served by `serve.mjs`
   through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
   increment 3f), and the locked acceptance tests (the `acceptance` shard: the
