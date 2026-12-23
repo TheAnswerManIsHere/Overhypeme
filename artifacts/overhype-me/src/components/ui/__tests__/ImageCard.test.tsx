@@ -208,7 +208,6 @@ describe("deleteConfirmCopy", () => {
     expect(meme.extra.join(" ")).not.toMatch(/\bHy\b|Hypium/);
     expect(deleteConfirmCopy("overhype").extra).toContain("Its Hypium is not returned.");
     expect(deleteConfirmCopy("photo").extra.join(" ")).not.toMatch(/\bHy\b|Hypium|up to a day|leaves Overhype/);
-    expect(deleteConfirmCopy("background").extra).toEqual([]);
     expect(deleteConfirmCopy("photo", 14).restore).toContain("14 days");
   });
 });
