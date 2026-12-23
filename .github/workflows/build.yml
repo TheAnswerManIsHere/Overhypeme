@@ -1012,6 +1012,31 @@ jobs:
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-spend
 
+      # The specs that buy something (docs/plans/PLAN_UPGRADE_RETURN.md): the
+      # same launcher once more, on a database made for the fake Stripe, with an
+      # account that takes payments and email captured to its directory. The
+      # captured mail holds live links for this throwaway database and is never
+      # uploaded.
+      - name: Start the acceptance server for the purchase tests
+        if: ${{ !cancelled() && matrix.acceptance }}
+        run: |
+          (cd artifacts/api-server && pnpm exec tsx scripts/acceptance-run.ts --mode serve --variant fixture \
+            --port 8091 --origin http://localhost:5181 --spend-controls /tmp/purchase-controls --purchase-controls /tmp/purchase-controls \
+            > /tmp/acceptance-purchase.log 2>&1 &)
+          (cd artifacts/overhype-me && PORT=5181 BASE_PATH=/ API_PROXY_TARGET=http://localhost:8091 \
+            pnpm exec vite --port 5181 > /tmp/vite-purchase.log 2>&1 &)
+          timeout 300 bash -c 'until curl -sf http://localhost:8091/api/stripe/plans | grep -q price_; do sleep 3; done' \
+            || { echo "::error::the purchase acceptance server never had anything to sell"; tail -50 /tmp/acceptance-purchase.log; exit 1; }
+          timeout 90 bash -c 'until curl -sf http://localhost:5181/ > /dev/null; do sleep 2; done' \
+            || { echo "::error::its Vite never became healthy"; tail -50 /tmp/vite-purchase.log; exit 1; }
+
+      - name: Run the purchase acceptance tests
+        if: ${{ !cancelled() && matrix.acceptance }}
+        run: |
+          E2E_BASE_URL=http://localhost:5181 E2E_PURCHASE_CONTROL_DIR=/tmp/purchase-controls E2E_MAIL_SINK_DIR=/tmp/purchase-controls/mail \
+            E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            pnpm --filter @workspace/overhype-me run e2e:acceptance-purchase
+
       # The evidence. The gate takes it only from a Build run that concluded
       # success, so a red run's reports are uploaded for reading, never as
       # evidence. Kept 30 days: the gate re-reads it whenever it re-evaluates

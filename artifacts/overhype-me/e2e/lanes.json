@@ -61,6 +61,10 @@
       "runs": "build.yml, E2E Smoke (acceptance): the acceptance launcher's serve mode with the AI spending controls (5180/8090); its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
+    "acceptance-purchase": {
+      "runs": "build.yml, E2E Smoke (acceptance): the acceptance launcher's serve mode with a fake Stripe account that takes payments and captured mail (5181/8091); its reports join the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "storage": {
       "runs": "the storage-double environment, outside these jobs (docs/tests/TESTING.md, the photo-upload suite)",
       "ci": false
@@ -128,6 +132,27 @@
       "reason": "Each test signs in as its own seeded account copy, which no other spec in the job uses, and finds its mail by its own addresses.",
       "jobs": [
         "acceptance-auth"
+      ]
+    },
+    "acceptance/upgradeReturnForms.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test prepares its own accounts with unique addresses in the stack's own database, buys with its own sessions, and reads only its own mail; the one shared setting it writes (Someone Else on, a second gag) is the same for every test.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
+    "acceptance/upgradeReturnMaking.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test prepares its own accounts with unique addresses in the stack's own database, buys with its own sessions, and reads only its own mail; the one shared setting it writes (Someone Else on, a second gag) is the same for every test.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
+    "acceptance/upgradeReturnRoute.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test prepares its own accounts with unique addresses in the stack's own database, buys with its own sessions, and reads only its own mail; the one shared setting it writes (Someone Else on, a second gag) is the same for every test.",
+      "jobs": [
+        "acceptance-purchase"
       ]
     },
     "acceptance/verifyLinkSignsIn.spec.ts": {

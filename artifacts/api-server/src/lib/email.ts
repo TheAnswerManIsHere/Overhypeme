@@ -122,7 +122,9 @@ export interface EmailTransport {
  * the harness (or the reverse).
  *
  * The harness install happens only through `installEmailTransportForTestHarness`,
- * which only `src/testing/productionModeLauncher.ts` calls: the deployment
+ * which only `src/testing/productionModeLauncher.ts` and the acceptance
+ * launcher's purchase controls (`src/testing/acceptance/purchaseControls.ts`)
+ * call: the deployment
  * entrypoint (`index.ts`) has no path to it, and `testHarnessIsolation.test.ts`
  * fails if any other module references the installer.
  */
