@@ -107,8 +107,16 @@ for (const form of forms) {
     await obligation("PI-10", () => comesBackAsTyped(page, form));
   });
 }
-// These two are kept for a day already, so on their own they can come back before the item is built. Each is
-// one test with the part of PI-10 that cannot.
+// These two are kept for a day already, so on their own they can come back before the item is built, which a pending
+// item may not hold. Each shares a test with a part of PI-10 that cannot, as a member of its own; both always run.
+/** Runs every part to its end whatever becomes of the others, and fails if any failed, saying which. */
+async function eachToItsEnd(parts: Record<string, () => Promise<void>>): Promise<void> {
+  const failed: string[] = [];
+  for (const [name, part] of Object.entries(parts)) {
+    try { await part(); } catch (err) { failed.push(`${name}: ${err instanceof Error ? err.message : String(err)}`); }
+  }
+  if (failed.length) throw new Error(failed.join("\n\n"));
+}
 const aFact: Form = {
   name: "a fact being written", at: "/submit",
   type: async (p) => { await p.locator("textarea").first().fill("Casey once parallel parked a train, twice."); },
@@ -152,6 +160,8 @@ test("a counter-notice is as typed after buying, and another notice's link does 
 
 test("a comment comes back as typed, on a fact's page and on its card far down the Facts page", async ({ browser }) => {
   test.setTimeout(120_000);
+  const { page: factPage } = await member(browser, "form", { legendary: false });
+  await typeInto(factPage, aComment);
   const { page } = await member(browser, "card");
   await page.goto("/discover");
   await page.getByRole("button", { name: /load more/i }).click();
@@ -160,21 +170,24 @@ test("a comment comes back as typed, on a fact's page and on its card far down t
   const fact = (await card.getAttribute("data-fact-id"))!;
   await card.locator("[aria-expanded]").first().click();
   await card.getByPlaceholder("Add a comment…").fill("From the far end of the list.");
-  await obligation("PI-10", async () => {
-    await headerBalance(page);
-    await page.reload(); // nothing the page held in memory survives
-    await buy(page, "pack");
-    await back(page, "/discover");
-    const again = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${fact}"]`);
-    await expect(again.getByPlaceholder("Add a comment…")).toHaveValue("From the far end of the list.", SOON);
-    await expect(again.getByPlaceholder("Add a comment…")).toBeInViewport(SOON);
-    await typeInto(page, aComment);
-    await comesBackAsTyped(page, aComment);
-  });
+  await obligation("PI-10", () => eachToItsEnd({
+    "on the fact's page": () => comesBackAsTyped(factPage, aComment),
+    "on its card": async () => {
+      await headerBalance(page);
+      await page.reload(); // nothing the page held in memory survives
+      await buy(page, "pack");
+      await back(page, "/discover");
+      const again = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${fact}"]`);
+      await expect(again.getByPlaceholder("Add a comment…")).toHaveValue("From the far end of the list.", SOON);
+      await expect(again.getByPlaceholder("Add a comment…")).toBeInViewport(SOON);
+    },
+  }));
 });
 
 test("a fact being written comes back as typed, and one taken back from the preview on its new words, not the old preview", async ({ browser }) => {
   test.setTimeout(120_000);
+  const { page: writing } = await member(browser, "form", { legendary: false });
+  await typeInto(writing, aFact);
   const { page } = await member(browser, "preview");
   await page.route("**/api/ai/tokenize-fact", (r) => r.fulfill({ json: { template: "{NAME} once parked a train." } }));
   await page.goto("/submit");
@@ -182,15 +195,16 @@ test("a fact being written comes back as typed, and one taken back from the prev
   await page.locator('button[type="submit"], button').filter({ hasText: /preview|next|continue|convert/i }).first().click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.locator("textarea").first().fill("Casey once parked two trains.");
-  await obligation("PI-10", async () => {
-    await footer(page);
-    await goBack(page);
-    await back(page, "/submit");
-    await expect(page.locator("textarea").first()).toHaveValue("Casey once parked two trains.", SOON);
-    await expect(id(page, "submit-fact")).toHaveCount(0);
-    await typeInto(page, aFact);
-    await comesBackAsTyped(page, aFact);
-  });
+  await obligation("PI-10", () => eachToItsEnd({
+    "being written": () => comesBackAsTyped(writing, aFact),
+    "taken back from the preview": async () => {
+      await footer(page);
+      await goBack(page);
+      await back(page, "/submit");
+      await expect(page.locator("textarea").first()).toHaveValue("Casey once parked two trains.", SOON);
+      await expect(id(page, "submit-fact")).toHaveCount(0);
+    },
+  }));
 });
 
 test("when the browser will not keep their work, the member is asked before leaving", async ({ browser }) => {
