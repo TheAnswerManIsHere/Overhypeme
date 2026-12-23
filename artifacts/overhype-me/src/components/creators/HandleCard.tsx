@@ -36,8 +36,8 @@ export function HandleCard() {
   const status = useHandleStatus(typed, current, value !== null);
   // The handle is its own save unit on Profile (plan PLAN_PROFILE_REDESIGN.md).
   useReportUnsaved("your handle", value !== null && (sentHandle !== null ? value !== sentHandle : value !== current), true);
-  // Typing comes back after Pricing (PLAN_UPGRADE_RETURN.md).
-  useWriting<string | null>({ form: "profile.handle", value, ready: current !== null, isEmpty: (v) => v === null || v === current, onRestore: setValue });
+  // Typing comes back after Pricing (PLAN_UPGRADE_RETURN.md), the handle put back while a change to it runs included.
+  useWriting<string | null>({ form: "profile.handle", value, ready: current !== null, isEmpty: (v) => v === null || (v === current && sentHandle === null), onRestore: setValue });
   if (!mine.data || !current) return null;
   const { changesLeft, nextChangeAt } = mine.data;
 
@@ -52,6 +52,8 @@ export function HandleCard() {
       setValue((v) => (v === sent ? null : v));
       toast({ title: `Your handle is now @${next.handle}`, description: `Links to @${current} keep working for 30 days.` });
     } catch (err) {
+      // Nothing changed, so the handle typed back is the handle: nothing is unsaved.
+      setValue((v) => (v === current ? null : v));
       toast({ title: failureCopy(err, HANDLE_CHANGE_FAILED), variant: "destructive" });
     } finally {
       setSaving(false);

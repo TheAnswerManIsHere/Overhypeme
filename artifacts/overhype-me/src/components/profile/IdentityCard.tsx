@@ -86,8 +86,8 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
 
   const dirty = changed(drafts, saved, normalise);
   useReportUnsaved("your name and pronouns", dirty.length > 0 || movedOffSent(drafts, inFlight).length > 0, true);
-  // Typing comes back after Pricing (PLAN_UPGRADE_RETURN.md); a field since saved to the same is clean again.
-  useWriting<Drafts<Field>>({ form: "profile.names", value: drafts, isEmpty: (d) => changed(d, saved, normalise).length === 0, onRestore: setDrafts });
+  // Typing comes back after Pricing (PLAN_UPGRADE_RETURN.md); a field since saved to the same is clean again, but one put back while its save runs is newer than that save.
+  useWriting<Drafts<Field>>({ form: "profile.names", value: drafts, isEmpty: (d) => changed(d, saved, normalise).length === 0 && movedOffSent(d, inFlight).length === 0, onRestore: setDrafts });
 
   async function save() {
     if (dirty.length === 0 || saving) return;
