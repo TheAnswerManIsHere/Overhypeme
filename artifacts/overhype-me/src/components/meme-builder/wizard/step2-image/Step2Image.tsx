@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import type { AspectRatio, MemeTextOptions, MyImageSource, ViewerContext } from "../../types";
 import {
@@ -58,6 +58,8 @@ interface Props {
   dispatch: (action: WizardAction) => void;
   /** The state was brought back from a draft, so its background may have gone since. */
   restored?: boolean;
+  /** The meme is being sent; what it answers is called once it is made, even if the member has left. */
+  onSending: () => () => void;
   /** Notify parent (wizard) when the save succeeds. */
   onSaved: (result: { memeId: string; permalinkUrl: string }) => void;
   /** Notify parent when the user requests signup (anonymous taps "Your photo"). */
@@ -90,6 +92,7 @@ export function Step2Image({
   state,
   dispatch,
   restored = false,
+  onSending,
   onSaved,
   onRequestSignup,
 }: Props) {
@@ -148,6 +151,8 @@ export function Step2Image({
   );
   // The picker's own first pick, until the member chooses one.
   const [photoIsDefault, setPhotoIsDefault] = useState(state.sourceIsDefault ?? false);
+  // The background they chose has gone: nothing is picked for them until they choose.
+  const [chosenGone, setChosenGone] = useState(state.sourceGone ?? false);
   // One of the member's own AI pictures, when it is the background (launch Phase 7).
   const [aiPicture, setAiPicture] = useState<{ aiImageId: number; imageUrl: string } | null>(
     state.source?.kind === "ai-picture" ? { aiImageId: state.source.aiImageId, imageUrl: state.source.imageUrl } : null,
@@ -171,6 +176,7 @@ export function Step2Image({
     () => aiPicture ? { kind: "ai-picture", ...aiPicture } : selfUploadImage ? { kind: "self-upload", image: selfUploadImage } : undefined,
     [aiPicture, selfUploadImage],
   );
+  const sourceGone = chosenGone && !source;
   // Every choice, into the wizard's state, which keeps it as the draft.
   const chosenSplit = splitIndex === defaultSplitIndex ? undefined : splitIndex;
   useEffect(() => {
@@ -180,8 +186,9 @@ export function Step2Image({
       ...(offersWho ? { captionWho: who, friendName, friendPronouns } : {}),
       source,
       sourceIsDefault: !aiPicture && photoIsDefault,
+      sourceGone,
     } });
-  }, [aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab, chosenSplit, offersWho, who, friendName, friendPronouns, source, aiPicture, photoIsDefault, dispatch]);
+  }, [aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab, chosenSplit, offersWho, who, friendName, friendPronouns, source, sourceGone, aiPicture, photoIsDefault, dispatch]);
 
   // Task #507: previously this auto-picked `kind:"primary"` as the implicit
   // default. The profile photo is now just a tagged library entry, so the
@@ -231,6 +238,7 @@ export function Step2Image({
     setAiPicture(null);
     setSelfUploadImage(next);
     setPhotoIsDefault(false);
+    setChosenGone(false);
   };
   // The picker's own default pick never replaces an AI picture already used as the background.
   const handleSelfUploadImageAutoSelect = (next: MyImageSource) => {
@@ -241,12 +249,15 @@ export function Step2Image({
   const [broughtBack] = useState(restored ? backgroundUrl : null);
   useStillThere(broughtBack, () => {
     if (backgroundUrl !== broughtBack) return;
+    setChosenGone(!!aiPicture || !photoIsDefault);
     setAiPicture(null);
     setSelfUploadImage(null);
   });
   // Back at the control they left by.
   useReturnSpot(true);
 
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const save = async () => {
     // The create request carries the visitor's name and pronouns, so it goes
     // only from a resolved, signed-in session (#724). A selected photo is not
@@ -258,6 +269,7 @@ export function Step2Image({
     setSaving(true);
     setSaveError(null);
     setSaveFailure(null);
+    const made = onSending();
     try {
       const payload = buildSaveMemePayload({
         state: {
@@ -299,6 +311,9 @@ export function Step2Image({
       }
       const body = (await res.json()) as SaveMemeResponse;
       track("meme_made");
+      made();
+      // Left since: they are not brought back for it.
+      if (!mounted.current) return;
       setSaving(false);
       onSaved({
         memeId: String(body.memeId),
@@ -385,7 +400,7 @@ export function Step2Image({
               factId={factId}
               selected={selfUploadImage}
               onSelect={handleSelfUploadImageSelect}
-              onAutoSelect={handleSelfUploadImageAutoSelect}
+              onAutoSelect={sourceGone ? null : handleSelfUploadImageAutoSelect}
               initialTab={photoTab}
               onTabChange={setPhotoTab}
             />
@@ -395,7 +410,7 @@ export function Step2Image({
               <AiPictureSelector
                 factId={factId}
                 selectedAiImageId={aiPicture?.aiImageId ?? null}
-                onPicture={setAiPicture}
+                onPicture={(p) => { setAiPicture(p); setChosenGone(false); }}
               />
             </div>
           )}

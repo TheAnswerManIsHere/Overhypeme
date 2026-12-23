@@ -58,10 +58,14 @@
   change, per account and fact, each piece of work as its own draft
   (`artifacts/overhype-me/src/lib/makingDrafts.ts`), so two tabs never
   overwrite each other. A tab with none of its own opens the newest, which stays
-  the other tab's, reopened or not: the first change here starts a draft of its
-  own, and an Overhype begun that way needs its own permission tick (MNC-4). A
-  page nobody has changed keeps nothing, and what the page picks by itself is
-  never a change. An Overhype's
+  the other tab's, reopened or not, and is never written to: the first change
+  here, or a link that names something else, starts a draft of its own, and an
+  Overhype begun that way needs its own permission tick (MNC-4). A save replaces
+  only the version its page last saw. An answer belongs to its request, not to
+  the screen: it finishes the drafts that carry the request, wherever they are,
+  and work changed since keeps its changes. A page nobody has changed keeps
+  nothing, what the page picks by itself is never a change, and a chosen photo
+  that has gone is asked for, never replaced by a pick. An Overhype's
   permission tick is kept with the photo, name, kind and wording it was given
   for and holds only while all four match, and a request whose answer never came
   is kept whole, so it can only be sent again as itself

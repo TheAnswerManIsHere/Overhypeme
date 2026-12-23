@@ -6,7 +6,8 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { registerWork } from "@/lib/leavingWork";
-import { finishDraft, isKept, openDraft, saveDraft } from "@/lib/makingDrafts";
+import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
+import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { clearPictureHandoff, isMemeWork, readPictureHandoff, type MemeDraft, type PictureHandoff } from "./wizardStorage";
 
 export interface WizardRuntimeState extends MemeDraft {
@@ -51,9 +52,9 @@ function draftOf(state: WizardRuntimeState): MemeDraft {
 /** What the member has chosen, with the builder's defaults filled in, so that opening a meme and changing it can be told apart. */
 function choicesOf(d: MemeDraft): string {
   return JSON.stringify([
-    d.sourceIsDefault ? null : d.source ?? null, d.aspectRatio ?? "landscape", d.framingOffset ?? { x: 0, y: 0 }, d.captionWho ?? "me",
-    d.friendName ?? "", d.friendPronouns ?? null, d.textOptions ?? {}, d.isPublic ?? true, d.includeWatermark ?? true, d.splitIndex ?? null,
-    d.pickerTab ?? "photos", d.photoTab ?? "library",
+    d.sourceIsDefault ? null : d.source ?? null, d.sourceGone ?? false, d.aspectRatio ?? "landscape", d.framingOffset ?? { x: 0, y: 0 }, d.captionWho ?? "me",
+    d.friendName ?? "", d.friendPronouns ?? FRIEND_PRONOUNS_DEFAULT, d.textOptions ?? {}, d.isPublic ?? true, d.includeWatermark ?? true, d.splitIndex ?? null,
+    d.pickerTab ?? (d.source?.kind === "ai-picture" ? "overhypes" : "photos"), d.photoTab ?? "library",
   ]);
 }
 
@@ -68,8 +69,8 @@ export interface UseWizardStateArgs {
 export interface UseWizardStateReturn {
   state: WizardRuntimeState;
   dispatch: React.Dispatch<WizardAction>;
-  /** The meme is made: this draft, and only this one, is finished with. */
-  finish: () => void;
+  /** Called as the meme is sent; answers what to call once it is made, which finishes what was sent. Changes made meanwhile are kept. */
+  sending: () => () => void;
   /** The background was brought back with a draft, so it may have gone since. */
   restored: boolean;
 }
@@ -100,8 +101,12 @@ export function useWizardState({ factId, userId, initialName, initialPronouns }:
         // Changed here, so it is another meme: the one opened stays the other tab's.
         borrowed.current = null;
         draftId.current = null;
-      } else if (!leaving || (draftId.current && isKept("meme", userId, factId, draftId.current))) {
+      } else if (!leaving || readDraft("meme", userId, factId, draftId.current!)) {
         return true;
+      } else {
+        // That tab has finished it: kept here as this one's.
+        borrowed.current = null;
+        draftId.current = null;
       }
     }
     if (!isMemeWork(draft)) { finishDraft("meme", userId, factId, draftId.current); draftId.current = null; return true; }
@@ -119,9 +124,11 @@ export function useWizardState({ factId, userId, initialName, initialPronouns }:
   // so a reload restores it as it stands.
   useEffect(() => { clearPictureHandoff(factId); }, [factId]);
 
-  const finish = useCallback(() => {
-    if (userId) finishDraft("meme", userId, factId, draftId.current);
+  const sending = useCallback(() => {
+    const id = draftId.current;
+    const sent = choicesOf(draftOf(latest.current));
+    return () => { if (userId) finishDraft<MemeDraft>("meme", userId, factId, id, (d) => choicesOf(d) === sent); };
   }, [userId, factId]);
 
-  return { state, dispatch, finish, restored: begun.restored };
+  return { state, dispatch, sending, restored: begun.restored };
 }

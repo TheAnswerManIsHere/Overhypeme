@@ -43,16 +43,18 @@ describe("unfinished work", () => {
     expect((await openTab()).open()).toMatchObject({ data: "Bo", own: false });
   });
 
-  it("two tabs that opened the same work part ways as soon as both change it", async () => {
+  it("a save or a finish never reaches work changed since this page saw it, by its own tab or another", async () => {
     const one = await openTab();
     const id = one.save(null, "start")!;
     const two = await openTab();
-    expect(two.open()?.id).toBe(id);
-    expect(two.save(id, "two's")).toBe(id);
-    const parted = one.save(id, "one's");
+    two.open();
+    expect(one.save(id, "one's, later")).toBe(id);
+    two.finish(id);
+    expect(one.open()?.data).toBe("one's, later");
+    const parted = two.save(id, "two's");
     expect(parted).not.toBe(id);
-    expect(one.open()?.data).toBe("one's");
-    expect(two.open()?.data).toBe("two's");
+    expect(one.open()?.data).toBe("one's, later");
+    expect(two.open()).toEqual({ id: parted, data: "two's", own: true });
   });
 
   it("work opened from another tab stays that tab's, reopened or not, until this one keeps some of its own", async () => {
@@ -96,6 +98,11 @@ describe("unfinished work", () => {
     two.save(id, "two's");
     one.finish(id);
     expect(two.open()?.data).toBe("two's");
+    // Or as told apart by what it holds, whoever saved it last.
+    two.here((d) => d.finishDraft<string>("overhype", "a", "1", id, (data) => data === "start"));
+    expect(two.open()?.data).toBe("two's");
+    one.here((d) => d.finishDraft<string>("overhype", "a", "1", id, (data) => data === "two's"));
+    expect(two.open()).toBeNull();
   });
 
   it("says when the browser refuses, and reads what is not a draft as none", async () => {

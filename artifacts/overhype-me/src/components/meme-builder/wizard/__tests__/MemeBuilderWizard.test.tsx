@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemeBuilderWizard } from "../MemeBuilderWizard";
 import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
@@ -435,6 +435,54 @@ describe("MemeBuilderWizard", () => {
       expect(memeBodies[0]!.isPublic).toBe(true);
       await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
+    });
+
+    it("a meme changed while it is being saved keeps the changes; the one it was opened from goes only if it is as it was sent", async () => {
+      for (const theirs of ["own", "another tab's", "another tab's, changed since"]) {
+        localStorage.clear(); sessionStorage.clear(); memeBodies = [];
+        window.history.pushState({}, "", "/");
+        let answer!: () => void;
+        const plain = fetch;
+        const id = keepDraft({ source: PHOTO })!;
+        if (theirs !== "own") sessionStorage.clear();
+        vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (init?.method === "POST") await new Promise<void>((done) => { answer = done; }); return plain(url, init); }));
+        const { unmount } = renderWizard({ viewerContext: VIEWER });
+        const button = await screen.findByRole("button", { name: "Make my meme" }, S2) as HTMLButtonElement;
+        await waitFor(() => expect(button.disabled).toBe(false), S2);
+        fireEvent.click(button);
+        await waitFor(() => expect(answer).toBeTruthy(), S2);
+        if (theirs.endsWith("since")) saveDraft("meme", "user-1", "fact-42", id, { source: PHOTO, aspectRatio: "portrait" });
+        else fireEvent.click(screen.getByTestId("aspect-square"));
+        await waitFor(() => expect(storedDraft().aspectRatio, theirs).toBe(theirs.endsWith("since") ? "portrait" : "square"), S2);
+        await act(async () => answer());
+        await waitFor(() => expect(window.location.pathname, theirs).toBe(PERMALINK), S2);
+        const left = Object.entries(localStorage).filter(([k]) => k.startsWith("overhype.making.draft")).map(([, v]) => JSON.parse(v as string).data.aspectRatio);
+        expect(left, theirs).toEqual([theirs.endsWith("since") ? "portrait" : "square"]);
+        unmount();
+        vi.stubGlobal("fetch", plain);
+      }
+    });
+
+    it("a background that has gone is asked for, a photo or an Overhype, on every visit, and none is picked", async () => {
+      uploads = [{ objectPath: "/objects/uploads/555.jpg", width: 1200, height: 800, isLowRes: false, fileSizeBytes: 1000, createdAt: "2026-01-01T00:00:00Z", transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false }];
+      const plain = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (init?.method === "HEAD" ? { ok: false, status: 404 } as Response : plain(url, init))));
+      for (const source of [PHOTO, { kind: "ai-picture", aiImageId: 5, imageUrl: "/gone.jpg" }] as const) {
+        localStorage.clear(); sessionStorage.clear();
+        keepDraft({ source, aspectRatio: "square" });
+        for (const visit of ["first", "second"]) {
+          const { unmount } = renderWizard({ viewerContext: VIEWER });
+          await waitFor(() => expect(storedDraft(), visit).toMatchObject({ sourceGone: true, aspectRatio: "square" }), S2);
+          await waitFor(() => expect(document.querySelector('img[src*="555.jpg"]')).toBeTruthy(), S2);
+          await new Promise((done) => setTimeout(done, 100));
+          expect(storedDraft().source, visit).toBeUndefined();
+          expect((screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement).disabled).toBe(true);
+          unmount();
+        }
+      }
+      renderWizard({ viewerContext: VIEWER });
+      fireEvent.click((await waitFor(() => document.querySelector('img[src*="555.jpg"]')!.closest("button")!, S2)));
+      await waitFor(() => expect(storedDraft().source).toMatchObject({ image: { objectPath: "/objects/uploads/555.jpg" } }), S2);
     });
 
     it("a made meme does not come back, and another unfinished on the same fact does", async () => {

@@ -7,18 +7,17 @@ export type MakingKind = "overhype" | "meme";
 /** How long unfinished work is kept after its last change: the time the server holds a friend's new photo. */
 export const DRAFT_MS = 24 * 60 * 60 * 1000;
 /** A change of shape discards older drafts. */
-const VERSION = 1;
+const VERSION = 2;
 
 const DRAFTS = "overhype.making.draft.";
 const OURS = "overhype.making.ours.";
 
-interface Stored { version: number; savedAt: number; writer: string; data: unknown }
+/** `mark`: a new one at every save, so that a page can tell whether a draft is still as it last saw it. */
+interface Stored { version: number; savedAt: number; mark: string; data: unknown }
 /** `own`: this tab wrote it, or came back from a purchase made from it; otherwise it is the newest, and may still be open elsewhere, however often this tab has opened it. */
 export interface OpenDraft<T> { id: string; data: T; own: boolean }
 
-/** This page's own mark: how a page notices another tab writing to the draft it opened. */
-const writer = newId();
-/** Whose mark each draft carried when this page last read or wrote it. */
+/** The mark each draft carried when this page last read or wrote it. */
 const seen = new Map<string, string>();
 /** Finished here: a late change must not bring one back. */
 const finished = new Set<string>();
@@ -34,7 +33,7 @@ const oursKey = (kind: MakingKind, userId: string, factId: string) => OURS + pla
 function readStored(key: string): Stored | null {
   try {
     const s = JSON.parse(window.localStorage.getItem(key) ?? "null") as Partial<Stored> | null;
-    if (!s || s.version !== VERSION || typeof s.savedAt !== "number" || typeof s.writer !== "string") return null;
+    if (!s || s.version !== VERSION || typeof s.savedAt !== "number" || typeof s.mark !== "string") return null;
     return Date.now() - s.savedAt < DRAFT_MS ? (s as Stored) : null;
   } catch {
     return null;
@@ -69,6 +68,17 @@ function ours(kind: MakingKind, userId: string, factId: string): { id: string; o
   }
 }
 
+function write(key: string, data: unknown, savedAt = Date.now()): boolean {
+  const mark = newId();
+  try {
+    local().setItem(key, JSON.stringify({ version: VERSION, savedAt, mark, data } satisfies Stored));
+  } catch {
+    return false;
+  }
+  seen.set(key, mark);
+  return true;
+}
+
 function setOurs(kind: MakingKind, userId: string, factId: string, id: string, own: boolean): void {
   try { tab().setItem(oursKey(kind, userId, factId), own ? id : BORROWED + id); } catch { /* the newest is opened instead */ }
 }
@@ -82,23 +92,28 @@ export function openDraft<T>(kind: MakingKind, userId: string, factId: string): 
   const all = keysOf(local, prefix).map((key) => ({ key, id: key.slice(prefix.length), stored: readStored(key)! })).filter((d) => d.stored);
   const found = all.find((d) => d.id === mark?.id) ?? all.sort((a, b) => b.stored.savedAt - a.stored.savedAt)[0];
   if (!found) return null;
-  seen.set(found.key, found.stored.writer);
+  seen.set(found.key, found.stored.mark);
   const own = mark !== null && mark.own && mark.id === found.id;
   setOurs(kind, userId, factId, found.id, own);
   return { id: found.id, data: found.stored.data as T, own };
 }
 
-/** Whether a draft is still there: its own tab may have finished it. */
-export function isKept(kind: MakingKind, userId: string, factId: string, id: string): boolean {
-  return readStored(draftKey(kind, userId, factId, id)) !== null;
+/** A draft as it stands now, whichever tab last wrote it; null once it is finished. */
+export function readDraft<T>(kind: MakingKind, userId: string, factId: string, id: string): T | null {
+  return (readStored(draftKey(kind, userId, factId, id))?.data as T | undefined) ?? null;
+}
+
+/** Every draft of this account's on this fact. */
+export function draftIds(kind: MakingKind, userId: string, factId: string): string[] {
+  const prefix = DRAFTS + place(kind, userId, factId);
+  return keysOf(local, prefix).map((key) => key.slice(prefix.length));
 }
 
 /**
- * Keep the work as it stands. Answers the draft's id, which is a new one when
- * another tab has since written to the one given; null when the browser
- * refused to keep it. A finished draft is not brought back. Borrowed work saved
- * under its own id, unchanged, stays borrowed; to make it this tab's, save it
- * under none.
+ * Keep the work as it stands, as this tab's own. Answers the draft's id, which
+ * is a new one when the one given is no longer as this page last saw it; null
+ * when the browser refused to keep it. A finished draft is not brought back.
+ * Another tab's work is never saved to: a change to it is saved under no id.
  */
 export function saveDraft(kind: MakingKind, userId: string, factId: string, id: string | null, data: unknown): string | null {
   if (id && finished.has(id)) return id;
@@ -106,29 +121,30 @@ export function saveDraft(kind: MakingKind, userId: string, factId: string, id: 
   if (id) {
     const key = draftKey(kind, userId, factId, id);
     const there = readStored(key);
-    if (there && there.writer !== writer && there.writer !== seen.get(key)) use = newId();
+    if (there && there.mark !== seen.get(key)) use = newId();
   }
-  const key = draftKey(kind, userId, factId, use);
-  try {
-    local().setItem(key, JSON.stringify({ version: VERSION, savedAt: Date.now(), writer, data } satisfies Stored));
-  } catch {
-    return null;
-  }
-  seen.set(key, writer);
-  const mark = ours(kind, userId, factId);
-  setOurs(kind, userId, factId, use, !(mark && !mark.own && mark.id === use));
+  if (!write(draftKey(kind, userId, factId, use), data)) return null;
+  setOurs(kind, userId, factId, use, true);
   return use;
 }
 
-/** The work is made, or let go of: only its own draft goes. */
-export function finishDraft(kind: MakingKind, userId: string, factId: string, id: string | null): void {
+/** The work is made, or let go of: only its own draft goes, and only as `made` answers for it, or as this page last saw it. */
+export function finishDraft<T>(kind: MakingKind, userId: string, factId: string, id: string | null, made?: (data: T) => boolean): void {
   if (!id) return;
-  finished.add(id);
   const key = draftKey(kind, userId, factId, id);
-  // Changed in another tab since this one last had it: that work is the other tab's, and stays.
+  // Changed since: that work is not finished, and stays.
   const there = readStored(key);
-  if (!there || there.writer === writer || there.writer === seen.get(key)) drop(local, key);
+  if (there && !(made ? made(there.data as T) : there.mark === seen.get(key))) return;
+  finished.add(id);
+  drop(local, key);
   if (ours(kind, userId, factId)?.id === id) drop(tab, oursKey(kind, userId, factId));
+}
+
+/** Changes a draft where it is, whoever's it is: its own page may go on from it only if it is this one. */
+export function amendDraft<T>(kind: MakingKind, userId: string, factId: string, id: string, change: (data: T) => T): void {
+  const key = draftKey(kind, userId, factId, id);
+  const there = readStored(key);
+  if (there) write(key, change(there.data as T), there.savedAt);
 }
 
 /** Which draft is whose in this tab, for a purchase that may finish in another one. */

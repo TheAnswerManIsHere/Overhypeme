@@ -27,6 +27,8 @@ export interface MemeDraft {
   source?: MemeSource;
   /** The background was the picker's own first pick, not a choice. */
   sourceIsDefault?: boolean;
+  /** The background they chose has gone: only they may choose another. */
+  sourceGone?: boolean;
   aspectRatio?: AspectRatio;
   framingOffset?: FramingOffset;
   /** Whose name the caption carries, as chosen: a friend not yet named is still Someone Else. */
@@ -50,7 +52,7 @@ export interface MemeDraft {
 
 /** Whether a member has made any choice on it. */
 export function isMemeWork(d: MemeDraft): boolean {
-  return (!!d.source && !d.sourceIsDefault)
+  return (!!d.source && !d.sourceIsDefault) || !!d.sourceGone
     || (d.aspectRatio ?? "landscape") !== "landscape"
     || !!d.framingOffset && (d.framingOffset.x !== 0 || d.framingOffset.y !== 0)
     || d.captionWho === "someone" || !!d.friendName
