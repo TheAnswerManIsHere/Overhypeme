@@ -1062,7 +1062,7 @@ jobs:
       - name: Run the AI spending acceptance tests
         if: matrix.spend
         run: |
-          PWTEST_SHARD_WEIGHTS=10:15 E2E_BASE_URL=http://localhost:5180 E2E_SPEND_CONTROL_DIR=/tmp/spend-controls \
+          PWTEST_SHARD_WEIGHTS=14:26 E2E_BASE_URL=http://localhost:5180 E2E_SPEND_CONTROL_DIR=/tmp/spend-controls \
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-spend --fully-parallel --shard=${{ matrix.spend }}
 
