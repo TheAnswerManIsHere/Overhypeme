@@ -138,6 +138,13 @@
         "acceptance-drawing-show"
       ]
     },
+    "acceptance/heicFraming.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test prepares its own member with a unique address and changes only that member's photos and counters. Its tests stay in order on one worker, because the server makes only two HEICs ready at a time.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/makingPages.spec.ts": {
       "lane": "parallel",
       "reason": "Every fact, photo and gag is the page's own stub; the account it signs in as is its worker's, and it changes nothing of it.",
