@@ -8,6 +8,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import CounterNotice, { tokenFromHash, COUNTER_MISTAKE, COUNTER_JURISDICTION, COUNTER_SERVICE } from "./CounterNotice";
 
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+
 vi.mock("wouter", () => ({
   Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
 }));

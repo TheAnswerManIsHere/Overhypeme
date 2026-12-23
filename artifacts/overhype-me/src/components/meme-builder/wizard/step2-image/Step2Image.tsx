@@ -397,6 +397,7 @@ export function Step2Image({
           </div>
           <div hidden={pickerTab !== "photos"} role="tabpanel" data-spot="photo">
             <SelfUploadSourcePanel
+              factId={factId}
               selected={selfUploadImage}
               onSelect={handleSelfUploadImageSelect}
               onAutoSelect={sourceGone ? null : handleSelfUploadImageAutoSelect}

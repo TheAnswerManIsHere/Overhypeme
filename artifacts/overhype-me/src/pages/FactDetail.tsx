@@ -14,6 +14,8 @@ import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useWriter } from "@/hooks/use-writer";
+import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { AdSlot } from "@/components/AdSlot";
@@ -74,7 +76,13 @@ async function fetchMemes(factId: number, visibility: "community" | "my-public" 
   return res.json() as Promise<{ memes: MemeItem[] }>;
 }
 
+/** Each fact opens afresh: going straight from one to another never carries a comment, a half-made picture or a photo across. */
 export default function FactDetail() {
+  const [, params] = useRoute("/facts/:id/:sub?");
+  return <FactPage key={params?.id} />;
+}
+
+function FactPage() {
   const [, params] = useRoute("/facts/:id/:sub?");
   // An address that is not a whole number is malformed, never fetched (Phase 17, increment 2).
   const addressOk = /^[1-9]\d{0,15}$/.test(params?.id ?? "");
@@ -95,6 +103,8 @@ export default function FactDetail() {
   const shareOnArrival = search.get("share") === "1";
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
+  const writer = useWriter();
+  const comments = useFactExpansion();
   // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
   const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
 
@@ -115,7 +125,14 @@ export default function FactDetail() {
     setLocation(signupHrefFrom(`${location}${searchString ? `?${searchString}` : ""}`), { replace: true });
   }, [authLoading, isAuthenticated, isMemeRoute, isPictureRoute, isOldPictureRoute, location, searchString, setLocation, factLoading, fact?.canOverhype]);
 
-  const [galleryTab, setGalleryTab] = useState<"community" | "mine">("community");
+  // In the address, as the Library's tabs are, so coming back opens the tab they were on.
+  const galleryTab: "community" | "mine" = isAuthenticated && new URLSearchParams(searchString).get("gallery") === "mine" ? "mine" : "community";
+  const setGalleryTab = (tab: "community" | "mine") => {
+    const params = new URLSearchParams(window.location.search);
+    if (tab === "mine") params.set("gallery", "mine"); else params.delete("gallery");
+    const query = params.toString();
+    setLocation(`${window.location.pathname}${query ? `?${query}` : ""}`, { replace: true });
+  };
   const [memeSort, setMemeSort] = useState<MemeSort>("top");
   const [belowFoldMounted, setBelowFoldMounted] = useState(false);
   const queryClient = useQueryClient();
@@ -311,7 +328,7 @@ export default function FactDetail() {
               viewerContext={{
                 tier: roleToIdentity(role),
                 entitlements,
-                userId: user?.id,
+                userId: writer ?? undefined,
                 name: user?.displayName ?? undefined,
                 pronouns: (user as { pronouns?: string } | undefined)?.pronouns ?? pronouns ?? undefined,
                 hasLibraryImages: role !== "anonymous" && role !== "unregistered",
@@ -561,7 +578,7 @@ export default function FactDetail() {
         </div>
 
         {/* Comments — list first, composer at bottom (variant="detail") */}
-        <FactComments fact={fact} variant="detail" />
+        <FactComments fact={fact} variant="detail" draft={comments.getDraft(factId)} onDraftChange={(t) => comments.setDraft(factId, t)} />
 
         {/* Related facts — convert share-arrival traffic into session traffic */}
         {relatedFactsData?.facts && relatedFactsData.facts.length > 0 && (

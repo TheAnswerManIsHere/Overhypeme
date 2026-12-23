@@ -21,9 +21,12 @@
  *                                                             registration in that file
  *   { "none": "<one line>" }      why the section makes no claim about code.
  *
- * `docs/doc-coverage/coverage.lock.json` is tool-written by `docs:confirm`: for
- * each section, the hash of its text and of each declared source at its last
- * confirmation. A symbol or route is hashed over its own tokens as the compiler
+ * A `Lock` holds what each section was last confirmed at: the hash of its text
+ * and of each declared source. For agent documents it is
+ * `docs/doc-coverage/coverage.lock.json`; for help, admin help and legal it is
+ * worked out from the commit the branch left `main` at and the branch's own
+ * confirmation file (`doc-coverage-git.ts`), so no two pull requests write the
+ * same file (#1971). Both are tool-written by `docs:confirm`. A symbol or route is hashed over its own tokens as the compiler
  * parses them (comments and formatting do not count); a whole TypeScript file
  * over all its tokens; any other file over its bytes. Text inside a derived
  * region (`<!-- derived: … -->`) is left out of a section's text hash: the
@@ -32,7 +35,7 @@
  * `check:doc-coverage` fails when a section has no entry, an entry names no
  * section, a source is missing or ambiguous, or a section's text or sources
  * differ from its lock. `docs:confirm <doc#section>…` re-fingerprints exactly the
- * sections named — no wildcard, no "all" — and writes only the lock, so a legal
+ * sections named — no wildcard, no "all" — and writes nothing else, so a legal
  * confirmation leaves the legal bodies, their generated module and
  * `versions.lock.json` byte-identical.
  *

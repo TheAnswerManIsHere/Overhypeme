@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { scrollBehavior } from "@/lib/motion";
 import { HandleCard } from "@/components/creators/HandleCard";
 import { useAuth } from "@workspace/replit-auth-web";
+import { WritingElsewhereNote } from "@/components/upgrade/WritingElsewhereNote";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout/Layout";
 import { useGoToPricing } from "@/components/pricing/PricingLink";
@@ -405,6 +406,7 @@ export default function Profile() {
             </div>
           )}
         </header>
+        <WritingElsewhereNote />
 
         <ProfileGroup id={PROFILE_SECTIONS.you} title="You">
           {/* ── Identity-first card ─────────────────────────────────────
