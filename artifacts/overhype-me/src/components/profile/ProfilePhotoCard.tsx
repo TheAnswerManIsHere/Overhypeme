@@ -3,8 +3,9 @@
  * @subsystem accounts-auth
  */
 import { assertPhotoMeetsMinimum } from "@/lib/photo-size";
-import { USABLE_PHOTOS_LINE, isKnownUnusable } from "@/lib/usablePhotos";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useReadOn } from "@/hooks/use-read-on";
+import { USABLE_PHOTOS_LINE, isKnownUnusable, type StoredPhoto } from "@/lib/usablePhotos";
+import { useRef, useState, type ReactElement } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { Camera, Eraser, Loader2 } from "lucide-react";
@@ -66,13 +67,9 @@ function ProfilePhotoThumbnailPicker({
   busy: boolean;
   onPick: (objectPath: string) => void | Promise<void>;
 }) {
-  interface UploadRow {
+  interface UploadRow extends StoredPhoto {
     objectPath: string;
     isProfile: boolean;
-    width?: number;
-    height?: number;
-    /** The photo's stored Overhype photo check; an unusable one cannot be the profile photo (plan PLAN_PROFILE_PHOTO_CHECK.md). */
-    subjectCheck?: { state: string; subject?: string; reason?: string };
   }
   interface UploadsResponse {
     uploads: UploadRow[];
@@ -97,14 +94,8 @@ function ProfilePhotoThumbnailPicker({
   const isCurrentPhoto = (u: UploadRow) => u.isProfile || (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
   const shown = uploads.filter((u) => isCurrentPhoto(u) || !(isKnownUnusable(u) || refused.has(u.objectPath)));
   const choices = shown.filter((u) => !isCurrentPhoto(u)).length;
-  // A whole page can be left out: read on until `wanted` choices are listed, the
-  // list ends or a read fails (a failed one waits for a press).
-  const [wanted, setWanted] = useState(1);
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
-  const readingOn = hasNextPage && !isFetchNextPageError && choices < wanted;
-  useEffect(() => {
-    if (readingOn && !isFetchingNextPage) void fetchNextPage();
-  }, [readingOn, isFetchingNextPage, fetchNextPage]);
+  const { readingOn, showMore } = useReadOn({ listed: choices, hasMore: hasNextPage, loadingMore: isFetchingNextPage, moreFailed: isFetchNextPageError, loadMore: fetchNextPage });
   const needs = <p className="mt-2 text-xs text-muted-foreground" data-testid="usable-photos-line">{USABLE_PHOTOS_LINE}</p>;
   // Nothing to switch to: no row. One photo is enough when there is no picture:
   // a member who removed theirs can choose it again (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md).
@@ -144,7 +135,7 @@ function ProfilePhotoThumbnailPicker({
           <button
             type="button"
             data-testid="profile-picker-load-more"
-            onClick={() => { setWanted(choices + 1); void fetchNextPage(); }}
+            onClick={showMore}
             disabled={isFetchingNextPage}
             className="shrink-0 h-16 w-16 rounded-sm border-2 border-dashed border-border text-[9px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/70 disabled:opacity-50"
           >

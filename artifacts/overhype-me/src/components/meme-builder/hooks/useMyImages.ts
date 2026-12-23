@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { StoredPhoto } from "@/lib/usablePhotos";
 
-export interface MyImageRow {
+export interface MyImageRow extends StoredPhoto {
   objectPath: string;
   width: number;
   height: number;
@@ -14,8 +15,6 @@ export interface MyImageRow {
   transformParamsHash: string | null;
   /** True when this upload is the user's current profile photo. Task #507. */
   isProfile: boolean;
-  /** The photo's stored check, as the listing sends it (walk item W13). */
-  subjectCheck?: { state: string; subject?: string };
 }
 
 interface UploadsResponse {
@@ -101,9 +100,9 @@ export function useMyImages(opts: {
     };
   }, [enabled, reloadKey]);
 
-  const loadMore = () => {
-    const cursor = state.nextCursor;
-    if (!cursor || state.loadingMore) return;
+  const { nextCursor: cursor, loadingMore } = state;
+  const loadMore = useCallback(() => {
+    if (!cursor || loadingMore) return;
     const mine = generation.current;
     const current = () => generation.current === mine;
     setState((prev) => ({ ...prev, loadingMore: true, moreFailed: false }));
@@ -120,7 +119,7 @@ export function useMyImages(opts: {
         }));
       })
       .catch(() => { if (current()) setState((prev) => ({ ...prev, loadingMore: false, moreFailed: true })); });
-  };
+  }, [cursor, loadingMore]);
 
-  return { ...state, hasMore: !!state.nextCursor, loadMore };
+  return { ...state, hasMore: !!cursor, loadMore };
 }

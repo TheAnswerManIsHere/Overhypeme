@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { VoiceLine } from "@/components/VoiceLine";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { SelfUploadZone } from "./SelfUploadZone";
 import type { MyImageSource } from "../types";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { USABLE_PHOTOS_LINE, isOfferedForOverhype } from "@/lib/usablePhotos";
+import { useReadOn } from "@/hooks/use-read-on";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 
 interface Props {
@@ -68,19 +69,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
   const library = { ...allLibrary, rows: forAi ? candidates.filter((r) => isOfferedForOverhype(r) && !forAi.refused.has(r.objectPath)) : candidates };
   const leftOut = candidates.length - library.rows.length;
 
-  // Photos come a page at a time, and a whole page can be left out: read on until
-  // at least `wanted` are listed, the list ends or a read fails (a failed one
-  // waits for a press). A press for more asks for one more than is listed.
-  const [wanted, setWanted] = useState(1);
-  const readingOn = !!forAi && tab === "library" && !library.isLoading && !library.isError && library.hasMore && !library.moreFailed && library.rows.length < wanted;
-  const { loadingMore, loadMore } = allLibrary;
-  useEffect(() => {
-    if (readingOn && !loadingMore) loadMore();
-  }, [readingOn, loadingMore, loadMore]);
-  const showMore = () => {
-    setWanted(library.rows.length + 1);
-    library.loadMore();
-  };
+  const { readingOn, showMore } = useReadOn({ ...library, listed: library.rows.length, enabled: !!forAi && tab === "library" && !library.isLoading && !library.isError });
 
   // Auto-pick the first library image on tab activation so the preview lights
   // up immediately without an extra tap. The server already sorts the profile

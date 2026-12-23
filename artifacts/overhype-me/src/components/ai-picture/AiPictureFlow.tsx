@@ -289,7 +289,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   useEffect(() => {
     if (photoUnusable && uploadKey) setRefused((prev) => (prev.has(uploadKey) ? prev : new Set(prev).add(uploadKey)));
   }, [photoUnusable, uploadKey]);
-  const forAi = useMemo(() => ({ refused }), [refused]);
   const couldNotCheck = photoCheck.isError || check?.state === "failed" || check?.state === "unchecked";
   // The check reached this photo and could not open it: a retry will not help, another photo may (#1204).
   const cannotOpen = check?.state === "failed" && check.lasting === true;
@@ -631,7 +630,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   </div>
                 </div>
                 <MyImagePicker
-                  forAi={forAi}
+                  forAi={{ refused }}
                   selected={someoneStored}
                   onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
                   // Opening Upload new drops a stored photo and its check; their uploaded photo stays, shown in that tab (#1428).
@@ -650,7 +649,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               </>
             ) : (
               <MyImagePicker
-                forAi={forAi}
+                forAi={{ refused }}
                 selected={photo}
                 onSelect={setPhoto}
                 onAutoSelect={setPhoto}
