@@ -1,4 +1,7 @@
 /**
+ * @purpose The fact taxonomy itself: its enums, subtype map, schemas and versions, shared by the server and the admin pages.
+ * @subsystem taxonomy-enrichment
+ *
  * Overhype.me fact visual taxonomy — shared source of truth.
  *
  * Lives in @workspace/api-zod (zod-only, browser-safe) so both the API server

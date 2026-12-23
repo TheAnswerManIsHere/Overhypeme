@@ -74,10 +74,9 @@ interface LLMSettings {
 // OpenAI key. Mirrors `__setSuggestHashtagsForTest`. Always reset in an after().
 /**
  * A scope in which every utility LLM call submits once: the SDK's own retries
- * are off. The engine comparison runs its planner calls inside one, because it
- * reserves exactly the calls it permits and a retry is another priced call
- * (launch Phase 8 plan, "Comparison planner calls use an OpenAI client built
- * with `maxRetries: 0`"). Everything else keeps the SDK's defaults.
+ * are off, for a caller that counts or prices each call, since a retry is
+ * another one: a bulk taxonomy run (`factBulk.ts`) and comment screening
+ * (`comments/screening.ts`). Everything else keeps the SDK's defaults.
  */
 const noRetryScope = new AsyncLocalStorage<true>();
 export function withoutLlmRetries<T>(fn: () => Promise<T>): Promise<T> {
