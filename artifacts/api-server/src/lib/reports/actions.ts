@@ -308,7 +308,7 @@ async function materialOf(report: ContentReport): Promise<{ text?: string; paths
  * verifiably gone, null when it could not be read now.
  */
 async function pictureOf(report: ContentReport, paths: string[]): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
-  // A maxed Overhype's recorded version, never a stand-in for it (M6): the larger one, served at intake.
+  // The version recorded at intake, never another one in its place (M6, #2032): the larger one if it was maxed.
   const versions = recordedVersions(report);
   if (versions) return readVersion(new ObjectStorageService(), report.id, versions[0]!);
   const stored = await firstReadable(paths);

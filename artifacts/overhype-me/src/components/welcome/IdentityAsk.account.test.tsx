@@ -21,15 +21,15 @@ vi.mock("@/components/facts/hero/heroPictures", () => ({ useHeroPictures: () => 
 vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync }), useListFacts: () => ({ data: undefined }), getListFactsQueryKey: () => ["facts"] }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: signedIn, refreshUser, user: accountUser }) }));
 const dismissIdentitySheet = vi.fn();
-vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ shouldAsk: true }), dismissIdentitySheet: () => dismissIdentitySheet(), useIdentityRequest: () => null, clearIdentityRequest: () => {} }));
+vi.mock("@/hooks/use-identity-gate", () => ({ useAskSurface: () => "dialog", dismissIdentitySheet: () => dismissIdentitySheet() }));
 vi.mock("@/hooks/use-person-name", () => ({
   usePersonName: () => ({ ...browser, setName, setPronouns }),
 }));
 
-import { WelcomeModal } from "./WelcomeModal";
+import { IdentityAsk } from "./IdentityAsk";
 
 async function openAndSave() {
-  render(<WelcomeModal />);
+  render(<IdentityAsk />);
   const save = (await screen.findAllByTestId("identity-save", {}, { timeout: 2000 }))[0]!;
   fireEvent.click(save);
 }
@@ -84,6 +84,17 @@ describe("the welcome sheet keeps what the account already holds", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { displayName: "David", pronouns: "she/her" } }));
   });
 
+  it("a nameless account keeps its pronouns in a browser that holds nothing, whatever name is typed", async () => {
+    accountUser = { displayName: null, pronouns: "they/them" };
+    browser = { name: "", pronouns: "he/him", pronounsSupplied: false };
+    mutateAsync.mockResolvedValue({});
+    refreshUser.mockResolvedValue(true);
+    render(<IdentityAsk />);
+    fireEvent.change((await screen.findAllByTestId("identity-name-input", {}, { timeout: 2000 }))[0]!, { target: { value: "Andrew" } });
+    fireEvent.click(screen.getByTestId("identity-save"));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ data: { displayName: "Andrew", pronouns: "they/them" } }));
+  });
+
   it("an account missing pronouns keeps its own name, not this browser's", async () => {
     accountUser = { displayName: "Raena Franklin", pronouns: null };
     browser = { name: "David", pronouns: "he/him", pronounsSupplied: true };
@@ -108,7 +119,7 @@ describe("closing the sheet (#1557)", () => {
     it(`${how} closes it without saving anything, signed in or out, even with a name typed`, async () => {
       for (const who of [true, false]) {
         signedIn = who;
-        const { unmount } = render(<WelcomeModal />);
+        const { unmount } = render(<IdentityAsk />);
         const input = (await screen.findAllByTestId("identity-name-input", {}, { timeout: 2000 }))[0]! as HTMLInputElement;
         fireEvent.change(input, { target: { value: "Someone Typed" } });
         if (how === "the ×") fireEvent.click(screen.getAllByTestId("identity-close")[0]!);

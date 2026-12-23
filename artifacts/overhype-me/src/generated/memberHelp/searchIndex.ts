@@ -32,7 +32,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "how-do-i-see-facts-about-one-topic",
     "sectionTitle": "How do I see facts about one topic?",
-    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts containing those words, on whichever tab you're on. Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs. On a phone, tap # Tags to show them. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more."
+    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts with those words in them or in their hashtags, on whichever tab you're on. Or tap a hashtag on a fact card to show only facts with that hashtag. It then shows under the filter box; tap it there to clear it. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or the hashtag to see more."
   },
   {
     "doc": "home",
@@ -230,7 +230,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. A smaller photo in your library is greyed out, though you can still use it for a meme. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still use them for a meme. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
   },
   {
     "doc": "overhypes",
@@ -326,7 +326,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "submitting-facts",
     "section": "what-does-preview-check",
     "sectionTitle": "What does Preview check?",
-    "text": "What does Preview check? Preview shows your fact written about several example people, each with different pronouns. Read each one and make sure it sounds right. If one reads wrong, choose Edit to go back and change your wording. While you preview, we also check whether a very similar fact already exists. You can go back and change yours, or submit anyway. A fact with exactly the same wording as an existing one can't be submitted."
+    "text": "What does Preview check? Preview shows your fact about somebody else, so you can check the right name was swapped. If its words change with a person's pronouns, it shows three people, each with different ones. Make sure each one sounds right. If one reads wrong, choose Edit to go back and change your wording. While you preview, we also check whether a very similar fact already exists. You can go back and change yours, or submit anyway. A fact with exactly the same wording as an existing one can't be submitted."
   },
   {
     "doc": "submitting-facts",
@@ -356,13 +356,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "how-do-i-change-my-name-pronouns-or-email",
     "sectionTitle": "How do I change my name, pronouns or email?",
-    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose Cancel change on the same card before you click the link: your email stays as it is, and the link stops working. Resetting your password cancels a waiting change too, so ask for it again afterwards. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident."
+    "text": "How do I change my name, pronouns or email? Type into the Name and pronouns card under You and choose its Save . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Under Your real name , your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there. To change your email, type the new address on the Email address card under Account and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose Cancel change on the same card before you click the link: your email stays as it is, and the link stops working. Resetting or changing your password cancels a waiting change too, so ask for it again afterwards. If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident."
   },
   {
     "doc": "your-profile",
     "section": "what-is-my-profile-picture-for",
     "sectionTitle": "What is my profile picture for?",
-    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. A new profile picture needs to be at least 512 pixels on its shorter side. You can also remove it."
+    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. A new profile picture needs one clear face or pet and at least 512 pixels on its shorter side; Pick from your uploads shows only the photos that have both. You can also remove it."
   },
   {
     "doc": "your-profile",

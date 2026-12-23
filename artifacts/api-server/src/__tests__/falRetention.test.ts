@@ -4,9 +4,10 @@
  * generated pictures. The reference cache and fal's expiry change together,
  * so the cache is tested across an expiry.
  */
-import { describe, it, before, afterEach, after } from "node:test";
+import { describe, it, before, afterEach, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createFalClient } from "@fal-ai/client";
 
 import {
   REFERENCE_UPLOAD_LIFECYCLE,
@@ -20,6 +21,8 @@ import {
   __setReferenceClockForTest,
   __getReferenceFalUploadForTest,
 } from "../lib/defaultReferenceResolver.js";
+import { fal } from "../lib/falClient.js";
+import { renderFal } from "../lib/renderFalTransport.js";
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -91,5 +94,37 @@ describe("fal retention — generated pictures", () => {
       assert.match(src, /headers: falQueueSubmitHeaders\(/, file);
       assert.doesNotMatch(src, /Authorization: `Key \$\{[^}]+\}`, "Content-Type"/, `${file} builds its own fal submit headers`);
     }
+  });
+
+  it("a render submitted through the recorder's transport asks for the same expiry on the request it sends (Issue #2129)", async () => {
+    const submits: Headers[] = [];
+    const client = createFalClient({
+      credentials: "test",
+      fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+        const u = String(url);
+        const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        if (init?.method?.toUpperCase() === "POST") {
+          submits.push(new Headers(init.headers));
+          return json({ request_id: "r1" });
+        }
+        return json(u.includes("/status") ? { status: "COMPLETED", request_id: "r1", logs: [] } : { images: [] });
+      }) as typeof fetch,
+    });
+    const priorBackend = process.env.AI_BACKEND;
+    // The recorder and the replaying double share this transport; the double needs no vendor keys.
+    process.env.AI_BACKEND = "recorded-double";
+    const subscribe = mock.method(fal, "subscribe", client.subscribe.bind(client));
+    try {
+      await renderFal().submit("fal-ai/nano-banana-2", { prompt: "x" });
+    } finally {
+      subscribe.mock.restore();
+      if (priorBackend === undefined) delete process.env.AI_BACKEND;
+      else process.env.AI_BACKEND = priorBackend;
+    }
+    assert.equal(submits.length, 1);
+    assert.equal(
+      submits[0].get("x-fal-object-lifecycle-preference"),
+      falQueueSubmitHeaders("k")["X-Fal-Object-Lifecycle-Preference"],
+    );
   });
 });

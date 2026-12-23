@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderFact, renderFactSegments, tokenizeFact, hasPronouns } from "@/lib/render-fact";
+import { renderFact, renderFactSegments, tokenizeFact, wordsChangeWithPronouns } from "@/lib/render-fact";
 
 // ── renderFact ────────────────────────────────────────────────────────────────
 
@@ -413,36 +413,24 @@ describe("tokenizeFact", () => {
   });
 });
 
-// ── hasPronouns ───────────────────────────────────────────────────────────────
+// ── wordsChangeWithPronouns ───────────────────────────────────────────────────
 
-describe("hasPronouns", () => {
-  it("returns true for templates with {SUBJ}", () => {
-    expect(hasPronouns("{SUBJ} ran")).toBe(true);
+describe("wordsChangeWithPronouns", () => {
+  it.each([
+    "{SUBJ} ran", "{Subj} ran", "{OBJ} helped", "{Obj} helped", "{POSS} keys", "{Poss} keys", "it is {POSS_PRO}", "{Poss_Pro} won",
+    "by {REFL}", "{Refl}, alone", "{has|have} done", "{NAME} {doesn't|don't} sleep", "{NAME} and {SUBJ}", "{Subj}'s here",
+    // Legacy tokens some stored facts still carry.
+    "{he} said", "{He's} here", "{him}", "{His} hat", "{himself}",
+  ])("%s: they do", (t) => {
+    expect(wordsChangeWithPronouns(t)).toBe(true);
   });
 
-  it("returns true for {singular|plural} verb conjugation", () => {
-    expect(hasPronouns("{has|have} done")).toBe(true);
-  });
-
-  it("returns true for legacy {he} token", () => {
-    expect(hasPronouns("{he} said")).toBe(true);
-  });
-
-  it("returns true for {NAME} in a pronoun-containing template", () => {
-    expect(hasPronouns("{NAME} and {SUBJ}")).toBe(true);
-  });
-
-  it("returns false for plain text with no tokens", () => {
-    expect(hasPronouns("no tokens here")).toBe(false);
-  });
-
-  it("returns false for a template with only {NAME}", () => {
-    // {NAME} alone is not a pronoun — just a name substitution
-    expect(hasPronouns("{NAME} is great")).toBe(false);
-  });
-
-  it("returns true for neopronoun forms in {OBJ}", () => {
-    expect(hasPronouns("{OBJ} helped")).toBe(true);
+  it.each([
+    "no tokens here", "{NAME} is great", "{NAME_POSSESSIVE} dog bit a {NAME}", "{NAME} tells Simon what to do.",
+    // A pair with one word on both sides, and pronouns that belong to somebody else.
+    "{NAME} {can|can} fly", "{NAME} made him cry", "",
+  ])("%s: they don't", (t) => {
+    expect(wordsChangeWithPronouns(t)).toBe(false);
   });
 });
 

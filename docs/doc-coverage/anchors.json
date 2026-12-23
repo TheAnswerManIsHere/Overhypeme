@@ -661,16 +661,6 @@
     },
     {
       "doc": "help/home.md",
-      "section": "How do I see facts about one topic?",
-      "text": "# Tags",
-      "kind": "name",
-      "screen": "/",
-      "render": "artifacts/overhype-me/src/pages/Home.tsx",
-      "channel": "text",
-      "count": 1
-    },
-    {
-      "doc": "help/home.md",
       "section": "What can I do with a fact in the list?",
       "text": "Share",
       "kind": "name",
@@ -1232,6 +1222,16 @@
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 2
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "My photos",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/meme-builder/parts/MyImagePicker.tsx",
+      "channel": "text",
+      "count": 1
     },
     {
       "doc": "help/overhypes.md",
@@ -1895,6 +1895,16 @@
         "component": "ProfileGroup",
         "name": "title"
       },
+      "count": 1
+    },
+    {
+      "doc": "help/your-profile.md",
+      "section": "What is my profile picture for?",
+      "text": "Pick from your uploads",
+      "kind": "name",
+      "screen": "/profile",
+      "render": "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx",
+      "channel": "text",
       "count": 1
     },
     {

@@ -29,6 +29,7 @@ import {
 import { eq, like, inArray } from "drizzle-orm";
 
 import factsRouter from "../routes/facts.js";
+import { FACT_HASHTAG_LIMIT } from "../lib/factHashtags.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 
@@ -148,6 +149,34 @@ describe("GET /facts", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 1);
     assert.equal(res.body.facts[0].id, factId);
+  });
+
+  it("applies every tag it is given, however many (#1585)", async () => {
+    const run = randomUUID().replace(/-/g, "").slice(0, 10);
+    const names = Array.from({ length: FACT_HASHTAG_LIMIT + 1 }, (_, i) => `${HASHTAG_PREFIX.replace(/_/g, "")}${run}n${i}`);
+    const tags = await db.insert(hashtagsTable).values(names.map((name) => ({ name, factCount: 1 }))).returning();
+    const idOf = new Map(tags.map((t) => [t.name, t.id]));
+    const insertTagged = async (text: string, count: number) => {
+      const id = await insertFact(text);
+      await db.insert(factHashtagsTable).values(names.slice(0, count).map((n) => ({ factId: id, hashtagId: idOf.get(n)! })));
+      return id;
+    };
+    const ten = await insertTagged(`ten-tags-${run}`, 10);
+    const full = await insertTagged(`full-tags-${run}`, FACT_HASHTAG_LIMIT);
+    const listed = async (count: number) => {
+      const res = await request(makeApp()).get("/facts").query({ hashtag: names.slice(0, count).join(",") });
+      assert.equal(res.status, 200);
+      return { ids: (res.body.facts as Array<{ id: number }>).map((f) => f.id).sort((a, b) => a - b), total: res.body.total as number };
+    };
+    try {
+      assert.deepEqual(await listed(10), { ids: [ten, full], total: 2 });
+      assert.deepEqual(await listed(11), { ids: [full], total: 1 }, "an eleventh tag drops a fact that lacks it");
+      assert.deepEqual(await listed(FACT_HASHTAG_LIMIT), { ids: [full], total: 1 }, "as many as a fact can carry");
+      assert.deepEqual(await listed(FACT_HASHTAG_LIMIT + 1), { ids: [], total: 0 }, "more than any fact can carry");
+    } finally {
+      await db.delete(factsTable).where(inArray(factsTable.id, [ten, full]));
+      await db.delete(hashtagsTable).where(inArray(hashtagsTable.id, tags.map((t) => t.id)));
+    }
   });
 });
 

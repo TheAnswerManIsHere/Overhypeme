@@ -8,14 +8,14 @@
  * so under saturation the checkout queues with no deadline. An unbounded wait
  * there stalls a request whose real work is finished, purely for bookkeeping.
  *
- * RACING IS CORRECT HERE AND WRONG FOR `noteLedgerWriteFailure`. The difference
- * is what gets abandoned. These callers race a *complete* query, which acquires
- * and releases its own client, so dropping the `await` leaks nothing — the
- * query finishes and releases regardless. `noteLedgerWriteFailure` races a
- * `db.transaction`, where abandoning the wait does not cancel the underlying
- * `pool.connect()`: the client is still acquired and would never be released,
- * so that one is DETACHED instead (see `memberCosts.recordCost`). Do not
- * "unify" the two — they are different problems with different right answers.
+ * RACED HERE, DETACHED FOR `noteLedgerWriteFailure`. The difference is whether
+ * anything needs the answer. These callers do, and have a documented fallback for
+ * not getting it in time, so they race. Nothing needs `noteLedgerWriteFailure`'s,
+ * so it is not waited for at all (see `memberCosts.recordCost`). A race abandons
+ * the wait, never the work: a query or a transaction that loses it still runs to
+ * its end and releases its own client, so racing neither leaks a connection nor
+ * relieves a saturated pool (Issue #511;
+ * `.agents/memory/race-a-query-detach-a-transaction.md`).
  *
  * Blowing the deadline must always land somewhere that already handles a failed
  * lookup. Every caller routes it into a catch that skips the row and increments

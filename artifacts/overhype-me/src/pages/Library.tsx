@@ -770,11 +770,15 @@ function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; mo
 const KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "Generated image", meme: "Meme" };
 
 /**
- * What a deleted item's picture view opens: a meme's full representation, the larger file once Max it
- * published one (PLAN_PHASE17_MEME_MAXIT.md D9); every other kind, the picture itself.
+ * What a deleted item's picture view opens: a meme's or a generated picture's full representation, the
+ * larger file once Max it published one (PLAN_PHASE17_MEME_MAXIT.md D9; Issue #2022); a photo, itself.
  */
 function deletedItemFullSrc(item: DeletedItem): string {
-  return item.kind === "meme" ? `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/full` : deletedItemSrc(item);
+  switch (item.kind) {
+    case "photo": return deletedItemSrc(item);
+    case "generated": return `${deletedItemSrc(item)}&full=1`;
+    case "meme": return `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/full`;
+  }
 }
 
 /** Where a deleted item's picture is read from; its owner may still see it until it is removed. */

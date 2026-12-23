@@ -67,6 +67,31 @@ test.describe("Public described screens", () => {
     }
   });
 
+  // Walk item W8 (Issue #1566): no # Tags button and no list of hashtags; a card's hashtag still filters, and clears.
+  for (const [label, viewport] of [["desktop", DESKTOP], ["phone", { width: 390, height: 844 }], ["phone held sideways", { width: 844, height: 390 }]] as const) {
+    test(`a hashtag tapped on a card filters the list and shows under the filter with a way to clear it (${label})`, async ({ page }, info) => {
+      await page.setViewportSize(viewport);
+      const requested = await stubPublicFacts(page, { facts: [factDetail({ id: 541, text: "{NAME} lit the sun with a match.", hashtags: ["fire"] })] });
+      await seedIdentity(page);
+      await page.goto("/goat");
+      const card = page.getByRole("heading", { level: 3, name: /lit the sun with a match/i });
+      await expect(card).toBeVisible();
+      await expect(page.getByRole("button", { name: /# tags/i })).toHaveCount(0);
+      await expect(page.getByTestId("picked-tags")).toHaveCount(0);
+      const lastTag = () => requested.map((u) => new URL(u)).filter((u) => u.pathname === "/api/facts").at(-1)?.searchParams.get("hashtag") ?? null;
+
+      await page.getByRole("link", { name: "#fire" }).first().click();
+      const clear = page.getByRole("button", { name: "Clear #fire" });
+      await expect(clear).toBeVisible();
+      await expect.poll(lastTag).toBe("fire");
+      await page.screenshot({ path: info.outputPath("tag-in-force.png") });
+      await clear.click();
+      await expect(page.getByTestId("picked-tags")).toHaveCount(0);
+      await expect(card).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("tags")).toBeNull();
+    });
+  }
+
   // PR #1640 round 1: scrolled down a long list, the tabs pin below the shell's sticky rows, never under them.
   for (const [label, viewport] of [["desktop", DESKTOP], ["phone", { width: 390, height: 844 }]] as const) {
     test(`the Facts tabs stay visible and clickable when a long list is scrolled (${label})`, async ({ page }) => {
@@ -140,7 +165,7 @@ test.describe("Public described screens", () => {
 
     await page.goto("/facts/501");
     await expect(page.getByRole("heading", { level: 1, name: /counted to infinity\. twice\./i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /make a meme of this/i }).first()).toBeVisible();
+    await expect(page.getByTestId("fact-make-meme")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
     await expect(page.getByText("Something broke")).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/facts/501");
@@ -219,7 +244,7 @@ test.describe("Public described screens", () => {
     await expect(page.getByRole("link", { name: "#night" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Like, 12", exact: true }).first()).toBeVisible(); // the reaction row's 👍 count
     await expect(page.getByRole("button", { name: "Not for me" }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /make a meme of this/i }).first()).toBeVisible();
+    await expect(page.getByTestId("fact-make-meme")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
     await expect(page.getByText("1 total")).toBeVisible();
     // The All / Images / Videos filter went with video (launch Phase 4).
@@ -227,6 +252,8 @@ test.describe("Public described screens", () => {
     await expect(page.getByRole("combobox", { name: "Sort memes" })).toHaveValue("top");
     await expect(page.locator('img[src*="/api/memes/e2e-root-meme/image"]')).toBeVisible();
     await expect(page.getByText(/comments \(0\)/i)).toBeVisible();
+    // Make a meme is asked for once, under the fact: nothing after the gallery repeats it (Phase 17 walk, W7).
+    await expect(page.getByRole("button", { name: /make a meme of this/i })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "More facts you'll like" })).toBeVisible();
     // Variants are retired (plan PLAN_RETIRE_VARIANTS.md): no Alternate Phrasings section, no "Variant of" banner.
     await expect(page.getByRole("heading", { name: /alternate phrasings/i })).toHaveCount(0);

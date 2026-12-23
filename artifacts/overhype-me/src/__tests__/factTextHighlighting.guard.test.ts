@@ -5,7 +5,7 @@
  *
  * Why this exists: the split-on-name approach was independently reinvented in
  * FIVE places (the first fact card, Home's pronoun previews, Home's cold mobile hero,
- * Home's cold desktop hero, WelcomeModal). Every copy had the same defect —
+ * Home's cold desktop hero, the name ask). Every copy had the same defect —
  * `{NAME_POSSESSIVE}` renders as "James's", so splitting on "James" leaves the
  * "'s" outside the highlight — and each was fixed only when someone noticed it
  * on that particular surface. Per CLAUDE.md, a failure pattern that recurs
@@ -92,7 +92,7 @@ function referencesFlatRenderFact(src: string): boolean {
 
       // `import * as X from ".../render-fact"` — only an offense if the
       // flat export is actually read off the namespace, so a namespace
-      // import used solely for renderFactSegments/tokenizeFact/hasPronouns
+      // import used solely for renderFactSegments/tokenizeFact/wordsChangeWithPronouns
       // doesn't false-positive. Covers direct member access
       // (`X.renderFact(`) and destructuring off the namespace, with or
       // without a type annotation between the binding and the initializer

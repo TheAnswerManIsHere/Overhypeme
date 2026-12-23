@@ -1,4 +1,7 @@
 /**
+ * @purpose The taxonomy classifier: turns a fact's wording into validated classification metadata, cultural references included, through one structured OpenAI call.
+ * @subsystem taxonomy-enrichment
+ *
  * Fact-enrichment service — turns a submitted fact into structured visual
  * taxonomy metadata (incl. cultural references) via OpenAI, validates it
  * against the shared schema, and persists it to the pending review for admin

@@ -560,21 +560,6 @@ export default function FactDetail() {
           )}
         </div>
 
-        {/* PRIMARY CTA — repeated after the meme grid so deep-scroll visitors keep the affordance */}
-        <div className="mb-12">
-          <PausedWhenReadOnly>
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => openMemeStudio()}
-            className="w-full h-14 gap-3 shadow-[0_8px_20px_rgba(255,101,0,0.22)] tracking-widest"
-          >
-            <Flame className="w-5 h-5" />
-            MAKE A MEME OF THIS
-          </Button>
-          </PausedWhenReadOnly>
-        </div>
-
         {/* Comments — list first, composer at bottom (variant="detail") */}
         <FactComments fact={fact} variant="detail" />
 

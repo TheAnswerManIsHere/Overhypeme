@@ -9,7 +9,7 @@ Type into the **Name and pronouns** card under **You** and choose its **Save**. 
 
 Under **Your real name**, your first name is used to greet you in emails about your account. The site shows your display name, which includes your real name only if you put it there.
 
-To change your email, type the new address on the **Email address** card under **Account** and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose **Cancel change** on the same card before you click the link: your email stays as it is, and the link stops working. Resetting your password cancels a waiting change too, so ask for it again afterwards.
+To change your email, type the new address on the **Email address** card under **Account** and send the link. The change happens once you click the link we send to the new address. Changed your mind? Choose **Cancel change** on the same card before you click the link: your email stays as it is, and the link stops working. Resetting or changing your password cancels a waiting change too, so ask for it again afterwards.
 
 If you try to leave with something typed but not saved, we ask first, so nothing is lost by accident.
 
@@ -17,7 +17,7 @@ If you try to leave with something typed but not saved, we ask first, so nothing
 
 Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free.
 
-Change it on the **Your picture** card under **You**: upload a new one or pick another of your photos. A new profile picture needs to be at least 512 pixels on its shorter side. You can also remove it.
+Change it on the **Your picture** card under **You**: upload a new one or pick another of your photos. A new profile picture needs one clear face or pet and at least 512 pixels on its shorter side; **Pick from your uploads** shows only the photos that have both. You can also remove it.
 
 ## What is my handle and public page?
 

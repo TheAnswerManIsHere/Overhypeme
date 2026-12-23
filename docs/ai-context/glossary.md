@@ -938,14 +938,15 @@ after a week, the [returning-visitor strip](#returning-visitor-strip)
 
 ### Hero card
 
-The Facts page's phone presentation of a fact (Issue #1673): a card about
+The one card every list of facts shows (Issue #1673; everywhere since W25,
+Issue #1566), also just called the [fact card](#fact-card): a card about
 half the screen with the fact in the visitor's name, its rank and hashtags,
 a picture (the member's own Overhype of themselves, else the gag example,
 else a placeholder) down the right — or, when landscape, whole under the
-fact — and the action row at its foot. The list snaps one hero card per
-swipe, with no momentum. Only the Facts page on a phone shows it; desktop
-and every other screen show the [fact card](#fact-card). It replaced the
-compact card, which expanded in place.
+fact — and the action row at its foot. On a phone the Facts page snaps one
+card per swipe, with no momentum; every other list scrolls as its page does.
+It replaced the compact card, which expanded in place, and then the older
+card the other screens still had.
 → [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
 
 ### Seen list
@@ -998,9 +999,11 @@ fact but don't affect where it ranks.
 
 ### Fact card
 
-The repeated unit the Facts page and search results are built from: one fact,
-rendered for the current name and pronouns, with its
-[hashtag pills](#hashtag-pill) and reaction controls.
+The repeated unit every list of facts is built from: one fact, rendered for
+the current name and pronouns, with its picture, [hashtag pills](#hashtag-pill)
+and actions. There is one, the [hero card](#hero-card), on every screen that
+lists facts (David, 2026-12-22, [`decisions.md`](./decisions.md)). A one-line
+search suggestion and a fact quoted inside another screen are not cards.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Hashtags
@@ -1009,26 +1012,25 @@ Tags on a fact, AI-suggested at submission and editable by the submitter —
 the only place they are generated; moderation edits them by hand and
 generates none (David, 2026-11-24).
 Browsing them happens two ways — a [hashtag pill](#hashtag-pill) on a fact card
-runs a search, and the [Facts page](#facts-page)'s hashtag rail filters the open tab in place. There is **no
+filters the [Facts page](#facts-page) by that tag, and the page's filter box matches
+hashtags as well as words. There is no list of hashtags to pick from and **no
 dedicated hashtag directory page**; the unreachable one in the code was
 deleted in launch Phase 4, removal 7 (ledger [`docs/retired/README.md`](../retired/README.md)).
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md), [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Hashtag pill
 
-A tappable hashtag on a [fact card](#fact-card). Tapping one leaves the page
-for a search on that tag — unlike the Facts page's hashtag rail
-([Trending Topics](#trending-topics)), which filters in place.
+A tappable hashtag on a [fact card](#fact-card). Tapping one opens the
+[Facts page](#facts-page) filtered to that tag, which shows under the filter box
+until it is cleared.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Trending Topics
 
-The retired name of the [Facts page](#facts-page)'s separate hashtag strip;
-the strip is gone. The hashtag rail under the tabs (behind **# Tags** on a
-phone) now does its job: it filters whichever tab is open **in place**, without
-navigating away, its tags ordered by the summed [heat](#heat) of their live
-facts, fact count breaking ties. The other half of hashtag browsing, beside the
-[hashtag pill](#hashtag-pill)'s search.
+The retired name of the [Facts page](#facts-page)'s separate hashtag strip.
+The strip is gone, and so is the hashtag rail that followed it under the tabs
+(removed on David's word of 2026-12-22, walk item W8): the filter box finds
+hashtags, and a [hashtag pill](#hashtag-pill) filters by one.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Library
@@ -1094,8 +1096,7 @@ earns a fact credit once per item and kind. The [Facts page](#facts-page)'s
 Hot Now tab (`sort=trending`) lists only facts whose stored heat is above zero,
 by heat now, Wilson breaking ties — a fact credited once stays, sinking as it
 decays, and an unheated fact is not on it; ten such facts make Hot Now the tab
-the bare Facts address opens. The hashtag rail ([Trending Topics](#trending-topics)) follows it
-too, falling back to fact count where nothing has heat; [Wilson](#wilson-score)
+the bare Facts address opens. [Wilson](#wilson-score)
 stays the all-time ranking. The admin Facts list shows each fact's heat now and the
 credited reactions, shares and makes behind it, and can be ordered hottest
 first (Issue #1616). Launch Phase 6 (migration 0200; `artifacts/api-server/src/lib/heat.ts`).
