@@ -1,0 +1,201 @@
+{
+  "feature": "walk-page-changes",
+  "plan": "docs/plans/PLAN_WALK_PAGE_CHANGES.md",
+  "digests": [
+    "PENDING"
+  ],
+  "builtThrough": 0,
+  "helpers": [],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "a fact's page offers Make a meme once, under the fact, and nothing after the gallery repeats it"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "the Facts page has no # Tags button and no list of hashtags, on a phone, a phone held sideways and a computer"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "the Overhype page's My photos leaves out refused and small photos, for you and for someone else, and starts on one it shows"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "the Overhype page starts on the first photo it shows, never one it leaves out"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "usable photos on later pages are reached on the Overhype page, and each press for more brings one"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "Profile's Pick from your uploads leaves out refused and small photos"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "usable photos on later pages are reached in Profile's picker, and each press for more brings one"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "both places say what a photo needs, once and quietly, and mark no photo as unusable"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "a photo refused after an upload or a check says why once, then is not offered"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "back in My photos after a refused upload, the first usable photo is chosen again"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "Liked Facts, approved submissions, search results, a creator's page and More facts you'll like show the Facts page's card, with no rank"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "on a phone held sideways a listed card fits between the page's fixed bars"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "the Mine tab with no memes of yours offers its own Make a meme of this"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "typing a hashtag's name in the filter finds the facts with that hashtag"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "the four tabs stay, and the filter survives a change of tab, Back and a reload"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "Profile's picker always shows the current picture, whatever its size or check"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "a photo still being checked, or whose check failed, can be chosen, and a failed check can be asked for again"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "the meme builder shows every photo, small and refused ones included, and takes any of them"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "the Facts page's card keeps its rank on Hot Now and G.O.A.T, and comments open under it"
+        }
+      ]
+    },
+    "MNC-8": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "search suggestions keep their compact rows and open the fact, without becoming cards"
+        }
+      ]
+    },
+    "MNC-9": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "a fact quoted beside your own comment in Submissions stays a quotation"
+        }
+      ]
+    }
+  }
+}

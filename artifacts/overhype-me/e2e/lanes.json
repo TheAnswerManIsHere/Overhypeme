@@ -137,6 +137,13 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/walkPageChanges.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as the worker's own free account and only reads; every fact, photo and upload answer is given to the page, so nothing is stored.",
+      "jobs": [
+        "acceptance"
+      ]
+    },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
       "reason": "Runs the one global Stripe sync (a single flight, its status and stamps, and a failed sync it leaves recorded), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
