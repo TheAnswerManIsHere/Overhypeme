@@ -1,0 +1,26 @@
+{
+  "sections": {
+    "help/finding-facts.md#What's in my Library?": {
+      "sources": {
+        "artifacts/api-server/src/routes/users.ts#GET /users/me/ai-images": "f1f8699a8111f68fe1742ed9ed0fc30e0eda68eeafdd2b092e7acb998e81f1a2",
+        "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads": "721fb238e979e4719a554b49b359584fd3a1509bfd27fd8f8e8d5f120380718e",
+        "artifacts/overhype-me/src/pages/Library.tsx#Library": "690dd8bd350b5e2883dd06dae4e1fa876f1f7d2d31bf029eee1a464ddba9cd82"
+      }
+    },
+    "help/privacy-and-terms.md#What happens to the photos I upload?": {
+      "sources": {
+        "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads": "721fb238e979e4719a554b49b359584fd3a1509bfd27fd8f8e8d5f120380718e"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Your library, and your public creator page": {
+      "sources": {
+        "artifacts/api-server/src/lib/myContent.ts": "aac3b2ce5f4cd6a034e5dbca71226d781b609918f5f85a3e76afaa3433eccb05"
+      }
+    },
+    "manual/9-accounts-and-auth.md#How it works > Deleting things from your Library": {
+      "sources": {
+        "artifacts/api-server/src/lib/myContent.ts": "aac3b2ce5f4cd6a034e5dbca71226d781b609918f5f85a3e76afaa3433eccb05"
+      }
+    }
+  }
+}
