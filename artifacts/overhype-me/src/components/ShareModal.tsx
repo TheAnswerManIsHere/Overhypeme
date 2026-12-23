@@ -8,7 +8,7 @@ import { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { PronounEditor } from "@/components/ui/PronounEditor";
-import { isCustomPronouns, parseCustom, displayPronouns, DEFAULT_PRONOUNS } from "@/lib/pronouns";
+import { displayPronouns, DEFAULT_PRONOUNS, pronounsReady } from "@/lib/pronouns";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { ArrowRight } from "lucide-react";
 import { renderFactSegments } from "@/lib/render-fact";
@@ -21,13 +21,6 @@ const UNSURE_PRONOUNS = "they/them";
 /** Who the fact preview is about before a name is typed (the Someone Else convention). */
 const STAND_IN_NAME = "your friend";
 import { ShareOptions } from "@/components/share/ShareOptions";
-
-function canApply(draftPronouns: string): boolean {
-  if (!isCustomPronouns(draftPronouns)) return true;
-  const p = parseCustom(draftPronouns);
-  if (!p) return false;
-  return !!(p.subj.trim() && p.obj.trim() && p.poss.trim() && p.possPro.trim() && p.refl.trim());
-}
 
 // ── URL builder ─────────────────────────────────────────────────────────────
 
@@ -73,7 +66,7 @@ export function ShareModal({ open, onClose, path = "/", factId, factTemplate }: 
 
   // The recipient's name follows the shared name rule too (identity-flow Phase 2).
   const nameField = useNameField(recipientName, handleNameValue);
-  const applyEnabled = canApply(recipientPronouns) && recipientName.trim().length > 0 && !nameField.tooLong;
+  const applyEnabled = pronounsReady(recipientPronouns) && recipientName.trim().length > 0 && !nameField.tooLong;
   const shareUrl = buildShareUrl(recipientName.trim(), recipientPronouns, path);
   const displayPron = displayPronouns(recipientPronouns);
   // The fact as the recipient will read it: one value for the preview on both
