@@ -1,4 +1,7 @@
 /**
+ * @purpose The taxonomy classifier's background job: classifies one fact, stores the result and a history row per call, and keeps the fact's enrichment status true.
+ * @subsystem taxonomy-enrichment
+ *
  * Enrichment async-job handler.
  *
  * One queue registered on the shared async-jobs worker (see lib/asyncJobs.ts):

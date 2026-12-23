@@ -125,7 +125,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
   asking for the desktop site reads as an iPad and gets no message; Q7: 1).
   The message's way out ("I'm stubborn. I want to view it horizontally!")
   is remembered for the tab's life and shows upright-size cards that scroll
-  freely. The welcome screen prototype shows the same message.
+  freely. The welcome screen shows the same message.
 - **The phone top bar is one row.** The name row under it is gone on every
   screen (increment 3). Signed out with a name, `NameTag compact` in the top
   bar opens the same name-and-pronouns editor; signed in, the avatar opens
@@ -181,11 +181,20 @@ are fetched.** `usePersonName()` (`hooks/use-person-name.ts`) reads/writes
 sends a name or pronouns, and every visitor sees the same facts — Discover
 changes only the order, by a seed that carries nothing about them.
 
-**Cold vs. warm.** Cold = no name yet (`isCold = !name`) — the placeholder
-teaser with a demo name sits above the tabs. The page has no capture of its
-own: the identity sheet (`WelcomeModal`, mounted once at route level) asks
-for the name and pronouns on every ordinary page, and its decision of when to
-ask lives in `artifacts/overhype-me/src/lib/identity.ts`, read through
+**Cold vs. warm.** A signed-out visitor with no name meets the **welcome
+screen** on the bare address and the four tabs (Issue #1731; plan
+`docs/plans/PLAN_WELCOME_SCREEN_HARDENING.md`), and no page is mounted behind
+it: the Facts page loads, asks for its data and picks its tab only once the
+visitor leaves. On every ordinary page the same panel asks from a dialog. One
+component draws both, `IdentityAsk`
+(`artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx`), mounted once
+in the shell, so one form and one draft last the whole ask: the picture
+arriving or failing, another tab's save and a retried sign-in check lose
+nothing typed. It also shows the logo and "Loading…" when the sign-in check
+takes over half a second there. The draft's order is the visitor's own answer,
+then what the account or browser holds, then what the name suggests
+(`identityDraft.ts`). When to ask lives in
+`artifacts/overhype-me/src/lib/identity.ts`, read through
 `artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared meme
 (`/m/:slug`), a shared Overhype (`/o/:slug`, launch Phase 6, Q14) and a fact
 page (`/facts/:id`, Issue #1731) are the content-first landings: the first

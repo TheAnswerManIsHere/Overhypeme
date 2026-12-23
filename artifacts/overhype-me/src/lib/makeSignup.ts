@@ -1,5 +1,5 @@
 /**
- * @purpose Why Create account is open (welcome-screen prototype, Issue #1731, version 3): a signed-out visitor who asks to make a meme or an Overhype goes straight to Create account, returning to that builder, and the page says what the account is for (David, 2026-12-10).
+ * @purpose Why Create account is open (Issue #1731): a signed-out visitor who asks to make a meme or an Overhype goes straight to Create account, returning to that builder, and the page says what the account is for (David, 2026-12-10).
  * @subsystem public-site
  */
 

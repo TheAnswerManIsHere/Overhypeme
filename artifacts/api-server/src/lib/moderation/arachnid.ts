@@ -24,6 +24,7 @@
  * @subsystem legal-safety
  */
 
+import { isProductionEnv } from "../env";
 import { logger } from "../logger";
 import { CODE_SETTINGS } from "../codeSettings";
 
@@ -199,7 +200,7 @@ export async function scanFaceSource(input: ScanFaceSourceInput): Promise<ScanFa
     result = await scanMediaFromBytes(input.bytes, input.mimeType, input.scannerOverrides ?? {});
   } catch (err) {
     if (err instanceof ArachnidConfigurationError) {
-      if (process.env["NODE_ENV"] === "production") {
+      if (isProductionEnv()) {
         // In production, missing credentials is a hard failure — fail closed.
         logger.error({ err }, "[arachnid] credentials missing — failing closed in production");
         return { outcome: "error", message: err.message };
@@ -213,7 +214,7 @@ export async function scanFaceSource(input: ScanFaceSourceInput): Promise<ScanFa
   }
 
   if (result.status === "err") {
-    if (process.env["NODE_ENV"] !== "production") {
+    if (!isProductionEnv()) {
       // In dev/staging the Arachnid Shield endpoint is unreachable (network blocked).
       // Treat network errors the same as a disabled scan so uploads aren't blocked.
       logger.warn({ err: result.data }, "[arachnid] scan network error — skipping in non-production environment");

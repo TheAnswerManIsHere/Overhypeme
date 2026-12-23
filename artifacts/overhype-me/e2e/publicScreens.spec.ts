@@ -165,7 +165,7 @@ test.describe("Public described screens", () => {
 
     await page.goto("/facts/501");
     await expect(page.getByRole("heading", { level: 1, name: /counted to infinity\. twice\./i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /make a meme of this/i }).first()).toBeVisible();
+    await expect(page.getByTestId("fact-make-meme")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
     await expect(page.getByText("Something broke")).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/facts/501");
@@ -244,7 +244,7 @@ test.describe("Public described screens", () => {
     await expect(page.getByRole("link", { name: "#night" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Like, 12", exact: true }).first()).toBeVisible(); // the reaction row's 👍 count
     await expect(page.getByRole("button", { name: "Not for me" }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /make a meme of this/i }).first()).toBeVisible();
+    await expect(page.getByTestId("fact-make-meme")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
     await expect(page.getByText("1 total")).toBeVisible();
     // The All / Images / Videos filter went with video (launch Phase 4).
@@ -252,6 +252,8 @@ test.describe("Public described screens", () => {
     await expect(page.getByRole("combobox", { name: "Sort memes" })).toHaveValue("top");
     await expect(page.locator('img[src*="/api/memes/e2e-root-meme/image"]')).toBeVisible();
     await expect(page.getByText(/comments \(0\)/i)).toBeVisible();
+    // Make a meme is asked for once, under the fact: nothing after the gallery repeats it (Phase 17 walk, W7).
+    await expect(page.getByRole("button", { name: /make a meme of this/i })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "More facts you'll like" })).toBeVisible();
     // Variants are retired (plan PLAN_RETIRE_VARIANTS.md): no Alternate Phrasings section, no "Variant of" banner.
     await expect(page.getByRole("heading", { name: /alternate phrasings/i })).toHaveCount(0);
