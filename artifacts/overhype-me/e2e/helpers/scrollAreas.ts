@@ -20,7 +20,17 @@ export async function scrollAreasWithoutCues(page: Page): Promise<string[]> {
       return (isScroll(s.overflowX) && el.scrollWidth > el.clientWidth + SLACK) || (isScroll(s.overflowY) && el.scrollHeight > el.clientHeight + SLACK);
     });
 
+    // Beside an area taller than the screen, the arrow is worth nothing unless it is in the part on screen.
+    const arrowsOffScreen = (el: HTMLElement) => {
+      const box = el.getBoundingClientRect();
+      if (box.top > 0 || box.bottom < innerHeight) return false;
+      return [...(el.parentElement?.querySelectorAll(":scope > [data-scroll-cue='left'], :scope > [data-scroll-cue='right']") ?? [])]
+        .some((n) => { const a = (n.firstElementChild ?? n).getBoundingClientRect(); return a.top < 0 || a.bottom > innerHeight; });
+    };
+
     for (const el of areas) {
+      // A tall area is read with the screen inside it.
+      if (el.getBoundingClientRect().height > innerHeight * 1.5) { el.scrollIntoView({ block: "center", behavior: "instant" }); await frame(); }
       const s = getComputedStyle(el);
       const x = isScroll(s.overflowX) ? el.scrollWidth - el.clientWidth : 0;
       const y = isScroll(s.overflowY) ? el.scrollHeight - el.clientHeight : 0;
@@ -41,6 +51,7 @@ export async function scrollAreasWithoutCues(page: Page): Promise<string[]> {
           .map((n) => n.getAttribute("data-scroll-cue")!).sort();
         const mask = getComputedStyle(el).maskImage;
         if (shown.join() !== expected.join()) wrong.push(`${name} ${place}: more ${expected.join(", ") || "nowhere"}, arrows ${shown.join(", ") || "none"}`);
+        else if (arrowsOffScreen(el)) wrong.push(`${name} ${place}: an arrow is off the screen`);
         else if (expected.length > 0 && !/transparent|rgba\(0, 0, 0, 0\)/.test(mask)) wrong.push(`${name} ${place}: no fade`);
       }
       el.scrollTo({ left: was[0], top: was[1], behavior: "instant" });

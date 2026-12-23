@@ -207,7 +207,7 @@ test("on a phone, Report a Bug sits in the Overhype page's top bar and never ove
   await expect(page.getByTestId("ai-picture-report-bug"), "Report a Bug is in the top bar").toBeVisible();
   await expect(actor, "the floating button is hidden while the page is open").toBeHidden();
   // Make it level with where the floating button sits, which covered its left end.
-  await scrollLevelWith(flow, make, actor);
+  await scrollLevelWith(flow.locator("[data-scroller]").filter({ has: make }), make, actor);
   expect(await tappableAcross(page, make), "nothing covers Make it").toBe(true);
 
   await page.getByTestId("ai-picture-back").click();

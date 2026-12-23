@@ -171,6 +171,13 @@ async function scan(page: Page, entry: ScanEntry): Promise<Finding[]> {
     .withTags(entry.audience === "admin" ? ADMIN_TAGS : CUSTOMER_TAGS)
     // Other companies' steps are held to their own statements (Q5: 1); our side of each step is in scope.
     .exclude('iframe[src*="challenges.cloudflare.com"]');
+  // axe cannot judge contrast through a mask, and a scrolling area's fade is one (components/ui/Scroller.tsx):
+  // every word in it would come back undecided, and a real finding would look fixed. The fade is lifted to read.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("[data-scroller] { mask-image: none !important; -webkit-mask-image: none !important; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  });
   const results = await builder.analyze();
   const nodes = results.violations.flatMap((v) => v.nodes.map((node) => ({ rule: v.id, keyboard: v.tags.includes("cat.keyboard"), target: node.target as string[] })));
   const keys = await elementKeys(page, nodes.map((n) => n.target));

@@ -149,7 +149,7 @@ export function ResponsiveTable<T>({
   const secondaryColumns = visibleOnMobile.filter((c) => !!c.mobileSecondary);
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div className="bg-card border border-border rounded-lg overflow-clip">
       {/* Desktop table — hidden on small screens */}
       <Scroller axis="x" frame={`hidden md:flex ${tableContainerClassName ?? ""}`}>
         <table className="w-full text-sm">

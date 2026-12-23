@@ -120,7 +120,8 @@ export function Scroller({ axis, as = "div", frame, className, style, tabIndex, 
               edge === "right" && "inset-y-0 right-0",
             )}
           >
-            <Arrow className={cn(small ? "h-4 w-4" : "h-6 w-6", "drop-shadow-[0_0_3px_hsl(var(--background))]")} strokeWidth={2.5} />
+            {/* Beside an area taller than the screen, the arrow stays in the part of it on screen. */}
+            <Arrow className={cn(small ? "h-4 w-4" : "h-6 w-6", !small && (edge === "left" || edge === "right") && "sticky bottom-32 top-24", "drop-shadow-[0_0_3px_hsl(var(--background))]")} strokeWidth={2.5} />
           </span>
         );
       })}
