@@ -7,6 +7,7 @@ import { db } from "@workspace/db";
 import { contentReportsTable, usersTable, type ContentReport, type ReportTargetKind } from "@workspace/db/schema";
 import { sendEmail } from "../email";
 import { logger } from "../logger";
+import { referenceFor } from "./reference";
 
 export const NOUN: Record<ReportTargetKind, string> = {
   meme: "meme", overhype: "Overhype", photo: "photo", fact: "fact", comment: "comment",
@@ -80,9 +81,6 @@ export function reporterOutcomeEmail(reference: string, upheld: boolean): { subj
   };
 }
 
-export function referenceFor(reportId: number): string {
-  return `R-${reportId.toString(36).toUpperCase()}`;
-}
 
 /** Tell a legal reporter who left an address the outcome (Q10: 1); recorded on the report. Never throws. */
 export async function notifyReporter(report: ContentReport, upheld: boolean): Promise<void> {
