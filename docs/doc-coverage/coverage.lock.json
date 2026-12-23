@@ -1062,7 +1062,7 @@
       }
     },
     "help/facts.md#What are the Community and Mine tabs?": {
-      "text": "32e2721c4800c149c9200e694c11b8b6d31239658f2ae62789712042e3917851",
+      "text": "ff8517a8a09126c41039143412c703a9f917f0a38e6e5ed718058c939b8dd065",
       "sources": {
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/routes/memes.ts#GET /facts/:factId/memes": "fd4a48139dd837731bc03461c29c24e7eb8372cb5ba21bfbe044505a30fa59d3",
@@ -1127,14 +1127,14 @@
       }
     },
     "help/finding-facts.md#What's in my Library?": {
-      "text": "0eb62ae8cb478777a8f887507b9fe98ad0bd10b98ab4ff1af84b0f9ba2b10f49",
+      "text": "dc9fe31e91d7828ad3c48743e2d1dbc66ffcc9d4553064e7948e477b3237ba14",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#GET /users/me/ai-images": "19da6a76346f23b0bc31d4fd9228759fbc6a3534dafa9c3842f7182d68831cae",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/liked": "c4079f3368adc288d9e10c67ac3bd00736128709e9f1aef9f2dc39cdcccb65e0",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/memes": "2841d9799b7c4c507b9b1bc4b33f1a46bf86c7b941d9866cc9914fe887d215b5",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads": "fc7654038f4d6a968e2bae7a8e5706d266e2cf3eab169b3e666560339086aca2",
         "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx#PrimaryNav": "b1d17ee6281cc2915d915da19704d41de6c98688f8b67f81a23ccb946158047f",
-        "artifacts/overhype-me/src/pages/Library.tsx#Library": "f4003493c67d382e6eb62772821cdba1bbec22de8292d17e791e105e39922118"
+        "artifacts/overhype-me/src/pages/Library.tsx#Library": "3958cb00343ed327ba71be2ac73e91ff4d9b74db063aeb3474299902c4ba9d16"
       }
     },
     "help/finding-facts.md#Where did Top Facts go?": {
@@ -1507,7 +1507,7 @@
         "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/redo": "0dfe070b3439308483702aee11141814a725102d2898589c765a0609b2c6dd4d",
         "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#redoStatusLine": "aafd0856048f7b6c0e1e03e73e66940a54e4f11015dfccaf8b7efd1bbb9191e4",
         "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx": "acfaed3a4ea4a063828ea54228482f51b78f9a2beb237f1c28f7e1677c2e0441",
-        "artifacts/overhype-me/src/components/library/OwnerItemTile.tsx": "8f78710d61058cd2da34526d065c6305d29774467c31e91f1e2de416647aa351"
+        "artifacts/overhype-me/src/components/library/OwnerItemTile.tsx": "0c5b2c27029765bec712b6b3eaa9e9c60e8ae0e4af63b2705e89864b7accf5bc"
       }
     },
     "help/overhypes.md#Do I get my Hypium back if my Overhype is removed?": {
@@ -1584,7 +1584,7 @@
         "artifacts/api-server/src/lib/credits/pictures.ts#returnPictureCredit": "59e06b9df5e3805d6a99c1efec3cbb02ba811a963c40ee03575449a6686a1f22",
         "artifacts/api-server/src/lib/memberPictures/settlement.ts": "cf2aa5b908d9538d4a23e7bb0abe7c578a206d86e10037bbc4c0f7285c99fe78",
         "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "1100259074ecfdaed661a4e1e38b4b1f7fc165f1e40a8ca31eef4d7e2f086f6a",
-        "artifacts/overhype-me/src/components/library/MemberPicturesSection.tsx": "26aa0d2fdbe60e84368724603f582a6604a452b0e72569efdb36c54bf878b45f"
+        "artifacts/overhype-me/src/components/library/MemberPicturesSection.tsx": "23f6d52267dd9d4bdc55906b85b79353cc13beca90f0adf062d3a793a6183006"
       }
     },
     "help/overhypes.md#What is \"Max it\"?": {

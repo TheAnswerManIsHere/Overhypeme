@@ -13,16 +13,18 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 const menuLabels = () => screen.getAllByRole("menuitem").map((m) => m.textContent?.trim());
 
 describe("ImageCard: the look", () => {
-  it("draws the picture whole, never cropped, and shows the lock and Made with AI when asked", () => {
+  it("draws the picture whole, never cropped, and shows Private and Made with AI when asked", () => {
     render(<ImageCard src="/x.jpg" alt="Meme" href="/m/x" noun="meme" isPrivate madeWithAi />);
     const img = screen.getByTestId("tile-picture");
     expect(img.className).toContain("object-contain");
     expect(img.className).not.toContain("object-cover");
-    expect(screen.getByTestId("tile-private").textContent).toContain("Private meme");
+    expect(screen.getByTestId("tile-private").textContent).toContain("Private");
+    // A label, never one of the tile's buttons (W22, Issue #1566).
+    expect(screen.getByTestId("tile-private").closest("button")).toBeNull();
     expect(screen.getByTestId("made-with-ai").textContent).toContain("Made with AI");
   });
 
-  it("shows no lock and no label when the item is public and not an AI picture", () => {
+  it("shows neither label when the item is public and not an AI picture", () => {
     render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" />);
     expect(screen.queryByTestId("tile-private")).toBeNull();
     expect(screen.queryByTestId("made-with-ai")).toBeNull();
