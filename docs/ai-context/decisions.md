@@ -13,15 +13,6 @@
 
 ---
 
-### 2026-12-23 · The old AI pictures are archived, not deleted (W24, Issue #1566; Q3)
-
-- **Decision:** David, asked for the go-ahead to delete them: *"I'd actually like to keep these for posterity. Please move them into an archive folder that we can easily offload from production to some other storage once we're ready."* Every `reference` and `generic` picture is copied into the private folder `_archive/old-ai-pictures/` and checked before anything leaves its old place. This changes `PLAN_WALK_REMOVALS.md`, which had them deleted for good.
-- **Still so:** the pictures leave the Library and the site, and one a meme needs also stays where that meme reads it.
-- **On Claude's recommendation:** the few still used by a meme are copied too, so the folder is the whole set; a manifest says what each file was.
-- **Accepted:** account deletion does not reach the archive. The manifest names each picture's owner, so it can be done by hand.
-- **Reference:** `artifacts/api-server/src/lib/pictureArchive.ts`; [`media-backup-and-restore.md`](../engineering/media-backup-and-restore.md), *The archive folder*.
-- **Revisit if:** the archive is moved to other storage, or a member in it asks for their pictures to go.
-
 ### 2026-12-22 · Nobody signed in meets a CAPTCHA (Issue #1566, walk item W32)
 
 - **Decision:** the challenge is asked once, at sign-up. A finished account never meets one again: not on a comment, the contact form or a legal report. Signed-out visitors still meet it on those two forms and when sharing by email. "No CAPTCHAs when you comment" leaves Legendary's perks, and the `comment_captcha_bypass` feature goes.
