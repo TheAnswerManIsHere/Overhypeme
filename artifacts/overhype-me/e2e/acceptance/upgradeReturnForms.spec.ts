@@ -5,7 +5,7 @@
  * once merged: each test maps to one plan item in .agents/acceptance/upgrade-return.json.
  */
 import { createHash, randomUUID } from "node:crypto";
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import { followSeededInvite } from "../helpers/seedInvite";
 import {
@@ -117,15 +117,21 @@ async function eachToItsEnd(parts: Record<string, () => Promise<void>>): Promise
   }
   if (failed.length) throw new Error(failed.join("\n\n"));
 }
+const LAST = " Truly.";
+/** The last keystrokes, straight before leaving: whatever saved the words before them has not had time to save these. */
+async function lastKeys(box: Locator): Promise<void> {
+  await box.press("Control+End");
+  await box.pressSequentially(LAST);
+}
 const aFact: Form = {
   name: "a fact being written", at: "/submit",
   type: async (p) => { await p.locator("textarea").first().fill("Casey once parallel parked a train, twice."); },
-  expectTyped: async (p) => { await expect(p.locator("textarea").first()).toHaveValue("Casey once parallel parked a train, twice.", SOON); },
+  expectTyped: async (p) => { await expect(p.locator("textarea").first()).toHaveValue(`Casey once parallel parked a train, twice.${LAST}`, SOON); },
 };
 const aComment: Form = {
   name: "a comment on a fact's page", at: `/facts/${FACT}`,
   type: async (p) => { await p.getByPlaceholder(COMMENT).fill("I was there. The train said thank you."); },
-  expectTyped: async (p) => { await expect(p.getByPlaceholder(COMMENT)).toHaveValue("I was there. The train said thank you.", SOON); },
+  expectTyped: async (p) => { await expect(p.getByPlaceholder(COMMENT)).toHaveValue(`I was there. The train said thank you.${LAST}`, SOON); },
 };
 
 /** An accepted copyright notice against a fact, and the emailed link's token. */
@@ -158,7 +164,7 @@ test("a counter-notice is as typed after buying, and another notice's link does 
   });
 });
 
-test("a comment comes back as typed, on a fact's page and on its card far down the Facts page", async ({ browser }) => {
+test("a comment comes back as typed, leaving straight after the last key, on a fact's page and on its card far down the Facts page", async ({ browser }) => {
   test.setTimeout(120_000);
   const { page: factPage } = await member(browser, "form", { legendary: false });
   await typeInto(factPage, aComment);
@@ -171,20 +177,24 @@ test("a comment comes back as typed, on a fact's page and on its card far down t
   await card.locator("[aria-expanded]").first().click();
   await card.getByPlaceholder("Add a comment…").fill("From the far end of the list.");
   await obligation("PI-10", () => eachToItsEnd({
-    "on the fact's page": () => comesBackAsTyped(factPage, aComment),
+    "on the fact's page": async () => {
+      await lastKeys(factPage.getByPlaceholder(COMMENT));
+      await comesBackAsTyped(factPage, aComment);
+    },
     "on its card": async () => {
+      await lastKeys(card.getByPlaceholder("Add a comment…"));
       await headerBalance(page);
       await page.reload(); // nothing the page held in memory survives
       await buy(page, "pack");
       await back(page, "/discover");
       const again = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${fact}"]`);
-      await expect(again.getByPlaceholder("Add a comment…")).toHaveValue("From the far end of the list.", SOON);
+      await expect(again.getByPlaceholder("Add a comment…")).toHaveValue(`From the far end of the list.${LAST}`, SOON);
       await expect(again.getByPlaceholder("Add a comment…")).toBeInViewport(SOON);
     },
   }));
 });
 
-test("a fact being written comes back as typed, and one taken back from the preview on its new words, not the old preview", async ({ browser }) => {
+test("a fact being written comes back as typed, leaving straight after the last key, and one taken back from the preview on its new words, not the old preview", async ({ browser }) => {
   test.setTimeout(120_000);
   const { page: writing } = await member(browser, "form", { legendary: false });
   await typeInto(writing, aFact);
@@ -196,12 +206,16 @@ test("a fact being written comes back as typed, and one taken back from the prev
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.locator("textarea").first().fill("Casey once parked two trains.");
   await obligation("PI-10", () => eachToItsEnd({
-    "being written": () => comesBackAsTyped(writing, aFact),
+    "being written": async () => {
+      await lastKeys(writing.locator("textarea").first());
+      await comesBackAsTyped(writing, aFact);
+    },
     "taken back from the preview": async () => {
+      await lastKeys(page.locator("textarea").first());
       await footer(page);
       await goBack(page);
       await back(page, "/submit");
-      await expect(page.locator("textarea").first()).toHaveValue("Casey once parked two trains.", SOON);
+      await expect(page.locator("textarea").first()).toHaveValue(`Casey once parked two trains.${LAST}`, SOON);
       await expect(id(page, "submit-fact")).toHaveCount(0);
     },
   }));
