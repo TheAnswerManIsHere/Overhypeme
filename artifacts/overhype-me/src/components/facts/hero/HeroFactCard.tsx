@@ -140,13 +140,13 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           </h1>
         </Scroller>
       ) : (
-      <Scroller axis="y" frame="flex-1 min-h-0">
-      <Link href={`/facts/${fact.id}`} className="block min-h-full">
-        <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
-          {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
-        </h3>
-      </Link>
-      </Scroller>
+        <Scroller axis="y" frame="flex-1 min-h-0">
+          <Link href={`/facts/${fact.id}`} className="block min-h-full">
+            <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
+              {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
+            </h3>
+          </Link>
+        </Scroller>
       )}
       {fact.hashtags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">

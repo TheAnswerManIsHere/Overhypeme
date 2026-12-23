@@ -44,6 +44,8 @@ LEGEND is framed as **identity acquisition**, not feature unlock. Visual treatme
 
 **Pronoun tokens in admin/edit views** — the five tokens (`{SUBJ}`, `{OBJ}`, `{POSS}`, `{POSS_PRO}`, `{REFL}`) and verb-conjugation pairs (`{singular|plural}`) should render as styled inline pills, not raw text. Three-pronoun preview is the confirmation pattern.
 
+**Scrolling areas** — anything that scrolls inside a page is a `Scroller` (`src/components/ui/Scroller.tsx`), or a dialog with `scrolls`: it fades and shows an arrow wherever there is more. `scripts/check-scroll-areas.mjs` fails the build on one made with `overflow-*-auto`; to cut content off, use `overflow-hidden` or `overflow-x-clip`.
+
 ## Interaction guidelines
 
 - Detect hover capability with `@media (hover: hover) and (pointer: fine)`, never viewport width. Touch devices should not get hover-only affordances.

@@ -102,13 +102,8 @@ export function CreditsCard() {
           ) : (
             // A fixed-height box showing about five lines, scrolling inside for
             // more (launch Phase 17, increment 7; David's F56): the same height
-            // however few lines there are. Focusable so a keyboard can scroll
-            // it, and named for a screen reader. A fade sits on the box's bottom
-            // edge while there is more below, so it reads as scrollable on a
-            // phone, which hides scrollbars: it sticks to the bottom, and at
-            // the end of the list it lies under the last line, over nothing.
+            // however few lines there are.
             <Scroller axis="y" as="ol" frame="mt-4 h-[18.5rem] border-y border-border" className="overscroll-contain divide-y divide-border"
-             
               aria-label="Your Hypium history"
               data-testid="profile-credits-lines">
               {data.lines.map((line) => {

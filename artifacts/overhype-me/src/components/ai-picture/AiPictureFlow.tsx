@@ -135,17 +135,17 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
       </div>
       <Scroller axis="y" frame="min-h-0 flex-1" className="px-4 py-6">
         <div className="mx-auto max-w-2xl space-y-6">
-        {!drawable ? (
-          <NotReadyPanel onMakeMeme={onMakeMeme} />
-        ) : !signedIn ? (
-          <GuestPhotoSignupPanel making="overhype" />
-        ) : !verified ? (
-          <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
-            Verify your email to make Overhypes. <a href="/check-email" className="underline">Resend the email</a>
-          </p>
-        ) : (
-          <FlowForm {...props} />
-        )}
+          {!drawable ? (
+            <NotReadyPanel onMakeMeme={onMakeMeme} />
+          ) : !signedIn ? (
+            <GuestPhotoSignupPanel making="overhype" />
+          ) : !verified ? (
+            <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
+              Verify your email to make Overhypes. <a href="/check-email" className="underline">Resend the email</a>
+            </p>
+          ) : (
+            <FlowForm {...props} />
+          )}
         </div>
       </Scroller>
     </FocusedDialog>

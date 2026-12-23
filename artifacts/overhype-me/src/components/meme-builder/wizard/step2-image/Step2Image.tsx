@@ -513,7 +513,6 @@ export function Step2Image({
             control scrolled to by focus or by a choice (the Layout tiles, plan
             PLAN_LAYOUT_STEP.md) stops clear of the fixed action bar. */}
         <Scroller axis="y" frame="min-h-0 flex-1" className={`overscroll-y-none ${wide ? "" : BAR_CLEARANCE[tier === "unregistered" ? "short" : "tall"].scroll}`}
-         
           data-testid="builder-controls-scroll">
           {/* Stacked: bottom padding must clear the fixed action bar, which grows by a
               row when the visibility control is present — otherwise the last

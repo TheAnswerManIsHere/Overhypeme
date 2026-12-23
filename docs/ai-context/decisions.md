@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-23 · Anything that scrolls inside a page shows that it does (W15, Issue #1566)
+
+- **Decision:** every area that scrolls inside a page, on member and admin screens alike, shows a fade and an arrow at each edge with more beyond it, and nothing at an edge without. One component makes every such area, and the build refuses one made any other way.
+- **Why:** David, on the ten-journey walk, asked for *"a universal 'obviously scrollable' rule in CI"*, and then for the admin areas too. Phones hide scrollbars, so a row of photos cut off at the screen's edge looked like the whole row.
+- **Outside the rule:** the page's own scroll; an admin screen's main panel, which is that page's scroll (on Claude's recommendation, in the approved plan); and boxes the browser draws and scrolls itself, such as a text field.
+- **Kept true by:** `scripts/check-scroll-areas.mjs` on what is written, and `e2e/scrollCues.spec.ts` on every inventoried screen at phone and computer width.
+- **Reference:** [`PLAN_MAKING_PAGES.md`](../plans/PLAN_MAKING_PAGES.md); `artifacts/overhype-me/src/components/ui/Scroller.tsx`.
+- **Revisit if:** an area needs to scroll where a fade or an arrow would hide something that must be read.
+
 ### 2026-12-23 · The old AI pictures leave the site and are kept in an archive folder (W24, Issue #1566; Q3)
 
 - **Decision:** the pictures made by the styling launch Phase 4 retired (`user_ai_images` types `reference` and `generic`) leave the dev site and overhype.me, with the Library's "AI Reference Backgrounds" section. They were to be deleted for good. Asked for the go-ahead, David said: *"I'd actually like to keep these for posterity. Please move them into an archive folder that we can easily offload from production to some other storage once we're ready."* So every one is first copied into the private folder `_archive/old-ai-pictures/` and checked.
