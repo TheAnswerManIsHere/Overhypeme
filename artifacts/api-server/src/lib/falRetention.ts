@@ -55,11 +55,16 @@ export const REFERENCE_URL_RENEW_AFTER_MS = 30 * DAY_SECONDS * 1000;
  */
 export const GENERATED_OUTPUT_EXPIRY_SECONDS = 30 * DAY_SECONDS;
 
+/** The header that asks fal to expire a request's outputs; every generation sends it, by raw POST or by the SDK. */
+export function generatedOutputExpiryHeaders(): Record<string, string> {
+  return { "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: GENERATED_OUTPUT_EXPIRY_SECONDS }) };
+}
+
 /** The headers a raw POST to fal's queue sends: the key, and the outputs' expiry. */
 export function falQueueSubmitHeaders(apiKey: string): Record<string, string> {
   return {
     Authorization: `Key ${apiKey}`,
     "Content-Type": "application/json",
-    "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: GENERATED_OUTPUT_EXPIRY_SECONDS }),
+    ...generatedOutputExpiryHeaders(),
   };
 }
