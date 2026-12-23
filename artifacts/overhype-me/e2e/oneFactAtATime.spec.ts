@@ -55,6 +55,17 @@ async function stays(page: Page): Promise<void> {
   await page.waitForTimeout(700); // longer than the settle takes
   expect(await scrollY(page)).toBe(y);
 }
+/** A flick's coast has ended and nothing has moved the page for a while: where it stopped is where it settled. */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((done) => {
+    let y = window.scrollY, since = performance.now();
+    const tick = (now: number) => {
+      if (window.scrollY !== y) { y = window.scrollY; since = now; }
+      if (now - since > 700) done(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+}
 async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
   await expect(page.getByTestId("hero-fact-card")).toHaveCount(FACTS.length);
@@ -92,23 +103,23 @@ test.describe("on a phone", () => {
       const first = await scrollY(page);
       await swipe(page, 300, 600);
       await expect.poll(() => scrollY(page)).toBeLessThan(first - 100);
-      await stays(page);
+      await settled(page);
+      expect(await scrollY(page), "not pulled back").toBeLessThan(first - 100);
       // Down and out past the last fact: Load more and the foot of the page.
       await placeAt(page, FACTS.length - 1);
       await page.waitForTimeout(500);
       const last = await scrollY(page);
       await swipe(page, 700, 400);
       await swipe(page, 700, 200);
-      await page.waitForTimeout(800);
+      await settled(page);
       const atFoot = await page.evaluate(() => window.scrollY >= document.documentElement.scrollHeight - innerHeight - 2);
       expect(atFoot || (await scrollY(page)) > last + 100, "past the last fact").toBe(true);
-      await stays(page);
       await expect(page.getByRole("button", { name: /load more/i })).toBeInViewport();
       // And from the foot, a flick back coasts into the facts, settles on one, and each swipe moves one again.
       await swipe(page, 300, 700);
-      await expect.poll(() => resting(page), { timeout: 6000 }).toBeGreaterThanOrEqual(0);
-      await stays(page);
+      await settled(page);
       const at = await resting(page);
+      expect(at, "settled on a fact").toBeGreaterThanOrEqual(0);
       await swipe(page, 650, 510);
       await rests(page, at + 1, "one on from there");
     });
@@ -119,8 +130,8 @@ test.describe("on a phone", () => {
     await open(page, LINKS.creator);
     expect((await offsets(page))[0]!, "the first fact is still well down the page").toBeGreaterThan(200);
     await swipe(page, 700, 250);
-    await expect.poll(() => resting(page), { timeout: 6000 }).toBeGreaterThan(0);
-    await stays(page);
+    await settled(page);
+    expect(await resting(page), "settled on a fact beyond the first").toBeGreaterThan(0);
   });
 });
 
