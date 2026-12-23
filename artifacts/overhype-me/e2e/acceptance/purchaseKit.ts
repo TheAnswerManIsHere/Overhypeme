@@ -345,12 +345,11 @@ export const newPhoto = (name = "photo.jpg") => ({
 
 /** The member has used today's free photo uploads, and Legendary's larger number has room. */
 export function useUpUploads(email: string): void {
-  for (const ip of ["127.0.0.1", "::1"]) {
-    sql(`INSERT INTO rate_limit_counters (key_hash, key_raw, count, expires_at)
-         SELECT encode(sha256(convert_to(k, 'UTF8')), 'hex'), k, 30, now() + interval '1 day'
-           FROM (SELECT 'rl|upload-photo-daily|ip:' || :'ip' || '|uid:' || id || '|to:none' AS k FROM users WHERE email = :'email') x
-         ON CONFLICT (key_hash) DO UPDATE SET count = 30, expires_at = now() + interval '1 day';`, { email, ip });
-  }
+  // Counted per account, whatever address it uploads from: the counter's address part always reads "unknown".
+  sql(`INSERT INTO rate_limit_counters (key_hash, key_raw, count, expires_at)
+       SELECT encode(sha256(convert_to(k, 'UTF8')), 'hex'), k, 30, now() + interval '1 day'
+         FROM (SELECT 'rl|upload-photo-daily|ip:unknown|uid:' || id || '|to:none' AS k FROM users WHERE email = :'email') x
+       ON CONFLICT (key_hash) DO UPDATE SET count = 30, expires_at = now() + interval '1 day';`, { email });
 }
 
 /** Follow the footer's Pricing link, on any page that has the site's footer. */
