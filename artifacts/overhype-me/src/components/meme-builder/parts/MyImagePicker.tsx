@@ -15,8 +15,8 @@ import { sizedPictureUrl } from "@/lib/pictureSize";
 interface Props {
   selected: MyImageSource | null;
   onSelect: (next: MyImageSource) => void;
-  /** Receives the picker's own default pick, as distinct from a tap; defaults to `onSelect`. */
-  onAutoSelect?: (next: MyImageSource) => void;
+  /** Receives the picker's own default pick, as distinct from a tap; defaults to `onSelect`. Null: it picks none, and the member must. */
+  onAutoSelect?: ((next: MyImageSource) => void) | null;
   /** A new upload has started, before it finishes; the photo it will replace is no longer the one being decided on (#1393). */
   onUploadStart?: () => void;
   /** The Upload new tab was opened (a tap, not the first render): the photo chosen in My photos is no longer the one being decided on (#1428). */
@@ -38,6 +38,9 @@ interface Props {
   forAi?: { refused: ReadonlySet<string> };
   /** The My photos tab was opened (a tap, not the first render). */
   onLibraryTabOpen?: () => void;
+  /** The tab to open on, when a page brings unfinished work back; My photos otherwise. Opening on it is not a tap. */
+  initialTab?: Tab;
+  onTabChange?: (tab: Tab) => void;
 }
 
 type Tab = "library" | "upload";
@@ -49,8 +52,8 @@ type Tab = "library" | "upload";
  * sorts it first). The library tab auto-selects whichever image is first
  * (so the profile photo is the implicit default on tab activation).
  */
-export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, onUploadTabOpen, onLibraryTabOpen, hideTabs, forSomeoneElse, forAi }: Props) {
-  const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : "library"));
+export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, onUploadTabOpen, onLibraryTabOpen, hideTabs, forSomeoneElse, forAi, initialTab, onTabChange }: Props) {
+  const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : initialTab ?? "library"));
   const [reloadKey, setReloadKey] = useState(0);
   const isDesktop = useDesktopModality();
   // Each opening of My photos for an Overhype is a fresh choice: with nothing chosen, the first photo is picked again.
@@ -59,6 +62,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
     if (next === tab) return;
     if (next === "library") setVisit((v) => v + 1);
     setTab(next);
+    onTabChange?.(next);
     if (next === "upload") onUploadTabOpen?.();
     else onLibraryTabOpen?.();
   };
@@ -77,7 +81,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
   // old "primary" default is preserved.
   const firstLibraryPath = !library.isLoading && library.rows[0] ? library.rows[0].objectPath : null;
   useAutoSelectDefault<MyImageSource>({
-    enabled: !forSomeoneElse && tab === "library" && !selected && !!firstLibraryPath,
+    enabled: !forSomeoneElse && onAutoSelect !== null && tab === "library" && !selected && !!firstLibraryPath,
     identityKey: firstLibraryPath && forAi ? `${visit}:${firstLibraryPath}` : firstLibraryPath,
     resolveDefault: () => firstLibraryPath ? { kind: "library", objectPath: firstLibraryPath } : null,
     onSelect: onAutoSelect ?? onSelect,
@@ -143,6 +147,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
       {tab === "upload" && forSomeoneElse && forSomeoneElse.uploadSlot}
       {tab === "upload" && !forSomeoneElse && (
         <SelfUploadZone
+          storedUrl={selected?.kind === "fresh" ? storageUrlFor(selected.objectPath) : null}
           onUploadStart={onUploadStart}
           onUploaded={(objectPath) => {
             onSelect({ kind: "fresh", objectPath });

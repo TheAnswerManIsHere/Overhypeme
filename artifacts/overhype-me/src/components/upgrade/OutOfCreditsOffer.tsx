@@ -21,11 +21,11 @@ export function OutOfCreditsOffer() {
           : `You have none left. Buy more to make this one now, or go Legendary: it comes with ${HYPIUM} every month.`}
       </p>
       <div className="flex flex-wrap gap-2">
-        <PricingLink pack className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:border-orange-600 hover:bg-orange-600`} data-testid="ai-picture-buy-credits">
+        <PricingLink spot="make" pack className={`${BUTTON} border-primary bg-primary text-primary-foreground hover:border-orange-600 hover:bg-orange-600`} data-testid="ai-picture-buy-credits">
           <HypiumCoin variant="stack" className="mr-1.5 h-4 w-4" />Buy {HYPIUM}
         </PricingLink>
         {!legendary && (
-          <PricingLink className={`${BUTTON} border-primary text-primary hover:bg-primary/10`} data-testid="out-of-credits-legendary">
+          <PricingLink spot="make" className={`${BUTTON} border-primary text-primary hover:bg-primary/10`} data-testid="out-of-credits-legendary">
             Go Legendary
           </PricingLink>
         )}

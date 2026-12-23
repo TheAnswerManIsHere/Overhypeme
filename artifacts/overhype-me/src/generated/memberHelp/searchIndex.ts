@@ -204,6 +204,12 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "making-memes",
+    "section": "what-if-i-leave-before-i-save-it",
+    "sectionTitle": "What if I leave before I save it?",
+    "text": "What if I leave before I save it? Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it."
+  },
+  {
+    "doc": "making-memes",
     "section": "who-can-see-my-meme",
     "sectionTitle": "Who can see my meme?",
     "text": "Who can see my meme? New memes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private memes are only for you: they stay out of the gallery and their link won't open for anyone else. Making memes private is a Legendary feature. You can change who can see a meme later from its page. If you make a meme private, someone who already loaded it may still see their copy for a little while."
@@ -255,6 +261,12 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
     "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet. Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+  },
+  {
+    "doc": "overhypes",
+    "section": "what-if-i-leave-before-i-make-it",
+    "sectionTitle": "What if I leave before I make it?",
+    "text": "What if I leave before I make it? Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it, the permission tick included. Signing out removes them."
   },
   {
     "doc": "overhypes",
