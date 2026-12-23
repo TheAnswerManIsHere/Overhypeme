@@ -41,6 +41,8 @@ interface Props {
   /** The tab to open on, when a page brings unfinished work back; My photos otherwise. Opening on it is not a tap. */
   initialTab?: Tab;
   onTabChange?: (tab: Tab) => void;
+  /** What a photo uploaded here is for: one today's limit refuses waits for it. */
+  photoFor: string;
 }
 
 type Tab = "library" | "upload";
@@ -52,7 +54,7 @@ type Tab = "library" | "upload";
  * sorts it first). The library tab auto-selects whichever image is first
  * (so the profile photo is the implicit default on tab activation).
  */
-export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, onUploadTabOpen, onLibraryTabOpen, hideTabs, forSomeoneElse, forAi, initialTab, onTabChange }: Props) {
+export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, onUploadTabOpen, onLibraryTabOpen, hideTabs, forSomeoneElse, forAi, initialTab, onTabChange, photoFor }: Props) {
   const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : initialTab ?? "library"));
   const [reloadKey, setReloadKey] = useState(0);
   const isDesktop = useDesktopModality();
@@ -147,6 +149,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
       {tab === "upload" && forSomeoneElse && forSomeoneElse.uploadSlot}
       {tab === "upload" && !forSomeoneElse && (
         <SelfUploadZone
+          photoFor={photoFor}
           storedUrl={selected?.kind === "fresh" ? storageUrlFor(selected.objectPath) : null}
           onUploadStart={onUploadStart}
           onUploaded={(objectPath) => {

@@ -390,6 +390,11 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
+        "id": "what-happens-to-what-i-was-doing-when-i-upgrade",
+        "title": "What happens to what I was doing when I upgrade?",
+        "depth": 2
+      },
+      {
         "id": "how-do-i-cancel-or-change-my-membership",
         "title": "How do I cancel or change my membership?",
         "depth": 2

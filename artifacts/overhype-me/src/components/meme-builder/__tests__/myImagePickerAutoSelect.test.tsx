@@ -22,7 +22,7 @@ describe("MyImagePicker default pick", () => {
   it("sends its own default pick to onAutoSelect and a tap to onSelect", () => {
     const onSelect = vi.fn();
     const onAutoSelect = vi.fn();
-    render(<MyImagePicker selected={null} onSelect={onSelect} onAutoSelect={onAutoSelect} />);
+    render(<MyImagePicker photoFor="test" selected={null} onSelect={onSelect} onAutoSelect={onAutoSelect} />);
     expect(onAutoSelect).toHaveBeenCalledWith({ kind: "library", objectPath: "/objects/uploads/a.jpg" });
     expect(onSelect).not.toHaveBeenCalled();
     const tiles = screen.getAllByRole("button").filter((b) => b.querySelector("img"));
@@ -32,7 +32,7 @@ describe("MyImagePicker default pick", () => {
 
   it("without onAutoSelect the default pick goes to onSelect, as before", () => {
     const onSelect = vi.fn();
-    render(<MyImagePicker selected={null} onSelect={onSelect} />);
+    render(<MyImagePicker photoFor="test" selected={null} onSelect={onSelect} />);
     expect(onSelect).toHaveBeenCalledWith({ kind: "library", objectPath: "/objects/uploads/a.jpg" });
   });
 });

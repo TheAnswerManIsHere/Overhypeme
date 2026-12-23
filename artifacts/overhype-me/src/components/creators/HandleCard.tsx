@@ -11,6 +11,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useToast } from "@/hooks/use-toast";
 import { HandleField, useHandleStatus } from "./HandleField";
 import { creatorHref } from "./CreatorName";
+import { useWriting } from "@/hooks/use-writing";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { HANDLE_CHANGE_FAILED, changeMyHandle, creatorKeys, fetchMyHandle } from "./creatorApi";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
@@ -34,7 +35,9 @@ export function HandleCard() {
   const typed = value ?? current ?? "";
   const status = useHandleStatus(typed, current, value !== null);
   // The handle is its own save unit on Profile (plan PLAN_PROFILE_REDESIGN.md).
-  useReportUnsaved("your handle", value !== null && (sentHandle !== null ? value !== sentHandle : value !== current));
+  useReportUnsaved("your handle", value !== null && (sentHandle !== null ? value !== sentHandle : value !== current), true);
+  // Typing comes back after Pricing (PLAN_UPGRADE_RETURN.md).
+  useWriting<string | null>({ form: "profile.handle", value, ready: current !== null, isEmpty: (v) => v === null || v === current, onRestore: setValue });
   if (!mine.data || !current) return null;
   const { changesLeft, nextChangeAt } = mine.data;
 

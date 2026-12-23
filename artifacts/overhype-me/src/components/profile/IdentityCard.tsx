@@ -14,6 +14,7 @@ import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { normalizePersonalName, splitCustomPronounSet } from "@workspace/api-zod";
 import { changed, movedOffSent, settle, shown, typed, type Drafts } from "@/lib/fieldDrafts";
+import { useWriting } from "@/hooks/use-writing";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -84,7 +85,9 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
   const lastName = useNameField(shown(drafts, saved, "lastName"), set("lastName"));
 
   const dirty = changed(drafts, saved, normalise);
-  useReportUnsaved("your name and pronouns", dirty.length > 0 || movedOffSent(drafts, inFlight).length > 0);
+  useReportUnsaved("your name and pronouns", dirty.length > 0 || movedOffSent(drafts, inFlight).length > 0, true);
+  // Typing comes back after Pricing (PLAN_UPGRADE_RETURN.md); a field since saved to the same is clean again.
+  useWriting<Drafts<Field>>({ form: "profile.names", value: drafts, isEmpty: (d) => changed(d, saved, normalise).length === 0, onRestore: setDrafts });
 
   async function save() {
     if (dirty.length === 0 || saving) return;

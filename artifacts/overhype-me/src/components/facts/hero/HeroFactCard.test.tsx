@@ -6,7 +6,7 @@ let short = false;
 let mobile = true;
 vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Sam", pronouns: "she/her", isFallback: false }) }));
 vi.mock("@/hooks/use-record-display", () => ({ useRecordDisplay: () => undefined }));
-vi.mock("@/contexts/fact-expansion-context", () => ({ useFactExpansion: () => ({ isExpanded: () => false, toggle: () => undefined, collapse: () => undefined, getDraft: () => "", setDraft: () => undefined }) }));
+vi.mock("@/contexts/fact-expansion-context", () => ({ useReopenLeftCard: () => undefined, useFactExpansion: () => ({ isExpanded: () => false, toggle: () => undefined, collapse: () => undefined, getDraft: () => "", setDraft: () => undefined }) }));
 vi.mock("../FactActionCluster", () => ({ FactActionCluster: () => null }));
 vi.mock("../FactComments", () => ({ FactComments: () => null }));
 vi.mock("../example-mask/MaskedExample", () => ({ MaskedExampleImage: () => <span data-testid="masked" /> }));

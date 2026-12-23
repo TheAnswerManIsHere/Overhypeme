@@ -16,6 +16,8 @@ import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/re
 import { LEGAL_CATEGORIES, REPORT_CATEGORIES, isLegalCategory, type ReportCategory } from "@/lib/reportCategories";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { useWriting } from "@/hooks/use-writing";
+import { WritingElsewhereNote } from "@/components/upgrade/WritingElsewhereNote";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /** Phase 17, increment 1: a refused report names the answer to correct, in this form's own words (Codex, PR #1846 round 1). */
@@ -60,12 +62,12 @@ export default function Report() {
   // editable (David, UAT of PR #1648, step T6). Only an empty field is filled, so
   // nothing typed is overwritten when the account arrives after the page. The
   // signature is never filled: it is typed, as the statement it signs.
-  useEffect(() => {
-    if (!user) return;
-    const accountName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.displayName?.trim() || "";
-    setName((n) => n || accountName);
-    setEmail((e) => e || user.email?.trim() || "");
-  }, [user]);
+  // Filled once for each: a field they then clear stays cleared.
+  const accountName = user ? [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.displayName?.trim() || "" : "";
+  const accountEmail = user?.email?.trim() ?? "";
+  const filled = useRef({ name: "", email: "" });
+  useEffect(() => { if (accountName) { filled.current.name = accountName; setName((n) => n || accountName); } }, [accountName]);
+  useEffect(() => { if (accountEmail) { filled.current.email = accountEmail; setEmail((e) => e || accountEmail); } }, [accountEmail]);
   const [onBehalfOf, setOnBehalfOf] = useState("");
   const [work, setWork] = useState("");
   const [address, setAddress] = useState("");
@@ -84,6 +86,21 @@ export default function Report() {
   // The thank-you replaces the form, so focus moves to it (Issue #1596).
   const doneRef = useRef<HTMLDivElement>(null);
   useFocusWhenLost(doneRef, done);
+
+  // Kept in this tab while they are on Pricing or signing in; a report opened on another item is its own. The challenge is never kept.
+  const [opened] = useState(() => ({ link, category }));
+  const writing = useWriting({
+    form: opened.link ? `report.${opened.link}` : "report",
+    value: { link, category, details, intimate, name, email, onBehalfOf, work, address, phone, signature, goodFaith, accurate },
+    // The name and email as the page filled them in are nothing written.
+    isEmpty: (v) => v.name === filled.current.name && v.email === filled.current.email && v.link === opened.link && v.category === opened.category && !v.intimate && !v.goodFaith && !v.accurate
+      && [v.details, v.onBehalfOf, v.work, v.address, v.phone, v.signature].every((t) => !t),
+    enabled: done === null,
+    onRestore: (v) => {
+      setLink(v.link); setCategory(v.category); setDetails(v.details); setIntimate(v.intimate); setName(v.name); setEmail(v.email); setOnBehalfOf(v.onBehalfOf);
+      setWork(v.work); setAddress(v.address); setPhone(v.phone); setSignature(v.signature); setGoodFaith(v.goodFaith); setAccurate(v.accurate);
+    },
+  });
 
   const target: ReportTarget | null = parseReportLink(link);
   const legal = category !== null && LEGAL_CATEGORIES.has(category);
@@ -115,6 +132,7 @@ export default function Report() {
       if (res.status === 409 && data.code === "already_reported") { setError("You've already reported this. We'll look at it."); return; }
       if (res.status === 429) { setError("Too many reports from here. Please try again later."); return; }
       if (!res.ok) { setError(failureCopy(failureOf(res.status, data), REPORT_FAILED)); if (data.code === "CAPTCHA_FAILED") setChallenged(true); captchaRef.current?.reset(); setCaptchaToken(""); return; }
+      writing.clear();
       setDone({ reference: data.reference ?? "", legal });
     } catch {
       setError("Your report could not be sent. Check your connection and try again.");
@@ -150,6 +168,7 @@ export default function Report() {
           )}
         </div>
 
+        <WritingElsewhereNote />
         <label className="block space-y-1">
           <span className="text-sm font-medium">Link to what you're reporting</span>
           <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://overhype.me/m/…" aria-invalid={link !== "" && !target} />
