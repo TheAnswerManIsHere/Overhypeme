@@ -5,7 +5,7 @@ The [contact page](https://overhype.me/support) sends a message to the Overhype.
 
 ## How do I send a message?
 
-Enter your email, choose what your message is about, write your message, and complete the quick check that you're a person. Then choose **Send message**. You don't need to be signed in.
+Enter your email, choose what your message is about, and write your message. Then choose **Send message**. You don't need to be signed in, but if you're not, there's a quick check that you're a person first.
 
 ## Which topic should I choose?
 

@@ -30,7 +30,6 @@ It also gives the perks the pricing page lists:
 - Max it: a sharper version of your Overhypes and memes, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
 - Save up to 200 memes a day <!-- tuning-ok -->
 - No ads
-- No CAPTCHAs when you comment
 <!-- /derived -->
 
 Your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); Legendary's AI identity memes went with PuLID in launch

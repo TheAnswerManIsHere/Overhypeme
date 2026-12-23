@@ -17,7 +17,6 @@ export const LEGENDARY_PERK = {
   maxIt: `Max it: a sharper version of your Overhypes and memes, up to ${maxItFactorWords()} as wide and tall, for full screen and downloads (${maxItAllowanceWords()})`,
   memeLimit: `Save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} memes a day`,
   noAds: "No ads",
-  captcha: "No CAPTCHAs when you comment",
 } as const;
 
 export type LegendaryPerkKey = keyof typeof LEGENDARY_PERK;
@@ -31,7 +30,6 @@ export const LEGENDARY_PERKS = [
   LEGENDARY_PERK.maxIt,
   LEGENDARY_PERK.memeLimit,
   LEGENDARY_PERK.noAds,
-  LEGENDARY_PERK.captcha,
 ] as const;
 
 /** The redo in a few words, for the Legendary card's figures line (Product Intent 4). */
