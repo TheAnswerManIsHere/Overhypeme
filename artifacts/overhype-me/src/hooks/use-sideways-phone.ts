@@ -2,7 +2,7 @@
  * @purpose Whether this device is a phone held sideways, for the Facts page's "Turn your phone upright" message (Issue #1738; plan docs/plans/PLAN_FACTS_ROTATE_MESSAGE.md), and the visitor's "Show them anyway" choice, kept for the tab's life. A device fact, never a viewport one: a touch screen whose screen is phone-sized (its short side 500px or less), turned landscape by the screen's orientation (so an upright phone's keyboard never counts), and never an iPad in either of its browser identities, whatever its screen reports (Safari's fingerprinting protection can report a small window's size). Read on the first render and kept current as the device turns. The global short-screen layout (use-mobile.tsx) is untouched.
  * @subsystem public-site
  */
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 /** A screen whose short side is this or less is a phone's: iPhones report 320–440, every iPad 744 or more. */
 export const PHONE_SCREEN_MAX_PX = 500;
@@ -114,4 +114,32 @@ export function reloadShowSidewaysForTest() { shown = readShow(); }
 /** Whether the visitor chose "Show them anyway" in this tab, and the way to choose it. */
 export function useShowSidewaysAnyway(): [boolean, () => void] {
   return [useSyncExternalStore(subscribeShow, getShown, () => false), chooseShow];
+}
+
+/** How long the page is held at its top after the turn-upright message appears, and after every turn while it shows. */
+const HOLD_TOP_MS = 1000;
+
+/**
+ * Brings the turn-upright message into view while it shows. Turning sideways
+ * part-way down a page changes no route, so nothing else resets the scroll, and
+ * iPhone Safari moves the page again after the turn (it keeps the old position,
+ * clamped to the now-short page, which leaves the footer on screen and the
+ * message under the header), so the page is held at its top for a moment.
+ */
+export function useHoldTopWhile(showing: boolean): void {
+  useLayoutEffect(() => {
+    if (!showing) return;
+    let holdUntil = 0;
+    const hold = () => { holdUntil = performance.now() + HOLD_TOP_MS; window.scrollTo(0, 0); };
+    const onScroll = () => { if (window.scrollY !== 0 && performance.now() < holdUntil) window.scrollTo(0, 0); };
+    hold();
+    window.addEventListener("resize", hold);
+    window.addEventListener("orientationchange", hold);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("resize", hold);
+      window.removeEventListener("orientationchange", hold);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [showing]);
 }

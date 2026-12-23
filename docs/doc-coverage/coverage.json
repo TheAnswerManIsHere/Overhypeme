@@ -338,7 +338,7 @@
       "covers": [
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag",
         "artifacts/overhype-me/src/hooks/use-person-name.ts",
-        "artifacts/overhype-me/src/components/welcome-prototype/WelcomeScreen.tsx#WelcomeScreen",
+        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk",
         "artifacts/overhype-me/src/lib/identity.ts#shouldAskForIdentity",
         "artifacts/overhype-me/src/lib/identity.ts#welcomeScreenState",
         "artifacts/overhype-me/src/lib/identity.ts#isWelcomePath",
@@ -1271,13 +1271,13 @@
         "artifacts/overhype-me/src/lib/infer-pronouns.ts",
         "artifacts/overhype-me/src/lib/pronouns.ts#PRONOUN_PRESETS",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag",
-        "artifacts/overhype-me/src/components/WelcomeModal.tsx#WelcomeModal",
+        "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk",
         "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor",
         "artifacts/overhype-me/src/hooks/use-identity-gate.ts#renderIdentityFor",
         "artifacts/overhype-me/src/lib/render-fact.ts#renderFact",
         "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard",
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me",
-        "artifacts/overhype-me/src/components/welcome-prototype/welcomeIdentity.ts"
+        "artifacts/overhype-me/src/components/welcome/identityDraft.ts"
       ]
     },
     "manual/1-personalization-and-grammar.md#How it works > For whoever writes the words": {
