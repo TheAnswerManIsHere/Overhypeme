@@ -34,6 +34,8 @@ if (!basePath && !isBuild) {
   throw new Error("BASE_PATH environment variable is required but was not provided.");
 }
 
+const repoRoot = path.resolve(import.meta.dirname, "..", "..");
+
 /** `/unsubscribe` → `/unsubscribe.html` and `/stop-invites` → `/stop-invites.html` (launch Phase 12), and `/support-access/allow` and `/support-access/stop` → `/support-access.html` (sign in as a member), ahead of the app's fallback. */
 function standalonePages(): Plugin {
   const pages: Record<string, string> = {
@@ -217,9 +219,20 @@ export default defineConfig({
     // Vite then reloaded the page (docs/investigations/ipados-app-switch-reload.md;
     // David, 2026-12-16: "How does it work in production? Just do that!").
     ws: false,
+    // The dev site's address answers the open internet, so only what this app
+    // loads is served. Vite's default allows the whole workspace: every document,
+    // the API's source, and folders an install leaves there. `deny` replaces
+    // Vite's own list, so that list is repeated; it cannot name dot folders in
+    // general, because dependencies are served from `node_modules/.pnpm`.
+    // build/devServerFiles.test.ts holds this for both dev servers.
     fs: {
       strict: true,
-      deny: ["**/.*"],
+      allow: [
+        import.meta.dirname,
+        path.join(repoRoot, "node_modules"),
+        ...["api-client-react", "api-zod", "redact", "replit-auth-web"].map((lib) => path.join(repoRoot, "lib", lib)),
+      ],
+      deny: ["**/.*", "*.{crt,pem}", "**/.git/**"],
     },
     // Vite's own default (this machine's origins), plus Stripe's form frame,
     // which fetches our self-hosted Inter on the checkout page
