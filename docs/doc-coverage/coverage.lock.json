@@ -1887,7 +1887,7 @@
       "sources": {
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "383ca8b695fe89b866064e1b08d3a6bc4a0376b1f81151b27cac9ea2ea5ece61",
         "artifacts/overhype-me/src/components/profile/EmailAddressCard.tsx": "87e395761f2dd0d5399d06b69990f3150b9be3a0b50e34c495c878b4f59daa48",
-        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "0711efb0e9b73b2bb47a505d0ca92c6565e39243c7b0567e7dfbd3b1446b40a4",
+        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx": "861541ff9ca7612294831ddcc357dcfdaf2473a0bda136a14a6cd63628e6a7ef",
         "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "11e797f5321c0b9d5fe52515a1dd3236a98a7b5f7635d1b5ce8d830159e8fde3"
       }
     },
@@ -1916,7 +1916,7 @@
         "artifacts/api-server/src/lib/creators.ts": "ea06aa36ad0f7684ca1c61d328b30b144e5f1454eb17bd70ddb429e70181e768",
         "artifacts/api-server/src/lib/handles.ts": "d83ca43270822d2b9cf8c62e7d34d31772b66509ddd3e67b101cc450934ac168",
         "artifacts/api-server/src/routes/handles.ts": "59114eeeeba48b50c927a798117db3fa01b989f207bd95cbfa034099a4f0fa29",
-        "artifacts/overhype-me/src/components/creators/HandleCard.tsx": "513bd3c954476615660ab4d58528f4711fffd7e3e5112b7f4244d446105be1a5",
+        "artifacts/overhype-me/src/components/creators/HandleCard.tsx": "2c38b903ffacb14848ac4506fdd37611fd913cf00b56f4db513bdb2d7e89d38e",
         "artifacts/overhype-me/src/pages/CreatorPage.tsx": "f8d3a5d8f813233594631668a2d6110073c50d7328a159f1559310f98e41c1b1"
       }
     },
@@ -2339,7 +2339,7 @@
       "sources": {
         "artifacts/api-server/src/routes/users.ts#PATCH /users/me": "383ca8b695fe89b866064e1b08d3a6bc4a0376b1f81151b27cac9ea2ea5ece61",
         "artifacts/overhype-me/src/components/NameTag.tsx#NameTag": "fd4174bfd5464894b47b282d0a49a2676a4af165cad8923612a9ef02f2210b17",
-        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "75bc6e872266f3f47d515b34bde635f2bc63786e3e5cba634f4e89d038a1eeea",
+        "artifacts/overhype-me/src/components/profile/IdentityCard.tsx#IdentityCard": "690b414c7d6d302483f005822645b85349ed2074b5cdf4d573e6d0b9473c3f6d",
         "artifacts/overhype-me/src/components/ui/PronounEditor.tsx#PronounEditor": "678b08ffce7fc6998f213c9726042acbd2a6ef1c1cf1cbdea9cf0c38fd514c3e",
         "artifacts/overhype-me/src/components/welcome/IdentityAsk.tsx#IdentityAsk": "c56beb5e5858ea81572b1c06e11e3be96547b768d40683baebf6645629244cf1",
         "artifacts/overhype-me/src/components/welcome/identityDraft.ts": "95094e6a6cee9518fc5f352a9699c187d70046ca46d0400de86e470d51b2fd4d",
@@ -3686,7 +3686,7 @@
     "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
       "text": "04fc71e753263da63084dfe7fa3a11b75f8fe5ab663dc65fc88ddd649b4ae379",
       "sources": {
-        ".github/workflows/build.yml": "f2c4386249d9ca1b755a0f3cc9474cdd48ed211b967fde33fc5bf6c79f98beff",
+        ".github/workflows/build.yml": "070c8e2f964f4e9c0669eec74216995bb310226981e3fca8bc006216e73ea49c",
         "artifacts/overhype-me/scripts/generate-help-content.ts": "ec5f91b187e520ea634a7b3f2551c5289c98ee3adbca6bd769bd26b2a8b2a8d4",
         "artifacts/overhype-me/scripts/help-markdown.ts": "e2f23d5a3dfbac53d5ab007e00c950f88e9a6caa13cec5c596f0baa47614c25c",
         "artifacts/overhype-me/src/pages/admin/help.tsx": "b9f39c6d8f87f7402df4b2cfc20f86b69c7a25c2f56d5d980a9f817e9e49257a",
