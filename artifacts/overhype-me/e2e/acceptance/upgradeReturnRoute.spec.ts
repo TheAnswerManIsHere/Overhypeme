@@ -6,7 +6,7 @@
  */
 import { type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
-import { waitForEmailLink } from "../helpers/mailSink";
+import { capturedEmails, waitForEmailLink } from "../helpers/mailSink";
 import { TEST_ACCOUNT_PASSWORD, currentUser } from "../helpers/testAccounts";
 import {
   FACT, SOON, address, backAt, backLink, buy, cardForm, choose, deliver, expire, footer, giveHypium, headerBalance, hypiumOf, member, newBrowser, overhypesOf, pay,
@@ -218,7 +218,9 @@ test("signed out with the password forgotten: after resetting it from the email,
   await page.getByPlaceholder("your@email.com").fill(person.email);
   await page.getByRole("button", { name: /send reset link/i }).click();
   await expect(page.getByText(/check your inbox/i)).toBeVisible();
-  const link = await waitForEmailLink({ to: person.email, linkPath: "/reset-password", since, tokenless: true });
+  // Its address whole: the shared helper stops at the token, and what follows it is what this is about.
+  await waitForEmailLink({ to: person.email, linkPath: "/reset-password", since, tokenless: true });
+  const link = capturedEmails(person.email).map((m) => /https?:\S+\/reset-password\?[^\s"'<>]+/.exec(m.text)?.[0]).filter(Boolean).pop()!;
   const password = "a-new-password-1";
   const other = await person.tab();
   await obligation("PI-4", async () => {

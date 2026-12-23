@@ -8,6 +8,7 @@ import { HandleCard } from "@/components/creators/HandleCard";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout/Layout";
+import { useGoToPricing } from "@/components/pricing/PricingLink";
 import { Button } from "@/components/ui/Button";
 import { SubscriptionPanel } from "@/components/SubscriptionPanel";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
@@ -51,6 +52,7 @@ function ProfileSkeleton() {
 
 export default function Profile() {
   const [currentPath, setLocation] = useLocation();
+  const goToPricing = useGoToPricing();
   const { isAuthenticated, isLoading: authLoading, role, realRole, refreshUser } = useAuth();
   // `/profile#<section>` lands at that section once it exists (Issue #1531).
   useProfileSectionLanding();
@@ -394,7 +396,7 @@ export default function Profile() {
                 </Button>
               )}
               {!isLegendaryMember && (
-                <Button onClick={() => setLocation("/pricing")} className="gap-2" data-testid="profile-go-legendary">
+                <Button onClick={() => goToPricing()} className="gap-2" data-testid="profile-go-legendary">
                   <Crown className="w-4 h-4" /> Go Legendary
                 </Button>
               )}

@@ -239,12 +239,19 @@ export const BOUGHT: Record<Purchase, RegExp> = {
   annual: /you're legendary/i,
   pack: /10 Hy added/i,
 };
-export const says = (page: Page, words: RegExp): Locator => page.getByRole("status").or(page.getByRole("region", { name: /notifications/i })).filter({ hasText: words }).first();
+/** The page tells the member `words`, in a notice they can see: one only a screen reader is given (a pixel wide) is not enough. */
+export async function tells(page: Page, words: RegExp): Promise<void> {
+  const notices = page.getByRole("status").or(page.getByRole("region", { name: /notifications/i }).getByRole("listitem")).filter({ hasText: words });
+  await expect.poll(async () => {
+    const widths = await notices.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    return widths.some((w) => w > 40);
+  }, { message: `the page says ${words}`, ...SOON }).toBe(true);
+}
 
 /** Back at `address`, exactly, and told what was bought. */
 export async function backAt(page: Page, address: string, what?: Purchase): Promise<void> {
   await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }, { message: "back on the page they left", ...SOON }).toBe(address);
-  if (what) await expect(says(page, BOUGHT[what])).toBeVisible(SOON);
+  if (what) await tells(page, BOUGHT[what]);
 }
 
 /** Press a locked control: it reads as unavailable, and a tap on it opens its offer. */

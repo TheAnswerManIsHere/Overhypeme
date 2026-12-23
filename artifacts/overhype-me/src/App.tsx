@@ -27,6 +27,9 @@ import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
 import { InviteOnlyNotice } from "@/components/account/InviteOnlyNotice";
 import SentryFallback from "@/components/SentryFallback";
+import { CHECKOUT_PATH, PRICING_PATH } from "@/lib/pricingRoute";
+import { HypiumArrivalWatcher } from "@/components/checkout/HypiumArrivalWatcher";
+import { PurchaseNotice } from "@/components/checkout/useAfterPurchase";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
 import { useRouteFocus } from "@/lib/routeFocus";
@@ -305,6 +308,8 @@ function Router() {
       <InviteOnlyNotice />
       <ShareLinkResolver />
       <PendingActionRunner />
+      <PurchaseNotice />
+      <HypiumArrivalWatcher />
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <Switch>
         <Route path="/" component={Home} />
@@ -353,8 +358,8 @@ function Router() {
         <Route path="/o/:slug" component={OverhypePage} />
         {/* A creator page, /@handle (launch Phase 6, increment 5): a pattern, since "@:handle" is not a parameter to wouter. */}
         <Route path={/^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/} component={CreatorPage} />
-        <Route path="/pricing" component={Pricing} />
-        <Route path="/checkout" component={Checkout} />
+        <Route path={PRICING_PATH} component={Pricing} />
+        <Route path={CHECKOUT_PATH} component={Checkout} />
         <Route path="/login" component={Login} />
         <Route path="/signup" component={Login} />
         <Route path="/sign-in/connect" component={SignInConnect} />

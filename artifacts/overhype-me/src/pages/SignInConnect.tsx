@@ -13,6 +13,8 @@ import { ProviderButtonLabel, ProviderSignInNotice, useProviderSignIn } from "@/
 import { AlertTriangle, Link2, LogIn, UserPlus } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { pricingInsteadOf } from "@/lib/pricingRoute";
+import { forgotPasswordHref, keepSignIn, noteTabSignIn, tabSignIn } from "@/lib/purchaseMemory";
 import { InviteRequired, useInviteCheck } from "@/components/account/InviteGate";
 import { failureCopy, failureOf, TRY_AGAIN } from "@/lib/failure-copy";
 
@@ -89,10 +91,12 @@ export default function SignInConnect() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  // Resetting the password from here keeps a purchase this sign-in is part of.
+  const [forgotPassword] = useState(() => forgotPasswordHref("", keepSignIn(tabSignIn())));
   const providerSignIn = useProviderSignIn();
   const startProvider = (provider: SignInProvider, connect: boolean) => {
     // A full-page journey: the step's own sign-in comes back here (connect=1).
-    const params = new URLSearchParams({ returnTo: "/" });
+    const params = new URLSearchParams({ returnTo: tabSignIn() ?? "/" });
     if (connect) params.set("connect", "1");
     providerSignIn.start(provider, () => { window.location.href = `${BASE_URL}api/login/${provider}?${params}`; });
   };
@@ -149,10 +153,12 @@ export default function SignInConnect() {
     }
   }
 
-  /** "Not now": drops this browser's pending sign-in, creating and connecting nothing. */
+  /** "Not now": drops this browser's pending sign-in, creating and connecting nothing. From a purchase it leads back to Pricing. */
   async function notNow() {
     await postJson("api/auth/pending-identity/cancel").catch(() => undefined);
-    window.location.href = BASE_URL;
+    const checkout = tabSignIn();
+    noteTabSignIn(null);
+    window.location.href = checkout ? pricingInsteadOf(checkout) : BASE_URL;
   }
 
   async function signOut() {
@@ -213,7 +219,7 @@ export default function SignInConnect() {
                   </PausedWhenReadOnly>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     {pending.signedIn.needsPassword ? (
-                      <Link href="/forgot-password" className="underline hover:text-primary">Forgot password?</Link>
+                      <Link href={forgotPassword} className="underline hover:text-primary">Forgot password?</Link>
                     ) : <span />}
                     <button type="button" className="underline hover:text-primary" onClick={() => void notNow()} data-testid="sign-in-connect-not-now">Not now</button>
                   </div>
@@ -272,7 +278,7 @@ export default function SignInConnect() {
                       <PasswordInput autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
                       <Button type="submit" variant="primary" className="w-full" isLoading={busy}>SIGN IN</Button>
                       <p className="text-xs text-right">
-                        <Link href="/forgot-password" className="text-muted-foreground underline hover:text-primary">Forgot password?</Link>
+                        <Link href={forgotPassword} className="text-muted-foreground underline hover:text-primary">Forgot password?</Link>
                       </p>
                     </form>
                     <div className="flex flex-col gap-3">

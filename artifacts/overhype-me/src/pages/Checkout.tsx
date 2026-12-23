@@ -2,7 +2,7 @@
  * @purpose The checkout page, /checkout?price=&attempt= (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2): one page for Legendary and Hypium packs where the buyer pays without leaving overhype.me — our header and order summary around Stripe's embedded form — resolving the purchase attempt in the address through every state it can be in: loading, open, paid and being confirmed, outcome not yet known, expired, refused, and failed to load. Its own address, so a future app can open it for a given price.
  * @subsystem membership
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Lock, Minus, Plus } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -13,13 +13,15 @@ import { AlreadyMember } from "@/components/pricing/AlreadyMember";
 import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
 import { preloadStripe, StripeCheckoutForm, type CheckoutLine } from "@/components/checkout/StripeCheckoutForm";
 import {
-  checkoutHref,
   newAttemptId,
   resolveAttempt,
   type CheckoutSummary,
   type CheckoutView,
 } from "@/components/checkout/checkoutFlow";
+import { useAfterPurchase } from "@/components/checkout/useAfterPurchase";
 import { loginHrefHere } from "@/lib/safe-return-to";
+import { checkoutHref, placeToReturn, pricingHref } from "@/lib/pricingRoute";
+import { noteTabSignIn, recallReturn, rememberReturn } from "@/lib/purchaseMemory";
 
 /** How long the page waits before checking an unsettled payment again: first this, then twice as long each time, up to RECHECK_MAX_MS. */
 export const RECHECK_MS = 4000;
@@ -148,11 +150,22 @@ function useZoomablePage() {
 
 export default function Checkout() {
   useZoomablePage();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
+  const userId = user?.id ?? null;
   const [, setLocation] = useLocation();
-  const params = new URLSearchParams(useSearch());
+  // Read from the address bar: the router's own copy is decoded, which would split the address `from` holds.
+  useSearch();
+  const params = new URLSearchParams(window.location.search);
   const priceId = params.get("price");
   const attemptId = params.get("attempt");
+  // The page to end on: carried in the address, or, when a bank finished in another tab, kept by this
+  // browser against this account and this attempt. None: the purchase ends as Pricing on its own does.
+  const carried = placeToReturn(params.get("from"));
+  const from = useMemo(() => carried ?? (userId && attemptId ? recallReturn(userId, attemptId) : null), [carried, userId, attemptId]);
+  useEffect(() => { if (userId && attemptId && carried) rememberReturn(userId, attemptId, carried); }, [userId, attemptId, carried]);
+  // Signed in and here: the sign-in this tab was making for a purchase is finished with.
+  useEffect(() => { if (userId) noteTabSignIn(null); }, [userId]);
+  const afterPurchase = useAfterPurchase();
   const publishable = usePublishableKey();
   const [view, setView] = useState<CheckoutView>({ state: "loading" });
   const [amount, setAmount] = useState<string | null>(null);
@@ -202,10 +215,15 @@ export default function Checkout() {
     return () => clearTimeout(timer);
   }, [view, resolve]);
 
+  // One ending for one verified purchase, however often the account is read again meanwhile.
+  const finished = useRef<CheckoutView | null>(null);
   useEffect(() => {
-    if (view.state === "done") setLocation(view.next, { replace: true });
+    if (view.state === "done" && finished.current !== view && userId && priceId && attemptId) {
+      finished.current = view;
+      void afterPurchase(view.purchase, { userId, priceId, attemptId, from, otherwise: view.next });
+    }
     if (view.state === "signed-out") setLocation(loginHrefHere(), { replace: true });
-  }, [view, setLocation]);
+  }, [view, setLocation, afterPurchase, userId, priceId, attemptId, from]);
 
   const onPaid = useCallback(() => {
     paymentSubmitted.current = true;
@@ -213,7 +231,7 @@ export default function Checkout() {
     resolve({ afterPayment: true });
   }, [resolve]);
 
-  const freshAttempt = useCallback(() => { if (priceId) setLocation(checkoutHref(priceId, newAttemptId()), { replace: true }); }, [priceId, setLocation]);
+  const freshAttempt = useCallback(() => { if (priceId) setLocation(checkoutHref(priceId, newAttemptId(), from), { replace: true }); }, [priceId, from, setLocation]);
   // A signed-in visitor's address opened without an attempt gets one written into it, so a reload
   // resumes the same purchase. A visitor is sent to sign in first (above), and gets theirs on return:
   // writing one now would replace that navigation.
@@ -230,7 +248,7 @@ export default function Checkout() {
 
   let body: React.ReactNode;
   if (!priceId) {
-    body = <Notice testId="checkout-no-price">Choose what to buy on the <Link href="/pricing" className="font-semibold text-primary underline underline-offset-2">Pricing</Link> page.</Notice>;
+    body = <Notice testId="checkout-no-price">Choose what to buy on the <Link href={pricingHref(from)} className="font-semibold text-primary underline underline-offset-2">Pricing</Link> page.</Notice>;
   } else if (view.state === "open") {
     body = (
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:gap-8">
@@ -287,7 +305,7 @@ export default function Checkout() {
   return (
     <Layout>
       <div className="mx-auto max-w-5xl px-4 pb-12 pt-4 md:px-8 md:pt-10" data-testid="checkout-page">
-        <Link href="/pricing" className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-primary" data-testid="checkout-back">
+        <Link href={pricingHref(from)} className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-primary" data-testid="checkout-back">
           ← Back to pricing
         </Link>
         <h1 className="mt-2 font-display text-[36px] uppercase leading-[0.95] tracking-tight md:text-[56px]">
