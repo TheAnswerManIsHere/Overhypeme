@@ -816,4 +816,141 @@ describe("chosen gags", () => {
     assert.match(String(panel!.skipReason), /cast was not read from its scene/);
   });
 });
+
+// Issue #2012: a retry is a new job, with its own run and reservation, for the
+// same picture or scene. The interrupted job it replaces can be reclaimed
+// after a server stop, before or while the retry works, and must leave alone
+// what now belongs to the retry.
+describe("an interrupted job reclaimed after a retry took its item", () => {
+  const runState = async (runId: number) => (await db.select().from(comparisonRunsTable).where(eq(comparisonRunsTable.id, runId)))[0]!.state;
+  const cellRow = async (id: number) => (await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.id, id)))[0]!;
+  const panelRow = async (id: number) => (await db.select().from(comparisonPanelsTable).where(eq(comparisonPanelsTable.id, id)))[0]!;
+  const reservationRow = async (id: number) => (await db.select().from(comparisonReservationsTable).where(eq(comparisonReservationsTable.id, id)))[0]!;
+  async function preparePayloads(runId: number) {
+    const jobs = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, COMPARISON_PREPARE_QUEUE));
+    return jobs.map((j) => j.payload as { runId: number; panelId: number; reservationId: number }).filter((p) => p.runId === runId);
+  }
+
+  /** A failed picture whose first job never reported back, and the retry admitted after it. */
+  async function retriedCell(label: string) {
+    const setId = await newSet(label);
+    await drain((await start(setId, "prepare")).body.run.id);
+    failNextGptEdit = true;
+    const firstRun = (await start(setId, "render")).body.run.id as number;
+    await drain(firstRun);
+    const failed = (await cellsOf(setId)).find((c) => c.state === "failed")!;
+    const oldJob = (await renderPayloads(firstRun)).find((p) => p.cellId === failed.id)!;
+    await rerunCell(failed.id);
+    const retryRun = (await start(setId, "render")).body.run.id as number;
+    const [retryJob] = await renderPayloads(retryRun);
+    // The stop landed before the first run was closed.
+    await db.update(comparisonRunsTable).set({ state: "running", endedAt: null }).where(eq(comparisonRunsTable.id, firstRun));
+    submissions.length = 0;
+    return { cellId: failed.id, firstRun, oldJob, retryRun, retryJob: retryJob! };
+  }
+
+  it("before the retry starts: submits nothing, and the retry pays once", async () => {
+    const t = await retriedCell("overlap-before");
+    const held = await reservationRow(t.oldJob.reservationId);
+    await renderCell(t.oldJob as never);
+    assert.equal(submissions.length, 0, "the replaced job never submits");
+    assert.equal((await cellRow(t.cellId)).state, "enqueued", "the picture is still the retry's");
+    assert.deepEqual(await reservationRow(t.oldJob.reservationId), held, "its own record is unchanged: that call may have been billed");
+    assert.equal(await runState(t.firstRun), "done", "the replaced run is closed, not held open by the retry");
+    assert.equal(await runState(t.retryRun), "running");
+
+    await renderCell(t.retryJob as never);
+    assert.equal(submissions.length, 1);
+    assert.equal((await cellRow(t.cellId)).state, "rendered");
+    assert.equal((await reservationRow(t.retryJob.reservationId)).state, "settled");
+    assert.equal(await runState(t.retryRun), "done");
+  });
+
+  it("while the retry's submission is in flight: does not fail the picture", async () => {
+    const t = await retriedCell("overlap-submitting");
+    __setComparisonFalForTest({
+      ...fakeFal,
+      async submit(endpointId, input) {
+        await renderCell(t.oldJob as never);
+        assert.equal((await cellRow(t.cellId)).state, "enqueued", "the submission in flight is not called interrupted");
+        return fakeFal.submit(endpointId, input);
+      },
+    });
+    await renderCell(t.retryJob as never);
+    assert.equal(submissions.length, 1);
+    assert.equal((await cellRow(t.cellId)).state, "rendered");
+  });
+
+  it("while the retry polls: neither polls nor settles its request", async () => {
+    const t = await retriedCell("overlap-polling");
+    let polls = 0;
+    __setComparisonFalForTest({
+      ...fakeFal,
+      async status(endpointId, requestId) {
+        polls++;
+        if (polls === 1) await renderCell(t.oldJob as never);
+        return fakeFal.status(endpointId, requestId);
+      },
+    });
+    await renderCell(t.retryJob as never);
+    assert.equal(polls, 1, "only the retry polls");
+    assert.equal((await reservationRow(t.oldJob.reservationId)).state, "reserved", "one picture is settled once");
+    assert.equal((await reservationRow(t.retryJob.reservationId)).state, "settled");
+    assert.equal((await cellRow(t.cellId)).state, "rendered");
+  });
+
+  it("a scene: the replaced preparation leaves the retry's alone and closes its own run", async () => {
+    const setId = await newSet("overlap-panel");
+    const firstRun = (await start(setId, "prepare")).body.run.id as number;
+    const [oldJob, otherJob] = await preparePayloads(firstRun);
+    await preparePanel(otherJob as never);
+    await db.update(comparisonPanelsTable).set({ state: "failed", error: "reference upload failed" }).where(eq(comparisonPanelsTable.id, oldJob!.panelId));
+    await reprepareFailedPanel(oldJob!.panelId);
+    const retryRun = (await start(setId, "prepare")).body.run.id as number;
+    const [retryJob] = await preparePayloads(retryRun);
+    const uploads = uploadedTypes.length;
+
+    await preparePanel(oldJob as never);
+    assert.equal(uploadedTypes.length, uploads);
+    assert.equal((await panelRow(oldJob!.panelId)).state, "preparing");
+    assert.equal((await reservationRow(oldJob!.reservationId)).state, "released", "a preparation makes no paid call");
+    assert.equal((await reservationRow(retryJob!.reservationId)).state, "reserved");
+    assert.equal(await runState(firstRun), "done");
+
+    await preparePanel(retryJob as never);
+    assert.equal((await panelRow(oldJob!.panelId)).state, "prepared");
+    assert.equal(await runState(retryRun), "done");
+  });
+});
+
+// Issue #2012, the second half: a stop can land after the item's last write
+// and before its record and run are closed.
+describe("a reclaimed job whose own item already finished", () => {
+  it("closes its run, frees a hold nothing was sent for, and keeps one that may have been billed", async () => {
+    const setId = await newSet("finished");
+    const prep = (await start(setId, "prepare")).body.run.id as number;
+    await drain(prep);
+    await db.update(comparisonRunsTable).set({ state: "running", endedAt: null }).where(eq(comparisonRunsTable.id, prep));
+    await db.update(comparisonReservationsTable).set({ state: "reserved", settledAt: null }).where(eq(comparisonReservationsTable.runId, prep));
+    await drain(prep);
+    const stateOf = async (runId: number) => (await db.select().from(comparisonRunsTable).where(eq(comparisonRunsTable.id, runId)))[0]!.state;
+    assert.equal(await stateOf(prep), "done");
+    assert.ok((await reservations(prep)).every((r) => r.state === "released"));
+
+    const render = (await start(setId, "render")).body.run.id as number;
+    const [unsent, sent, ...rest] = await renderPayloads(render);
+    await db.update(comparisonCellsTable).set({ state: "failed", error: "not rendered: it is inactive" }).where(eq(comparisonCellsTable.id, unsent!.cellId));
+    await db.update(comparisonCellsTable).set({ state: "failed", error: "submit failed", requestSettings: {} as never }).where(eq(comparisonCellsTable.id, sent!.cellId));
+    for (const p of rest) await renderCell(p as never);
+    submissions.length = 0;
+    await db.update(comparisonRunsTable).set({ state: "running", endedAt: null }).where(eq(comparisonRunsTable.id, render));
+    await renderCell(unsent as never);
+    await renderCell(sent as never);
+    assert.equal(submissions.length, 0);
+    const held = new Map((await reservations(render)).map((r) => [r.cellId, r.state]));
+    assert.equal(held.get(unsent!.cellId), "released");
+    assert.equal(held.get(sent!.cellId), "reserved", "it may have been billed");
+    assert.equal(await stateOf(render), "done");
+  });
+});
 });
