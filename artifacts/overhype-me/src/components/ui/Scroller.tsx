@@ -41,6 +41,21 @@ function fadeStyle(e: Edges, px: number): CSSProperties {
   return { maskImage, WebkitMaskImage: maskImage, ...(images.length > 1 ? { maskComposite: "intersect", WebkitMaskComposite: "source-in" } : {}) };
 }
 
+/** How far past the screen a picture starts loading, as a browser does by itself on a fast connection. */
+const LOAD_AHEAD_PX = 1250;
+
+/**
+ * A browser loads a lazy picture shortly before it is scrolled to, but a mask,
+ * which the fade is, ends that at the area's edge (measured in Chromium): each
+ * picture would arrive blank. So those near the screen are asked for here.
+ */
+function loadAhead(el: HTMLElement): void {
+  for (const img of el.querySelectorAll<HTMLImageElement>("img[loading='lazy']")) {
+    const b = img.getBoundingClientRect();
+    if (b.top < window.innerHeight + LOAD_AHEAD_PX && b.bottom > -LOAD_AHEAD_PX && b.left < window.innerWidth + LOAD_AHEAD_PX && b.right > -LOAD_AHEAD_PX) img.loading = "eager";
+  }
+}
+
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
 export interface ScrollerProps extends HTMLAttributes<HTMLElement> {
@@ -70,6 +85,7 @@ export function Scroller({ axis, as = "div", frame, className, style, tabIndex, 
     setEdges((was) => ((Object.keys(next) as Edge[]).every((k) => was[k] === next[k]) ? was : next));
     setSmall((axis === "x" ? el.clientHeight : Math.min(el.clientHeight, el.clientWidth)) < SMALL_PX);
     const scrolls = next.top || next.right || next.bottom || next.left;
+    if (scrolls) loadAhead(el);
     setOwnStop(scrolls && !el.querySelector(FOCUSABLE));
   }, [axis]);
 

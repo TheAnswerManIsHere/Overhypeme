@@ -52,6 +52,19 @@ describe("Scroller", () => {
     expect(cues()).toEqual(["bottom"]);
   });
 
+  it("asks for the pictures near the screen, which the fade stops the browser doing, and not for far ones", () => {
+    render(<Scroller axis="y" data-testid="area"><img alt="near" loading="lazy" /><img alt="far" loading="lazy" /></Scroller>);
+    const area = screen.getByTestId("area");
+    const far = screen.getByAltText("far");
+    far.getBoundingClientRect = () => ({ top: 9000, bottom: 9100, left: 0, right: 100 }) as DOMRect;
+    fireEvent.scroll(area);
+    expect(screen.getByAltText("near").getAttribute("loading"), "everything fits: the browser does it").toBe("lazy");
+    sized(area, { scrollHeight: 9100, clientHeight: 100, clientWidth: 100, scrollWidth: 100 });
+    fireEvent.scroll(area);
+    expect((screen.getByAltText("near") as HTMLImageElement).loading).toBe("eager");
+    expect(far.getAttribute("loading")).toBe("lazy");
+  });
+
   it("can be reached by keyboard while it scrolls, unless something inside it already can", () => {
     const scroll = (id: string) => {
       const el = screen.getByTestId(id);
