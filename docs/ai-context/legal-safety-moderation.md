@@ -267,7 +267,7 @@ no manual-escalation path.
 
 **One case per reported item, holding every version recorded at intake**
 (Issue #2029; plan `PLAN_CHILD_SAFETY_BOTH_VERSIONS.md`). The list lives in
-`quarantined_memes.evidence_versions` (migration 0248); a case with none is
+`quarantined_memes.evidence_versions` (migration 0249); a case with none is
 the one file `evidence_object_path` names, as every case was before, and none
 was converted. **`caseFiles` (`moderation/caseFiles.ts`) is the only reader**:
 anything that deletes, sends, lists or shows a case's evidence goes through

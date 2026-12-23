@@ -209,7 +209,7 @@ the daily sender:
    published, so its producer queues nothing new.
 
 **The other: a child-safety case with two files** (Issue #2029, migration
-0248). A release older than that one knows a case's first file only. Its daily
+0249). A release older than that one knows a case's first file only. Its daily
 run would delete that file, call the case deleted, and let the reported item's
 original be destroyed; a case filed long ago that has since gained a file can
 be due at once. So forward repair is the rule once any case holds two files.
@@ -217,7 +217,7 @@ If an older release must run on production, first, before its daily run:
 
 1. **Any missing report row is recovered** (the daily run's
    `child-safety-recovery`), since a hold lives on that row.
-2. **A hold is placed on every case the query in migration 0248's header
+2. **A hold is placed on every case the query in migration 0249's header
    returns.** A hold already there, and its reason, is left alone.
 3. **No evidence is handed over** while the older release runs. The holds come
    off once a compatible release is back and each case's files are checked.

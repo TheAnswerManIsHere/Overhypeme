@@ -1,5 +1,5 @@
 /**
- * @purpose Migration 0248 (Issue #2029): applied again over a schema that has it, it changes no row and leaves the same objects; the installed audit CHECK admits exactly the actions the code can write; a case's list is allowed on a member's report alone.
+ * @purpose Migration 0249 (Issue #2029): applied again over a schema that has it, it changes no row and leaves the same objects; the installed audit CHECK admits exactly the actions the code can write; a case's list is allowed on a member's report alone.
  * @subsystem legal-safety
  */
 import { describe, it } from "node:test";
@@ -11,7 +11,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { NCMEC_AUDIT_ACTIONS } from "@workspace/db/schema";
 
-const FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0248_child_safety_both_versions.sql");
+const FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0249_child_safety_both_versions.sql");
 const STATEMENTS = fs.readFileSync(FILE, "utf8").split("--> statement-breakpoint");
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -26,7 +26,7 @@ const checks = async (tx: Tx) => (await tx.execute<{ name: string; def: string }
    WHERE conname IN ('quarantined_memes_evidence_versions_check', 'ncmec_safety_audit_log_action_check')
      AND conrelid IN (to_regclass('quarantined_memes'), to_regclass('ncmec_safety_audit_log')) ORDER BY conname`)).rows;
 
-describe("migration 0248", () => {
+describe("migration 0249", () => {
   it("applied twice is applied once: no case changes, and the same constraints stand", async () => {
     await undone(async (tx) => {
       await tx.execute(sql`INSERT INTO quarantined_memes (evidence_object_path, source) VALUES ('/objects/restricted/a.jpg', 'arachnid'), ('/objects/restricted/b.jpg', 'human_report')`);
