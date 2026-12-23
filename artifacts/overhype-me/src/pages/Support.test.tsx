@@ -20,9 +20,11 @@ vi.mock("@/components/ui/Turnstile", async () => {
 });
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 let currentSearch = "";
+const went = vi.fn();
 vi.mock("wouter", () => ({
   Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
   useSearch: () => currentSearch,
+  useLocation: () => ["/support", went],
 }));
 const MEMBER = { email: "sam@example.com", eligibility: "suspended", onboardingCompleted: true };
 let authUser: Record<string, unknown> | null = MEMBER;
@@ -54,6 +56,16 @@ async function fillAndSend() {
 }
 
 describe("Support", () => {
+  it("a message about a picture stays about it when Help's own link changes only the category: Pricing brings them back to it", () => {
+    currentSearch = "link=%2Fo%2Fabc";
+    const page = render(<Support />);
+    expect(went).not.toHaveBeenCalled();
+    currentSearch = "category=billing";
+    page.rerender(<Support />);
+    expect(went).toHaveBeenCalledWith("/support?category=billing&link=%2Fo%2Fabc", { replace: true });
+    expect((screen.getByLabelText(/Message/i) as HTMLTextAreaElement).value).toContain("/o/abc");
+  });
+
   it("prefills the member's address and sends the form's fields once", async () => {
     fetchMock.mockReturnValue(answer(200, { ok: true, acknowledged: true }));
     render(<Support />);
@@ -66,6 +78,23 @@ describe("Support", () => {
     expect(sent).toMatchObject({ email: "sam@example.com", category: "account", message: "I can't sign in since yesterday.", hpField: "" });
     expect(sent, "nobody signed in passes a challenge").not.toHaveProperty("captchaToken");
     expect(screen.getByText(/sent a confirmation to sam@example.com/)).toBeTruthy();
+  });
+
+  it("keeps an address changed or cleared on its own, and nothing when only what the page filled in is there", async () => {
+    const address = () => screen.getByLabelText(/Your email/i) as HTMLInputElement;
+    for (const typed of ["sam@example.com", "other@example.com", ""]) {
+      sessionStorage.clear();
+      const first = render(<Support />);
+      await act(async () => { await Promise.resolve(); });
+      fireEvent.change(address(), { target: { value: typed } });
+      first.unmount();
+      expect(Object.keys(sessionStorage).some((k) => k.includes(".draft.")), typed).toBe(typed !== "sam@example.com");
+      const second = render(<Support />);
+      await act(async () => { await Promise.resolve(); });
+      expect(address().value).toBe(typed);
+      second.unmount();
+    }
+    sessionStorage.clear();
   });
 
   // Walk item W32 (Issue #1566): David, "drop the captcha for everyone signed in."

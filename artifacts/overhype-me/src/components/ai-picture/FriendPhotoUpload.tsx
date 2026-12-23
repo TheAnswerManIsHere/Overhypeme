@@ -9,6 +9,8 @@ import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds"
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { failureCopy } from "@/lib/failure-copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
+import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
+import { useRefusedPhoto } from "@/hooks/use-refused-photo";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -16,13 +18,16 @@ export interface FriendPhoto {
 }
 
 interface Props {
+  /** The Overhype it is for: a photo today's limit refuses waits for this one. */
+  factId: string;
   photo: FriendPhoto | null;
   onUploaded: (photo: FriendPhoto | null) => void;
   /** A new photo was chosen and its upload starts: the previous photo, and its check, are no longer the ones shown (#1393). */
   onUploadStart?: () => void;
 }
 
-export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
+export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: Props) {
+  const held = useRefusedPhoto(`friend.${factId}`);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +39,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
     setBusy(true);
     setError(null);
     setFailure(null);
+    if (file !== held.waiting?.file) held.forget();
     onUploadStart?.();
     try {
       const res = await uploadUserImage(file, { kind: "meme", purpose: "friend" });
@@ -41,11 +47,13 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
       // PNG is stored with black where it was clear, and the member sees that black
       // here before the picture is made (Issue #717). A HEIC shows this way too.
       const previewUrl = toStorageUrl(res.objectPath);
+      held.forget();
       onUploaded({ objectPath: res.objectPath, previewUrl });
     } catch (err) {
       onUploaded(null);
       setError(failureCopy(err, { fallback: "That photo didn't upload. Try another." }));
       setFailure(err);
+      held.refused(err, file);
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -76,6 +84,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
       <p className="text-xs text-muted-foreground">Used for this Overhype only. It's never kept with your photos, and it's deleted soon after.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {error && <LimitOffer failure={failure} />}
+      {!busy && <RefusedPhotoRetry photo={held.waiting} onRetry={(p) => void choose(p.file)} />}
     </div>
   );
 }

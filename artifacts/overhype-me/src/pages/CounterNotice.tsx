@@ -12,6 +12,9 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { tokenFromHash } from "@/lib/linkToken";
+import { useWriting } from "@/hooks/use-writing";
+import { useHeldLinkToken } from "@/hooks/use-held-link-token";
+import { WritingElsewhereNote } from "@/components/upgrade/WritingElsewhereNote";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /** Phase 17, increment 1: worded here and by the failure-copy table, never by the server's own text. */
@@ -56,9 +59,11 @@ export const COUNTER_SERVICE = "I will accept service of process from the person
 export { tokenFromHash };
 
 export default function CounterNotice() {
-  const [token] = useState(() => tokenFromHash(window.location.hash));
+  // The emailed link's token, or, back from Pricing or signing in, the one this tab held meanwhile.
+  const [fromLink] = useState(() => tokenFromHash(window.location.hash));
+  const token = useHeldLinkToken("counter-notice", fromLink);
   const [ctx, setCtx] = useState<Context | null>(null);
-  const [lookup, setLookup] = useState<"loading" | "none" | "failed" | "ready">(token ? "loading" : "none");
+  const [lookup, setLookup] = useState<"loading" | "none" | "failed" | "ready">("loading");
   const [f, setF] = useState({ name: "", email: "", address: "", phone: "", signature: "", material: "" });
   const [mistake, setMistake] = useState(false);
   const [jurisdiction, setJurisdiction] = useState(false);
@@ -71,7 +76,9 @@ export default function CounterNotice() {
   useFocusWhenLost(doneRef, done);
 
   useEffect(() => {
-    if (!token) return;
+    if (token === undefined) return;
+    if (!token) { setLookup("none"); return; }
+    setLookup("loading");
     fetch("/api/copyright/counter-notice/lookup", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
       .then(async (r) => {
         if (r.status === 404) { setLookup("none"); return; }
@@ -83,6 +90,17 @@ export default function CounterNotice() {
       })
       .catch(() => setLookup("failed"));
   }, [token]);
+
+  // Kept in this tab against this notice, once it has been looked up again: another notice never inherits it.
+  const writing = useWriting({
+    form: `counter-notice.${ctx?.reference ?? ""}`,
+    value: { f, mistake, jurisdiction, service },
+    ready: lookup === "ready",
+    enabled: !done,
+    isEmpty: (v) => v.f.material === (ctx?.what ?? "") && !v.mistake && !v.jurisdiction && !v.service
+      && [v.f.name, v.f.email, v.f.address, v.f.phone, v.f.signature].every((t) => !t),
+    onRestore: (v) => { setF(v.f); setMistake(v.mistake); setJurisdiction(v.jurisdiction); setService(v.service); },
+  });
 
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -99,6 +117,7 @@ export default function CounterNotice() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 429) { setError("Too many tries from here. Please try again later."); return; }
       if (!res.ok) { setError(failureCopy(failureOf(res.status, data), COUNTER_NOTICE_FAILED)); return; }
+      writing.clear();
       setDone(true);
     } catch (err) {
       setError(failureCopy(err, COUNTER_NOTICE_FAILED));
@@ -116,6 +135,7 @@ export default function CounterNotice() {
   if (lookup === "none" || !ctx) {
     return wrap(<>
       <h1 className="text-2xl font-display font-bold uppercase">Counter-notice</h1>
+      <WritingElsewhereNote ifClosed="If that tab is closed, open the link in our email again." />
       <p>This link doesn't name a removal. Open the link in the email we sent you exactly as it was sent, or write to our agent as our <Link href="/copyright" className="underline">Copyright Policy</Link> explains.</p>
     </>);
   }

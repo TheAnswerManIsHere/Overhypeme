@@ -3,7 +3,7 @@
  * @subsystem membership
  */
 /** Save now; false when the browser would not keep it. Nothing to save is true. */
-type Save = () => boolean;
+type Save = () => boolean | Promise<boolean>;
 
 const open = new Set<Save>();
 let ask: ((leave: () => void) => void) | null = null;
@@ -20,11 +20,25 @@ export function onCantSave(show: (leave: () => void) => void): () => void {
   return () => { if (ask === show) ask = null; };
 }
 
+let leaving = false;
+/** On the way to Pricing with everything that can be kept, kept: Profile's own question then asks only about what cannot. */
+export function isLeavingWithWork(): boolean {
+  return leaving;
+}
+
 /** Save everything open, then go; or ask first, if some of it could not be kept. */
 export function leaveWithWork(go: () => void): void {
-  const kept = [...open].map((save) => { try { return save(); } catch { return false; } });
-  if (kept.every(Boolean) || !ask) { go(); return; }
-  ask(go);
+  const depart = () => {
+    leaving = true;
+    // A full page load leaves after this returns; a page that stayed after all asks as usual again.
+    setTimeout(() => { leaving = false; }, 1_000);
+    go();
+  };
+  const decide = (kept: boolean[]) => { if (kept.every(Boolean) || !ask) depart(); else ask(depart); };
+  const saves = [...open].map((save) => { try { return save(); } catch { return false; } });
+  // At once whenever it can be: only a photo's store takes its time.
+  if (saves.every((s) => typeof s === "boolean")) decide(saves as boolean[]);
+  else void Promise.all(saves.map((s) => Promise.resolve(s).catch(() => false))).then(decide);
 }
 
 const SPOT = "overhype.leftBy";

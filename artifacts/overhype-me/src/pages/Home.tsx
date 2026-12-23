@@ -4,10 +4,13 @@
  */
 import { VoiceLine } from "@/components/VoiceLine";
 import { VOICE } from "@/lib/voiceLines";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { X } from "lucide-react";
-import { useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
+import { useAuth } from "@workspace/replit-auth-web";
+import { leftCard } from "@/contexts/leftCard";
+import { useWriter } from "@/hooks/use-writer";
+import { useGetFact, getGetFactQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { HeroFactList } from "@/components/facts/hero/HeroFactList";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
 import { useShortScreen } from "@/hooks/use-mobile";
@@ -143,7 +146,22 @@ export default function Home() {
     },
     { enabled: !!tab },
   );
-  const { facts, isLoading, error } = pages;
+  const { isLoading, error } = pages;
+  // Back to a comment being written on a card this list no longer holds (Discover shuffles, and a list starts
+  // at its first page): its fact comes first (PLAN_UPGRADE_RETURN.md).
+  const { isLoading: accountLoading } = useAuth();
+  const writer = useWriter();
+  const viewHere = `${location}?${search}`;
+  const [leftFrom, setLeftFrom] = useState<{ factId: number; view: string } | null>(null);
+  useEffect(() => {
+    const factId = accountLoading ? null : leftCard(writer);
+    if (factId !== null) setLeftFrom({ factId, view: `${window.location.pathname}?${window.location.search.slice(1)}` });
+  }, [accountLoading, writer]);
+  // Only in the view it was left in: another tab or filter is a list of its own.
+  const leftFact = leftFrom?.view === viewHere ? leftFrom.factId : null;
+  const missing = leftFact !== null && !isLoading && !pages.facts.some((f) => f.id === leftFact);
+  const { data: left } = useGetFact(leftFact ?? 0, { query: { queryKey: getGetFactQueryKey(leftFact ?? 0), enabled: missing } });
+  const facts = useMemo(() => (missing && left ? [left, ...pages.facts] : pages.facts), [missing, left, pages.facts]);
   const filtered = !!filter || selectedTags.length > 0;
 
   // On every screen the list is hero-size cards that move one at a time, each

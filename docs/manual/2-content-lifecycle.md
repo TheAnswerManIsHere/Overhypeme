@@ -57,9 +57,8 @@ reaches Preview.
 
 That normal path to Preview also fetches AI-suggested [hashtags](../ai-context/glossary.md#hashtags) to pre-fill
 the (editable) hashtags field — a non-blocking suggestion the submitter can
-keep, edit, or clear. (A submitter picking up an [autosaved draft](../ai-context/glossary.md#autosaved-draft) skips
-straight to Preview with their saved template and doesn't trigger a fresh
-suggestion fetch.)
+keep, edit, or clear. (An [autosaved draft](../ai-context/glossary.md#autosaved-draft) picked up
+at Preview keeps its saved template and doesn't trigger a fresh suggestion fetch.)
 
 Submitting requires being signed in with an account that has verified its
 email and completed [onboarding](../ai-context/glossary.md#onboarding) — the one-time screen every account
