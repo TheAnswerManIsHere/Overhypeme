@@ -16,6 +16,15 @@ import { CreatorName } from "@/components/creators/CreatorName";
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/facts/FactCard", () => ({ FactCard: ({ fact }: { fact: { id: number } }) => <div data-testid="fact-card">{fact.id}</div> }));
 
+const deadEnds = vi.hoisted(() => ({ mounted: 0 }));
+vi.mock("@/hooks/use-identity-gate", async (original) => {
+  const { useEffect } = await import("react");
+  return {
+    ...(await original<typeof import("@/hooks/use-identity-gate")>()),
+    useDeadEndScreen: () => useEffect(() => { deadEnds.mounted += 1; return () => { deadEnds.mounted -= 1; }; }, []),
+  };
+});
+
 const PATTERN = /^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/;
 
 const creator = (over: Record<string, unknown> = {}) => ({
@@ -72,6 +81,20 @@ describe("the creator page", () => {
   it("is not found for a handle the server does not show", async () => {
     renderAt("/@gone", () => ok({ error: "Not found" }, 404));
     expect((await screen.findByTestId("creator-not-found")).textContent).toContain("@gone");
+    // The way back is the same button the other dead ends show (W1, Issue #1566).
+    expect(within(screen.getByTestId("creator-not-found")).getByRole("button", { name: "Back to the facts" })).toBeTruthy();
+  });
+
+  // W1, Issue #1566: a dead end never asks for a name, whatever the visitor did before it.
+  it.each([
+    ["not found", 404, "creator-not-found", 1],
+    ["did not load", 500, "creator-error", 1],
+    ["found", 200, "creator-name", 0],
+  ])("a page that is %s counts as a dead end only when it is one", async (_label, status, testId, screens) => {
+    deadEnds.mounted = 0;
+    renderAt("/@chuck", () => (status === 200 ? ok({ creator: creator() }) : ok({ error: "no" }, status)));
+    await screen.findByTestId(testId, undefined, { timeout: 5000 });
+    expect(deadEnds.mounted).toBe(screens);
   });
 
   it("moves an old handle to the current one", async () => {
