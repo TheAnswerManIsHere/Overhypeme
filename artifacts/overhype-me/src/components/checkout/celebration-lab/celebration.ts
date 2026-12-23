@@ -29,7 +29,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
 export const lettersReady = (): Promise<unknown> => Promise.race([document.fonts.load(`700 40px ${FACE}`, "ABC123Hy"), new Promise((r) => setTimeout(r, 1_500))]).catch(() => undefined);
 
 export function celebrate({ direction, purchase, name, device, onClosed }: Options): () => void {
-  const root = el("div", "celebration"), stage = el("div", "stage"), flashEl = el("div", "flash"), titleEl = el("div", "title"), said = el("p", "said"), invite = el("p", "invite", INVITE[direction]);
+  const root = el("div", "celebration"), stage = el("div", "stage"), flashEl = el("div", "flash"), titleEl = el("div", "title"), said = el("p", "said"), inviting = INVITE[direction] + (purchase.legendary && motionAccess() === "ask" ? " Your phone may ask about motion." : ""), invite = el("p", "invite", inviting);
   const close = el("button", "close", "Close"), mute = el("button", "mute");
   root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "Purchase complete");
   for (const e of [stage, titleEl, flashEl, invite]) e.setAttribute("aria-hidden", "true");
@@ -138,7 +138,7 @@ export function celebrate({ direction, purchase, name, device, onClosed }: Optio
     const at = timeline.finaleAt;
     if (at !== null && was === null) root.dataset["finale"] = timeline.t.toFixed(2);
     root.dataset["sound"] = sound.state;
-    invite.textContent = purchase.legendary && timeline.ready ? "Now!" : INVITE[direction];
+    invite.textContent = purchase.legendary && timeline.ready ? "Now!" : inviting;
     invite.classList.toggle("now", purchase.legendary && timeline.ready);
     invite.hidden = at !== null || (tapped && !timeline.ready);
     if (scene) {
