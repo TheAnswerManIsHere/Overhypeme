@@ -236,10 +236,15 @@ test.describe("arriving by touch", () => {
       await open(page, name);
       expect((await belowBars(page))[0]!.y, "the facts start down the page").toBeGreaterThan(100);
       await obligation("PI-2", async () => {
-        await swipe(page, 740, 140);
-        const i = await atTop(page);
-        expect(i, "a fact is at the top").not.toBeNull();
-        expect(i!, "carried past the first").toBeGreaterThan(0);
+        // Two strengths, so that ordinary scrolling cannot stop on a fact by luck.
+        for (const to of [140, 260]) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await settled(page);
+          await swipe(page, 740, to);
+          const i = await atTop(page);
+          expect(i, "a fact is at the top").not.toBeNull();
+          expect(i!, "carried past the first").toBeGreaterThan(0);
+        }
       });
     });
 
