@@ -9,10 +9,8 @@ vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({
     isAuthenticated: true,
     role: "legendary",
-    // The composer asks the SERVER's entitlement now, not the role — granting
-    // comment_captcha_bypass is what makes it render plainly.
-    entitlements: { comment_captcha_bypass: { allowed: true, limit: null } },
-    can: (key: string) => key === "comment_captcha_bypass",
+    entitlements: {},
+    can: () => false,
     user: { id: "u1", displayName: "Me", firstName: "Me" },
   }),
 }));

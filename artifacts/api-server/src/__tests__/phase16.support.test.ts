@@ -110,6 +110,22 @@ describe("a contact request", () => {
     });
   }
 
+  // Walk item W32 (Issue #1566): nobody signed in meets the challenge; an account part-way through sign-up has not passed it.
+  it("without a challenge: accepted from a member, a suspended one included; refused from a visitor or an unfinished account", async () => {
+    const send = async (token: string | null) => {
+      const email = `${PREFIX}${randomUUID()}@example.com`;
+      const req = request(app).post("/api/support/contact");
+      if (token) req.set("Authorization", `Bearer ${token}`);
+      const res = await req.send(body(email, { captchaToken: undefined }));
+      return { status: res.status, code: res.body.code, kept: (await rowsFor(email)).length };
+    };
+    for (const state of ["eligible", "suspended"] as const) {
+      assert.deepEqual(await send((await member(state)).token), { status: 200, code: undefined, kept: 1 }, state);
+    }
+    assert.deepEqual(await send(null), { status: 400, code: "CAPTCHA_FAILED", kept: 0 }, "signed out");
+    assert.deepEqual(await send((await member("unonboarded")).token), { status: 400, code: "CAPTCHA_FAILED", kept: 0 }, "part-way through sign-up");
+  });
+
   it("while read-only mode is on: accepted (Q7: 1)", async () => {
     __acceptForTests({ on: true, updatedAt: Date.now(), confirmedAt: Date.now() });
     const email = `${PREFIX}${randomUUID()}@example.com`;

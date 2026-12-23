@@ -18,8 +18,6 @@ import { isRanked, numbered, openingTab, publicFactWithRank, tabCatalogue, tabOr
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
-import { can, principalFromRequest } from "../lib/featureAccess";
-import { verifyCaptcha } from "../lib/captcha";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { eq, sql, desc, asc, ilike, and, inArray } from "drizzle-orm";
 import {
@@ -378,28 +376,14 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
   const bodyParsed = AddCommentBody.safeParse(req.body);
   if (!paramsParsed.success || !bodyParsed.success) { res.status(400).json({ error: "Invalid input" }); return; }
   const factId = paramsParsed.data.factId;
-  const { text, captchaToken } = bodyParsed.data;
+  const { text } = bodyParsed.data;
 
   const [factExists] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, factId), factPublic())).limit(1);
   if (!factExists) { res.status(404).json({ error: "Fact not found" }); return; }
 
-  // ONE expression, one source of truth. This site used to OR a direct
-  // tier/admin comparison together with a grid lookup — "the direct check is
-  // authoritative; the table entry is a secondary check" — which is two rules
-  // for one capability and exactly the shape this plan exists to remove. The
-  // admin half is not a short-circuit in front of the grid; it is the grid's
-  // admin row, unioned in by the resolver.
-  //
-  // This gate deliberately honours "view as user": an admin previewing as a
-  // registered user gets the registered experience, captcha included.
-  const captchaBypass = await can(principalFromRequest(req), "comment_captcha_bypass");
-
-  if (!captchaBypass) {
-    if (!captchaToken || !(await verifyCaptcha(captchaToken))) {
-      res.status(400).json({ error: "CAPTCHA verification failed" });
-      return;
-    }
-  }
+  // No challenge: only a finished account reaches here (requireEligibleActor),
+  // and it passed one at set-up (David, 2026-12-22). The limits below, the
+  // review of a new member's first comments and the screen are the protection.
 
   // At most 5 comments in 10 minutes and 30 a day per account; admins exempt
   // (plan, Settled Decisions). Counted per attempt, before anything is written.
