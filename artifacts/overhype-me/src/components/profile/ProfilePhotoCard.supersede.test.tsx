@@ -13,7 +13,8 @@ vi.mock("@/lib/photo-size", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/photo-size")>()),
   assertPhotoMeetsMinimum,
 }));
-vi.mock("@/lib/image-upload", () => ({ uploadUserImage: vi.fn(async () => ({ objectPath: "/objects/uploads/new.jpg" })) }));
+vi.mock("@/lib/image-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/image-upload")>()),  uploadUserImage: vi.fn(async () => ({ objectPath: "/objects/uploads/new.jpg" })) }));
 vi.mock("@/lib/readOnlyNotice", () => ({ isReadOnlyNow: () => false, noteReadOnlyRefusal: vi.fn() }));
 vi.mock("@/components/PausedWhenReadOnly", () => ({ PausedWhenReadOnly: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/PhotoCropEditor", () => ({

@@ -16,6 +16,14 @@ export const MEME_PICKER_TYPES: ReadonlySet<string> = new Set([...MEME_SERVER_TY
 /** The `accept` list for a meme photo input. The extensions cover browsers that report no type for a HEIC. */
 export const MEME_PICKER_ACCEPT = [...MEME_PICKER_TYPES, ".heic", ".heif"].join(",");
 
+/** The profile photo's `accept` list: every meme photo type, so one photo works in both places (W3, Issue #1566), and a GIF. */
+export const PROFILE_PICKER_ACCEPT = `${MEME_PICKER_ACCEPT},image/gif`;
+
+/** Whether a file can be picked as a profile photo. */
+export function isProfilePhotoType(type: string): boolean {
+  return MEME_PICKER_TYPES.has(type) || type === "image/gif";
+}
+
 const TYPE_BY_EXTENSION: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
