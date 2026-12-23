@@ -140,7 +140,7 @@
     },
     "acceptance/heicFraming.spec.ts": {
       "lane": "parallel",
-      "reason": "Each test prepares its own member with a unique address and changes only that member's photos and counters. Its tests are independent and run across workers.",
+      "reason": "Each test prepares its own member with a unique address and changes only that member's photos and counters. Its tests stay in order on one worker, because the server makes only two HEICs ready at a time.",
       "jobs": [
         "acceptance-purchase"
       ]
