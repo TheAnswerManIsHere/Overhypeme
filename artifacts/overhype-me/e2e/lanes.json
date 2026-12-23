@@ -393,6 +393,13 @@
         "smoke"
       ]
     },
+    "drawingShowPolicy.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing.",
+      "jobs": [
+        "csp"
+      ]
+    },
     "emailUnsubscribe.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",

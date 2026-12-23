@@ -13,6 +13,20 @@
 
 ---
 
+### 2026-12-23 · The drawing screen plays five live animations with generated music, and what the recordings' terms allow (Issue #2046)
+
+- **Decision:** the drawing screen's progress animation is one of five live WebGL shows (`vessel`, `star`, `hero`, `honey`, `forge`), each with tilt, touch, vibration and its own music. They replaced the eight older ones. David accepted all five after five lab versions. Play is a toy with hidden rewards: it never keeps score and never seems to speed the picture up.
+- **What lasts from the lab:** sound is low and subtle, touch sounds carry no notes, and only the star's electricity may be bright, heard only while a finger is down. The ink in `hero` and `forge` never races. Tilt is obvious on both axes, yet slow. Everything fades to silence when the picture is ready.
+- **The recordings:** five music tracks made with Google's Lyria on fal, and one electricity effect made with ElevenLabs on fal. They ship as hashed files of the web app and stand in this public repository under its all-rights-reserved `LICENSE`.
+- **What the terms say** (read 2026-12-23; a reading, not legal advice):
+  - fal ([terms](https://fal.ai/terms), last updated 8 September 2026, sections 4.3 and 14) asks that outputs be used lawfully and without infringing anyone, gives no warranty, and says third-party materials may carry their own terms. Both models carry its "Commercial use" badge.
+  - Google's Gemini API terms (23 March 2026) say Google won't claim ownership of generated content. Its [prohibited-use policy](https://policies.google.com/terms/generative-ai/use-policy/update) (from 5 January 2027) bars misrepresenting where content came from.
+  - ElevenLabs ([terms](https://elevenlabs.io/creative-terms), last updated 18 December 2026, Exhibit 4, section 2) allows the effect in applications and commercially, but "only in respect of Output combined with other material", never "as isolated audio files or samples".
+- **So:** the electricity is never in a file by itself. `star-electric.mp3` is the star's music with the electricity mixed in, and a finger blends from one copy to the other. The effect alone is never committed, and nobody claims a person composed the music.
+- **Not settled by any page read:** none addresses customers who reach these models through fal by name, or files standing in a public repository. The terms of fal's Lyria page were not found. The risk is accepted on Claude's recommendation, because the terms read allow the use and none forbids it.
+- **Reference:** `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; `artifacts/overhype-me/src/components/ai-picture/show/`.
+- **Revisit if:** any of these terms changes, a rights holder objects, or a track is replaced (David hears the new one first).
+
 ### 2026-12-22 · An upgrade never costs a member their place or their work (Issue #1566, W17; Q1: 1)
 
 - **Decision:** whenever a member meets a way to upgrade or to buy Hypium, buying or not buying ends back on the page they left, with what they were doing as it was. The feature they unlocked is ready to use and is not chosen for them. A permission tick they gave stays given for the same photo, person and wording. Overhypes, memes and photos come back in any tab of the same browser. Private writing (reports, counter-notices, support messages, Profile edits) stays in the tab it was written in, and a second tab says so.

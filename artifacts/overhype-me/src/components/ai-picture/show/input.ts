@@ -1,8 +1,9 @@
 /**
- * @purpose The lab's inputs (prototype phase, #2046): touch and mouse on the canvas, tilt both as an amplified lean from however the phone is being held and as the raw gravity vector, and shake, gathered once per frame for whichever sample is playing. PROTOTYPE.
+ * @purpose The show's inputs: touch and mouse on the show, tilt both as an amplified lean from however the phone is being held and as raw gravity, and shake, gathered once per frame (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
-import type { LabInput, LabPointer } from "./types";
+import { clamp } from "./math";
+import type { ShowInput, ShowPointer } from "./types";
 
 const LONG_PRESS_S = 0.6;
 const LONG_PRESS_SLOP = 0.03;
@@ -11,35 +12,31 @@ interface Track { id: number; x: number; y: number; vx: number; vy: number; t0: 
 
 export interface InputHub {
   /** The frame's input; clears the one-shot lists. */
-  read(nowS: number): LabInput;
-  /** Attach to a new canvas (each sample gets a fresh one). */
-  attach(el: HTMLElement): void;
+  read(nowS: number): ShowInput;
   /** Start listening to the tilt sensor (after permission on iPhone). */
   startMotion(): void;
-  /** Take the phone's current pose as "level" (each show start). */
-  recenter(): void;
-  readonly motionLive: boolean;
   dispose(): void;
 }
 
-/** iPhone Safari needs a tap to grant motion; elsewhere it is just there. */
-export function motionNeedsPermission(): boolean {
-  const D = (globalThis as { DeviceOrientationEvent?: { requestPermission?: unknown } }).DeviceOrientationEvent;
-  return typeof D?.requestPermission === "function";
+type Asks = { requestPermission?: () => Promise<string> };
+const sensors = globalThis as { DeviceOrientationEvent?: Asks; DeviceMotionEvent?: Asks };
+
+/** The phone's answer about tilt, kept for as long as the page is: a refusal is not asked again. */
+let motionAnswer: "ready" | "refused" | null = null;
+
+/** Whether tilt can be read now. iPhone Safari needs a tap to grant it; elsewhere it is just there. */
+export function motionAccess(): "ready" | "ask" | "refused" {
+  return motionAnswer ?? (typeof sensors.DeviceOrientationEvent?.requestPermission === "function" ? "ask" : "ready");
 }
 
-/** Ask for motion inside a tap. Resolves true when granted (or not needed). */
-export async function requestMotion(): Promise<boolean> {
-  type P = { requestPermission?: () => Promise<string> };
-  const O = (globalThis as { DeviceOrientationEvent?: P }).DeviceOrientationEvent;
-  const M = (globalThis as { DeviceMotionEvent?: P }).DeviceMotionEvent;
-  if (typeof O?.requestPermission !== "function") return true;
+/** Ask for tilt inside a tap. `motionAccess` has the answer once this resolves. */
+export async function requestMotion(): Promise<void> {
   try {
     // Both requests start inside the same tap; neither waits for the other.
-    const [o, m] = await Promise.all([O.requestPermission(), M?.requestPermission?.() ?? Promise.resolve("granted")]);
-    return o === "granted" || m === "granted";
+    const answers = await Promise.all([sensors.DeviceOrientationEvent?.requestPermission?.(), sensors.DeviceMotionEvent?.requestPermission?.() ?? "granted"]);
+    motionAnswer = answers.includes("granted") ? "ready" : "refused";
   } catch {
-    return false;
+    motionAnswer = "refused";
   }
 }
 
@@ -56,14 +53,12 @@ export function lean(d: { x: number; y: number; z: number }): { roll: number; ti
   return { roll: (Math.asin(Math.max(-1, Math.min(1, d.x))) * 180) / Math.PI, tip: (Math.atan2(d.y, d.z) * 180) / Math.PI };
 }
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-
-export function createInputHub(): InputHub {
+/** Listens on `el`, which must outlive the hub: a finger already down is never forgotten. */
+export function createInputHub(el: HTMLElement): InputHub {
   const tracks = new Map<number, Track>();
-  let downs: LabInput["downs"] = [];
-  let ups: LabInput["ups"] = [];
-  let longPress: LabInput["longPress"] = null;
-  let el: HTMLElement | null = null;
+  let downs: ShowInput["downs"] = [];
+  let ups: ShowInput["ups"] = [];
+  let longPress: ShowInput["longPress"] = null;
   /** Which way is down, as a unit vector on the screen's own axes (x right, y down, z into the screen). */
   let down: { x: number; y: number; z: number } | null = null;
   /** The lean taken as level, in degrees. */
@@ -77,14 +72,14 @@ export function createInputHub(): InputHub {
   let lastRead = performance.now() / 1000;
 
   const norm = (e: PointerEvent) => {
-    const r = el!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
     return { x: (e.clientX - r.left) / Math.max(1, r.width), y: (e.clientY - r.top) / Math.max(1, r.height) };
   };
   const now = () => performance.now() / 1000;
 
   const onDown = (e: PointerEvent) => {
     e.preventDefault();
-    el?.setPointerCapture?.(e.pointerId);
+    el.setPointerCapture?.(e.pointerId);
     const p = norm(e), t = now();
     tracks.set(e.pointerId, { id: e.pointerId, ...p, vx: 0, vy: 0, t0: t, tLast: t, x0: p.x, y0: p.y, fired: false });
     downs.push(p);
@@ -101,7 +96,7 @@ export function createInputHub(): InputHub {
   const onUp = (e: PointerEvent) => {
     const tr = tracks.get(e.pointerId);
     if (!tr) return;
-    ups.push({ x: tr.x, y: tr.y, held: now() - tr.t0 });
+    ups.push({ x: tr.x, y: tr.y });
     tracks.delete(e.pointerId);
   };
 
@@ -125,22 +120,17 @@ export function createInputHub(): InputHub {
     if (m > 12) shake = Math.max(shake, Math.min(1, (m - 12) / 14));
   };
 
+  const listeners = [["pointerdown", onDown], ["pointermove", onMove], ["pointerup", onUp], ["pointercancel", onUp]] as const;
+  el.style.touchAction = "none";
+  for (const [type, fn] of listeners) el.addEventListener(type, fn);
+
   return {
-    attach(next) {
-      if (el) for (const [k, f] of [["pointerdown", onDown], ["pointermove", onMove], ["pointerup", onUp], ["pointercancel", onUp]] as const) el.removeEventListener(k, f as EventListener);
-      el = next;
-      tracks.clear();
-      el.style.touchAction = "none";
-      for (const [k, f] of [["pointerdown", onDown], ["pointermove", onMove], ["pointerup", onUp], ["pointercancel", onUp]] as const) el.addEventListener(k, f as EventListener);
-    },
     startMotion() {
       if (listening) return;
       listening = true;
       window.addEventListener("deviceorientation", onOrient);
       window.addEventListener("devicemotion", onMotion);
     },
-    recenter() { rest = down ? lean(down) : null; },
-    get motionLive() { return motionLive; },
     read(t) {
       const dt = Math.min(0.1, Math.max(0, t - lastRead));
       lastRead = t;
@@ -165,22 +155,22 @@ export function createInputHub(): InputHub {
       tilt.x += (lx - tilt.x) * kt;
       tilt.y += (ly - tilt.y) * kt;
       shake *= Math.exp(-dt * 4);
-      const pointers: LabPointer[] = [];
+      const pointers: ShowPointer[] = [];
       for (const tr of tracks.values()) {
-        const held = t - tr.t0;
-        if (!tr.fired && held > LONG_PRESS_S && Math.hypot(tr.x - tr.x0, tr.y - tr.y0) < LONG_PRESS_SLOP) {
+        if (!tr.fired && t - tr.t0 > LONG_PRESS_S && Math.hypot(tr.x - tr.x0, tr.y - tr.y0) < LONG_PRESS_SLOP) {
           tr.fired = true;
           longPress = { x: tr.x, y: tr.y };
         }
         // Velocity decays when a finger rests.
         if (t - tr.tLast > 0.05) { tr.vx *= 0.8; tr.vy *= 0.8; }
-        pointers.push({ id: tr.id, x: tr.x, y: tr.y, vx: tr.vx, vy: tr.vy, held });
+        pointers.push({ id: tr.id, x: tr.x, y: tr.y, vx: tr.vx, vy: tr.vy });
       }
-      const out: LabInput = { pointers, downs, ups, longPress, tilt: { x: tilt.x, y: tilt.y }, gravity: { x: gravity.x, y: gravity.y }, tiltLive: motionLive, shake };
+      const out: ShowInput = { pointers, downs, ups, longPress, tilt: { x: tilt.x, y: tilt.y }, gravity: { x: gravity.x, y: gravity.y }, tiltLive: motionLive, shake };
       downs = []; ups = []; longPress = null;
       return out;
     },
     dispose() {
+      for (const [type, fn] of listeners) el.removeEventListener(type, fn);
       window.removeEventListener("deviceorientation", onOrient);
       window.removeEventListener("devicemotion", onMotion);
     },

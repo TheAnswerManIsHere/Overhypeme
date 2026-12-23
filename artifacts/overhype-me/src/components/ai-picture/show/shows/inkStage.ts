@@ -1,8 +1,8 @@
 /**
- * @purpose A small ink solver, shader stage and instrument rack for the three lab toys.
+ * @purpose The ink solver, shader stage and note rack that the star and honey shows are built on (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md).
  * @subsystem visual-pipeline
  */
-import type { FrameState, LabContext, Sample, SampleEntry } from "../../types";
+import type { FrameState, Show, ShowContext, ShowPicture, SoundPort } from "../types";
 
 export type Beat = FrameState & {
   down: boolean;
@@ -19,31 +19,34 @@ export type Beat = FrameState & {
 };
 
 export class Sound {
-  private bus: GainNode;
+  private rig: { port: SoundPort; bus: GainNode; voices: Set<OscillatorNode> } | null = null;
   private limit = 32;
-  private voices = new Set<OscillatorNode>();
-  constructor(
-    private ac: AudioContext,
-    out: AudioNode,
-  ) {
-    this.bus = ac.createGain();
-    // Leave room for overlapping gestures. The harness limits the sum.
-    this.bus.gain.value = 0.85;
-    this.bus.connect(out);
+  constructor(private port: () => SoundPort | null) {}
+  // The host's current sound, or null. The bus stays connected until the
+  // sound is replaced or the show ends, however long the silence.
+  private live() {
+    const port = this.port();
+    if (port === (this.rig?.port ?? null)) return this.rig;
+    this.dispose();
+    if (!port) return null;
+    const bus = port.audio.createGain();
+    // Leave room for overlapping gestures. The host limits the sum.
+    bus.gain.value = 0.85;
+    bus.connect(port.out);
+    return (this.rig = { port, bus, voices: new Set() });
   }
-  private voice(type: OscillatorType, hz: number) {
-    const osc = this.ac.createOscillator();
-    const gain = this.ac.createGain();
+  private voice({ port, bus, voices }: NonNullable<typeof this.rig>, type: OscillatorType, hz: number) {
+    const osc = port.audio.createOscillator();
+    const gain = port.audio.createGain();
     osc.type = type;
     osc.frequency.value = hz;
     gain.gain.value = 0;
-    osc.connect(gain).connect(this.bus);
-    this.voices.add(osc);
+    osc.connect(gain).connect(bus);
+    voices.add(osc);
     osc.onended = () => {
       osc.disconnect();
       gain.disconnect();
-      this.voices.delete(osc);
-      if (!this.voices.size) this.bus.disconnect();
+      voices.delete(osc);
     };
     return { osc, gain: gain.gain };
   }
@@ -59,9 +62,10 @@ export class Sound {
     end = hz,
     type: OscillatorType = "sine",
   ) {
-    if (this.voices.size >= this.limit) return;
-    const { osc, gain } = this.voice(type, hz);
-    const t = this.ac.currentTime + delay;
+    const rig = this.live();
+    if (!rig || rig.voices.size >= this.limit) return;
+    const { osc, gain } = this.voice(rig, type, hz);
+    const t = rig.port.audio.currentTime + delay;
     osc.frequency.setValueAtTime(hz, t);
     osc.frequency.exponentialRampToValueAtTime(end, t + duration * 0.44);
     gain.setValueAtTime(0, t);
@@ -71,11 +75,15 @@ export class Sound {
     osc.stop(t + duration + 0.01);
   }
   dispose() {
-    const now = this.ac.currentTime;
-    this.bus.gain.setValueAtTime(this.bus.gain.value, now);
-    this.bus.gain.linearRampToValueAtTime(0, now + 0.12);
-    for (const osc of this.voices) osc.stop(now + 0.14);
-    if (!this.voices.size) this.bus.disconnect();
+    const rig = this.rig;
+    this.rig = null;
+    if (!rig || rig.port.audio.state === "closed") return;
+    const { bus, voices } = rig;
+    const now = rig.port.audio.currentTime;
+    bus.gain.setValueAtTime(bus.gain.value, now);
+    bus.gain.linearRampToValueAtTime(0, now + 0.12);
+    for (const osc of voices) osc.stop(now + 0.14);
+    setTimeout(() => bus.disconnect(), 200);
   }
 }
 
@@ -86,13 +94,12 @@ interface Scene {
 }
 
 type Design = {
-  story: SampleEntry["story"];
   wink: string;
   /** How strongly this design feels a tilt; 1 unless set. */
   tiltGain?: number;
   /** How big a tap's ring and sparks are; 0.8 unless set, above 1 for the full burst. */
   tapForce?: number;
-  setup(ctx: LabContext, sound: Sound): Scene;
+  setup(ctx: ShowContext, sound: Sound): Scene;
   shared: string;
   flow: string;
   paint: string;
@@ -239,9 +246,10 @@ void main(){
   color=vec4(rgb+(hash(gl_FragCoord.xy)-.5)/255.,1.);
 }`;
 
-function makeSample(design: Design): Sample {
+export function stageShow(design: Design): Show {
   let gl: WebGL2RenderingContext;
-  let ctx: LabContext;
+  let ctx: ShowContext;
+  let picture: ShowPicture | null = null;
   let sound: Sound | undefined;
   let scene: Scene;
   let quality = 0,
@@ -286,9 +294,7 @@ function makeSample(design: Design): Sample {
     ["field", "grain", "photo", "extra"].forEach((name, i) =>
       gl.uniform1i(loc(name), i),
     );
-    const { image, palette } = ctx.picture;
-    gl.uniform3fv(loc("tint"), palette[0]);
-    gl.uniform3fv(loc("lightTint"), palette[2]);
+    const tint = loc("tint"), lightTint = loc("lightTint");
     const charm = loc("charm");
     const clock = loc("clockData"),
       screen = loc("screenData"),
@@ -301,7 +307,10 @@ function makeSample(design: Design): Sample {
     return (s: Beat) => {
       gl.useProgram(prog);
       const m = Math.min(width, height);
-      const ratio = (s.aspect * image.height) / image.width;
+      const ratio = picture ? (s.aspect * picture.height) / picture.width : 1;
+      const palette = picture?.palette ?? [];
+      gl.uniform3fv(tint, palette[0] ?? [1, 1, 1]);
+      gl.uniform3fv(lightTint, palette[2] ?? palette[0] ?? [1, 1, 1]);
       gl.uniform1f(charm, s.t - lastWink);
       gl.uniform2f(crop, Math.min(1, ratio), Math.min(1, 1 / ratio));
       gl.uniform4f(clock, s.t, s.dt, s.progress, s.reveal);
@@ -386,6 +395,8 @@ function makeSample(design: Design): Sample {
     sound = undefined;
     if (gl) gl.useProgram(null);
     while (cleanup.length) cleanup.pop()!();
+    // Browsers allow only so many at once, and one is otherwise held until the canvas is collected.
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
   }
   return {
     init(context) {
@@ -417,17 +428,8 @@ function makeSample(design: Design): Sample {
         }
         upload(128, 128, noise);
         texture(2);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          ctx.picture.image,
-        );
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        sound = new Sound(ctx.audio, ctx.out);
+        upload(1, 1, null); // the picture, once it has loaded
+        sound = new Sound(() => ctx.sound());
         scene = design.setup(ctx, sound);
         texture(3);
         const d = scene.data;
@@ -445,7 +447,14 @@ function makeSample(design: Design): Sample {
     },
     setQuality(level) {
       quality = level;
-      if (gl && sound) grid();
+      if (scene) grid();
+    },
+    setPicture(p) {
+      picture = p;
+      gl.activeTexture(gl.TEXTURE2);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.image);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     },
     frame(s) {
       const { input, t } = s;
@@ -469,7 +478,7 @@ function makeSample(design: Design): Sample {
           taps = t - lastTap < 0.42 ? taps + 1 : 1;
           lastTap = t;
         }
-        if ((taps >= 3 || input.pointers.length >= 2) && t - lastWink > 8) {
+        if ((taps >= 3 || input.pointers.length >= 2 || reward) && t - lastWink > 8) {
           ctx.wink(design.wink);
           impact.force = 3;
           reward = true;
@@ -497,7 +506,7 @@ function makeSample(design: Design): Sample {
         fingers[i * 4 + 2] = vx / Math.max(1, len);
         fingers[i * 4 + 3] = vy / Math.max(1, len);
       }
-      // Fast around rest, bounded at steep angles. The harness already
+      // Fast around rest, bounded at steep angles. The host already
       // smooths both axes. Only activity, never completion, runs on time.
       overtimeSeconds = s.longWait ? overtimeSeconds + s.dt : 0;
       const beat = {
@@ -544,13 +553,5 @@ function makeSample(design: Design): Sample {
       draw(beat);
     },
     dispose,
-  };
-}
-
-export function entry(design: Design): SampleEntry {
-  return {
-    id: "astra-" + design.story,
-    story: design.story,
-    create: () => makeSample(design),
   };
 }
