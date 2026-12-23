@@ -17,6 +17,10 @@ import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { uploadUserImage } from "@/lib/image-upload";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
+import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
+import { useRefusedPhoto } from "@/hooks/use-refused-photo";
+import { forgetWaitingPhotoHere, noteWaitingPhotoHere, photoWaitsHere } from "@/lib/pricingRoute";
+import type { CropView } from "@/lib/photo-crop";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, canSendUnframed, chooseProfilePhoto, uploadUnframed } from "@/lib/profilePhotoChoice";
 import { imageTypeOf } from "@/lib/image-types";
@@ -31,7 +35,7 @@ import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { emailListCopy } from "@/lib/emailLists";
-import { failureCopy, failureOf, PHOTO_UPLOAD_FAILED, TRY_AGAIN } from "@/lib/failure-copy";
+import { failureCopy, failureOf, readFailure, PHOTO_UPLOAD_FAILED, TRY_AGAIN } from "@/lib/failure-copy";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -213,6 +217,24 @@ export default function Onboard() {
     }
   }, [isLoading, user?.eligibility, user?.is18Plus, setLocation]);
 
+  // A photo today's limit refused, with its framing (PLAN_UPGRADE_RETURN.md).
+  const held = useRefusedPhoto("onboarding");
+  const [framing, setFraming] = useState<CropView | null>(null);
+  const framed = useRef<CropView | null>(null);
+  const [completedWithPhoto, setCompletedWithPhoto] = useState(false);
+  /** The photo whose editor the page opened, not they: if it cannot be shown, it waits for them. */
+  const byItself = useRef<File | null>(null);
+  useEffect(() => {
+    if (!completedWithPhoto || !held.known) return;
+    setCompletedWithPhoto(false);
+    if (!held.waiting) { finish(); return; }
+    byItself.current = held.waiting.file;
+    setFraming(held.waiting.framing);
+    setPhotoSource(held.waiting.file);
+    setStep("photo");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it has been read
+  }, [completedWithPhoto, held.known]);
+
   function finish() {
     setLocation(returnTo);
   }
@@ -228,7 +250,9 @@ export default function Onboard() {
         if (!res.ok) throw new Error("load");
         const state = (await res.json()) as OnboardingState;
         if (state.completed) {
-          finish();
+          // Back from the offer beside a photo today's limit refused: the step it was on, if it is still here.
+          if (photoWaitsHere()) setCompletedWithPhoto(true);
+          else finish();
           return;
         }
         if (!state.emailVerified) {
@@ -392,6 +416,9 @@ export default function Onboard() {
       return;
     }
     if (latestPick.current !== mine) return;
+    held.forget();
+    forgetWaitingPhotoHere();
+    setFraming(null);
     // The member frames it in the crop editor; nothing is uploaded until they confirm.
     setPhotoSource(file);
   }
@@ -411,6 +438,7 @@ export default function Onboard() {
 
   /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
   async function handlePhotoUndecodable(file: File) {
+    if (byItself.current === file) { byItself.current = null; setPhotoSource(null); return; }
     if (canSendUnframed(file)) {
       if (!isReadOnlyNow()) await savePhoto(() => uploadUnframed(file));
       else noteReadOnlyRefusal();
@@ -432,6 +460,7 @@ export default function Onboard() {
     setPhotoUploading(true);
     try {
       const objectPath = await upload();
+      held.forget();
 
       // Task #507: re-tag the new upload as the profile photo, once the
       // Overhype photo check has passed it (plan PLAN_PROFILE_PHOTO_CHECK.md).
@@ -443,6 +472,10 @@ export default function Onboard() {
       setPhotoError(failureCopy(err, { fallback: PHOTO_UPLOAD_FAILED }));
       setPhotoRefused(err instanceof ProfilePhotoRefusedError);
       setPhotoFailure(err);
+      if (readFailure(err).code === "upload_limit_reached" && photoSource) {
+        held.refused(err, photoSource, framed.current);
+        noteWaitingPhotoHere();
+      }
     } finally {
       setPhotoUploading(false);
       setPhotoChecking(false);
@@ -504,11 +537,16 @@ export default function Onboard() {
             onChange={handlePhotoPicked}
           />
 
-          {photoSource && photoError && <LimitOffer failure={photoFailure} className="justify-center" />}
+          {photoError && <LimitOffer failure={photoFailure} className="justify-center" />}
+          {!photoSource && !photoUploading && (
+            <RefusedPhotoRetry photo={held.waiting} className="justify-center" onRetry={(p) => { byItself.current = null; setPhotoError(""); setFraming(p.framing); setPhotoSource(p.file); }} />
+          )}
           {photoSource ? (
             <PhotoCropEditor
               file={photoSource}
               onConfirm={handleUsePhoto}
+              startAt={framing}
+              onFramed={(v) => { framed.current = v; }}
               onCancel={clearPhoto}
               onDecodeError={() => void handlePhotoUndecodable(photoSource)}
               busy={photoUploading}
@@ -559,7 +597,7 @@ export default function Onboard() {
           <div className="flex items-center justify-between">
             <button
               type="button"
-              onClick={finish}
+              onClick={() => { held.forget(); finish(); }}
               disabled={photoUploading}
               className="text-xs text-muted-foreground hover:text-foreground underline transition-colors disabled:opacity-50"
             >
