@@ -272,11 +272,17 @@ The `{hash2}` path segment is a 2-hex-char SHA-256 prefix of the filename
 (`hashPrefix()`, `storageKeys.ts:6-11`), used to avoid sequential-prefix
 hotspotting on the bucket — not a security or ownership mechanism.
 
-**Ownership is not the object ACL.** `user_ai_images` rows carry a
-**public** object ACL by design — the real authorization gate is
+**The old AI pictures** (`user_ai_images` types `reference` and `generic`,
+from the styling launch Phase 4 retired) were deleted by migration 0248
+(W24, Issue #1566), rows and files, except any a meme names. A kept one
+belongs to its meme: the server draws the meme from it, and no member route
+lists, serves, deletes or restores it. Removing one before its memes are gone
+would leave those memes undrawable.
+
+**Ownership is not the object ACL.** `user_ai_images` rows can carry a
+**public** object ACL — the real authorization gate is
 `userOwnsAiReferenceImage()` (`artifacts/api-server/src/lib/objectAccess.ts`), used by the AI-user-image
-read route (`GET /memes/ai-user/image`, the Library page's historical AI
-images). Uploads instead authorize via
+read route (`GET /memes/ai-user/image`, the Library's Overhypes). Uploads instead authorize via
 `userCanReadObject()` — ACL first, then a legacy upload-owner-table
 fallback that also heals a missing ACL when it fires.
 

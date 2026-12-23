@@ -226,7 +226,7 @@ describe("Phase 3 — GET /users/me/uploads filters", () => {
         transform: "pulid", sourceObjectPath: rawPath, factId, transformParamsHash: "h1" },
     ]);
 
-    for (const transform of ["ai", "pulid"]) {
+    for (const transform of ["ai", "pulid", "all"]) {
       const res = await request(makeApp())
         .get(`/users/me/uploads?transform=${transform}`)
         .set("authorization", `Bearer ${sid}`);
@@ -234,26 +234,6 @@ describe("Phase 3 — GET /users/me/uploads filters", () => {
       const paths: string[] = res.body.uploads.map((u: { objectPath: string }) => u.objectPath);
       assert.deepEqual(paths, [rawPath], `transform=${transform} lists only the raw upload`);
     }
-  });
-
-  it("transform=all returns raw + AI rows together", async () => {
-    const userId = await createTestUser();
-    const sid = await bearerForUser(userId);
-    const factId = await createTestFact(userId);
-
-    const rawPath = `t/${randomUUID()}/raw.jpg`;
-    const aiPath = `t/${randomUUID()}/ai.jpg`;
-    await db.insert(uploadImageMetadataTable).values([
-      { objectPath: rawPath, width: 1, height: 1, fileSizeBytes: 1, userId },
-      { objectPath: aiPath, width: 1, height: 1, fileSizeBytes: 1, userId,
-        transform: "pulid", sourceObjectPath: rawPath, factId, transformParamsHash: "h" },
-    ]);
-
-    const res = await request(makeApp())
-      .get("/users/me/uploads?transform=all")
-      .set("authorization", `Bearer ${sid}`);
-    assert.equal(res.status, 200);
-    assert.equal(res.body.uploads.length, 2);
   });
 
   it("response shape includes the four new lineage fields", async () => {

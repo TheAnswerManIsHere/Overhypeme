@@ -90,7 +90,7 @@ interface AiImageItem {
   storagePath: string;
   imageType: string;
   createdAt: string;
-  /** An Overhype's own page slug; null for other image types. */
+  /** Its own page slug. */
   permalinkSlug?: string | null;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
@@ -267,10 +267,6 @@ export default function Library() {
     wasDrawing.current = now;
     if (finished) void queryClient.invalidateQueries({ queryKey: ["my-member-pictures"] });
   }, [drawingData, queryClient]);
-  const aiImages = usePagedList<AiImageItem>(
-    "my-ai-images", `${BASE_URL}api/users/me/ai-images?imageType=reference`,
-    (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "photos",
-  );
   const myMemes = usePagedList<MyMemeItem>(
     "profile-my-memes", withFilter(`${BASE_URL}api/users/me/memes`, filter),
     (page) => page.memes as MyMemeItem[], isAuthenticated && activeTab === "memes",
@@ -326,7 +322,7 @@ export default function Library() {
   const deleteUpload = (objectPath: string) =>
     change(`${BASE_URL}api/users/me/uploads?path=${encodeURIComponent(objectPath)}`, "DELETE", ["my-uploads"]);
   const deleteAiImage = (id: number) =>
-    change(`${BASE_URL}api/users/me/ai-images/${id}`, "DELETE", ["my-ai-images", "my-member-pictures"]);
+    change(`${BASE_URL}api/users/me/ai-images/${id}`, "DELETE", ["my-member-pictures"]);
 
   /** "Delete now": ends the item's restore window; the purger removes it within the hour. */
   const purgeNow = (item: DeletedItem) =>
@@ -337,7 +333,7 @@ export default function Library() {
       case "photo":
         return change(`${BASE_URL}api/users/me/uploads/restore`, "POST", ["my-uploads"], { path: item.objectPath });
       case "generated":
-        return change(`${BASE_URL}api/users/me/ai-images/${item.id}/restore`, "POST", ["my-ai-images", "my-member-pictures"]);
+        return change(`${BASE_URL}api/users/me/ai-images/${item.id}/restore`, "POST", ["my-member-pictures"]);
       case "meme":
         return change(`${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/restore`, "POST", ["profile-my-memes"]);
     }
@@ -611,46 +607,6 @@ export default function Library() {
                   <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoPhotos" /></p>
                   <p className="text-muted-foreground text-sm mb-6">Add one here, or upload one while making a meme or an Overhype. It's kept here, ready to use again.</p>
                   <div className="mx-auto w-40"><AddPhotoTile /></div>
-                </div>
-              )}
-
-              {(aiImages.isLoading || (aiImages.items && aiImages.items.length > 0)) && (
-                <div className="mt-10">
-                  <h3 className="text-lg font-display uppercase tracking-wider text-foreground mb-1">AI Reference Backgrounds</h3>
-                  <p className="text-sm text-muted-foreground mb-6">Backgrounds generated from your reference photos before AI styling was retired. They stay here for you to view.</p>
-                  {aiImages.isLoading ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                      {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className="aspect-square bg-card border-2 border-border rounded-sm animate-pulse" />
-                      ))}
-                    </div>
-                  ) : (
-                    <>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                      {aiImages.items!.map((img) => {
-                        if (img.restricted) {
-                          return <HiddenForReviewCard key={img.id} kind="background" onDelete={() => deleteAiImage(img.id)} />;
-                        }
-                        const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
-                        return (
-                          <ImageCard
-                            key={img.id}
-                            src={imgUrl}
-                            alt="AI reference background"
-                            isAuthProtected
-                            noun="background"
-                            modalTitle="AI reference background"
-                            madeWithAi
-                            onDelete={() => deleteAiImage(img.id)}
-                            deleteKind="background"
-                            footer={<AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />}
-                          />
-                        );
-                      })}
-                    </div>
-                    <LoadMore list={aiImages} />
-                    </>
-                  )}
                 </div>
               )}
             </div>

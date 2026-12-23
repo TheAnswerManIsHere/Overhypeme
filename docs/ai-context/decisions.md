@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-22 · The old AI pictures are deleted for good, except the ones a meme needs (W24, Issue #1566)
+- **Decision:** the pictures made by the styling launch Phase 4 retired (`user_ai_images` types `reference` and `generic`) are deleted from the dev site and overhype.me, rows and files, and the Library's "AI Reference Backgrounds" section goes with them. David, on the ten-journey walk (Q3: 1); the plan approved 2026-12-22, with his own go-ahead again before it runs.
+- **What stays:** any picture a meme names, whatever the meme's state, a retired or deleted one included. It is that meme's: its owner can no longer list, open, delete or restore it. Also any that is an ordinary upload, a profile picture or a report's evidence.
+- **Accepted:** the rows cannot be brought back; the files stay in the media backup for 7 days. The unread old fact gallery lists (`facts.ai_meme_images`), and files only they name, are left as they are.
+- **Also removed:** the settings row of the retired "no CAPTCHA when you comment" perk (W32).
+- **Reference:** [`PLAN_WALK_REMOVALS.md`](../plans/PLAN_WALK_REMOVALS.md); migration `0248_old_ai_pictures`; [`meme-and-video-studio.md`](./meme-and-video-studio.md).
+- **Revisit if:** the unread gallery column is dropped, which would let the files only it names go too.
+
 ### 2026-12-22 · The repository stays public until there is real revenue; going private is no longer required for Seed (Issue #2131, Q4: 1)
 - **Decision:** David: *"stay public until real revenue, and fix the dev site now"*. The repository stays public on GitHub's free plan, and readiness row 13's switch to private no longer holds back Seed or any later stage. The all-rights-reserved `LICENSE` stays. Real revenue is read as the trigger already set for counsel's review: the first calendar month in which Stripe shows $1,000 or more of net revenue ([No law firm before launch](#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)); that reading is Claude's recommendation, David's to change.
 - **Why:** private CI is billed and public CI is free. After the CI speed-ups, five measured days (2026-12-17 to 2026-12-22) came to about 77,300 billable minutes a month, forecast at **$660 to $800 a month** once private, after GitHub Pro's $18 allowance: $446 at today's speed, more because a private runner has 2 CPUs where a public one has 4 (Issue #1971, the 2026-12-22 estimate). That range assumes the CPU-heavy jobs alone take 1.6 to 2 times as long. It is an assumption, not a measurement: the one suite timed locally (the web app's) took about 2.8 times as long on 2 CPUs, partly because its default settings run fewer workers, and the browser jobs are unmeasured, so the bill could be higher. Private on the free plan is not workable: its $12 monthly allowance is less than one working day of CI, and rulesets do not apply there, so `main` would lose its required checks.
