@@ -13,8 +13,8 @@
  * Upload goes through the same endpoint and the same browser credentials the
  * meme builder uses; reads go through the real access layer (`objectAccess.ts`).
  *
- * An acceptance journey: it does not run in the per-PR gate (plan, *Must Not
- * Change*); increment 6 adds it to the on-demand acceptance run.
+ * It runs on every pull request, in the `screens-pages` shard, on the
+ * acceptance launcher's server (Issue #1971).
  */
 import { PHOTO_CONFIRMATION_HEADER, photoConfirmationVersion } from "./helpers/photoConfirmation";
 import fs from "node:fs";
