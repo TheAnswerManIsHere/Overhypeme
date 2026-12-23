@@ -3263,7 +3263,7 @@
         "artifacts/api-server/src/lib/factTabs.ts": "3e9cd4759e2260ca8b007572dabf1a87d7113cc9454628662a2e968a7b4973e3",
         "artifacts/api-server/src/routes/facts.ts#GET /facts": "c79a57105ee68d5ec97f2431ea8124d74ba049a33fe818795d24eda87edeae80",
         "artifacts/api-server/src/routes/facts.ts#GET /facts/opening-tab": "89f4cb98ffe6cd7c21b4899435e901f2f969feb49e94b3f3eafb1fad0d408981",
-        "artifacts/overhype-me/src/hooks/use-identity-gate.ts": "8d3abdd927f5822f7da6cdab5c33aa21c1a88cfca7b74345dbf86fd5325484c4",
+        "artifacts/overhype-me/src/hooks/use-identity-gate.ts": "8897d284009abcec810bc53cd96d66a55f7eb1ff4c59c8fcb4a2b0f1b7186730",
         "artifacts/overhype-me/src/pages/Home.tsx#FACT_TABS": "59a921c1684dcf358e3e511bd8b7d31f05b366795c253ae0420cf14d86511a3f",
         "artifacts/overhype-me/src/pages/Home.tsx#Home": "f3d6dbe83e213c44a03e67310f61db0ed6bbf63cc193299e4b2688869d31d3cd"
       }

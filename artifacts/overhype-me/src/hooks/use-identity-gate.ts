@@ -1,5 +1,5 @@
 /**
- * @purpose The identity module's decisions as consumers read them (#719): whether the identity sheet should be open now, whether a builder may start from the identity, whether a page may render personalized content yet (Phase 4), and the one operation an in-page action calls to ask first and then run (`askBefore`, Phase 3); assembles the auth state, completeness and location once so no consumer rebuilds the policy's inputs.
+ * @purpose The identity module's decisions as consumers read them (#719): which ask is due now (`useAskDecision`), whether a builder may start from the identity, whether a page may render personalized content yet (Phase 4), and the one operation an in-page action calls to ask first and then run (`askBefore`, Phase 3); assembles the auth state, completeness and location once so no consumer rebuilds the policy's inputs.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
@@ -10,8 +10,6 @@ import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAut
 import { DEFAULT_PRONOUNS } from "@/lib/pronouns";
 
 export interface IdentityGate {
-  /** The identity sheet should be open on this page now. */
-  shouldAsk: boolean;
   /**
    * A builder may initialize its draft from the identity now: auth has
    * resolved, the share link is settled (a builder copies the identity once,
@@ -248,9 +246,7 @@ export function useAskDecision(open: boolean): { decision: "page" | "dialog" | n
 
 export function useIdentityGate(): IdentityGate {
   const state = useGateState();
-  const pending = useSyncExternalStore(subscribePending, getPending, getPending);
   return {
-    shouldAsk: shouldAskForIdentity({ ...state.decision, actionPending: pending !== null }),
     builderReady: state.builderReady,
     contentReady: canShowPersonalizedContent(state.decision),
     builderSeed: state.builderSeed,
