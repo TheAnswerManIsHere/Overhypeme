@@ -31,6 +31,7 @@ import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
 import { registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
+import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest, choicesOf, finishRequest } from "./overhypeDraft";
 import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
@@ -585,6 +586,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!pending.current && (blocker || !uploadKey || !subject)) return;
     setSubmitting(true);
     setSubmitError(null);
+    // Whether it was sent before, so that a refusal now says nothing about the first time.
+    const again = pending.current !== null;
     // Sent from another tab's work: it is this tab's own from here, and finishes the one it was made from.
     let from: string | undefined;
     if (borrowed.current && !pending.current) {
@@ -646,6 +649,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
           void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         }
+        return;
+      }
+      // Refused before it was looked at, because the site is in maintenance, which says so by itself: nothing started.
+      if (!again && isReadOnlyRefusal(res, body)) {
+        pending.current = null;
+        setUnconfirmed(false);
         return;
       }
       if (!res.ok || !body?.picture) {

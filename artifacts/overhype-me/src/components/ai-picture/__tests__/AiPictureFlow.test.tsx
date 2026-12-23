@@ -1259,6 +1259,40 @@ describe("an unfinished Overhype", () => {
     await waitFor(() => expect(kept()).toMatchObject({ friendName: "Bo", request: null, consent: null }), S);
   });
 
+  it("refused because the site is in maintenance, nothing started: the next one is a new request, for the photo chosen then", async () => {
+    const maintenance = () => new Response(JSON.stringify({ error: "x", code: "READ_ONLY_MODE" }), { status: 503 });
+    const { answer } = heldAnswer();
+    renderFlow();
+    await make();
+    await answer(maintenance());
+    await ready();
+    expect(confirm().textContent).toMatch(/make it/i);
+    expect(screen.queryByText(/won't be charged twice/i)).toBeNull();
+    cleanup();
+    expect(kept()?.request ?? null).toBeNull();
+    renderFlow();
+    await waitFor(() => expect(tile("pet.jpg")).toBeTruthy(), S);
+    fireEvent.click(tile("pet.jpg"));
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(posts()).toHaveLength(2), S);
+    expect(posts()[1]!.body!["uploadKey"]).toBe("/objects/uploads/pet.jpg");
+    expect(posts()[1]!.body!["requestId"]).not.toBe(posts()[0]!.body!["requestId"]);
+  });
+
+  it("the same refusal of a request sent before says nothing about the first time: it is still sent again as itself", async () => {
+    const { answer } = heldAnswer();
+    renderFlow();
+    await make();
+    await answer(new Error("lost"));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }, S));
+    await waitFor(() => expect(posts()).toHaveLength(2), S);
+    await answer(new Response(JSON.stringify({ error: "x", code: "READ_ONLY_MODE" }), { status: 503 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }, S));
+    await waitFor(() => expect(posts()).toHaveLength(3), S);
+    expect(posts()[2]!.body).toEqual(posts()[0]!.body);
+  });
+
   it("what a link names over another tab's work is kept as its own, with no tick or request; one that names what is there changes nothing", async () => {
     gags = [gag(0), gag(1)];
     for (const [link, differs] of [[{ initialGagId: 11 }, true], [{ initialGagId: 10 }, false], [{ initialWho: "someone" as const }, false]] as const) {
