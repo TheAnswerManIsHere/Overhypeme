@@ -285,7 +285,7 @@ test("photos refused in the meme builder and the Library are waiting after the u
     await page.getByRole("button", { name: /try (it )?again|upload it now/i }).click(SOON);
     await confirmPhoto(page);
     await expect(id(page, "library-add-photo-error")).toHaveCount(0, SOON);
-    await expect(page.locator('main img[src*="/objects/uploads/"]')).toHaveCount(1, SOON);
+    await expect(page.locator('main img[alt="Your photo"]')).toHaveCount(1, SOON);
   });
 });
 
@@ -367,7 +367,7 @@ test("returning to a fact opens the gallery on Mine, where the offer was", async
   const person = await member(browser, "mine");
   const { page } = person;
   const slug = randomUUID().slice(0, 8) + "mine";
-  sql(`INSERT INTO memes SELECT (jsonb_populate_record(m, jsonb_build_object('id', (SELECT max(id) + 1000 + floor(random() * 100000)::int FROM memes), 'fact_id', :fact, 'permalink_slug', :'slug',
+  sql(`INSERT INTO memes SELECT (jsonb_populate_record(m, jsonb_build_object('id', (SELECT max(id) + 1000 + floor(random() * 100000)::int FROM memes), 'fact_id', :fact, 'permalink_slug', :'slug', 'image_url', '/api/memes/' || :'slug' || '/image',
          'is_public', false, 'created_by_id', (SELECT id FROM users WHERE email = :'email')))).* FROM memes m WHERE deleted_at IS NULL LIMIT 1;`, { email: person.email, fact: String(FACT), slug });
   await page.goto(`/facts/${FACT}`);
   await page.getByRole("button", { name: /^mine/i }).click();

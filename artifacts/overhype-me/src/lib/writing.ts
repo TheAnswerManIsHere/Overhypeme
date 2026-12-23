@@ -1,0 +1,153 @@
+/**
+ * @purpose Where words being written are kept while a member goes to Pricing or signs in (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), for a day, each under the account writing them. Private writing (support, reports, counter-notices, Profile) stays in the tab it was written in (Q1: 1), and a second tab that a purchase finishes in is told where it is, never what it says; facts and comments are kept in the browser. Written signed out, it follows the writer only through a sign-in that leads back to its own page. Signing out removes all of it. No password, challenge or emailed link's token is ever part of it.
+ * @subsystem accounts-auth
+ */
+import { stableSerialize, type LoadedDraft, type StorageAdapter } from "@/lib/form-draft-storage";
+import { checkoutDestination, placeToReturn, returnFromSearch } from "@/lib/pricingRoute";
+
+const PREFIX = "overhype.writing.";
+const DRAFT = `${PREFIX}draft.`;
+/** The page this tab's sign-in leads back to. */
+const LEADS_TO = `${PREFIX}signInLeadsTo`;
+/** This tab's own mark. */
+const TAB = `${PREFIX}tab`;
+/** The page a purchase brought this tab back to. */
+const CAME_BACK_TO = `${PREFIX}cameBackTo`;
+/** In the browser: which page something private is being written on, and in which tab. Never the writing. */
+const WHERE = `${PREFIX}where`;
+const KEEP_MS = 24 * 60 * 60 * 1000;
+const GUEST = "guest";
+
+export type WritingStore = "tab" | "browser";
+interface Kept { savedAt: number; page: string; value: unknown }
+
+const storeOf = (s: WritingStore): Storage => (s === "tab" ? window.sessionStorage : window.localStorage);
+const here = () => window.location.pathname;
+
+function read(store: Storage, key: string): Kept | null {
+  try {
+    const k = JSON.parse(store.getItem(key) ?? "null") as Partial<Kept> | null;
+    if (!k || typeof k.savedAt !== "number" || typeof k.page !== "string" || !("value" in k)) return null;
+    return Date.now() - k.savedAt < KEEP_MS ? (k as Kept) : null;
+  } catch {
+    return null;
+  }
+}
+
+function quietly<T>(run: () => T, otherwise: T): T {
+  try { return run(); } catch { return otherwise; }
+}
+
+export interface WritingPlace {
+  /** The form, and what it is about when it can be about more than one thing (a fact, a notice). */
+  form: string;
+  /** Null when signed out. Never read or written before this is known. */
+  userId: string | null;
+  store: WritingStore;
+}
+
+/** A `useFormDraft` store. Saving throws when the browser refuses, so the member can be asked before leaving. */
+export function writingAdapter<T>({ form, userId, store: which }: WritingPlace): StorageAdapter<T> {
+  const keyFor = (owner: string) => `${DRAFT}${owner}.${form}`;
+  const key = keyFor(userId ?? GUEST);
+  return {
+    load(): LoadedDraft<T> | null {
+      return quietly(() => {
+        const store = storeOf(which);
+        const own = read(store, key);
+        if (own) return { value: own.value as T, savedAt: own.savedAt };
+        store.removeItem(key);
+        if (!userId) return null;
+        // Written before signing in: it is this writer's only when the sign-in led back here.
+        const guest = read(store, keyFor(GUEST));
+        store.removeItem(keyFor(GUEST));
+        if (!guest || guest.page !== signInLeadsTo()) return null;
+        store.setItem(key, JSON.stringify(guest));
+        return { value: guest.value as T, savedAt: guest.savedAt };
+      }, null);
+    },
+    save(value: T): number {
+      const savedAt = Date.now();
+      storeOf(which).setItem(key, stableSerialize({ savedAt, page: here(), value } satisfies Kept));
+      if (which === "tab") sayWhere(savedAt);
+      return savedAt;
+    },
+    clear(): void {
+      quietly(() => { storeOf(which).removeItem(key); }, undefined);
+      if (which === "tab") quietly(() => { if (whereIsIt()?.tab === thisTab()) window.localStorage.removeItem(WHERE); }, undefined);
+    },
+  };
+}
+
+// ── Through a sign-in ────────────────────────────────────────────────
+
+/** The sign-in page says where it leads: `from`, or the page behind the checkout it is part of. */
+export function noteSignInLeadsTo(from: string | null): void {
+  const checkout = checkoutDestination(from);
+  const place = checkout ? returnFromSearch(new URL(checkout, "http://localhost").search) : placeToReturn(from);
+  quietly(() => {
+    if (place) window.sessionStorage.setItem(LEADS_TO, new URL(place, "http://localhost").pathname);
+    else window.sessionStorage.removeItem(LEADS_TO);
+  }, undefined);
+}
+
+const signInLeadsTo = (): string | null => quietly(() => window.sessionStorage.getItem(LEADS_TO), null);
+
+function draftKeys(store: Storage, owner = ""): string[] {
+  return Object.keys(store).filter((k) => k.startsWith(DRAFT + owner));
+}
+
+/** Someone is signed in: what was written signed out goes, except on the page their sign-in leads back to. */
+export function settleGuestWriting(): void {
+  for (const which of ["tab", "browser"] as const) quietly(() => {
+    const store = storeOf(which);
+    for (const key of draftKeys(store, `${GUEST}.`)) if (read(store, key)?.page !== signInLeadsTo()) store.removeItem(key);
+  }, undefined);
+}
+
+/** Whether this tab holds private writing that its sign-in leads back to: the reason to keep the tab open. */
+export function writingWaitsHere(): boolean {
+  const place = signInLeadsTo();
+  return !!place && quietly(() => draftKeys(window.sessionStorage).some((k) => read(window.sessionStorage, k)?.page === place), false);
+}
+
+// ── A purchase that finished in another tab ──────────────────────────
+
+function thisTab(): string {
+  const kept = window.sessionStorage.getItem(TAB);
+  if (kept) return kept;
+  const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  window.sessionStorage.setItem(TAB, id);
+  return id;
+}
+
+interface Where { page: string; tab: string; at: number }
+function whereIsIt(): Where | null {
+  const w = JSON.parse(window.localStorage.getItem(WHERE) ?? "null") as Partial<Where> | null;
+  return w && typeof w.page === "string" && typeof w.tab === "string" && typeof w.at === "number" && Date.now() - w.at < KEEP_MS ? (w as Where) : null;
+}
+function sayWhere(at: number): void {
+  quietly(() => window.localStorage.setItem(WHERE, JSON.stringify({ page: here(), tab: thisTab(), at } satisfies Where)), undefined);
+}
+
+/** A purchase brought this tab to `address`. */
+export function noteCameBackTo(address: string): void {
+  quietly(() => window.sessionStorage.setItem(CAME_BACK_TO, new URL(address, "http://localhost").pathname), undefined);
+}
+
+/** Whether this tab was brought here by a purchase whose writing is in another tab. */
+export function writingIsElsewhere(): boolean {
+  return quietly(() => {
+    const where = whereIsIt();
+    return !!where && where.page === here() && window.sessionStorage.getItem(CAME_BACK_TO) === here() && where.tab !== thisTab();
+  }, false);
+}
+
+/** Part of forgetting this browser: every account's writing, in both stores. */
+export function clearWriting(): void {
+  for (const which of ["tab", "browser"] as const) quietly(() => {
+    const store = storeOf(which);
+    // The others are where facts and comments were kept before they moved here.
+    for (const key of Object.keys(store)) if (key.startsWith(PREFIX) || key === "submit_fact_draft" || key.startsWith("comment_draft::")) store.removeItem(key);
+  }, undefined);
+}

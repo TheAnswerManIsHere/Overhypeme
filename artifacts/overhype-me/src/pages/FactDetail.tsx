@@ -115,7 +115,14 @@ export default function FactDetail() {
     setLocation(signupHrefFrom(`${location}${searchString ? `?${searchString}` : ""}`), { replace: true });
   }, [authLoading, isAuthenticated, isMemeRoute, isPictureRoute, isOldPictureRoute, location, searchString, setLocation, factLoading, fact?.canOverhype]);
 
-  const [galleryTab, setGalleryTab] = useState<"community" | "mine">("community");
+  // In the address, as the Library's tabs are, so coming back opens the tab they were on.
+  const galleryTab: "community" | "mine" = isAuthenticated && new URLSearchParams(searchString).get("gallery") === "mine" ? "mine" : "community";
+  const setGalleryTab = (tab: "community" | "mine") => {
+    const params = new URLSearchParams(window.location.search);
+    if (tab === "mine") params.set("gallery", "mine"); else params.delete("gallery");
+    const query = params.toString();
+    setLocation(`${window.location.pathname}${query ? `?${query}` : ""}`, { replace: true });
+  };
   const [memeSort, setMemeSort] = useState<MemeSort>("top");
   const [belowFoldMounted, setBelowFoldMounted] = useState(false);
   const queryClient = useQueryClient();

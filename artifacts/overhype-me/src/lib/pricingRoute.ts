@@ -20,11 +20,29 @@ function sectionOf(pathname: string, hash: string): string {
   return /^\/help(\/[^/]+)?$/.test(pathname) && /^#[a-z0-9-]{1,120}$/.test(hash) ? hash : "";
 }
 
+const PHOTO_PARAM = "photo";
+/** Set-up is no place to come back to, except its photo step while a photo today's limit refused waits there. */
+const isWaitingPhoto = (url: URL): boolean => url.pathname === "/onboard" && url.searchParams.get(PHOTO_PARAM) === "waiting";
+
+/** Whether this is that step, come back to. */
+export const photoWaitsHere = (): boolean => isWaitingPhoto(new URL(window.location.href));
+
+function setPhotoParam(waiting: boolean): void {
+  const params = new URLSearchParams(window.location.search);
+  if (waiting) params.set(PHOTO_PARAM, "waiting"); else params.delete(PHOTO_PARAM);
+  const query = params.toString();
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+}
+/** Set-up's address says a photo waits on its photo step, so leaving for Pricing comes back to it. */
+export const noteWaitingPhotoHere = (): void => setPhotoParam(true);
+export const forgetWaitingPhotoHere = (): void => setPhotoParam(false);
+
 /** `value` as an address to come back to, or null when it is unsafe or is not a place. */
 export function placeToReturn(value: unknown): string | null {
   const safe = getSafeReturnTo(value);
   if (!safe) return null;
   const url = new URL(safe, "http://localhost");
+  if (isWaitingPhoto(url)) return url.pathname + url.search;
   if (NOT_A_PLACE.some((root) => url.pathname === root || url.pathname.startsWith(`${root}/`))) return null;
   return url.pathname + url.search + sectionOf(url.pathname, url.hash);
 }

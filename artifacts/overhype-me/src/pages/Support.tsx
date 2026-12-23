@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { Mail, Send } from "lucide-react";
+import { useWriting } from "@/hooks/use-writing";
+import { WritingElsewhereNote } from "@/components/upgrade/WritingElsewhereNote";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /** Shown when the API cannot be reached at all; the API names its own address otherwise. */
@@ -76,6 +78,16 @@ export default function Support() {
     if (userEmail) setEmail((current) => current || userEmail);
   }, [userEmail]);
 
+  // Kept in this tab while they are on Pricing or signing in. A link that opened the form with words of its own is its own message.
+  const [opened] = useState(() => ({ link: messageFrom(search), category: categoryFrom(search) }));
+  const writing = useWriting({
+    form: opened.link ? `support.${opened.link}` : "support",
+    value: { email, category, message },
+    isEmpty: (v) => v.message === opened.link && v.category === categoryFrom(search),
+    enabled: outcome?.kind !== "sent",
+    onRestore: (v) => { setEmail(v.email); setCategory(v.category); setMessage(v.message); },
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -91,6 +103,7 @@ export default function Support() {
       });
       const data = (await res.json().catch(() => ({}))) as { acknowledged?: boolean; code?: string; address?: string };
       if (res.ok) {
+        writing.clear();
         setOutcome({ kind: "sent", acknowledged: data.acknowledged !== false });
       } else if (res.status === 503 && data.code === "SUPPORT_UNAVAILABLE") {
         setOutcome({ kind: "unavailable", address: data.address ?? SUPPORT_ADDRESS });
@@ -141,6 +154,7 @@ export default function Support() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                <WritingElsewhereNote />
                 <div>
                   <label htmlFor="support-email" className="block text-sm font-display font-bold text-muted-foreground mb-1 uppercase tracking-wider">Your email</label>
                   <Input id="support-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" required autoComplete="email" />

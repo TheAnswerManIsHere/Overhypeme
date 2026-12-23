@@ -25,14 +25,14 @@ const tiles = () => screen.getAllByRole("button").filter((b) => b.querySelector(
 describe("MyImagePicker for AI work", () => {
   it("picks the first photo that meets the minimum by default, never a smaller one", () => {
     const onAutoSelect = vi.fn();
-    render(<MyImagePicker forAi selected={null} onSelect={vi.fn()} onAutoSelect={onAutoSelect} />);
+    render(<MyImagePicker photoFor="test" forAi selected={null} onSelect={vi.fn()} onAutoSelect={onAutoSelect} />);
     expect(onAutoSelect).toHaveBeenCalledTimes(1);
     expect(onAutoSelect).toHaveBeenCalledWith({ kind: "library", objectPath: "/objects/uploads/edge.jpg" });
   });
 
   it("greys out a small photo and one of unknown size: a tap says why and chooses nothing", () => {
     const onSelect = vi.fn();
-    render(<MyImagePicker forAi selected={null} onSelect={onSelect} onAutoSelect={vi.fn()} />);
+    render(<MyImagePicker photoFor="test" forAi selected={null} onSelect={onSelect} onAutoSelect={vi.fn()} />);
     expect(screen.getAllByTestId("my-image-unavailable")).toHaveLength(2);
     fireEvent.click(tiles()[0]!);
     expect(screen.getByTestId("my-images-unavailable-note").textContent).toBe(PHOTO_TOO_SMALL_MESSAGE);
@@ -46,7 +46,7 @@ describe("MyImagePicker for AI work", () => {
   it("for a plain meme every photo stays choosable and the first is the default, as before", () => {
     const onAutoSelect = vi.fn();
     const onSelect = vi.fn();
-    render(<MyImagePicker selected={null} onSelect={onSelect} onAutoSelect={onAutoSelect} />);
+    render(<MyImagePicker photoFor="test" selected={null} onSelect={onSelect} onAutoSelect={onAutoSelect} />);
     expect(onAutoSelect).toHaveBeenCalledWith({ kind: "library", objectPath: "/objects/uploads/small-profile.jpg" });
     expect(screen.queryAllByTestId("my-image-unavailable")).toHaveLength(0);
     fireEvent.click(tiles()[1]!);

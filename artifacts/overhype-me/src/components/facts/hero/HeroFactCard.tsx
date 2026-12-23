@@ -9,7 +9,7 @@ import type { FactSummary } from "@workspace/api-client-react";
 import { cn } from "@/components/ui/Button";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useRecordDisplay } from "@/hooks/use-record-display";
-import { useFactExpansion } from "@/contexts/fact-expansion-context";
+import { useFactExpansion, useReopenLeftCard } from "@/contexts/fact-expansion-context";
 import { tagHref } from "@/lib/facts-view";
 import { HighlightedFactText } from "../HighlightedFactText";
 import { FactActionCluster } from "../FactActionCluster";
@@ -54,6 +54,8 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   useRecordDisplay(textRef, fact.id);
   const expansion = useFactExpansion();
   const expanded = expansion.isExpanded(fact.id);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useReopenLeftCard(fact.id, cardRef);
   const rank = showRank ? fact.rank : null;
   const src = picture?.imageUrl ?? null;
   // A member's picture is drawn from its screen-size copy (Issue #2017); a lightbox opens `src` itself.
@@ -215,7 +217,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           </div>
         </div>
       )}
-      <div className="border-t border-border/50 px-3.5 py-2.5">
+      <div ref={cardRef} className="border-t border-border/50 px-3.5 py-2.5">
         <div ref={actionsRef}>
           <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={onCommentClick ?? (() => expansion.toggle(fact.id))} size="sm" showMakeMeme={!pictureOpensFull} commentAriaExpanded={expanded} />
         </div>

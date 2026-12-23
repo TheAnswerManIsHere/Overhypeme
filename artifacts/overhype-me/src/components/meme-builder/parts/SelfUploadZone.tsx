@@ -1,9 +1,11 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useUploadModeration } from "../hooks/useUploadModeration";
 import { UPLOAD_ERROR_COPY } from "../copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
+import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
+import { useRefusedPhoto } from "@/hooks/use-refused-photo";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
@@ -11,6 +13,8 @@ import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface Props {
+  /** What the photo is for: one today's limit refuses waits for it. */
+  photoFor: string;
   onUploaded: (objectPath: string) => void;
   /** A new file was chosen and its upload starts: anything said about the previous photo is now stale (#1393). */
   onUploadStart?: () => void;
@@ -18,7 +22,9 @@ interface Props {
   allowReplace?: boolean;
 }
 
-export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true }: Props) {
+export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowReplace = true }: Props) {
+  const { waiting, refused, forget } = useRefusedPhoto(photoFor);
+  const sent = useRef<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { status, error, image, upload, reset, failure } = useUploadModeration();
@@ -26,11 +32,16 @@ export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true 
   const handleFile = useCallback(
     async (file: File) => {
       onUploadStart?.();
+      if (file !== waiting?.file) forget();
+      sent.current = file;
       const result = await upload(file);
-      if (result) onUploaded(result.objectPath);
+      if (!result) return;
+      forget();
+      onUploaded(result.objectPath);
     },
-    [upload, onUploaded, onUploadStart],
+    [upload, onUploaded, onUploadStart, waiting, forget],
   );
+  useEffect(() => { if (failure && sent.current) refused(failure, sent.current); }, [failure, refused]);
 
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -73,6 +84,10 @@ export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true 
         className="hidden"
         onChange={onChange}
       />
+
+      {(status === "idle" || status === "error") && (
+        <RefusedPhotoRetry photo={waiting} onRetry={(p) => void handleFile(p.file)} className="mb-3 justify-center" />
+      )}
 
       {status === "idle" && !image && (
         <div className="space-y-3">

@@ -16,6 +16,8 @@ import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/re
 import { LEGAL_CATEGORIES, REPORT_CATEGORIES, isLegalCategory, type ReportCategory } from "@/lib/reportCategories";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { useWriting } from "@/hooks/use-writing";
+import { WritingElsewhereNote } from "@/components/upgrade/WritingElsewhereNote";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
 /** Phase 17, increment 1: a refused report names the answer to correct, in this form's own words (Codex, PR #1846 round 1). */
@@ -82,6 +84,21 @@ export default function Report() {
   const doneRef = useRef<HTMLDivElement>(null);
   useFocusWhenLost(doneRef, done);
 
+  // Kept in this tab while they are on Pricing or signing in; a report opened on another item is its own. The challenge is never kept.
+  const [opened] = useState(() => ({ link, category }));
+  const writing = useWriting({
+    form: opened.link ? `report.${opened.link}` : "report",
+    value: { link, category, details, intimate, name, email, onBehalfOf, work, address, phone, signature, goodFaith, accurate },
+    // The name and email start from the account, so they alone are nothing written.
+    isEmpty: (v) => v.link === opened.link && v.category === opened.category && !v.intimate && !v.goodFaith && !v.accurate
+      && [v.details, v.onBehalfOf, v.work, v.address, v.phone, v.signature].every((t) => !t),
+    enabled: done === null,
+    onRestore: (v) => {
+      setLink(v.link); setCategory(v.category); setDetails(v.details); setIntimate(v.intimate); setName(v.name); setEmail(v.email); setOnBehalfOf(v.onBehalfOf);
+      setWork(v.work); setAddress(v.address); setPhone(v.phone); setSignature(v.signature); setGoodFaith(v.goodFaith); setAccurate(v.accurate);
+    },
+  });
+
   const target: ReportTarget | null = parseReportLink(link);
   const legal = category !== null && LEGAL_CATEGORIES.has(category);
   const available = REPORT_CATEGORIES.filter((c) => user || !c.membersOnly);
@@ -112,6 +129,7 @@ export default function Report() {
       if (res.status === 409 && data.code === "already_reported") { setError("You've already reported this. We'll look at it."); return; }
       if (res.status === 429) { setError("Too many reports from here. Please try again later."); return; }
       if (!res.ok) { setError(failureCopy(failureOf(res.status, data), REPORT_FAILED)); captchaRef.current?.reset(); setCaptchaToken(""); return; }
+      writing.clear();
       setDone({ reference: data.reference ?? "", legal });
     } catch {
       setError("Your report could not be sent. Check your connection and try again.");
@@ -147,6 +165,7 @@ export default function Report() {
           )}
         </div>
 
+        <WritingElsewhereNote />
         <label className="block space-y-1">
           <span className="text-sm font-medium">Link to what you're reporting</span>
           <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://overhype.me/m/…" aria-invalid={link !== "" && !target} />

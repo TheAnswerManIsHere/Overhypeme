@@ -741,6 +741,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </div>
                 <MyImagePicker
                   key="someone"
+                  photoFor={`overhype.${factId}`}
                   forAi
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
@@ -751,6 +752,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   forSomeoneElse={{
                     uploadSlot: (
                       <FriendPhotoUpload
+                        factId={factId}
                         photo={friendPhoto}
                         // A new upload drops the photo it replaces, and with it that photo's check (#1393).
                         onUploadStart={() => { setFriendPhoto(null); setSomeoneStored(null); }}
@@ -761,7 +763,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 />
               </>
             ) : (
-              <MyImagePicker key="me" forAi initialTab={photoTab} onTabChange={setPhotoTab} selected={photo} onSelect={(p) => setPhoto(p)} onAutoSelect={(p) => setPhoto(p, false)} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
+              <MyImagePicker key="me" photoFor={`overhype.${factId}`} forAi initialTab={photoTab} onTabChange={setPhotoTab} selected={photo} onSelect={(p) => setPhoto(p)} onAutoSelect={(p) => setPhoto(p, false)} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && waitingForTomorrow && <p className="text-sm text-muted-foreground" data-testid="ai-picture-photo-waiting">{PHOTO_WAITS}</p>}

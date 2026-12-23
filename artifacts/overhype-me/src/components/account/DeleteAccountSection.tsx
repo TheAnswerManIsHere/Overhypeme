@@ -119,7 +119,7 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
         // Every session is gone now, this one included. Forget the person in
         // this browser as Sign out does, then a full load starts the
         // signed-out page fresh.
-        forgetThisBrowser();
+        await forgetThisBrowser();
         allowLeave();
         pageNavigation.go(`${BASE_URL}account/deletion?scheduled=${encodeURIComponent(data.purgeAfter)}`);
         return;

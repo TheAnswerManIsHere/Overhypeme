@@ -13,6 +13,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { resendVerification } from "@/lib/resendVerification";
 import { cancelEmailChange, type CancelEmailChangeResult } from "@/lib/cancelEmailChange";
+import { useWriting } from "@/hooks/use-writing";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { PROFILE_SECTIONS } from "@/lib/profileLanding";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
@@ -194,7 +195,9 @@ export function EmailAddressCard({ profile, onAccountChanged }: { profile: UserP
   const dirty = draft.trim() !== "";
   /** The Sign in again dialog: open while a change waits on a confirmation the account can give. */
   const dialogOpen = confirm !== null && (confirm.providers.length > 0 || confirm.hasPassword);
-  useReportUnsaved("your new email address", dirty);
+  useReportUnsaved("your new email address", dirty, true);
+  // Typing comes back after Pricing (PLAN_UPGRADE_RETURN.md); a password typed to confirm it never is.
+  useWriting<string>({ form: "profile.email", value: draft as string, isEmpty: (v) => v.trim() === "", onRestore: setDraft });
 
   // The pressed link goes with the notice, so its focus moves to the answer.
   useEffect(() => { if (cancelNote && !cancelNote.failed) cancelNoteRef.current?.focus(); }, [cancelNote]);

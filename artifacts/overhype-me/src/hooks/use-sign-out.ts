@@ -9,11 +9,13 @@ import { clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wiz
 import { forgetPersonalise, resetIdentity } from "@/lib/analytics";
 import { hypiumArrived } from "@/lib/hypiumArrival";
 import { clearMakingDrafts } from "@/lib/makingDrafts";
+import { clearRefusedPhotos } from "@/lib/refusedPhotos";
+import { clearWriting } from "@/lib/writing";
 import { forgetPurchases } from "@/lib/purchaseMemory";
 import { clearIdentityDismissal } from "@/hooks/use-identity-gate";
 
 /** Clears this browser's copy of who the person is (name, pronouns, a closed name sheet), their meme-builder drafts and the analytics identity. */
-export function useForgetThisBrowser(): () => void {
+export function useForgetThisBrowser(): () => Promise<void> {
   const { reset } = usePersonName();
   return useCallback(() => {
     reset();
@@ -23,11 +25,14 @@ export function useForgetThisBrowser(): () => void {
     // Where a purchase was to end, and Hypium still on its way, are this member's too.
     forgetPurchases();
     clearMakingDrafts();
+    clearWriting();
     hypiumArrived();
     // Analytics forget the member too, before the sign-out's redirect replaces
     // the page (launch Phase 16, increment 3).
     resetIdentity();
     forgetPersonalise();
+    // Kept photos take a moment to go; the page is about to be replaced, so it waits for them, briefly.
+    return Promise.race([clearRefusedPhotos(), new Promise<void>((done) => { setTimeout(done, 1_000); })]);
   }, [reset]);
 }
 
@@ -35,7 +40,7 @@ export function useSignOut(): () => Promise<void> {
   const { logout } = useAuth();
   const forget = useForgetThisBrowser();
   return useCallback(async () => {
-    forget();
+    await forget();
     await logout();
   }, [logout, forget]);
 }

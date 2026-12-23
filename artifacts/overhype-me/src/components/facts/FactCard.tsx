@@ -7,7 +7,7 @@ import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { FactComments } from "./FactComments";
 import { FactActionCluster } from "./FactActionCluster";
 import { HighlightedFactText } from "./HighlightedFactText";
-import { useFactExpansion } from "@/contexts/fact-expansion-context";
+import { useFactExpansion, useReopenLeftCard } from "@/contexts/fact-expansion-context";
 import { useRecordDisplay } from "@/hooks/use-record-display";
 import { tagHref } from "@/lib/facts-view";
 
@@ -67,6 +67,7 @@ export function FactCard({
   }, [expanded, collapse]);
 
   const cardRef = useRef<HTMLDivElement>(null);
+  useReopenLeftCard(fact.id, cardRef);
   const prefersReducedMotion = useReducedMotion();
   const [show, setShow] = useState(false);
   const [instant, setInstant] = useState(false);

@@ -3,7 +3,7 @@
  * @subsystem community
  */
 import { CreatorName } from "@/components/creators/CreatorName";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
@@ -14,8 +14,7 @@ import { useAppMutations } from "@/hooks/use-mutations";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
-import { useFormDraft } from "@/hooks/use-form-draft";
-import { createLocalStorageAdapter } from "@/lib/form-draft-storage";
+import { useWriting } from "@/hooks/use-writing";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Input";
@@ -178,23 +177,14 @@ export function FactComments({
     toast({ title: "Failed to post comment", description: "Please try again.", variant: "destructive", duration: 4000 });
   };
 
-  // Persist the comment draft to localStorage (per user + fact, 24h TTL) so a
-  // half-written comment survives a reload / tab close. The in-memory fast path
-  // (`draft`/`onDraftChange`) still handles instant card collapse/expand and
-  // takes precedence on restore so no keystrokes are lost.
-  const commentDraftAdapter = useMemo(
-    () =>
-      createLocalStorageAdapter<{ text: string }>({
-        key: user?.id ? `comment_draft::${user.id}::${fact.id}` : `comment_draft::${fact.id}`,
-        isValid: (v): v is { text: string } =>
-          !!v && typeof v === "object" && typeof (v as { text: unknown }).text === "string",
-      }),
-    [user?.id, fact.id],
-  );
-
-  const commentDraft = useFormDraft<{ text: string }>({
+  // Kept in this browser for a day, per account and fact, so a half-written
+  // comment survives leaving. The in-memory fast path (`draft`/`onDraftChange`)
+  // still handles instant card collapse/expand and takes precedence on restore
+  // so no keystrokes are lost.
+  const commentDraft = useWriting<{ text: string }>({
+    form: `comment.${fact.id}`,
+    store: "browser",
     value: { text },
-    adapter: commentDraftAdapter,
     enabled: !submitted,
     isEmpty: (d) => d.text.trim() === "",
     onRestore: (d) => {

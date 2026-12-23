@@ -21,6 +21,7 @@ import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
 import { AnalyticsNoticeHost } from "@/components/welcome-prototype/AnalyticsNoticeHost";
 import { PendingActionRunner, ShareLinkResolver } from "@/hooks/use-identity-gate";
+import { settleGuestWriting } from "@/lib/writing";
 import { claimPictureHandoffs, clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
@@ -153,6 +154,7 @@ function AuthProfileSync() {
       // load by the member who owns it keeps it: a reload is not a sign-in
       // (Phase 7 amendment; Codex, PR #1340).
       claimPictureHandoffs(user?.id);
+      settleGuestWriting();
       // The account's name and pronouns reach the browser through
       // AccountIdentityMirror alone (identity-flow Phase 2), from the account
       // the auth provider published — never from a separate fetch here, which
