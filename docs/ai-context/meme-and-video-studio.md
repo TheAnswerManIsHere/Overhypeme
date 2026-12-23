@@ -294,8 +294,11 @@ The `{hash2}` path segment is a 2-hex-char SHA-256 prefix of the filename
 hotspotting on the bucket — not a security or ownership mechanism.
 
 **The old AI pictures** (`user_ai_images` types `reference` and `generic`,
-from the styling launch Phase 4 retired) were deleted by migration 0248
-(W24, Issue #1566), rows and files, except any a meme names. A kept one
+from the styling launch Phase 4 retired) left the site with migration 0248
+(W24, Issue #1566), rows and files, except any a meme names. All of them are
+kept in the private archive folder `_archive/old-ai-pictures/`, which nothing
+on the site reads ([`media-backup-and-restore.md`](../engineering/media-backup-and-restore.md),
+*The archive folder*). One a meme names
 belongs to its meme: the server draws the meme from it, and no member route
 lists, serves, deletes or restores it. Removing one before its memes are gone
 would leave those memes undrawable.

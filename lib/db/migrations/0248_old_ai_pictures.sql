@@ -1,9 +1,11 @@
--- The old AI pictures go for good, except the ones a meme needs, and so does the
+-- The old AI pictures leave the site, except the ones a meme needs, and so does the
 -- retired CAPTCHA perk's settings row (W24 and W32 of David's walk; plan
--- docs/plans/PLAN_WALK_REMOVALS.md, approved by David 2026-12-22; Issue #1566).
--- DATA ONLY, no DDL. DESTRUCTIVE ON PURPOSE: it runs on a shared database only
--- after David's own go-ahead at that moment (the plan, Data Model and Migration
--- Impact).
+-- docs/plans/PLAN_WALK_REMOVALS.md, approved by David 2026-12-22, amended
+-- 2026-12-23; Issue #1566).
+-- DATA ONLY, no DDL. DESTRUCTIVE ON PURPOSE. David is keeping these pictures: it
+-- runs on a shared database only once api-server
+-- scripts/archive-old-ai-pictures.ts has copied every one it holds into the
+-- archive folder and checked it (the plan, amendment 1).
 --
 -- An old AI picture is a user_ai_images row of image_type 'reference' or
 -- 'generic', made by styling that launch Phase 4 retired. Overhypes
@@ -42,8 +44,9 @@
 -- Locks: memes is held against writes for the length of the run, so no meme can
 -- come to name a picture between the reading and the deleting.
 --
--- Rollback: none for the rows. The files stay in the media backup for 7 days,
--- and a snapshot of the development database is taken before the run.
+-- Rollback: none for the rows. The pictures are in the archive folder, whose
+-- manifest keeps what each row said, and a snapshot of the development database
+-- is taken before the run.
 DO $$
 DECLARE
   n_found integer; n_kept integer; n_rows integer; n_uploads integer; n_files integer; n_flags integer;
