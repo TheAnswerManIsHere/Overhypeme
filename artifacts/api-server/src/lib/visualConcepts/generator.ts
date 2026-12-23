@@ -44,6 +44,7 @@ import { hasNoLikelySubjectReference, tokenizePlainTextToTemplate } from "../fac
 import { getVisualConceptsSystem, getVisualConceptsEngineId, DEFAULT_VISUAL_CONCEPTS_ENGINE_ID } from "../visualConceptsConfig";
 import { engineById } from "../engineInterpreter";
 import { logger } from "../logger";
+import { reportOperationalDiagnosis } from "../operationalAlerts";
 import { isAiPaused } from "../costLedger/pause";
 
 
@@ -267,8 +268,8 @@ function conversionProblem(original: string, converted: { template: string; gram
  * What a text that could not be converted becomes: one short invalid token,
  * shorter than every length cap, so the whole response still validates and
  * only that gag is stored unpickable (token validation names the token). The
- * reason goes to the log, never into the capped text. It is never stored
- * naming "Alex".
+ * reason goes to the log and, once the last try fails, to Sentry (Issue #1008),
+ * never into the capped text. It is never stored naming "Alex".
  */
 export const CONVERSION_FAILED_MARKER = "{CONVERSION_FAILED}";
 
@@ -295,20 +296,30 @@ export async function convertStandInName(wire: CandidateConceptsWire, tokenize: 
       if (spokenBySubject && !STAND_IN_RE.test(textIn)) return textIn;
       if (hasNoLikelySubjectReference(textIn, [STAND_IN_NAME])) return textIn;
     }
+    const reasons: string[] = [];
     for (let attempt = 1; attempt <= CONVERSION_ATTEMPTS; attempt++) {
       try {
         const out = await tokenize(textIn);
         const problem = conversionProblem(textIn, out, needsSubject);
         if (!problem) return out.template;
+        reasons.push(problem);
         logger.warn({ problem, text: textIn, attempt, of: CONVERSION_ATTEMPTS }, "[visualConcepts.generator] the stand-in name could not be converted");
       } catch (err) {
         rethrowIfOwnershipLost(err); // Issue #1010
         // Paused (launch Phase 11, increment 4): the generation waits for the
         // resume, rather than storing a gag with an unconverted line.
         if (isAiPaused(err)) throw err;
+        reasons.push(err instanceof Error ? err.message : String(err));
         logger.warn({ err, text: textIn, attempt, of: CONVERSION_ATTEMPTS }, "[visualConcepts.generator] the tokenizer failed on a gag line");
       }
     }
+    // The server's logs do not outlive its machine, so what a moderator sees as
+    // an unpickable gag is explained where it can still be read later. The text
+    // is the gag writer's own, about the stand-in, never a member's.
+    reportOperationalDiagnosis("gag_conversion_failed", "A gag line could not be turned into a template", {
+      text: textIn.slice(0, 500),
+      ...Object.fromEntries(reasons.map((reason, i) => [`try${i + 1}`, reason.slice(0, 300)])),
+    });
     return CONVERSION_FAILED_MARKER;
   };
   const concepts = await Promise.all(wire.concepts.map(async (c) => ({
