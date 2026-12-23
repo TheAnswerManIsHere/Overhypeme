@@ -15,7 +15,7 @@ export function FactExpansionProvider({ children }: { children: React.ReactNode 
 
   /**
    * Draft texts are stored in a plain ref — no re-render needed on change.
-   * The value is only consumed as the initial `draft` prop when FactCardComments
+   * The value is only consumed as the initial `draft` prop when FactComments
    * mounts (or remounts), so it just has to be up-to-date at that point.
    */
   const draftsRef = useRef<Map<number, string>>(new Map());

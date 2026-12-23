@@ -25,8 +25,8 @@ vi.mock("@workspace/api-client-react", () => ({
   },
 }));
 
-vi.mock("@/components/facts/FactCard", () => ({
-  FactCard: ({ fact }: { fact: { text: string } }) => <div data-testid="fact-card">{fact.text}</div>,
+vi.mock("@/components/facts/hero/FactCardList", () => ({
+  FactCardList: ({ facts }: { facts: Array<{ text: string }> }) => <>{facts.map((f, i) => <div key={i} data-testid="fact-card">{f.text}</div>)}</>,
 }));
 
 import { SubmissionsPanel, SubmissionCard, openingStatus } from "./SubmissionsPanel";
@@ -47,8 +47,8 @@ function renderPanel(path: string) {
   );
 }
 
-const base: MySubmission = {
-  kind: "review", id: 1, text: "{NAME} waits", hashtags: [], createdAt: "2026-11-18T04:00:00.000Z",
+const base = {
+  kind: "review" as const, id: 1, text: "{NAME} waits", hashtags: [], createdAt: "2026-11-18T04:00:00.000Z",
   decidedAt: null, progress: null, reason: null, teamNote: null, fact: null,
   factId: null, factText: null, factLive: null, hidden: null,
 };

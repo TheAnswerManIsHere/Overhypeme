@@ -17,7 +17,7 @@ import { useDeadEndScreen } from "@/hooks/use-identity-gate";
 import { Layout } from "@/components/layout/Layout";
 import { UserAvatar } from "@/components/UserAvatar";
 import { LegendaryMark } from "@/components/creators/LegendaryMark";
-import { FactCard } from "@/components/facts/FactCard";
+import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { displayPronouns } from "@/lib/pronouns";
@@ -209,9 +209,7 @@ function CreatorList({ handle, kind, filter, setFilter }: {
     <>{filterControl}
     <div className="mt-6" data-testid={`creator-list-${kind}`}>
       {kind === "facts" ? (
-        <div className="space-y-4">
-          {(items as FactSummary[]).map((f) => <FactCard key={f.id} fact={f} />)}
-        </div>
+        <FactCardList facts={items as FactSummary[]} />
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {kind === "memes"

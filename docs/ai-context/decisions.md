@@ -27,6 +27,15 @@
 - **Reference:** `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; `artifacts/overhype-me/src/components/ai-picture/show/`.
 - **Revisit if:** any of these terms changes, a rights holder objects, or a track is replaced (David hears the new one first).
 
+### 2026-12-22 · One fact card everywhere (walk item W25, Issue #1566)
+
+- **Decision:** any screen that lists facts shows the Facts page's card, its picture included. The older card in the Library's Liked Facts and approved Submissions, search results, a creator's page and "More facts you'll like" is deleted. Those lists scroll as their page does and show no rank number: the number is a place on Hot Now or G.O.A.T. On a computer they are one centred column, the Facts page's own width (David approved it with the plan).
+- **Why:** David, on his walk: *"It should be the same fact card everywhere. Every time we show a fact anywhere on the site, use the same fact card."*
+- **Not cards:** a one-line search suggestion, and a fact quoted inside another screen, such as beside a comment in Submissions.
+- **Accepted:** a list takes more scrolling than the older, shorter card did.
+- **Reference:** `artifacts/overhype-me/src/components/facts/hero/FactCardList.tsx`; plan [`PLAN_WALK_PAGE_CHANGES.md`](../plans/PLAN_WALK_PAGE_CHANGES.md).
+- **Revisit if:** a list of facts is needed that a card this size cannot serve.
+
 ### 2026-12-22 · A photo that can't be used isn't shown; one line says what a photo needs (walk item W13, Issue #1566)
 
 - **Decision:** where a member picks one of their stored photos for an Overhype, or as their profile picture, photos under 512 px on the shorter side and photos the check found unusable are left out. They are not greyed out and not marked. One quiet line under the photos says what a photo needs. A photo still being checked, or whose check failed, stays. A photo refused while the page is open says why once, then leaves the list. The current profile picture always stays in Profile's picker. The meme builder shows every photo.
