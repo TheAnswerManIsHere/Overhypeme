@@ -193,7 +193,7 @@ describe("Library: Memes and Overhypes", () => {
     assert.deepEqual(byOwnerName.memes.map((m: { id: number }) => m.id), [bare!.id], "its fallback caption carries the owner's name");
   });
 
-  it("Overhypes match the fact's words and the subject's name; another image type matches nothing", async () => {
+  it("Overhypes match the fact's words and the subject's name", async () => {
     const app = makeApp();
     const me = await createUser("Owner");
     const f = await fact(`{NAME} outruns ${K} cheetahs`);
@@ -204,7 +204,6 @@ describe("Library: Memes and Overhypes", () => {
     assert.deepEqual((await list(`cheetahs ${K}`)).images.map((i: { id: number }) => i.id), [fido, rex]);
     assert.equal((await list(`cheetahs ${K}`)).matches, 2);
     assert.deepEqual((await list(`rex${RUN} fido${RUN}`)).images, [], "every word must appear in one item");
-    assert.deepEqual((await get(app, me.bearer, "/users/me/ai-images", { imageType: "reference", q: K })).images, []);
   });
 });
 

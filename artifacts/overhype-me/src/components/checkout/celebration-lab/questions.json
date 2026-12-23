@@ -1,0 +1,14 @@
+{
+  "feature": "Purchase celebration: going Legendary and Hypium packs (Issue #2186)",
+  "plan": "docs/plans/PLAN_PURCHASE_CELEBRATION_LAB.md",
+  "answeredIn": "session chat",
+  "version": 1,
+  "questions": [
+    { "id": "legendary-pick", "type": "choice", "text": "Which one makes going Legendary feel extraordinary?", "options": ["The Entrance", "The Forge", "The Reaction", "none yet"] },
+    { "id": "pack-pick", "type": "choice", "text": "Which pack version would you still enjoy on your tenth pack?", "options": ["The Entrance", "The Forge", "The Reaction", "none yet"] },
+    { "id": "tap", "type": "choice", "text": "Does tapping it (and the sound that brings) add enough to deserve the invitation?", "options": ["yes", "a little", "no"] },
+    { "id": "length-legendary", "type": "choice", "text": "Legendary's length, about 7 seconds?", "options": ["too short", "right", "too long"] },
+    { "id": "length-pack", "type": "choice", "text": "A pack's length, about 2 seconds?", "options": ["too short", "right", "too long"] },
+    { "id": "notes", "type": "text", "text": "Anything that felt wrong, cheap or annoying?" }
+  ]
+}

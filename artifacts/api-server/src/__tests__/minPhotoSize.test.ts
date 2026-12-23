@@ -172,7 +172,7 @@ describe("the minimum photo size: 512 px on the shorter side (PLAN_MIN_PHOTO_SIZ
       id: Math.floor(Math.random() * 2 ** 50) + 1, kind: "upload", actorKind: "member", actorUserId: memberId, objectPath: path, sha256: "0".repeat(64),
       mime: "image/jpeg", byteSize: 1, width: 640, height: 640, snapshot: {},
     } as never);
-    const page = await listUploadsPage(memberId, { transform: "raw", factId: null, limit: 100 });
+    const page = await listUploadsPage(memberId, { factId: null, limit: 100 });
     const listed = page.items.find((r) => r.objectPath === path)!;
     assert.deepEqual([listed.width, listed.height], [640, 640], "the provenance record's size is listed");
     assert.deepEqual([(await sizeOf(path))!.w, (await sizeOf(path))!.h], [0, 0], "the listing wrote nothing");
