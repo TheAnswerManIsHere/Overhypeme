@@ -23,6 +23,24 @@
 - **Reference:** `artifacts/api-server/src/lib/captcha.ts` (`passedPersonCheck`); [`accounts-and-auth.md`](./accounts-and-auth.md).
 - **Revisit if:** finished accounts are used to post spam at a rate the limits and the review don't hold.
 
+### 2026-12-22 · One fact card everywhere (walk item W25, Issue #1566)
+
+- **Decision:** any screen that lists facts shows the Facts page's card, its picture included. The older card in the Library's Liked Facts and approved Submissions, search results, a creator's page and "More facts you'll like" is deleted. Those lists scroll as their page does and show no rank number: the number is a place on Hot Now or G.O.A.T. On a computer they are one centred column, the Facts page's own width (David approved it with the plan).
+- **Why:** David, on his walk: *"It should be the same fact card everywhere. Every time we show a fact anywhere on the site, use the same fact card."*
+- **Not cards:** a one-line search suggestion, and a fact quoted inside another screen, such as beside a comment in Submissions.
+- **Accepted:** a list takes more scrolling than the older, shorter card did.
+- **Reference:** `artifacts/overhype-me/src/components/facts/hero/FactCardList.tsx`; plan [`PLAN_WALK_PAGE_CHANGES.md`](../plans/PLAN_WALK_PAGE_CHANGES.md).
+- **Revisit if:** a list of facts is needed that a card this size cannot serve.
+
+### 2026-12-22 · A photo that can't be used isn't shown; one line says what a photo needs (walk item W13, Issue #1566)
+
+- **Decision:** where a member picks one of their stored photos for an Overhype, or as their profile picture, photos under 512 px on the shorter side and photos the check found unusable are left out. They are not greyed out and not marked. One quiet line under the photos says what a photo needs. A photo still being checked, or whose check failed, stays. A photo refused while the page is open says why once, then leaves the list. The current profile picture always stays in Profile's picker. The meme builder shows every photo.
+- **Why:** David, on his walk: *"if a photo isn't eligible to be used for an overhype, it simply shouldn't be shown rather than having an error"*, and of Profile's picker: *"we're showing photos that can't be used rather than just hiding them and saying you can only use photos that meet whatever the criteria are."*
+- **On Claude's recommendation:** a photo whose size can't be read is left out for an Overhype, because it can't be chosen there until it is measured, and stays in Profile's picker, where choosing it measures it. A current profile picture that is too small is not offered for an Overhype.
+- **Supersedes:** the greyed-out tiles of [`PLAN_MIN_PHOTO_SIZE.md`](../plans/PLAN_MIN_PHOTO_SIZE.md) and the "Can't use" mark in Profile's picker. The 512 px minimum and every refusal on the server stand (2026-12-17, below).
+- **Reference:** `artifacts/overhype-me/src/lib/usablePhotos.ts`, the one rule both pickers read; plan [`PLAN_WALK_PAGE_CHANGES.md`](../plans/PLAN_WALK_PAGE_CHANGES.md).
+- **Revisit if:** members ask where a photo went.
+
 ### 2026-12-22 · The Facts page has no list of hashtags (Issue #1566, walk item W8)
 
 - **Decision:** the "# Tags" button and the row of hashtags go, on phones and computers. The filter box finds hashtags as well as words. A hashtag tapped on a card, or named in a link, still filters the page and shows under the filter box with a way to clear it.

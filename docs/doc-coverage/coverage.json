@@ -501,6 +501,13 @@
         "artifacts/api-server/src/lib/madeWithAi.ts"
       ]
     },
+    "help/making-memes.md#What if I leave before I save it?": {
+      "covers": [
+        "artifacts/overhype-me/src/lib/makingDrafts.ts",
+        "artifacts/overhype-me/src/components/meme-builder/wizard/state/useWizardState.ts",
+        "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
+      ]
+    },
     "help/making-memes.md#Who can see my meme?": {
       "covers": [
         "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
@@ -629,6 +636,13 @@
         "artifacts/api-server/src/lib/creators.ts",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID",
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture"
+      ]
+    },
+    "help/overhypes.md#What if I leave before I make it?": {
+      "covers": [
+        "artifacts/overhype-me/src/lib/makingDrafts.ts",
+        "artifacts/overhype-me/src/components/ai-picture/overhypeDraft.ts",
+        "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
       ]
     },
     "help/overhypes.md#Why do I have to tick a permission box?": {
@@ -2125,7 +2139,7 @@
         "artifacts/api-server/src/lib/globalSearch.ts#searchFacts",
         "artifacts/api-server/src/routes/search.ts#GET /search",
         "artifacts/overhype-me/src/lib/facts-view.ts",
-        "artifacts/overhype-me/src/components/facts/FactCard.tsx",
+        "artifacts/overhype-me/src/components/facts/hero/FactCardList.tsx",
         "artifacts/overhype-me/src/pages/Home.tsx#PickedTags"
       ]
     },

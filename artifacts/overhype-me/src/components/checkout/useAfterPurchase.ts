@@ -11,7 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { trackUpgradeOnce } from "@/lib/analytics";
 import { hypiumArriving, readArrival } from "@/lib/hypiumArrival";
 import { pageNavigation } from "@/lib/navigation";
-import { forgetReturn } from "@/lib/purchaseMemory";
+import { adoptReturnedWork, forgetReturn } from "@/lib/purchaseMemory";
 import type { Purchased } from "./checkoutFlow";
 
 const NOTICE_KEY = "overhype.purchaseNotice";
@@ -40,6 +40,7 @@ export function useAfterPurchase() {
     void queryClient.invalidateQueries();
     const refreshed = await refreshUser();
     if (!at.from) { setLocation(at.otherwise, { replace: true }); return; }
+    adoptReturnedWork(at.userId, at.attemptId);
     forgetReturn(at.userId, at.attemptId);
     if (refreshed) {
       announce(boughtWords(p));

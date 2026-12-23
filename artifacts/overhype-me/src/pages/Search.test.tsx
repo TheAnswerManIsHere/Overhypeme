@@ -17,7 +17,7 @@ import Search from "./Search";
 import { GlobalSearchBox, pickSuggestions } from "@/components/search/GlobalSearchBox";
 
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("@/components/facts/FactCard", () => ({ FactCard: ({ fact }: { fact: { id: number } }) => <div data-testid="fact-card">{fact.id}</div> }));
+vi.mock("@/components/facts/hero/FactCardList", () => ({ FactCardList: ({ facts }: { facts: Array<{ id: number }> }) => <>{facts.map((f, i) => <div key={i} data-testid="fact-card">{f.id}</div>)}</> }));
 vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: "Alex", pronouns: "he/him", isFallback: false }) }));
 const auth = { isAuthenticated: true };
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));

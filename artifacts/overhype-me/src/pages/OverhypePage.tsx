@@ -34,7 +34,7 @@ import { itemActions, makeYourOwnKind, type ItemViewer } from "@/components/item
 import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
 import { formatShortDate } from "@/lib/formatDate";
 import { useAuth } from "@workspace/replit-auth-web";
-import { writePictureHandoff, clearWizardState } from "@/components/meme-builder/wizard/state/wizardStorage";
+import { writePictureHandoff } from "@/components/meme-builder/wizard/state/wizardStorage";
 import {
   deleteOverhype,
   fetchOverhype,
@@ -130,13 +130,12 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
   // its shape, and the name and pronouns it was drawn with as the caption's.
   const turnIntoMeme = () => {
     if (!o.aiImageId) return;
-    clearWizardState(String(o.factId));
     writePictureHandoff({
       factId: String(o.factId),
       aiImageId: o.aiImageId,
       imageUrl: o.imageUrl,
       aspectRatio: o.aspectRatio,
-      caption: o.drawnAs ? { name: o.drawnAs.name, pronouns: o.drawnAs.pronouns, chosen: true } : null,
+      caption: o.drawnAs ? { name: o.drawnAs.name, pronouns: o.drawnAs.pronouns } : null,
     });
     setLocation(`/facts/${o.factId}/meme`);
   };
