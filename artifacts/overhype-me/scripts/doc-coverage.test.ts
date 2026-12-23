@@ -303,6 +303,42 @@ describe("confirming on a branch", () => {
     expect(declarations()).toEqual([]);
   });
 
+  it("does not ask again for another pull request's change once main is merged into the branch", () => {
+    write("api/routes.ts", ROUTES.replace("Math.min(n, 3)", "Math.min(n, 4)"));
+    confirm(HOW_MANY);
+    commit("a");
+    git("checkout", "-qb", "b", "main");
+    write("api/routes.ts", ROUTES.replace("limit: cap(5)", "limit: cap(6)"));
+    confirm(HOW_MANY);
+    commit("b");
+    git("checkout", "-q", "main");
+    git("merge", "-q", "--squash", "a");
+    commit("a (#1)");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-q", "b");
+    git("merge", "-q", "--no-edit", "main");
+    expect(blocked()).toEqual([]);
+    // Its own change still counts as its own.
+    write("api/routes.ts", read("api/routes.ts").replace("limit: cap(6)", "limit: cap(7)"));
+    expect(blocked()).toEqual([HOW_MANY]);
+  });
+
+  it("asks again when the code is put back after the section was confirmed against it", () => {
+    checkout("{ ok: false }");
+    write("docs/manual/help/things.md", FILES["docs/manual/help/things.md"].replace("Checkout works.", "Checkout is off."));
+    confirm(BUYING, PAYMENTS);
+    expect(blocked()).toEqual([]);
+    checkout("{ ok: true }");
+    expect(blocked()).toEqual([BUYING, PAYMENTS]);
+  });
+
+  it("asks for a source dropped from a declaration, and passes once that is confirmed", () => {
+    write("docs/doc-coverage/coverage.json", JSON.stringify({ sections: { ...COVERAGE.sections, [HOW_MANY]: { covers: ["api/routes.ts#cap"] } } }));
+    expect(blocked()).toEqual([HOW_MANY]);
+    confirm(HOW_MANY);
+    expect(blocked()).toEqual([]);
+  });
+
   it("asks for a new section, a changed declaration and edited text, and for nothing when a section goes", () => {
     write("docs/manual/help/things.md", FILES["docs/manual/help/things.md"].replace("Intro text.", "New intro.") + "\n## Refunds\n\nAlways.\n");
     const sections: Coverage["sections"] = { ...COVERAGE.sections, [BUYING]: { covers: ["api/routes.ts#POST /things/checkout", "api/routes.ts#OTHER"] }, "help/things.md#Refunds": { none: "a promise" } };
@@ -343,6 +379,36 @@ describe("confirming on a branch", () => {
     confirm(PAYMENTS, "legal/terms.md#_intro");
     expect(git("status", "--porcelain", "-uall")).toBe(`?? docs/doc-coverage/confirmed/${files()[0]}`);
     expect(Object.keys((JSON.parse(read(`docs/doc-coverage/confirmed/${files()[0]}`)) as Lock).sections)).toEqual([PAYMENTS, "legal/terms.md#_intro"]);
+  });
+
+  describe("with agent documents in the lock", () => {
+    const LOCK = "docs/doc-coverage/coverage.lock.json";
+    const agentProblems = () => checkoutProblems(root, JSON.parse(read("docs/doc-coverage/coverage.json")) as Coverage, JSON.parse(read(LOCK)) as Lock);
+    beforeEach(() => {
+      for (const [p, s] of Object.entries(AGENT_FILES)) write(p, s);
+      write("docs/doc-coverage/coverage.json", JSON.stringify(AGENT));
+      confirm(...Object.keys(AGENT.agent!.sections));
+      commit();
+    });
+
+    it("leaves the lock byte-identical when only help is confirmed", () => {
+      const before = read(LOCK);
+      checkout("{ ok: false }");
+      confirm(BUYING);
+      expect(read(LOCK)).toBe(before);
+    });
+
+    it.each([["a remaining agent document", "engineering/runbook.md"], ["a help section", BUYING]])("drops a deleted agent document's entry when %s is confirmed, and keeps the worklist", (_what, key) => {
+      write("lib/feed/feed.ts", AGENT_FILES["lib/feed/feed.ts"].replace("FEED = 1", "FEED = 2"));
+      rmSync(join(root, "docs/ai-context/payments.md"));
+      const sections = { ...AGENT.agent!.sections };
+      delete sections["ai-context/payments.md"];
+      write("docs/doc-coverage/coverage.json", JSON.stringify({ ...AGENT, agent: { ...AGENT.agent!, sections } }));
+      expect(blockingOf(agentProblems()).map((p) => p.key)).toEqual(["ai-context/payments.md"]);
+      confirm(key);
+      expect(blockingOf(agentProblems())).toEqual([]);
+      expect(worklistOf(agentProblems()).map((p) => p.key)).toEqual(["ai-context/community.md#The feed"]);
+    });
   });
 
   it("confirms an agent document in the lock, and nowhere else", () => {

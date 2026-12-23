@@ -51,16 +51,19 @@ Each entry is either
 ### Confirmations
 
 `docs:confirm` writes what a pull request confirms to that branch's own file in `confirmed/`,
-never edited by hand: each section's text and each declared source, fingerprinted as it was
-confirmed (a declaration or route over its tokens, so comments and formatting don't count).
-Commit that file with the change. No two pull requests write the same one, so confirmations
-never conflict (#1971).
+never edited by hand: for each section, the parts the branch changed (its text, a source, a
+source it stopped declaring), fingerprinted as they were confirmed (a declaration or route over
+its tokens, so comments and formatting don't count). Commit that file with the change. No two
+pull requests write the same one, so confirmations never conflict (#1971).
 
-The check compares the branch with the commit it left `main` at. A section whose text, sources
-or declaration the branch changed must be in the branch's own file, fingerprinted as the branch
-now has it: code changed after it was confirmed must be confirmed again. A file already on `main`
-counts for nothing, and may be deleted. Two pull requests that change the code behind one section
-are each confirmed against their own change, not against the two together. `pnpm --filter @workspace/overhype-me run check:doc-coverage`
+The check compares the branch with the commit it left `main` at. A part the branch changed must
+be in the branch's own file, fingerprinted as the branch now has it: code changed, or put back,
+after it was confirmed must be confirmed again. A file already on `main` counts for nothing, and
+may be deleted. Two pull requests that change the code behind one section are each confirmed
+against their own change, not against the two together. Only when both changed the same source,
+and `main` is then merged into the second branch, is that branch asked again.
+
+`pnpm --filter @workspace/overhype-me run check:doc-coverage`
 runs in the Build job and fails when:
 
 - a section has no entry, or an entry names a section that no longer exists;

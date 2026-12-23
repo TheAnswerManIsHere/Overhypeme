@@ -37,8 +37,11 @@ function loadBlobs(root: string, ids: string[]) {
   }
 }
 
+/** A past commit, and a way to read many of its files in one git process. */
+export type PastTree = Tree & { load(paths: string[]): void };
+
 /** The repository at a past commit: files, directories and `@subsystem` tags, read from git through the blob cache. */
-export function treeAt(root: string, commit: string): Tree & { load(paths: string[]): void } {
+export function treeAt(root: string, commit: string): PastTree {
   const index = new Map<string, string>();
   for (const line of gitIn(root)("ls-tree", "-r", "--full-tree", commit).split("\n")) {
     const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
@@ -93,46 +96,73 @@ export function docsAt(tree: Tree): Map<string, string> {
 
 const parseLock = (text: string | null): Lock => (text === null ? { sections: {} } : (JSON.parse(text) as Lock));
 
+/**
+ * What a branch confirms of one section: only the parts it changed, so another
+ * pull request's change to a part this branch left alone, once `main` is merged
+ * in, never asks for the section again. `null` is a source the branch stopped
+ * declaring.
+ */
+export interface Confirmation { text?: string; sources: Record<string, string | null> }
+export interface Confirmations { sections: Record<string, Confirmation> }
+
+/** The parts of `to` that differ from `from`; every part when there was none. */
+export function changedParts(from: LockEntry | undefined, to: LockEntry): Confirmation {
+  const sources: Confirmation["sources"] = {};
+  for (const s of [...new Set([...Object.keys(from?.sources ?? {}), ...Object.keys(to.sources)])].sort()) {
+    if (from?.sources[s] !== to.sources[s]) sources[s] = to.sources[s] ?? null;
+  }
+  return { ...(from?.text === to.text ? {} : { text: to.text }), sources };
+}
+
+/** `from` with the confirmed parts in place of its own. */
+function withParts(from: LockEntry | undefined, parts: Confirmation): LockEntry {
+  const sources = Object.entries({ ...from?.sources, ...parts.sources }).filter((e): e is [string, string] => e[1] !== null);
+  return { text: parts.text ?? from?.text ?? "", sources: Object.fromEntries(sources) };
+}
+
 /** The confirmation files in `tree` that `base` does not have: this pull request's own, by name. */
 export function ownConfirmations(base: Tree, tree: Tree): string[] {
   const before = new Set(base.list(CONFIRMED_DIR));
   return tree.list(CONFIRMED_DIR).filter((p) => p.endsWith(".json") && !before.has(p));
 }
 
-/** What those files confirm, a later file's entry over an earlier one's. */
-export function confirmedIn(tree: Tree, files: string[]): Record<string, LockEntry> {
-  return Object.assign({}, ...files.map((p) => parseLock(tree.read(p)).sections)) as Record<string, LockEntry>;
+/** What those files confirm, a later file's section over an earlier one's. */
+export function confirmedIn(tree: Tree, files: string[]): Confirmations["sections"] {
+  return Object.assign({}, ...files.map((p) => (JSON.parse(tree.read(p)!) as Confirmations).sections)) as Confirmations["sections"];
+}
+
+/** Every help, admin-help and legal section as it stands at `base`, which merged only because it was confirmed. */
+function sectionsAt(root: string, base: PastTree): Record<string, LockEntry> {
+  const coverage = JSON.parse(base.read(COVERAGE_PATH) ?? '{"sections":{}}') as Coverage;
+  base.load(Object.values(coverage.sections).flatMap((d) => ("covers" in d ? d.covers.map((s) => s.replace(/#.*$/, "")) : [])));
+  const out: Record<string, LockEntry> = {};
+  for (const s of allSections(docsAt(base), coverage)) {
+    if (isAgentKey(s.key) || !coverage.sections[s.key]) continue;
+    const { entry, problems } = fingerprint(root, s, coverage.sections[s.key], base);
+    if (problems.length === 0) out[s.key] = entry;
+  }
+  return out;
 }
 
 /**
- * What each section of `tree` was last confirmed at, as `checkCoverage` reads it.
- * Help, admin help and legal: this pull request's own confirmation, else the
- * section as it stood at `base`, which merged only because it was confirmed.
- * Agent documents: `coverage.lock.json`, which only they still use.
+ * What each help, admin-help and legal section of `tree` was last confirmed at,
+ * as `checkCoverage` reads it: the section at `base`, with the parts this pull
+ * request confirmed in place of its own.
  *
- * A pull request opened before #1971 confirmed help in the lock. An entry it
- * changed there still counts, so it need not confirm again.
+ * A pull request opened before #1971 confirmed help in `coverage.lock.json`.
+ * The parts it changed there still count, so it need not confirm again.
  */
-export function confirmedState(root: string, base: Tree & { load(paths: string[]): void }, tree: Tree, coverage: Coverage, sectionKeys: Set<string>): Lock {
-  const lock = parseLock(tree.read(LOCK_PATH));
-  const baseLock = parseLock(base.read(LOCK_PATH));
-  const baseCoverage = JSON.parse(base.read(COVERAGE_PATH) ?? '{"sections":{}}') as Coverage;
-  const decls = declarationsOf(baseCoverage);
-  base.load(Object.values(baseCoverage.sections).flatMap((d) => ("covers" in d ? d.covers.map((s) => s.replace(/#.*$/, "")) : [])));
-  const out: Lock = { sections: {} };
-  for (const s of allSections(docsAt(base), baseCoverage)) {
-    if (isAgentKey(s.key) || !decls[s.key]) continue;
-    const { entry, problems } = fingerprint(root, s, decls[s.key], base);
-    if (problems.length === 0) out.sections[s.key] = entry;
+function confirmedState(root: string, base: PastTree, tree: Tree, coverage: Coverage, sectionKeys: Set<string>): Lock {
+  const sections = sectionsAt(root, base);
+  const lock = parseLock(tree.read(LOCK_PATH)).sections;
+  const baseLock = parseLock(base.read(LOCK_PATH)).sections;
+  for (const [key, entry] of Object.entries(lock)) {
+    if (!isAgentKey(key) && JSON.stringify(entry) !== JSON.stringify(baseLock[key])) sections[key] = withParts(sections[key], changedParts(baseLock[key], entry));
   }
-  for (const [key, entry] of Object.entries(lock.sections)) {
-    if (isAgentKey(key) || JSON.stringify(entry) !== JSON.stringify(baseLock.sections[key])) out.sections[key] = entry;
-  }
-  Object.assign(out.sections, confirmedIn(tree, ownConfirmations(base, tree)));
+  for (const [key, parts] of Object.entries(confirmedIn(tree, ownConfirmations(base, tree)))) sections[key] = withParts(sections[key], parts);
   // A section this pull request removed leaves nothing to confirm.
-  const known = declarationsOf(coverage);
-  for (const key of Object.keys(out.sections)) if (!isAgentKey(key) && !sectionKeys.has(key) && !(key in known)) delete out.sections[key];
-  return out;
+  for (const key of Object.keys(sections)) if (!sectionKeys.has(key) && !(key in coverage.sections)) delete sections[key];
+  return { sections };
 }
 
 /** The commit this branch left `main` at: `DOC_COVERAGE_BASE` in CI, else the merge base with `origin/main`. */
@@ -170,31 +200,38 @@ export function branchProblems(root: string): Problem[] {
 /**
  * Confirm the sections named, in the working tree. Agent documents go to the
  * lock; the rest go to this branch's own file, whose path is returned: a later
- * confirmation joins the first, and a second file is folded in.
+ * confirmation joins the first, and a second file is folded in. Any confirmation
+ * also drops the lock's entries for agent documents that no longer exist.
  */
 export function confirmOnBranch(root: string, keys: string[]): { errors: string[]; file: string | null } {
   const tree = fsTree(root);
   const at = (p: string) => resolve(root, p);
-  const write = (p: string, lock: Lock) => writeFileSync(at(p), JSON.stringify(sortLock(lock), null, 2) + "\n");
+  const write = (p: string, json: unknown) => writeFileSync(at(p), JSON.stringify(json, null, 2) + "\n");
   const coverage = JSON.parse(tree.read(COVERAGE_PATH)!) as Coverage;
-  const { lock: named, errors } = confirmSections({ repoRoot: root, docs: readCoveredDocs(root), coverage, lock: { sections: {} }, keys, tree });
+  const docs = readCoveredDocs(root);
+  const { lock: named, errors } = confirmSections({ repoRoot: root, docs, coverage, lock: { sections: {} }, keys, tree });
   if (errors.length) return { errors, file: null };
-  const agent = keys.filter(isAgentKey);
   const rest = keys.filter((k) => !isAgentKey(k));
   let file: string | null = null;
   if (rest.length) {
-    const own = ownConfirmations(treeAt(root, baseCommit(root)), tree);
+    const base = treeAt(root, baseCommit(root));
+    const own = ownConfirmations(base, tree);
     const sections = confirmedIn(tree, own);
-    for (const k of rest) sections[k] = named.sections[k];
+    const before = sectionsAt(root, base);
+    for (const k of rest) sections[k] = changedParts(before[k], named.sections[k]);
     file = own[0] ?? `${CONFIRMED_DIR}/${new Date().toISOString().slice(0, 10)}-${randomBytes(4).toString("hex")}.json`;
     mkdirSync(at(CONFIRMED_DIR), { recursive: true });
-    write(file, { sections });
+    write(file, { sections: Object.fromEntries(Object.entries(sections).sort(([a], [b]) => (a < b ? -1 : 1))) });
     for (const extra of own.slice(1)) rmSync(at(extra));
   }
-  if (agent.length) {
-    const lock = parseLock(tree.read(LOCK_PATH));
+  const lock = parseLock(tree.read(LOCK_PATH));
+  const known = new Set([...allSections(docs, coverage).map((s) => s.key), ...Object.keys(declarationsOf(coverage))]);
+  const gone = Object.keys(lock.sections).filter((k) => isAgentKey(k) && !known.has(k));
+  const agent = keys.filter(isAgentKey);
+  if (gone.length || agent.length) {
+    for (const k of gone) delete lock.sections[k];
     for (const k of agent) lock.sections[k] = named.sections[k];
-    write(LOCK_PATH, lock);
+    write(LOCK_PATH, sortLock(lock));
   }
   return { errors, file };
 }
