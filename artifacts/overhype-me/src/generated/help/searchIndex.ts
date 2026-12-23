@@ -416,7 +416,7 @@ export const HELP_SEARCH_INDEX: HelpSearchEntry[] = [
     "doc": "7-public-site-and-sharing",
     "section": "search",
     "sectionTitle": "Search",
-    "text": "Search Typing into search looks for those words in facts and their hashtags — a straightforward text match, not a smarter relevance search — and also finds creators, hashtags, memes and Overhypes, with the results grouped by type. Facts where every word you typed starts a word come first, then the better-rated ones; memes and Overhypes come back newest-first. A search of only hashtags (with a # ) takes you to the Facts page filtered by those tags instead, and that filter is how hashtag browsing actually happens day to day: a hashtag pill on a fact card and the hashtag rail on the Facts page both filter the Facts page by tag. There's no dedicated hashtag directory page."
+    "text": "Search Typing into search looks for those words in facts and their hashtags — a straightforward text match, not a smarter relevance search — and also finds creators, hashtags, memes and Overhypes, with the results grouped by type. Facts where every word you typed starts a word come first, then the better-rated ones; memes and Overhypes come back newest-first. A search of only hashtags (with a # ) takes you to the Facts page filtered by those tags instead, and that filter is how hashtag browsing actually happens day to day: a hashtag pill on a fact card filters the Facts page by that tag, which then shows under the filter box until it is cleared. The filter box itself also matches hashtags. There's no list of hashtags to pick from, and no dedicated hashtag directory page."
   },
   {
     "doc": "7-public-site-and-sharing",

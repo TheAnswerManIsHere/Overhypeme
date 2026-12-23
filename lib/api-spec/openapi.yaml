@@ -14,8 +14,6 @@ tags:
     description: Browser and mobile authentication endpoints.
   - name: facts
     description: Overhype.me facts operations
-  - name: hashtags
-    description: Hashtag operations
   - name: reactions
     description: The reaction row on facts, memes, Overhypes and comments
   - name: comments
@@ -581,31 +579,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
 
-
-  /hashtags:
-    get:
-      operationId: listHashtags
-      tags: [hashtags]
-      summary: List all hashtags with fact counts
-      parameters:
-        - name: search
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            default: 50
-      responses:
-        "200":
-          description: List of hashtags
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/HashtagListResponse"
 
   /users/me:
     get:
@@ -1299,26 +1272,6 @@ components:
           nullable: true
           enum: [copyright, guidelines, null]
           description: A removal's one public reason (Q20), when a report's outcome establishes it.
-
-    Hashtag:
-      type: object
-      required: [id, name, factCount]
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-        factCount:
-          type: integer
-
-    HashtagListResponse:
-      type: object
-      required: [hashtags]
-      properties:
-        hashtags:
-          type: array
-          items:
-            $ref: "#/components/schemas/Hashtag"
 
     FactSummary:
       type: object

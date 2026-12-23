@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-22 · The Facts page has no list of hashtags (Issue #1566, walk item W8)
+
+- **Decision:** the "# Tags" button and the row of hashtags go, on phones and computers. The filter box finds hashtags as well as words. A hashtag tapped on a card, or named in a link, still filters the page and shows under the filter box with a way to clear it.
+- **Why:** David, on the ten-journey walk: *"The tags list on a phone is going to be extremely long and scrolling sideways to see them all is impractical. They're also not sorted in any meaningful way. I think we should hide the tags and just use the filter."* Computers go the same way on the agent's recommendation: the row there has the same two faults.
+- **Accepted:** the list's own route (`GET /hashtags`) and its heat ordering go with it, since nothing else read them.
+- **Reference:** `artifacts/overhype-me/src/pages/Home.tsx`; [`public-site-and-sharing.md`](./public-site-and-sharing.md), *Hashtags*.
+- **Revisit if:** visitors need to discover topics they wouldn't think to type.
+
 ### 2026-12-22 · A finished sign-up lands on the home page (Issue #2104)
 
 - **Decision:** when set-up ends, a new member lands on the home page, not their profile. A sign-up that started from a page still returns to that page (Issue #1203, Q6). A confirmed change of email address goes back to the profile, where it was made.

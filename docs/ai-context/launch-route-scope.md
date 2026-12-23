@@ -135,7 +135,7 @@ Doc gap: `admin-console.md:26-39` has no table rows for `/admin/safety`, `/admin
 | `/facts/...` Fact of the Day picture | `factOfTheDayPicture.ts` | G5 (Inv :291) | Header: Issue #1817; `PLAN_FOTD_PICTURE.md:1` |
 | `/fact-views` | `factViews.ts` | The four-tab Facts page | Header: Issue #1616; `public-site-and-sharing.md:94-103` |
 | `/reactions` | `reactions.ts` | GTL:88 (reactions) | Header: Issue #1625; `PLAN_REACTIONS_MULTI.md:1` |
-| `/hashtags` | `hashtags.ts` | Inv A7 (:57) (the standalone page was cut, Inv A8 :58) | Inv:57-58 |
+| `/hashtags` (removed 2026-12-23) | none | **Removed** with the hashtag rail it fed (walk item W8, Issue #1566); `decisions.md` 2026-12-22 | Same |
 | `/search` | `search.ts` | Inv A12 (:62) | Header: `PLAN_SEARCH_AND_FILTER.md` |
 | `/ai/check-duplicate`, `/ai/tokenize-fact`, `/ai/suggest-hashtags`, `/ai/tokenize-enrichment` (admin) | `ai.ts` | Inv C2-C4 (:141-143), A3 (:53); the pronoun suggestion is gone (`PLAN_PHASE6_THE_LOOP.md:96`) | Header silent; registrations at `ai.ts:377,393,490,547` |
 | `/memes`, `/facts/...` | `memes.ts` | Inv D20-D27 (:209-216); a meme's full representation, the larger file "Max it" makes, and the press that starts it from a meme (`PLAN_PHASE17_MEME_MAXIT.md` D5, D2) | Header silent; Inv rows cited; the plan's D5 and D9 |

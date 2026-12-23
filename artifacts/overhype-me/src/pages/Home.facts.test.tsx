@@ -39,7 +39,6 @@ function renderAt(path: string, totalFor: (p: URLSearchParams) => number, openin
   openingCalls = 0;
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = new URL(input, "http://localhost");
-    if (url.pathname === "/api/hashtags") return ok({ hashtags: [{ name: "ninja", factCount: 300 }, { name: "kicks", factCount: 120 }] });
     if (url.pathname === "/api/facts/opening-tab") { openingCalls++; return ok({ tab: opening, hotCount: opening === "hot" ? 10 : 9 }); }
     if (url.pathname === "/api/facts") {
       factCalls.push(url.searchParams);
@@ -97,11 +96,11 @@ describe("the Facts page's tabs", () => {
   });
 
   it("Discover sends one seed for the visit: across Load more, a filter change and a return to the tab", async () => {
-    renderAt("/discover", () => 30);
+    const memory = renderAt("/discover", () => 30);
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
     fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(30));
-    fireEvent.click(screen.getAllByRole("button", { name: "#ninja" })[0]!);
+    act(() => memory.navigate("/discover?tags=ninja"));
     await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
     fireEvent.click(tabLink("G.O.A.T"));
     await waitFor(() => expect(factCalls.at(-1)?.get("sort")).toBe("top"));
@@ -125,16 +124,15 @@ describe("the Facts page's tabs", () => {
     expect(factCalls.filter((p) => p.get("sort") === "discover").map((p) => p.get("seed"))).toEqual([first]);
   });
 
-  it("the filter box and the tags narrow every tab and stay as the visitor moves between them", async () => {
+  it("the filter box and a picked tag narrow every tab and stay as the visitor moves between them", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      renderAt("/hot", () => 4);
+      renderAt("/hot?tags=kicks", () => 4);
       await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
       fireEvent.change(screen.getByRole("textbox", { name: "Filter these facts" }), { target: { value: "  roundhouse " } });
       await act(async () => { vi.advanceTimersByTime(350); });
       await waitFor(() => expect(factCalls.at(-1)?.get("search")).toBe("roundhouse"));
-      fireEvent.click(screen.getAllByRole("button", { name: "#kicks" })[0]!);
-      await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("kicks"));
+      expect(factCalls.at(-1)?.get("hashtag")).toBe("kicks");
       for (const [name, sort] of [["G.O.A.T", "top"], ["Freshly Minted", "newest"], ["Discover", "discover"]]) {
         fireEvent.click(tabLink(name!));
         await waitFor(() => expect(factCalls.at(-1)?.get("sort")).toBe(sort));
@@ -147,19 +145,16 @@ describe("the Facts page's tabs", () => {
   });
 
   it("several picked tags go to the server at once, page as one filter, and start again when the filter changes", async () => {
-    renderAt("/fresh", (p) => (p.get("hashtag") === "ninja,kicks" ? 25 : p.get("hashtag") === "ninja" ? 300 : 30));
-    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
-    fireEvent.click(screen.getAllByRole("button", { name: "#ninja" })[0]!);
-    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
-    fireEvent.click(screen.getAllByRole("button", { name: "#kicks" })[0]!);
+    renderAt("/fresh?tags=ninja,kicks", (p) => (p.get("hashtag") === "ninja,kicks" ? 25 : p.get("hashtag") === "ninja" ? 300 : 30));
     await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja,kicks"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
     fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(25));
     expect(screen.getByTestId("list-end")).toBeTruthy();
     expect(factCalls.filter((p) => p.get("hashtag") === "ninja,kicks").map((p) => p.get("offset"))).toEqual(["0", "20"]);
-    fireEvent.click(screen.getAllByRole("button", { name: "#kicks" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Clear #kicks" }));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja");
     expect(screen.getByTestId("load-more")).toBeTruthy();
   });
 
@@ -195,9 +190,9 @@ describe("the Facts page's tabs", () => {
   });
 
   it("says in words why a tab is empty: nothing hot yet, or nothing matching the filter", async () => {
-    renderAt("/hot", (p) => (p.get("hashtag") ? 0 : 0));
+    const memory = renderAt("/hot", () => 0);
     expect((await screen.findByTestId("fact-list-empty")).textContent).toMatch(/Nothing's hot yet/);
-    fireEvent.click(screen.getAllByRole("button", { name: "#ninja" })[0]!);
+    act(() => memory.navigate("/hot?tags=ninja"));
     // A hashtag alone gets David's hashtag lines (Phase 17, increment 2).
     await waitFor(() => expect(screen.getByTestId("fact-list-empty").textContent).toMatch(/^No facts (under this hashtag|here) yet\./));
     expect(screen.getByTestId("fact-tabs")).toBeTruthy();
