@@ -47,9 +47,12 @@ export default defineConfig({
     strictPort: true,
     host: "0.0.0.0",
     allowedHosts: true,
+    // Only what this app loads: its address answers the open internet too. The
+    // reasons are in ../overhype-me/vite.config.ts.
     fs: {
       strict: true,
-      deny: ["**/.*"],
+      allow: [import.meta.dirname, path.resolve(import.meta.dirname, "..", "..", "node_modules")],
+      deny: ["**/.*", "*.{crt,pem}", "**/.git/**"],
     },
   },
   preview: {
