@@ -1762,6 +1762,7 @@
       "doc": "help/submitting-facts.md",
       "section": "What does Preview check?",
       "text": "Edit",
+      "occurrence": 2,
       "kind": "name",
       "screen": "/submit",
       "render": "artifacts/overhype-me/src/pages/SubmitFact.tsx",
