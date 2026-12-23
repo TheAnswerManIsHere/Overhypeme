@@ -51,9 +51,19 @@ async function inkBands(page: Page): Promise<{ bands: { from: number; to: number
   });
 }
 
+/** Whether a slider is switched off, as a position slider is when its block has nowhere to move. */
+const isOff = async (page: Page, index: number) => (await page.getByRole("slider").nth(index).getAttribute("data-disabled")) !== null;
+
+/**
+ * Send a slider to one end. A switched-off slider is left alone: it cannot take
+ * the focus, so the key would go to whatever holds it. That was the layout
+ * button just clicked, and it changed the layout under the test (Issue #2170).
+ */
 async function setSlider(page: Page, index: number, end: "Home" | "End"): Promise<void> {
+  if (await isOff(page, index)) return;
   const slider = page.getByRole("slider").nth(index);
   await slider.focus();
+  await expect(slider, "the slider has the focus before the key is pressed").toBeFocused();
   await page.keyboard.press(end);
 }
 
@@ -99,6 +109,12 @@ test.describe("Meme builder caption position sliders (Issue #1260)", () => {
         await page.waitForTimeout(150);
         const apart = await inkBands(page);
         const lines = apart.bands.length;
+        // With the blocks apart, a slider is off only where the caption fills the picture: Horizontal at the
+        // largest size. Anywhere else a slider that is off would leave its positions untried.
+        const full = ratio === "landscape" && fontEnd === "End";
+        for (const s of [TOP, BOTTOM]) {
+          expect(await isOff(page, s), `${ratio}, font ${fontEnd ?? "default"}: slider ${s} is off only when its block cannot move`).toBe(full);
+        }
         expect(lines, `${ratio}, font ${fontEnd ?? "default"}: the caption is drawn`).toBeGreaterThanOrEqual(2);
 
         for (const [topEnd, bottomEnd] of [["Home", "End"], ["End", "End"], ["Home", "Home"], ["End", "Home"], ["Home", "Home"]] as const) {
@@ -106,6 +122,7 @@ test.describe("Meme builder caption position sliders (Issue #1260)", () => {
           await setSlider(page, BOTTOM, bottomEnd);
           await page.waitForTimeout(150);
           const where = `${ratio}, font ${fontEnd ?? "default"}, top slider at ${topEnd}, bottom slider at ${bottomEnd}`;
+          await expect(page.getByTestId(`aspect-${ratio}`), `${where}: the layout is still the one chosen`).toHaveAttribute("aria-checked", "true");
           const { bands, height } = await inkBands(page);
           expect(bands.length, `${where}: every line separate (lines drawn over each other merge)`).toBe(lines);
           expect(bands[0]!.from, `${where}: nothing cut by the top edge`).toBeGreaterThan(0);
