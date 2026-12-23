@@ -1923,7 +1923,7 @@
     "help/your-profile.md#_intro": {
       "text": "0e9d33ccd2ea7b7150c45f8a2d002c2c8787c828fba7ee9ff0a711ac41f6883c",
       "sources": {
-        "artifacts/overhype-me/src/pages/Profile.tsx": "84332d63746c9f8f46b520b4025de29b693423e7496bf40b1d8a1d3c3bb5781c"
+        "artifacts/overhype-me/src/pages/Profile.tsx": "99e94cce282b8a8fa5e1ffd85b0a67586978da0208128373a032544378e4ae5b"
       }
     },
     "legal/copyright.md#Our designated agent": {
@@ -2521,7 +2521,7 @@
         "artifacts/api-server/src/routes/auth.ts#POST /auth/toggle-admin-mode": "9613089a42218ea2e5adc52e185d76baec038abdea51b1192f5b70e95d12dc39",
         "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "0e52d87d0af0378dd801f70ca89a7ff0f73640dd3b45c9e63168a93f67d87e62",
         "artifacts/overhype-me/src/components/layout/AccountMenu.tsx": "56914b7e237516f7f9432a5439365c37f20c01837dc8be139120c8d727eab739",
-        "artifacts/overhype-me/src/pages/Profile.tsx": "84332d63746c9f8f46b520b4025de29b693423e7496bf40b1d8a1d3c3bb5781c"
+        "artifacts/overhype-me/src/pages/Profile.tsx": "99e94cce282b8a8fa5e1ffd85b0a67586978da0208128373a032544378e4ae5b"
       }
     },
     "manual/11-admin-console.md#How it works > Managing people": {
