@@ -9,9 +9,12 @@ import { expectInViewUncovered } from "./helpers/viewport";
 import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { boxOf } from "./helpers/box";
 
-/** The credit pack's name, price and Buy action are all in view and uncovered. */
-async function expectLandedOnPack(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/pricing#credits$/);
+/** Pricing's address from a page inside the app: it carries that page, to come back to (PLAN_UPGRADE_RETURN.md). */
+const pricingFrom = (from: string, hash = "") => `/pricing?from=${encodeURIComponent(from)}${hash}`;
+
+/** The credit pack's name, price and Buy action are all in view and uncovered; `from` is the page the address carries, when it was reached from one. */
+async function expectLandedOnPack(page: Page, from?: string): Promise<void> {
+  await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search + u.hash; }).toBe(from ? pricingFrom(from, "#credits") : "/pricing#credits");
   await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$2.99");
   // The landing runs a frame after the page settles.
   await page.waitForTimeout(150);
@@ -38,10 +41,10 @@ test.describe("Pricing entry points (#1502)", () => {
     await seedIdentity(page);
     await stubPricingReads(page);
     await page.goto("/library");
-    await expect(page.getByTestId("footer-pricing")).toHaveAttribute("href", "/pricing");
+    await expect(page.getByTestId("footer-pricing")).toHaveAttribute("href", pricingFrom("/library"));
     await expect(page.locator('[data-testid="nav-credits-chip"]')).toHaveCount(0);
     await page.getByTestId("footer-pricing").click();
-    await expect(page).toHaveURL(/\/pricing$/);
+    await expect(page).toHaveURL(pricingFrom("/library"));
     expect(await page.evaluate(() => window.scrollY), "a plain Pricing link opens at the top").toBe(0);
   });
 
@@ -54,14 +57,14 @@ test.describe("Pricing entry points (#1502)", () => {
       // From another page, with the pricing view's first load held back.
       await page.route("**/src/pages/Pricing.tsx*", async (r) => { await new Promise((res) => setTimeout(res, 1500)); await r.continue(); });
       await page.goto("/library");
-      await expect(chip(page)).toHaveAttribute("href", "/pricing#credits");
+      await expect(chip(page)).toHaveAttribute("href", pricingFrom("/library", "#credits"));
       await chip(page).click();
-      await expectLandedOnPack(page);
+      await expectLandedOnPack(page, "/library");
 
       // Scrolled away on the destination itself, the URL unchanged: a repeat click lands again.
       await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" as ScrollBehavior }));
       await chip(page).click();
-      await expectLandedOnPack(page);
+      await expectLandedOnPack(page, "/library");
 
       // A full page load, as the Overhype maker's own link does.
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }));
@@ -72,7 +75,7 @@ test.describe("Pricing entry points (#1502)", () => {
       await page.goto("/library");
       await page.evaluate(() => window.scrollTo({ top: 400, behavior: "instant" as ScrollBehavior }));
       await page.getByTestId("footer-pricing").click();
-      await expect(page).toHaveURL(/\/pricing$/);
+      await expect(page).toHaveURL(pricingFrom("/library"));
       expect(await page.evaluate(() => window.scrollY), "a route with no credits fragment opens at the top").toBe(0);
     });
   }
@@ -136,9 +139,9 @@ test.describe("Pricing entry points (#1502)", () => {
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/profile");
     await expect(page.getByTestId("profile-go-legendary")).toBeVisible();
-    await expect(page.getByTestId("profile-credits-get-more")).toHaveAttribute("href", "/pricing#credits");
+    await expect(page.getByTestId("profile-credits-get-more")).toHaveAttribute("href", pricingFrom("/profile", "#credits"));
     await page.getByTestId("profile-credits-get-more").click();
-    await expectLandedOnPack(page);
+    await expectLandedOnPack(page, "/profile");
   });
 
   test("phone, Legendary account: no Go Legendary, and Get more Hypium is still there", async ({ page }) => {
@@ -148,6 +151,6 @@ test.describe("Pricing entry points (#1502)", () => {
     await page.goto("/profile");
     await expect(page.getByTestId("profile-credits-get-more")).toBeVisible();
     await expect(page.getByTestId("profile-go-legendary")).toHaveCount(0);
-    await expect(page.getByTestId("footer-pricing")).toHaveAttribute("href", "/pricing");
+    await expect(page.getByTestId("footer-pricing")).toHaveAttribute("href", pricingFrom("/profile"));
   });
 });

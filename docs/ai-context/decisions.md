@@ -39,6 +39,15 @@
 - **Reference:** `artifacts/overhype-me/src/pages/Home.tsx`; [`public-site-and-sharing.md`](./public-site-and-sharing.md), *Hashtags*.
 - **Revisit if:** visitors need to discover topics they wouldn't think to type.
 
+### 2026-12-22 · An upgrade never costs a member their place or their work (Issue #1566, W17; Q1: 1)
+
+- **Decision:** whenever a member meets a way to upgrade or to buy Hypium, buying or not buying ends back on the page they left, with what they were doing as it was. The feature they unlocked is ready to use and is not chosen for them. A permission tick they gave stays given for the same photo, person and wording. Overhypes, memes and photos come back in any tab of the same browser. Private writing (reports, counter-notices, support messages, Profile edits) stays in the tab it was written in, and a second tab says so.
+- **Why:** David: *"That should be a universal rule. Anytime I'm doing something and there's an Upgrade CTA, I should always be returned to exactly where I was prior to the upgrade with all my work saved so that I never lose anything."* And: *"Do not make me tick the permission box again. If I did it once, that's sufficient. Don't make the app annoying to use ever."*
+- **How it holds:** every link to Pricing or checkout is built in one module, which carries the page it was on; a build check fails one written anywhere else. The return address is never told to Stripe's server and never proves a purchase.
+- **Built in increments:** the way there and back first, then the two making pages' unfinished work, then every other form. `.agents/acceptance/upgrade-return.json` says which are built.
+- **Reference:** `docs/plans/PLAN_UPGRADE_RETURN.md`; `artifacts/overhype-me/src/lib/pricingRoute.ts`; `scripts/check-pricing-route.mjs`.
+- **Revisit if:** checkout moves inside the page being worked on, so nobody leaves it.
+
 ### 2026-12-22 · The welcome screen is production: the accepted screen, made dependable (Issue #1731; plan `PLAN_WELCOME_SCREEN_HARDENING.md`)
 - **Decision:** The screen David accepted on 2026-12-10 stays as it is, and nothing typed or picked in it is lost whatever loads, fails or is saved in another tab. One component in the shell draws every ask for a name. Facts that do not load, or none at all, say "The facts didn't load." with Try again; a picture that will not load gives the no-picture form; a sign-in check slower than half a second shows the logo and "Loading…". An account's own pronouns are kept while its missing name is typed. Kept from the prototype on purpose: the welcome line is a random pick with no memory; desktop is the phone's column, centred; he/him is the fallback of this ask alone; the analytics notice is a slim strip everywhere; a picture is always whole and a long name shrinks before it breaks; Back from Create account asks on the fact page, by the ordinary landing rule.
 - **Why:** David declared it production before the launch freeze ("q1 1"). The prototype lost part of a name when the picture arrived mid-typing. His declaration retires the prototype's eight unanswered questions. **Dissent:** none.

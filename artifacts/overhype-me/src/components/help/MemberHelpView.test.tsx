@@ -178,7 +178,7 @@ describe("MemberHelpView", () => {
     expect(onHelpNavigate).toHaveBeenCalledWith("credits-and-membership", "what-a-credit-buys");
     fireEvent.click(screen.getByText("pricing"));
     expect(onLeave).toHaveBeenCalled();
-    expect(setLocation).toHaveBeenCalledWith("/pricing");
+    expect(setLocation, "carrying the page help was opened on").toHaveBeenCalledWith("/pricing?from=%2F");
   });
 
   it("ends with Still stuck, opening the contact page with this page's category", async () => {
