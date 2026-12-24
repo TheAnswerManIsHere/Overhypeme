@@ -10,7 +10,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { expect as baseExpect, obligation, test } from "./fixture";
 import { factDetail, factSummary, json, memeItem, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
@@ -27,7 +27,6 @@ test.describe.configure({ mode: "parallel" });
 const PHONE = { width: 390, height: 844 };
 const SIDEWAYS = { width: 844, height: 390 };
 const COMPUTER = { width: 1440, height: 900 };
-const SCREENS = [PHONE, SIDEWAYS, COMPUTER];
 
 const signIn = (page: Page) => signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
 
@@ -57,11 +56,26 @@ const sea = (page: Page) => page.getByRole("heading", { name: /taught the sea/i 
 const ocean = (page: Page) => page.getByRole("heading", { name: /boiled the ocean/i });
 
 /** On a phone held sideways the list waits behind "Show them anyway". */
-async function showFacts(page: Page): Promise<void> {
-  const anyway = page.getByRole("button", { name: /show them anyway/i });
-  await expect(sun(page).or(anyway).first()).toBeVisible();
-  if (await anyway.isVisible()) await anyway.click();
+async function showFacts(page: Page, sideways = false): Promise<void> {
+  if (sideways) await page.getByTestId("rotate-show-anyway").click();
   await expect(sun(page)).toBeVisible();
+}
+
+/** The Facts page on a phone, that phone held sideways and a computer. A phone is a touch screen: held sideways, it is asked to turn upright before it shows its list. */
+async function onEachScreen(browser: Browser, look: (page: Page) => Promise<void>): Promise<void> {
+  for (const [device, screens] of [[{ hasTouch: true, isMobile: true }, [PHONE, SIDEWAYS]], [{}, [COMPUTER]]] as const) {
+    const context = await browser.newContext({ ...device, viewport: screens[0] });
+    const page = await context.newPage();
+    await serveFacts(page);
+    await seedIdentity(page);
+    for (const screen of screens) {
+      await page.setViewportSize(screen);
+      await page.goto("/goat");
+      await showFacts(page, screen === SIDEWAYS);
+      await look(page);
+    }
+    await context.close();
+  }
 }
 
 // ── The photos' answers ──────────────────────────────────────────────
@@ -154,28 +168,16 @@ test("the Mine tab with no memes of yours offers its own Make a meme of this", a
 
 // ── W8: no list of hashtags on the Facts page ────────────────────────
 
-test("the Facts page has no # Tags button and no list of hashtags, on a phone, a phone held sideways and a computer", async ({ page }) => {
-  await serveFacts(page);
-  await seedIdentity(page);
-  for (const screen of SCREENS) {
-    await page.setViewportSize(screen);
-    await page.goto("/goat");
-    await showFacts(page);
-    await obligation("PI-2", async () => {
-      await expect(page.getByRole("button", { name: /# ?tags/i })).toHaveCount(0);
-      // A hashtag is offered only on a fact's own card, where it is a link.
-      await expect(page.getByRole("button", { name: /#(fire|water|space)/i })).toHaveCount(0);
-    });
-  }
+test("the Facts page has no # Tags button and no list of hashtags, on a phone, a phone held sideways and a computer", async ({ browser }) => {
+  await onEachScreen(browser, (page) => obligation("PI-2", async () => {
+    await expect(page.getByRole("button", { name: /# ?tags/i })).toHaveCount(0);
+    // A hashtag is offered only on a fact's own card, where it is a link.
+    await expect(page.getByRole("button", { name: /#(fire|water|space)/i })).toHaveCount(0);
+  }));
 });
 
-test("a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there", async ({ page }) => {
-  await serveFacts(page);
-  await seedIdentity(page);
-  for (const screen of SCREENS) {
-    await page.setViewportSize(screen);
-    await page.goto("/goat");
-    await showFacts(page);
+test("a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there", async ({ browser }) => {
+  await onEachScreen(browser, async (page) => {
     await expect(sea(page)).toHaveCount(1);
     await obligation("PI-3", async () => {
       await page.getByRole("link", { name: "#fire" }).first().click();
@@ -193,7 +195,7 @@ test("a hashtag tapped on a card or named in a link filters the facts, shows und
       await expect(sea(page)).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Clear #fire" })).toBeVisible();
     });
-  }
+  });
 });
 
 test("typing a hashtag's name in the filter finds the facts with that hashtag", async ({ page }) => {
