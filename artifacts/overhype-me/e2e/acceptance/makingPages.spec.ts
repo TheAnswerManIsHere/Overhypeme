@@ -632,11 +632,54 @@ test("the Overhype page asks for a friend's name and pronouns whatever the fact'
   });
 });
 
+/** An example whose four edges are each a colour of their own, so that one cut off, however it is cut, is missed on screen. */
+const EDGES = { top: "#ff0000", right: "#00ff00", bottom: "#0000ff", left: "#ffff00" } as const;
+const edged = (w: number, h: number) => {
+  const t = Math.min(w, h) * 0.06;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#888"/>` +
+    `<rect width="${w}" height="${t}" fill="${EDGES.top}"/><rect y="${h - t}" width="${w}" height="${t}" fill="${EDGES.bottom}"/>` +
+    `<rect y="${t}" width="${t}" height="${h - 2 * t}" fill="${EDGES.left}"/><rect x="${w - t}" y="${t}" width="${t}" height="${h - 2 * t}" fill="${EDGES.right}"/></svg>`;
+};
+/** Which of the four edges can be seen in this part of the screen, told by colour: the band over the foot only darkens the one under it. */
+async function edgesSeen(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<string[]> {
+  const shot = await page.screenshot({ clip, scale: "css" });
+  return page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, c.width, c.height).data;
+    const seen: Record<string, number> = { bottom: 0, left: 0, right: 0, top: 0 };
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, g, b] = [px[i]!, px[i + 1]!, px[i + 2]!];
+      if (r > 180 && g < 90 && b < 90) seen["top"]! += 1;
+      else if (g > 180 && r < 90 && b < 90) seen["right"]! += 1;
+      else if (r > 180 && g > 180 && b < 90) seen["left"]! += 1;
+      else if (b > 40 && b > 3 * r && b > 3 * g) seen["bottom"]! += 1;
+    }
+    // Most of an edge's length, not a corner of it.
+    return Object.keys(seen).filter((k) => seen[k]! > 0.6 * (k === "top" || k === "bottom" ? c.width : c.height));
+  }, shot.toString("base64"));
+}
+
 test("interpretations are side by side on a phone, each whole with an EXAMPLE band, and a tap still opens the larger view", async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);
   const shapes: Array<[number, number]> = [[800, 1200], [1200, 800], [1000, 1000]];
   const stubs = await serveMaking(page);
+  await page.route(/\/api\/member-pictures\/examples\//, (r) => {
+    const [, w, h] = /(\d+)x(\d+)/.exec(r.request().url())!;
+    return r.fulfill({ status: 200, contentType: "image/svg+xml", body: edged(Number(w), Number(h)) });
+  });
+  /** Nothing of it is cropped, by its own box or by anything else. Brought into view first, so done before places are compared. */
+  const drawnWhole = async (inside: ReturnType<Page["locator"]>, what: string) => {
+    const img = inside.locator("img").first();
+    await img.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
+    await expect.poll(async () => edgesSeen(page, await boxOf(img)), `${what} is drawn whole, to its four edges`).toEqual(["bottom", "left", "right", "top"]);
+  };
   /** In `inside`, over the foot of its picture: a small band reading EXAMPLE; the picture whole. */
   const banded = async (inside: ReturnType<Page["locator"]>, [w, h]: [number, number], what: string) => {
     const img = inside.locator("img").first();
@@ -655,7 +698,9 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
     }), `${what}: nothing around it cuts it`).toBe("whole");
     const word = inside.getByText("EXAMPLE", { exact: true });
     await expect(word, `${what} says EXAMPLE`).toHaveCount(1);
+    expect(await word.evaluate((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })), `${what}: the band can be seen`).toBe(true);
     const b = await boxOf(word);
+    expect(b.width, `${what}: a band, across it`).toBeGreaterThan(p.width * 0.9);
     expect(b.y, `${what}: the band is at the foot`).toBeGreaterThan(p.y + p.height * 0.7);
     expect(b.y + b.height).toBeLessThanOrEqual(p.y + p.height + 2);
     expect(b.height, `${what}: and small`).toBeLessThan(Math.max(24, p.height * 0.2));
@@ -668,6 +713,7 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
         await page.goto(overhypePage);
         const cards = id(page, "ai-picture-gag");
         await expect(cards).toHaveCount(many);
+        for (let i = 0; i < many; i += 1) await drawnWhole(cards.nth(i), `card ${i + 1} of ${many}`);
         const boxes = [];
         for (let i = 0; i < many; i += 1) {
           await banded(cards.nth(i), shapes[i]!, `card ${i + 1} of ${many}`);
@@ -684,11 +730,18 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
     await page.setViewportSize(PHONE);
     await expect(page.getByText(/pick one/i)).toBeVisible();
     await expect(page.getByText(/these are examples/i)).toBeVisible();
-    await id(page, "ai-picture-gag").nth(1).click();
+    const card = await boxOf(id(page, "ai-picture-gag").nth(1));
+    for (const words of [/pick one/i, /these are examples/i]) {
+      const said = await boxOf(page.getByText(words));
+      expect(said.y + said.height, `"${words.source}" is over the pictures`).toBeLessThanOrEqual(card.y);
+    }
+    await id(page, "ai-picture-gag").nth(1).tap();
     const large = id(page, "ai-picture-gag-dialog");
     await expect(large).toBeVisible();
+    await drawnWhole(large, "the larger view");
     await banded(large, shapes[1]!, "the larger view");
-    await id(page, "ai-picture-gag-select").click();
+    expect((await boxOf(large.locator("img").first())).width, "and is larger").toBeGreaterThan(card.width * 1.2);
+    await large.getByTestId("ai-picture-gag-select").tap();
     await expect(large).toHaveCount(0);
     await expect(id(page, "ai-picture-gag").nth(1)).toHaveAttribute("aria-current", "true");
   });
