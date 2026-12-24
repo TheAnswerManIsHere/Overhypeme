@@ -15,6 +15,9 @@ interface Props {
   max?: number;
 }
 
+/** The keys that move a slider by a step, and which way. */
+const BY_KEY: Partial<Record<string, 1 | -1>> = { ArrowLeft: -1, ArrowDown: -1, PageDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: 1 };
+
 export function SplitSlider({ factText, value, onChange, min, max }: Props) {
   const words = useMemo(() => getWords(factText), [factText]);
   const lo = min ?? 1;
@@ -54,8 +57,19 @@ export function SplitSlider({ factText, value, onChange, min, max }: Props) {
           {committedInt} / {words.length}
         </span>
       </div>
-      <div className="relative pt-1" style={{ touchAction: "none" }}>
+      <div className="relative pt-1">
         <Slider
+          aria-label="Split position"
+          // The thumb glides between words under a finger, but a key moves it by one: a step as small as the glide's is rounded straight back.
+          onKeyDown={(e) => {
+            const by = BY_KEY[e.key];
+            if (!by) return;
+            e.preventDefault();
+            const next = Math.min(Math.max(Math.round(visualValue) + by, lo), hi);
+            setVisualValue(next);
+            lastCommitted.current = next;
+            onChange(next);
+          }}
           value={[visualValue]}
           min={lo}
           max={hi}

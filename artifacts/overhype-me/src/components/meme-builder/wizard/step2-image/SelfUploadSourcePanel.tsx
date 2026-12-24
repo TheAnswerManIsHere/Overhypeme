@@ -1,5 +1,6 @@
 import { MyImagePicker } from "../../parts/MyImagePicker";
 import type { MyImageSource } from "../../types";
+import { memePhotoFor } from "@/lib/uploadsUnderWay";
 
 interface Props {
   factId: string;
@@ -18,5 +19,5 @@ interface Props {
  * with a PROFILE badge (task #507).
  */
 export function SelfUploadSourcePanel({ factId, selected, onSelect, onAutoSelect, initialTab, onTabChange }: Props) {
-  return <MyImagePicker photoFor={`meme.${factId}`} selected={selected} onSelect={onSelect} onAutoSelect={onAutoSelect} initialTab={initialTab} onTabChange={onTabChange} />;
+  return <MyImagePicker photoFor={memePhotoFor(factId)} selected={selected} onSelect={onSelect} onAutoSelect={onAutoSelect} initialTab={initialTab} onTabChange={onTabChange} />;
 }

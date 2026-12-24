@@ -130,18 +130,17 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
     });
   }
 
-  /** The open space between the locked preview's foot (the scroller's top) and the fixed action bar's top. */
+  /** The open space between the locked preview's foot and the locked make button's top. */
   async function openSpace(page: Page) {
-    const sc = await box(page.getByTestId("builder-controls-scroll"));
-    const bar = await box(page.getByTestId("wizard-primary-action"));
-    return { top: sc.y, bottom: bar.y };
+    const preview = await box(page.getByTestId("locked-preview"));
+    const bar = await box(page.getByTestId("making-foot"));
+    return { top: preview.y + preview.height, bottom: bar.y };
   }
 
-  /** Scroll the stacked controls until `el`'s bottom sits just above the action bar. */
+  /** Scroll the page until `el`'s bottom sits just above the action bar. */
   async function scrollAbove(el: Locator, bottom: number) {
     await el.evaluate((node, gapBottom) => {
-      const scroller = node.closest('[data-testid="builder-controls-scroll"]') as HTMLElement;
-      scroller.scrollTop += node.getBoundingClientRect().bottom - gapBottom;
+      window.scrollBy({ top: node.getBoundingClientRect().bottom - gapBottom, behavior: "instant" });
     }, bottom - 4);
   }
 

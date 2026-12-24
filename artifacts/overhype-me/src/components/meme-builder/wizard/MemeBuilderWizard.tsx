@@ -1,90 +1,69 @@
 /**
- * MBFO wizard shell. Full-screen takeover with a top bar and the image
- * builder (`Step2Image`) with its sticky-bottom primary action.
- *
- * The wizard once opened on an artifact-type step (image or video); video was
- * cut in launch Phase 4, so it opens directly on the image builder. This file
- * owns the draft via useWizardState and the
- * onComplete/onCancel contract to the parent.
+ * The meme builder: a page of its own (docs/plans/PLAN_MAKING_PAGES.md), drawn
+ * by `Step2Image` on the shell it shares with the Overhype page. This file
+ * owns the draft via useWizardState, Escape, and the onComplete/onCancel
+ * contract to the page that mounts it.
  */
 
-import { useCallback } from "react";
-import type { BuilderResult, EntryFlow, ViewerContext } from "../types";
-import { WizardTopBar } from "./WizardTopBar";
+import { useEffect, useRef } from "react";
+import type { BuilderResult, ViewerContext } from "../types";
 import { Step2Image } from "./step2-image/Step2Image";
 import { useWizardState } from "./state/useWizardState";
-import { FocusedDialog } from "@/components/FocusedDialog";
+import { OPEN_LAYERS } from "@/lib/dialogFocus";
+import { dialogOpen } from "@/lib/routeFocus";
 
 export interface MemeBuilderWizardProps {
   factId: string;
   /** Token-laden fact text — passed through to the image builder. */
   factText: string;
   viewerContext: ViewerContext;
-  entryFlow: EntryFlow;
   initialName?: string;
   initialPronouns?: string;
   onComplete: (result: BuilderResult) => void;
+  /** X and Escape: back to the fact. The work is kept. */
   onCancel: () => void;
+  /** Saving found nobody signed in. */
+  onSignedOut: () => void;
 }
 
-export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
-  const {
-    factId,
-    factText,
-    viewerContext,
-    initialName,
-    initialPronouns,
-    onComplete,
-    onCancel,
-  } = props;
-  const { state, dispatch, sending, restored } = useWizardState({
+/** Escape leaves the page, unless a dialog or menu is open to take it. */
+function useEscape(leave: () => void): void {
+  const go = useRef(leave);
+  go.current = leave;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || dialogOpen() || document.querySelector(OPEN_LAYERS)) return;
+      e.preventDefault();
+      go.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+export function MemeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, onComplete, onCancel, onSignedOut }: MemeBuilderWizardProps) {
+  const { state, dispatch, sending, afterLeaving, restored } = useWizardState({
     factId,
     userId: viewerContext.userId,
     initialName,
     initialPronouns,
   });
-
-  const handleClose = useCallback(() => {
-    // MBFO-1 does not prompt-to-discard; the next session adds a
-    // confirm-discard toast/dialog when there's unsaved input.
-    onCancel();
-  }, [onCancel]);
+  useEscape(onCancel);
 
   return (
-    <FocusedDialog
-      className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 bg-[#111] text-white"
-      initialFocus="panel"
-      onEscape={handleClose}
-      aria-label="Meme builder"
-      data-testid="meme-builder-wizard"
-    >
-      <WizardTopBar onClose={handleClose} />
-
-      <div className="absolute inset-0 pt-[calc(env(safe-area-inset-top)+48px)]">
-        <div className="relative w-full h-full overflow-hidden">
-          <div className="absolute inset-0">
-            <Step2Image
-              factId={factId}
-              factText={factText}
-              viewerContext={viewerContext}
-              state={state}
-              dispatch={dispatch}
-              restored={restored}
-              onSending={sending}
-              onSaved={(result) => {
-                onComplete({
-                  kind: "saved",
-                  // The wizard never resolves the memeId synchronously from
-                  // the takeover; the permalink is the canonical handle.
-                  memeId: "",
-                  permalinkUrl: result.permalinkUrl,
-                });
-              }}
-              onRequestSignup={onCancel}
-            />
-          </div>
-        </div>
-      </div>
-    </FocusedDialog>
+    <Step2Image
+      factId={factId}
+      factText={factText}
+      viewerContext={viewerContext}
+      state={state}
+      dispatch={dispatch}
+      restored={restored}
+      onSending={sending}
+      onLate={afterLeaving}
+      // The permalink is the meme's handle; its id is not resolved here.
+      onSaved={(result) => onComplete({ kind: "saved", memeId: "", permalinkUrl: result.permalinkUrl })}
+      onRequestSignup={onSignedOut}
+      onClose={onCancel}
+    />
   );
 }

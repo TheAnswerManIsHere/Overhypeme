@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
 import { MessageSquare, Flame, Wand2 } from "lucide-react";
-import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { FactSummary } from "@workspace/api-client-react";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { ShareModal } from "@/components/ShareModal";
 import { useAskBefore } from "@/hooks/use-identity-gate";
+import { useMake } from "@/hooks/use-make";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 
 type Props = {
@@ -19,10 +19,12 @@ type Props = {
       fact page leaves them out: its own full-width buttons are the page's way
       in (#1350). */
   showMakeMeme?: boolean;
+  /** Whether the fact has anything to draw, where the card can tell; the fact is read first otherwise, for a visitor who would be sent to sign up. */
+  drawable?: boolean | null;
 };
 
-export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, showMakeMeme = true }: Props) {
-  const [, setLocation] = useLocation();
+export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, showMakeMeme = true, drawable = null }: Props) {
+  const { make, asking } = useMake(fact.id, drawable);
 
   const [shareOpen, setShareOpen] = useState(false);
   // A visitor without a complete identity is asked first, then the action
@@ -45,14 +47,14 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
 
   const handleMakeMeme = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setLocation(`/facts/${fact.id}/meme`);
+    make("meme");
   };
 
   // Every fact offers "Overhype me": a fact with nothing to draw yet says so
   // there and offers a meme instead (Q26: 1).
   const handleOverhype = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setLocation(overhypePagePath(fact.id));
+    make("overhype");
   };
 
   return (
@@ -102,11 +104,12 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
         <PausedWhenReadOnly className="flex-shrink-0">
         <button
           onClick={handleOverhype}
+          disabled={asking}
           data-testid="fact-card-overhype"
           className="flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)] px-3 py-1.5 text-[11px]"
         >
           <Flame className="w-3 h-3" />
-          Overhype me
+          {asking ? <BusyLabel>One moment…</BusyLabel> : "Overhype me"}
         </button>
         </PausedWhenReadOnly>
         <PausedWhenReadOnly className="flex-shrink-0">

@@ -79,6 +79,9 @@ export function containTab(e: KeyboardEvent, root: HTMLElement): boolean {
   return false;
 }
 
+/** What opens over a page or a window without being a dialog, and takes Escape for itself. */
+export const OPEN_LAYERS = '[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]';
+
 /** The open windows, oldest first: only the newest one holds the keyboard (a sheet opened over a window). */
 const open: object[] = [];
 
@@ -116,7 +119,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
       if (!root || open[open.length - 1] !== token) return;
       if (e.key === "Escape" && onEscape.current) {
         // Escape inside a popover or menu opened over this window is that layer's to close.
-        const owner = document.activeElement?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]');
+        const owner = document.activeElement?.closest(`[role="dialog"], [role="alertdialog"], ${OPEN_LAYERS}`);
         if (e.defaultPrevented || (owner && owner !== root && root.contains(owner) === false)) return;
         e.preventDefault();
         onEscape.current();

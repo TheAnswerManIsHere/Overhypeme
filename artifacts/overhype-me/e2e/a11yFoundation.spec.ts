@@ -90,21 +90,19 @@ test.describe("Keyboard foundation", () => {
     }
   });
 
-  test("a window that opens on itself keeps Shift+Tab inside it", async ({ page }) => {
+  test("a making page is a page: its heading takes focus on arrival, and Tab goes on through it, held by nothing", async ({ page }) => {
     await publicPages(page);
     // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await stubPublicFacts(page, { facts: [factDetail({ id: 702, text: "{NAME} out-ran the weekend." })] });
-    await page.goto("/facts/702/meme");
-    const builder = page.getByRole("dialog", { name: "Meme builder" });
-    await expect(builder).toBeVisible();
-    await expect(builder).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    expect(await builder.evaluate((d) => d.contains(document.activeElement) && document.activeElement !== d), "Shift+Tab from the window lands on its last control").toBe(true);
-    for (let i = 0; i < 6; i++) {
-      await page.keyboard.press("Shift+Tab");
-      expect(await builder.evaluate((d) => d.contains(document.activeElement)), `Shift+Tab ${i + 2} left the window`).toBe(true);
-    }
+    await page.goto("/facts/702");
+    await page.getByTestId("fact-make-meme").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your meme" })).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("making-help"), "on to the row's next control").toBeFocused();
+    for (let i = 0; i < 4 && !(await page.getByTestId("skip-link").evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
+    await expect(page.getByTestId("skip-link"), "and back out of the page's own part").toBeFocused();
   });
 
   test("a hand-built window takes focus, keeps Tab inside, closes on Escape and gives focus back", async ({ page, context }) => {

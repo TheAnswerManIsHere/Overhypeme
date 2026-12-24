@@ -71,6 +71,8 @@ export interface UseWizardStateReturn {
   dispatch: React.Dispatch<WizardAction>;
   /** Called as the meme is sent; answers what to call once it is made, which finishes what was sent. Changes made meanwhile are kept. */
   sending: () => () => void;
+  /** A choice that arrived after the page was left (a photo that was still uploading), kept with the rest of the work. */
+  afterLeaving: (choices: Partial<MemeDraft>) => void;
   /** The background was brought back with a draft, so it may have gone since. */
   restored: boolean;
 }
@@ -130,5 +132,10 @@ export function useWizardState({ factId, userId, initialName, initialPronouns }:
     return () => { if (userId) finishDraft<MemeDraft>("meme", userId, factId, id, (d) => choicesOf(d) === sent); };
   }, [userId, factId]);
 
-  return { state, dispatch, sending, restored: begun.restored };
+  const afterLeaving = useCallback((choices: Partial<MemeDraft>) => {
+    latest.current = { ...latest.current, ...choices };
+    keep();
+  }, [keep]);
+
+  return { state, dispatch, sending, afterLeaving, restored: begun.restored };
 }

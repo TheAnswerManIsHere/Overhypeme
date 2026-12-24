@@ -118,7 +118,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the Overhype page", () => {
-  it("is titled Overhype Me, with Back to the fact and no way back to a meme", async () => {
+  it("is titled Overhype Me, with X to the fact and no way back to a meme", async () => {
     stub();
     const { onBack } = renderFlow();
     expect(screen.getByRole("heading", { name: "Overhype Me" })).toBeTruthy();
@@ -720,15 +720,32 @@ describe("the Overhype page", () => {
     await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), S);
   }, 15000);
 
-  it("a signed-out visitor sees the sign-up panel and an unverified one the verify line", () => {
+  it("an unverified member sees the verify line and nothing to press; a signed-out visitor is asked for no balance", () => {
     stub();
-    renderFlow({ signedIn: false });
-    expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
-    // Its sign-up gate names what this page makes (Issue #2002).
-    expect(screen.getByText("Sign up or sign in to make an Overhype with your photo")).toBeTruthy();
     renderFlow({ verified: false });
     expect(screen.getByText(/Verify your email to make Overhypes/)).toBeTruthy();
+    expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
+    cleanup();
+    renderFlow({ signedIn: false, drawable: false });
+    expect(screen.getByTestId("ai-picture-not-ready")).toBeTruthy();
+    expect(screen.queryByTestId("nav-credits-chip")).toBeNull();
   });
+
+  // PI-7, MNC-3: while an Overhype is followed there is nothing to make, its first read included.
+  it("following an Overhype: it says it is checking, then trying again, and never offers a new one; one that is gone says so", async () => {
+    let answer: Reply = [500, {}];
+    stub((url) => (url === "/api/member-pictures/5" ? answer : undefined));
+    const { onBack } = renderFlow({ initialAttemptId: 5 });
+    expect(screen.getByTestId("ai-picture-following").textContent).toMatch(/checking on this overhype/i);
+    await waitFor(() => expect(screen.getByTestId("ai-picture-following").textContent).toMatch(/trying again/i), S);
+    expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
+    expect(screen.queryByTestId("ai-picture-who")).toBeNull();
+    answer = [404, {}];
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/can't find this overhype/i), { timeout: 8000 });
+    expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
+    fireEvent.click(screen.getByTestId("ai-picture-back"));
+    expect(onBack).toHaveBeenCalled();
+  }, 15_000);
 });
 
 describe("Someone Else only while the server offers it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", () => {

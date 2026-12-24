@@ -14,7 +14,7 @@ The steps, in order:
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
 - **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your Overhype in that shape, and an example of each is shown.
 - **Sharing**: who can see it and the watermark.
-- **Make it**: check the cost and start.
+- **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
 
 If a fact can't be Overhyped yet, the page says so and offers a meme instead.
 
@@ -46,7 +46,7 @@ Every Overhype carries a small **Made with AI** mark, which can't be removed. Le
 
 ## What if I leave before I make it?
 
-Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it, the permission tick included. Signing out removes them.
+The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it, the permission tick included. Signing out removes them.
 
 ## What happens while it's drawing?
 
