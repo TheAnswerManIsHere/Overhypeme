@@ -207,9 +207,13 @@ test("the permission tick is still ticked, and the Overhype can be made without 
   await page.goto(overhypePage);
   await anOverhypeOfAFriend(page);
   await leaveByWatermark(page);
-  await obligation("PI-7", async () => {
-    await buy(page, "monthly");
+  await buy(page, "monthly");
+  // An ordinary purchase, with no request waiting: the rest of it is as it was left too.
+  await obligation("PI-6", async () => {
     await back(page, overhypePage);
+    await expectThatOverhype(page);
+  });
+  await obligation("PI-7", async () => {
     await expect(tick(page)).toBeChecked(SOON);
     await id(page, "ai-picture-confirm").click(SOON);
     await expect(id(page, "ai-picture-drawing-progress")).toBeVisible(SOON);
