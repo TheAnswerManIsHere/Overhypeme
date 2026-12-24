@@ -165,8 +165,11 @@ export async function closeCelebrations(page: Page): Promise<void> {
   // it ends by itself just then. The one that is up then must be closed by a press, and no other can stand in for it.
   await page.addLocatorHandler(celebration(page), async (dialog) => {
     const press = () => dialog.getByRole("button", { name: "Close" }).click(SOON).then(() => null, (why: unknown) => ({ why }));
-    const did = () => page.evaluate(() => (window as unknown as { __pressed?: Promise<{ number: string; closed: boolean }> }).__pressed);
-    const numbers = () => page.evaluate(() => [...document.querySelectorAll("[data-dialog-number]")].filter((d) => d.checkVisibility({ visibilityProperty: true })).map((d) => d.getAttribute("data-dialog-number")));
+    // What the last press did, and the dialogs up, as of one moment: read one after the other, a celebration could go in between.
+    const look = () => page.evaluate(async () => {
+      const up = [...document.querySelectorAll("[data-dialog-number]")].filter((d) => d.checkVisibility({ visibilityProperty: true })).map((d) => d.getAttribute("data-dialog-number"));
+      return { up, pressed: await (window as unknown as { __pressed?: Promise<{ number: string; closed: boolean }> }).__pressed };
+    });
     const nothing = () => new Error("The purchase celebration's Close was pressed and did not close it");
     // Playwright finds the celebration and reads its number in one go, so nothing can take its place in between.
     const numberUp = async (): Promise<string | null | undefined> => {
@@ -186,21 +189,20 @@ export async function closeCelebrations(page: Page): Promise<void> {
     let up: string | null | undefined;
     for (;;) {
       await Promise.race([pressing.then(() => { landed = true; }), page.waitForTimeout(3_000)]);
-      const it = await did();
-      if (it?.closed) return;
-      if (it) throw nothing();
-      const before = await numbers();
+      const before = await look();
+      if (before.pressed?.closed) return;
+      if (before.pressed) throw nothing();
       up = await numberUp();
       if (up === null) throw new Error("A purchase celebration is up that has no number");
-      if (up !== undefined && before.includes(up)) break;
+      if (up !== undefined && before.up.includes(up)) break;
       // None, or one that has come since and has a turn of its own: so long as none that was up has gone without being closed.
-      const now = await numbers(), closed = await did();
-      if (before.some((n) => !now.includes(n) && !(closed?.closed && closed.number === n))) throw new Error("A purchase celebration was up and went by itself, and its Close was never seen to work");
+      const now = await look();
+      if (before.up.some((n) => !now.up.includes(n) && !(now.pressed?.closed && now.pressed.number === n))) throw new Error("A purchase celebration was up and went by itself, and its Close was never seen to work");
       if (up === undefined) return;
       if (landed) again();
     }
     for (;; again()) {
-      const refused = await pressing, it = await did();
+      const refused = await pressing, it = (await look()).pressed;
       if (it?.closed && it.number === up) return;
       if (it && !it.closed) throw nothing();
       if (refused) throw refused.why;
