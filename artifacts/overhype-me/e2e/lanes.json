@@ -578,13 +578,6 @@
         "csp-auth"
       ]
     },
-    "factListEdges.spec.ts": {
-      "lane": "serial",
-      "reason": "Real touch timing on the one-fact-at-a-time lists (Issue #2202), like factsPhone.spec.ts: other work on the CPU fails it.",
-      "jobs": [
-        "facts-phone"
-      ]
-    },
     "photoUpload.spec.ts": {
       "lane": "parallel",
       "reason": "Runs on the acceptance launcher's server, with the storage double (docs/tests/TESTING.md); its tests change its worker's own free account's photos and run in order on one worker.",
