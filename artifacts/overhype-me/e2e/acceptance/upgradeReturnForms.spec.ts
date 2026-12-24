@@ -187,17 +187,32 @@ test("a comment comes back as typed, leaving straight after the last key, on a f
       await lastKeys(card.getByPlaceholder("Add a comment…"));
       await headerBalance(page);
       await page.reload(); // nothing the page held in memory survives
-      // The list they come back to is shuffled anew, and half the time its first page would hold their fact by luck: here it never does.
+      // The list they come back to is shuffled anew, so its first page holds their fact by luck. Both are tried: not there, then last on it.
+      const theirs = ((await (await page.request.get("/api/facts?sort=discover&seed=1&limit=100")).json()) as { facts: Array<{ id: number }> }).facts.find((f) => String(f.id) === fact)!;
+      expect(theirs, "their fact is one of the list's").toBeTruthy();
+      let there = false;
       await page.route(/\/api\/facts\?/, async (r) => {
         const answer = await r.fetch();
         const body = (await answer.json()) as { facts: Array<{ id: number }> };
-        await r.fulfill({ response: answer, json: { ...body, facts: body.facts.filter((f) => String(f.id) !== fact) } });
+        const others = body.facts.filter((f) => String(f.id) !== fact);
+        await r.fulfill({ response: answer, json: { ...body, facts: there ? [...others, theirs] : others } });
       });
-      await buy(page, "pack");
-      await back(page, "/discover");
+      const first = id(page, "hero-fact-card").first();
       const again = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${fact}"]`);
-      await expect(again.getByPlaceholder("Add a comment…")).toHaveValue(`From the far end of the list.${LAST}`, SOON);
-      await expect(again.getByPlaceholder("Add a comment…")).toBeInViewport(SOON);
+      const asLeft = async () => {
+        await back(page, "/discover");
+        await expect(again.getByPlaceholder("Add a comment…")).toHaveValue(`From the far end of the list.${LAST}`, SOON);
+        await expect(again.getByPlaceholder("Add a comment…")).toBeInViewport(SOON);
+      };
+      await buy(page, "pack");
+      await asLeft();
+      await expect(first, "not in the list, so it is shown first").toHaveAttribute("data-fact-id", fact);
+      there = true;
+      await headerBalance(page);
+      await page.reload();
+      await goBack(page);
+      await asLeft();
+      await expect(first, "in the list, so it is where the list has it").not.toHaveAttribute("data-fact-id", fact);
     },
   }));
 });
