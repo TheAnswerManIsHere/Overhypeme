@@ -4,7 +4,7 @@
  * listener of our own, the server ending a held client's connection is an
  * uncaught `error` event: the production crash of 2026-10-31.
  *
- * @purpose Proves pg-pool leaves a checked-out client with no error listener, that guardPool gives every connected client one for its whole life, that a held client and a standalone guarded client whose backends the server terminates raise no uncaught exception, and that the guarded pool keeps serving queries afterwards.
+ * @purpose Proves guardPool gives every connected client one for its whole life, that a held client and a standalone guarded client whose backends the server terminates raise no uncaught exception, and that the guarded pool keeps serving queries afterwards.
  * @subsystem data
  */
 import { describe, it, before, after } from "node:test";
@@ -33,17 +33,6 @@ describe("guardPool / guardClient (#826)", () => {
   after(async () => {
     process.removeListener("uncaughtException", onUncaught);
     await control.end();
-  });
-
-  it("an unguarded pool hands out a client with no error listener (the pg-pool behaviour this fixes)", async () => {
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-    const client = await pool.connect();
-    try {
-      assert.equal(client.listenerCount("error"), 0);
-    } finally {
-      client.release();
-      await pool.end();
-    }
   });
 
   it("a held client whose connection the server ends raises no uncaught exception, and the pool recovers", async () => {

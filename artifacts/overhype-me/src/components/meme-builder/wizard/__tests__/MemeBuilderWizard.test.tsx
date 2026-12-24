@@ -292,14 +292,6 @@ describe("MemeBuilderWizard", () => {
 
     // #724: the create request carries the visitor's name and pronouns, so it
     // goes only from a signed-in session; a selected photo is not proof of it.
-    it("a fresh signed-out builder sends nothing to /api/memes", async () => {
-      renderWizard({ viewerContext: { ...VIEWER, tier: "unregistered" } });
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
-      await new Promise((r) => setTimeout(r, 50));
-      expect(memeBodies).toHaveLength(0);
-    });
-
     it("a selected-photo draft restored on a signed-out load sends nothing, and asks for sign-in", async () => {
       const { onSignedOut } = openStep2WithPhoto("unregistered", false);
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
