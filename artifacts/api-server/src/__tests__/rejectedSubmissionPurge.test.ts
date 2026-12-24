@@ -80,6 +80,8 @@ async function submission(opts: { rejected?: boolean; approvedAt?: Date | null; 
   return { fact: fact!, gag: gag!, review: review!, hashtagId: ht!.id, files };
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("rejectedSubmissionPurge", () => {
 before(async () => {
   submitterId = await user();
   adminId = await user(true);
@@ -288,4 +290,5 @@ describe("an approval is recorded with its pick (D8), and the boundary that mark
       if (prior.length) await db.insert(adminConfigTable).values(prior);
     }
   });
+});
 });

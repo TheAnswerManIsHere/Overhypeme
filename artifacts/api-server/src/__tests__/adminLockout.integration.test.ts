@@ -121,6 +121,8 @@ async function ourReachableAdminCount(): Promise<number> {
   return Number(rows[0]!.n);
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminLockout.integration", () => {
 before(cleanup);
 beforeEach(cleanup);
 
@@ -222,4 +224,5 @@ describe("concurrent removals of DIFFERENT admins cannot both succeed", () => {
     await second;
     assert.equal(await ourReachableAdminCount(), 1, "the population never reaches zero");
   });
+});
 });

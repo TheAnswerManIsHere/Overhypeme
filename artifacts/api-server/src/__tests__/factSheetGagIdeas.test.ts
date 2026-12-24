@@ -123,6 +123,8 @@ const titles = (blob: unknown) => ((blob as { candidates?: Array<{ title: string
 const generate = (factId: number) => request(app).post(`/api/admin/facts/${factId}/gag-ideas`).send({});
 const read = (factId: number) => request(app).get(`/api/admin/facts/${factId}/gag-ideas`);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("factSheetGagIdeas", () => {
 before(async () => {
   adminId = `t-sheetideas-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
@@ -313,4 +315,5 @@ describe("gag context and side effects", () => {
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
     assert.equal((await read(factId)).body.current, false);
   });
+});
 });

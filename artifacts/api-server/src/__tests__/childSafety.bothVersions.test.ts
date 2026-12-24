@@ -109,6 +109,8 @@ async function due(pic: Pic): Promise<number> {
   return row.id;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("childSafety.bothVersions", () => {
 before(async () => {
   photos.setUp();
   const f = await insertLiveFact({ text: `${PREFIX}{NAME} keeps both ${randomUUID()}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
@@ -193,9 +195,12 @@ describe("making a case", () => {
     await held;
     let settled = false;
     const settling = files.settle().then(() => { settled = true; });
-    await waitForLockWaiters(1);
-    assert.equal(settled, false, "it waits for the writer");
-    commit();
+    try {
+      await waitForLockWaiters(1);
+      assert.equal(settled, false, "it waits for the writer");
+    } finally {
+      commit(); // released on a failure too, or the held transaction hangs the shard
+    }
     await Promise.all([writer, settling]);
     assert.equal(await exists(path), true, "a committed case names it");
 
@@ -377,9 +382,12 @@ describe("deletion", () => {
     await storing;
     const deleted: string[] = [];
     const purging = purgeChildSafetyEvidence(async (p) => { deleted.push(p); });
-    await waitForLockWaiters(1);
-    assert.equal(deleted.length, 0, "the deletion waits");
-    resume();
+    try {
+      await waitForLockWaiters(1);
+      assert.equal(deleted.length, 0, "the deletion waits");
+    } finally {
+      resume();
+    }
     await Promise.all([adding, purging]);
     let c = await caseOf(pic);
     assert.equal(c.versions.length, 2);
@@ -400,8 +408,11 @@ describe("deletion", () => {
     const purge = purgeChildSafetyEvidence(async () => { inside(); await gate; });
     await deleting;
     const linking = confirmChildSafety(b, admin, null);
-    await waitForLockWaiters(1);
-    go();
+    try {
+      await waitForLockWaiters(1);
+    } finally {
+      go();
+    }
     await purge;
     assert.equal((await linking).linked, true);
     c = await caseOf(next);
@@ -449,4 +460,5 @@ describe("handing over", () => {
     assert.equal(runs.filter((r) => r.status === "fulfilled").length, 1);
     assert.equal(got.length, 1);
   });
+});
 });

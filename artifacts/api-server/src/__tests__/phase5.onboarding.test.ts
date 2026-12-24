@@ -67,6 +67,8 @@ async function acceptances(userId: string) {
   return db.select().from(legalAcceptancesTable).where(eq(legalAcceptancesTable.userId, userId));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase5.onboarding", () => {
 before(async () => {
   // lib/captcha.ts passes any token in a non-production run with no secret.
   delete process.env.TURNSTILE_SECRET_KEY;
@@ -377,4 +379,5 @@ describe("age and eligibility derive from the row", () => {
     assert.equal(consentMethod(false, true), "declined");
     assert.equal(consentMethod(false, false), "declined");
   });
+});
 });

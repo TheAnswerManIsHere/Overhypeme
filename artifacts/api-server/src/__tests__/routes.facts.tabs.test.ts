@@ -97,6 +97,8 @@ async function cleanup() {
   }
   await db.delete(hashtagsTable).where(like(hashtagsTable.name, `ttab${RUN}%`));
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.facts.tabs", () => {
 before(cleanup);
 after(cleanup);
 
@@ -259,4 +261,5 @@ describe("the opening rule", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.tab, openingTabFor(res.body.hotCount));
   });
+});
 });

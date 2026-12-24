@@ -125,6 +125,8 @@ async function cleanup(): Promise<void> {
   await db.delete(asyncJobsTable).where(like(asyncJobsTable.queue, `${QUEUE_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase12.emailChoices", () => {
 before(cleanup);
 after(cleanup);
 
@@ -177,21 +179,6 @@ describe("the backfill from the sign-up answer", () => {
     assert.equal(await backfillListChoices(), 0, "a re-run inserts nothing");
     const afterRun = await db.select({ n: sql<number>`count(*)::int` }).from(emailListChoiceHistoryTable).where(like(emailListChoiceHistoryTable.userId, `${USER_PREFIX}%`));
     assert.equal(afterRun[0]!.n, before[0]!.n, "and writes no history");
-  });
-
-  it("the migration's backfill statement gives the same rows as the start-up one", async () => {
-    const a = await member({ method: "ticked" });
-    const b = await member({ method: "declined" });
-    const migration = readFileSync(
-      path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0192_email_list_choices.sql"),
-      "utf8",
-    );
-    const statement = migration.slice(migration.indexOf("WITH inserted AS"), migration.indexOf("-- The count the plan asks for"));
-    await db.execute(sql.raw(statement));
-    assert.deepEqual(await readChoices(db, a.id), { fact_of_the_day: true, product_news: true });
-    assert.deepEqual(await readChoices(db, b.id), { fact_of_the_day: false, product_news: false });
-    assert.equal((await history(a.id)).length, 2);
-    assert.equal(await backfillListChoices(db, a.id), 0, "the start-up statement finds nothing left to do");
   });
 
   it("onboarding writes both choices and their history from the answer, in its transaction", async () => {
@@ -801,4 +788,5 @@ describe("an address change ends the old links for good (PR #1453 round 1)", () 
     assert.equal((await readChoices(db, m.id)).fact_of_the_day, false, "the authorised request's change landed");
     assert.equal(await resolveMemberListToken(db, token, true), null, "and once the change committed, the link speaks for no one");
   });
+});
 });

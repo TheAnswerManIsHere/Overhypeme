@@ -148,6 +148,8 @@ async function alertJobs(caseId: number, failedAt: Date) {
 /** Days between two instants. */
 const days = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 86_400_000;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase14.ncmecSubmission", () => {
 before(() => registerJobHandler("ncmec_submit", ncmecSubmitHandler));
 
 /**
@@ -1061,4 +1063,5 @@ describe("the filing switches (7b.2; A8, A17, July G9)", () => {
       await db.delete(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
     }
   });
+});
 });

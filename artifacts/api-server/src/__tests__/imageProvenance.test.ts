@@ -56,6 +56,8 @@ async function finish(args: Parameters<typeof finishImage>[0]) {
   return out;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("imageProvenance", () => {
 before(async () => {
   await db.insert(usersTable).values([
     { id: adminId, email: `${adminId}@test.local`, membershipTier: "legendary", isAdmin: true },
@@ -320,4 +322,5 @@ describe("the producer inventory", () => {
     }
     assert.deepEqual(strays, [], "draw a meme through composeTracedMeme or renderTracedMeme, which record and watermark it");
   });
+});
 });

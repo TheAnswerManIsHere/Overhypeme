@@ -264,42 +264,35 @@
     },
     "adminEntryGesture.spec.ts": {
       "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
+      "reason": "Signs in as the dev admin and only reads.",
       "jobs": [
         "surfaces"
       ]
     },
     "adminHelp.spec.ts": {
-      "lane": "serial",
-      "reason": "Asserts the Moderation badge equals the live count of pending reviews and held comments, and adds and rejects a real review of its own: another spec's review in between changes the count.",
+      "lane": "parallel",
+      "reason": "Reads the Manual as the dev admin and writes nothing.",
       "jobs": [
         "surfaces"
       ]
     },
     "adminPermissions.spec.ts": {
-      "lane": "serial",
-      "reason": "Changes the one dev admin's own notification preference (restored at the end), and submits and rejects a real fact review, which moves the moderation count adminHelp asserts.",
+      "lane": "parallel",
+      "reason": "Views as a user in a session of its own (each sign-in makes a new one) and writes nothing else; its fact is stubbed in the browser.",
       "jobs": [
         "surfaces"
       ]
     },
     "adminQueueHealth.spec.ts": {
-      "lane": "serial",
-      "reason": "Asserts every queue lane is being scheduled by a live worker and the page polls every four to seven seconds: CPU contention from other workers can fail it, so it has the stack to itself.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "adminSafetyFiling.spec.ts": {
       "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
+      "reason": "Writes nothing the server keeps, and times nothing: a lane counts as stalled only after 60 seconds unscheduled, and the page's own polling catches up with a slow start.",
       "jobs": [
         "surfaces"
       ]
     },
     "adminScreens.spec.ts": {
       "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
+      "reason": "Writes nothing the server keeps: its data is stubbed in the browser, and the one save it sends is refused.",
       "jobs": [
         "csp",
         "screens-pages"
@@ -471,25 +464,11 @@
         "csp"
       ]
     },
-    "emailUnsubscribe.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
     "enforcedWebCsp.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
       "jobs": [
         "csp"
-      ]
-    },
-    "evalPage.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
       ]
     },
     "exampleMask.spec.ts": {
@@ -586,17 +565,10 @@
     },
     "oauthJourney.spec.ts": {
       "lane": "parallel",
-      "reason": "Creates its own accounts through the fake issuer with run-unique names, and links an identity only to its worker's own free account; its tests run in order on one worker (serial describe).",
+      "reason": "Connects run-unique Google and Apple identities from the fake issuer to its worker's own free account, and creates none.",
       "jobs": [
         "auth",
         "csp-auth"
-      ]
-    },
-    "factListEdges.spec.ts": {
-      "lane": "serial",
-      "reason": "Real touch timing on the one-fact-at-a-time lists (Issue #2202), like factsPhone.spec.ts: other work on the CPU fails it.",
-      "jobs": [
-        "facts-phone"
       ]
     },
     "photoUpload.spec.ts": {
@@ -679,7 +651,7 @@
     },
     "routeLoadSmoke.spec.ts": {
       "lane": "serial",
-      "reason": "Changes an admin config row (the payment check's brake), signs up, grants, suspends and deletes an account, and asserts server-wide reads: the exact config keys, nothing hot, no member pending convergence, the seeded accounts' tiers; its reload-loop observation waits four seconds on a quiet stack.",
+      "reason": "Signs up, grants, suspends and deletes an account, and asserts server-wide reads: nothing hot, no review waiting, no fact in the admin list.",
       "jobs": [
         "csp",
         "smoke"
@@ -699,13 +671,6 @@
         "surfaces"
       ]
     },
-    "supportAccessPage.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
     "supportViewingLock.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
@@ -715,7 +680,7 @@
     },
     "testAccounts.spec.ts": {
       "lane": "parallel",
-      "reason": "Signs in as its worker's own copies of the accounts and asserts their seeded names and tiers; the specs that leave a changed name behind are in the serial lane of another job.",
+      "reason": "Signs in as its worker's own copy of the paid account and changes nothing.",
       "jobs": [
         "accounts"
       ]

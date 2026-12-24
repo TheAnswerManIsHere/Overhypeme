@@ -46,6 +46,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${P}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase12.emailCounts", () => {
 before(cleanup);
 after(cleanup);
 
@@ -142,4 +144,5 @@ describe("the admin email counts", () => {
     assert.deepEqual(Object.keys(asAdmin.body).sort(), ["choicesOn", "lastFactOfTheDay", "onboarded", "signupAnswers", "suppressions", "turnedOff"]);
     assert.equal(asAdmin.headers["cache-control"], "no-store");
   });
+});
 });

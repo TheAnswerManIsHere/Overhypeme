@@ -22,6 +22,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(eq(usersTable.id, TEST_USER_ID));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("activity", () => {
 before(async () => {
   await cleanup();
   await db.insert(usersTable).values({ id: TEST_USER_ID, email: `${TEST_USER_ID}@test.local`, isActive: true }).onConflictDoNothing();
@@ -82,4 +84,5 @@ describe("recordReaction", () => {
     const first = mine.find((r) => r.eventKey === "reactions:fact:99:2026-12-02")!;
     assert.deepEqual(first.metadata!["reactors"], ["a", "b"]);
   });
+});
 });

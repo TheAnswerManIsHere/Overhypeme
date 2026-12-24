@@ -91,6 +91,8 @@ const putBack = (factId: number) => db.transaction(async (tx) => {
 });
 const kinds = async (owner: string) => (await told(owner)).map((e) => e.kind);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase17.activityStatus", () => {
 before(async () => {
   admin = await user("Admin", true);
 });
@@ -294,4 +296,5 @@ describe("Activity: the wording of the status entries", () => {
     assert.equal(row("overhype_fact_off", { itemKind: "overhype", href: "/o/x" }).text, "The fact your Overhype is made from was taken off the site, so only you can see your Overhype now.");
     assert.equal(row("overhype_fact_back", { itemKind: "overhype", href: "/o/x" }).text, "The fact your Overhype is made from is back on the site, so everyone can see your Overhype again.");
   });
+});
 });

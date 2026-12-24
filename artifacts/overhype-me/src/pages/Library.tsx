@@ -478,7 +478,6 @@ export default function Library() {
                       redoable={!!redoSince && new Date(img.createdAt) >= new Date(redoSince)}
                       maxed={img.maxed === true}
                       onDelete={() => deleteAiImage(img.id)}
-                      onChanged={() => void queryClient.invalidateQueries({ queryKey: ["my-member-pictures"] })}
                       footer={<><OwnCounts targetType="overhype" targetId={img.id} counts={img.reactionCounts} total={img.reactionTotal} />{admin}</>}
                     />
                   );
@@ -589,7 +588,6 @@ export default function Library() {
                         madeWithAi={meme.madeWithAi === true}
                         maxed={meme.maxed === true}
                         onDelete={() => deleteMeme(meme.permalinkSlug)}
-                        onChanged={() => void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] })}
                         footer={<>
                           <OwnCounts targetType="meme" targetId={meme.id} counts={meme.reactionCounts} total={meme.reactionTotal} />
                           <AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />

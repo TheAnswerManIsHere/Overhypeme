@@ -37,6 +37,8 @@ async function cleanup() {
 const ADMIN = `${PREFIX}admin`;
 const OTHER_ADMIN = `${PREFIX}admin2`;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("factLifecycleClosure", () => {
 before(async () => {
   await cleanup();
   await db.insert(usersTable).values([{ id: ADMIN }, { id: OTHER_ADMIN }]).onConflictDoNothing();
@@ -142,4 +144,5 @@ describe("activateFact — the sole activation chokepoint", () => {
     const [after] = await db.select({ isActive: factsTable.isActive }).from(factsTable).where(eq(factsTable.id, id));
     assert.equal(after.isActive, true);
   });
+});
 });

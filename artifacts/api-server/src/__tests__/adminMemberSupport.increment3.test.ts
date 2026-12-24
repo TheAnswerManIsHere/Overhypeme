@@ -75,6 +75,8 @@ let admin: string;
 let adminSid: string;
 const asAdmin = (req: request.Test) => req.set("authorization", `Bearer ${adminSid}`);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminMemberSupport.increment3", () => {
 before(async () => {
   app = makeApp();
   admin = await member({ isAdmin: true, displayName: `Admin ${RUN}` });
@@ -324,18 +326,20 @@ describe("authority", () => {
     const id = await member();
     const sid = await sidFor(id);
     const as = (req: request.Test) => req.set("authorization", `Bearer ${sid}`);
-    const routes: request.Test[] = [
-      as(request(app).get(`/admin/users/${id}/account`)),
-      as(request(app).get(`/admin/users/${id}/sign-in`)),
-      as(request(app).get(`/admin/users/${id}/email`)),
-      as(request(app).get(`/admin/users/${id}/lists/history`)),
-      as(request(app).post(`/admin/users/${id}/send-password-reset`).send({})),
-      as(request(app).post(`/admin/users/${id}/send-verification`).send({})),
-      as(request(app).post(`/admin/users/${id}/sign-out-everywhere`).send({})),
-      as(request(app).post(`/admin/users/${id}/clear-sign-in-throttle`).send({})),
-      as(request(app).post(`/admin/users/${id}/email-choices/fact_of_the_day/off`).send({})),
+    // Built one at a time: a request made and never sent keeps the file from finishing.
+    const routes: Array<() => request.Test> = [
+      () => as(request(app).get(`/admin/users/${id}/account`)),
+      () => as(request(app).get(`/admin/users/${id}/sign-in`)),
+      () => as(request(app).get(`/admin/users/${id}/email`)),
+      () => as(request(app).get(`/admin/users/${id}/lists/history`)),
+      () => as(request(app).post(`/admin/users/${id}/send-password-reset`).send({})),
+      () => as(request(app).post(`/admin/users/${id}/send-verification`).send({})),
+      () => as(request(app).post(`/admin/users/${id}/sign-out-everywhere`).send({})),
+      () => as(request(app).post(`/admin/users/${id}/clear-sign-in-throttle`).send({})),
+      () => as(request(app).post(`/admin/users/${id}/email-choices/fact_of_the_day/off`).send({})),
     ];
-    for (const r of routes) assert.equal((await r).status, 403);
+    for (const r of routes) assert.equal((await r()).status, 403);
     assert.equal((await db.select().from(passwordResetTokensTable).where(inArray(passwordResetTokensTable.userId, [id]))).length, 0);
   });
+});
 });

@@ -3,9 +3,7 @@
  *
  * Since launch Phase 13, increment 6 the grid is a code constant
  * (`ENTITLEMENT_GRID`), so nothing here writes a cell: the union, monotonicity,
- * completeness and fail-closed properties are proven over the grid in code,
- * and `settingsRegistry.test.ts` and `migration0222.settingsIntoCode.test.ts`
- * prove it equals the grid production held.
+ * completeness and fail-closed properties are proven over the grid in code.
  *
  * Covers plan tests 1 (union), 2 (own-tier monotonicity / the PR #402
  * regression), 3 (no orphans, no unreachable keys), 4 (fail-closed) and 10

@@ -153,6 +153,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("imagePromptPreview", () => {
 before(async () => {
   await cleanup();
   adminUserId = await createUser({ isAdmin: true });
@@ -532,4 +534,5 @@ describe("image-prompt preview — stored speech & thought bubbles", () => {
     assert.ok(prompt.includes('containing exactly the text "David did it again!"'), prompt);
     assert.doesNotMatch(prompt, /\{NAME\}/);
   });
+});
 });
