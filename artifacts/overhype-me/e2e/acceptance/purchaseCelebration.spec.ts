@@ -242,7 +242,7 @@ test("an early touch never shortens it, and playing near the end holds it open f
 // ── Sound ────────────────────────────────────────────────────────────
 
 test("it is heard from the start with no touch inside it, and silent the moment it is left", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-sound");
+  const { page } = await buyer(browser, "cel-sound", { steady: true });
   await page.goto(searched);
   await obligation("PI-5", async () => {
     await buyFrom(page, null, "monthly");
