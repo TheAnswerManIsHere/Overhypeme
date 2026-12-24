@@ -1664,6 +1664,10 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
     await client.query(`DROP FUNCTION IF EXISTS ncmec_safety_audit_log_append_only()`);
     await client.query(`DROP FUNCTION IF EXISTS ncmec_reports_link_quarantine()`);
     await client.query(`DROP TABLE IF EXISTS ncmec_safety_audit_log`);
+    // Rows another suite left can hold values added since, which the old rules
+    // below and 0097's own refuse. Every caller rolls back, so they return.
+    await client.query(`DELETE FROM ncmec_reports`);
+    await client.query(`DELETE FROM quarantined_memes`);
     await client.query(`DROP INDEX IF EXISTS "UQ_ncmec_reports_quarantine"`);
     await client.query(`DROP INDEX IF EXISTS "IDX_ncmec_failed_unalerted"`);
     await client.query(`DROP INDEX IF EXISTS "IDX_ncmec_nonfinal"`);
