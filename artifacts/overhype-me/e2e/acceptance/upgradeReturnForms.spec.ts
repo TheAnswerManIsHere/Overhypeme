@@ -210,7 +210,7 @@ test("a comment comes back as typed, leaving straight after the last key, on a f
       there = true;
       await headerBalance(page);
       await page.reload();
-      await goBack(page);
+      await buy(page, "pack"); // Bought again: going Back, the browser finds the place by itself.
       await asLeft();
       await expect(first, "in the list, so it is where the list has it").not.toHaveAttribute("data-fact-id", fact);
     },

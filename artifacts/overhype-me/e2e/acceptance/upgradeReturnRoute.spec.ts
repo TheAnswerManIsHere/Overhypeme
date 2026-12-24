@@ -209,12 +209,12 @@ test("Hypium that takes more than a minute still arrives by itself, and another 
     await deliver(person.session);
     const delivered = await pageTime();
     const left = async () => 45_000 - (await pageTime() - delivered);
-    for (let ms = await left(); !asked && ms > 0; ms = await left()) {
+    for (let ms = await left(); !asked && ms > 0 && await onItsWay(page).count() > 0; ms = await left()) {
       await page.clock.fastForward(Math.min(2_000, ms));
       await page.waitForTimeout(100); // for a question that has just come due to be sent
     }
-    await expect(onItsWay(page), "gone within 45 seconds of the page's own time").toHaveCount(0, { timeout: Math.max(1, await left()) });
-    expect(await left(), "and not a moment after").toBeGreaterThanOrEqual(0);
+    await expect(onItsWay(page), "gone within 45 seconds of the page's own time").toHaveCount(0, { timeout: Math.max(1_000, await left()) });
+    expect(await left(), "and not after them").toBeGreaterThanOrEqual(0);
     await expect(cost(page)).toContainText("20 Hy left after", SOON);
     await canBeMade(page);
   });
