@@ -156,32 +156,37 @@ const loadMore = (page: Page) => page.getByRole("button", { name: /load more/i }
 
 // ── PI-1: one gesture, one fact ──────────────────────────────────────
 
-for (const [screen, size] of [["a phone", PHONE], ["a phone held sideways", SIDEWAYS], ["a tablet", TABLET]] as const) {
-  test.describe(`by touch on ${screen}`, () => {
-    test.use({ viewport: size, hasTouch: true, isMobile: true });
-    for (const name of NAMES) {
-      test(`${name}: each swipe moves one fact, however hard, and back`, async ({ page }) => {
-        await open(page, name);
+test.describe("by touch", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  for (const name of NAMES) {
+    test(`${name}: on a phone, a phone held sideways and a tablet, each swipe moves one fact, however hard, and back`, async ({ page }) => {
+      await open(page, name);
+      for (const [screen, size] of [["a phone", PHONE], ["a phone held sideways", SIDEWAYS], ["a tablet", TABLET]] as const) {
+        if (size !== PHONE) {
+          await page.setViewportSize(size);
+          await goTo(page, LISTS[name], FACTS.length); // opened on this screen, not turned to it
+        }
         await bringToTop(page, 1);
         await obligation("PI-1", async () => {
-          await isAtTop(page, 1, "the second fact is at the top");
+          await isAtTop(page, 1, `${screen}: the second fact is at the top`);
           await swipeOn(page, 0.2);
-          await isAtTop(page, 2, "a modest swipe moves one");
+          await isAtTop(page, 2, `${screen}: a modest swipe moves one`);
           await swipeOn(page, 0.55);
-          await isAtTop(page, 3, "a hard flick still moves one");
+          await isAtTop(page, 3, `${screen}: a hard flick still moves one`);
           await swipeBack(page);
-          await isAtTop(page, 2, "and one back");
+          await isAtTop(page, 2, `${screen}: and one back`);
         });
-      });
-    }
-  });
-}
+      }
+    });
+  }
+});
 
 test.describe("on a computer", () => {
   test.use({ viewport: COMPUTER });
 
   for (const name of NAMES) {
-    test(`${name}: a wheel click and the arrow, Page and space keys each move one fact`, async ({ page }) => {
+    test(`${name}: a wheel click, the arrow, Page and space keys, and a trackpad flick with its coasting tail each move one fact`, async ({ page }) => {
       await open(page, name);
       await page.mouse.move(COMPUTER.width / 2, COMPUTER.height / 2);
       await bringToTop(page, 1);
@@ -195,18 +200,10 @@ test.describe("on a computer", () => {
         }
         await page.mouse.wheel(0, -120);
         await isAtTop(page, 1, "a wheel click back");
-      });
-    });
-
-    test(`${name}: a trackpad flick, its coasting tail included, moves one fact`, async ({ page }) => {
-      await open(page, name);
-      await bringToTop(page, 1);
-      await obligation("PI-1", async () => {
-        await isAtTop(page, 1, "the second fact is at the top");
         await trackpad(page, 1);
-        await isAtTop(page, 2, "one flick");
+        await isAtTop(page, 2, "one trackpad flick");
         await trackpad(page, -1);
-        await isAtTop(page, 1, "one flick back");
+        await isAtTop(page, 1, "one trackpad flick back");
       });
     });
 
@@ -253,7 +250,7 @@ test.describe("arriving by touch", () => {
 
     // ── PI-3: leaving ────────────────────────────────────────────────
 
-    test(`${name}: one swipe back from the first fact is the page's own, and is not pulled back`, async ({ page }) => {
+    test(`${name}: one swipe out of either end is the page's own, and Load more's facts carry on one at a time`, async ({ page }) => {
       await open(page, name);
       await bringToTop(page, 1);
       await obligation("PI-3", async () => {
@@ -262,15 +259,10 @@ test.describe("arriving by touch", () => {
         const first = await scrollY(page);
         await swipeBack(page, 0.35);
         await settled(page);
-        expect(await scrollY(page), "the page above the facts").toBeLessThan(first - 80);
-      });
-    });
+        expect(await scrollY(page), "the page above the facts, not pulled back").toBeLessThan(first - 80);
 
-    test(`${name}: one swipe on from the last fact reaches what is below, and Load more's facts carry on one at a time`, async ({ page }) => {
-      await open(page, name);
-      const last = FACTS.length - 1;
-      await bringToTop(page, last - 1);
-      await obligation("PI-3", async () => {
+        const last = FACTS.length - 1;
+        await bringToTop(page, last - 1);
         await isAtTop(page, last - 1, "the list is at the fact before the last");
         await swipeOn(page, 0.2);
         await isAtTop(page, last, "the last fact");

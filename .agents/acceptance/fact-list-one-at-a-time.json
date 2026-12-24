@@ -13,83 +13,35 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone › Liked Facts: each swipe moves one fact, however hard, and back"
+          "title": "by touch › Liked Facts: on a phone, a phone held sideways and a tablet, each swipe moves one fact, however hard, and back"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone › approved Submissions: each swipe moves one fact, however hard, and back"
+          "title": "by touch › approved Submissions: on a phone, a phone held sideways and a tablet, each swipe moves one fact, however hard, and back"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone › a creator's Facts tab: each swipe moves one fact, however hard, and back"
+          "title": "by touch › a creator's Facts tab: on a phone, a phone held sideways and a tablet, each swipe moves one fact, however hard, and back"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone › facts-only search: each swipe moves one fact, however hard, and back"
+          "title": "by touch › facts-only search: on a phone, a phone held sideways and a tablet, each swipe moves one fact, however hard, and back"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone held sideways › Liked Facts: each swipe moves one fact, however hard, and back"
+          "title": "on a computer › Liked Facts: a wheel click, the arrow, Page and space keys, and a trackpad flick with its coasting tail each move one fact"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone held sideways › approved Submissions: each swipe moves one fact, however hard, and back"
+          "title": "on a computer › approved Submissions: a wheel click, the arrow, Page and space keys, and a trackpad flick with its coasting tail each move one fact"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone held sideways › a creator's Facts tab: each swipe moves one fact, however hard, and back"
+          "title": "on a computer › a creator's Facts tab: a wheel click, the arrow, Page and space keys, and a trackpad flick with its coasting tail each move one fact"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a phone held sideways › facts-only search: each swipe moves one fact, however hard, and back"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a tablet › Liked Facts: each swipe moves one fact, however hard, and back"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a tablet › approved Submissions: each swipe moves one fact, however hard, and back"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a tablet › a creator's Facts tab: each swipe moves one fact, however hard, and back"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "by touch on a tablet › facts-only search: each swipe moves one fact, however hard, and back"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › Liked Facts: a wheel click and the arrow, Page and space keys each move one fact"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › Liked Facts: a trackpad flick, its coasting tail included, moves one fact"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › approved Submissions: a wheel click and the arrow, Page and space keys each move one fact"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › approved Submissions: a trackpad flick, its coasting tail included, moves one fact"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › a creator's Facts tab: a wheel click and the arrow, Page and space keys each move one fact"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › a creator's Facts tab: a trackpad flick, its coasting tail included, moves one fact"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › facts-only search: a wheel click and the arrow, Page and space keys each move one fact"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "on a computer › facts-only search: a trackpad flick, its coasting tail included, moves one fact"
+          "title": "on a computer › facts-only search: a wheel click, the arrow, Page and space keys, and a trackpad flick with its coasting tail each move one fact"
         }
       ]
     },
@@ -137,35 +89,19 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › Liked Facts: one swipe back from the first fact is the page's own, and is not pulled back"
+          "title": "arriving by touch › Liked Facts: one swipe out of either end is the page's own, and Load more's facts carry on one at a time"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › Liked Facts: one swipe on from the last fact reaches what is below, and Load more's facts carry on one at a time"
+          "title": "arriving by touch › approved Submissions: one swipe out of either end is the page's own, and Load more's facts carry on one at a time"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › approved Submissions: one swipe back from the first fact is the page's own, and is not pulled back"
+          "title": "arriving by touch › a creator's Facts tab: one swipe out of either end is the page's own, and Load more's facts carry on one at a time"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › approved Submissions: one swipe on from the last fact reaches what is below, and Load more's facts carry on one at a time"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › a creator's Facts tab: one swipe back from the first fact is the page's own, and is not pulled back"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › a creator's Facts tab: one swipe on from the last fact reaches what is below, and Load more's facts carry on one at a time"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › facts-only search: one swipe back from the first fact is the page's own, and is not pulled back"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
-          "title": "arriving by touch › facts-only search: one swipe on from the last fact reaches what is below, and Load more's facts carry on one at a time"
+          "title": "arriving by touch › facts-only search: one swipe out of either end is the page's own, and Load more's facts carry on one at a time"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/factListOneAtATime.spec.ts",
