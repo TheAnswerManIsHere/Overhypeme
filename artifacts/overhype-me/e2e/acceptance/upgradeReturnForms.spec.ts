@@ -160,6 +160,8 @@ test("a counter-notice is as typed after buying, and another notice's link does 
     await expect(page.getByRole("checkbox").first()).toBeChecked();
     await page.goto("/");
     await page.goto(`${counterPage}#t=${copyrightNotice()}`);
+    await expect(page.getByLabel("Your postal address")).toBeVisible(SOON);
+    await page.waitForLoadState("networkidle");
     await expect(page.getByLabel("Your postal address")).toHaveValue("", SOON);
   });
 });
@@ -467,10 +469,10 @@ test("another account, or a later sign-in that has nothing to do with it, sees n
   const other = account("stranger");
   await page.goto("/submit");
   await page.locator("textarea").first().fill("Casey keeps a secret fact.");
-  await page.waitForTimeout(1_000);
+  await expect.poll(() => kept(page), { message: "the fact is kept, so there is something to protect" }).toContain("secret fact");
   await page.goto("/support");
   await page.locator("#support-message").fill("Casey keeps a secret message.");
-  await page.waitForTimeout(1_000);
+  await expect.poll(() => kept(page), { message: "and so is the message" }).toContain("secret message");
   useUpUploads(person.email);
   await page.goto("/library?tab=photos");
   await id(page, "library-add-photo-input").setInputFiles(newPhoto());
@@ -483,11 +485,13 @@ test("another account, or a later sign-in that has nothing to do with it, sees n
     // Signed out now, and somebody else signs in.
     await page.goto("/login");
     await signInHere(page, other);
-    await page.goto("/submit");
+    // Each is looked at once the page has settled: what was kept comes back a moment after an empty form shows.
+    const open = async (address: string) => { await page.goto(address); await page.waitForLoadState("networkidle"); };
+    await open("/submit");
     await expect(page.locator("textarea").first()).toHaveValue("", SOON);
-    await page.goto("/support");
+    await open("/support");
     await expect(page.locator("#support-message")).toHaveValue("", SOON);
-    await page.goto("/library?tab=photos");
+    await open("/library?tab=photos");
     await expect(id(page, "library-add-photo-input")).toBeAttached(SOON);
     await expect(page.getByRole("button", { name: /try (it )?again|upload it now/i })).toHaveCount(0);
     // Written by nobody, then an unrelated sign-in.
@@ -496,10 +500,10 @@ test("another account, or a later sign-in that has nothing to do with it, sees n
     await page.locator("#support-message").fill("Nobody's secret message.");
     await page.goto("/login");
     await signInHere(page, person.email);
-    await page.goto("/support");
+    await open("/support");
     await expect(page.locator("#support-message")).toHaveValue("", SOON);
     await page.locator("#support-message").fill("Casey's last secret.");
-    await page.waitForTimeout(1_000);
+    await expect.poll(() => kept(page)).toContain("last secret");
     await signOut(page);
     expect(await kept(page)).not.toMatch(/secret/);
     expect(await filesKept(page), "no photo is left on the device").toBe(0);

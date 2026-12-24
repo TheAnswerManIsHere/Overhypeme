@@ -158,6 +158,13 @@ test("Hypium that arrives after the member is back: the page says so, sells noth
 test("Hypium that had already arrived: the page never says it is on its way", async ({ browser }) => {
   const person = await member(browser, "early");
   const { page } = person;
+  // Whether it was ever said, however briefly: a look afterwards would wait for it to go.
+  let said = false;
+  await page.exposeFunction("saidOnItsWay", () => { said = true; });
+  await page.addInitScript(() => {
+    const look = () => { if (/your hypium is on its way/i.test(document.body?.textContent ?? "")) (window as unknown as { saidOnItsWay: () => void }).saidOnItsWay(); };
+    new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+  });
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
     await buy(page, "monthly");
@@ -166,24 +173,35 @@ test("Hypium that had already arrived: the page never says it is on its way", as
     await expect(onItsWay(page)).toHaveCount(0);
     await canBeMade(page);
     await expect(nothingToSpend(page)).toHaveCount(0);
+    expect(said, "never said, not even for a moment").toBe(false);
   });
 });
 
 test("Hypium that takes more than a minute still arrives by itself, and another grant meanwhile is not taken for it", async ({ browser }) => {
-  test.setTimeout(150_000);
   const person = await member(browser, "slow");
   const { page } = person;
   person.tellServerAtOnce = false;
+  // The minute is the page's own, which decides when it asks again; the server keeps no time of its own for this.
+  await page.clock.install();
+  /** This long passes on the page, and the question that brings is asked and answered. */
+  const askedAgainAfter = async (ms: number) => {
+    const answered = page.waitForResponse((r) => r.url().includes("/api/stripe/checkout/attempt?"), SOON);
+    await page.clock.fastForward(ms);
+    await (await answered).finished();
+  };
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
     await buy(page, "monthly");
     await backAt(page, overhypePage);
     await expect(onItsWay(page)).toBeVisible(SOON);
     giveHypium(person.email, 1);
-    await page.waitForTimeout(70_000);
+    // Asked again past the minute, and again after that, which it does only while it is still waiting.
+    await askedAgainAfter(70_000);
+    await askedAgainAfter(45_000);
     await expect(onItsWay(page)).toBeVisible();
     await deliver(person.session);
-    await expect(onItsWay(page)).toHaveCount(0, { timeout: 45_000 });
+    await askedAgainAfter(45_000);
+    await expect(onItsWay(page)).toHaveCount(0, SOON);
     await expect(cost(page)).toContainText("20 Hy left after", SOON);
     await canBeMade(page);
   });
@@ -341,6 +359,8 @@ test("Pricing opened on its own ends as before: a membership on Profile, a pack 
   await cardForm(page);
   await obligation("MNC-1", async () => {
     await page.goto("/pricing");
+    // Once Pricing is there to have one.
+    await expect(page.getByTestId("pricing-offer-pack-price")).toBeVisible(SOON);
     await expect(backLink(page)).toHaveCount(0);
     await buy(page, "pack");
     await expect(page.getByTestId("credit-pack-confirmed")).toContainText("10 Hy added", SOON);
@@ -365,12 +385,13 @@ test("prices, who may buy, and one payment for one purchase are unchanged", asyn
     const checkout = page.url();
     await page.reload();
     await cardForm(page);
+    await person.checkout(page); // The reload's own answer has been read, so a second session would be here.
     expect(person.sessions, "a reload is the same purchase").toHaveLength(1);
     await pay(page);
     await expect.poll(() => hypiumOf(person.email), SOON).toBe(10);
     await page.goto(checkout);
-    await expect(page.getByTestId("stripe-stub-form")).toHaveCount(0);
     await page.waitForTimeout(3_000);
+    await expect(page.getByTestId("stripe-stub-form")).toHaveCount(0);
     expect(hypiumOf(person.email), "granted once").toBe(10);
     expect((await currentUser(page))?.["membershipTier"]).not.toBe("legendary");
 
