@@ -277,6 +277,25 @@ Not held any more: finishing set-up in a browser on an account whose address
 Google or Apple confirmed. The server's tests hold that it goes to set-up, which
 is the same screen `authJourney.spec.ts` finishes.
 
+### The unsubscribe page, `emailUnsubscribe` (2026-12-24): 9 tests became none
+
+34 faults, each noticed by the 9, which took 9 seconds of test time on one
+machine. The page is one file whose script runs as it stands in
+`src/__tests__/unsubscribePage.arrival.test.ts`. That had 5 tests, which noticed
+5 of the faults. It has 15 now, and notices all 34 in a third of a second.
+
+Only a browser shows the page drawn, and `a11yGuard` still opens it, with a scan
+and a keyboard walk. `authJourneyEmailList` still follows a real email's link to
+it and unsubscribes on the real server.
+
+### The Allow and Stop pages, `supportAccessPage` (2026-12-24): 3 tests became none
+
+14 faults. The 3, which took 2 seconds, noticed 11. A new unit test,
+`src/__tests__/supportAccessPage.test.ts`, runs the page's own script and
+notices all 14. The three nobody noticed before: the reader's cookies sent
+along; a press that failed saying nothing; focus not going to what the button
+did. `a11yGuard` still opens both pages.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
