@@ -1,12 +1,15 @@
 /**
- * @purpose The profile-photo zoom-and-crop editor shared by onboarding's photo step and Profile's "Change photo": shows the picked photo in a square stage under a round frame, lets the member drag (mouse, one finger, arrow keys) and zoom (pinch, wheel, slider, +/-) it, and on "Use this photo" hands the parent exactly the framed square as a JPEG of at most 1024 px; the preview and the saved file are drawn from the same still snapshot by the same crop calculation; while the site is paused the confirm is grayed out, and a pause that began while framing refuses it; once the parent says the photo was refused, the main button becomes "Upload a different photo" and hands back to the parent's upload step (#1836); uploading stays the parent's.
+ * @purpose The profile-photo zoom-and-crop editor shared by onboarding's photo step and Profile's "Change photo": shows the picked photo in a square stage under a round frame, lets the member drag (mouse, one finger, arrow keys) and zoom (pinch, wheel, slider, +/-) it, and on "Use this photo" hands the parent exactly the framed square as a JPEG of at most 1024 px; the preview and the saved file are drawn from the same still snapshot by the same crop calculation; while the site is paused the confirm is grayed out, and a pause that began while framing refuses it; once the parent says the photo was refused, the main button becomes "Upload a different photo" and hands back to the parent's upload step (#1836); uploading stays the parent's. A HEIC the browser cannot open is made ready first, in the editor's place (HeicPreparing; Issue #2189).
  * @subsystem studio
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Minus, Plus, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Slider } from "@/components/ui/slider";
+import { HeicPreparing } from "@/components/HeicPreparing";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { browserShows, imageTypeOf } from "@/lib/image-types";
+import { carryConfirmation } from "@/lib/prepareHeic";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import {
   MAX_ZOOM,
@@ -45,8 +48,12 @@ export interface PhotoCropEditorProps {
   onFramed?: (view: CropView) => void;
   /** "Pick a different one" / cancel, and a confirm refused by a pause — nothing is uploaded. */
   onCancel: () => void;
-  /** Called when the picked file cannot be decoded; the parent shows its message. */
+  /** Called when the picked file cannot be opened; the parent shows its message. */
   onDecodeError: () => void;
+  /** A HEIC this browser cannot open, now a JPEG it can: the parent hands it back as `file`, the photo being framed. */
+  onPrepared: (jpeg: File) => void;
+  /** False when the page opened this photo by itself, not the member: a HEIC it cannot open is then not asked about or sent. */
+  mayPrepare?: boolean;
   /** The parent is uploading the confirmed photo. */
   busy?: boolean;
   /** What the busy control says; "Uploading…" unless the parent says otherwise (e.g. while the photo is checked). */
@@ -70,6 +77,8 @@ export function PhotoCropEditor({
   onFramed,
   onCancel,
   onDecodeError,
+  onPrepared,
+  mayPrepare = true,
   busy = false,
   busyLabel = "Uploading…",
   error,
@@ -81,6 +90,10 @@ export function PhotoCropEditor({
   const [original, setOriginal] = useState<Pick<CropSource, "original" | "originalSize"> | null>(null);
   const [view, setView] = useState<CropView | null>(null);
   const [encoding, setEncoding] = useState(false);
+  // The picked HEIC this browser could not open.
+  const [toPrepare, setToPrepare] = useState<File | null>(null);
+  // Saving the framed square failed here, before anything was sent: the framing stays.
+  const [exportFailed, setExportFailed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -89,7 +102,11 @@ export function PhotoCropEditor({
   const startAtRef = useRef(startAt);
   startAtRef.current = startAt;
   const decodeErrorRef = useRef(onDecodeError);
-  decodeErrorRef.current = onDecodeError;
+  // Only a photo that could not be opened gets here: a HEIC is made ready, anything else is the parent's to refuse.
+  decodeErrorRef.current = () => {
+    if (mayPrepare && !browserShows(imageTypeOf(file))) setToPrepare(file);
+    else onDecodeError();
+  };
 
   useEffect(() => {
     liveFile.current = file;
@@ -97,6 +114,8 @@ export function PhotoCropEditor({
     setSnapshot(null);
     setOriginal(null);
     setView(null);
+    setToPrepare(null);
+    setExportFailed(false);
     decodeForCrop(file).then(
       (decoded) => {
         if (stale) return;
@@ -225,6 +244,7 @@ export function PhotoCropEditor({
     if (!snapshot || !view || locked) return;
     const forFile = file;
     setEncoding(true);
+    setExportFailed(false);
     try {
       const cropped = await exportSquareJpeg(snapshot, view, file.name, undefined, original ?? undefined);
       if (liveFile.current !== forFile) return;
@@ -233,14 +253,17 @@ export function PhotoCropEditor({
         onCancel();
         return;
       }
+      carryConfirmation(forFile, cropped);
       onFramed?.(view);
       onConfirm(cropped);
     } catch {
-      if (liveFile.current === forFile) decodeErrorRef.current();
+      if (liveFile.current === forFile) setExportFailed(true);
     } finally {
       if (liveFile.current === forFile) setEncoding(false);
     }
   }
+
+  if (toPrepare === file) return <HeicPreparing file={file} onReady={onPrepared} onCancel={onCancel} cancelLabel={cancelLabel} />;
 
   const confirmButton = refused && onChooseAnother ? (
     <Button type="button" onClick={onChooseAnother} disabled={busy} className="w-full gap-2" data-testid="photo-crop-choose-another">
@@ -327,7 +350,7 @@ export function PhotoCropEditor({
         Drag to move, pinch or slide to zoom. The whole square is saved: your picture shows the circle, and Overhypes and memes use the square.
       </p>
 
-      {error && <p className="text-destructive text-sm font-medium text-center">{error}</p>}
+      {(error || exportFailed) && <p className="text-destructive text-sm font-medium text-center">{exportFailed ? "That didn't work. Try again, or choose a different photo." : error}</p>}
 
       <PausedWhenReadOnly className="w-full">{confirmButton}</PausedWhenReadOnly>
 

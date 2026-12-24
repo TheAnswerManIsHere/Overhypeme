@@ -3,13 +3,16 @@
  * @subsystem accounts-auth
  *
  * The inventory (read from the code at the branch point of Issue #1551):
- *   - Bytes in: only `express.raw` routes take a file. Two are a member's —
+ *   - Bytes in: only `express.raw` routes take a file. Three are a member's:
  *     POST /storage/upload-avatar and POST /storage/upload-meme (a friend's
- *     photo is `?purpose=friend` on the second) — and both go through
+ *     photo is `?purpose=friend` on the second) both go through
  *     `processAndStoreUserUpload`, which refuses a missing or outdated
  *     confirmation before anything is stored or sent out and records it first
- *     (behaviour: phase14.photoConfirmation.test.ts). The third,
- *     POST /admin/provenance/trace-image, is admin-only and never stored.
+ *     (behaviour: phase14.photoConfirmation.test.ts). POST
+ *     /storage/prepare-heic makes a HEIC ready for the framing window, stores
+ *     nothing, and refuses a missing or outdated confirmation first
+ *     (`heicForFraming`; behaviour: prepareHeic.test.ts).
+ *     POST /admin/provenance/trace-image is admin-only and never stored.
  *   - A picture fetched by the server: the Google profile picture
  *     (lib/providerPicture.ts), which goes through the same pipeline and is
  *     refused unconfirmed before it is fetched.
@@ -57,6 +60,7 @@ describe("the photo confirmation covers every path a photo enters by", () => {
   it("every route that takes a file is classified", () => {
     assert.deepEqual(rawRoutes(), [
       "POST /admin/provenance/trace-image (routes/adminProvenance.ts)",
+      "POST /storage/prepare-heic (routes/storage.ts)",
       "POST /storage/upload-avatar (routes/storage.ts)",
       "POST /storage/upload-meme (routes/storage.ts)",
     ], "a new route taking a file: confirm it goes through processAndStoreUserUpload with the member's confirmation, or classify it here with why it needs none");

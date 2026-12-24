@@ -1,13 +1,10 @@
 /**
- * Every button's label stays inside its button on a phone (walk item W31,
- * Issue #1566; W26 was the first case). Every customer surface in the
- * accessibility inventory (`a11y/inventory.ts`) is opened at phone width, with
- * its open states, so a new page is checked by having its entry. Two screens
- * the walk found, reached only by doing something first, are opened here too.
+ * A button's label stays inside its button on a phone (walk item W31, Issue #1566)
+ * on the screens reached only by doing something first. Every page opened by its
+ * address is held to the same check by `a11yGuard.spec.ts`, on its one visit.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { INVENTORY } from "./a11y/inventory";
-import { openEntry, settle, signedIn } from "./a11y/open";
+import { settle, signedIn } from "./a11y/open";
 import { labelsLeavingButtons } from "./helpers/buttonLabels";
 import { boxOf } from "./helpers/box";
 import { seedIdentity } from "./helpers/identity";
@@ -19,23 +16,6 @@ const SMALL_PHONE = { width: 320, height: 640 };
 test.describe("button labels at phone width", () => {
   test.describe.configure({ mode: "parallel" });
   test.use({ viewport: PHONE });
-
-  for (const entry of INVENTORY.filter((e) => e.audience === "customer")) {
-    test.describe(() => {
-      if (entry.firstVisit) test.use({ storageState: { cookies: [], origins: [] } });
-      test(`${entry.id}`, async ({ page }) => {
-        await openEntry(page, entry);
-        expect(await labelsLeavingButtons(page), entry.url).toEqual([]);
-        for (const state of entry.states ?? []) {
-          await page.goto(entry.url);
-          await entry.ready(page);
-          await state.open(page);
-          await settle(page);
-          expect(await labelsLeavingButtons(page), `${entry.url}, ${state.name}`).toEqual([]);
-        }
-      });
-    });
-  }
 
   /** Submit's preview step, whose button says one of four things. */
   async function openPreview(page: Page, verdict: Record<string, unknown>): Promise<void> {

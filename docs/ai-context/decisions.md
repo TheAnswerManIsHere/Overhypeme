@@ -64,6 +64,11 @@
 - **Reference:** `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; `artifacts/overhype-me/src/components/ai-picture/show/`.
 - **Revisit if:** any of these terms changes, a rights holder objects, or a track is replaced (David hears the new one first).
 
+### 2026-12-23 · A HEIC is framed like any other photo, and getting one ready has a small daily limit (Issue #2189, Q2)
+- **Decision:** a HEIC the browser cannot open is made ready by the server and opens in the framing window, on Profile and in sign-up; only the framed picture is ever stored. Getting one ready is limited to 5 a day for a free member and 10 for a Legendary, counted apart from uploads.
+- **Why:** David, on the 40 and 400 drafted: "How many profile HEIC photos is anyone ever going to upload?" Uploading the whole photo first would have kept two photos and used two of the day's uploads for one picture.
+- **Reference:** [`PLAN_HEIC_FRAMING.md`](../plans/PLAN_HEIC_FRAMING.md).
+
 ### 2026-12-22 · Nobody signed in meets a CAPTCHA (Issue #1566, walk item W32)
 
 - **Decision:** the challenge is asked once, at sign-up. A finished account never meets one again: not on a comment, the contact form or a legal report. Signed-out visitors still meet it on those two forms and when sharing by email. "No CAPTCHAs when you comment" leaves Legendary's perks, and the `comment_captcha_bypass` feature goes.
