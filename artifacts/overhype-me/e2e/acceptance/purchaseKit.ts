@@ -157,12 +157,13 @@ export async function closeCelebrations(page: Page): Promise<void> {
   });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
     const reached = Date.now();
-    const pressed = dialog.getByRole("button", { name: "Close" }).click(SOON).then(() => true, () => false);
+    const pressed = dialog.getByRole("button", { name: "Close" }).click(SOON).then(() => "pressed" as const, (why: unknown) => ({ why }));
     const gone = dialog.waitFor({ state: "hidden", ...SOON }).then(() => Date.now() - reached, () => Infinity);
-    const landed = await Promise.race([pressed, gone.then(() => false)]);
+    const first = await Promise.race([pressed, gone]);
     const did = await page.evaluate(() => { const w = window as { __closeDid?: Promise<boolean> }, it = w.__closeDid; delete w.__closeDid; return it; });
     if (did) return;
-    if (landed || did === false) throw new Error("The purchase celebration's Close was pressed and did not close it");
+    if (first === "pressed" || did === false) throw new Error("The purchase celebration's Close was pressed and did not close it");
+    if (typeof first === "object" && await dialog.isVisible()) throw first.why;
     // One that ended by itself as we reached for Close has gone, which is all that was wanted. Every celebration ends by itself
     // in time, so one that went later than that, unpressed, had a Close that could not be pressed.
     if (await gone >= 3_000) throw new Error("The purchase celebration's Close could not be pressed");
