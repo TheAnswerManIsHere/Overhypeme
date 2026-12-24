@@ -79,8 +79,7 @@ describe("where a followed link goes (Issue #2104)", () => {
     localStorage.setItem("auth_token", "somebody-else");
     fetchMock.mockReturnValue(answer(200, { success: true, signedIn: true, returnTo: "/facts/7" }));
     render(<VerifyEmail />);
-    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
-    expect(String(replace.mock.calls[0]![0])).toMatch(/^\/onboard\?/);
+    await waitFor(() => expect(replace.mock.calls, "set-up then returns to the page the sign-up came from").toEqual([["/onboard?returnTo=%2Ffacts%2F7&verified=1"]]));
     expect(localStorage.getItem("auth_token")).toBeNull();
   });
 
