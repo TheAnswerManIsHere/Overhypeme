@@ -1,8 +1,7 @@
-// A photo today's limit refused, waiting when the member comes back (docs/plans/PLAN_UPGRADE_RETURN.md, PI-2 and PI-11), in a browser that cannot show it: nothing is sent by coming back, on Profile or in set-up; one press sends it.
+// A photo today's limit refused, waiting when the member comes back (docs/plans/PLAN_UPGRADE_RETURN.md, PI-2 and PI-11), in a browser that cannot show it: nothing is asked or sent by coming back, on Profile or in set-up; one press makes it ready to frame (Issue #2189).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { ProfilePhotoCard, useProfilePhoto } from "./ProfilePhotoCard";
 import Onboard from "@/pages/Onboard";
 
@@ -12,15 +11,16 @@ vi.mock("wouter", () => ({ useLocation: () => ["/onboard", vi.fn()], Link: ({ ch
 vi.mock("@/hooks/use-person-name", () => ({ usePersonName: () => ({ name: "Raena", pronouns: "they/them", pronounsSupplied: false }) }));
 vi.mock("@/lib/refusedPhotos", () => ({ readRefusedPhoto: vi.fn(async () => ({ file: PHOTO, framing: null })), keepRefusedPhoto: vi.fn(async () => true), forgetRefusedPhoto: vi.fn(async () => undefined) }));
 vi.mock("@/components/PausedWhenReadOnly", () => ({ PausedWhenReadOnly: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-const { sent } = vi.hoisted(() => ({ sent: vi.fn(async () => "/objects/uploads/new.jpg") }));
-vi.mock("@/lib/profilePhotoChoice", async (orig) => ({ ...(await orig<object>()), canSendUnframed: () => true, uploadUnframed: sent, chooseProfilePhoto: vi.fn(async () => undefined) }));
+const { ask } = vi.hoisted(() => ({ ask: vi.fn(async () => null as string | null) }));
+vi.mock("@/components/PhotoConfirmationProvider", () => ({ usePhotoConfirmation: () => ask }));
 /** A browser that cannot decode the photo. */
-vi.mock("@/components/PhotoCropEditor", () => ({ PhotoCropEditor: ({ onDecodeError }: { onDecodeError: () => void }) => { useEffect(() => { onDecodeError(); }, []); return <div data-testid="photo-crop-editor" />; } }));
+vi.mock("@/lib/photo-crop", async (orig) => ({ ...(await orig<object>()), decodeForCrop: vi.fn(async () => { throw new Error("cannot decode"); }) }));
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
 function Card() { const photo = useProfilePhoto(); return <ProfilePhotoCard photo={photo} imageUrl={null} name="Alex" />; }
 
 beforeEach(() => {
-  sent.mockClear(); sessionStorage.clear();
+  ask.mockClear(); sessionStorage.clear();
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).endsWith("api/auth/onboarding") ? { completed: true, emailVerified: true } : { uploads: [], nextCursor: null }))));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
@@ -37,8 +37,8 @@ describe("a waiting photo this browser cannot show", () => {
     }
     await screen.findByRole("button", { name: "Upload it now" }, { timeout: 4000 });
     await new Promise((done) => setTimeout(done, 100));
-    expect(sent).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Upload it now" }));
-    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    await waitFor(() => expect(ask).toHaveBeenCalledOnce());
   });
 });

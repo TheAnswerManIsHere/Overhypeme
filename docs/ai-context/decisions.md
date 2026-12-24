@@ -13,6 +13,16 @@
 
 ---
 
+### 2026-12-23 · A page's list of facts moves one fact at a time (Issue #2202)
+
+- **Decision:** Liked Facts and approved Submissions in Library, a creator's Facts tab and facts-only search results move one fact per swipe, wheel click, trackpad flick or key, as the Facts page does. The page scrolls normally until the facts reach the top, a scroll that began above keeps its momentum and settles on the nearest fact, and a gesture outward from the first or last fact is the page's own at once.
+- **Why:** David asked for it (*"when we get down to where the facts start to scroll, we take over and set the scrolling like it does on the main pages"*), tried it on the dev site, and chose it: *"q5 keep it on all four lists."*
+- **Not these:** mixed search results and "More facts you'll like" scroll normally. A list takes part only where it holds nothing but facts.
+- **The rule behind the ends:** a list never traps the reader. His standing limit is *"Don't make the app annoying to use ever."*
+- **Supersedes:** "Those lists scroll as their page does" in the entry of 2026-12-22, *One fact card everywhere*, for these four lists only.
+- **Reference:** `artifacts/overhype-me/src/components/facts/hero/oneCardPerGesture.ts`; plan [`PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md`](../plans/PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md).
+- **Revisit if:** members find it hard to get past a list, or another page comes to hold only facts.
+
 ### 2026-12-23 · A moment meant to delight comes in at least three versions, and five is better (Issue #2186)
 
 - **Decision:** a moment a member meets again and again and is meant to enjoy (the drawing screen's animations, a purchase celebration, the rotating messages) is built in several genuinely different versions that take turns, so nobody sees one again until they have seen them all. At least three; aim for five. An agent plans for this without asking which single version wins.
@@ -44,6 +54,11 @@
 - **Not settled by any page read:** none addresses customers who reach these models through fal by name, or files standing in a public repository. The terms of fal's Lyria page were not found. The risk is accepted on Claude's recommendation, because the terms read allow the use and none forbids it.
 - **Reference:** `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; `artifacts/overhype-me/src/components/ai-picture/show/`.
 - **Revisit if:** any of these terms changes, a rights holder objects, or a track is replaced (David hears the new one first).
+
+### 2026-12-23 · A HEIC is framed like any other photo, and getting one ready has a small daily limit (Issue #2189, Q2)
+- **Decision:** a HEIC the browser cannot open is made ready by the server and opens in the framing window, on Profile and in sign-up; only the framed picture is ever stored. Getting one ready is limited to 5 a day for a free member and 10 for a Legendary, counted apart from uploads.
+- **Why:** David, on the 40 and 400 drafted: "How many profile HEIC photos is anyone ever going to upload?" Uploading the whole photo first would have kept two photos and used two of the day's uploads for one picture.
+- **Reference:** [`PLAN_HEIC_FRAMING.md`](../plans/PLAN_HEIC_FRAMING.md).
 
 ### 2026-12-22 · Nobody signed in meets a CAPTCHA (Issue #1566, walk item W32)
 

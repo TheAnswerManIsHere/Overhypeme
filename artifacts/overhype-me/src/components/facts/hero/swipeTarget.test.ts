@@ -3,7 +3,7 @@
  * @subsystem public-site
  */
 import { describe, it, expect } from "vitest";
-import { swipeIsBrowsers, swipeTarget } from "./HeroFactList";
+import { swipeIsBrowsers, swipeTarget } from "./oneCardPerGesture";
 
 const at = { startIdx: 3, count: 20 };
 

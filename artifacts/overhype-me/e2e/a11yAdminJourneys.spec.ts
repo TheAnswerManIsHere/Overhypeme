@@ -3,7 +3,7 @@
  * PLAN_ACCESSIBILITY.md, increment 2b): Moderation (fact and comment reviews), Users and its
  * member sheet, Reports and its Copyright tab, and Billing's missed-event replay and Stripe
  * check. Features and AI Settings are read-only, and the Configuration address opens Billing,
- * so their page walks (`a11yKeyboard.spec.ts`) are their whole keyboard surface.
+ * so their page walks (`a11yGuard.spec.ts`) are their whole keyboard surface.
  *
  * Admin screens are held to keyboard operability, visible focus and a logical Tab order (Q2: 1).
  * As in `a11yJourneys.spec.ts`, a journey never clicks: it reaches each control with Tab or
