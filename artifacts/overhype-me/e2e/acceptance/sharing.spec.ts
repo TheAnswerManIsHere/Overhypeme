@@ -211,11 +211,10 @@ test("a private meme or Overhype offers no Share on any tile, and a screen from 
           await page.waitForTimeout(300);
           for (const c of [choice.picture(page), choice.link(page)]) {
             await expect(c, "still there, with the answer outstanding").toBeVisible();
-            await c.dispatchEvent("click");
             await c.click({ force: true });
+            await page.waitForTimeout(300);
+            expect((await handedOver(page)).length, "nothing leaves before the answer").toBe(0);
           }
-          await page.waitForTimeout(300);
-          expect(await handedOver(page), "nothing leaves before the answer").toEqual([]);
           answer();
         }
         await expect(shareWindow(page), `${kind}, ${first} first: the window closes`).toHaveCount(0);
