@@ -77,8 +77,8 @@ export function nudgedFraming(
   const edge = (axis === "x" ? p.w - canvas.w : p.h - canvas.h) / 2;
   const at = Math.min(edge, Math.max(-edge, framing[axis]));
   const next = Math.min(edge, Math.max(-edge, at + (direction * edge) / NUDGES_TO_EDGE));
-  // Under a canvas pixel is the edge, however the tenths added up.
-  return Math.abs(next - at) < 1 ? null : { ...framing, [axis]: next };
+  // Only rounding error, from adding tenths, is taken for the edge: a photo with little to spare moves by less than a pixel.
+  return Math.abs(next - at) < 1e-6 ? null : { ...framing, [axis]: next };
 }
 
 const MOVE_BUTTONS = {
