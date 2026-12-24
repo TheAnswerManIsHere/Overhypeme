@@ -98,7 +98,7 @@ interface PageKit {
   allowed: boolean;
   /** Starts listening afresh. */
   hush: () => void;
-  /** The loudest fifth of a second since `hush` (or in the last 0.7 s, if that is longer ago), and how bright it is now. */
+  /** The loudest fifth of a second since `hush` (or in the last 4.7 s, if that is longer ago), and how bright it is now. */
   level: () => { rms: number; bright: number };
   playing: Array<{ seconds: number; offset: number; loop: boolean; at: number }>;
   buzzes: number;
@@ -178,8 +178,10 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
 
   // Sound: everything that reaches the speakers, whichever context it came from.
   const Real = window.AudioContext;
-  // Two readers at each destination: a short one for what it sounds like now, and a long one that looks back, so a sound shorter than the gap between two looks is still heard.
-  const taps: Array<{ now: AnalyserNode; past: AnalyserNode; from: number }> = [];
+  // Readers at each destination: a short one for what it sounds like now, and long ones that look back. A long one holds only 0.7 s, so
+  // each of the others hears the same sound later than the one before, half a second or so at a time: a sound is still heard however long a stalled page goes between two looks, up to 4.7 s.
+  const LOOKS_BACK = 9;
+  const taps: Array<{ now: AnalyserNode; past: Array<{ reader: AnalyserNode; late: number }>; from: number }> = [];
   if (o.noAudio) {
     Object.assign(window, { AudioContext: undefined, webkitAudioContext: undefined });
   } else {
@@ -192,8 +194,17 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
     const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
     AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
       if (a[0] instanceof AudioDestinationNode) {
-        const [now, past] = [8192, 32768].map((fftSize) => new AnalyserNode(this.context, { fftSize, smoothingTimeConstant: 0 })) as [AnalyserNode, AnalyserNode];
-        for (const t of [now, past]) connect.call(this, t);
+        const reader = (fftSize: number) => new AnalyserNode(this.context, { fftSize, smoothingTimeConstant: 0 });
+        const now = reader(8192);
+        connect.call(this, now);
+        // Each overlaps the next by one piece, so no fifth of a second falls between two of them.
+        const past = Array.from({ length: LOOKS_BACK }, (_, i) => ({ reader: reader(32768), late: (i * (32768 - 8192)) / this.context.sampleRate }));
+        for (const { reader: to, late } of past) {
+          if (!late) { connect.call(this, to); continue; }
+          const wait = new DelayNode(this.context, { maxDelayTime: late, delayTime: late });
+          connect.call(this, wait);
+          connect.call(wait, to);
+        }
         taps.push({ now, past, from: 0 });
       }
       return connect.apply(this, a);
@@ -208,15 +219,20 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
       let sum = 0, bright = 0;
       for (const { now: t, past, from: since } of taps) {
         if (t.context.state !== "running") continue;
-        const d = new Float32Array(past.fftSize), f = new Float32Array(t.frequencyBinCount), piece = t.fftSize;
-        past.getFloatTimeDomainData(d);
+        const f = new Float32Array(t.frequencyBinCount), piece = t.fftSize, heard = t.context.currentTime - since;
         t.getFloatFrequencyData(f);
-        const oldest = Math.max(0, d.length - Math.floor((t.context.currentTime - since) * t.context.sampleRate));
         let loudest = 0;
-        for (let end = d.length; end - piece >= oldest; end -= piece / 4) {
-          let power = 0;
-          for (let i = end - piece; i < end; i++) power += (d[i]! * d[i]!) / piece;
-          loudest = Math.max(loudest, power);
+        for (const { reader, late } of past) {
+          // Nothing in this one is from since `hush`, nor in those later still.
+          if (late >= heard) break;
+          const d = new Float32Array(reader.fftSize);
+          reader.getFloatTimeDomainData(d);
+          const oldest = Math.max(0, d.length - Math.floor((heard - late) * t.context.sampleRate));
+          for (let end = d.length; end - piece >= oldest; end -= piece / 4) {
+            let power = 0;
+            for (let i = end - piece; i < end; i++) power += (d[i]! * d[i]!) / piece;
+            loudest = Math.max(loudest, power);
+          }
         }
         sum += loudest;
         const from = Math.round((2500 / t.context.sampleRate) * t.fftSize), to = Math.round((6000 / t.context.sampleRate) * t.fftSize);

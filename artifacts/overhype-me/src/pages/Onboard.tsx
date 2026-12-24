@@ -22,7 +22,7 @@ import { useRefusedPhoto } from "@/hooks/use-refused-photo";
 import { forgetWaitingPhotoHere, noteWaitingPhotoHere, photoWaitsHere } from "@/lib/pricingRoute";
 import type { CropView } from "@/lib/photo-crop";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
-import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, canSendUnframed, chooseProfilePhoto, uploadUnframed } from "@/lib/profilePhotoChoice";
+import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { imageTypeOf } from "@/lib/image-types";
 import { returnToFromSearch } from "@/lib/safe-return-to";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
@@ -31,7 +31,6 @@ import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { track, trackPersonaliseOnce } from "@/lib/analytics";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
-import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { emailListCopy } from "@/lib/emailLists";
@@ -436,18 +435,13 @@ export default function Onboard() {
     setPhotoRefused(false);
   }
 
-  /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
-  async function handlePhotoUndecodable(file: File) {
-    if (byItself.current === file) { byItself.current = null; setPhotoSource(null); return; }
-    if (canSendUnframed(file)) {
-      if (!isReadOnlyNow()) await savePhoto(() => uploadUnframed(file));
-      else noteReadOnlyRefusal();
-    } else {
-      setPhotoError("Could not process that image. Try another one.");
-    }
-    // Nothing is framed, so the editor has nothing to go back to: a refusal's reason shows on the photo step.
+  /** The crop editor could not open the photo, and it is not one the editor makes ready itself. */
+  function handlePhotoUndecodable(file: File) {
     setPhotoSource(null);
     setPhotoRefused(false);
+    // Opened by the page, not by them: it waits for them again.
+    if (byItself.current === file) { byItself.current = null; return; }
+    setPhotoError("Could not process that image. Try another one.");
   }
 
   // The crop editor already produced the framed square JPEG: sent as it is.
@@ -548,7 +542,9 @@ export default function Onboard() {
               startAt={framing}
               onFramed={(v) => { framed.current = v; }}
               onCancel={clearPhoto}
-              onDecodeError={() => void handlePhotoUndecodable(photoSource)}
+              onDecodeError={() => handlePhotoUndecodable(photoSource)}
+              onPrepared={setPhotoSource}
+              mayPrepare={byItself.current !== photoSource}
               busy={photoUploading}
               busyLabel={photoChecking ? CHECKING_PHOTO_LABEL : undefined}
               error={photoError}
