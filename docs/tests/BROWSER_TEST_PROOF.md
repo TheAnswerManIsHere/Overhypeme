@@ -324,7 +324,8 @@ that had only gained the touch phone missed 16 of them.
 | PI-3, tapped on a card | the card's own link lost while another on the page still worked; a finger's tap ignored | the link is the one in its card, tapped on the phones |
 | PI-3, shown under the filter and cleared there | the chosen hashtags above the filter box or down in the list, without their name, or invisible; a × that ignores a finger | each is read, seen, and measured right under the filter box, with its panel open on a sideways phone |
 
-The other 20 tests: 33 faults, all noticed, put in two or three at a time.
+The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
+Most were put in two or three at a time.
 
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
