@@ -1320,6 +1320,44 @@ describe("an unfinished Overhype", () => {
     }
   });
 
+  // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md).
+  it("the outfit step shows only when outfits are offered, its tiles follow the photo's kind, a photo of the other kind puts it back to the default, and leaving and returning keeps it", async () => {
+    checks = { "/objects/uploads/pet.jpg": { state: "checked", subject: "pet" } };
+    stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
+    renderFlow();
+    await ready();
+    expect(screen.queryByTestId("ai-picture-outfits")).toBeNull();
+    cleanup();
+
+    const outfits = [
+      { id: "gown", label: "Opera Gown", fits: "person", imagePath: "/images/outfits/gown.webp" },
+      { id: "admiral", label: "Pet Admiral", fits: "pet", imagePath: "/images/outfits/admiral.webp" },
+    ];
+    stub((url, _b, method) => (method === "HEAD" ? {} : url === "/api/facts/3/picture-options" ? options({ outfits }) : url === MAKE ? { picture: picture("drawing"), credits: 1 } : undefined));
+    renderFlow();
+    await ready();
+    const pick = (name: string) => screen.findByRole("radio", { name }, S) as Promise<HTMLInputElement>;
+    expect((await pick("Whatever the scene calls for")).checked).toBe(true);
+    expect(screen.queryByRole("radio", { name: "Pet Admiral" })).toBeNull();
+    fireEvent.click(await pick("Opera Gown"));
+    leaveWithWork(() => undefined);
+    cleanup();
+
+    renderFlow();
+    await waitFor(async () => expect((await pick("Opera Gown")).checked).toBe(true), S);
+    fireEvent.click(tile("pet.jpg"));
+    await pick("Pet Admiral");
+    await waitFor(async () => expect((await pick("Whatever the scene calls for")).checked).toBe(true), S);
+    expect(screen.queryByRole("radio", { name: "Opera Gown" })).toBeNull();
+    fireEvent.click(await tile("me.jpg"));
+    await waitFor(async () => expect((await pick("Whatever the scene calls for")).checked).toBe(true), S);
+    fireEvent.click(await pick("Opera Gown"));
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]).toMatchObject({ outfitId: "gown" });
+  });
+
   it("a chosen photo that has gone is asked for, on every visit, and none is picked for the member", async () => {
     keepDraft({ photo: { kind: "library", objectPath: "/objects/uploads/gone.jpg" }, photoPicked: true, shape: "square" });
     stub((_u, _b, method) => (method === "HEAD" ? [404, {}] : undefined));

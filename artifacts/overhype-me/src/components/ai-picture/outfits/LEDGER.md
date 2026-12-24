@@ -1,0 +1,10 @@
+# Shortcuts taken (prototype, Issue #2281)
+
+- Every member sees the step on the dev site; there is no Legendary lock and no offer.
+- The published site has no step and refuses an outfit (`isPublishedDeployment`); turning it on is part of the production work.
+- The outfits are a list in code (`artifacts/api-server/src/lib/memberPictures/outfits.ts`) with bundled pictures; there are no admin tools.
+- The outfit worn is kept with the picture's record but shown nowhere: not in Library, not on the Overhype's own page.
+- A gag that needs its own clothes is not marked, so an outfit can fight the joke.
+- The longest scenes plus an outfit can pass the prompt's length limit; that Overhype fails and its Hy comes back.
+- Overhype Reels, helmets that hide the face, and a back view of each outfit are left out.
+- The page does not show its build; the version is named in chat.

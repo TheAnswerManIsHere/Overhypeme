@@ -27,6 +27,7 @@ import { NoCreditError } from "../credits/pictures";
 import { CreditModeUnreadableError } from "../credits/mode";
 import { recordCost } from "../memberCosts";
 import { uploadMemberReference } from "./reference";
+import { freezeOutfit, offeredOutfit } from "./outfits";
 import { admitFriendPhoto, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
 import { cleanVendorCopyNow, linkVendorCopyToAttempt } from "../vendorCleanup";
 import { logger } from "../logger";
@@ -83,6 +84,7 @@ type MemberPictureErrorCode =
   | "ai_paused"
   | AiAccountRefusalCode
   | "look_members_only"
+  | "outfit_unavailable"
   | typeof PHOTO_TOO_SMALL_CODE
   | typeof PHOTO_SIZE_UNREADABLE_CODE
   | (typeof SOMEONE_ELSE_REFUSALS)[keyof typeof SOMEONE_ELSE_REFUSALS]["error"];
@@ -109,6 +111,8 @@ export interface MemberPictureCommand {
   uploadKey: string;
   /** A look style id; null is photoreal. */
   lookStyleId: string | null;
+  /** PROTOTYPE (#2281): the outfit the star wears, by id; absent or null is whatever the scene calls for. */
+  outfitId?: string | null;
   /**
    * Who the picture stars: the member, their pet (named by the member), or
    * someone else (plan PLAN_OVERHYPE_WHO.md): a person or a pet in a friend's
@@ -187,6 +191,7 @@ function fingerprintOf(cmd: MemberPictureCommand): string {
   if (asked.caption) parts.push(asked.caption);
   if (asked.isPublic !== undefined) parts.push({ isPublic: asked.isPublic });
   if (asked.watermark !== undefined) parts.push({ watermark: asked.watermark });
+  if (asked.outfitId) parts.push({ outfitId: asked.outfitId });
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 
@@ -316,6 +321,9 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     throw err;
   }
 
+  const outfit = cmd.outfitId ? offeredOutfit(cmd.outfitId) : null;
+  if (cmd.outfitId && !outfit) throw new MemberPictureError("outfit_unavailable", "That outfit is not available. Pick another.", 409);
+
   if (cmd.isPublic === false && !cmd.mayBePrivate) {
     throw new MemberPictureError("private_not_allowed", "Private Overhypes are a Legendary feature.", 403);
   }
@@ -372,6 +380,10 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
         : "This photo looks like a pet, not a person. Choose a photo of yourself, or pick \"My pet\".", 422);
     }
 
+    if (outfit && outfit.fits !== photoSubject) {
+      throw new MemberPictureError("outfit_unavailable", photoSubject === "pet" ? "That outfit is for a person. Pick one for a pet." : "That outfit is for a pet. Pick one for a person.", 422);
+    }
+
     const subject = subjectFor(cmd, member ?? { displayName: null, pronouns: null });
     const identity = identityFor(subject);
     const enrichment = gagRenderInput(fact.enrichment as never, gag.content) as GagRenderInput;
@@ -390,6 +402,13 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       if (err instanceof RenderStyleRefusedError) throw new MemberPictureError("look_unavailable", "That look is not available. Pick another.", 409);
       throw err;
     }
+
+    const frozenOutfit = outfit
+      ? await freezeOutfit(outfit).catch((err: unknown) => {
+        logger.warn({ err, outfitId: outfit.id }, "[memberPictures] the outfit's picture could not be prepared for drawing");
+        throw new MemberPictureError("temporarily_unavailable", "That outfit could not be prepared right now. Try again shortly.", 503);
+      })
+      : null;
 
     const maxInProgress = CODE_SETTINGS.memberPicturesMaxInProgress;
     // Admission: the friend's photo must still be open, and the stamp keeps
@@ -411,7 +430,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
         analysis: resolved.analysis,
         subjectRenderMode: resolved.subjectRenderMode,
         identityPolicy: resolved.identityPolicy ?? defaultIdentityPolicyForRenderMode(resolved.subjectRenderMode),
-        renderControls: { ...resolved.renderControls, promptIdentity: identity } as never,
+        renderControls: { ...resolved.renderControls, promptIdentity: identity, ...(frozenOutfit ? { outfit: frozenOutfit } : {}) } as never,
         requestId: `member-picture:${cmd.userId}:${cmd.requestId}`,
         gagId: gag.gagId,
         memberPicture: {

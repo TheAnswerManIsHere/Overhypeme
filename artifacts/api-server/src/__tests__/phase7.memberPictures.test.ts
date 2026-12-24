@@ -21,8 +21,9 @@
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { access } from "node:fs/promises";
 import sharp from "sharp";
-import { ValidationError } from "@fal-ai/client";
+import { ApiError, ValidationError } from "@fal-ai/client";
 import { and, eq, inArray, like } from "drizzle-orm";
 
 import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable, creditLedgerTable } from "@workspace/db";
@@ -36,6 +37,8 @@ import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "
 import { refuseIfPaused } from "../lib/costLedger/fetch.js";
 import { requestMemberPicture, MemberPictureError, type MemberPictureCommand } from "../lib/memberPictures/command.js";
 import { SOMEONE_TICK } from "../lib/photoConfirmationWording.js";
+import { outfitInstruction } from "../lib/imagePrompt/outfitRule.js";
+import { freezeOutfit, offeredOutfit, offeredOutfits } from "../lib/memberPictures/outfits.js";
 import { LIKENESS_RULE } from "../lib/imagePrompt/likenessRule.js";
 import { CHILD_PHOTO_REASON } from "../lib/photoSubjectCheck.js";
 import { runRetentionWindowJobs } from "../lib/dataLifecycle.js";
@@ -1276,6 +1279,74 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
       assert.equal(i.input["enable_safety_checker"], undefined, "the engines' shared defaults on a Me picture");
     }
     assert.equal(mine.inputs.find((i) => i.endpoint === NB)!.input["safety_tolerance"], "5");
+  });
+
+  // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
+  it("an outfit is sent second, after the photo, with its wording, on a retry, the first engine and the fallback; without one the request is the photo and the same prompt without that wording", async () => {
+    const userId = await newMember(3);
+    const { factId } = await liveFact();
+    const uploadKey = await photos.seed(userId);
+    const worn = await requestMemberPicture(await command(userId, factId, { uploadKey, outfitId: "prizefighter" }));
+    assert.equal((await prompt(worn.attemptId)).ok, true);
+    const controls = (await attempt(worn.attemptId)).renderControls as unknown as { referenceImageUrl: string; outfit: { id: string; imageUrl: string } };
+    assert.equal(controls.outfit.id, "prizefighter");
+    assert.notEqual(controls.outfit.imageUrl, controls.referenceImageUrl);
+    // The engine turns the first try away with a passing error; the next one draws.
+    const lost = await draw(worn.attemptId, () => new ApiError({ message: "Bad Gateway", status: 502, body: {} }));
+    assert.equal(lost.out.ok, false);
+    const { out, inputs } = await drawCapturing(worn.attemptId, (e) => (e === GPT ? "refuse" : "picture"));
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(inputs.map((i) => i.endpoint), [GPT, NB]);
+    const rule = outfitInstruction("Jordan", "person", true);
+    for (const i of inputs) {
+      assert.deepEqual(i.input["image_urls"], [controls.referenceImageUrl, controls.outfit.imageUrl], i.endpoint);
+      assert.equal(String(i.input["prompt"]).split(rule).length - 1, 1, `${i.endpoint} carries the outfit's wording once`);
+    }
+
+    const bare = await requestMemberPicture(await command(userId, factId, { uploadKey }));
+    assert.equal((await prompt(bare.attemptId)).ok, true);
+    const bareControls = (await attempt(bare.attemptId)).renderControls as unknown as { referenceImageUrl: string };
+    assert.ok(!("outfit" in bareControls));
+    const plain = await drawCapturing(bare.attemptId, (e) => (e === GPT ? "refuse" : "picture"));
+    for (const [n, i] of plain.inputs.entries()) {
+      assert.deepEqual(i.input["image_urls"], [bareControls.referenceImageUrl], i.endpoint);
+      assert.equal(i.input["prompt"], String(inputs[n]!.input["prompt"]).replace(` ${rule}`, ""), i.endpoint);
+    }
+  });
+
+  it("an outfit that is unknown, for the other kind of photo, or asked for on the published site is refused and spends nothing; a resend with another outfit is refused", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const refused = (e: unknown) => e instanceof MemberPictureError && e.code === "outfit_unavailable";
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "invisible-cloak" })), refused);
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "cat-admiral" })), refused);
+    const before = process.env["REPLIT_DEPLOYMENT"];
+    process.env["REPLIT_DEPLOYMENT"] = "1";
+    try {
+      assert.deepEqual(offeredOutfits(), [], "no step on the published site");
+      assert.equal(offeredOutfit("opera-gown"), null);
+    } finally {
+      if (before === undefined) delete process.env["REPLIT_DEPLOYMENT"]; else process.env["REPLIT_DEPLOYMENT"] = before;
+    }
+    assert.equal(await creditBalance(userId), 2);
+
+    const cmd = await command(userId, factId, { outfitId: "opera-gown" });
+    await requestMemberPicture(cmd);
+    await assert.rejects(requestMemberPicture({ ...cmd, outfitId: "stunt-jumpsuit" }), MemberPictureError);
+    await assert.rejects(requestMemberPicture({ ...cmd, outfitId: null }), MemberPictureError);
+    assert.equal(await creditBalance(userId), 1);
+  });
+
+  it("every outfit offered has its design and its tile, and the page is told of them", async () => {
+    const offered = offeredOutfits();
+    assert.ok(offered.some((o) => o.fits === "person") && offered.some((o) => o.fits === "pet"));
+    for (const o of offered) {
+      assert.match((await freezeOutfit(offeredOutfit(o.id)!)).imageUrl, /^https:/);
+      await access(new URL(`../../../overhype-me/public${o.imagePath}`, import.meta.url));
+    }
+    const { factId } = await liveFact();
+    const res = await request(buildTestApp({ kind: "authenticated", userId: await newMember(1) }, memberPicturesRouter)).get(`/api/facts/${factId}/picture-options`);
+    assert.deepEqual(res.body.outfits, offered);
   });
 
   it("the friend's name passes the personal-name screen before anything is spent (intent 3)", async () => {
