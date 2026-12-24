@@ -184,6 +184,13 @@
         "acceptance"
       ]
     },
+    "acceptance/sharing.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "jobs": [
+        "acceptance-auth"
+      ]
+    },
     "acceptance/submitPreviewWords.spec.ts": {
       "lane": "parallel",
       "reason": "Signs in as the dev admin and only previews; the conversion, the verdict and the submission are answered in the browser, so nothing is stored. Its tests are independent and run across workers.",
