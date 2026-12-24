@@ -1,28 +1,31 @@
 /**
- * Read-only mode (launch Phase 16, increment 4; plan PLAN_PHASE16_ANALYTICS_OPERATIONS.md,
- * Acceptance, Read-only mode): the scripted pass, in a browser, on the dev stack.
+ * Read-only mode in a real browser, against the dev stack's real switch
+ * (launch Phase 16, increment 4, and #1109): what only a browser can tell.
  *
- * An admin turns the switch on from the Operations page. Then: a signed-out
- * visitor browses and sees the site-wide notice; a signed-in member browses,
- * saves a name and pronouns (Q11), and a write of theirs is refused with the
- * read-only code and the short message; the admin turns it off from the same
- * page, and the member's next write is no longer refused. The full route
- * table, the webhook and the switch's failure cases are proven against the
- * real app in the API suite (phase16.readOnlyMode.test.ts).
+ * An admin turns the switch on from Operations. Their notice follows at once,
+ * carries the admin's warning (Q31) and pushes the admin screen down, one line
+ * or several (Issues #1107, #1111). A page that has not yet learned of the
+ * pause posts a real comment: the server refuses it, the app says why in
+ * David's words (Q32), keeps the text and grays out. A grayed control explains
+ * itself over everything else on the screen, a picture's menu included, on
+ * hover and on a tap, and does nothing else. The switch goes off and the
+ * controls come back without a reload.
+ *
+ * Which controls gray out is `src/__tests__/readOnlyPlaces.test.tsx`'s; which
+ * requests the server refuses, and that a name still saves, is the API
+ * suite's (`phase16.readOnlyMode.test.ts`). What this test was seen to notice:
+ * docs/tests/BROWSER_TEST_PROOF.md.
  */
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
-async function adminPage(browser: Browser): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext();
-  const login = await context.request.post("/api/auth/dev-admin-login");
-  expect(login.ok(), `dev-admin-login answered ${login.status()}`).toBe(true);
-  const page = await context.newPage();
-  page.on("dialog", (d) => void d.accept());
-  await page.goto("/admin/operations");
-  await expect(page.getByTestId("read-only-panel")).toBeVisible();
-  return { context, page };
-}
+const EXPLANATION =
+  "Overhype.me is undergoing maintenance. Real men get pedicures. Keep browsing but the site is read-only until we're done waiting for our toes to dry.";
+const ADMIN_WARNING =
+  "The site is paused for the public. Admin changes still save. If you're about to restore the database or run a repair, stop: changes made now can be lost or collide.";
+
+const FACT = factDetail({ id: 731, text: "{NAME} gets pedicures from a tidal wave." });
 
 async function setSwitch(page: Page, on: boolean): Promise<void> {
   const state = page.getByTestId("read-only-state");
@@ -31,90 +34,106 @@ async function setSwitch(page: Page, on: boolean): Promise<void> {
   await expect(state).toHaveText(wanted);
 }
 
-/** A write sent the way the app sends one: through the page's own fetch, so the interceptor sees the answer. */
-async function appWrite(page: Page, method: string, path: string, body: unknown): Promise<{ status: number; code?: string }> {
-  return page.evaluate(async ({ method, path, body }) => {
-    const res = await fetch(path, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    let code: string | undefined;
-    try { code = ((await res.json()) as { code?: string }).code; } catch { /* no body */ }
-    return { status: res.status, code };
-  }, { method, path, body });
+/** The grayed-out wrapper around a control, found by the control's text. */
+const paused = (page: Page, text: string | RegExp) => page.getByTestId("read-only-paused").filter({ hasText: text });
+
+/** One meme of the member's own in the Library, so its picture menu can be opened. */
+async function stubMyMeme(page: Page): Promise<void> {
+  const image = "/api/storage/objects/e2e-read-only-meme.png";
+  await page.route(/\/api\/users\/me\/memes(\?.*)?$/, (route) => route.fulfill({ json: { memes: [{
+    id: 9101, factId: FACT.id, templateId: "t", imageUrl: image, permalinkSlug: "e2e-toes", isPublic: true,
+    createdAt: new Date().toISOString(), originalWidth: 1, originalHeight: 1, uploadFileSizeBytes: 1,
+    reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReactions: [],
+  }], nextCursor: null } }));
+  await page.route((url) => url.pathname === image, (route) => route.fulfill({ contentType: "image/png",
+    body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=", "base64") }));
 }
 
-test("read-only mode: on from Operations, browsing and a name save carry on, a write is refused with the notice, off again", async ({ browser }) => {
-  test.setTimeout(120_000);
-  const admin = await adminPage(browser);
+/** The explanation shows, and nothing covers it where it is drawn. */
+async function expectExplainedOnTop(page: Page): Promise<void> {
+  const words = page.getByTestId("read-only-explanation");
+  await expect(words).toHaveText(EXPLANATION);
+  expect(await words.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }), "the explanation is drawn over everything else").toBe(true);
+}
+
+/** How far below the notice the admin screen starts, and how tall the notice is. */
+async function shellBelowNotice(page: Page): Promise<{ gap: number; height: number }> {
+  const n = await page.getByTestId("read-only-notice").boundingBox();
+  const shell = await page.getByTestId("admin-shell").boundingBox();
+  return n && shell ? { gap: Math.round(shell.y - (n.y + n.height)), height: n.height } : { gap: NaN, height: 0 };
+}
+
+test("read-only mode: the notice, a refused comment, the grayed controls' explanation, and everything back without a reload", async ({ browser }) => {
+  const adminContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  expect((await adminContext.request.post("/api/auth/dev-admin-login")).ok(), "dev admin sign-in").toBe(true);
+  const admin = await adminContext.newPage();
+  admin.on("dialog", (d) => void d.accept());
   const memberContext = await browser.newContext();
   const member = await memberContext.newPage();
+  const phoneContext = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
   try {
+    await admin.goto("/admin/operations");
+    await setSwitch(admin, false);
     await signInThroughForm(member, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    await stubPublicFacts(member, { facts: [FACT] });
+    // A comment reaches the real server.
+    await member.route(/\/api\/facts\/\d+\/comments/, (route) => (route.request().method() === "POST" ? route.continue() : route.fallback()));
+    await member.goto(`/facts/${FACT.id}`);
+    await expect(member.getByText("POST COMMENT")).toBeVisible();
+    await expect(member.getByTestId("read-only-paused")).toHaveCount(0);
 
-    await setSwitch(admin.page, true);
-    await expect(admin.page.getByTestId("read-only-panel")).toContainText("picks up a change within about");
-    // In the admin's own tab the notice follows the switch at once, not on its
-    // next minute's read (Issue #1111): the default 5 s wait is well inside that minute.
-    await expect(admin.page.getByTestId("read-only-notice")).toBeVisible();
+    await setSwitch(admin, true);
+    // At once: well inside the minute the notice's own read would take (Issue #1111).
+    await expect(admin.getByTestId("read-only-notice")).toHaveText(ADMIN_WARNING, { timeout: 5_000 });
+    await expect.poll(async () => (await shellBelowNotice(admin)).gap, { message: "the admin screen starts right below the notice" }).toBe(0);
+    await admin.setViewportSize({ width: 393, height: 852 });
+    await expect.poll(async () => (await shellBelowNotice(admin)).gap, { message: "and below its several lines on a phone" }).toBe(0);
+    expect((await shellBelowNotice(admin)).height, "the notice wraps on a phone").toBeGreaterThan(40);
 
-    // The notice pushes the admin screen down rather than covering its header (Issue #1107).
-    await admin.page.reload();
-    const notice = admin.page.getByTestId("read-only-notice");
-    await expect(notice).toBeVisible();
-    await expect.poll(async () => {
-      const [n, shell] = await Promise.all([notice.boundingBox(), admin.page.getByTestId("admin-shell").boundingBox()]);
-      return n && shell ? shell.y - (n.y + n.height) : -1;
-    }, { message: "the admin screen starts below the notice" }).toBeGreaterThanOrEqual(-1);
-    // On a phone the notice wraps to several lines; the admin screen still starts below it.
-    await admin.page.setViewportSize({ width: 393, height: 852 });
-    await expect.poll(async () => {
-      const [n, shell] = await Promise.all([notice.boundingBox(), admin.page.getByTestId("admin-shell").boundingBox()]);
-      return n && shell && n.height > 40 ? shell.y - (n.y + n.height) : -99;
-    }, { message: "on a phone, the admin screen starts below the wrapped notice" }).toBeGreaterThanOrEqual(-1);
-    await admin.page.setViewportSize({ width: 1280, height: 720 });
-
-    // A signed-out visitor: browsing works and the notice is shown.
-    const visitorContext = await browser.newContext();
-    const visitor = await visitorContext.newPage();
-    await visitor.goto("/goat");
-    await expect(visitor.getByTestId("read-only-notice")).toBeVisible();
-    await expect(visitor.getByTestId("read-only-notice")).toHaveText(
-      "Overhype.me is undergoing maintenance. Real men get pedicures. Keep browsing but the site is read-only until we're done waiting for our toes to dry.",
-    );
-    await expect(visitor.getByRole("heading").first()).toBeVisible();
-    await visitorContext.close();
-
-    // A signed-in member: browsing works, the notice is shown, a name and pronouns save (Q11).
-    await member.goto("/goat");
-    await expect(member.getByTestId("read-only-notice")).toBeVisible();
-    const nameSave = await appWrite(member, "PATCH", "/api/users/me", { displayName: "Readonly Tester", pronouns: "they/them" });
-    expect(nameSave.status, "a name and pronouns save while read-only").toBe(200);
-    const otherField = await appWrite(member, "PATCH", "/api/users/me", { firstName: "Readonly" });
-    expect(otherField.code, "any other profile field is refused").toBe("READ_ONLY_MODE");
-
-    // A write the member makes on purpose is refused, and the app says why.
-    const refused = await appWrite(member, "POST", "/api/memes", {});
-    expect(refused).toEqual({ status: 503, code: "READ_ONLY_MODE" });
-    // Scoped to the toast list: the toast's screen-reader announcement carries
-    // the same words for a moment after it opens, so an unscoped match can find two.
+    // The page that does not know yet: a real comment is refused.
+    const box = member.getByPlaceholder("Smack some knowledge on us...");
+    await box.fill("Toes of steel.");
+    await member.getByText("POST COMMENT").click();
+    // The toast list only: its screen-reader announcement carries the same words for a moment.
     await expect(member.getByLabel("Notifications (F8)").getByText("Real men get pedicures. We can't process any data until we're done waiting for our toes to dry.")).toBeVisible();
+    await expect(box).toHaveValue("Toes of steel.");
+    await expect(member.getByTestId("read-only-notice")).toHaveText(EXPLANATION);
+    await expect(paused(member, "POST COMMENT")).toBeVisible();
 
-    // An admin action still works while it is on: the test alert.
-    const adminAction = await admin.page.evaluate(async () => (await fetch("/api/admin/operations/test-alert", { method: "POST", credentials: "include" })).status);
-    expect(adminAction).toBe(200);
+    // Hovering explains, over the picture's open menu.
+    await stubMyMeme(member);
+    await member.goto("/library?tab=memes");
+    await member.getByRole("img", { name: "Meme" }).first().hover();
+    await member.getByTestId("tile-menu").first().click();
+    await paused(member, "Delete").first().hover();
+    await expectExplainedOnTop(member);
 
-    // Off again: the member's write reaches its handler, and the notice goes on the next read.
-    await setSwitch(admin.page, false);
-    await expect(admin.page.getByTestId("read-only-notice"), "the notice goes at once in the admin's tab (Issue #1111)").toHaveCount(0);
-    const after = await appWrite(member, "POST", "/api/memes", {});
-    expect(after.code).not.toBe("READ_ONLY_MODE");
-    await member.reload();
+    // On a touch screen a tap explains, over the menu's sheet, and opens nothing.
+    await phoneContext.addCookies(await memberContext.cookies());
+    const phone = await phoneContext.newPage();
+    await stubMyMeme(phone);
+    await phone.goto("/library?tab=memes");
+    await phone.getByTestId("tile-menu").first().tap();
+    // A person can tap a disabled control; Playwright has to be told to.
+    await paused(phone, "Delete").first().tap({ force: true });
+    await expectExplainedOnTop(phone);
+    await expect(phone.getByTestId("delete-confirm-message")).toHaveCount(0);
+
+    // Off again: the page finds out when its tab comes back into view, with no reload.
+    await setSwitch(admin, false);
+    await expect(admin.getByTestId("read-only-notice")).toHaveCount(0, { timeout: 5_000 });
+    await member.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(member.getByTestId("read-only-notice")).toHaveCount(0);
+    await expect(member.getByTestId("read-only-paused")).toHaveCount(0);
   } finally {
     // Never leave the shared dev stack paused, whatever failed.
-    await admin.page.request.put("/api/admin/operations/read-only", {
-      data: { on: false },
-      headers: { "X-CSRF-Token": (await admin.context.cookies()).find((c) => c.name === "csrf_token")?.value ?? "" },
-    }).catch(() => undefined);
+    const csrf = (await adminContext.cookies()).find((c) => c.name === "csrf_token")?.value ?? "";
+    await adminContext.request.put("/api/admin/operations/read-only", { data: { on: false }, headers: { "X-CSRF-Token": csrf } }).catch(() => undefined);
+    await phoneContext.close();
     await memberContext.close();
-    await admin.context.close();
+    await adminContext.close();
   }
 });

@@ -194,9 +194,9 @@ a Tab and Shift+Tab walk that fails on a hidden or unringed stop, a pointer-only
 control, a tab or radio group without arrow keys or a window that drops focus, every
 area that scrolls showing it at computer and phone width, and, on customer pages, every button's label staying inside it at phone width; Issue
 #1596), the keyboard foundation (`a11yFoundation.spec.ts`) and
-the admin keyboard journeys (`a11yAdminJourneys.spec.ts`: every form and
-multi-step flow on the admin screens rebuilt after increment 2a, completed with
-the keyboard alone and walked with its data in); `e2e:surfaces`
+the admin keyboard walks (`a11yAdminJourneys.spec.ts`: the admin screens
+rebuilt after increment 2a with their data in, a row's controls, an open
+confirmation and a window included); `e2e:surfaces`
 is the admin-surface suite drained out of the UAT documents (Queue Health and
 Admin Help) plus the member keyboard journeys (`a11yJourneys.spec.ts`: the
 forms and flows where our code decides where focus goes after a key is pressed,
