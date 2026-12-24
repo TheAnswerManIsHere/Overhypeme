@@ -1,0 +1,15 @@
+{
+  "sections": {
+    "help/making-memes.md#How do I change how the text looks?": {
+      "text": "87454816117381fe87b4c83c02af8b22340a7f83fda81d103b6daf90e3422da2",
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/LockedPreview.tsx": "b1a04b2e31e6002fdb776c9345f53ab12018b217a0b78d9c906bb02fd79dc27a"
+      }
+    },
+    "help/making-memes.md#How do I make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/LockedPreview.tsx": "b1a04b2e31e6002fdb776c9345f53ab12018b217a0b78d9c906bb02fd79dc27a"
+      }
+    }
+  }
+}
