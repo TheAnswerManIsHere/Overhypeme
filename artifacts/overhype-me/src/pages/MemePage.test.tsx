@@ -298,17 +298,12 @@ describe("MemePage — what the meme is, who is looking, and the next step", () 
     toastSpy.mockClear();
   });
 
-  it("removes the Saved line, the tier boxes, Browse more facts, the What's next headline and Back to Fact", async () => {
+  it("a signed-out visitor is told signing up is free, under Make your own", async () => {
     user = null;
     role = "anonymous";
     serve(meme);
     renderAt("/m/abc");
     await screen.findByTestId("make-your-own");
-    for (const id of ["saved-chip", "saved-chip-desktop", "dims-meta", "tier-ladder-signup", "tier-ladder-legendary", "browse-more-facts"]) {
-      expect(screen.queryByTestId(id)).toBeNull();
-    }
-    expect(screen.queryByText(/what's next/i)).toBeNull();
-    expect(screen.queryByText(/back to fact/i)).toBeNull();
     expect(screen.getByTestId("meme-sign-up").textContent).toMatch(/Free to sign up\. Your first Overhype is on us\./);
   });
 

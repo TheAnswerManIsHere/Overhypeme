@@ -56,6 +56,8 @@ let adminApp: Express;
 let factId: number;
 const text = `${TEXT_PREFIX}{NAME} bench-presses the Earth ${randomUUID()}`;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.adminFacts", () => {
 before(async () => {
   adminId = `${USER_PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({
@@ -114,4 +116,5 @@ describe("GET /admin/facts/:id — fact detail for the Facts editor", () => {
     // Facts editor reads it from /admin/facts/:id/gags.
     assert.equal(enrichment.visualPromptStrategyOverride, undefined);
   });
+});
 });

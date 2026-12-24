@@ -115,6 +115,8 @@ let adminId: string;
 const asAdmin = (req: request.Test) => req.set("authorization", `Bearer ${adminSid}`);
 const reportIds: number[] = [];
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminMemberSupport.increment4", () => {
 before(async () => {
   app = makeApp();
   adminId = await member({ isAdmin: true, displayName: `Admin ${RUN}` });
@@ -424,4 +426,5 @@ describe("reports they made include legal ones made signed in (Codex round 2, 48
     const page = await asAdmin(request(app).get(`/admin/users/${id}/lists/reports-by`));
     assert.deepEqual([page.body.total, page.body.rows.length], [1, 1]);
   });
+});
 });

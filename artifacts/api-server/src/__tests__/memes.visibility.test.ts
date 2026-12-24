@@ -46,6 +46,8 @@ const patch = (s: string, userId: string | null, body: unknown) =>
 const isPublicOf = async (s: string) =>
   (await db.select({ p: memesTable.isPublic }).from(memesTable).where(eq(memesTable.permalinkSlug, s)))[0]!.p;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("memes.visibility", () => {
 before(async () => {
   await cleanup();
   freeId = `${PREFIX}${randomUUID()}`;
@@ -89,4 +91,5 @@ describe("PATCH /memes/:slug/visibility", () => {
     assert.equal((await patch(await meme(legendId, true, true), legendId, { isPublic: false })).status, 410);
     assert.equal((await patch(`${SLUG_PREFIX}missing`, legendId, { isPublic: true })).status, 404);
   });
+});
 });

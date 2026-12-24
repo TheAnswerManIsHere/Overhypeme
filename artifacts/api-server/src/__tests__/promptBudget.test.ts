@@ -42,13 +42,6 @@ describe("measureRequiredPromptBudget — the §21 proof", () => {
     );
   });
 
-  it("reserves + margin exactly account for the engine prompt budget", () => {
-    const sum =
-      FIXED_REQUIRED_RESERVE_BUDGET + CORE_SCENE_RENDERED_MAX + MODERATOR_ADDITIONS_RENDERED_MAX + PROMPT_OUTER_MARGIN;
-    assert.ok(sum <= PROMPT_TOTAL_BUDGET, `reserves ${sum} exceed total budget ${PROMPT_TOTAL_BUDGET}`);
-    assert.ok(PROMPT_OUTER_MARGIN >= 100, "outer margin must be at least 100 (plan §10.4)");
-  });
-
   it("the moderator Concept rendered reserve is at least its raw cap (a token-free Concept must fit)", () => {
     assert.ok(
       SCENE_AND_ADDITIONS_RENDERED_MAX >= CORE_SCENE_RAW_MAX,
@@ -139,6 +132,7 @@ describe("bubble directives pool", () => {
         PROMPT_OUTER_MARGIN <=
         PROMPT_TOTAL_BUDGET,
     );
+    assert.ok(PROMPT_OUTER_MARGIN >= 100, "outer margin must be at least 100 (plan §10.4)");
   });
 
   it("live-compiler maximum-shape proof: measured fixed reserve + all pools + margin fit the total", () => {

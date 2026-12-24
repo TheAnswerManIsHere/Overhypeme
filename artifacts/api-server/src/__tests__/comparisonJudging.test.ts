@@ -44,6 +44,8 @@ const endpointIds: string[] = [];
 let adminId = "";
 let factId = 0;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("comparisonJudging", () => {
 before(async () => {
   for (const [family, src] of SOURCES) {
     const def = ALL_ENGINES.find((e) => e.id === src)!;
@@ -626,4 +628,5 @@ describe("median", () => {
     assert.equal(median([40, 10, 30, 20]), 25);
     assert.equal(median([7]), 7);
   });
+});
 });

@@ -22,6 +22,7 @@ let promptEvaluations: Json[] = [];
 let listCalls: string[] = [];
 let estimate: Json = { panels: 2, images: 4, totalBoundUsd: 1.23, typicalUsd: 0.41, preparationBoundUsd: 0.5, renderBoundUsd: 0.73, warning: false, refusal: null };
 let listFails = false;
+let recipeFamilies: Json[] = [];
 
 const EVAL = (over: Json = {}): Json => ({
   id: 7, description: "GPT vs Nano", createdAt: new Date().toISOString(), finishedAt: null, status: "ready",
@@ -40,6 +41,7 @@ beforeEach(() => {
   promptEvaluations = [];
   listCalls = [];
   listFails = false;
+  recipeFamilies = [];
   estimate = { panels: 2, images: 4, totalBoundUsd: 1.23, typicalUsd: 0.41, preparationBoundUsd: 0.5, renderBoundUsd: 0.73, warning: false, refusal: null };
   window.history.replaceState(null, "", "/admin/eval");
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -71,7 +73,7 @@ beforeEach(() => {
       return respond({ gags: [{ id: 601, slot: 1, isDefault: true, approvedContent: { coreSceneOverride: "{NAME} outruns a photon.", bubbles: [] }, pendingContent: null }] });
     }
     if (url.endsWith("/look-styles")) return respond([{ id: "anime", label: "Anime" }]);
-    if (url.endsWith("/prompt-recipes")) return respond({ families: [] });
+    if (url.endsWith("/prompt-recipes")) return respond({ families: recipeFamilies });
     return respond({}, 404);
   }));
 });
@@ -85,6 +87,37 @@ const addFact11 = async () => {
 };
 
 describe("the Eval page", () => {
+  it("opens on the tab its address names, wording editor and all", () => {
+    window.history.replaceState(null, "", "/admin/eval?tab=prompts");
+    render(<EvalDashboard />);
+    expect(screen.getByTestId("eval-tab-prompts").getAttribute("aria-selected")).toBe("true");
+    expect((screen.getByTestId("eval-wording-editor") as HTMLElement).hidden).toBe(false);
+  });
+
+  it("walks the prompts wizard: today's wording and the newest are ticked, today's is sent as null, and the new evaluation joins the list with its judging link", async () => {
+    recipeFamilies = [{ family: "gpt-image-2-6", engines: [], liveVersionId: null, promotions: [], versions: [
+      { id: 2, number: 2, note: "Lean wording", createdBy: null, createdAt: new Date().toISOString(), pieces: {} },
+      { id: 1, number: 1, note: "First try", createdBy: null, createdAt: new Date().toISOString(), pieces: {} },
+    ] }];
+    window.history.replaceState(null, "", "/admin/eval?tab=prompts");
+    render(<EvalDashboard />);
+    await addFact11();
+    next();
+    await waitFor(() => expect((screen.getByTestId("wizard-version-0") as HTMLInputElement).checked).toBe(true));
+    expect((screen.getByTestId("wizard-version-2") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId("wizard-version-1") as HTMLInputElement).checked).toBe(false);
+    next(); next(); next();
+    fireEvent.change(screen.getByTestId("wizard-description"), { target: { value: "Lean vs today" } });
+    await waitFor(() => expect((screen.getByTestId("wizard-generate") as HTMLButtonElement).disabled).toBe(false));
+    promptEvaluations = [EVAL({ id: 9, description: "Lean vs today" })]; // what the server lists once it is made
+    fireEvent.click(screen.getByTestId("wizard-generate"));
+    expect((await screen.findByTestId("evaluation-judge-9")).getAttribute("href")).toBe("/admin/eval/judge/9");
+    const sent = posts.find((p) => p.url.endsWith("/comparison/evaluations"))!.body.selection as { kind: string; engineFamilies: string[]; recipeVersionIds: Array<number | null> };
+    expect(sent.kind).toBe("prompt");
+    expect(sent.engineFamilies).toEqual(["gpt-image-2-6"]);
+    expect(new Set(sent.recipeVersionIds)).toEqual(new Set([null, 2]));
+  });
+
   it("shows two tabs, kept in the URL, with the wording editor only under Evaluate Prompts", async () => {
     render(<EvalDashboard />);
     expect(screen.getByTestId("eval-tab-models").getAttribute("aria-selected")).toBe("true");
@@ -172,10 +205,16 @@ describe("the Eval page", () => {
       expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(true);
     });
     expect((screen.getByTestId("wizard-next") as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByTestId("wizard-gag-601")); // a deliberate untick stays unticked
-    expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(false);
+    // Another gag in place of the default. Coming back to this step reads every fact's gags again, and the choice stays.
+    fireEvent.click(screen.getByTestId("wizard-gag-502"));
+    fireEvent.click(screen.getByTestId("wizard-gag-501"));
+    next();
+    expect(screen.queryByTestId("wizard-gags")).toBeNull();
+    fireEvent.click(screen.getByTestId("wizard-back"));
+    expect((await screen.findByTestId("wizard-gag-502") as HTMLInputElement).checked).toBe(true);
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId("wizard-gag-501") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(true);
   });
 
   it("warns above fifty images", async () => {

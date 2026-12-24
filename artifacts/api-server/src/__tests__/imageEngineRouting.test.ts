@@ -90,6 +90,8 @@ async function setRetiredKey(key: string, value: string): Promise<void> {
   bustConfigCache();
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("imageEngineRouting", () => {
 before(async () => {
   savedKeys = await db.select().from(adminConfigTable).where(inArray(adminConfigTable.key, [...RETIRED_KEYS]));
   adminUserId = `${USER_PREFIX}${randomUUID()}`;
@@ -346,4 +348,5 @@ describe("the retired keys", () => {
     }
     assert.deepEqual(await currentImageEngineIds(), { t2i: "gpt-image-2-6", i2i: "gpt-image-2-6-edit" });
   });
+});
 });

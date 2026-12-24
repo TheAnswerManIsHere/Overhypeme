@@ -1,7 +1,7 @@
 -- Reverse of migration 0139_fact_gags (plan docs/plans/PLAN_THREE_GAGS.md,
 -- "Recovery"). NOT a migration: the runner never reads this directory. It is
--- run by hand, on David's say, with the release before 0139 deployed, and is
--- tested by artifacts/api-server/src/__tests__/migration0139.factGags.test.ts.
+-- run by hand, on David's say, with the release before 0139 deployed. Its test
+-- went on 2026-12-24 with the migration's own (Issue #1971).
 --
 -- It rebuilds every prior state from the capture 0139 wrote to
 -- feature_permissions_migration_log: each fact's override back into

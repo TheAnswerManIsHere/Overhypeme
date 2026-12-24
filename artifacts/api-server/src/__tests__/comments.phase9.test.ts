@@ -109,6 +109,8 @@ async function cleanup() {
   if (users.length) await db.delete(usersTable).where(inArray(usersTable.id, users));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("comments.phase9", () => {
 before(cleanup);
 after(cleanup);
 afterEach(() => __setCommentAssessorForTest(null));
@@ -363,4 +365,5 @@ describe("startup and the migration", () => {
       throw new Rollback();
     }), Rollback);
   });
+});
 });

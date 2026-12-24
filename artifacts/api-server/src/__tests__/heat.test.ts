@@ -109,6 +109,8 @@ async function cleanup() {
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("heat", () => {
 before(cleanup);
 after(cleanup);
 
@@ -291,4 +293,5 @@ describe("heat: readers", () => {
     assert.deepEqual(await list("trending"), [coldest], "the heated fact, and only it, is on Hot Now");
     assert.equal((await list("top")).at(-1), coldest, "G.O.A.T stays all-time Wilson");
   });
+});
 });

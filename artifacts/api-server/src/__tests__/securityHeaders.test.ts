@@ -20,6 +20,8 @@ import { securityHeaders } from "../lib/securityHeaders.js";
 const ENV_KEYS = ["NODE_ENV", "REPLIT_DEPLOYMENT", "REPLIT_DEV_DOMAIN"] as const;
 let saved: Record<string, string | undefined>;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("securityHeaders", () => {
 beforeEach(() => {
   saved = {};
   for (const k of ENV_KEYS) saved[k] = process.env[k];
@@ -156,4 +158,5 @@ describe("securityHeaders — CSP reporting (launch Phase 15, increment 3b)", ()
       assert.match(csp, /default-src 'none'/, path);
     }
   });
+});
 });

@@ -97,6 +97,8 @@ async function cleanup() {
   await db.delete(hashtagsTable).where(like(hashtagsTable.name, `${HASHTAG_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.facts", () => {
 before(cleanup);
 after(cleanup);
 
@@ -456,4 +458,4 @@ describe("a member's picture on a fact and its comments (plan PLAN_PHOTO_IS_YOUR
     }
   });
 });
-
+});

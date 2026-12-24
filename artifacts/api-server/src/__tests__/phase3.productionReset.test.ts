@@ -24,9 +24,6 @@ import pg from "pg";
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "production-reset-store-"));
 const LIVE = "live-bucket";
 const BACKUP = "backup-bucket";
-process.env.STORAGE_BACKEND = "local-double";
-process.env.STORAGE_DOUBLE_DIR = ROOT;
-process.env.PRIVATE_OBJECT_DIR = `/${LIVE}/private`;
 
 const { databaseUrl } = await import("../lib/devRebuild.js");
 const { prepareReset, otherSessions, evidenceChanges, parseExpectedEvidence } = await import("../lib/productionReset.js");
