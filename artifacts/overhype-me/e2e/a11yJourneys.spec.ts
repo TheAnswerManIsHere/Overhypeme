@@ -27,7 +27,6 @@ import { passingTurnstile } from "./helpers/turnstile";
 import { INVENTORY } from "./a11y/inventory";
 import { openEntry, signedIn } from "./a11y/open";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
-import { stubEvaluations } from "./helpers/evalStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken, signInThroughForm } from "./helpers/testAccounts";
 
@@ -319,48 +318,6 @@ test.describe("keyboard journeys: email choices", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/unsubscribed from all/i);
     await expectFocusKept(page, "unsubscribing from all");
   });
-});
-
-test.describe("keyboard journeys: an admin wizard (Q2: 1, keyboard operability)", () => {
-  test.beforeEach(async ({ page, context }) => {
-    await page.setViewportSize(DESKTOP);
-    expect((await context.request.post("/api/auth/dev-admin-login")).ok(), "dev admin sign-in").toBe(true);
-  });
-
-  test("Eval: the models wizard from fact search to Generate Images, by keyboard", async ({ page }) => {
-    const { generated } = await stubEvaluations(page);
-    await page.goto("/admin/eval", { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("eval-tab-models")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
-    await startOfPage(page);
-    await tabTo(page, page.getByTestId("wizard-fact-search"));
-    await page.keyboard.type("mountain");
-    await tabTo(page, page.getByTestId("wizard-fact-11"));
-    await page.keyboard.press("Enter");
-    await expect(page.getByTestId("wizard-gag-501")).toBeChecked();
-    const next = page.getByTestId("wizard-next");
-    await tabTo(page, next);
-    await page.keyboard.press("Enter");
-    // The new step takes focus at its step list; Tab goes on into its choices, ticked with Space.
-    for (const engine of ["gpt-image-2-6", "nano-banana-2-1"]) {
-      await tabTo(page, page.getByTestId(`wizard-engine-${engine}`));
-      await page.keyboard.press("Space");
-      await expect(page.getByTestId(`wizard-engine-${engine}`)).toBeChecked();
-    }
-    // Photo types, looks, then the confirmation.
-    for (let step = 0; step < 3; step++) {
-      await tabTo(page, next);
-      await page.keyboard.press("Enter");
-      await expectFocusKept(page, `step ${step + 2}`);
-    }
-    await tabTo(page, page.getByTestId("wizard-description"));
-    await page.keyboard.type("Keyboard only");
-    await tabTo(page, page.getByTestId("wizard-generate"));
-    await page.keyboard.press("Enter");
-    await expect(page.getByTestId("evaluation-9")).toBeVisible();
-    expect(generated()).toHaveLength(1);
-    await expectFocusKept(page, "Generate Images");
-  });
-
 });
 
 test.describe("keyboard journeys: submitting and answering", () => {

@@ -106,6 +106,8 @@ describe("the Eval page", () => {
     expect(screen.getByTestId("wizard-chosen-facts").textContent).toMatch(/#11/);
     expect(screen.getByTestId("wizard-fact-total").textContent).toMatch(/2 facts are ready/);
     next();
+    // The new step takes focus at its step list, so Tab goes on into its choices (Issue #1596).
+    expect(document.activeElement).toBe(screen.getByRole("list", { name: "Steps" }));
     expect((screen.getByTestId("wizard-next") as HTMLButtonElement).disabled).toBe(true); // no engine yet
     fireEvent.click(screen.getByTestId("wizard-engine-gpt-image-2-6"));
     fireEvent.click(screen.getByTestId("wizard-engine-nano-banana-2-1"));
