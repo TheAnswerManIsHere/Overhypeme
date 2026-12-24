@@ -13,7 +13,7 @@
  * billing portal) are exercised to the boundary Q5 sets: the keyboard reaches our control that
  * starts the step, and the step starts from Enter; the step's own screens are the vendor's.
  *
- * The page-wide walks are `a11yKeyboard.spec.ts`. Run: `pnpm --filter @workspace/overhype-me
+ * The page-wide walks are in `a11yGuard.spec.ts`. Run: `pnpm --filter @workspace/overhype-me
  * run e2e:surfaces`, with the dev stack up and the E2E accounts seeded (it moved
  * from e2e:smoke in CI Phase 2a, Issue #1971, to even out the shards).
  */
@@ -662,15 +662,15 @@ test.describe("keyboard journeys: submitting and answering", () => {
   });
 
   test("a feed card's comments stay open when Escape closes a window opened inside it, and close on Escape pressed in the card (PR #1648)", async ({ page }) => {
-    const home = INVENTORY.find((e) => e.id === "home")!;
-    await home.prepare!(page);
+    const feed = INVENTORY.find((e) => e.id === "top-facts")!;
+    await feed.prepare!(page);
     // After the shared stubs, so this one answers: the later route wins.
     await page.route(/\/api\/facts\/501\/comments/, (r) => r.fulfill({ json: {
       comments: [{ id: 77, text: "This one is legendary.", authorName: "Sam", authorHandle: null, authorImage: null, authorId: "someone-else", createdAt: "2026-12-01T10:00:00Z", reactionCounts: {}, viewerReactions: [] }],
       total: 1,
     } }));
-    await page.goto(home.url);
-    await home.ready(page);
+    await page.goto(feed.url);
+    await feed.ready(page);
     const toggle = page.locator('button[title="Comments"][aria-expanded]').first();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
