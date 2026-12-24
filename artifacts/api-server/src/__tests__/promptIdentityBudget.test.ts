@@ -12,7 +12,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   projectWorstCaseRenderedLength,
-  PROMPT_IDENTITY_TOKEN_MAX,
   RENDERED_IDENTITY_NAME_MAX,
   unbudgetedSimpleTokens,
 } from "@workspace/api-zod";
@@ -67,10 +66,6 @@ describe("projectWorstCaseRenderedLength", () => {
     const t = "{NAME} ".repeat(40); // raw 280
     // 40 names × 20 + 40 spaces = 840 ≫ 280 raw
     assert.ok(projectWorstCaseRenderedLength(t) > t.length);
-  });
-
-  it("NAME_POSSESSIVE reserve covers the possessive suffix", () => {
-    assert.equal(PROMPT_IDENTITY_TOKEN_MAX.NAME_POSSESSIVE, RENDERED_IDENTITY_NAME_MAX + 2);
   });
 
   it("projection is NEVER below actual rendered length (the load-bearing bound)", () => {

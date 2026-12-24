@@ -29,6 +29,7 @@ import {
 import reviewsRouter from "../routes/reviews.js";
 import { runVisualConceptsJob, type VisualConceptsJobDeps } from "../lib/visualConceptJobs.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { rejectWhileRequestWaitsOn } from "./helpers/rejectMidRequest.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 
@@ -334,10 +335,16 @@ describe("POST /admin/reviews/:id/approve-visual-concept — happy path + concur
   it("two concurrent approvals → exactly one advances, one 409s, and neither draws", async () => {
     const { reviewId, stagingFactId } = await seedReview({ submittedById: adminId, stage: "gags", visualConceptStatus: "ok" });
     assert.ok(stagingFactId);
-    const [a, b] = await Promise.all([
-      request(makeApp()).post(`/admin/reviews/${reviewId}/approve-visual-concept`).set("authorization", `Bearer ${adminSid}`).send({}),
-      request(makeApp()).post(`/admin/reviews/${reviewId}/approve-visual-concept`).set("authorization", `Bearer ${adminSid}`).send({}),
-    ]);
+    // Held until both are waiting on the review, so they overlap every time.
+    let approvals: Array<Promise<request.Response>> = [];
+    await db.transaction(async (tx) => {
+      await tx.select({ id: pendingReviewsTable.id }).from(pendingReviewsTable).where(eq(pendingReviewsTable.id, reviewId)).for("update");
+      approvals = [1, 2].map(() =>
+        request(makeApp()).post(`/admin/reviews/${reviewId}/approve-visual-concept`).set("authorization", `Bearer ${adminSid}`).send({}).then((r) => r));
+      void Promise.allSettled(approvals);
+      await waitForLockWaiters(2);
+    });
+    const [a, b] = await Promise.all(approvals) as [request.Response, request.Response];
     const statuses = [a.status, b.status].sort();
     assert.deepEqual(statuses, [200, 409], `expected one 200 + one 409, got ${statuses}`);
     const loser = a.status === 409 ? a : b;

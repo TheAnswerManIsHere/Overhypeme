@@ -61,6 +61,7 @@ import { creditBalance } from "../lib/credits/ledger.js";
 import { createMemeRecord, CreateMemeError } from "../lib/createMemeRecord.js";
 import { deleteFact, attachedContent } from "../lib/factLifecycle.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { withCast } from "./helpers/gagCast.js";
 import { giveExampleSet } from "./helpers/gagExampleSets.js";
@@ -282,10 +283,16 @@ describe("Phase 7 inc 2: one command, one picture", () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const key = await photos.seed(userId);
-    const results = await Promise.allSettled([
-      requestMemberPicture(await command(userId, factId, { uploadKey: key })),
-      requestMemberPicture(await command(userId, factId, { uploadKey: key })),
-    ]);
+    const commands = [await command(userId, factId, { uploadKey: key }), await command(userId, factId, { uploadKey: key })];
+    // Held until both are waiting on the account, so they overlap every time.
+    let asked: Array<Promise<unknown>> = [];
+    await db.transaction(async (tx) => {
+      await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+      asked = commands.map((c) => requestMemberPicture(c));
+      void Promise.allSettled(asked);
+      await waitForLockWaiters(2);
+    });
+    const results = await Promise.allSettled(asked);
     const made = results.filter((r) => r.status === "fulfilled");
     const refused = results.filter((r) => r.status === "rejected");
     assert.equal(made.length, 1, JSON.stringify(results.map((r) => r.status === "rejected" ? String(r.reason) : "ok")));
